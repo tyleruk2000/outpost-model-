@@ -1315,6 +1315,8 @@ export interface GenerateRequest extends GenerateOptions {
   /** The text to continue, or its token `ids` used as they are: exactly one of the two. */
   text?: string;
   ids?: number[];
+  /** Verify the saved file before continuing a recorded native Chat decision. */
+  expected_revision?: string;
   /** Parts of the model to switch off while it writes (then without the key-value cache); omit for the whole model. */
   ablation?: AblationRequest;
 }
@@ -1331,6 +1333,7 @@ export interface ChatMessage {
 /** `POST /api/chat` body. The last message must be the person's. */
 export interface ChatRequest extends GenerateOptions {
   inspect_reply?: boolean;
+  measure_inference?: boolean;
   messages: ChatMessage[];
 }
 
@@ -1376,6 +1379,7 @@ export interface ReplyGeneration {
 
 export interface PromptEvent extends Partial<PromptContext> {
   generation?: ReplyGeneration;
+  measurement?: ChatMeasurement;
   prompt: string;
   /** The prompt as the token ids the model read. */
   ids?: number[];
@@ -1390,6 +1394,36 @@ export interface DoneEvent {
   total_ms: number;
   /** Generation only: whether any part of the model was switched off for it. */
   ablated?: boolean;
+  measurement?: ChatMeasurement;
+}
+
+export interface ChatMeasurement {
+  version: 1;
+  scope: "lab_server_process";
+  device: "cpu";
+  complete: boolean;
+  model_load: "loaded" | "cached" | null;
+  model_load_ms: number | null;
+  token_preparation_ms: number | null;
+  first_token_wall_ms: number | null;
+  time_to_first_token_ms: number | null;
+  later_tokens_wall_ms: number | null;
+  reply_work_wall_ms: number;
+  process_cpu_ms: number;
+  prompt_tokens: number;
+  generated_tokens: number;
+  baseline_rss_bytes: number | null;
+  peak_sampled_rss_bytes: number | null;
+  rss_samples_taken: number;
+  minimum_sample_interval_ms: 100;
+  overlap: { native_chat: boolean; training: boolean; knowledge: boolean };
+  samples?: { elapsed_ms: number; rss_bytes: number }[];
+  overflow: { count: number; from_ms: number; through_ms: number; min_rss_bytes: number; max_rss_bytes: number } | null;
+}
+
+export interface ChatStepEvent extends GenStep {
+  reply_prefix?: string;
+  measurement?: ChatMeasurement;
 }
 
 /** Ends a stream that failed after it began. */
@@ -1400,7 +1434,7 @@ export interface StreamErrorEvent {
 /** Every event of `/api/generate`. */
 export type GenerateEvent = GenStep | DoneEvent;
 /** Every event of `/api/chat`. */
-export type ChatEvent = PromptEvent | GenStep | DoneEvent;
+export type ChatEvent = PromptEvent | ChatStepEvent | DoneEvent;
 
 // ---------------------------------------------------------------- one step (training/one_step.py)
 

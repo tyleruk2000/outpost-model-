@@ -164,7 +164,7 @@ function ParameterMaps({ record, series, sharedScale = false }: {
   </div>;
 }
 
-function StageData({ record, index }: { record: CaptureRecord; index: number }) {
+export function CaptureStageData({ record, index }: { record: CaptureRecord; index: number }) {
   switch (index) {
     case 0:
       return <Batch record={record} />;
@@ -309,7 +309,7 @@ export function CapturedReplay({ capture }: { capture: CapturedStep }) {
     <section className="debugger-stage" aria-labelledby={title}>
       <h3 id={title}>{current[0]}</h3>
       <p>{current[1]}</p>
-      <StageData record={record} index={index} />
+      <CaptureStageData record={record} index={index} />
       <details>
         <summary>Where this happens in Python</summary>
         <p>The running lab calls <code>{functionName}</code>. <Link to={`/guides/source/server/modellab/${codeFolder[file]}/${file}`}>Read {file}</Link></p>

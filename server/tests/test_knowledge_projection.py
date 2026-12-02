@@ -152,3 +152,21 @@ def test_real_dense_search_saves_the_map_and_keeps_full_native_ranks(lab):
     reopened = lab.client.get(f"/api/knowledge/searches/{receipt.id}")
     assert reopened.status_code == 200, reopened.text
     assert reopened.json()["projection"] == projection.model_dump(mode="json")
+
+
+def test_third_pca_axis_uses_the_same_passage_fit_and_labels_degenerate_axis():
+    from modellab.knowledge.projection import project_spaces
+
+    # The three axes have sums of squares 6, 4, 2 and zero means.
+    axes = [(1.0,), (-1.0,)] * 3 + [(0.0, 1.0), (0.0, -1.0)] * 2 + [(0.0, 0.0, 1.0), (0.0, 0.0, -1.0)]
+    rows = tuple((f"{i:032x}", _encoding(*coords)) for i, coords in enumerate(axes))
+    map2d, space = project_spaces(rows, _encoding(0.0, 0.0, 1.0), 32, lambda: None)
+    assert space.available_axes == 3
+    assert space.explained_variance_ratio == pytest.approx([0.5, 1 / 3, 1 / 6])
+    assert space.query.coordinates == pytest.approx([0.0, 0.0, 1.0])
+    assert space.points[-1].coordinates == pytest.approx([0.0, 0.0, -1.0])
+    assert map2d.query.x == space.query.coordinates[0]
+    assert map2d.query.y == space.query.coordinates[1]
+    _, space = project_spaces(rows[:-2], _encoding(0.0, 0.0, 1.0), 32, lambda: None)
+    assert space.available_axes == 2
+    assert len(space.query.coordinates) == 2

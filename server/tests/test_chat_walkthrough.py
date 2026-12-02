@@ -2,6 +2,109 @@
 from test_generate_api import chat, ok_stream
 
 
+def test_bpe_chat_sends_the_same_cumulative_decode_seen_after_stop(trained_lab, bpe_run):
+    script = [{"role": "you", "text": "Write an accented letter"}]
+    stream = ok_stream(chat(trained_lab, bpe_run, script, inspect_reply=True, max_new_tokens=3,
+                            forced={0: 0xC3, 1: 0xA9, 2: 0x0A}))
+    lead, tail, newline = stream[1:-1]
+    assert lead["token"]["text"] == tail["token"]["text"] == "�"
+    assert [step["reply_prefix"] for step in (lead, tail, newline)] == ["�", "é", "é"]
+    assert stream[-1]["text"] == newline["reply_prefix"]
+    assert stream[-1]["ids"] == [0xC3, 0xA9]
+
+
+def test_native_chat_observes_cold_and_warm_weights_only_when_requested(trained_lab, trained_run):
+    from modellab.kinds.registry import forget_adapters
+    from test_generate_api import token_id
+
+    lab, run = trained_lab, trained_run
+    script = [{"role": "you", "text": "  Exact text.  "}]
+    settings = dict(max_new_tokens=2, forced={0: token_id(lab, run, "a"), 1: token_id(lab, run, "b")})
+    forget_adapters(run["id"])
+    cold = ok_stream(chat(lab, run, script, measure_inference=True, **settings))
+    warm = ok_stream(chat(lab, run, script, measure_inference=True, **settings))
+    plain = ok_stream(chat(lab, run, script, **settings))
+    assert [item["token"] for item in cold[1:-1]] == [item["token"] for item in plain[1:-1]]
+    assert all("measurement" not in event for event in plain)
+    for stream, load in ((cold, "loaded"), (warm, "cached")):
+        initial = stream[0]["measurement"]
+        progress = stream[1]["measurement"]
+        result = stream[-1]["measurement"]
+        assert not initial["complete"] and not progress["complete"] and result["complete"]
+        assert result["device"] == "cpu" and result["scope"] == "lab_server_process"
+        assert result["model_load"] == load
+        assert result["model_load_ms"] >= 0 and result["token_preparation_ms"] >= 0
+        assert result["first_token_wall_ms"] >= 0 and result["later_tokens_wall_ms"] >= 0
+        assert result["reply_work_wall_ms"] >= result["first_token_wall_ms"] + result["later_tokens_wall_ms"]
+        assert result["process_cpu_ms"] >= 0
+        assert 0 < result["baseline_rss_bytes"] <= result["peak_sampled_rss_bytes"]
+        assert result["prompt_tokens"] == len(stream[0]["ids"])
+        assert result["generated_tokens"] == 2
+        assert result["minimum_sample_interval_ms"] == 100 and 1 <= len(result["samples"]) <= 600
+        assert all(b["elapsed_ms"] - a["elapsed_ms"] >= 100 for a, b in zip(result["samples"], result["samples"][1:]))
+        assert progress["generated_tokens"] == 1
+
+
+def test_rss_evidence_caps_rows_and_keeps_observed_late_peaks():
+    from modellab.chat.measurements import RssSamples
+
+    samples = RssSamples()
+    for index in range(700):
+        samples.observe(index * 100, index + 1)
+        samples.observe(index * 100 + 50, 99_999)
+
+    evidence = samples.evidence(include_rows=True)
+    assert evidence["baseline_rss_bytes"] == 1
+    assert evidence["peak_sampled_rss_bytes"] == 700
+    assert evidence["rss_samples_taken"] == 700
+    assert len(evidence["samples"]) == 600
+    assert evidence["overflow"] == {
+        "count": 100, "from_ms": 60_000, "through_ms": 69_900, "min_rss_bytes": 601, "max_rss_bytes": 700,
+    }
+
+
+def test_explicit_continuation_checks_the_recorded_revision(trained_lab, trained_run):
+    lab, run = trained_lab, trained_run
+    stream = ok_stream(chat(lab, run, [{"role": "you", "text": "hi"}], inspect_reply=True, max_new_tokens=1))
+    prompt, token, _ = stream
+    generation = prompt["generation"]
+    ids = (prompt["ids"] + [token["token"]["id"]])[-prompt["window"]:]
+    body = {"run_id": generation["run_id"], "step": generation["step"], "ids": ids, "max_new_tokens": 1}
+    wrong = lab.client.post("/api/generate", json={**body, "expected_revision": "0" * 64})
+    assert wrong.status_code == 409 and wrong.json()["error"]["code"] == "chat_checkpoint_changed"
+    correct = lab.client.post("/api/generate", json={**body, "expected_revision": generation["revision"]})
+    assert ok_stream(correct)[-1]["done"]
+    assert correct.headers["cache-control"] == "no-store"
+
+
+def test_recorded_reads_leave_an_interrupted_checkpoint_placement_pending(lab, tmp_path):
+    import json
+
+    from test_locations import add
+    from test_model_targets import make_run
+
+    disk = tmp_path / "placed"
+    location = add(lab, disk)
+    run, *_ = make_run(lab, config={"checkpoint_location_id": location})
+    stream = ok_stream(chat(lab, {"id": run}, [{"role": "you", "text": "hi"}], step=3, inspect_reply=True, max_new_tokens=1))
+    prompt = stream[0]
+    path = next(disk.rglob("step_3.pt"))
+    journal = lab.data_dir / "runs" / run / "placed-weights.json"
+    record = json.loads(journal.read_bytes())
+    record["pending"] = {"op": "delete", "kind": "checkpoints", "name": path.name,
+                         "version": record["files"]["checkpoints"][path.name]}
+    pending = json.dumps(record).encode()
+    journal.write_bytes(pending)
+    before = path.read_bytes()
+    core = {"run_id": run, "step": 3, "ids": prompt["ids"][-prompt["window"]:]}
+    inspection = lab.client.post("/api/chat/inspect-token", json={**core, "revision": prompt["generation"]["revision"]})
+    continuation = lab.client.post("/api/generate", json={**core, "expected_revision": prompt["generation"]["revision"]})
+    for denied in (inspection, continuation):
+        assert denied.status_code == 409 and denied.json()["error"]["code"] == "placed_weights_pending"
+    assert journal.read_bytes() == pending
+    assert path.read_bytes() == before
+
+
 def test_real_chat_token_reconstructs_its_own_truncated_window_and_draw(trained_lab, trained_run):
     lab, run = trained_lab, trained_run
     script = [{"role": "you", "text": "A line of prose. " * 9}]

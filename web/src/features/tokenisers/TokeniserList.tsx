@@ -14,6 +14,31 @@ import { tokenisersQuery, typeLabel } from "./queries";
 import { TokeniserStatus } from "./TokeniserStatus";
 import { TableScroll } from "../../components/TableScroll";
 
+function TokeniserMethods() {
+  const label = "How character and byte-pair tokenisers differ";
+  return <section className="section" aria-labelledby="tokeniser-methods">
+    <h2 className="section__title" id="tokeniser-methods">{label}</h2>
+    <TableScroll label={label}>
+      <table className="data-table" aria-labelledby="tokeniser-methods">
+        <thead><tr><th scope="col">Method</th><th scope="col">Encoding <code>ab</code></th><th scope="col">Saved for reuse</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Character</th><td>One ID per character, <code>a</code> then <code>b</code>.</td>
+            <td>Characters in ID order, starting at 1. ID 0 represents an unknown character.</td></tr>
+          <tr><th scope="row">Byte-pair</th><td>Starts with the bytes for <code>a</code> and <code>b</code>. A matching saved rule can join them into <code>ab</code>.</td>
+            <td>Pairs of IDs in merge order, with each pair’s count during fitting. Loading the pairs rebuilds the pieces and their IDs.</td></tr>
+        </tbody>
+      </table>
+    </TableScroll>
+    <details className="explain__details">
+      <summary>Read how the two tokenisers work</summary>
+      <div className="explain-pair">
+        <ExplainPanel topic="tokens_char" />
+        <ExplainPanel topic="tokens_bpe" />
+      </div>
+    </details>
+  </section>;
+}
+
 export function TokeniserList() {
   const tokenisers = useQuery(tokenisersQuery);
   const datasets = useQuery(datasetsQuery);
@@ -86,6 +111,7 @@ export function TokeniserList() {
 
   return (
     <Page title="Tokenisers" guide="tokenisers" lede="Turn writing into numbered pieces for the model." actions={creating ? null : newButton}>
+      <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
       <p><Link to="/learn?lesson=text-and-tokenisation">Follow the guided tokeniser lesson</Link>
         {" · "}<Link to="/tokenisers/compare">Compare saved tokenisers</Link></p>
       {creating ? (
@@ -99,11 +125,8 @@ export function TokeniserList() {
         />
       ) : null}
       {content}
+      <TokeniserMethods />
       {tokenisers.isSuccess && <RunTrainingByHand stage="tokens" />}
-      <div className="explain-pair">
-        <ExplainPanel topic="tokens_char" />
-        <ExplainPanel topic="tokens_bpe" />
-      </div>
     </Page>
   );
 }

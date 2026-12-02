@@ -153,6 +153,8 @@ class CaptureJobs:
                 pinned = job.request.source
                 if (record.source.run_id != pinned.run_id or record.source.step != pinned.step
                         or record.source.revision != pinned.expected_revision or record.probe != job.request.probe
+                        or record.chosen_window != getattr(job.request, "chosen_window", None)
+                        or (job.request.include_arithmetic and record.arithmetic is None)
                         or result.capture.checksum != checksum(record)
                         or len(result.capture.model_dump_json().encode("utf-8")) > MAX_RECORD_BYTES):
                     raise failure("debugger_failed")

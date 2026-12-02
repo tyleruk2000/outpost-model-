@@ -21,6 +21,7 @@ save. A model trained on the dataset may repeat parts of its writing word for wo
 import json
 import re
 from collections.abc import Iterator
+from time import monotonic_ns
 from typing import Literal, TypedDict
 
 from fastapi import APIRouter, Request
@@ -39,7 +40,8 @@ from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.prompt import prompt_ids
 from modellab.training.runs import RunStore
 
-from modellab.chat.inspector import generation_record, router as inspector_router
+from modellab.chat.inspector import ChatTrace, generation_record, router as inspector_router, verified_chat_input
+from modellab.chat.measurements import ChatActivity, ReplyMeasurement, milliseconds
 
 router = APIRouter()
 router.include_router(inspector_router)
@@ -78,6 +80,7 @@ class GenerateRequest(GenerateOptions):
 
     text: str | None = None
     ids: list[int] | None = None
+    expected_revision: str | None = Field(default=None, pattern="^[a-f0-9]{64}$")
     # Parts of the model to switch off while it writes; None: the whole model. It then
     # writes without the key-value cache, and each step says so.
     ablation: AblationRequest | None = None
@@ -101,6 +104,7 @@ class ChatRequest(GenerateOptions):
 
     messages: list[Message]
     inspect_reply: bool = False
+    measure_inference: bool = Field(default=False, strict=True)
 
 
 def _empty_prompt() -> LabError:
@@ -114,7 +118,8 @@ def _check_privacy(request: Request, options: GenerateOptions) -> None:
 
 
 def _prepare(
-    request: Request, options: GenerateOptions, text: str | None, given_ids: list[int] | None = None
+    request: Request, options: GenerateOptions, text: str | None, given_ids: list[int] | None = None,
+    *, measurement: ReplyMeasurement | None = None,
 ) -> tuple[GeneratingAdapter, list[int]]:
     """Load the model, tokenise `text` (or check `given_ids`) and check the options,
     all before streaming.
@@ -125,9 +130,20 @@ def _prepare(
     """
     if text == "" and given_ids is None:
         raise _empty_prompt()
-    adapter = require_generating(load_adapter(request.app.state.data_dir, options.run_id, options.step, DEVICE))
+    if measurement is None:
+        loaded = load_adapter(request.app.state.data_dir, options.run_id, options.step, DEVICE)
+    else:
+        started = monotonic_ns()
+        loaded = load_adapter(request.app.state.data_dir, options.run_id, options.step, DEVICE, on_cache=measurement.cache_result)
+        measurement.model_load_ms = milliseconds(monotonic_ns() - started)
+    adapter = require_generating(loaded)
     vocab_size = adapter.describe()["vocab_size"]
     ids = prompt_ids(adapter.tokeniser, vocab_size, text, given_ids)
+    _check_forced(options, vocab_size)
+    return adapter, ids
+
+
+def _check_forced(options: GenerateOptions, vocab_size: int) -> None:
     for index, token_id in options.forced.items():
         if not 0 <= index < options.max_new_tokens:
             raise LabError(
@@ -142,7 +158,6 @@ def _prepare(
                 f"There is no token {token_id}; this vocabulary's ids run from 0 to {vocab_size - 1}.",
                 "Choose a token from the vocabulary.",
             )
-    return adapter, ids
 
 
 def _steps(
@@ -204,8 +219,17 @@ def _stream(events: Iterator[str]) -> StreamingResponse:
 @router.post("/api/generate")
 def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
     """Continue `text` (or `ids`): one event per new token, then the whole text."""
-    _check_privacy(request, body)
-    adapter, ids = _prepare(request, body, body.text, body.ids)
+    if body.expected_revision is not None:
+        if body.text is not None or body.step is None or body.step < 0 or not body.ids or len(body.ids) > 1024:
+            raise LabError("bad_prompt", "A recorded continuation needs a saved step and up to 1,024 exact input IDs.", status=422)
+        pin = ChatTrace(run_id=body.run_id, step=body.step, revision=body.expected_revision, ids=body.ids,
+                        confirm_private=body.confirm_private)
+        with verified_chat_input(pin, request) as (checked, ids):
+            adapter = require_generating(checked)
+            _check_forced(body, adapter.describe()["vocab_size"])
+    else:
+        _check_privacy(request, body)
+        adapter, ids = _prepare(request, body, body.text, body.ids)
     ablation = None
     if body.ablation is not None:
         # Checked before the stream, like everything else.
@@ -238,7 +262,10 @@ def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
         except Exception as error:
             yield _error_event(error)
 
-    return _stream(events())
+    response = _stream(events())
+    if body.expected_revision is not None:
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 class Segment(TypedDict):
@@ -371,7 +398,8 @@ def check_conversation(messages: list[Message]) -> None:
 
 
 def prepare_chat(
-    request: Request, options: GenerateOptions, messages: list[Message], system: list[str] | None = None
+    request: Request, options: GenerateOptions, messages: list[Message], system: list[str] | None = None,
+    *, measurement: ReplyMeasurement | None = None,
 ) -> tuple[GeneratingAdapter, str, list[int], list[Segment]]:
     """Check the conversation and the options, load the model and lay the script out,
     all before anything is streamed: the adapter, the prompt as text, its token ids and
@@ -383,9 +411,10 @@ def prepare_chat(
     encoded on their own and the ids are the same as for the whole text at once. Raises
     the errors of `check_conversation`, `_prepare` and `chat_prompt_ids`.
     """
+    started = monotonic_ns() if measurement else None
     check_conversation(messages)
     preamble = "".join(f"{_one_line(text)}\n" for text in system or [] if text.strip())
-    adapter, _ = _prepare(request, options, preamble + chat_prompt(messages))
+    adapter, _ = _prepare(request, options, preamble + chat_prompt(messages), measurement=measurement)
     prompt, ids, segments = chat_prompt_ids(adapter.tokeniser, adapter.describe()["vocab_size"], messages)
     if preamble:
         before: list[Segment] = []
@@ -399,6 +428,8 @@ def prepare_chat(
         shift = len(before_ids)
         segments = before + [{**segment, "start": segment["start"] + shift} for segment in segments]
         prompt, ids = preamble + prompt, before_ids + ids
+    if measurement:
+        measurement.token_preparation_ms = milliseconds(monotonic_ns() - started) - measurement.model_load_ms
     return adapter, prompt, ids, segments
 
 
@@ -430,6 +461,21 @@ def reply_of(tokeniser: Tokeniser, new_ids: list[int]) -> tuple[str, list[int]]:
     return reply, reply_ids
 
 
+class _ChatStream(StreamingResponse):
+    def __init__(self, events: Iterator[str], activity: ChatActivity, measurement: ReplyMeasurement | None):
+        super().__init__(events, media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+        self.activity = activity
+        self.measurement = measurement
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.activity.close()
+            if self.measurement:
+                self.measurement.close()
+
+
 @router.post("/api/chat")
 def chat(body: ChatRequest, request: Request) -> StreamingResponse:
     """The model's reply to the conversation: first the exact prompt it was given, then
@@ -442,27 +488,52 @@ def chat(body: ChatRequest, request: Request) -> StreamingResponse:
     of the reply; see `context`).
     """
     _check_privacy(request, body)
-    adapter, prompt, ids, segments = prepare_chat(request, body, body.messages)
-    read = context(segments, adapter.describe()["block_size"])
+    activity = ChatActivity()
+    measurement = None
+    try:
+        if body.measure_inference:
+            state = request.app.state
+            measurement = ReplyMeasurement(activity, lambda: (state.worker.active_run_id is not None, state.knowledge.busy()))
+        adapter, prompt, ids, segments = prepare_chat(request, body, body.messages, measurement=measurement)
+        read = context(segments, adapter.describe()["block_size"])
+    except BaseException:
+        activity.close()
+        if measurement:
+            measurement.close()
+        raise
 
     def events() -> Iterator[str]:
         first = {"prompt": prompt, "ids": ids, **read}
         if body.inspect_reply:
             first["generation"] = generation_record(adapter, body)
+        if measurement:
+            first["measurement"] = measurement.snapshot(len(ids))
         yield _event(first)
         try:
             new_ids: list[int] = []
             total_ms = 0.0
+            if measurement:
+                measurement.generation_started = monotonic_ns()
             for step in reply_steps(adapter, ids, body):
                 new_ids.append(step["token"]["id"])
                 total_ms += step["ms"]
-                yield _event(_rounded(step))
+                if measurement:
+                    measurement.token_completed()
+                event = _rounded(step)
+                # Decode the accumulated IDs together so a later byte can complete
+                # a character. The tokeniser uses U+FFFD for incomplete UTF-8.
+                event["reply_prefix"], _ = reply_of(adapter.tokeniser, new_ids)
+                if measurement:
+                    event["measurement"] = measurement.snapshot(len(ids))
+                yield _event(event)
             reply, reply_ids = reply_of(adapter.tokeniser, new_ids)
             done = {"done": True, "text": reply, "ids": reply_ids, "total_ms": round(total_ms, 3)}
             if body.inspect_reply:
                 done["stop_reason"] = "newline" if len(reply_ids) < len(new_ids) else "token_limit"
+            if measurement:
+                done["measurement"] = measurement.snapshot(len(ids), complete=True)
             yield _event(done)
         except Exception as error:
             yield _error_event(error)
 
-    return _stream(events())
+    return _ChatStream(events(), activity, measurement)

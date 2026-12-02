@@ -65,6 +65,13 @@ describe("Tokenisers list", () => {
     renderAt("/tokenisers");
     expect(await screen.findByRole("heading", { name: "No tokenisers yet" })).toBeInTheDocument();
     expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
+    const methods = within(screen.getByRole("table", { name: "How character and byte-pair tokenisers differ" }));
+    expect(methods.getByRole("row", { name: /^Character / })).toHaveTextContent("One ID per character");
+    const character = within(methods.getByRole("row", { name: /^Character / }));
+    expect(character.getByRole("cell", { name: /characters in ID order/i })).toHaveTextContent(/ID 0.*unknown/);
+    const bytePair = within(methods.getByRole("row", { name: /Byte-pair .* saved rule/i }));
+    expect(bytePair.getByRole("cell", { name: /pairs of IDs in merge order/i })).toHaveTextContent(/count.*piece.*ID/i);
+    expect(screen.getByText("Read how the two tokenisers work", { selector: "summary" }).closest("details")).not.toHaveAttribute("open");
   });
 
   it("shows the server's error", async () => {

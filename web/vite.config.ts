@@ -64,8 +64,10 @@ export default defineConfig({
   preview: { host: "127.0.0.1" },
   build: {
     outDir: "dist",
+    license: { fileName: "assets/third-party-licences.txt" },
     sourcemap: true,
     rolldownOptions: {
+      input: { app: "index.html", coding: "coding-lab.html" },
       output: {
         codeSplitting: {
           groups: [

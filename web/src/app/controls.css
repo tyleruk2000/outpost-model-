@@ -136,6 +136,13 @@ a.button {
   font-weight: var(--weight-medium);
 }
 
+.teaching-table caption {
+  text-align: start;
+  color: var(--section-accent);
+  font-weight: var(--weight-medium);
+  padding-block-end: var(--space-2);
+}
+
 .data-table tbody tr:last-child > * {
   border-block-end: 0;
 }

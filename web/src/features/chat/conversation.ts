@@ -7,7 +7,7 @@
  * in the text the model read.
  */
 
-import type { ChatMessage, GenStep, PromptContext, ReplyGeneration } from "../../api/types";
+import type { ChatMeasurement, ChatMessage, GenStep, PromptContext, ReplyGeneration } from "../../api/types";
 
 export type ReplyStatus = "streaming" | "done" | "stopped" | "failed";
 
@@ -23,8 +23,11 @@ export interface Reply {
   context: PromptContext | null;
   /** Every step as it arrived, the one that wrote the newline included. */
   steps: GenStep[];
-  /** The reply as the server gave it at the end; null until then. */
+  /** The last server-decoded prefix (or the final text); older streams may only give final text. */
   text: string | null;
+  canonicalPrefix?: boolean | undefined;
+  measureRequested?: boolean | undefined;
+  measurement?: ChatMeasurement | undefined;
   /** The reply's own token ids as the server gave them at the end (without the line's end); null until then. */
   ids: number[] | null;
   /** The seed it was asked for with. */
@@ -61,8 +64,8 @@ export function inScript(reply: Reply): boolean {
  * an unfinished one's is what arrived, cut as the server cuts it: up to the first
  * newline, without the space that follows "Model:".
  *
- * Token texts are joined here, so a token holding only part of a character (byte-pair
- * encoding over bytes) reads as U+FFFD; the server's own text is decoded from the ids.
+ * Older unfinished streams lack a cumulative decode. Preserve what those streams
+ * displayed, including any replacement characters produced by their separate pieces.
  */
 export function replyText(reply: Reply): string {
   if (reply.text !== null) return reply.text;
@@ -96,17 +99,6 @@ export function sentTurns(turns: Turn[], index: number): number[] {
 /** How many replies come before turn `before` (all of them if left out). */
 export function replyCount(turns: Turn[], before = turns.length): number {
   return turns.slice(0, before).filter((turn) => turn.role === "model").length;
-}
-
-/** Text for the prediction after step `index`: the prompt and the reply including that step's token. */
-export function promptUpTo(reply: Reply, index: number): string {
-  return (
-    (reply.prompt ?? "") +
-    reply.steps
-      .slice(0, index + 1)
-      .map((step) => step.token.text)
-      .join("")
-  );
 }
 
 /** IDs for the prediction after step `index`, or null before the prompt's IDs arrive. */

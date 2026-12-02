@@ -12,6 +12,7 @@ import { LayerStats } from "../../runs/LayerStats";
 import { LearningRateChart, LossChart, SpeedCharts, UpdateSpeedChart } from "../../runs/RunCharts";
 import { WhereTimeGoes } from "../../runs/WhereTimeGoes";
 import { useRunMetrics } from "../../runs/metrics";
+import { archiveOffline } from "../../storage/ArchiveNotice";
 import { microscopeSearch } from "../paths";
 import "../../runs/runs.css";
 import { evaluatedAt, perplexity, retainedWork } from "./evidence";
@@ -216,7 +217,8 @@ function Measurements({ run, step, comparisonStep, vocabSize }: Props) {
     <Detail label="Prediction quality charts">
       <p>Use the arrow keys on a chart or point to a reading. Dashed lines show the selected saves.
         Evaluation dots stay at the steps where the lab measured them.</p>
-      <LossChart steps={steps} evals={evals} checkpoints={run.checkpoints} vocabSize={vocabSize} selectedMarkers={markers} />
+      <LossChart steps={steps} evals={evals} checkpoints={run.checkpoints} savedSteps={archiveOffline(run) ? [] : run.steps_available}
+        vocabSize={vocabSize} selectedMarkers={markers} />
     </Detail>
     <Detail label="Learning controls and weight charts">
       <LearningRateChart steps={steps} selectedMarkers={markers} />

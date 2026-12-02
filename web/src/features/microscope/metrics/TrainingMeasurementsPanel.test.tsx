@@ -64,6 +64,23 @@ it("separates an initial save, an unevaluated intermediate save and the actual l
   expect(screen.queryByText(evals[0]!.sample)).not.toBeInTheDocument();
 });
 
+it.each([true, false])("shows each evaluation’s actual saved weights when its location is connected: %s", async connected => {
+  const user = userEvent.setup();
+  const evaluation = evals[0]!;
+  setRows({ steps, evals: [{ ...evaluation, step: 2 }, evaluation] });
+  renderWithApp(<TrainingMeasurementsPanel run={{ ...run, checkpoint_location_connected: connected }}
+    step={2} comparisonStep={3} vocabSize={32} />);
+  await user.click(await screen.findByText("Prediction quality charts"));
+  const table = within(screen.getByRole("table", { name: "Recorded evaluations in nats per token" }));
+  const snapshot = table.getByRole("row", { name: /^2 / });
+  const checkpoint = table.getByRole("row", { name: /^3 / });
+  expect(within(snapshot).getByRole("cell", { name: connected ? "Snapshot" : "Unavailable" })).toBeVisible();
+  expect(within(checkpoint).getByRole("cell", { name: connected ? "Checkpoint" : "Unavailable" })).toBeVisible();
+  const plot = screen.getByRole("figure", { name: /loss.*against step/i });
+  const markers = Array.from(plot.querySelectorAll(".chart__marker--selected title"), title => title.textContent);
+  expect(markers).toEqual(["Selected save, step 2", "Compared save, step 3"]);
+});
+
 it("keeps legacy token counts and unmeasured movement unavailable", async () => {
   const user = userEvent.setup();
   setRows({ steps: [{ type: "run.step", run_id: id, step: 2, loss: 2, lr: 0.001, grad_norm: 2, tokens_per_s: 32 }], evals: [] });

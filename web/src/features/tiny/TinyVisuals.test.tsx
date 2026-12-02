@@ -1,0 +1,117 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import { expect, it } from "vitest";
+import { renderWithApp } from "../../test/render";
+import { TinyEvidence } from "./TinyEvidence";
+import type { Trace } from "./types";
+
+const initial: Trace = {
+  step: 0, run_id: "tiny", revision: "initial", source_revision: null,
+  weight_bytes: 40, optimiser_bytes: 0, activation_bytes: 0,
+  parameters: {
+    "tok_emb.weight": { shape: [2, 2], after: [-2, 1, 0, -1] },
+    "pos_emb.weight": { shape: [3, 2], after: [0, 1, 2, 3, 4, 5] },
+  },
+};
+
+const captured: Trace = {
+  ...initial, step: 1, revision: "captured", source_revision: "initial",
+  inputs: [0, 1], targets: [1, 0], vocabulary: ["a", "b"],
+  loss: 1.5, after_loss: 0.5, position_loss: [2, 1],
+  parameters: {
+    ...initial.parameters,
+    "tok_emb.weight": { shape: [2, 2], before: [-2, 1, 0, -1], after: [-1.75, 1, 0, -1.25],
+      gradient: [-3, 2, 0, 1], gradient_clipped: [-1.5, 1, 0, 0.5] },
+  },
+  forward: {
+    attention: { shape: [1, 1, 2, 2], values: [1, 0, 0.75, 0.25] },
+    excluded: { shape: [1, 1, 2, 2], values: [0, 1, 0, 0] },
+    probabilities: { shape: [1, 2, 2], values: [0.9, 0.1, 0.5, 0.5] },
+    mlp_activation: { shape: [1, 2, 3], values: [-1, 0, 1, -2, 0, 2] },
+  },
+  after_probabilities: { shape: [1, 2, 2], values: [0.7, 0.3, 0.8, 0.2] },
+};
+
+it("opens the tied token table or the position table from the starting model diagram", () => {
+  renderWithApp(<TinyEvidence trace={initial} depth="Beginner" />);
+  const network = screen.getByRole("region", { name: "Network diagram" });
+  expect(within(network).getByRole("button", { name: /Position embedding/ })).toHaveTextContent("3 × 2");
+  fireEvent.click(within(network).getByRole("button", { name: /Position embedding/ }));
+  expect(screen.getByRole("group", { name: /Saved weight.*3 by 2/ })).toBeInTheDocument();
+  expect(screen.getByLabelText("Parameter")).toHaveValue("pos_emb.weight");
+  fireEvent.click(within(network).getByRole("button", { name: /Tied output projection/ }));
+  expect(screen.getByLabelText("Parameter")).toHaveValue("tok_emb.weight");
+  fireEvent.click(screen.getByRole("button", { name: "Predictions" }));
+  expect(screen.getByText(/No training capture at step 0/)).toBeVisible();
+  expect(screen.queryByRole("list", { name: /Prediction candidates/ })).not.toBeInTheDocument();
+});
+
+it("uses one signed scale for both weight maps and a separate scale for their actual differences", () => {
+  renderWithApp(<TinyEvidence trace={captured} depth="Beginner" />);
+  expect(screen.getByRole("img", { name: /Colour scale from -2 to 2.*Before and after/ })).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: /Colour scale from -0.25 to 0.25.*Difference/ })).toBeInTheDocument();
+  const deltaMap = screen.getByRole("group", { name: /Difference heatmap/ });
+  fireEvent.keyDown(deltaMap, { key: "ArrowDown" });
+  fireEvent.keyDown(deltaMap, { key: "ArrowRight" });
+  fireEvent.keyDown(deltaMap, { key: "Enter" });
+  const values = screen.getByRole("region", { name: "Selected weight" });
+  expect(within(values).getByText("-0.25")).toBeInTheDocument();
+  expect(within(values).getByText("-1.25")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Gradients" }));
+  const gradients = screen.getByRole("region", { name: "Selected gradient" });
+  expect(within(gradients).getByText("0.5")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: /Gradient distribution/ })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Gradient distribution after clipping" })).toBeInTheDocument();
+});
+
+it("uses zero-based heatmap coordinates and keeps the sign of a saved zero", () => {
+  renderWithApp(<TinyEvidence trace={{ ...initial, parameters: { ...initial.parameters,
+    "tok_emb.weight": { shape: [2, 2], after: [-2, -0, 0, -1] },
+  } }} depth="Technical" />);
+  const map = screen.getByRole("group", { name: /Saved weight heatmap/ });
+  fireEvent.keyDown(map, { key: "ArrowRight" });
+  expect(screen.getByTestId("heatmap-readout")).toHaveTextContent("Token 0 → Column 1: -0");
+  fireEvent.keyDown(map, { key: "Enter" });
+  const selected = screen.getByRole("region", { name: "Selected weight" });
+  expect(selected).toHaveTextContent("Selected [0, 1]");
+  expect(within(selected).getByText("-0")).toBeInTheDocument();
+  const row = screen.getByRole("button", { name: "Select [0, 1]" }).closest("tr")!;
+  expect(within(row).getByText("-0")).toBeInTheDocument();
+});
+
+it("links the captured token ID and position to their own embedding rows", () => {
+  renderWithApp(<TinyEvidence trace={{ ...captured, inputs: [1, 0] }} depth="Beginner" />);
+  const selected = screen.getByRole("region", { name: "Selected weight" });
+  expect(selected).toHaveTextContent("Selected [1, 0]");
+  const map = screen.getByRole("group", { name: /After heatmap/ });
+  fireEvent.keyDown(map, { key: "ArrowRight" });
+  fireEvent.keyDown(map, { key: "Enter" });
+  fireEvent.click(screen.getByRole("button", { name: "Position 2, token 0" }));
+  expect(selected).toHaveTextContent("Selected [0, 1]");
+  expect(selected).toHaveTextContent('Token 0 "a"');
+  fireEvent.click(screen.getByRole("button", { name: /Position embedding/ }));
+  expect(screen.getByRole("region", { name: "Selected weight" })).toHaveTextContent("Selected [1, 0]");
+});
+
+it("reads a saved causal mask and links the query position to paired predictions and activations", () => {
+  renderWithApp(<TinyEvidence trace={captured} depth="Beginner" />);
+  const network = screen.getByRole("region", { name: "Network diagram" });
+  fireEvent.click(within(network).getByRole("button", { name: /Causal attention/ }));
+  const map = screen.getByRole("group", { name: /Causal attention map/ });
+  fireEvent.keyDown(map, { key: "ArrowRight" });
+  fireEvent.keyDown(map, { key: "Enter" });
+  expect(screen.getByRole("region", { name: "Selected attention cell" })).toHaveTextContent("Blocked by the causal mask");
+  fireEvent.keyDown(map, { key: "ArrowDown" });
+  fireEvent.keyDown(map, { key: "Enter" });
+  expect(screen.getByRole("button", { name: "Position 2, token 1" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("region", { name: "Selected attention cell" })).toHaveTextContent("0.25");
+  fireEvent.click(screen.getByRole("button", { name: "Predictions" }));
+  const candidates = screen.getByRole("list", { name: /Prediction candidates at position 2/ });
+  expect(within(candidates).getByText("80%")).toBeInTheDocument();
+  expect(within(candidates).getByText("True next token")).toBeInTheDocument();
+  fireEvent.click(within(network).getByRole("button", { name: /GELU/ }));
+  const activation = screen.getByRole("group", { name: /GELU activation heatmap.*2 by 3/ });
+  fireEvent.keyDown(activation, { key: "ArrowRight" });
+  fireEvent.keyDown(activation, { key: "ArrowRight" });
+  fireEvent.keyDown(activation, { key: "Enter" });
+  expect(screen.getByRole("region", { name: "Selected activation" })).toHaveTextContent("2");
+});

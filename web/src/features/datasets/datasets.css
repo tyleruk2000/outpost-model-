@@ -24,13 +24,6 @@
   background: var(--series-2);
 }
 
-.split__legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
-  font-size: var(--text-sm);
-}
-
 .split__key {
   display: inline-flex;
   align-items: center;
@@ -39,7 +32,7 @@
 
 .split__key::before {
   content: "";
-  inline-size: var(--space-4);
+  flex: 0 0 var(--space-3);
   block-size: var(--space-3);
   border-radius: var(--radius-sm);
 }
@@ -154,22 +147,11 @@
 .dataset-origins details { margin-block-start: var(--space-3); }
 .dataset-origins summary { cursor: pointer; }
 .dataset-confirm p, .dataset-controls .state { flex-basis: 100%; }
-.split__legend .split__key { flex-wrap: wrap; }
-
-.dataset-story__steps {
+.dataset-story__history summary { color: var(--section-accent); cursor: pointer; }
+.dataset-story__detail {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: var(--space-3);
-  list-style: none;
-  padding: 0;
-}
-.dataset-story__steps li {
-  min-inline-size: 0;
-  padding: var(--space-4);
-  border: var(--line-width) solid var(--line-1);
-  border-radius: var(--radius-md);
+  gap: var(--space-2);
+  max-inline-size: var(--measure);
+  margin-block-start: var(--space-3);
   overflow-wrap: anywhere;
 }
-.dataset-story__steps h3 { font-size: var(--text-md); margin-block: 0 var(--space-2); }
-.dataset-story__steps p { margin-block: 0 var(--space-2); }
-.split__key { flex-wrap: wrap; }

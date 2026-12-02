@@ -11,6 +11,11 @@ dependencies of its own, each under its own licence; the lock files
 Nothing from these packages is copied into this repository; they are installed by
 `uv` and `pnpm`.
 
+The web build includes the bundled dependency notices at `assets/third-party-licences.txt`.
+The optional coding laboratory uses CPU PyTorch and NumPy from its separate Linux
+lock at `runtime/coding-laboratory/uv.lock`. Its debugger uses CPython’s standard
+library. The image retains the installed packages’ own licence files.
+
 ## Ported from Outpost
 
 The download manager (`server/modellab/downloads/`: its states, resumable transfers with
@@ -65,6 +70,8 @@ To read a ZIM collection, install zim-tools on the server machine and make its `
 | --- | --- | --- | --- |
 | react, react-dom | 19.3.1 | MIT | The user interface |
 | react-router | 8.5.3 | MIT | Screens and addresses |
+| codemirror, @codemirror/state, @codemirror/view | 6.0.2, 6.7.6, 6.44.2 | MIT | Editing Python and marking breakpoint lines in the coding laboratory |
+| @codemirror/lang-python, @codemirror/language, @lezer/highlight | 6.2.1, 6.13.1, 1.2.5 | MIT | Reading Python syntax and colouring the editor text |
 | @tanstack/react-query | 5.108.4 | MIT | Fetching and caching API data |
 | d3-zoom, d3-selection | 3.0.1, 3.0.1 | ISC | Zooming and panning the Walkthrough's flow view (they bring d3-drag, d3-transition, d3-interpolate, d3-dispatch, d3-timer, d3-color, all ISC, and d3-ease, BSD-3-Clause) |
 | d3-shape | 3.2.1 | ISC | The flow view's curved links (with d3-path, ISC) |

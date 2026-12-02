@@ -77,6 +77,7 @@ export function DatasetList() {
 
   return (
     <Page title="Datasets" guide="datasets" lede="Collect examples before teaching a model to predict text." actions={creating ? null : newButton}>
+      <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
       {creating ? (
         <NewDatasetForm
           onCreated={(dataset) => {

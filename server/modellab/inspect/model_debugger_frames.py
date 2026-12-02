@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 
 MAX_ARCHIVE_BYTES = 8 * 1024**2
 MAX_PACKET_BYTES = 24 * 1024
-MAX_RECORD_BYTES = 256 * 1024
+MAX_RECORD_BYTES = 1024 * 1024
 MAX_PARAMETERS = 262_144
 MAX_VOCAB = 512
 MAX_BATCH = 4
@@ -73,11 +73,19 @@ class Probe(Frozen):
     head: int = Field(ge=0, lt=MAX_HEADS)
 
 
+class ChosenWindow(Frozen):
+    version: Literal[1] = 1
+    start: int = Field(ge=0, lt=MAX_IDS)
+    width: int = Field(ge=1, le=MAX_CONTEXT)
+
+
 class CapturePacket(Frozen):
     source: Source
     vocabulary: Vocabulary
     batch: VerifiedBatch
     probe: Probe
+    include_arithmetic: bool = False
+    chosen_window: ChosenWindow | None = None
 
 
 class Build(Frozen):
@@ -209,6 +217,29 @@ class Evaluation(Frozen):
     mean_nats: FiniteFloat
 
 
+class NeuronArithmetic(Frozen):
+    inputs: Annotated[Numbers, Field(max_length=MAX_WIDTH)]
+    weights: Annotated[Numbers, Field(max_length=MAX_WIDTH)]
+    bias: FiniteFloat
+    before_gelu: FiniteFloat
+    after_gelu: FiniteFloat
+
+
+class ForwardArithmetic(Frozen):
+    """One selected query/head and one real feed-forward neuron, before the update."""
+
+    query: Annotated[Numbers, Field(max_length=MAX_WIDTH)]
+    keys: tuple[Annotated[Numbers, Field(max_length=MAX_WIDTH)], ...] = Field(max_length=MAX_CONTEXT)
+    values: tuple[Annotated[Numbers, Field(max_length=MAX_WIDTH)], ...] = Field(max_length=MAX_CONTEXT)
+    dot_products: Annotated[Numbers, Field(max_length=MAX_CONTEXT)]
+    scaled_scores: Annotated[Numbers, Field(max_length=MAX_CONTEXT)]
+    excluded: tuple[bool, ...] = Field(max_length=MAX_CONTEXT)
+    probabilities: Annotated[Numbers, Field(max_length=MAX_CONTEXT)]
+    used_weights: Annotated[Numbers, Field(max_length=MAX_CONTEXT)]
+    mixed_values: Annotated[Numbers, Field(max_length=MAX_WIDTH)]
+    mlp: NeuronArithmetic | None
+
+
 class CaptureRecord(Frozen):
     version: Literal[1] = 1
     source: Source
@@ -232,6 +263,8 @@ class CaptureRecord(Frozen):
     optimiser: Optimiser
     weights: Weights
     evaluation: Evaluation
+    arithmetic: ForwardArithmetic | None = Field(default=None, exclude_if=lambda value: value is None)
+    chosen_window: ChosenWindow | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 def checksum(record: CaptureRecord) -> str:

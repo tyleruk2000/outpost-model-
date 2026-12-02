@@ -5,21 +5,19 @@
  * the last can be asked for again.
  */
 
-import { ChatPointLink } from "./ChatPointLink";
 import { formatCount } from "../../components/format";
 import { ErrorState } from "../../components/StateViews";
 import { TokenStrip } from "../../components/TokenStrip";
+import { InferenceMeasurements } from "./InferenceMeasurements";
 import { howItEnded, inScript, isIncomplete, type Reply, replyText, type TokenRef, type Turn } from "./conversation";
 
 export interface TranscriptProps {
-  runId?: string;
-  checkpoint?: number;
-  confirmed?: boolean;
   turns: Turn[];
   plain: boolean;
   selection: TokenRef | null;
   onSelect: (token: TokenRef) => void;
   onExplain?: (token: TokenRef) => void;
+  onContinue?: (token: TokenRef) => void;
   historical?: boolean;
   /** Ask for the last reply again; null while a reply is being written. */
   onRetry: (() => void) | null;
@@ -60,7 +58,7 @@ export function announcement(turns: Turn[]): string {
   return isIncomplete(last.reply) ? `Model (incomplete): ${said}` : `Model: ${said}`;
 }
 
-export function Transcript({ confirmed = false, runId, checkpoint, turns, plain, selection, onSelect, onRetry, onExplain, historical = false }: TranscriptProps) {
+export function Transcript({ turns, plain, selection, onSelect, onRetry, onExplain, onContinue, historical = false }: TranscriptProps) {
   const live = (
     <p className="visually-hidden" role="status" aria-live="polite">
       {announcement(turns)}
@@ -93,7 +91,7 @@ export function Transcript({ confirmed = false, runId, checkpoint, turns, plain,
           const incomplete = isIncomplete(reply);
           const isLast = index === turns.length - 1;
           const text = replyText(reply);
-          const continuation = howItEnded(reply) === "limit" && runId && checkpoint !== undefined && reply.steps.length > 0;
+          const continuation = howItEnded(reply) === "limit" && reply.steps.length > 0;
           return (
             <li
               key={index}
@@ -117,6 +115,8 @@ export function Transcript({ confirmed = false, runId, checkpoint, turns, plain,
                   />
                 )}
                 {reply.status === "failed" && !historical ? <ErrorState error={reply.error} /> : null}
+                {!historical && (reply.measureRequested || reply.measurement) &&
+                  <InferenceMeasurements value={reply.measurement} running={reply.status === "streaming"} />}
                 <p className="chat-turn__meta">
                   <span>
                     {summary(reply)}
@@ -124,12 +124,8 @@ export function Transcript({ confirmed = false, runId, checkpoint, turns, plain,
                   </span>
                   {reply.steps.length > 0 && onExplain && <button type="button" className="button button--small"
                     onClick={() => onExplain({ turn: index, step: 0 })}>Explain this reply</button>}
-                  {continuation && runId && checkpoint !== undefined ? (
-                    <span>
-                      <ChatPointLink confirmed={confirmed} runId={runId} checkpoint={checkpoint} reply={reply} index={reply.steps.length - 1} panel="step">Continue this text in Explore</ChatPointLink>
-                      {reply.promptIds === null ? " Explore will cut this text into tokens again because the exact token IDs are unavailable. With byte-pair tokens this can change the input and its continuation." : null}
-                    </span>
-                  ) : null}
+                  {continuation && onContinue && <button type="button" className="button button--small"
+                    onClick={() => onContinue({ turn: index, step: reply.steps.length - 1 })}>Continue this text in Explore</button>}
                   {incomplete && isLast && onRetry ? (
                     <button type="button" className="button button--small" onClick={onRetry}>
                       Retry

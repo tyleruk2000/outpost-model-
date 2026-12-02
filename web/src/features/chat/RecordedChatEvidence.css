@@ -44,6 +44,28 @@
 .recorded-chat__path h3 {
   font-size: var(--text-md);
 }
+.recorded-chat__original {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-2) var(--space-3);
+  min-inline-size: 0;
+}
+.recorded-chat__original > * {
+  min-inline-size: 0;
+}
+.recorded-chat__original h3 {
+  font-size: var(--text-md);
+}
+.recorded-chat__original pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 10rem;
+  overflow: auto;
+  padding: var(--space-2);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+}
 .recorded-chat__window code,
 .recorded-chat__dropped {
   display: inline-block;
@@ -70,4 +92,14 @@
 }
 .recorded-chat details > :not(summary) {
   margin-block-start: var(--space-2);
+}
+.chat-measurements__rss {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin-block: var(--space-3);
+}
+.chat-measurements__rss > p {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }

@@ -1,0 +1,201 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { api } from "../../api/client";
+import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { useAccessRequired } from "../access/session";
+import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
+import { guideForScreen } from "../guides/guideSlugs";
+import { tokenisersQuery } from "../tokenisers/queries";
+import { TinyEvidence } from "./TinyEvidence";
+import { active, base, count, type Depth, type Detail, type Run, type Trace } from "./types";
+import "./tiny.css";
+
+function requestId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, "0")).join("");
+}
+
+// Losing an HTTP reply keeps its request identity. A deliberate retry of the
+// same action resolves the durable outcome even after the worker has advanced.
+function useAction() {
+  const controller = useRef<AbortController | null>(null);
+  const attempt = useRef({signature: "", key: ""});
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => () => { controller.current?.abort(); }, []);
+  async function run<T>(signature: string, perform: (key: string, signal: AbortSignal) => Promise<T>, accept: (value: T) => void) {
+    if (controller.current) return;
+    if (attempt.current.signature !== signature) attempt.current = {signature, key: requestId()};
+    const ctl = new AbortController();
+    controller.current = ctl;
+    setError(null); setPending(true);
+    try {
+      const result = await perform(attempt.current.key, ctl.signal);
+      if (!ctl.signal.aborted) {attempt.current.signature = ""; accept(result);}
+    } catch (e) {
+      if (!ctl.signal.aborted) setError(e);
+    } finally {
+      if (!ctl.signal.aborted) setPending(false);
+      controller.current = null;
+    }
+  }
+  return { run, error, pending };
+}
+
+function NewModel({opened}: {opened: (id: string) => void}) {
+  const datasets = useQuery(datasetsQuery), tokenisers = useQuery(tokenisersQuery);
+  const [datasetId, setDataset] = useState("");
+  const [tokeniserId, setTokeniser] = useState("");
+  const [horizon, setHorizon] = useState("32");
+  const [confirmed, setConfirmed] = useState(false);
+  const action = useAction();
+  const dataset = datasets.data?.find(d => d.id === datasetId);
+  const match = tokenisers.data?.filter(t => t.dataset_id === datasetId && t.status === "ready") ?? [];
+  const selected = match.find(t => t.id === tokeniserId);
+  const body = {dataset_id: datasetId || null, tokeniser_id: tokeniserId || null, horizon: Number(horizon), confirm_private: confirmed};
+  return <section className="tiny-panel" aria-label="Initialise a tiny model">
+    <h2>Start before the first update</h2>
+    <p>Choose the text and how many updates the model may take. The worker prepares the text, creates the weights and saves step 0. The first training example waits until you ask for an update.</p>
+    <form onSubmit={e => { e.preventDefault(); void action.run(JSON.stringify(body), (key, signal) => api.post<Detail>(base, {...body, request_id: key}, {signal}), run => opened(run.id)); }}>
+      <div className="tiny-fields">
+        <label>Training text <select value={datasetId} disabled={action.pending} onChange={e => {setDataset(e.target.value); setTokeniser(""); setConfirmed(false);}}>
+          <option value="">The red hen and the red cat · authored recipe</option>
+          {datasets.data?.filter(datasetIsUsable).map(d => <option key={d.id} value={d.id}>{d.name}{d.private ? " (private)" : ""}</option>)}
+        </select></label>
+        {datasetId && <label>Matching tokeniser <select value={tokeniserId} disabled={action.pending} onChange={e => setTokeniser(e.target.value)}>
+          <option value="">Choose a ready tokeniser</option>
+          {match.map(t => <option value={t.id} key={t.id}>{t.type} · {t.vocab_size} entries · {t.id}</option>)}
+        </select></label>}
+        <label>Planned updates <input type="number" value={horizon} min={1} max={128} step={1} required onChange={e => setHorizon(e.target.value)} disabled={action.pending}/></label>
+      </div>
+      {!datasetId && <p><q>the red hen sat on the mat.</q> and <q>the red cat sat on the mat.</q> repeat on separate lines. The recipe fits a vocabulary of characters on its training split. Each letter, space and line break has a token ID.</p>}
+      {dataset?.private && <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/> Use this private dataset</label>}
+      {datasetId && !match.length && <p>No ready matching tokeniser. <Link to="/tokenisers">Open Tokenisers</Link></p>}
+      {selected && selected.vocab_size > 128 && <p>This vocabulary exceeds the 128-entry lesson limit. <Link to="/train">Use ordinary Train</Link>.</p>}
+      <p>One layer, one attention head, eight numbers per token and sixteen input positions. The input table also scores the outputs. Training uses one window at a time, float32 on the CPU and zero dropout. The fixed horizon sets the learning-rate schedule.</p>
+      <button className="button button--primary" disabled={action.pending || !!(datasetId && (!selected || selected.vocab_size > 128)) || (dataset?.private && !confirmed)}>Initialise</button>
+    </form>
+    {action.pending && <Loading label="Initialising the tiny run"/>}
+    {action.error != null && <ErrorState error={action.error}/>}
+    {(datasets.error || tokenisers.error) && <ErrorState error={datasets.error || tokenisers.error}/>}
+  </section>;
+}
+
+function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void}) {
+  const client = useQueryClient(), action = useAction();
+  const url = `${base}/${id}`;
+  const q = useQuery({queryKey: ["tiny-run", id], queryFn: ({signal}) => api.get<Detail>(url, {signal}),
+    refetchInterval: query => active(query.state.data?.status) ? 350 : 5000, retry: false});
+  const [confirmed, setConfirmed] = useState(false);
+  const [steps, setSteps] = useState("1");
+  const [desired, setDesired] = useState<number | null>(null);
+  const [view, setView] = useState<{step: number; private: boolean; checkpoint: boolean; revision: string} | null>(null);
+  const [predictionStep, setPredictionStep] = useState<number | null>(null);
+  const [prediction, setPrediction] = useState<{step: number; trace_step: number; revision: string; probabilities: number[][]} | null>(null);
+  const run = q.data;
+  const privacy = !!run?.private;
+  const canRead = !!run && !q.error && (!privacy || confirmed);
+  const hasView = !!view && canRead && view.private === privacy;
+  const trace = useQuery({queryKey: ["tiny-evidence", id, view?.step, view?.revision, view?.checkpoint, privacy, confirmed], enabled: hasView,
+    gcTime: 0, staleTime: Infinity, retry: false, refetchOnWindowFocus: false,
+    queryFn: ({signal}) => api.post<Trace>(`${url}/steps/${view!.step}${view!.checkpoint ? "/weights" : ""}`,
+      {...(view!.checkpoint ? {revision: view!.revision} : {}), confirm_private: confirmed}, {signal})});
+  useEffect(() => {
+    if (!view || !hasView) return;
+    const timer = window.setTimeout(() => {setView(null); setConfirmed(false); setPrediction(null);}, 15 * 60 * 1000);
+    return () => clearTimeout(timer);
+  }, [view, hasView]);
+  useEffect(() => {
+    setConfirmed(false); setView(null); setPrediction(null);
+  }, [privacy]);
+  if (q.isPending) return <Loading label="Opening the tiny run"/>;
+  if (q.error || !run) return <ErrorState error={q.error} retry={() => void q.refetch()}/>;
+  const remaining = run.horizon - Math.max(run.step, 0), busy = active(run.status);
+  const uncertain = run.operations.find(op => op.status === "uncertain");
+  const latest = run.receipts.at(-1);
+  const selected = run.receipts.find(r => r.step === desired) ?? latest;
+  const selectedModel = run.receipts.find(r => r.step === predictionStep) ?? latest;
+  const refresh = (next?: Detail) => {
+    if (next) client.setQueryData(["tiny-run", id], next);
+    void q.refetch(); void client.invalidateQueries({queryKey: ["tiny-runs"]});
+  };
+  const advance = (capture: boolean) => {
+    if (!run.revision) return;
+    const body = {count: capture ? 1 : Number(steps), capture, revision: run.revision, confirm_private: confirmed};
+    void action.run(JSON.stringify(body), (key, signal) => api.post<Detail>(`${url}/advance`, {...body, request_id: key}, {signal}), next => {
+      setDesired(null); setView(null); setPrediction(null); refresh(next);
+    });
+  };
+  const evidence = hasView ? trace.data : undefined;
+  return <section className="tiny-panel" aria-label="Saved tiny model">
+    <div className="tiny-heading"><h2>{run.dataset}</h2><button className="button" onClick={exit}>Choose another run</button></div>
+    <p className="tiny-status" role="status">{busy ? run.status : run.step === run.horizon ? "Experiment complete" : run.status === "stopped" ? "Stopped at a saved boundary" : run.status} ·
+      {" "}{Math.max(0,run.step)} of {run.horizon} planned updates · {count(run.disk_bytes)} bytes on disk</p>
+    {run.error && <p role="alert">{run.error.message} {run.error.hint}</p>}
+    {uncertain && <p role="alert">{uncertain.reason} Further updates are blocked until the saved files can be verified.
+      {" "}You can still inspect earlier saved steps.</p>}
+    {run.private && <label><input type="checkbox" checked={confirmed} onChange={e => {setConfirmed(e.target.checked); setView(null); setPrediction(null);}}/> Show private model evidence</label>}
+    <div className="tiny-actions">
+      <button className="button button--primary" disabled={!canRead || busy || !!uncertain || !remaining || !run.revision || action.pending}
+        onClick={() => advance(true)}>Run one update and capture</button>
+      <label>Steps to continue <input type="number" value={steps} min={1} max={remaining} onChange={e => setSteps(e.target.value)}/></label>
+      <button className="button" disabled={!canRead || busy || !!uncertain || !run.revision || !Number.isInteger(Number(steps)) || Number(steps) < 1 || Number(steps) > remaining || action.pending}
+        onClick={() => advance(false)}>Continue</button>
+      {busy && <button className="button" disabled={action.pending} onClick={() => void action.run("stop",
+        (_, signal) => api.post(`/api/runs/${id}/stop`, {}, {signal}), () => refresh())}>Stop</button>}
+    </div>
+    <p>One captured update records the actual calculations and saves the resulting weights. Continue saves each step’s weights and optimiser without recording those temporary calculations.
+      {" "}{!remaining && <>This run reached its fixed horizon. <Link to="/train">Start a larger experiment in Train.</Link></>}</p>
+    <div className="tiny-actions"><label>Saved step <select value={selected?.step ?? ""} onChange={e => {setDesired(Number(e.target.value)); setView(null); setPrediction(null);}}>
+      {run.receipts.map(r => <option value={r.step} key={r.step}>Step {r.step} · {r.status.replaceAll("_", " ")}</option>)}</select></label>
+      <button className="button" disabled={!canRead || !selected} onClick={() => {
+        setView({step: selected!.step, private: privacy, revision: selected!.revision, checkpoint: selected!.status !== "captured"}); setPrediction(null);
+      }}>{selected?.status !== "captured" ? "Inspect saved weights" : selected?.step ? "Replay saved update" : "Inspect starting weights"}</button>
+      {hasView && <button className="button" onClick={() => {setView(null); setPrediction(null);}}>Clear evidence</button>}
+    </div>
+    {selected && <p>Full checkpoint · {count(selected.checkpoint_bytes)} bytes. {selected.status === "missing_trace" ?
+      "The weights were saved, but the update’s trace is missing. Repeating the request does not repeat the update." :
+      selected.status === "checkpoint_only" ? "The checkpoint contains the model and optimiser. No training trace was requested." : "Inspection and replay only read saved values."}
+      {" "}<Link to={`/runs/${id}`}>Open ordinary run</Link></p>}
+    {action.pending && <Loading label="Waiting for the worker"/>}{action.error != null && <ErrorState error={action.error}/>}
+    {hasView && trace.isPending && <Loading label="Reading recorded values"/>}{hasView && trace.error && <ErrorState error={trace.error}/>}
+    {evidence && <TinyEvidence key={evidence.revision} trace={evidence} depth={depth}/>}
+    {evidence?.inputs && selectedModel && <section><h3>Repeat the prediction</h3>
+      <p>Run a fresh forward pass on the sixteen saved input IDs. Choose which step supplies the weights. No optimiser runs.</p>
+      <label>Prediction checkpoint <select value={selectedModel.step} onChange={e => {setPredictionStep(Number(e.target.value)); setPrediction(null);}}>
+        {run.receipts.map(r => <option key={r.step} value={r.step}>Step {r.step}</option>)}</select></label>
+      <button className="button" disabled={action.pending} onClick={() => void action.run("predict", (_, signal) =>
+        api.post<{step: number; trace_step: number; revision: string; probabilities: number[][]}>(`${url}/prediction`, {trace_step: evidence.step, step: selectedModel.step,
+          revision: selectedModel.revision, confirm_private: confirmed}, {signal}), setPrediction)}>Repeat prediction</button>
+      {prediction && prediction.revision === selectedModel.revision && prediction.trace_step === evidence.step && <p>At position 1, step {prediction.step} assigns probability {prediction.probabilities[0]![evidence.targets![0]!]} to the true next token {JSON.stringify(evidence.vocabulary![evidence.targets![0]!])}.</p>}
+    </section>}
+    {depth === "Developer" && selected && <details open><summary>Read a saved result in Terminal</summary>
+      <p>In a terminal on the computer running the lab, set LAB to its local address. This request reads the published trace as JSON. Training code is in <code>server/modellab/tiny/runner.py</code> and <code>server/modellab/training/loop.py</code>.</p>
+      <pre>{`LAB=${window.location.origin}\ncurl -sS -X POST "$LAB${url}/steps/${selected.step}${selected.status === "captured" ? "" : "/weights"}" -H 'Content-Type: application/json' -d '${JSON.stringify({confirm_private: confirmed, ...(selected.status === "captured" ? {} : {revision:selected.revision})})}' \n`}</pre>
+      <p>Result revision <code>{selected.revision}</code>. The run folder holds <code>checkpoints/step_{selected.step}.pt</code>, operation journals and any recorded trace in <code>tiny/</code>.</p>
+    </details>}
+  </section>;
+}
+
+export default function TinyLaboratory() {
+  const [id, setId] = useState(""), [depth, setDepth] = useState<Depth>("Beginner");
+  const required = useAccessRequired();
+  const list = useQuery({queryKey: ["tiny-runs"], queryFn: ({signal}) => api.get<{runs: Run[]; total_bytes: number}>(base, {signal}), retry:false});
+  const open = (value: string) => {setId(value); void list.refetch();};
+  return <div className="tiny-lab">
+    <header><h1>Tiny laboratory</h1>
+      <p>Make a model small enough to see every weight. Save its starting state, train on one real example, then trace how that example changed its next prediction.</p>
+      <Link to={guideForScreen.train}>Training guide</Link></header>
+    <div className="tiny-fields"><label>Explanation depth <select value={depth} onChange={e => setDepth(e.target.value as Depth)}>
+      <option>Beginner</option><option>Technical</option><option>Developer</option></select></label>
+      <label>Lesson run <select value={id} onChange={e => open(e.target.value)}><option value="">New tiny model</option>
+        {id && !list.data?.runs.some(r => r.id === id) && <option value={id}>{id}</option>}
+        {list.data?.runs.map(r => <option key={r.id} value={r.id}>{r.dataset} · {r.id} · {Math.max(r.step, 0)}/{r.horizon}</option>)}</select></label></div>
+    {list.isPending && <Loading label="Loading saved tiny models"/>}
+    {list.error && <ErrorState error={list.error} retry={() => void list.refetch()}/>}
+    {list.data && !list.data.runs.length && !id && <Empty title="No saved tiny models yet" hint="Initialise the recipe below to save your first starting state."/>}
+    {!required && (id ? <SavedRun key={id} id={id} depth={depth} exit={() => open("")}/> : <NewModel opened={open}/>)}
+    <footer>Each tiny run has a 64 MiB storage limit, including temporary publication. Saved models remain available when you reopen the lab.
+      {list.data && <> All tiny runs use {count(list.data.total_bytes)} bytes.</>} <Link to="/storage">Open Storage</Link></footer>
+  </div>;
+}

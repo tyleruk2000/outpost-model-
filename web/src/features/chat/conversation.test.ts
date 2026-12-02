@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GenStep } from "../../api/types";
-import { howItEnded, messagesBefore, promptUpTo, rankOf, type Reply, replyCount, replyText, type Turn } from "./conversation";
+import { howItEnded, idsUpTo, messagesBefore, rankOf, type Reply, replyCount, replyText, type Turn } from "./conversation";
 
 function step(index: number, text: string, id = index + 1): GenStep {
   return {
@@ -91,11 +91,11 @@ describe("the conversation as the server is sent it", () => {
 });
 
 describe("one token of a reply", () => {
-  const answered = reply({ steps: [step(0, " Hi", 7), step(1, " there", 8), step(2, "\n", 9)] });
+  const answered = reply({ promptIds: [1, 2, 3], steps: [step(0, " Hi", 7), step(1, " there", 8), step(2, "\n", 9)] });
 
   it("is the prompt and the reply's tokens up to and including it", () => {
-    expect(promptUpTo(answered, 0)).toBe("You: hi\nModel: Hi");
-    expect(promptUpTo(answered, 2)).toBe("You: hi\nModel: Hi there\n");
+    expect(idsUpTo(answered, 0)).toEqual([1, 2, 3, 7]);
+    expect(idsUpTo(answered, 2)).toEqual([1, 2, 3, 7, 8, 9]);
   });
 
 

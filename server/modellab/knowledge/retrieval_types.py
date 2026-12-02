@@ -9,7 +9,8 @@ from modellab.training.embedding import MAX_UPDATES
 from .dense import DenseEvidence, Encoding
 from .lexical import BM25Evidence, BM25Term
 from .limits import MAX_CHUNKS, MAX_QUESTION_BYTES, MAX_QUESTION_CHARS, MAX_TOP_K
-from .projection import Projection
+from .minilm_types import MiniLMEvidence, MiniLMEncoding, MiniLMIdentity, MiniLMSelection, SearchTimings
+from .projection import Projection, ProjectionSpace
 from .types import Count, Digest, Evidence, EvidenceId, Frozen
 
 RunId = Annotated[str, Field(pattern=r"^[0-9a-f]{12}$")]
@@ -47,7 +48,7 @@ class EncoderSelection(Frozen):
 class SearchInput(Frozen):
     snapshot_id: EvidenceId
     question: Question
-    retrieval: Annotated[BM25Selection | EncoderSelection, Field(discriminator="kind")]
+    retrieval: Annotated[BM25Selection | EncoderSelection | MiniLMSelection, Field(discriminator="kind")]
     top_k: TopK = 3
     confirm_private: bool = False
 
@@ -78,6 +79,7 @@ class Candidate(Frozen):
     reason: CandidateReason | None
     bm25: BM25Evidence | None = None
     dense: DenseEvidence | None = None
+    minilm: MiniLMEvidence | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class SearchReceipt(Evidence):
@@ -85,7 +87,7 @@ class SearchReceipt(Evidence):
     snapshot_id: EvidenceId
     snapshot_digest: Digest
     question: Question
-    retrieval: Annotated[BM25Identity | EncoderIdentity, Field(discriminator="kind")]
+    retrieval: Annotated[BM25Identity | EncoderIdentity | MiniLMIdentity, Field(discriminator="kind")]
     top_k: TopK
     candidate_count: Annotated[int, Field(ge=0, le=MAX_CHUNKS)]
     candidates: Annotated[tuple[Candidate, ...], Field(max_length=MAX_CHUNKS)]
@@ -94,6 +96,9 @@ class SearchReceipt(Evidence):
     encoded_query: Encoding | None = None
     # A missing optional view must leave historical receipt bytes and digests intact.
     projection: Projection | None = Field(default=None, exclude_if=lambda value: value is None)
+    minilm_query: MiniLMEncoding | None = Field(default=None, exclude_if=lambda value: value is None)
+    projection_space: ProjectionSpace | None = Field(default=None, exclude_if=lambda value: value is None)
+    timings: SearchTimings | None = Field(default=None, exclude_if=lambda value: value is None)
     no_match_reason: NoMatch | None
     elapsed_ms: NonNegative
 

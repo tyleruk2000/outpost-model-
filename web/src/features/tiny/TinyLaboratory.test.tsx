@@ -1,0 +1,56 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { expect, it } from "vitest";
+import { fakeFetch } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import TinyLaboratory from "./TinyLaboratory";
+import { TinyEvidence } from "./TinyEvidence";
+
+it("opens on a recipe and creates only on an explicit Initialise", async () => {
+  const calls: unknown[] = [];
+  fakeFetch({ "/api/tiny-laboratory/runs": { body: { runs: [], total_bytes: 0 } },
+    "/api/datasets": { body: [] }, "/api/tokenisers": { body: [] },
+    "POST /api/tiny-laboratory/runs": init => {
+      calls.push(JSON.parse(String(init?.body)));
+      return Response.json({ error: { code: "test", message: "Test refusal" } }, { status: 409 });
+    } });
+  renderWithApp(<TinyLaboratory />);
+  const start = await screen.findByRole("button", { name: "Initialise" });
+  expect(calls).toHaveLength(0);
+  fireEvent.change(screen.getByLabelText("Planned updates"), { target: { value: "3" } });
+  fireEvent.click(start);
+  await waitFor(() => expect(calls).toHaveLength(1));
+  expect(calls[0]).toMatchObject({ horizon: 3, dataset_id: null, tokeniser_id: null });
+  expect(await screen.findByText("Test refusal")).toBeInTheDocument();
+});
+
+it("selects every saved cell locally, including the last partial page", async () => {
+  const after = Array.from({ length: 40 }, (_, i) => i / 100);
+  renderWithApp(<TinyEvidence depth="Technical" trace={{
+    step: 0, run_id: "a", revision: "b", source_revision: null, weight_bytes: 160, optimiser_bytes: 0,
+    activation_bytes: 0, parameters: { "pos_emb.weight": { shape: [5, 8], after } },
+  }} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Next cells" }));
+  fireEvent.click(screen.getByRole("button", { name: "Select [4, 7]" }));
+  expect(screen.getByText(/Selected \[4, 7\]/)).toBeInTheDocument();
+});
+
+it("keeps earlier evidence available when the latest operation is uncertain", async () => {
+  const id = "123456789abc";
+  const run = { id, dataset: "Red hen", horizon: 3, step: 0, status: "failed", disk_bytes: 1234,
+    private: false, checkpoints: [0], revision: "a", receipts: [{ step: 0, revision: "a", status: "captured", checkpoint_bytes: 512 }],
+    operations: [{ status: "uncertain", target: 1, reason: "The result could not be verified." }] };
+  fakeFetch({ "/api/tiny-laboratory/runs": { body: { runs: [run], total_bytes: 1234 } },
+    "/api/datasets": { body: [] }, "/api/tokenisers": { body: [] },
+    [`/api/tiny-laboratory/runs/${id}`]: { body: run },
+    [`POST /api/tiny-laboratory/runs/${id}/steps/0`]: { body: { step: 0, revision: "a", weight_bytes: 4,
+      optimiser_bytes: 0, activation_bytes: 0, parameters: { bias: { shape: [1], after: [0] } } } } });
+  renderWithApp(<TinyLaboratory />);
+  await screen.findByRole("option", { name: /Red hen/ });
+  fireEvent.change(screen.getByLabelText("Lesson run"), { target: { value: id } });
+  expect(await screen.findByText(/The result could not be verified/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Run one update and capture" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Inspect starting weights" }));
+  expect(await screen.findByRole("heading", { name: "Where the numbers start" })).toBeInTheDocument();
+  expect(screen.getByText(/Recorded training-forward arrays/)).toBeInTheDocument();
+});

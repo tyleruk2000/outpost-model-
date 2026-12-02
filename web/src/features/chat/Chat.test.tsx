@@ -1,13 +1,13 @@
-import { findChatPoint } from "../explore/chatPoint";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChatRequest, DatasetInfo, GenStep, KindInfo, RunInfo } from "../../api/types";
+import type { ChatMeasurement, ChatRequest, DatasetInfo, GenStep, KindInfo, RunInfo } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes, streamResponse } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { ChatScreen } from "./ChatScreen";
 import { clearChatHandoff, getChatHandoff } from "./chatHandoff";
+import { ExploreScreen } from "../explore/ExploreScreen";
 
 const NEW = "aaaaaaaaaaaa";
 const OLD = "bbbbbbbbbbbb";
@@ -127,12 +127,12 @@ function MicroscopeDestination() {
   return <><LocationReadout /><button type="button" onClick={() => navigate(-1)}>Browser Back</button></>;
 }
 
-function renderAt(path: string) {
+function renderAt(path: string, realExplore = false) {
   return renderWithApp(
     <Routes>
       <Route path="/chat/*" element={<><ChatScreen /><LocationReadout /></>} />
       <Route path="/microscope" element={<MicroscopeDestination />} />
-      <Route path="/explore" element={<><p>Explore opened</p><LocationReadout /></>} />
+      <Route path="/explore" element={<>{realExplore ? <ExploreScreen /> : <p>Explore opened</p>}<LocationReadout /></>} />
     </Routes>,
     { path },
   );
@@ -232,14 +232,16 @@ describe("Chat", () => {
     expect(limit).toHaveValue(1);
     await openTeachingTools();
     await say("hi");
-    const link = await screen.findByRole("link", { name: "Continue this text in Explore" });
-    const params = new URL(link.getAttribute("href")!, "http://localhost").searchParams;
-    expect(params.has("ids") || params.has("text")).toBe(false);
-    expect(params.get("step")).toBe("100");
-    expect(params.get("panel")).toBe("step");
+    const button = await screen.findByRole("button", { name: "Continue this text in Explore" });
     expect(screen.getByText(/This is a work limit/)).toBeInTheDocument();
-    await userEvent.click(link);
-    expect(findChatPoint(params.get("chat")!, NEW, 100)?.ids).toEqual([7, 8, 9]);
+    await userEvent.click(button);
+    await screen.findByText("Explore opened");
+    const params = new URL(screen.getByTestId("chat-location").textContent!, "http://localhost").searchParams;
+    expect(params.has("ids") || params.has("text")).toBe(false);
+    expect(params.get("panel")).toBe("step");
+    expect(params.get("reply")).toMatch(/^[a-f0-9]{32}$/);
+    expect(getChatHandoff()).toMatchObject({ point: { step: 100 }, turns: [expect.anything(), { role: "model",
+      reply: { promptIds: [7, 8], ids: [9] } }], selected: { turn: 1, step: 0 } });
   });
 
   it("carries a long continuation in memory without putting its contents in the address", async () => {
@@ -253,12 +255,14 @@ describe("Chat", () => {
     fireEvent.change(screen.getByRole("spinbutton", { name: "Maximum new tokens" }), { target: { value: "1" } });
     await openTeachingTools();
     await say("hi");
-    const link = await screen.findByRole("link", { name: "Continue this text in Explore" });
-    const params = new URL(link.getAttribute("href")!, "http://localhost").searchParams;
+    const button = await screen.findByRole("button", { name: "Continue this text in Explore" });
+    await userEvent.click(button);
+    await screen.findByText("Explore opened");
+    const params = new URL(screen.getByTestId("chat-location").textContent!, "http://localhost").searchParams;
     expect(params.has("ids")).toBe(false);
     expect(params.has("text")).toBe(false);
-    await userEvent.click(link);
-    expect(findChatPoint(params.get("chat")!, NEW, 100)?.ids).toHaveLength(3002);
+    const last = getChatHandoff()?.turns.at(-1);
+    expect(last?.role === "model" && last.reply.promptIds).toHaveLength(3001);
   });
 
   it("posts the whole conversation each time, with the settings and a seed per reply", async () => {
@@ -405,15 +409,12 @@ describe("Chat", () => {
     expect(within(list).getAllByRole("listitem")[1]?.querySelector(".bar-list__row--selected")).not.toBeNull();
     expect(side).toHaveTextContent("the 2nd likeliest");
 
-    const link = within(side).getByRole("link", { name: /Open this point in Explore/ });
-    const url = new URL(link.getAttribute("href") ?? "", "http://lab");
+    await userEvent.click(within(side).getByRole("button", { name: "Open this point in Explore" }));
+    await screen.findByText("Explore opened");
+    const url = new URL(screen.getByTestId("chat-location").textContent!, "http://lab");
     expect(url.pathname).toBe("/explore");
-    // The very tokens the model read and wrote: the prompt's ids, then the reply's first.
-    const promptIds = [..."You: hi\nModel:"].map((char) => char.charCodeAt(0));
-    expect(Object.fromEntries(url.searchParams)).toEqual({ run: NEW, step: "200", panel: "step", chat: expect.any(String) });
-    expect(side).toHaveTextContent("starting from exactly the tokens the model had read and written");
-    await userEvent.click(link);
-    expect(findChatPoint(url.searchParams.get("chat")!, NEW, 200)?.ids).toEqual([...promptIds, 1]);
+    expect(Object.fromEntries(url.searchParams)).toEqual({ reply: getChatHandoff()?.key });
+    expect(getChatHandoff()?.point.event.token).toEqual({ text: " ok", id: 1 });
   });
 
   it("shows a stream's error in place, keeps the conversation, and retries the reply", async () => {
@@ -445,8 +446,9 @@ describe("Chat", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Generation stopped with an error: boom");
-    expect(screen.getByText("hi")).toBeInTheDocument();
-    expect(screen.getByText("again")).toBeInTheDocument();
+    const transcript = within(screen.getByRole("list", { name: "Messages" }));
+    expect(transcript.getByText("hi")).toBeInTheDocument();
+    expect(transcript.getByText("again")).toBeInTheDocument();
     expect(replyTokens(1)).toEqual(["␣ok", "↵"]);
     expect(replyTokens(2)).toEqual(["␣so"]);
     expect(screen.getByText("Incomplete")).toBeInTheDocument();
@@ -473,7 +475,7 @@ describe("Chat", () => {
     await userEvent.selectOptions(checkpoint, "100");
     expect(confirm).toHaveBeenCalledOnce();
     expect(checkpoint).toHaveValue("200");
-    expect(screen.getByText("hi")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Messages" })).getByText("hi")).toBeInTheDocument();
 
     confirm.mockReturnValue(true);
     await userEvent.selectOptions(checkpoint, "100");
@@ -904,7 +906,7 @@ it("runs only one immutable pair on keyboard submit and checks first choices by 
   expect(inspection).toBeUndefined();
   await userEvent.click(within(path).getByRole("button", { name: "Calculate this token’s path" }));
   await waitFor(() => expect(inspection).toEqual({ run_id: NEW, step: 200, revision: EXPERIMENT_REVISION, ids: EXPERIMENT_IDS.slice(-2) }));
-  await userEvent.click(await within(path).findByRole("link", { name: "Explore attention at this decision" }));
+  await userEvent.click(within(path).getByRole("button", { name: "Open this piece in Explore" }));
   expect(await screen.findByText("Explore opened")).toBeVisible();
   // The Inspect hand-off sends the ids in the explicit local request. A link
   // uses the existing opaque key, with no message or ids on either URL.
@@ -913,8 +915,8 @@ it("runs only one immutable pair on keyboard submit and checks first choices by 
   expect(url.pathname).toBe("/explore");
   expect(address).not.toContain(encodeURIComponent(message));
   for (const id of EXPERIMENT_IDS) expect(address).not.toContain(String(id));
-  expect(url.searchParams.get("chat")).toMatch(/^[a-f0-9]{32}$/);
-  expect(findChatPoint(url.searchParams.get("chat")!, NEW, 200)).toMatchObject({ ids: EXPERIMENT_IDS.slice(-2), text: null });
+  expect(url.searchParams.get("reply")).toMatch(/^[a-f0-9]{32}$/);
+  expect(getChatHandoff()?.point.window?.ids).toEqual(EXPERIMENT_IDS.slice(-2));
 });
 
 it("keeps the first arm's failure and compares its real first step with the second", async () => {
@@ -1100,7 +1102,7 @@ it("hands the selected private piece over on an opaque address and restores it o
     expect(address.searchParams.get("run")).toBe(NEW);
     expect(address.searchParams.get("reply")).toBe(receiptAtAbort);
     expect(screen.getByText("Reply 1 · token 2")).toBeVisible();
-    expect(screen.getByText("authored diary message")).toBeInTheDocument();
+    expect(screen.getByLabelText("Exact original message")).toHaveTextContent("authored diary message");
     expect(screen.getByRole("link", { name: "Open this piece in the model microscope" })).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
     expect(screen.getByText(/Stopped after 2 tokens/)).toBeInTheDocument();
@@ -1146,4 +1148,117 @@ it("gives a recovery path when an opaque return address has lost its tab memory"
   renderAt(`/chat?reply=${"d".repeat(32)}`);
   expect(screen.getByRole("heading", { name: "Recorded reply unavailable" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Open Chat" })).toHaveAttribute("href", "/chat");
+});
+
+it("keeps the server's last full UTF-8 decode after Stop and in the saved decision", async () => {
+  const stream = liveStream();
+  let request: ChatRequest | undefined;
+  fakeFetch(routes({ "POST /api/chat": init => {
+    request = JSON.parse(String(init?.body));
+    return stream.response;
+  } }));
+  try {
+    renderAt(`/chat?run=${NEW}`);
+    await say("Save the space");
+    await act(async () => {
+      stream.send(experimentPrompt(request!));
+      stream.send({ ...firstDecision("�", 195), reply_prefix: "�" });
+      stream.send({ ...step(1, "�", 169), reply_prefix: "é " });
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(liveRegion()).toHaveTextContent("Model (incomplete): é"));
+    await userEvent.click(screen.getByRole("button", { name: "Explain this reply" }));
+    const region = screen.getByRole("region", { name: "Inside this reply" });
+    expect(within(region).getByLabelText("Exact reply text").textContent).toBe("é ");
+    await userEvent.click(within(region).getByRole("button", { name: "Open this piece in Explore" }));
+    expect(getChatHandoff()?.point).toMatchObject({ replyText: "é ", canonicalPrefix: true });
+    const address = new URL(screen.getByTestId("chat-location").textContent!, "http://localhost");
+    expect(address.pathname).toBe("/explore");
+    expect(address.searchParams.get("reply")).toBe(getChatHandoff()?.key);
+  } finally {
+    clearChatHandoff();
+  }
+});
+
+it("reads an imported file locally, then asks for separate consent to calculate with private weights", async () => {
+  const privateRun = run(NEW, { config: { trained_on: { dataset_id: DATASET, dataset_name: "Practice diary", dataset_private: true } } });
+  const traced: unknown[] = [];
+  const net = fakeFetch(routes({
+    "/api/runs?read_only=true": { body: [privateRun] },
+    "POST /api/chat/inspect-token": init => {
+      traced.push(JSON.parse(String(init?.body)));
+      return { status: 409, body: { error: { code: "chat_checkpoint_changed", message: "Only the letter survives.", hint: null } } };
+    },
+  }));
+  renderAt(`/chat?run=${NEW}`, true);
+  await screen.findByRole("textbox", { name: "Your message" });
+  const importedPrompt = "  <b>Private draft</b>\n ";
+  const generation = { run_id: NEW, step: 200, revision: EXPERIMENT_REVISION, seed: 0, temperature: 1,
+    max_new_tokens: 2, top_k: null, use_cache: true, forced: {} };
+  const serial = JSON.stringify({ format: "model-lab-chat-reply", version: 1, runId: NEW, step: 200, selected: { turn: 1, step: 0 },
+    turns: [{ role: "you", text: importedPrompt }, { role: "model", reply: {
+      status: "done", prompt: "You: original\nModel:", promptIds: [1, 2], error: null,
+      context: { window: 2, total: 2, dropped: 0, segments: [] }, seed: 0, maxNewTokens: 2, ids: [7],
+      steps: [step(0, "A", 7)], text: "  <script>literal</script>  ", generation, canonicalPrefix: true,
+    } }] });
+  const user = userEvent.setup();
+  await user.click(screen.getByText("Open a saved reply file"));
+  const open = screen.getByRole("button", { name: "Open reply JSON" });
+  const existingCalls = net.mock.calls.length;
+  await user.upload(screen.getByLabelText("Reply JSON file"), new File([serial], "reply.json", { type: "application/json" }));
+  expect(open).toBeDisabled();
+  await user.click(screen.getByRole("checkbox", { name: "I have permission to open and read this file" }));
+  await user.click(open);
+  expect(await screen.findByRole("heading", { name: "Imported reply record" })).toBeVisible();
+  expect(screen.getByLabelText("Exact original message").textContent).toBe(importedPrompt);
+  expect(screen.getByLabelText("Exact reply text").textContent).toBe("  <script>literal</script>  ");
+  expect(net.mock.calls).toHaveLength(existingCalls);
+  expect(getChatHandoff()?.consent.confirmed).toBe(false);
+  await user.click(screen.getByRole("link", { name: "Open this piece in Explore" }));
+  const consent = await screen.findByRole("checkbox", { name: "Use this private model" });
+  expect(consent).not.toBeChecked();
+  expect(traced).toHaveLength(0);
+  expect(screen.queryByRole("button", { name: "Calculate this token’s path" })).toBeNull();
+  await user.click(consent);
+  await user.click(await screen.findByRole("button", { name: "Calculate this token’s path" }));
+  expect(await screen.findByText("Only the letter survives.")).toBeVisible();
+  expect(traced).toEqual([{ run_id: NEW, step: 200, revision: EXPERIMENT_REVISION, ids: [1, 2], confirm_private: true }]);
+  await user.click(screen.getByRole("checkbox", { name: "Use this private model" }));
+  expect(screen.queryByLabelText("Exact reply text")).toBeNull();
+  expect(getChatHandoff()).toBeNull();
+});
+
+it("opts into CPU and RSS measurement for a single stream and labels partial readings after Stop", async () => {
+  const stream = liveStream();
+  const requests: ChatRequest[] = [];
+  fakeFetch(routes({ "POST /api/chat": init => {
+    const request = JSON.parse(String(init?.body)) as ChatRequest;
+    requests.push(request);
+    return request.measure_inference ? stream.response : cannedChat([])(init);
+  } }));
+  renderAt(`/chat?run=${NEW}`);
+  await userEvent.click(await screen.findByText("Reply settings (optional)"));
+  const measure = screen.getByRole("checkbox", { name: "Measure native inference for new replies" });
+  expect(measure).not.toBeChecked();
+  await say("ordinary");
+  await waitFor(() => expect(liveRegion()).toHaveTextContent("Model: ok"));
+  expect(requests[0]?.measure_inference).toBeUndefined();
+  await userEvent.click(measure);
+  await say("measured");
+  const recording: ChatMeasurement = {
+    version: 1, scope: "lab_server_process", device: "cpu", complete: false, model_load: "cached",
+    model_load_ms: 1, token_preparation_ms: 2, first_token_wall_ms: 3, time_to_first_token_ms: 7,
+    later_tokens_wall_ms: null, reply_work_wall_ms: 8, process_cpu_ms: 5, prompt_tokens: 10, generated_tokens: 1,
+    baseline_rss_bytes: 4096, peak_sampled_rss_bytes: 8192, rss_samples_taken: 1, minimum_sample_interval_ms: 100,
+    overlap: { native_chat: true, training: false, knowledge: false }, overflow: null,
+  };
+  await act(async () => {
+    stream.send(experimentPrompt(requests[1]!));
+    stream.send({ ...step(0, "a"), measurement: recording, reply_prefix: "a" });
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+  await userEvent.click(await screen.findByText("Native inference measurements"));
+  expect(await screen.findByText(/Final measurements are unavailable/)).toBeVisible();
+  expect(screen.getByText("Reused saved weights already in memory")).toBeVisible();
+  expect(screen.getByText(/Another native Chat request did overlap/)).toBeVisible();
 });

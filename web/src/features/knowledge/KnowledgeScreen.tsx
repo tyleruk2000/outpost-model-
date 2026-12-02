@@ -9,7 +9,7 @@ import { Context } from "./Context";
 import { EvidenceActions, History } from "./History";
 import { Preparation } from "./Preparation";
 import { Retrieval, type SearchSetup } from "./Retrieval";
-import { guide, modelTitle, stages, Teaching, type Stage } from "./Teaching";
+import { guide, modelTitle, retrievalTitle, stages, Teaching, type Stage } from "./Teaching";
 import type { Collection, Comparison, JobStatus, Level, Model, SearchReceipt } from "./types";
 import { useWork, WorkPage, WorkStatus } from "./Work";
 import "./knowledge.css";
@@ -148,7 +148,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     </nav>
     <dl className="kb-status" aria-label="Current experiment setup">
       <div><dt>Documents</dt><dd>{snapshot.data?.dataset.name ?? "Choose documents"}</dd></div>
-      <div><dt>Search</dt><dd>{setup.retrieval?.kind === "bm25" ? "Word search (BM25)" : "Scratch embedding model"}</dd></div>
+      <div><dt>Search</dt><dd>{setup.retrieval ? retrievalTitle[setup.retrieval.kind] : "Choose or pin a method"}</dd></div>
       <div><dt>Answer model</dt><dd>{model ? modelTitle(model) : "Choose a model"}</dd></div>
     </dl>
     <Teaching stage={stage} level={level} onLevel={selectLevel} />
@@ -186,6 +186,6 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
           {actions("comparisons", comparison.data)}
         </>} />
     </div>}
-    <History initialComparison={initialComparison?.id} focusOnOpen={location.hash === "#saved-evidence"} />
+    <History initialComparison={initialComparison?.id} level={level} focusOnOpen={location.hash === "#saved-evidence"} />
   </>;
 }

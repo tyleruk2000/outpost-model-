@@ -207,11 +207,17 @@ def load_base(path: Path) -> "MiniLM":
 def load_base_for_training(path: Path) -> "tuple[MiniLM, dict[str, bytes]]":
     """Return the checked encoder and the original non-weight files from the same read."""
     receipt, data = read_verified(path, BASE)
+    weights = data.pop("model.safetensors")
+    return base_from_verified(receipt, data, weights), data
+
+
+def base_from_verified(receipt: AssetReceipt, data: dict[str, bytes], payload: bytes) -> "MiniLM":
+    """Construct the base model from the immutable bytes returned by read_verified."""
     try:
-        weights = load(data.pop("model.safetensors"))
+        weights = load(payload)
     except SafetensorError as error:
         raise AssetError("The pinned MiniLM safetensors payload could not be read.") from error
-    return encoder_from_verified(data, weights, receipt), data
+    return encoder_from_verified(data, weights, receipt)
 
 
 def encoder_from_verified(data, weights, receipt, *, source="base", lineage=None):
@@ -294,6 +300,36 @@ def forward_pool(model: BertModel, batch: Batch, *, trace: bool = False):
         return masked_mean_unit(output.last_hidden_state, batch.attention_mask), output
 
 
+def tokenise_text(tokeniser: Tokenizer, text: str) -> Encoding:
+    """Use the same WordPiece stretches for inspection and a bounded batch."""
+    prefix, retained, omitted = utf16_prefix(text)
+    encoded = tokeniser.encode(prefix)
+    ids = tuple(encoded.ids)
+    content_count = len(ids) - 2
+    opening, closing = ids[0], ids[-1]
+    spans = []
+    limit = STRETCH_TOKENS - 2
+    for start in range(0, max(1, content_count), limit):
+        end = min(start + limit, content_count)
+        spans.append(Stretch((opening, *ids[start + 1:end + 1], closing), start, end))
+    return Encoding(ids, tuple(encoded.tokens), opening, closing, content_count, retained, omitted, tuple(spans))
+
+
+def combine_stretch_pools(encoding: Encoding, pools: tuple[Pool, ...]) -> tuple[Pool, torch.Tensor | None, torch.Tensor | None]:
+    """Combine unit stretch vectors by their content token counts and normalise."""
+    combined = None
+    combined_norm = None
+    final = pools[0]
+    if len(pools) > 1:
+        combined = torch.zeros_like(final.vector)
+        for stretch, result in zip(encoding.stretches, pools, strict=True):
+            combined.add_(result.vector * stretch.content_count)
+        combined_norm, vector = _unit(combined)
+        mean = combined / encoding.content_count
+        final = Pool(mean, torch.linalg.vector_norm(mean), vector)
+    return final, combined, combined_norm
+
+
 class MiniLM:
     def __init__(self, model: BertModel, tokeniser: Tokenizer, receipt: AssetReceipt, *, source="base", lineage=None):
         self.model = model
@@ -311,17 +347,7 @@ class MiniLM:
         )
 
     def tokenise(self, text: str) -> Encoding:
-        prefix, retained, omitted = utf16_prefix(text)
-        encoded = self._tokeniser.encode(prefix)
-        ids = tuple(encoded.ids)
-        content_count = len(ids) - 2
-        opening, closing = ids[0], ids[-1]
-        spans = []
-        limit = self.architecture.max_stretch_tokens - 2
-        for start in range(0, max(1, content_count), limit):
-            end = min(start + limit, content_count)
-            spans.append(Stretch((opening, *ids[start + 1:end + 1], closing), start, end))
-        return Encoding(ids, tuple(encoded.tokens), opening, closing, content_count, retained, omitted, tuple(spans))
+        return tokenise_text(self._tokeniser, text)
 
     def _check_selection(self, encoding: Encoding, trace: TraceSelection) -> None:
         def check(field: str, limit: int) -> None:
@@ -371,14 +397,5 @@ class MiniLM:
             if selected:
                 evidence = self._trace(stretch, trace, output)
             del output
-        combined = None
-        combined_norm = None
-        final = stretches[0].pool
-        if len(stretches) > 1:
-            combined = torch.zeros_like(final.vector)
-            for stretch, result in zip(encoding.stretches, stretches, strict=True):
-                combined.add_(result.pool.vector * stretch.content_count)
-            combined_norm, vector = _unit(combined)
-            mean = combined / encoding.content_count
-            final = Pool(mean, torch.linalg.vector_norm(mean), vector)
+        final, combined, combined_norm = combine_stretch_pools(encoding, tuple(result.pool for result in stretches))
         return Embedding(POLICY, encoding, tuple(stretches), final, combined, combined_norm, evidence)

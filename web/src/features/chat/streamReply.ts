@@ -17,6 +17,7 @@ export function pendingReply(request: PreparedChatRequest): Reply {
     ids: null,
     seed: request.seed,
     maxNewTokens: request.max_new_tokens,
+    ...(request.measure_inference ? { measureRequested: true } : {}),
     error: null,
   };
 }
@@ -26,11 +27,13 @@ export async function streamReply(request: PreparedChatRequest, signal: AbortSig
   try {
     signal.throwIfAborted();
     const done = await chat(request, {
-      onPrompt: (prompt, promptIds, context, generation) => {
-        if (!signal.aborted) patch(current => ({ ...current, prompt, promptIds, context, generation }));
+      onPrompt: (prompt, promptIds, context, generation, measurement) => {
+        if (!signal.aborted) patch(current => ({ ...current, prompt, promptIds, context, generation, measurement }));
       },
-      onStep: step => {
-        if (!signal.aborted) patch(current => ({ ...current, steps: [...current.steps, step] }));
+      onStep: ({ reply_prefix, measurement, ...step }) => {
+        if (!signal.aborted) patch(current => ({ ...current, steps: [...current.steps, step],
+          ...(typeof reply_prefix === "string" ? { text: reply_prefix, canonicalPrefix: true } : {}),
+          ...(measurement ? { measurement } : {}) }));
       },
     }, signal);
     signal.throwIfAborted();
@@ -38,7 +41,8 @@ export async function streamReply(request: PreparedChatRequest, signal: AbortSig
       status: 200, code: "generation_failed", message: "The reply ended before the server finished it.",
       hint: "Try again. If it happens again, the lab’s log in the terminal has the details.",
     });
-    patch(current => ({ ...current, status: "done", text: done.text, stopReason: done.stop_reason, ids: done.ids ?? null }));
+    patch(current => ({ ...current, status: "done", text: done.text, stopReason: done.stop_reason,
+      ids: done.ids ?? null, measurement: done.measurement ?? current.measurement }));
     return "done";
   } catch (error: unknown) {
     if (signal.aborted) {

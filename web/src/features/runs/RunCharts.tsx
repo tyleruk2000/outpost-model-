@@ -6,10 +6,11 @@
 
 import { memo, useMemo, useState } from "react";
 import type { RunEvalRow, RunStepRow } from "../../api/types";
-import { formatValue } from "../../components/chart";
+import { formatValue, nearestIndex, type Point } from "../../components/chart";
 import { formatCount } from "../../components/format";
 import { LineChart, type ChartMarker } from "../../components/LineChart";
 import { ReproduceThis } from "../../components/ReproduceThis";
+import { TableScroll } from "../../components/TableScroll";
 import { formatLoss } from "./queries";
 
 export interface LossChartProps {
@@ -20,7 +21,8 @@ export interface LossChartProps {
   vocabSize: number | null;
   /** The run, for "Reproduce this in Python": given only for a model whose evaluations a snippet can repeat. */
   reproduceRunId?: string;
-  savedSteps?: number[];
+  /** Available checkpoints and snapshots, an empty list for offline weights, or undefined for an older run. */
+  savedSteps: number[] | undefined;
   selectedMarkers?: ChartMarker[];
 }
 
@@ -39,6 +41,55 @@ export function lossVerdict(evals: RunEvalRow[]): string {
   return `${where}. ${summary}${lowest}`;
 }
 
+const EVALUATIONS_PER_PAGE = 8;
+
+function recordedLoss(loss: number | undefined) {
+  return loss !== undefined && Number.isFinite(loss) ? formatLoss(loss) : "Not recorded";
+}
+
+function LossReadings({ evals, batchLoss, checkpoints, savedSteps, selectedStep, select }: {
+  evals: RunEvalRow[]; batchLoss: Point[]; checkpoints: number[]; savedSteps: number[];
+  selectedStep?: number | undefined; select?: ((step: number) => void) | undefined;
+}) {
+  const [page, setPage] = useState(0);
+  const label = "Recorded evaluations in nats per token";
+  if (!evals.length) return <p className="run-chart__note">Evaluations appear here when the run records training and validation loss.</p>;
+
+  const maxPage = Math.ceil(evals.length / EVALUATIONS_PER_PAGE) - 1;
+  const currentPage = Math.min(page, maxPage);
+  const end = evals.length - currentPage * EVALUATIONS_PER_PAGE;
+  const start = Math.max(0, end - EVALUATIONS_PER_PAGE);
+  const full = new Set(checkpoints);
+  const available = new Set(savedSteps);
+
+  return <div className="run-chart__readings">
+    <TableScroll label={label}>
+      <table className="data-table teaching-table">
+        <caption>{label}</caption>
+        <thead><tr><th scope="col">Step</th><th scope="col" className="data-table__num">Update batch</th>
+          <th scope="col" className="data-table__num">Sampled training</th><th scope="col" className="data-table__num">Validation</th>
+          <th scope="col">Saved weights</th></tr></thead>
+        <tbody>{evals.slice(start, end).reverse().map(row => {
+          const update = batchLoss[nearestIndex(batchLoss, row.step)];
+          return <tr key={row.step}>
+            <th scope="row">{select ? <button type="button" className="button button--small" aria-pressed={selectedStep === row.step}
+              onClick={() => select(row.step)}>Step {formatCount(row.step)}</button> : formatCount(row.step)}</th>
+            <td className="data-table__num">{recordedLoss(update?.x === row.step ? update.y : undefined)}</td>
+            <td className="data-table__num">{recordedLoss(row.train_loss)}</td>
+            <td className="data-table__num">{recordedLoss(row.val_loss)}</td>
+            <td>{!available.has(row.step) ? "Unavailable" : full.has(row.step) ? "Checkpoint" : "Snapshot"}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </TableScroll>
+    {maxPage > 0 && <div className="run-chart__readings-pager">
+      <button className="button button--small" type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Newer</button>
+      <p role="status">{formatCount(evals.length - end + 1)}–{formatCount(evals.length - start)} of {formatCount(evals.length)} evaluations</p>
+      <button className="button button--small" type="button" disabled={currentPage === maxPage} onClick={() => setPage(currentPage + 1)}>Older</button>
+    </div>}
+  </div>;
+}
+
 export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vocabSize, reproduceRunId, savedSteps = checkpoints,
   selectedMarkers }: LossChartProps) {
   const [logY, setLogY] = useState(false);
@@ -51,15 +102,19 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
   const reason = step === undefined ? NOTHING_EVALUATED : hasEvaluation
     ? `Step ${formatCount(step)} has a recorded evaluation, but its weights are unavailable.`
     : `Step ${formatCount(step)} has no recorded evaluation.`;
+  const batchLoss = useMemo(() => steps.map(row => ({ x: row.step, y: row.loss })), [steps]);
   const series = useMemo(
     () => [
-      { name: "Update batch loss", points: steps.map((row) => ({ x: row.step, y: row.loss })), colour: 1, faint: true },
+      { name: "Update batch loss", points: batchLoss, colour: 1, faint: true },
       { name: "Sampled training loss", points: evals.map((row) => ({ x: row.step, y: row.train_loss })), colour: 1, dots: true },
       { name: "Validation loss on held-back text", points: evals.map((row) => ({ x: row.step, y: row.val_loss })), colour: 2, dots: true },
     ],
-    [steps, evals],
+    [batchLoss, evals],
   );
   const markers = useMemo(() => checkpoints.map((step) => ({ x: step, label: "Checkpoint" })), [checkpoints]);
+  const activeMarkers = useMemo(() => step === undefined ? selectedMarkers
+    : [...(selectedMarkers ?? []), { x: step, label: "Selected step" }], [step, selectedMarkers]);
+  const select = reproduceRunId ? (value: number) => setSelection({ run: reproduceRunId, step: value }) : undefined;
   const baseline = vocabSize ? Math.log(vocabSize) : null;
   const references = useMemo(() => (baseline === null ? [] : [{ y: baseline, label: `ln ${vocabSize} = ${baseline.toFixed(2)}` }]), [baseline, vocabSize]);
   const verdict = lossVerdict(evals);
@@ -79,8 +134,10 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
         <div><dt>Compare the readings</dt><dd>The update uses one practice batch. Evaluation measures sampled practice and held-back text with dropout off and leaves the weights alone.</dd></div>
       </dl>
       <LineChart series={series} xLabel="Step" yLabel={selectedMarkers ? "Loss (nats per token)" : "Loss"} logY={logY}
-        markers={markers} selectedMarkers={selectedMarkers} references={references} height={260}
-        onReadX={reproduceRunId ? (value) => setSelection({ run: reproduceRunId, step: value }) : undefined} />
+        markers={markers} selectedMarkers={activeMarkers} references={references} height={260}
+        onReadX={select} />
+      <LossReadings evals={evals} batchLoss={batchLoss} checkpoints={checkpoints} savedSteps={savedSteps}
+        selectedStep={step} select={select} />
       <details className="run-chart__detail"><summary>Chart markers and scale</summary><p className="run-chart__note">
         {baseline !== null ? (
           <>
@@ -94,7 +151,7 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
       </p></details>
       {verdict ? <p className="run-chart__note">{verdict}</p> : null}
       {reproduceRunId ? <>
-        <p className="run-chart__note" aria-live="polite">{request ? `Python uses the recorded evaluation at step ${formatCount(request.step)}. Click a chart point or use the arrow keys on the chart to select another step.` : reason}</p>
+        <p className="run-chart__note" aria-live="polite">{request ? `Python uses the recorded evaluation at step ${formatCount(request.step)}. Choose a step in the table or on the chart.` : reason}</p>
         <ReproduceThis name="loss_curve" request={request} emptyReason={reason} />
       </> : null}
     </div>

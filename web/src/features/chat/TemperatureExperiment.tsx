@@ -7,6 +7,7 @@ import { exactText } from "../../components/TokenStrip";
 import { guideHref } from "../guides/guideSlugs";
 import { type Reply, replyText } from "./conversation";
 import { ReplyWalkthrough } from "./ReplyWalkthrough";
+import { useOpenChatReceipt } from "./useOpenChatReceipt";
 import { pendingReply, type PreparedChatRequest, type ReplyChange, streamReply } from "./streamReply";
 import {
   compareFirstDecisions, EXPERIMENT_BUDGET, EXPERIMENT_MESSAGE_LIMIT, EXPERIMENT_SEED, experimentRequests,
@@ -143,6 +144,8 @@ export function TemperatureExperiment({ runId, checkpoint, consent }: Temperatur
   const [temperature, setTemperature] = useState<PositiveTemperature>(1);
   const [pair, setPair] = useState<Pair | null>(null);
   const [selected, setSelected] = useState<{ arm: ArmIndex; index: number } | null>(null);
+  const [handoffIssue, setHandoffIssue] = useState<string>();
+  const openReceipt = useOpenChatReceipt(runId, checkpoint, consent);
   const active = useRef<AbortController | null>(null);
   const runButton = useRef<HTMLButtonElement>(null);
   const messageField = useRef<HTMLInputElement>(null);
@@ -276,7 +279,13 @@ export function TemperatureExperiment({ runId, checkpoint, consent }: Temperatur
           {selected && <ReplyWalkthrough key={selected.arm} reply={shown.arms[selected.arm].reply} index={selected.index}
             replyNumber={selected.arm + 1} runId={runId} checkpoint={checkpoint} confirmed={consent.confirmed}
             experimentTemperature={shown.requests[selected.arm].temperature!}
-            onChoose={index => setSelected({ arm: selected.arm, index })} />}
+            message={shown.requests[selected.arm].messages[0]?.text ?? null}
+            onChoose={index => setSelected({ arm: selected.arm, index })}
+            onOpen={(index, destination) => setHandoffIssue(openReceipt([
+              { role: "you", text: shown.requests[selected.arm].messages[0]?.text ?? "" },
+              { role: "model", reply: shown.arms[selected.arm].reply },
+            ], { turn: 1, step: index }, destination, () => active.current?.abort()))} />}
+          {handoffIssue && <p role="alert">{handoffIssue}</p>}
         </> : <p className="field__help">Both replies will appear here when you run the experiment.</p>}
       </div>
     </details>

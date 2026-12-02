@@ -273,6 +273,15 @@ describe("Train", () => {
     expect(diagram.queryByText("Layer 4")).toBeNull();
   });
 
+  it("shows what the three uses of the model read and change", async () => {
+    fakeFetch(routes());
+    renderTrain();
+    const stages = within(await screen.findByRole("table", { name: "When the model’s weights change" }));
+    expect(stages.getByRole("row", { name: /^Training/ })).toHaveTextContent(/adjusts the weights/);
+    expect(stages.getByRole("row", { name: /^Validation/ })).toHaveTextContent(/held-back text.*weights stay fixed/i);
+    expect(stages.getByRole("row", { name: /^Generation/ })).toHaveTextContent(/starting text.*weights stay fixed/i);
+  });
+
   it("uses the chosen fitted vocabulary for exact per-position scores even without a memory estimate", async () => {
     const user = userEvent.setup();
     fakeFetch(routes({ "POST /api/kinds/gpt/estimate": never }));

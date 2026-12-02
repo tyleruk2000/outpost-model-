@@ -5,18 +5,15 @@
  */
 
 import { useId } from "react";
-import { ChatPointLink } from "./ChatPointLink";
 import { BarList } from "../../components/BarList";
 import { formatCount, formatProbability } from "../../components/format";
 import { exactText, visibleText } from "../../components/TokenStrip";
 import { rankOf, replyCount, type TokenRef, type Turn } from "./conversation";
 
 export interface CandidatesPanelProps {
-  runId: string;
-  checkpoint: number;
-  confirmed?: boolean;
   turns: Turn[];
   selection: TokenRef | null;
+  onOpen: (token: TokenRef) => void;
 }
 
 /** 2 → "2nd", 11 → "11th", 23 → "23rd". */
@@ -26,7 +23,7 @@ export function ordinal(n: number): string {
   return `${formatCount(n)}${suffix}`;
 }
 
-export function CandidatesPanel({ confirmed = false, runId, checkpoint, turns, selection }: CandidatesPanelProps) {
+export function CandidatesPanel({ turns, selection, onOpen }: CandidatesPanelProps) {
   const titleId = useId();
   const turn = selection ? turns[selection.turn] : undefined;
   const step = turn?.role === "model" && selection ? turn.reply.steps[selection.step] : undefined;
@@ -62,14 +59,9 @@ export function CandidatesPanel({ confirmed = false, runId, checkpoint, turns, s
         <p className="chat-side__note">
           The {formatCount(listed)} likeliest tokens at this step, with the probabilities the draw was made from (after temperature and top-k). The marked one is the token taken.
         </p>
-        <ChatPointLink confirmed={confirmed} className="button button--small chat-side__link" runId={runId} checkpoint={checkpoint} reply={turn.reply} index={selection.step} panel="step">
+        <button type="button" className="button button--small chat-side__link" onClick={() => onOpen(selection)}>
           Open this point in Explore
-        </ChatPointLink>
-        <p className="chat-side__note">
-          {turn.reply.promptIds !== null
-            ? "Explore's step-through, starting from exactly the tokens the model had read and written up to and including this one."
-            : "Explore's step-through, with the script up to and including this token as its prompt. The original token ids are unavailable, so Explore cuts the text into tokens again, which can differ slightly from those the model read."}
-        </p>
+        </button>
       </>
     );
   }

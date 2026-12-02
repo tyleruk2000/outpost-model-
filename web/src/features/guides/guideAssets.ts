@@ -2,6 +2,8 @@
 // links it. Vite creates local chunks and a route can only open these exact keys.
 const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../LICENSE",
+  "../../../../examples/coding-laboratory/tiny_model.py",
+  "../../../../scripts/{coding-lab,prepare-coding-lab}.sh",
   "../../../../compose.yaml",
   "../../../../docs/experiments-results.json",
   "../../../../docs/superpowers/handoff/2026-11-29-deeper-look/task-27-report.md",
@@ -13,7 +15,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../examples/data_tools/delta/{README.md,lesson.py}",
   "../../../../examples/data_tools/mlflow/{README.md,record.py,serve.py}",
   "../../../../examples/{attention_numpy,ngram_baseline,lab_lifecycle,lab_chat,knowledge_base,train_bpe,train_tiny,sample,read_attention,score_text,logit_lens,one_training_step}.py",
-  "../../../../examples/knowledge_base_notes/{falcon-3,falcon-5}.txt",
+  "../../../../examples/knowledge_base_notes/{falcon-3,falcon-5,retrieval-falcon,retrieval-rack,retrieval-cable,retrieval-owl}.txt",
   "../../../../examples/standard_tools/{README.md,pyproject.toml,train.py,adapt.py,inspect_saved.py}",
   "../../../../examples/embeddings/{README.md,prepare.py,scratch.py,embedding_numpy.py}",
   "../../../../exercises/{01_char_tokeniser,02_bpe_merge_step,03_embeddings,04_one_attention_head,05_causal_mask,06_multi_head_attention,07_mlp,08_block,09_full_model,10_loss,11_training_step,12_sampling}/exercise.py",
@@ -22,7 +24,8 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../runtime/recorder/README.md",
   "../../../../server/modellab/recorder/{capture,model_assets,protocol,proxy,routes,service}.py",
   "../../../../server/tests/test_recorder_proxy.py",
-  "../../../../server/modellab/chat/routes.py",
+  "../../../../server/modellab/chat/{routes,measurements}.py",
+  "../../../../examples/embeddings/minilm/assets.py",
   "../../../../server/modellab/knowledge/{dense,lexical,projection,prompts,routes,source}.py",
   "../../../../server/modellab/datasets/store.py",
   "../../../../server/modellab/hardware.py",
@@ -39,6 +42,9 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/tests/{test_examples,test_kinds,test_knowledge_example}.py",
 ], { query: "?raw", import: "default" });
 
+// Client files resolve relative to this folder after Vite normalises their paths.
+const CLIENT_SOURCE_LOADERS = import.meta.glob<string>(["../chat/portableReply.ts"], { query: "?raw", import: "default" });
+
 const IMAGE_URLS = import.meta.glob<string>("../../../../docs/screenshots/*.{png,jpg,jpeg,webp,gif}", {
   eager: true, query: "?url", import: "default",
 });
@@ -46,7 +52,8 @@ const IMAGE_URLS = import.meta.glob<string>("../../../../docs/screenshots/*.{png
 const REPOSITORY = "../../../../";
 
 export function findSource(path: string): (() => Promise<string>) | undefined {
-  return SOURCE_LOADERS[REPOSITORY + path];
+  return SOURCE_LOADERS[REPOSITORY + path] ?? (path.startsWith("web/src/features/")
+    ? CLIENT_SOURCE_LOADERS["../" + path.slice("web/src/features/".length)] : undefined);
 }
 
 export function findImage(path: string): string | undefined {

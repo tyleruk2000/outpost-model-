@@ -35,6 +35,7 @@ from modellab.knowledge.ollama import OllamaProvider
 from modellab.knowledge.recovery import recover_attempts
 from modellab.knowledge.generation_types import Comparison
 from modellab.knowledge.retrieval_types import SearchReceipt
+from modellab.tiny.routes import router as tiny_router
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
 from modellab.hosts import TrustedHostMiddleware
@@ -318,6 +319,7 @@ def create_app(
     app.include_router(embeddings_routes.router)
     app.include_router(scratch_routes.router)
     app.include_router(knowledge_routes.router)
+    app.include_router(tiny_router)
     app.include_router(events.router)
     app.include_router(datasets_routes.router)
     app.include_router(export_routes.router)

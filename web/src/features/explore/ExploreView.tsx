@@ -40,7 +40,6 @@ import { TokensPanel } from "./TokensPanel";
 import { Walkthrough } from "./Walkthrough";
 
 export interface ExploreViewProps {
-  onMemoryPrompt?: (text: string) => void;
   run: RunInfo;
   runs: RunInfo[];
   params: ExploreParams;
@@ -121,7 +120,7 @@ function canSwitchOff(arch: ArchInfo | undefined): boolean {
   return arch?.abilities?.includes("components") ?? false;
 }
 
-export function ExploreView({ run, runs, params, onMemoryPrompt }: ExploreViewProps) {
+export function ExploreView({ run, runs, params }: ExploreViewProps) {
   const [search, setSearch] = useSearchParams();
   const update = (changes: Partial<ExploreParams>, replace = false) => {
     const next = writeParams(search, changes);
@@ -226,7 +225,7 @@ export function ExploreView({ run, runs, params, onMemoryPrompt }: ExploreViewPr
 
   const form = (
     <>
-      <PromptForm key={text} text={text} onSubmit={next => onMemoryPrompt ? onMemoryPrompt(next) : update({ text: next, pos: null, ids: null })} busy={prompt.isFetching && !choosingPrompt} />
+      <PromptForm key={text} text={text} onSubmit={next => update({ text: next, pos: null, ids: null })} busy={prompt.isFetching && !choosingPrompt} />
       {givenIds ? (
         <p className="note">
           This prompt is the <span className="num">{formatCount(givenIds.length)}</span> token ids the link gave, read exactly as they are, not cut from the text
@@ -374,7 +373,7 @@ export function ExploreView({ run, runs, params, onMemoryPrompt }: ExploreViewPr
         runId={run.id}
         step={step}
         prompt={text}
-        promptResult={basePrompt.data}
+        arch={basePrompt.data.arch}
         promptTokens={promptTokens}
         chosenStep={moment?.step ?? null}
         ablation={ablation}

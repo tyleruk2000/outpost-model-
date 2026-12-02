@@ -10,8 +10,9 @@ import { RecordedDraw } from "./RecordedDraw";
 import { TraceValue } from "../explore/TraceValue";
 import { guideHref } from "../guides/guideSlugs";
 import { exactText } from "../../components/TokenStrip";
-import { ChatPointLink } from "./ChatPointLink";
-import { decisionWindow, type Reply } from "./conversation";
+import { decisionWindow, replyText, type Reply } from "./conversation";
+import type { ChatDestination } from "./chatHandoff";
+import { OriginalReplyText } from "./OriginalReplyText";
 import "./ReplyWalkthrough.css";
 
 function vector(step?: TraceStep) {
@@ -20,7 +21,7 @@ function vector(step?: TraceStep) {
   return `[${numbers.slice(0, 4).join(", ")}${numbers.length > 4 ? ", …" : ""}] · ${step.output.shape.join(" × ")} numbers`;
 }
 
-function MeasuredPath({ trace }: { trace: TraceResult }) {
+export function MeasuredPath({ trace }: { trace: TraceResult }) {
   const stages = trace.steps;
   const token = trace.tokens[trace.position];
   const tokenVector = stages.find(s => s.id === "tok_emb");
@@ -46,11 +47,12 @@ function MeasuredPath({ trace }: { trace: TraceResult }) {
   </div>;
 }
 
-export function ReplyWalkthrough({ reply, index, replyNumber, runId, checkpoint, confirmed, onChoose, experimentTemperature, onOpenMicroscope }: {
+export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, checkpoint, confirmed, onChoose, experimentTemperature, onOpen }: {
   reply: Reply; index: number; replyNumber: number; runId: string; checkpoint: number; confirmed: boolean;
+  message: string | null;
   onChoose: (index: number) => void;
   experimentTemperature?: number;
-  onOpenMicroscope?: (index: number) => string | undefined;
+  onOpen: (index: number, destination: ChatDestination) => void;
 }) {
   const title = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -58,7 +60,6 @@ export function ReplyWalkthrough({ reply, index, replyNumber, runId, checkpoint,
     if (experimentTemperature !== undefined) heading.current?.focus();
   }, [experimentTemperature]);
   const [requestedStep, setRequestedStep] = useState<GenStep | null>(null);
-  const [handoffError, setHandoffError] = useState<{ index: number; text: string }>();
   const step = reply.steps[index]!;
   const requested = requestedStep === step;
   const record = reply.generation;
@@ -83,18 +84,16 @@ export function ReplyWalkthrough({ reply, index, replyNumber, runId, checkpoint,
       <strong aria-live="polite">Reply {replyNumber} · token {index + 1} of {reply.steps.length} · <code>{exactText(step.token.text)}</code></strong>
       <button type="button" className="button button--small" disabled={index + 1 >= reply.steps.length} onClick={() => onChoose(index + 1)}>Next token</button>
     </div>
-    {onOpenMicroscope && <div className="reply-path__navigation">
-      <button className="button button--primary" type="button" onClick={() => {
-        const text = onOpenMicroscope(index);
-        setHandoffError(text ? { index, text } : undefined);
-      }}>Open this piece in the model microscope</button>
+    <div className="reply-path__navigation">
+      <button className="button button--primary" type="button" onClick={() => onOpen(index, "microscope")}>Open this piece in the model microscope</button>
+      <button className="button" type="button" onClick={() => onOpen(index, "explore")}>Open this piece in Explore</button>
       <Link to={guideHref("docs/follow-a-chat-decision.md")}>Guide to this Chat decision</Link>
-    </div>}
-    {handoffError?.index === index && <p role="alert">{handoffError.text}</p>}
+    </div>
+    <OriginalReplyText message={message} prompt={reply.prompt} reply={replyText(reply)} status={reply.status}
+      canonical={reply.canonicalPrefix === true} />
     <ol className="reply-path__grid reply-path__stages" aria-label="Three stages of this decision">
       <li><h3>Read the input</h3><p>The words leading up to a reply give it context. Only the pieces inside the model’s window can affect this guess.</p>{ids ? <><p>{formatCount(ids.length)} tokens fit. {formatCount(total - ids.length)} earlier tokens fell outside the window.</p>
-        <details><summary>Read the formatted script and retained ids</summary><p>Conversation as formatted for this reply</p><pre>{reply.prompt}</pre>
-          <p>Token ids in this step’s input order</p><pre>{ids.join(" ")}</pre></details>
+        <details><summary>Read the retained IDs</summary><p>Token IDs in this step’s input order</p><pre>{ids.join(" ")}</pre></details>
         <span className="reply-path__value" aria-label="Last retained token id">Last input id {ids.at(-1)}</span></>
         : <p>The original server did not record the exact input window.</p>}</li>
       <li><h3>Score the next piece</h3><p>Several pieces could come next. The layers give each one a score so their chances can be compared.</p>
@@ -116,10 +115,6 @@ export function ReplyWalkthrough({ reply, index, replyNumber, runId, checkpoint,
     {matches ? <>
       {!requested && <button className="button" type="button" onClick={() => { onChoose(index); setRequestedStep(step); }}>Calculate this token’s path</button>}
       {requested && (trace.isError ? <ErrorState error={trace.error} retry={() => void trace.refetch()} /> : trace.data ? <MeasuredPath trace={trace.data} /> : <Loading label="Calculating one token’s path" />)}
-      {trace.data && requested && <div className="reply-path__navigation">
-        <ChatPointLink runId={runId} checkpoint={checkpoint} reply={reply} index={index} confirmed={confirmed} panel="attention">Explore attention at this decision</ChatPointLink>
-        <ChatPointLink runId={runId} checkpoint={checkpoint} reply={reply} index={index} confirmed={confirmed} panel="walkthrough">Open the full calculation</ChatPointLink>
-      </div>}
     </> : <p className="section__note">A verified internal calculation is unavailable for this reply. The timeline shows the events the server recorded.</p>}
   </section>;
 }

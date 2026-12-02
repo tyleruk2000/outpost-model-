@@ -33,7 +33,7 @@ import threading
 import time
 from collections.abc import Callable
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
@@ -181,6 +181,9 @@ def _recorded(data_dir: Path, new) -> dict:
     """The config a new run is stored with: its settings, and what it trains on, so a
     result can be traced to the exact data (`provenance.trained_on`). Worked out here,
     when the run is made, and never again."""
+    if "tiny_laboratory" in new.config and not new.tiny:
+        raise LabError("bad_config", "The tiny laboratory supplies its own worker operation.",
+                       "Initialise a model in Tiny model laboratory.", status=422)
     if new.kind == "embedding":
         settings = encoder_settings(new.config)
         if new.inputs.embedding.evidence["bundle_id"] != settings.pair_bundle_id:
@@ -211,6 +214,10 @@ def _recorded(data_dir: Path, new) -> dict:
         # made here too, so an old arbitrary setting cannot give a run lesson semantics.
         if has_training_lesson_marker(new.config):
             provenance[LESSON_MARKER] = LESSON_VERSION
+    if new.tiny:
+        from modellab.tiny import journal
+        if len(journal.encoded(config)) > journal.OVERHEAD // 2:
+            raise journal.problem("These saved input settings exceed the tiny run’s metadata allowance.")
     return config
 
 
@@ -451,6 +458,7 @@ class NewRun:
     config: dict
     inputs: TrainInputs
     experiment: dict | None = None
+    tiny: bool = field(default=False, kw_only=True)
     run_id: str | None = None  # chosen beforehand with `RunStore.new_id`, or None for a new one
 
 
@@ -764,7 +772,8 @@ class TrainingWorker:
         self._set_status(run.id, "queued", run.error)
 
     def start(
-        self, run_id: str, resume: bool = False, *, step: int | None = None, inputs: TrainInputs | None = None
+        self, run_id: str, resume: bool = False, *, step: int | None = None, inputs: TrainInputs | None = None,
+        tiny_request: str | None = None,
     ) -> None:
         """Begin training `run_id` on the background thread.
 
@@ -783,6 +792,13 @@ class TrainingWorker:
         # queue) does not wait for the inputs to load.
         with self._changed:
             run, selected = self._startable(run_id, resume, step)
+            if run.config.get("tiny_laboratory") == 1:
+                from modellab.tiny import journal
+                if tiny_request is None:
+                    raise journal.problem("Continue this run from Tiny model laboratory to choose a saved step count.")
+                with journal.folder(self.store, run_id) as directory:
+                    if journal.pending(directory).request != tiny_request:
+                        raise journal.problem("The tiny operation has changed.")
             if inputs is not None:
                 _check_input_kind(run.kind, inputs)
             if self._busy():
@@ -1035,7 +1051,13 @@ class TrainingWorker:
             self.store.append_hardware(run_id, row)
             self.bus.publish(row)
 
+        tiny_operation = None
+        if run.config.get("tiny_laboratory") == 1:
+            from modellab.tiny import journal
+            with journal.folder(self.store, run_id) as directory:
+                tiny_operation = journal.pending(directory)
         ctx = TrainContext(
+            tiny_operation=tiny_operation,
             run=run,
             store=self.store,
             data_dir=self.data_dir,
@@ -1091,7 +1113,10 @@ class TrainingWorker:
             logger.exception("Run %s could not start", run_id)
             self._record_failure_quietly(run_id, caught)
             raise
-        self._sampler = self._start_sampler(kind, run, device, inputs, session)
+        # A paused tiny operation can wait indefinitely. Its reserved run folder
+        # must not grow with hardware samples while it waits. Step timings remain.
+        if tiny_operation is None:
+            self._sampler = self._start_sampler(kind, run, device, inputs, session)
 
     def _start_sampler(
         self, kind: ModelKind, run: RunInfo, device: str, inputs: TrainInputs, session: str
@@ -1244,7 +1269,7 @@ class TrainingWorker:
                     # yes); a stop asked for after its last check, as the last step
                     # finished, still finished the run. This needs nothing from the
                     # config, so it holds for a kind with no `steps` too.
-                    status = "stopped" if self._stop_seen else "finished"
+                    status = "stopped" if self._stop_seen or ctx.tiny_boundary_reached else "finished"
                 self._set_status(run_id, status, error)
             except Exception as caught:
                 # Recording the end went wrong (the disk, say); the run must not be left

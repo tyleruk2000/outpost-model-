@@ -480,3 +480,21 @@ def verified_capture_batch(data_dir: Path, inputs: TrainingInputs, *, confirm_pr
             inputs=tuple(map(tuple, x.tolist())), targets=tuple(map(tuple, y.tolist())),
         )
     return result, check_claim
+
+
+def verified_chosen_batch(data_dir: Path, inputs: TrainingInputs, chosen, *, confirm_private: bool,
+                          check_stop: Callable[[], None]) -> tuple[VerifiedBatch, Callable[[], None]]:
+    """Derive a deliberate one-row experiment from the same recorded training split."""
+    if inputs.source.format != "checkpoint" or inputs.source.step >= inputs.batch.steps:
+        raise capture_failure("debugger_no_scheduled_update")
+    if chosen.width > inputs.batch.block_size:
+        raise capture_failure("debugger_batch_mismatch")
+    with open_verified_input(data_dir, inputs, "train", confirm_private=confirm_private, check_stop=check_stop) as (reader, check_claim):
+        if chosen.start + chosen.width >= len(reader):
+            raise capture_failure("debugger_batch_mismatch")
+        starts = torch.tensor([chosen.start], dtype=torch.int64)
+        x, y = get_batch(reader, 1, chosen.width, torch.Generator(device="cpu"), starts)
+        result = VerifiedBatch(sampling=inputs.batch.sampling, epoch=None,
+                               stream_tokens=len(reader), ids_sha256=inputs.train.ids_sha256, starts=(chosen.start,),
+                               inputs=tuple(map(tuple, x.tolist())), targets=tuple(map(tuple, y.tolist())))
+    return result, check_claim

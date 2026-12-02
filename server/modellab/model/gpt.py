@@ -91,6 +91,11 @@ class Capture:
     # after each block. Feeding any of them to `GPT.unembed` is the "logit lens".
     resid: list[Tensor] = field(default_factory=list)
 
+    # Opt in only for a size-checked teaching capture. Non-finite masked scores
+    # are represented by the corresponding boolean exclusion in the evidence.
+    detailed: bool = False
+    scaled_scores: list[Tensor] = field(default_factory=list)
+    excluded: list[Tensor] = field(default_factory=list)
 
 # Per layer, the keys and values computed so far, each (B, H, T_so_far, D).
 #
@@ -183,7 +188,8 @@ class CausalSelfAttention(nn.Module):
         self.attn_dropout = nn.Dropout(config.dropout)
 
     def forward(
-        self, x: Tensor, past: tuple[Tensor, Tensor] | None = None, edits: LayerEdits = NO_EDITS
+        self, x: Tensor, past: tuple[Tensor, Tensor] | None = None, edits: LayerEdits = NO_EDITS,
+        capture: Capture | None = None,
     ) -> tuple[Tensor, Tensor, tuple[Tensor, Tensor]]:
         """Attend over `x` (B, T, C), after any cached `past` keys and values, with
         any heads (or the bias) that `edits` switches off replaced.
@@ -211,6 +217,9 @@ class CausalSelfAttention(nn.Module):
 
         scores = attention_scores(q, k)  # (B, H, T, T_total)
 
+        if capture is not None and capture.detailed:
+            capture.scaled_scores.append(_keep(scores))
+
         # Break it: without the mask every token can see the tokens after it.
         # The model can learn to read the next token straight from the training text,
         # but has no such token to read when generating a continuation.
@@ -218,6 +227,8 @@ class CausalSelfAttention(nn.Module):
             scores = causal_mask(scores)  # (B, H, T, T_total)
 
         # Softmax turns each row of scores into weights between 0 and 1 that sum to 1.
+        if capture is not None and capture.detailed:
+            capture.excluded.append(_keep(torch.isneginf(scores)))
         pattern = F.softmax(scores, dim=-1)  # (B, H, T, T_total) [step: softmax]
 
         # Each token's output is its weighted average of the values. Dropout here
@@ -300,7 +311,8 @@ class Block(nn.Module):
         self.residual = config.use_residual
 
     def forward(
-        self, x: Tensor, past: tuple[Tensor, Tensor] | None = None, edits: LayerEdits = NO_EDITS
+        self, x: Tensor, past: tuple[Tensor, Tensor] | None = None, edits: LayerEdits = NO_EDITS,
+        capture: Capture | None = None,
     ) -> tuple[Tensor, Tensor, tuple[Tensor, Tensor]]:
         """Update the residual stream `x` (B, T, C), with any heads or MLP that
         `edits` switches off replaced.
@@ -310,7 +322,7 @@ class Block(nn.Module):
         """
         # When enabled, layer norm subtracts the mean, divides by sqrt(variance + epsilon),
         # then applies a learned scale and shift before attention reads the vector.
-        attn_out, pattern, kv = self.attn(self.ln_1(x), past, edits)  # (B, T, C) [step: ln1]
+        attn_out, pattern, kv = self.attn(self.ln_1(x), past, edits, capture=capture)  # (B, T, C) [step: ln1]
         attn_out = self.dropout(attn_out)  # (B, T, C)
         # Break it: without the residual connection each output replaces the stream
         # instead of being added to it. Training like that shows why the connection is
@@ -443,7 +455,7 @@ class GPT(nn.Module):
         for layer, block in enumerate(self.blocks):
             past = cache[layer] if past_length > 0 else None
             layer_edits = edits.layer(layer) if edits is not None else NO_EDITS
-            x, pattern, kv = block(x, past, layer_edits)  # (B, T, C)
+            x, pattern, kv = block(x, past, layer_edits, capture=capture)  # (B, T, C)
             if cache is not None:
                 # The first call fills the cache; later calls replace each layer's
                 # entry with the longer one that now includes the new tokens.

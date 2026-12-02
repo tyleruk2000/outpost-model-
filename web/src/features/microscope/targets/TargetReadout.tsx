@@ -68,8 +68,10 @@ function NumericRows({ result }: { result: TargetData }) {
   </details>;
 }
 
-function PredictionStrip({ row, mask }: { row: TargetRow; mask: TargetData["mask"] }) {
-  const [selected, setSelected] = useState(0);
+function PredictionStrip({ row, mask, position, onPosition }: { row: TargetRow; mask: TargetData["mask"]; position?: number; onPosition?: (position: number) => void }) {
+  const [localSelected, setLocalSelected] = useState(0);
+  const selected = position ?? localSelected;
+  const setSelected = onPosition ?? setLocalSelected;
   const track = useRef<HTMLDivElement>(null);
   const query = mask.positions[selected]!;
   const visible = mask.visible_counts[selected]!;
@@ -191,8 +193,12 @@ const explanations = {
   invalid_sampling: "The saved sampling settings could not produce a batch from this split.",
 } as const;
 
-export function TargetReadout({ result, selectWindow }: { result: TargetData; selectWindow: () => void }) {
-  const [selectedRow, setSelectedRow] = useState(0);
+export function TargetReadout({ result, selectWindow, row: controlledRow, onRow, position, onPosition }: {
+  result: TargetData; selectWindow: () => void; row?: number; onRow?: (row: number) => void; position?: number; onPosition?: (position: number) => void;
+}) {
+  const [localRow, setLocalRow] = useState(0);
+  const selectedRow = controlledRow ?? localRow;
+  const setSelectedRow = onRow ?? setLocalRow;
   const active = result.rows[selectedRow];
   const batch = result.next_batch;
   if (batch.status === "unavailable") {
@@ -217,7 +223,7 @@ export function TargetReadout({ result, selectWindow }: { result: TargetData; se
         <p className="targets-muted">Selected row starts at token offset {formatCount(active.stream_start!)}.
           Displayed input positions {active.column + 1}–{active.column + active.inputs.length}.</p>
       </div>}
-      <PredictionStrip key={selectedRow} row={active} mask={result.mask} />
+      <PredictionStrip key={selectedRow} row={active} mask={result.mask} position={position} onPosition={onPosition} />
       <AccessMatrix mask={result.mask} />
       <NumericRows result={result} />
       <details className="targets-disclosure">

@@ -5,8 +5,9 @@ import { formatBytes } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { variables } from "./Answers";
 import { catalogueKey, catalogueQuery, evidenceQuery, knowledge, knowledgePath } from "./api";
-import { armTitle, modelTitle, short, stateTitle, Table, Text } from "./Teaching";
-import type { Collection, Comparison, DeletePreview, Summary } from "./types";
+import { SearchComparison } from "./SearchComparison";
+import { armTitle, modelTitle, retrievalTitle, short, stateTitle, Table, Text } from "./Teaching";
+import type { Collection, Comparison, DeletePreview, Level, Summary } from "./types";
 
 const labels: Record<Collection, string> = {
   snapshots: "Document snapshots", searches: "Search receipts", comparisons: "Answer attempts",
@@ -82,19 +83,20 @@ function Row({ item, collection, onCompare, pinned }: {
   item: Summary; collection: Collection; onCompare: (id: string) => void; pinned: string[];
 }) {
   const unavailable = item.unavailable === true;
+  const maximum = collection === "searches" ? 3 : 2;
   return <li className="kb-history-row">
     <div>
       <Link to={knowledgePath(collection, item.id)}>{singular[collection]} <code>{short(item.id)}</code></Link>
       {unavailable ? <p className="section__note">Saved file unavailable or damaged.</p> : <p className="section__note">
         {collection === "snapshots" && `Dataset ${short(item.dataset_id ?? "")} · ${item.record_count} records · ${item.chunk_count} chunks · `}
-        {collection === "searches" && `${item.retrieval_kind === "bm25" ? "Word search" : "Scratch encoder"} · ${item.selected_count} selected of ${item.candidate_count} candidates · `}
+        {collection === "searches" && `${item.retrieval_kind ? retrievalTitle[item.retrieval_kind] : "Unknown search method"} · ${item.selected_count} selected of ${item.candidate_count} candidates · `}
         {collection === "comparisons" && `${item.state ? stateTitle[item.state] : "Unknown state"} · ${item.model_kind === "native" ? "Lab GPT" : "Ollama"} · ${item.created_at ? new Date(item.created_at).toLocaleString("en-GB") : "Date unavailable"} · `}
         {formatBytes(item.bytes)}{item.private && " · Private"}
       </p>}
     </div>
-    {!unavailable && collection === "comparisons" && <label className="kb-check">
-      <input type="checkbox" aria-label={`Compare attempt ${short(item.id)}`} checked={pinned.includes(item.id)}
-        disabled={!pinned.includes(item.id) && pinned.length >= 2} onChange={() => onCompare(item.id)} /> Compare
+    {!unavailable && collection !== "snapshots" && <label className="kb-check">
+      <input type="checkbox" aria-label={`Compare ${collection === "searches" ? "search" : "attempt"} ${short(item.id)}`} checked={pinned.includes(item.id)}
+        disabled={!pinned.includes(item.id) && pinned.length >= maximum} onChange={() => onCompare(item.id)} /> Compare
     </label>}
   </li>;
 }
@@ -123,7 +125,7 @@ function CollectionPage({ collection, onCompare, pinned }: {
   </div>;
 }
 
-export function History({ initialComparison, focusOnOpen }: { initialComparison?: string | undefined; focusOnOpen: boolean }) {
+export function History({ initialComparison, focusOnOpen, level }: { initialComparison?: string | undefined; focusOnOpen: boolean; level: Level }) {
   const details = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     if (focusOnOpen && details.current) {
@@ -133,17 +135,32 @@ export function History({ initialComparison, focusOnOpen }: { initialComparison?
   }, [focusOnOpen]);
   const [ids, setIds] = useState<string[]>(initialComparison ? [initialComparison] : []);
   const [opened, setOpened] = useState(false);
+  const [searchIds, setSearchIds] = useState<string[]>([]);
+  const [searchesOpened, setSearchesOpened] = useState(false);
+  const toggleSearch = (id: string) => {
+    setSearchesOpened(false);
+    setSearchIds(old => old.includes(id) ? old.filter(item => item !== id) : old.length < 3 ? [...old, id] : old);
+  };
   const toggle = (id: string) => {
     setOpened(false);
     setIds(old => old.includes(id) ? old.filter(item => item !== id) : old.length < 2 ? [...old, id] : old);
   };
   return <details ref={details} className="kb-panel kb-details" id="saved-evidence">
     <summary>Saved evidence and model comparisons</summary>
-    <p className="section__note">These copies reopen without running search or a model. To check a second model or a changed note, select two saved attempts below.</p>
+    <p className="section__note">Select three search receipts to compare retrieval. Select two answer attempts to check another model or a changed note. These copies reopen without running search or a model.</p>
     <div className="kb-history-grid">
       {(["snapshots", "searches", "comparisons"] as const).map(collection =>
-        <CollectionPage key={collection} collection={collection} pinned={ids} onCompare={toggle} />)}
+        <CollectionPage key={collection} collection={collection} pinned={collection === "searches" ? searchIds : ids}
+          onCompare={collection === "searches" ? toggleSearch : toggle} />)}
     </div>
+    <div className="kb-actions">
+      <button type="button" className="button" disabled={searchIds.length !== 3} onClick={() => setSearchesOpened(true)}>Compare three saved searches</button>
+      {searchIds.length > 0 && <button type="button" className="button button--small" onClick={() => {
+        setSearchIds([]); setSearchesOpened(false);
+      }}>Clear search selection</button>}
+      <span>{searchIds.length} of 3 searches selected</span>
+    </div>
+    {searchesOpened && <SearchComparison ids={searchIds} level={level} />}
     <div className="kb-actions"><button type="button" className="button" disabled={ids.length !== 2}
       onClick={() => setOpened(true)}>Compare two saved attempts</button>
       {ids.length > 0 && <button type="button" className="button button--small" onClick={() => { setIds([]); setOpened(false); }}>Clear selection</button>}

@@ -120,8 +120,13 @@ def _generator_member(checked: decode.CheckedArchive, field: str, *, needed: boo
 def _check_batch(packet: CapturePacket, training: Training, build: Build) -> None:
     batch = packet.batch
     count, width = training.batch_size, build.block_size
+    chosen = packet.chosen_window
+    if chosen is not None:
+        if chosen.width > build.block_size or batch.starts != (chosen.start,):
+            raise failure("debugger_batch_mismatch")
+        count, width = 1, chosen.width
     rows = (*batch.inputs, *batch.targets)
-    if (batch.sampling != training.sampling or (batch.epoch is None) != (batch.sampling == "random")
+    if (batch.sampling != training.sampling or (chosen is None and (batch.epoch is None) != (batch.sampling == "random"))
             or len(batch.inputs) != count or len(batch.targets) != count or len(batch.starts) != count
             or any(len(row) != width or max(row) >= build.vocab_size for row in rows)
             or any(start + width >= batch.stream_tokens for start in batch.starts)
@@ -193,7 +198,9 @@ def _prediction(logits: Tensor, target: int) -> Prediction:
 
 
 def _training_forward(model, optimiser, x: Tensor, y: Tensor, packet: CapturePacket):
-    trace = Capture()
+    trace = Capture(detailed=packet.include_arithmetic)
+    from modellab.inspect.model_debugger_arithmetic import ArithmeticHooks
+    arithmetic_hooks = ArithmeticHooks(model, packet.probe) if packet.include_arithmetic else None
     samples = {}
     probe = packet.probe
     key_start = max(0, min(probe.position - MAX_AXIS // 2, x.shape[1] - MAX_AXIS))
@@ -220,6 +227,8 @@ def _training_forward(model, optimiser, x: Tensor, y: Tensor, packet: CapturePac
     finally:
         for handle in handles:
             handle.remove()
+        if arithmetic_hooks is not None:
+            arithmetic_hooks.close()
     assert trace.tok_emb is not None
     embedding = Embedding(token_id=x[probe.batch_row, probe.position].item(), token_values=_values(trace.tok_emb[feature]),
                           position_values=None if trace.pos_emb is None else _values(trace.pos_emb[probe.position, :MAX_AXIS]),
@@ -227,7 +236,8 @@ def _training_forward(model, optimiser, x: Tensor, y: Tensor, packet: CapturePac
     forward = Forward(key_start=key_start, residual_in=_values(trace.resid[probe.layer][feature]),
                       residual_out=_values(trace.resid[probe.layer + 1][feature]),
                       attention_before_dropout=samples["attention"][0], attention_after_dropout=samples["attention"][1])
-    return logits, loss, embedding, forward
+    arithmetic = arithmetic_hooks.finish(trace) if arithmetic_hooks is not None else None
+    return logits, loss, embedding, forward, arithmetic
 
 
 def _arithmetic(group, lr, before: float, after: float, moments: MomentWindow | None) -> AdamWArithmetic | None:
@@ -279,7 +289,7 @@ def capture_cpu(packet: CapturePacket, archive: bytes) -> CaptureRecord:
     moments_before = _moments(optimiser, parameter, window)
     if cpu_rng is not None:
         torch.set_rng_state(cpu_rng)
-    logits, loss, embedding, forward = _training_forward(model, optimiser, x, y, packet)
+    logits, loss, embedding, forward, arithmetic = _training_forward(model, optimiser, x, y, packet)
     target = y[row, position].item()
     prediction = _prediction(logits[row, position], target)
     position_loss = F.cross_entropy(logits.detach().flatten(0, 1), y.flatten(), reduction="none").view_as(y)
@@ -322,4 +332,5 @@ def capture_cpu(packet: CapturePacket, archive: bytes) -> CaptureRecord:
         state_policy="saved_cpu_dropout_rng" if build.dropout else "dropout_disabled",
         probe=packet.probe, window=window, prepare=prepare, embedding=embedding, forward=forward,
         prediction=prediction, loss=loss_frame, gradient=gradient, optimiser=adamw, weights=weight_frame, evaluation=evaluation,
+        arithmetic=arithmetic, chosen_window=packet.chosen_window,
     )

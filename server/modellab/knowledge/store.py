@@ -44,7 +44,7 @@ class _SnapshotSummary(_Summary):
 
 class _SearchSummary(_Summary):
     snapshot_id: EvidenceId
-    retrieval_kind: Literal["bm25", "scratch_encoder"]
+    retrieval_kind: Literal["bm25", "scratch_encoder", "base_minilm"]
     candidate_count: Annotated[int, Field(ge=0, le=limits.MAX_CHUNKS)]
     selected_count: Annotated[int, Field(ge=0, le=limits.MAX_TOP_K)]
 

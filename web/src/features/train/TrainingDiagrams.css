@@ -37,8 +37,7 @@
   color: var(--section-accent);
 }
 
-.training-diagrams__path strong,
-.training-diagrams__loss figcaption { color: var(--section-accent); }
+.training-diagrams__path strong { color: var(--section-accent); }
 
 .training-diagrams__path samp { font: var(--weight-medium) var(--text-lg) var(--font-mono); }
 .training-diagrams__stack {
@@ -58,14 +57,6 @@
   border-block-start: var(--line-width) solid var(--line-2);
 }
 
-.training-diagrams__loss { display: grid; gap: var(--space-2); margin: 0; }
-.training-diagrams__loss > div {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-}
 .training-diagrams__loss meter { inline-size: 6rem; accent-color: var(--section-accent); }
 
 @media (max-width: 64rem) {

@@ -22,6 +22,7 @@ import { kindsQuery } from "../train/queries";
 import { ChatView } from "./ChatView";
 import { readChatHandoffKey, useChatHandoff } from "./chatHandoff";
 import { HistoricalChat, MissingChatHandoff } from "./HistoricalChat";
+import { PortableReplyImport } from "./PortableReplyActions";
 import "./chat.css";
 
 const TITLE = "Chat";
@@ -34,12 +35,13 @@ export function ChatScreen() {
   const requestedReceipt = readChatHandoffKey(search);
   const historical = receipt?.key === requestedReceipt ? receipt : null;
   const params = readParams(search);
-  const runs = useQuery<RunInfo[]>(returning ? readOnlyRunsQuery : runsQuery);
+  const runs = useQuery<RunInfo[]>({ ...(returning ? readOnlyRunsQuery : runsQuery), enabled: !returning || !!(historical && !historical.imported) });
   const kinds = useQuery({ ...kindsQuery, enabled: !returning });
 
   const frame = (content: ReactNode) => (
     <Page title={TITLE} guide="chat" lede={LEDE}>
       {content}
+      {!historical && <PortableReplyImport />}
     </Page>
   );
 

@@ -6,10 +6,11 @@ import type { RunInfo } from "../../api/types";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import {
-  authoriseChatHandoff, chatReturnPath, readChatHandoffKey, revokeChatHandoff, useChatHandoff, type ChatHandoff,
+  authoriseChatHandoff, chatReturnPath, exploreChatPath, readChatHandoffKey, revokeChatHandoff, useChatHandoff, type ChatHandoff,
 } from "../chat/chatHandoff";
 import { MissingChatHandoff } from "../chat/HistoricalChat";
-import { RecordedChatConsent } from "../chat/RecordedChatConsent";
+import { PortableReplyExport } from "../chat/PortableReplyActions";
+import { matchesRecordedChatConsent, RecordedChatConsent } from "../chat/RecordedChatConsent";
 import { RecordedChatEvidence } from "../chat/RecordedChatEvidence";
 import { savedSteps } from "../explore/state";
 import { archiveOffline } from "../storage/ArchiveNotice";
@@ -87,10 +88,12 @@ function Active({ receipt, Workspace }: { receipt: ChatHandoff; Workspace: Compo
   }
 
   return <RecordedChatConsent receipt={receipt} run={run}>
-    <RecordedChatEvidence point={point} actions={<>
+    <RecordedChatEvidence point={point} imported={receipt.imported} actions={<>
       <Link className="button" to={chatReturnPath(receipt.key)}>Return to recorded reply</Link>
+      <Link className="button" to={exploreChatPath(receipt.key)}>Open this piece in Explore</Link>
       <Link className="button" to={"/microscope?" + ordinary} replace onClick={() => revokeChatHandoff(receipt)}>Leave recorded reply</Link>
     </>} />
+    <PortableReplyExport receipt={receipt} />
     {catalogue.isPending ? <Loading label="Loading the original training run" /> : catalogue.isError
       ? <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} /> : <>
         {!point.revision ? <Empty title="Exact saved model unavailable"
@@ -121,9 +124,9 @@ function Active({ receipt, Workspace }: { receipt: ChatHandoff; Workspace: Compo
                   onClick={() => { rowLink.current = undefined; }}>{label}</Link>)}
               </nav>
               {invalidB && <Empty title="Requested comparison unavailable" hint="Clear the comparison or choose an available saved step." />}
-              <Workspace receipt={receipt} run={run} compare={compare} comparisonUnavailable={invalidB} view={view}
+              {matchesRecordedChatConsent(receipt, run) && <Workspace receipt={receipt} run={run} compare={compare} comparisonUnavailable={invalidB} view={view}
                 requestedTensor={requested.tensor} requestedTensorRow={linkedRow} openTensorRow={openTensorRow}
-                entry={entry + ":" + attempt} pins={pins.current} reopenComparison={reopenComparison} />
+                entry={entry + ":" + attempt} pins={pins.current} reopenComparison={reopenComparison} />}
             </>}
       </>}
   </RecordedChatConsent>;

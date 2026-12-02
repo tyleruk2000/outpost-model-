@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { expect, it } from "vitest";
@@ -258,4 +258,124 @@ it("shows the exact dependency list before explicitly deleting", async () => {
   await waitFor(() => expect(screen.queryByRole("button", { name: "Review deletion" })).not.toBeInTheDocument());
   const deletion = net.mock.calls.find(([url]) => url === path + "/delete");
   expect(requestBody(deletion?.[1])).toEqual({ cascade: [ids.comparison, ids.search] });
+});
+
+it("offers optional local MiniLM setup without a model or network action on page entry", async () => {
+  const user = userEvent.setup();
+  const net = mount({
+    [base + "/minilm/setup"]: { body: { runtime_present: false, asset_directory_present: false,
+      repository: "sentence-transformers/all-MiniLM-L6-v2", revision: "1110a243", licence: "Apache-2.0",
+      total_bytes: 91578415, source_url: "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2",
+      default_destination: "<lab data folder>/minilm-assets/example", runtime_directory: "examples/embeddings/minilm" } },
+  }, "/knowledge/searches/" + ids.search);
+  await user.selectOptions(await screen.findByLabelText("Search method"), "base_minilm");
+  expect(net.mock.calls.some(([url]) => url === base + "/minilm/setup")).toBe(false);
+  await user.click(button("Check local MiniLM setup"));
+  expect(await screen.findByText(/Local environment missing/)).toBeVisible();
+  expect(screen.getByText(/Apache-2.0/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Pinned files and model card" })).toHaveAttribute("href", expect.stringContaining("huggingface.co"));
+  expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+});
+
+it.each([false, true])("aligns all three methods only on identical saved inputs (mismatched top-k=%s)", async mismatch => {
+  const user = userEvent.setup();
+  const scratchId = "1".repeat(32), minilmId = "2".repeat(32), unknownId = "3".repeat(32);
+  const contrast = { ...search.candidates[0], chunk_id: unknownId, rank: 2 };
+  const rows = [search.candidates[0], contrast];
+  const summary = (id: string, kind: string) => ({ id, retrieval_kind: kind, private: false, digest, bytes: 100,
+    selected_count: 1, candidate_count: 2 });
+  const net = mount({
+    [base + "?limit=20"]: { body: { ...catalogue, searches: { items: [
+      summary(ids.search, "bm25"), summary(scratchId, "scratch_encoder"), summary(minilmId, "base_minilm"),
+    ], next: null } } },
+    [saved("snapshots", ids.snapshot)]: { body: { ...snapshot, chunks: [
+      snapshot.chunks[0], { ...snapshot.chunks[0], id: unknownId, text: "An owl sleeps." },
+    ] } },
+    [saved("searches", ids.search)]: { body: { ...search, candidate_count: 2, candidates: rows } },
+    [saved("searches", scratchId)]: { body: { ...search, id: scratchId, retrieval: { kind: "scratch_encoder", dimensions: 32,
+      run_id: "scratch-practice", step: 24, revision: "d".repeat(64) },
+      candidate_count: 2, candidates: rows, selected_chunk_ids: [ids.chunk] } },
+    [saved("searches", minilmId)]: { body: { ...search, id: minilmId, retrieval: { kind: "base_minilm", dimensions: 384,
+      revision: "1110a243fdf4706b3f48f1d95db1a4f5529b4d41", policy: "fp32-eager-rust-wordpiece-stretches-v1" },
+      top_k: mismatch ? 1 : search.top_k, candidate_count: 2,
+      candidates: [{ ...contrast, rank: 1, score: -0.25 }, { ...rows[0], rank: 2, score: -0.5 }], selected_chunk_ids: [unknownId] } },
+  }, "/knowledge/searches/" + ids.search);
+  await user.click(await screen.findByText("Saved evidence and model comparisons"));
+  for (const id of [ids.search, scratchId, minilmId])
+    await user.click(await screen.findByRole("checkbox", { name: `Compare search ${id.slice(0, 8)}` }));
+  await user.click(button("Compare three saved searches"));
+  if (mismatch) {
+    expect(await screen.findByText(/These searches have different top-k values/)).toBeVisible();
+    expect(screen.queryByRole("table", { name: "Ranks by stable passage ID" })).not.toBeInTheDocument();
+  } else {
+    const area = await screen.findByRole("region", { name: "Compare retrieval methods" });
+    const inputs = within(area).getByRole("table", { name: "Saved scoring inputs" });
+    expect(within(inputs).getByRole("row", { name: /scratch encoder/i })).toHaveTextContent(/scratch-practice.*24.*dddddddd/);
+    expect(within(inputs).getByRole("row", { name: /MiniLM/i })).toHaveTextContent(/1110a243.*fp32-eager-rust-wordpiece-stretches-v1/);
+    await user.selectOptions(await within(area).findByLabelText("Relevance for passage dddddddd"), "2");
+    expect(within(area).queryByRole("table", { name: "Ranks by stable passage ID" })).not.toBeInTheDocument();
+    await user.click(within(area).getByLabelText(/Question was held back/));
+    await user.click(within(area).getByRole("button", { name: "Reveal ranks and evaluate" }));
+    expect(within(area).getByRole("table", { name: "Ranks by stable passage ID" })).toHaveTextContent("An owl sleeps.");
+    expect(within(area).getByRole("table", { name: "Held-back question evaluation" })).toHaveTextContent("Unjudged in top-k");
+    expect(within(area).getByText(/1 of 2 passages judged/)).toBeVisible();
+  }
+  expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+});
+
+it("shows retained third-axis coordinates and preserves keyboard passage selection across views", async () => {
+  const user = userEvent.setup();
+  mount({
+    [saved("searches", ids.search)]: { body: { ...search,
+      retrieval: { kind: "base_minilm", dimensions: 384 },
+      projection: { method: "pca", dimensions: 2, source_dimensions: 384, fit: "valid_passages", valid_passage_count: 4,
+        explained_variance_ratio: [0.6, 0.3], points: [{ chunk_id: ids.chunk, x: 0.13, y: -0.17 }],
+        query: { x: -0.09, y: 0.14 }, unavailable_reason: null, query_unavailable_reason: null },
+      projection_space: { available_axes: 3, explained_variance_ratio: [0.6, 0.3, 0.1],
+        points: [{ chunk_id: ids.chunk, coordinates: [0.13, -0.17, 0.49] }], query: { coordinates: [-0.09, 0.14, 0.38] },
+        unavailable_reason: null },
+    } },
+  }, "/knowledge/searches/" + ids.search);
+  await user.click(await screen.findByRole("button", { name: "3D passage map" }));
+  const slider = screen.getByRole("slider", { name: "Rotate map horizontally" });
+  const point = screen.getByRole("button", { name: "Passage at rank 1 on the 3D map" });
+  const before = point.getAttribute("transform");
+  slider.focus();
+  expect(slider).toHaveFocus();
+  fireEvent.change(slider, { target: { value: "35" } });
+  expect(point.getAttribute("transform")).not.toBe(before);
+  point.focus();
+  await user.keyboard("{Enter}");
+  expect(screen.getByRole("table", { name: "Three-axis coordinates" })).toHaveTextContent("0.49");
+  await user.click(button("2D passage map"));
+  expect(screen.getByRole("button", { name: "Passage at rank 1 on the map" })).toHaveAttribute("aria-pressed", "true");
+});
+
+it("reads MiniLM masks and multiplies saved coordinates for the chosen passage", async () => {
+  const user = userEvent.setup();
+  const encoding = (coordinates: number[]) => ({
+    pieces: ["[CLS]", "falcon", "[SEP]"], token_ids: [101, 11657, 102], content_count: 1, retained_utf16_units: 6,
+    omitted_utf16_units: 0, coordinates, pooled_norm: 2, invalid_reason: null,
+    stretches: [{ content_start: 0, content_end: 1, input_ids: [101, 11657, 102, 0], attention_mask: [1, 1, 1, 0],
+      mean: coordinates.map(value => value * 2), pooled_norm: 2 }],
+  });
+  const query = encoding([1, 0, ...Array(382).fill(0)]);
+  const passage = encoding([-0.6, 0.8, ...Array(382).fill(0)]);
+  mount({
+    [saved("searches", ids.search)]: { body: { ...search, retrieval: { kind: "base_minilm", dimensions: 384 },
+      minilm_query: query,
+      candidates: [{ ...search.candidates[0], score: -0.6, minilm: {
+        encoding: passage, dot_product: -0.6, query_norm: 1, chunk_norm: 1,
+      } }],
+    } },
+  }, "/knowledge/searches/" + ids.search);
+  await user.click(await screen.findByRole("button", { name: "Technical" }));
+  const select = await screen.findByLabelText("MiniLM vector coordinate");
+  expect(select).toHaveTextContent("384");
+  expect(screen.getByText(/Coordinate 1 multiplies/)).toHaveTextContent("1 × -0.6 = -0.6");
+  await user.click(screen.getByText("Passage WordPiece input"));
+  const mask = screen.getByRole("table", { name: "Passage stretch pieces and mask" });
+  expect(within(mask).getByRole("row", { name: /3 \[PAD\] 0 0/ })).toBeVisible();
+  await user.selectOptions(select, within(select).getByRole("option", { name: /^2$/ }));
+  expect(screen.getByText(/Coordinate 2 multiplies/)).toHaveTextContent("0 × 0.8 = 0");
 });

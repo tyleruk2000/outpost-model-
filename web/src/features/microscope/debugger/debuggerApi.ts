@@ -15,6 +15,12 @@ export type Moment = Readonly<{ step: number; first: Values; second: Values }>;
 
 export type CaptureRecord = Readonly<{
   version: 1;
+  chosen_window?: { version: 1; start: number; width: number };
+  arithmetic?: {
+    query: Values; keys: Rows; values: Rows; dot_products: Values; scaled_scores: Values;
+    excluded: readonly boolean[]; probabilities: Values; used_weights: Values; mixed_values: Values;
+    mlp: { inputs: Values; weights: Values; bias: number; before_gelu: number; after_gelu: number } | null;
+  };
   source: RecordedSource;
   vocabulary: Readonly<{ id: string; type: "char" | "bpe"; sha256: string }>;
   build: Readonly<{
@@ -86,7 +92,7 @@ function invalidReply() {
     message: "The training capture does not match this saved selection.", hint: "Reopen the saved state and try again." });
 }
 
-async function send(operation: "start" | "status" | "cancel", body: object, signal: AbortSignal) {
+async function send(operation: "start" | "start-window" | "status" | "cancel", body: object, signal: AbortSignal) {
   const raw = await api.postJsonText(`${base}/${operation}`, body, { signal, cache: "no-store" });
   signal.throwIfAborted();
   const status = JSON.parse(raw) as CaptureStatus;
@@ -94,8 +100,9 @@ async function send(operation: "start" | "status" | "cancel", body: object, sign
   return status;
 }
 
-export function startCapture(source: MicroscopeSelection, probe: Probe) {
-  return send("start", { source: requestSource(source), probe }, AbortSignal.timeout(8000));
+export function startCapture(source: MicroscopeSelection, probe: Probe, lesson?: { arithmetic: boolean; window?: { version: 1; start: number; width: number } }) {
+  return send(lesson?.window ? "start-window" : "start", { source: requestSource(source), probe,
+    ...(lesson && { include_arithmetic: lesson.arithmetic }), ...(lesson?.window && { chosen_window: lesson.window }) }, AbortSignal.timeout(8000));
 }
 
 export async function readCapture(source: MicroscopeSelection, token: string, probe: Probe, signal: AbortSignal) {

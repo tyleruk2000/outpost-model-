@@ -18,6 +18,7 @@ export interface ChatSettings {
   /** Reply n is asked for with seed + n − 1. */
   seed: number;
   maxNewTokens: number;
+  measureInference?: boolean;
 }
 
 export interface Conversation {
@@ -68,6 +69,7 @@ export function useConversation(runId: string, checkpoint: number, consent: { sc
     const body: PreparedChatRequest = {
       run_id: runId,
       inspect_reply: true,
+      ...(settings.measureInference ? { measure_inference: true } : {}),
       ...(consent.confirmed ? { confirm_private: true } : {}),
       step: checkpoint,
       messages: messagesBefore(base, index),

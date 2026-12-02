@@ -74,6 +74,7 @@ function TrainSettings({ admission, experiments = false }: { admission: EncoderA
     ? "Choose a question. Train two models on the same text and compare what happens when you change one setting."
     : "Set up and start a new experiment. Follow its progress and saved results in Runs.";
   return <Page title="Train" guide={!experiments && !embedding ? "train" : undefined} lede={lede}>
+      <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
     <Tabs />
     <EncoderAdmissionNotice admission={admission} />
     {!experiments && !!available.length && <label className="field">

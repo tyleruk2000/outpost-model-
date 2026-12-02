@@ -91,11 +91,20 @@ async function writeChat(page: Page, temperature: number, seed: number) {
   await page.getByRole("spinbutton", { name: "Seed", exact: true }).fill(String(seed));
   await page.getByRole("spinbutton", { name: "Maximum new tokens" }).fill("4");
   await page.getByRole("textbox", { name: "Your message" }).fill(message);
+  let wire: string | undefined;
+  // Chromium can discard a no-store SSE body from its debugging protocol.
+  // Keep a copy of the one real response while delivering it unchanged to Chat.
+  await page.route("**/api/chat", async route => {
+    const response = await route.fetch();
+    wire = await response.text();
+    await route.fulfill({ response, body: wire });
+  }, { times: 1 });
   const outgoing = page.waitForResponse(response => response.url().endsWith("/api/chat"));
   await page.getByRole("button", { name: "Send" }).press("Enter");
   const response = await outgoing;
-  expect(response.ok(), await response.text()).toBeTruthy();
-  const stream = parseStream(await response.text());
+  expect(response.ok(), wire).toBeTruthy();
+  if (wire === undefined) throw new Error("The disposable lab did not return a Chat stream.");
+  const stream = parseStream(wire);
   await page.getByRole("button", { name: "Explain this reply" }).press("Enter");
   return stream;
 }

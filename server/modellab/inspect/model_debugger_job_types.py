@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from modellab.inspect.model_debugger_frames import CapturedStep, Digest, Frozen, Probe, RunID
+from modellab.inspect.model_debugger_frames import CapturedStep, ChosenWindow, Digest, Frozen, Probe, RunID
 
 Token = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{32}$")]
 Phase = Literal["preparing", "running", "verifying", "ready", "failed", "cancelled"]
@@ -21,6 +21,11 @@ class CaptureSource(Frozen):
 class CaptureStart(Frozen):
     source: CaptureSource
     probe: Probe
+    include_arithmetic: bool = False
+
+
+class ChosenCaptureStart(CaptureStart):
+    chosen_window: ChosenWindow
 
 
 class CaptureTicket(Frozen):

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from time import perf_counter_ns
 from typing import Annotated, Literal
 
 import torch
@@ -53,7 +54,8 @@ def _encoding(text: str, row: EncodedText, output: EncoderOutput, position: int)
     return Encoding(
         encoded_prefix=text[:len(row.ids)], token_ids=row.ids, unknown_positions=row.unknown_positions,
         original_count=row.original_count, omitted_count=row.omitted_count, pooled_norm=float(output.norm[position]),
-        coordinates=tuple(output.vectors[position].tolist()), invalid_reason=output.reason(position),
+        coordinates=tuple(output.vectors[position].tolist()),
+        invalid_reason=output.reason(position) if text.strip() else "empty",
     )
 
 
@@ -65,16 +67,21 @@ def rank_dense(
     question: str,
     check_stop: Callable[[], None],
     progress: Callable[[str, int, int], None],
+    *, timings: dict[str, float | None] | None = None,
 ) -> tuple[Encoding, tuple[DenseScore, ...]]:
     """Encode the literal prefixes in batches, then rank in the full native vector space."""
     model.eval()
     check_stop()
+    started = perf_counter_ns()
     query_row = tokeniser.encode(question)
     output = encode_rows(model, [query_row])
     query = _encoding(question, query_row, output, 0)
     query_vector = output.vectors[0] if query.invalid_reason is None else None
     query_norm = float(torch.linalg.vector_norm(output.vectors[0]))
+    if timings is not None:
+        timings["encoding_question_ms"] = (perf_counter_ns() - started) / 1_000_000
     progress("encoding_question", 1, 1)
+    started = perf_counter_ns()
 
     encodings: dict[str, Encoding] = {}
     vectors: dict[str, torch.Tensor | None] = {}
@@ -93,6 +100,9 @@ def rank_dense(
         progress("encoding_chunks", start + len(batch), len(chunks))
 
     check_stop()
+    if timings is not None:
+        timings["encoding_passages_ms"] = (perf_counter_ns() - started) / 1_000_000
+    started = perf_counter_ns()
     ranked = rank_cosines(query_vector, vectors)
     rows = []
     for row in ranked:
@@ -105,4 +115,6 @@ def rank_dense(
         evidence = DenseEvidence(encoding=encodings[row.passage_id], dot_product=row.cosine,
                                  coordinate_products=products, query_norm=query_norm, chunk_norm=norms[row.passage_id])
         rows.append(DenseScore(row.passage_id, row.cosine, row.rank, reason, evidence))
+    if timings is not None:
+        timings["scoring_ms"] = (perf_counter_ns() - started) / 1_000_000
     return query, tuple(rows)

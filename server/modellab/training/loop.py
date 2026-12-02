@@ -426,13 +426,25 @@ def save_checkpoint(
         # an uninterrupted run would have.
         "batch_rng": generator.get_state(),
     }
-    if lesson_evaluation is not None or (step == 0 and saves_initial_checkpoint(ctx.run.config)):
+    if ctx.tiny_operation is not None or lesson_evaluation is not None or (step == 0 and saves_initial_checkpoint(ctx.run.config)):
         with GLOBAL_RNG_LOCK:
             checkpoint["cpu_rng"] = torch.get_rng_state()
     if lesson_evaluation is not None:
         checkpoint["lesson_evaluation"] = lesson_evaluation
     # Save under a temporary name and rename, so a half-written file is never listed.
-    ctx.store.save_step(ctx.run.id, "checkpoints", step, lambda target: _save_tensors(checkpoint, target))
+    if ctx.tiny_operation is not None:
+        # The native payload and serializer, with an exclusive bounded publication.
+        import io
+        from modellab.tiny import journal
+        checkpoint["tiny_operation"] = ctx.tiny_operation.stamp(step)
+        stream = io.BytesIO()
+        _save_tensors(checkpoint, stream)
+        if stream.tell() > journal.CHECKPOINT_LIMIT:
+            raise journal.problem("The checkpoint exceeds the tiny run’s reserved size.")
+        with journal.folder(ctx.store, ctx.run.id, child="checkpoints") as directory:
+            journal.publish(directory, f"step_{step}.pt", stream.getvalue())
+    else:
+        ctx.store.save_step(ctx.run.id, "checkpoints", step, lambda target: _save_tensors(checkpoint, target))
     # A run stopped just after a snapshot saves a checkpoint at the same step; the
     # snapshot's weights are in the checkpoint too, so the snapshot is not kept as well.
     ctx.store.discard_snapshot(ctx.run.id, step)
@@ -601,7 +613,7 @@ def prepare_gpt_state(config: dict, vocab_size: int, device: str, *, saved: dict
         try:
             completed = _restore(saved, model, optimiser, generator)
             lesson = is_training_lesson(config)
-            if lesson or (completed == 0 and saves_initial_checkpoint(config)):
+            if "tiny_operation" in saved or lesson or (completed == 0 and saves_initial_checkpoint(config)):
                 cpu_rng = torch.Generator().set_state(saved["cpu_rng"]).get_state()
             if lesson:
                 saved_evaluation = saved.get("lesson_evaluation")
@@ -681,6 +693,10 @@ def train_gpt(ctx: TrainContext) -> None:
     with GLOBAL_RNG_LOCK:
         torch.manual_seed(config["seed"])
         torch.set_rng_state(state.cpu_rng_at_start)
+    if ctx.tiny_operation is not None:
+        from modellab.tiny.runner import train
+        train(ctx, state)
+        return
     # Random windows, the lab's default: each starts anywhere, so in a short run some
     # text is seen many times and some never. A run that samples in epochs reads the
     # text as pretraining does instead: cut into sequences that do not overlap, each

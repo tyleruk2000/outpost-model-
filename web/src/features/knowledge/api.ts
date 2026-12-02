@@ -1,6 +1,6 @@
 import { api } from "../../api/client";
 import type {
-  Catalogue, Collection, DeletePreview, EvidenceMap, JobStatus, OllamaConnection, PinnedEncoder, PinnedNative,
+  Catalogue, Collection, DeletePreview, EvidenceMap, JobStatus, MiniLMSetup, OllamaConnection, PinnedEncoder, PinnedNative,
   PromptPreview, PromptRequest, Recipe, Retrieval, SearchReceipt, Snapshot,
 } from "./types";
 
@@ -45,6 +45,7 @@ export const resultCollection = { prepare: "snapshots", search: "searches", comp
 const preview = (body: PreviewRequest) => api.post<Snapshot>(base + "/preview", body);
 const prepare = (body: PreviewRequest & { expected_digest: string }) => api.post<JobStatus>(base + "/prepare", body);
 const search = (body: SearchRequest) => api.post<JobStatus>(base + "/search", body);
+const minilmSetup = () => api.get<MiniLMSetup>(base + "/minilm/setup");
 const connect = () => api.post<OllamaConnection>(base + "/ollama/connect", {});
 type PinRequest = { run_id: string; step: number; confirm_private: boolean };
 const pinNative = (body: PinRequest) => api.post<PinnedNative>(base + "/models/pin", { ...body, kind: "native" });
@@ -58,6 +59,11 @@ const deletePreview = (collection: Collection, id: string) => api.get<DeletePrev
 const deleteCopy = (collection: Collection, id: string, cascade: string[]) =>
   api.post<{ deleted: true }>(path(collection, id) + "/delete", { cascade });
 
-export const knowledge = { preview, prepare, search, connect, pinNative, pinEncoder, prompt, compare, stop, exportCopy, deletePreview, deleteCopy };
-export const promptSearch = (search: SearchReceipt) => search.retrieval.kind === "bm25" ? { kind: "bm25" } as const :
-  { kind: "scratch_encoder" as const, run_id: search.retrieval.run_id, step: search.retrieval.step, expected_revision: search.retrieval.revision };
+export const knowledge = { preview, prepare, search, minilmSetup, connect, pinNative, pinEncoder, prompt, compare, stop, exportCopy, deletePreview, deleteCopy };
+export function promptSearch(search: SearchReceipt): Retrieval {
+  const method = search.retrieval;
+  if (method.kind === "scratch_encoder") {
+    return { kind: method.kind, run_id: method.run_id, step: method.step, expected_revision: method.revision };
+  }
+  return { kind: method.kind };
+}

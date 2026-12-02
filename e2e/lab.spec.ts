@@ -93,7 +93,7 @@ async function shownStep(page: Page): Promise<number> {
   return Number((text ?? "").match(/step ([\d,]+)/)?.[1]?.replace(/,/g, "") ?? Number.NaN);
 }
 
-test("a first model, from the sample text to a chat", async ({ page }) => {
+test("a first model, from the sample text to a chat", async ({ page }, testInfo) => {
   let runId = "";
 
   await test.step("make a dataset from the built-in sample and a character tokeniser", async () => {
@@ -171,10 +171,18 @@ test("a first model, from the sample text to a chat", async ({ page }) => {
   });
 
   await test.step('chat: send "hello" and a reply appears', async () => {
+    const sent: string[] = [];
+    page.on("request", request => {
+      if (request.method() === "POST" && ["/api/chat", "/api/generate"].includes(new URL(request.url()).pathname)) sent.push(request.url());
+    });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await header(page).getByRole("button", { name: "Dark", exact: true }).click();
     await nav(page).getByRole("link", { name: "Chat" }).click();
     await expect(page.getByRole("heading", { name: "Chat", level: 1 })).toBeVisible();
     await page.getByRole("combobox", { name: "Run", exact: true }).selectOption(runId);
-    await page.getByRole("textbox", { name: "Your message" }).fill("hello");
+    await page.getByText("Reply settings (optional)").press("Enter");
+    await page.getByRole("checkbox", { name: "Measure native inference for new replies" }).check();
+    await page.getByRole("textbox", { name: "Your message" }).fill("  hello  ");
     await page.getByRole("button", { name: "Send" }).click();
     const messages = page.getByRole("list", { name: "Messages" });
     await expect(messages.getByRole("listitem").filter({ hasText: "You" }).getByText("hello")).toBeVisible();
@@ -183,6 +191,10 @@ test("a first model, from the sample text to a chat", async ({ page }) => {
     const reply = messages.getByRole("listbox", { name: "Reply 1, token by token" });
     await expect(reply.getByRole("option").first()).toBeVisible();
     await expect(page.getByRole("region", { name: "Conversation" }).getByRole("status")).toHaveText(/^Model: \S/);
+    await messages.getByText("Native inference measurements").press("Enter");
+    const measurements = messages.getByRole("table", { name: "Native CPU reply" });
+    await expect(measurements).toContainText("Highest sampled RSS");
+    await messages.locator(".chat-measurements").screenshot({ path: testInfo.outputPath("chat-measurements-1440-dark.png") });
     await page.getByRole("button", { name: "Explain this reply" }).press("Enter");
     const path = page.getByRole("region", { name: "Inside this reply" });
     await path.getByRole("button", { name: "Calculate this token’s path" }).press("Enter");
@@ -191,10 +203,45 @@ test("a first model, from the sample text to a chat", async ({ page }) => {
     await expect(path.getByRole("combobox", { name: "Calculation", exact: true })).toBeVisible();
     await path.getByRole("button", { name: "Next calculation" }).press("Enter");
     await expect(path.getByRole("combobox", { name: "Calculation", exact: true })).toHaveValue("1");
-    await path.getByRole("link", { name: "Open the full calculation" }).press("Enter");
-    await expect(page.getByRole("textbox", { name: "Prompt", exact: true })).toHaveValue(/hello/);
+    await path.getByRole("button", { name: "Open this piece in Explore" }).press("Enter");
+    await expect(page.getByLabel("Exact original message")).toHaveJSProperty("textContent", "  hello  ");
+    await expect(page.getByLabel("Exact formatted prompt")).toContainText("hello");
+    const originalReply = await page.getByLabel("Exact reply text").textContent();
+    await page.getByRole("button", { name: "Calculate this token’s path" }).press("Enter");
+    await expect(page.getByText("Reconstructed from the saved weights", { exact: true })).toBeVisible();
+    const recorded = page.getByRole("region", { name: "Recorded reply", exact: true });
+    await recorded.getByRole("heading", { name: "Recorded reply", exact: true }).focus();
+    await recorded.screenshot({ path: testInfo.outputPath("chat-recorded-explore-1440-dark.png") });
+    await header(page).getByRole("button", { name: "Light", exact: true }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
+    await recorded.screenshot({ path: testInfo.outputPath("chat-recorded-explore-1440-light.png") });
     expect(new URL(page.url()).searchParams.has("text")).toBe(false);
     expect(new URL(page.url()).searchParams.has("ids")).toBe(false);
+    await page.goBack();
+    await expect(page.getByRole("link", { name: "Open this piece in Explore" })).toBeFocused();
+    await page.getByText("Save reply as JSON", { exact: true }).press("Enter");
+    await page.getByRole("checkbox", { name: "I understand this file contains the conversation" }).check();
+    const downloading = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download reply JSON" }).press("Enter");
+    const savedFile = await (await downloading).path();
+    expect(savedFile).toBeTruthy();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Recorded reply unavailable" })).toBeVisible();
+    await page.getByText("Open a saved reply file", { exact: true }).press("Enter");
+    await page.getByLabel("Reply JSON file").setInputFiles(savedFile!);
+    await page.getByRole("checkbox", { name: "I have permission to open and read this file" }).check();
+    await page.getByRole("button", { name: "Open reply JSON" }).press("Enter");
+    await expect(page.getByRole("heading", { name: "Imported reply record" })).toBeVisible();
+    await expect(page.getByLabel("Exact reply text")).toHaveJSProperty("textContent", originalReply);
+    expect(sent).toHaveLength(1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await header(page).getByRole("button", { name: "Light", exact: true }).click();
+    const imported = page.getByRole("region", { name: "Imported reply record" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await imported.screenshot({ path: testInfo.outputPath("chat-imported-390-light.png") });
+    await header(page).getByRole("button", { name: "Dark", exact: true }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await imported.screenshot({ path: testInfo.outputPath("chat-imported-390-dark.png") });
   });
 });
 
@@ -205,9 +252,9 @@ async function expectLossChartFromStep1To40(page: Page): Promise<void> {
   await expect(chart).toBeVisible();
   await expect(loss.getByRole("list", { name: "Latest values" })).toContainText("Validation loss");
   await chart.press("Home");
-  await expect(loss.getByText(/^Step 1: Update batch loss \d/)).toBeVisible();
+  await expect(loss.getByText(/^Step 1: (?:Selected step\. )?Update batch loss \d/)).toBeVisible();
   await chart.press("End");
-  await expect(loss.getByText(/^Step 40: Update batch loss \d/)).toBeVisible();
+  await expect(loss.getByText(/^Step 40: (?:Selected step\. )?Update batch loss \d/)).toBeVisible();
 }
 
 test("a reload in the middle of a run carries on with the live view", async ({ page }) => {

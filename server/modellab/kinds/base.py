@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from modellab.training.embedding import EmbeddingTrainingState
     from modellab.training.embedding_input import EmbeddingInputs
     from modellab.training.loop import GPTTrainingState
+    from modellab.tiny.journal import Operation
 
 # The optional views a kind may offer, and what each is, as a refusal names it.
 # Surprise, components, neurons and the timeline go through the adapter, so any kind
@@ -78,6 +79,8 @@ class TrainContext:
     _restored_gpt: "GPTTrainingState | None" = None
     embedding_inputs: "EmbeddingInputs | None" = None
     _restored_embedding: "EmbeddingTrainingState | None" = None
+    tiny_operation: "Operation | None" = None
+    tiny_boundary_reached: bool = False
 
 
 class ArchInfo(TypedDict):

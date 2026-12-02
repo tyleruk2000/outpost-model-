@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { TableScroll } from "../../components/TableScroll";
-import type { ArmName, Level, Model, Split } from "./types";
+import type { ArmName, Level, Model, Retrieval, Split } from "./types";
 
 export const stages = [
   { name: "Prepare documents", input: "Saved text", operation: "Cut into passages", output: "Saved snapshot",
     purpose: "Give search a small piece of text to return. The lab copies prepared text from both saved splits, tracks each record separately and counts words to make an index." },
   { name: "Find passages", input: "Question + snapshot", operation: "Score the passages", output: "Saved ranks",
-    purpose: "Find the places worth reading. Word search scores words in common and needs no embedding model. A saved scratch encoder is an embedding model. It compares vectors for the question and passages, while a separate answer model generates text." },
+    purpose: "Find the places worth reading. Word search scores words in common and needs no embedding model. Two local encoders compare the directions of their question and passage vectors. A separate answer model can use the chosen passages to generate text." },
   { name: "Build model input", input: "Question + chosen passages", operation: "Assemble both inputs", output: "Reviewed input",
     purpose: "The lab puts the same question into both inputs and adds selected evidence to one. Check what fits before asking the model to answer." },
   { name: "Answer and check", input: "Reviewed input", operation: "Generate and check", output: "Saved comparison",
@@ -17,6 +17,9 @@ export const stages = [
 export type Stage = 0 | 1 | 2 | 3;
 
 export const armTitle: Record<ArmName, string> = { without_passages: "Model only", with_passages: "Model with RAG" };
+export const retrievalTitle: Record<Retrieval["kind"], string> = {
+  bm25: "Word search (BM25)", scratch_encoder: "Saved scratch encoder", base_minilm: "Local base MiniLM",
+};
 export const stateTitle = { complete: "Complete", cancelled: "Cancelled", failed: "Failed", running: "Running", stopping: "Stopping" };
 export const splitTitle: Record<Split, string> = { train: "Training split", val: "Validation split" };
 export function modelTitle(model: Model) {

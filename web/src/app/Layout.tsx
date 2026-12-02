@@ -8,12 +8,14 @@
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { Link, Outlet, useLocation, useMatch } from "react-router";
 import { queriesToRefresh, useLiveConnection, useLiveEvents } from "../api/events";
 import { activeRun, readOnlyRunsQuery, runsQuery, systemQuery } from "../api/queries";
 import type { LabEvent, RunInfo } from "../api/types";
 import { useAccessRequired } from "../features/access/session";
+import { LessonGuard } from "../features/follow/LessonGuard";
+import { clearLesson, readLesson, subscribeLesson } from "../features/follow/session";
 import { AccessPage } from "../features/access/AccessPage";
 import { clearChatHandoff, readChatHandoffKey, revokeUnrelatedChatHandoff } from "../features/chat/chatHandoff";
 import { HardwareMeter } from "./HardwareMeter";
@@ -157,7 +159,7 @@ export function Layout() {
   const required = useAccessRequired();
   const { pathname, search } = useLocation();
   useLayoutEffect(() => {
-    if (required) clearChatHandoff();
+    if (required) { clearChatHandoff(); clearLesson(); }
     else revokeUnrelatedChatHandoff(pathname, readChatHandoffKey(new URLSearchParams(search)));
   }, [pathname, search, required]);
   return required ? <AccessPage /> : <LabLayout />;
@@ -166,12 +168,14 @@ export function Layout() {
 function LabLayout() {
   useLiveQueries();
   const system = useQuery(systemQuery);
+  const lesson = useSyncExternalStore(subscribeLesson, readLesson);
   const { pathname, search } = useLocation();
   const current = currentNavItem(pathname);
   const ngram = useMatch("/ngram/:modelId?");
   const microscope = useMatch("/microscope");
   const chat = useMatch("/chat");
-  const readOnly = ngram !== null || microscope !== null || (chat !== null && new URLSearchParams(search).has("reply"));
+  const recordedExplore = useMatch("/explore");
+  const readOnly = ngram !== null || microscope !== null || ((chat !== null || recordedExplore !== null) && new URLSearchParams(search).has("reply"));
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
@@ -215,6 +219,8 @@ function LabLayout() {
         ) : null}
       </nav>
       <main className="shell__main" id="main" tabIndex={-1} data-section-accent={current?.accent ?? "utility"}>
+        <LessonGuard />
+        {lesson && pathname !== "/learn/follow" && <p className="section__note"><Link to="/learn/follow">Return to your connected example</Link> · Its temporary lesson keeps the same saved model and inputs.</p>}
         <Outlet />
       </main>
     </div>

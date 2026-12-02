@@ -398,6 +398,28 @@ describe("Run view", () => {
     }
   });
 
+  it("shows recorded losses in a table and selects the same step on the chart", async () => {
+    const user = userEvent.setup();
+    fakeFetch(routes({
+      [`/api/runs/${RUN_ID}`]: { body: run({ checkpoints: [2], steps_available: [2, 5], step: 9 }) },
+      [`/api/runs/${RUN_ID}/metrics`]: { body: { steps: [step(2), step(9, 3.25)], evals: [evalRow(2, "a"), evalRow(5, "b"), evalRow(9, "c")] } },
+    }));
+    renderAt(`/runs/${RUN_ID}`);
+    const readings = within(await screen.findByRole("table", { name: "Recorded evaluations in nats per token" }));
+    expect(readings.getByRole("row", { name: /Step 9/ })).toHaveTextContent(/3\.250.*3\.100.*3\.200.*Unavailable/);
+    expect(readings.getByRole("row", { name: /Step 5/ })).toHaveTextContent(/Not recorded.*Snapshot/);
+    const chart = await screen.findByRole("figure", { name: "Loss against step" });
+    expect(readings.getByRole("button", { name: "Step 5" })).toHaveAttribute("aria-pressed", "true");
+    expect(chart.querySelector(".chart__marker--selected title")).toHaveTextContent("Selected step, step 5");
+    expect(screen.getByText(/Python uses the recorded evaluation at step 5/)).toBeVisible();
+    const point = readings.getByRole("button", { name: "Step 2" });
+    point.focus();
+    await user.keyboard("{Enter}");
+    expect(point).toHaveAttribute("aria-pressed", "true");
+    expect(chart.querySelector(".chart__marker--selected title")).toHaveTextContent("Selected step, step 2");
+    expect(screen.getByText(/Python uses the recorded evaluation at step 2/)).toBeVisible();
+  });
+
   it("shows each evaluation's sample, moved through with the slider, and a new one live", async () => {
     const snippets: unknown[] = [];
     fakeFetch(routes({

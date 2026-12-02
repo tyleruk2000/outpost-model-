@@ -12,6 +12,9 @@ type Candidate = {
 type Search = {
   id: string;
   digest: string;
+  snapshot_id: string;
+  question: string;
+  top_k: number;
   retrieval: { revision: string };
   selected_chunk_ids: string[];
   candidates: Candidate[];
@@ -25,6 +28,19 @@ type Search = {
     query: Point;
     unavailable_reason: null;
     explained_variance_ratio: [number, number];
+  };
+};
+
+type RankedSearch = Pick<Search, "id" | "digest" | "snapshot_id" | "question" | "top_k" | "selected_chunk_ids"> & {
+  candidates: Pick<Candidate, "chunk_id" | "rank" | "score">[];
+};
+type MiniLMSearch = RankedSearch & {
+  retrieval: { revision: string; tokeniser_sha256: string; dimensions: number };
+  minilm_query: { coordinates: number[]; stretches: { input_ids: number[]; attention_mask: number[] }[] };
+  projection_space: {
+    available_axes: number;
+    points: { chunk_id: string; coordinates: [number, number, number] }[];
+    query: { coordinates: [number, number, number] };
   };
 };
 type Job = { id: string; state: string; result_id: string | null; error: unknown };
@@ -211,6 +227,116 @@ test("reopens real dense search coordinates and navigates the linked passage evi
   await svgPoint(plot.getByRole("img", { name: "Question on the map" }), search.projection.query);
   expect(await json<Search>(request.get(`/api/knowledge/searches/${search.id}`))).toEqual(search);
   expect(mutations).toEqual([]);
+  expect(external).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("compares real BM25, scratch and MiniLM ranks and rotates the MiniLM map by keyboard", async ({ page, request, baseURL }, info) => {
+  test.skip(!process.env.MODELLAB_MINILM_PYTHON || !process.env.MODELLAB_MINILM_ASSETS, "The verified local MiniLM reader and assets are optional.");
+  test.setTimeout(90_000);
+  const scratch = await realSearch(request);
+  const inputs = { snapshot_id: scratch.snapshot_id, question: scratch.question, top_k: scratch.top_k };
+  const bm25Id = await finishJob(request, await json<Job>(request.post("/api/knowledge/search", { data: { ...inputs, retrieval: { kind: "bm25" } } })));
+  const miniId = await finishJob(request, await json<Job>(request.post("/api/knowledge/search", { data: { ...inputs, retrieval: { kind: "base_minilm" } } })));
+  const mini = await json<MiniLMSearch>(request.get(`/api/knowledge/searches/${miniId}`));
+  const bm25 = await json<RankedSearch>(request.get(`/api/knowledge/searches/${bm25Id}`));
+  const snapshot = await json<{ chunks: { id: string; text: string }[] }>(request.get(`/api/knowledge/snapshots/${scratch.snapshot_id}`));
+  for (const method of [scratch, bm25, mini]) {
+    expect(method).toMatchObject(inputs);
+    expect(method.candidates.map(row => row.chunk_id).sort()).toEqual(snapshot.chunks.map(row => row.id).sort());
+  }
+  expect(mini.retrieval).toMatchObject({ dimensions: 384, revision: "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    tokeniser_sha256: expect.stringMatching(/^[0-9a-f]{64}$/) });
+  expect(mini.minilm_query.coordinates).toHaveLength(384);
+  expect(mini.projection_space.available_axes).toBe(3);
+
+  const origin = new URL(baseURL!).origin;
+  const external: string[] = [];
+  const posts: string[] = [];
+  const errors: string[] = [];
+  page.on("request", sent => { if (sent.method() === "POST") posts.push(new URL(sent.url()).pathname); });
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin) return route.fallback();
+    external.push(url.origin);
+    return route.abort("blockedbyclient");
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/knowledge/searches/${miniId}`);
+  await page.getByRole("button", { name: "Technical", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "3D passage map" }).press("Enter");
+  const plot = page.getByRole("group", { name: "3D passage vector map", exact: true });
+  const first = plot.getByRole("button", { name: "Passage at rank 1 on the 3D map", exact: true });
+  const second = plot.getByRole("button", { name: "Passage at rank 2 on the 3D map", exact: true });
+  const question = plot.getByRole("img", { name: "Question on the map" });
+  const savedPoint = mini.projection_space.points.find(point => point.chunk_id === mini.candidates[0]!.chunk_id)!;
+  await expect(first).toHaveAttribute("data-projection-z", String(savedPoint.coordinates[2]));
+  for (const [axis, value] of mini.projection_space.query.coordinates.slice(0, 2).entries()) {
+    await expect(question).toHaveAttribute(`data-projection-${"xyz"[axis]}`, String(value));
+  }
+  const initialTransform = await first.getAttribute("transform");
+  const rotate = page.getByRole("slider", { name: "Rotate map horizontally" });
+  const baseline = Number(await rotate.inputValue());
+  for (const control of [rotate, page.getByRole("slider", { name: "Rotate map vertically" })]) {
+    await control.press("ArrowLeft");
+    await control.press("ArrowRight");
+    await expect(first).toHaveAttribute("transform", initialTransform!, { timeout: 3_000 });
+  }
+  await rotate.press("ArrowRight");
+  await expect(rotate).toHaveValue(String(baseline + 5));
+  await expect(first).not.toHaveAttribute("transform", initialTransform!);
+  await expect(first).toHaveAttribute("data-projection-z", String(savedPoint.coordinates[2]));
+  await first.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(second).toBeFocused();
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("table", { name: "Three-axis coordinates" }).getByRole("row", { name: /^Question / }).getByRole("cell").nth(2))
+    .toHaveText(String(mini.projection_space.query.coordinates[2]));
+  await page.getByText("Question WordPiece input", { exact: true }).press("Enter");
+  const pieces = page.getByRole("table", { name: "Question stretch pieces and mask" });
+  const stretch = mini.minilm_query.stretches[0]!;
+  await expect(pieces.getByRole("row").nth(1).getByRole("cell")).toHaveText(["[CLS]", String(stretch.input_ids[0]), String(stretch.attention_mask[0])]);
+  const theme = page.getByRole("group", { name: "Theme" });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
+    for (const name of ["Light", "Dark"]) {
+      await theme.getByRole("button", { name, exact: true }).press("Enter");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", name.toLowerCase());
+      expect(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      const label = `knowledge-minilm-3d-${width}-${name.toLowerCase()}`;
+      const path = info.outputPath(`${label}.png`);
+      await plot.locator("..").screenshot({ path, animations: "disabled", style: ".shell__header { visibility: hidden !important; }" });
+      await info.attach(label, { path, contentType: "image/png" });
+    }
+  }
+
+  await page.getByText("Saved evidence and model comparisons", { exact: true }).press("Enter");
+  for (const id of [bm25Id, scratch.id, miniId]) {
+    await page.getByRole("checkbox", { name: `Compare search ${id.slice(0, 8)}` }).check();
+  }
+  await page.getByRole("button", { name: "Compare three saved searches" }).press("Enter");
+  const comparison = page.getByRole("region", { name: "Compare retrieval methods" });
+  const scoring = comparison.getByRole("table", { name: "Saved scoring inputs" });
+  await expect(scoring.getByRole("row", { name: /Local base MiniLM/ })).toContainText(mini.retrieval.revision);
+  await expect(scoring.getByRole("row", { name: /scratch encoder/i })).toContainText(scratch.retrieval.revision);
+  const supporting = snapshot.chunks.find(chunk => chunk.text.includes("warning lamp"))!;
+  await comparison.getByRole("combobox", { name: `Relevance for passage ${supporting.id.slice(0, 8)}` }).selectOption("2");
+  await comparison.getByRole("checkbox", { name: /Question was held back/ }).check();
+  await comparison.getByRole("button", { name: "Reveal ranks and evaluate" }).press("Enter");
+  const evaluation = comparison.getByRole("table", { name: "Held-back question evaluation" });
+  await expect(evaluation).toContainText("Unjudged in top-k");
+  await expect(comparison).toContainText(`1 of ${snapshot.chunks.length} passages judged`);
+  const table = comparison.getByRole("table", { name: "Ranks by stable passage ID" });
+  const held = table.getByRole("button", { name: `Inspect ${supporting.id.slice(0, 8)}` }).locator("../..");
+  for (const [column, search] of [bm25, scratch, mini].entries()) {
+    const candidate = search.candidates.find(row => row.chunk_id === supporting.id);
+    await expect(held.getByRole("cell").nth(column + 1)).toContainText(candidate?.rank == null ? "Unranked" : `Rank ${candidate.rank}`);
+  }
+  await page.reload();
+  await expect(page.getByRole("group", { name: "Passage vector map", exact: true })).toBeVisible();
+  expect(await json<MiniLMSearch>(request.get(`/api/knowledge/searches/${miniId}`))).toEqual(mini);
+  expect(posts).toEqual([]);
   expect(external).toEqual([]);
   expect(errors).toEqual([]);
 });

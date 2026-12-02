@@ -148,16 +148,16 @@ input, independently of the answer's correctness.
 
 Open the **passage map** to see a two-dimensional view of those vectors.
 Principal component analysis (PCA) subtracts the average of the valid passage
-vectors, then chooses two directions that capture as much of their variation
-as possible. The question uses the same average and directions. It moves the
+vectors and orders the directions by how much of the variation each captures. The question uses the same average and directions. It moves the
 question point without fitting the axes to that question. Each explained
 variance ratio is the fraction of the passage vectors' total spread captured
 by its axis. The remaining variation is outside the picture. The actual
-ranking uses all 32 coordinates and cosine similarity. Select a point and
+ranking uses all 32 scratch or 384 MiniLM coordinates and cosine similarity. Select a point and
 check its passage, vector and actual score before drawing conclusions from
 its neighbours. A tightly packed group on the plot does not establish a
-topic or a good match. No two-axis map is available when too few usable
-vectors or too little independent variation are present.
+topic or a good match. Use the optional 3D view to rotate or zoom around three
+saved axes, then read the same values in the coordinate table. An axis is
+unavailable when the passage matrix has too little independent variation.
 [Map calculation](../server/modellab/knowledge/projection.py)
 
 The lab computes the passage vectors for the chosen encoder on **Search**
@@ -173,6 +173,135 @@ Start with the top three passages or choose a smaller set. A high score is
 a reason to inspect a passage. Whether the passage supports a claim is a
 separate reading of the text. An empty search leaves a model-only
 experiment available.
+
+## Compare retrieval methods
+
+**Local base MiniLM** uses the pinned original pretrained model, in a separate
+Python environment. Its WordPiece tokeniser can use several pieces for one word.
+Each stretch has at most 256 positions, including two markers. Inspect a
+stretch for the actual token IDs and mask. The search averages the final hidden
+rows wherever the mask is 1 and divides by the length of that mean vector.
+For several stretches, it weights each stretch's unit vector by its content
+piece count, adds them, then normalises again. It saves the 384 coordinates,
+per-stretch means and norms, and exact asset and tokeniser identities.
+An input with no content pieces stays unranked.
+
+The scratch encoder and MiniLM use different weights, tokenisers, input
+policies and vector widths. Their maps have separate axes. Compare the rank
+or relevance of the exact same passage ID, and then inspect the score within
+each method. In MiniLM Technical view, multiply the two saved values for any
+coordinate. Adding the 384 products gives the dot product. Divide by the
+recorded lengths for cosine. Equal scores use the passage ID order.
+
+1. Save one snapshot. Keep the question and number of top passages fixed.
+2. Run **Find passages** with Word search, then a pinned scratch checkpoint,
+   then Local base MiniLM. Keep the answer model and generation controls
+   independent. A useful result lives in a saved search receipt.
+3. Open **Saved evidence and model comparisons**, select one search receipt
+   per method and choose **Compare three saved searches**. Read the exact
+   passage spans. Grade each one as supporting, related, unrelated or unknown
+   before revealing ranks. The table joins on the same stable passage ID, so
+   you can see where each same piece of text placed across methods.
+4. Choose a question that you set aside before choosing or tuning the search
+   methods. Mark it held back only when this applies. Reveal the results and
+   compare the known supporting passages found in the top-k. Unknown grades
+   remain visible in both the inventory and the selected top-k. Repeat with
+   further held-back questions before drawing a conclusion. The grades stay
+   in the open tab's comparison while selected.
+
+Try these authored notes: [Falcon inventory](../examples/knowledge_base_notes/retrieval-falcon.txt),
+[blue rack](../examples/knowledge_base_notes/retrieval-rack.txt),
+[spare cable](../examples/knowledge_base_notes/retrieval-cable.txt) and
+[traverse log](../examples/knowledge_base_notes/retrieval-owl.txt).
+Use the exact note sentences when applying the grades below. If a snapshot
+cut splits a sentence, grade only the evidence present in the actual chunk.
+These notes and questions are hand-authored for the lesson. The grade is a
+reading of the text, so it does not depend on a model's output.
+
+| Question | Supports the answer | Related | Unrelated | Unknown in this exercise |
+| --- | --- | --- | --- | --- |
+| What colour is the equipment cabinet? | Blue rack | Falcon inventory | Traverse log | Spare cable |
+| How many machines are in the Falcon fleet? | Falcon inventory | Blue rack | Traverse log | Spare cable |
+
+Use the first question while learning the controls. Set aside the second
+until you have fixed the snapshot, search methods, encoder revision and top-k.
+Do not use either question as training input for this exercise. The second
+question is a small held-back check on this collection. It says nothing about
+which method will rank best on other collections.
+
+Document preparation saves a snapshot first. The top-level job status shows
+wall time while a settled job remains available. Open **Question-time
+measurements** for saved phase times, or **Answer and check** for generation
+metrics. A missing measurement is labelled unavailable. Inspect the ranked
+source, then **Build model input** to see the same selected passage and exact
+text that the answer model can read. A marker in the answer resolves to a
+passage. Check whether the passage actually supports the claim. Good
+retrieval can give a model relevant evidence, while the generated answer
+can still misread it.
+
+### Set up local MiniLM
+
+Use the local **Check local MiniLM setup** action to see the expected source,
+licence, bytes and destination. It checks that paths exist. Searches verify the
+file contents against the pinned revision. Nothing is fetched by opening
+Knowledge-base lab. The optional environment runs on Apple Silicon macOS or
+supported Linux and uses Python 3.13.
+
+From the repository root, create the separate environment and import the
+eleven [pinned files and model card](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41)
+listed in the reader's [asset manifest](../examples/embeddings/minilm/assets.py).
+They total 91,578,415 bytes, including the Apache-2.0 model card. Download
+them deliberately to a separate plain local folder, preserving the one
+`1_Pooling` subdirectory. On macOS, use a plain path such as `/private/tmp`
+in place of a symlinked path such as `/tmp`.
+
+```sh
+# Use absolute paths. Point MODELLAB_DATA at the lab data location used for this run.
+LAB_DATA="${MODELLAB_DATA:-$PWD/data}"
+MODEL_SOURCE="/absolute/path/to/the/pinned/files"
+mkdir -p "$LAB_DATA/minilm-assets"
+(
+  cd examples/embeddings/minilm
+  uv sync --locked --offline
+  .venv/bin/python minilm.py import "$MODEL_SOURCE" "$LAB_DATA/minilm-assets"
+  .venv/bin/python minilm.py verify "$LAB_DATA/minilm-assets/all-minilm-l6-v2-1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+)
+```
+
+If packages are missing from the cache, deliberately run `uv sync --locked`
+in that example folder to install them. The default model search uses that
+environment and the imported directory. An operator can set
+`MODELLAB_MINILM_PYTHON` to an absolute isolated Python path and
+`MODELLAB_MINILM_ASSETS` to an absolute folder containing the exact pinned files
+before starting the lab. The core server environment does not need the model
+libraries.
+
+The worker checks up to 512 passages, 2,048 stretches including the question,
+256 IDs per stretch, 32 rows per batch, 180 seconds and 32 MiB of saved search
+evidence. If a search exceeds the cumulative input or evidence allowance, use
+a smaller snapshot or shorter passages. Stop ends the worker and an incomplete
+search does not publish a saved result.
+
+From the repository root with an already running local lab, save a public
+exercise into a private dataset copy and run a matched comparison from the
+terminal. Use the scratch encoder run and step shown in Runs. The commands
+write three readable JSON receipts to the current directory.
+
+```sh
+python3 examples/knowledge_base.py prepare \
+  --notes examples/knowledge_base_notes/retrieval-falcon.txt \
+  --notes examples/knowledge_base_notes/retrieval-rack.txt \
+  --notes examples/knowledge_base_notes/retrieval-cable.txt \
+  --notes examples/knowledge_base_notes/retrieval-owl.txt \
+  --chunk-size 64 --overlap 0 --confirm-private > retrieval-snapshot.json
+SNAPSHOT="$(python3 -c 'import json; print(json.load(open("retrieval-snapshot.json"))["id"])')"
+QUESTION="How many machines are in the Falcon fleet?"
+python3 examples/knowledge_base.py search --snapshot "$SNAPSHOT" --question "$QUESTION" --top-k 2 --confirm-private > retrieval-bm25.json
+python3 examples/knowledge_base.py search --snapshot "$SNAPSHOT" --question "$QUESTION" --top-k 2 --confirm-private \
+  --encoder-run "$ENCODER_RUN" --encoder-step "$ENCODER_STEP" > retrieval-scratch.json
+python3 examples/knowledge_base.py search --snapshot "$SNAPSHOT" --question "$QUESTION" --top-k 2 --confirm-private \
+  --base-minilm > retrieval-minilm.json
+```
 
 ## Build model input
 

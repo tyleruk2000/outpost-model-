@@ -295,6 +295,7 @@ export function RunList() {
 
   return (
     <Page title="Runs" guide="runs" lede="Watch experiments you have started and reopen their results. To start a new one, go to Train." actions={runs.data?.length ? trainLink : null}>
+      <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
       {deletedRun ? <p className="note" ref={deletion} role="status" tabIndex={-1}>Deleted run {deletedRun}.</p> : null}
       {content}
       <ExplainPanel topic="training_loop" />

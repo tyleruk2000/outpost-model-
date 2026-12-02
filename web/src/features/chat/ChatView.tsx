@@ -6,7 +6,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useId, useLayoutEffect, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { formatCount } from "../../components/format";
@@ -15,8 +15,7 @@ import { datasetQuery } from "../datasets/queries";
 import { CheckpointPicker } from "../explore/CheckpointPicker";
 import { writeParams } from "../explore/state";
 import { ReplyWalkthrough } from "./ReplyWalkthrough";
-import { clearChatHandoff, getChatHandoff, microscopeChatPath, openChatHandoff } from "./chatHandoff";
-import { forgetChatPoint } from "../explore/chatPoint";
+import { clearChatHandoff, type ChatDestination } from "./chatHandoff";
 import { CandidatesPanel } from "./CandidatesPanel";
 import { Composer } from "./Composer";
 import { ContinuationNotice } from "./ContinuationNotice";
@@ -24,6 +23,7 @@ import { replyCount, type TokenRef, type Turn } from "./conversation";
 import { TemperatureExperiment } from "./TemperatureExperiment";
 import { Transcript } from "./Transcript";
 import { type ChatSettings, useConversation } from "./useConversation";
+import { useOpenChatReceipt } from "./useOpenChatReceipt";
 
 /** Room to count a million replies up from the seed exactly (the server takes up to 2^63 − 1). */
 const MAX_SEED = Number.MAX_SAFE_INTEGER - 1_000_000;
@@ -52,13 +52,15 @@ export interface ChatViewProps {
 
 export function ChatView({ run, runs, step }: ChatViewProps) {
   const [search, setSearch] = useSearchParams();
-  const { hash } = useLocation();
-  const navigate = useNavigate();
   const [settings, setSettings] = useState<ChatSettings>(DEFAULTS);
   const [plain, setPlain] = useState(true);
   const consent = usePrivateModelConsent(run.id, runPrivacyWarning(run));
   const conversation = useConversation(run.id, step, consent);
+  const open = useOpenChatReceipt(run.id, step, consent);
+  const [handoffIssue, setHandoffIssue] = useState<string>();
   const { turns } = conversation;
+  const openDecision = (token: TokenRef, destination: ChatDestination) =>
+    setHandoffIssue(open(turns, token, destination, conversation.stop));
   useLayoutEffect(() => {
     if (consent.blocked) clearChatHandoff();
   }, [consent.blocked]);
@@ -72,20 +74,21 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
 
   const changeCheckpoint = (runId: string, at: number | null) => {
     if (turns.length > 0 && !window.confirm("Start a new conversation with this checkpoint? The conversation on screen will be cleared.")) return;
-    forgetChatPoint();
     clearChatHandoff();
     conversation.clear();
     setChosen(null);
+    setHandoffIssue(undefined);
     setSearch(writeParams(search, runId === run.id ? { step: at } : { run: runId, step: null }));
   };
   const startAgain = () => {
-    forgetChatPoint();
     clearChatHandoff();
     conversation.clear();
     setChosen(null);
+    setHandoffIssue(undefined);
   };
   const send = (text: string) => {
     setChosen(null);
+    setHandoffIssue(undefined);
     conversation.send(text, settings);
   };
   const retry = () => {
@@ -120,6 +123,11 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
           />
           </div>
           <p className="field__help">Up to 500 tokens per reply keeps a model that never writes a new line from running endlessly. With a character tokeniser, 500 tokens are about 500 characters, not 500 words; byte-pair tokens can hold shorter or longer pieces. Stop ends a reply sooner.</p>
+          <label className="choice"><input type="checkbox" checked={settings.measureInference ?? false}
+            onChange={event => setSettings(current => ({ ...current, measureInference: event.target.checked }))} />
+            Measure native inference for new replies
+          </label>
+          <p className="field__help">Record CPU time, timings and sampled memory for replies you send with this option on.</p>
         </details>
         <button type="button" className="button chat-controls__new" disabled={turns.length === 0} onClick={startAgain}>
           New conversation
@@ -141,9 +149,6 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
             </label>
           </div>
           <Transcript
-            runId={run.id}
-            checkpoint={step}
-            confirmed={consent.confirmed}
             turns={turns}
             plain={plain}
             selection={selection}
@@ -154,26 +159,19 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
               requestAnimationFrame(() => document.querySelector<HTMLElement>(".reply-path h2")?.focus());
             }}
             onRetry={conversation.streaming || consent.blocked ? null : retry}
+            onContinue={token => openDecision(token, "continue")}
           />
           <Composer blocked={consent.blocked} streaming={conversation.streaming} onSend={send} onStop={conversation.stop} />
         </section>
-        {!plain ? <CandidatesPanel confirmed={consent.confirmed} runId={run.id} checkpoint={step} turns={turns} selection={selection} /> : null}
+        {!plain ? <CandidatesPanel turns={turns} selection={selection} onOpen={token => openDecision(token, "explore")} /> : null}
       </div>
+      {handoffIssue && <p role="alert">{handoffIssue}</p>}
       {!plain && selection && selectedTurn?.role === "model" && !consent.blocked &&
         <ReplyWalkthrough key={`${key}/${selection.turn}/${selectedTurn.reply.seed}`}
           reply={selectedTurn.reply} index={selection.step} runId={run.id} checkpoint={step} confirmed={consent.confirmed}
+          message={turns.slice(0, selection.turn).findLast(turn => turn.role === "you")?.text ?? null}
           replyNumber={replyCount(turns, selection.turn) + 1} onChoose={at => setChosen({ key, token: { turn: selection.turn, step: at } })}
-          onOpenMicroscope={at => {
-            const outcome = openChatHandoff({ runId: run.id, step, turns, selected: { turn: selection.turn, step: at }, consent });
-            if ("error" in outcome) return outcome.error;
-            conversation.stop();
-            // Mark the origin before pushing the microscope so Back remains read-only after reload.
-            const returnSearch = new URLSearchParams(search);
-            returnSearch.set("reply", outcome.key);
-            void Promise.resolve(navigate({ search: returnSearch.toString(), hash }, { replace: true })).then(() => {
-              if (getChatHandoff()?.key === outcome.key) return navigate(microscopeChatPath(outcome.key));
-            });
-          }} />}
+          onOpen={(at, destination) => openDecision({ turn: selection.turn, step: at }, destination)} />}
       <TemperatureExperiment key={`${consent.scope}\u0000${step}`} runId={run.id} checkpoint={step} consent={consent} />
       <details className="chat-notice__more">
         <summary>How replies work and what the model reads</summary>

@@ -544,6 +544,7 @@ function SavedMicroscope() {
   const canOpen = run?.kind === "gpt" && typeof step === "number" && steps.includes(step) &&
     !archiveOffline(run) && !run.checkpoint_operation_pending;
   return <Page title={TITLE} lede={LEDE}>
+      <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
     {catalogue.isPending ? <Loading label="Loading training runs" /> : catalogue.isError
       ? <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} />
       : <>

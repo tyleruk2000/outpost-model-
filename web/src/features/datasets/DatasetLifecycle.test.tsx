@@ -204,8 +204,9 @@ it.each([false, true])("reports the measured split without assigning an unverifi
   } } });
   renderDataset();
   const split = await screen.findByRole("region", { name: "Training and validation" });
-  expect(split).toHaveTextContent("75 characters (75%)");
-  expect(split).toHaveTextContent("25 characters (25%)");
+  const counts = within(split).getByRole("table", { name: "Saved text split" });
+  expect(within(counts).getByRole("row", { name: /Training 75 characters \(75%\)/ })).toHaveTextContent(/guide changes/);
+  expect(within(counts).getByRole("row", { name: /Validation 25 characters \(25%\)/ })).toHaveTextContent(/without updating/);
   expect(split).toHaveTextContent(converted ? /conversion preserved/i : /split rule was not recorded/i);
   expect(split).not.toHaveTextContent(/last (tenth|10%)/i);
 });

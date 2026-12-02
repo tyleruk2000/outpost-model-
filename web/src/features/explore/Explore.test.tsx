@@ -1,13 +1,15 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { InspectRequest, KindInfo, RunInfo, TokeniserInfo, TraceRequest } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { ExploreScreen } from "./ExploreScreen";
 import { NO_WALKTHROUGH } from "./ExploreView";
 import { fakeTrace } from "./traceFixture";
+import { privateModelConsentScope } from "../../components/PrivateModelConsent";
+import { clearChatHandoff, openChatHandoff } from "../chat/chatHandoff";
 
 const NEW = "aaaaaaaaaaaa";
 const OLD = "bbbbbbbbbbbb";
@@ -116,6 +118,44 @@ function EncoderDestination() {
 }
 
 const never = () => new Promise<Response>(() => undefined);
+
+afterEach(clearChatHandoff);
+
+it("retains the original reply when recorded Explore is refused by the saved revision check", async () => {
+  const revision = "a".repeat(64);
+  const opening = openChatHandoff({ runId: NEW, step: 200, destination: "explore", selected: { turn: 1, step: 1 },
+    consent: { scope: privateModelConsentScope(NEW, undefined), confirmed: false },
+    turns: [{ role: "you", text: "  Which one?\n  " }, { role: "model", reply: {
+      status: "stopped", prompt: "You:   Which one?   \nModel:", promptIds: [1, 2, 3],
+      context: { segments: [], window: 3, total: 3, dropped: 0 },
+      steps: [7, 8].map((id, index) => ({ index, token: { id, text: "�" }, candidates: [],
+        ms: 1, cache_used: true, computed_positions: 3, reused_positions: 0 })),
+      generation: { run_id: NEW, step: 200, revision, max_new_tokens: 10, seed: 1, temperature: 1, top_k: null, use_cache: true, forced: {} },
+      text: "é  ", canonicalPrefix: true, ids: null, seed: 1, maxNewTokens: 10, error: null,
+    } }],
+  });
+  expect(opening).toHaveProperty("key");
+  if (!("key" in opening)) throw new Error(opening.error);
+  const ordinary: InspectRequest[] = [];
+  const traced: unknown[] = [];
+  const net = fakeFetch(routes(ordinary, {
+    "/api/runs?read_only=true": { body: [run(NEW)] },
+    "POST /api/chat/inspect-token": init => {
+      traced.push(JSON.parse(String(init?.body)));
+      return { status: 409, body: { error: { code: "chat_checkpoint_changed", message: "The original saved step changed.", hint: null } } };
+    },
+  }));
+  renderAt(`/explore?reply=${opening.key}`);
+  expect((await screen.findByLabelText("Exact reply text")).textContent).toBe("é  ");
+  expect(screen.getByLabelText("Exact original message").textContent).toBe("  Which one?\n  ");
+  expect(traced).toHaveLength(0);
+  await userEvent.click(await screen.findByRole("button", { name: "Calculate this token’s path" }));
+  expect(await screen.findByText("The original saved step changed.")).toBeVisible();
+  expect(traced).toEqual([{ run_id: NEW, step: 200, revision, ids: [2, 3, 7] }]);
+  expect(screen.getByLabelText("Exact reply text").textContent).toBe("é  ");
+  expect(ordinary).toHaveLength(0);
+  expect(net.mock.calls.some(([url]) => String(url).includes("/api/generate"))).toBe(false);
+});
 
 function partsOf(requests: InspectRequest[], part: string): InspectRequest[] {
   return requests.filter((request) => (request.parts ?? []).includes(part as never));

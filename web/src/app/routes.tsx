@@ -23,6 +23,21 @@ export const appRoutes: RouteObject[] = [
         children: [
           { index: true, element: <Navigate to="/datasets" replace /> },
           {
+            path: "tiny-laboratory",
+            lazy: async () => ({ Component: (await import("../features/tiny/TinyLaboratory")).default }),
+            HydrateFallback: () => <Loading label="Loading the tiny laboratory" />,
+          },
+          {
+            path: "coding-laboratory",
+            lazy: async () => ({ Component: (await import("../features/coding-laboratory/CodingLaboratory")).CodingLaboratory }),
+            HydrateFallback: () => <Loading label="Loading the coding laboratory" />,
+          },
+          {
+            path: "learn/follow",
+            lazy: async () => ({ Component: (await import("../features/follow/FollowScreen")).FollowScreen }),
+            HydrateFallback: () => <Loading label="Loading the connected example" />,
+          },
+          {
             path: "learn",
             lazy: async () => ({ Component: (await import("../features/learn/LearningPath")).LearningPath }),
             HydrateFallback: () => <Loading label="Loading the learning path" />,

@@ -122,6 +122,7 @@ export function LearningPath() {
   const definition = paragraphEnd < 0 ? lesson.body : lesson.body.slice(0, paragraphEnd);
   const reading = paragraphEnd < 0 ? "" : lesson.body.slice(paragraphEnd + 2);
   return <Page title="Learning path" lede="Start with no assumed knowledge. Follow a small model from examples to predictions, then connect those ideas to real applications.">
+    <Link className="button button--primary" to="/learn/follow">Follow one real example through the model</Link>
     <details className="learning-path__index"><summary>Choose a lesson · {index + 1} of {lessons.length}</summary>
     <nav className="learning-path__lessons" aria-label="Lessons">
       {lessons.map((entry, position) => <Link key={entry.id} to={`/learn?lesson=${entry.id}`} aria-current={lesson.id === entry.id ? "page" : undefined}>

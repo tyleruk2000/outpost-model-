@@ -8,7 +8,7 @@ import type { JobStatus } from "./types";
 
 const stageNames: Record<string, string> = {
   starting: "Starting", reading: "Reading prepared text", preparing: "Preparing documents",
-  scoring_words: "Scoring words", encoding_query: "Encoding the question", encoding_chunks: "Encoding passages",
+  scoring_words: "Scoring words", encoding_question: "Encoding the question", running_minilm: "Checking and running local MiniLM", encoding_chunks: "Encoding passages",
   projecting_vectors: "Making the passage map", generating_answers: "Generating answers", saving: "Saving the result", complete: "Saved",
 };
 
@@ -41,6 +41,8 @@ export function WorkStatus({ work }: { work: ReturnType<typeof useWork> }) {
         {...(data.done !== null && data.total !== null && data.total > 0 ? { value: data.done, max: data.total } : {})} />}
       {pending && <div><button className="button button--small" type="button"
         disabled={data.state === "stopping" || stop.isPending} onClick={() => stop.mutate()}>Stop</button></div>}
+      {data.finished_at && <p className="section__note">Job wall time {Math.max(0, Date.parse(data.finished_at) - Date.parse(data.started_at)).toLocaleString("en-GB")} ms
+        {" · "}{data.kind === "prepare" ? "Document preparation" : data.kind === "search" ? "Question-time retrieval" : "Answer generation"}</p>}
       {data.error && <ErrorState error={new ApiError({ status: 0, ...data.error })} />}
       {data.state === "cancelled" && !data.result_id && <p>The work stopped before saving a result.</p>}
       {data.result_id && <Link to={knowledgePath(resultCollection[data.kind], data.result_id)}>

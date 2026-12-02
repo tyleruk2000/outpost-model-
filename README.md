@@ -34,6 +34,7 @@ for a task.
 - [Ways to run it](#ways-to-run-it)
 - [Requirements](#requirements)
 - [Install and first run](#install-and-first-run)
+- [Connected teaching laboratories](#connected-teaching-laboratories)
 - [A first model in five minutes](#a-first-model-in-five-minutes)
 - [Learn by following the data](#learn-by-following-the-data)
 - [Training on Outpost's guides](#training-on-outposts-guides)
@@ -105,6 +106,57 @@ real saved checkpoint, or read [the learning path](docs/learning-path.md).
 Open **Guides** in the app to search the same documents and their source links.
 
 You can also use a Notion **Markdown & CSV** ZIP: choose **Datasets → New dataset → Upload files**, select the pages inside it, then make the dataset. [ZIP import steps and limits](docs/data-pipeline.md#import-a-notion-zip-or-another-local-text-archive). To clear lab-managed data, use **Settings → Delete lab data → Preview deletion**; the preview explains what is removed and kept.
+
+## Connected teaching laboratories
+
+**Learning path → Follow one real example** keeps the same verified training
+window across eighteen stages. Follow its dictionary IDs into embedding rows,
+attention, predictions, loss and a real isolated AdamW update. Each stage explains
+what happens, why it exists, what enters and leaves, and which values change.
+Technical detail reveals actual tables and worked calculations; Developer links
+show where the Python runs and how to reproduce it from a terminal.
+[Follow-one-example guide](docs/follow-one-example.md).
+
+![Following one actual training example into attention arithmetic](docs/screenshots/follow-example-light.png)
+
+[Dark view](docs/screenshots/follow-example-dark.png).
+
+**Tiny laboratory** creates a native one-layer, one-head, width-8 CPU Transformer
+without performing a training update. Inspect its starting parameters, capture
+one actual update, compare matching cells, continue deliberately and reopen the
+saved evidence. Select a network block to open its actual arrays: signed weight
+heatmaps, changes, gradients, attention, temporary activations and paired prediction
+bars. Exact-value tables sit alongside the visuals. The planned update count is
+chosen before initialisation; step 0 is saved before learning and later steps
+come from real updates. [Tiny laboratory guide](docs/tiny-laboratory.md).
+
+![Actual weights and captured learning in the Tiny laboratory](docs/screenshots/tiny-laboratory-light.png)
+
+[Dark view](docs/screenshots/tiny-laboratory-dark.png).
+
+**Coding laboratory** lets you edit a real small PyTorch language model in
+CodeMirror, set breakpoints, step Python and inspect actual tensor slices using
+Python's debugger. It runs through a separate authenticated local helper in a
+bounded, offline container. Opening Model lab on the home network does not enable
+host code execution. The editable copy is separate from app code and saved
+models. [Setup, limits and manual commands](docs/coding-laboratory.md).
+
+![Editing and stepping a real model in the coding laboratory](docs/screenshots/coding-lab-1440-light.png)
+
+[Dark desktop](docs/screenshots/coding-lab-1440-dark.png) ·
+[Narrow light](docs/screenshots/coding-lab-390-light.png) ·
+[Narrow dark](docs/screenshots/coding-lab-390-dark.png).
+
+The **Knowledge-base lab** can compare saved word-search, scratch-encoder and
+verified local MiniLM results on the same notes and question. Inspect the actual
+encoder inputs, 32D or 384D vectors, scores, relevance judgements and separate
+2D/3D PCA maps. Projection is an approximation; distances between maps from
+different encoders are not comparable. No model or package downloads on page load.
+[Knowledge-base lab guide](docs/knowledge-base-lab.md).
+
+![Real 384-dimensional vectors projected into an inspectable 3D map](docs/screenshots/knowledge-minilm-3d-1440-dark.png)
+
+[Narrow view](docs/screenshots/knowledge-minilm-3d-390-light.png).
 
 ## A first model in five minutes
 
@@ -260,12 +312,25 @@ The second programme recalculates softmax and checks causal rows from exported
 numbers after the server stops.
 
 To follow an existing Chat answer, select a piece under **Explain this reply**
-and open it in the Model microscope. Its recorded choice stays separate from
-an explicitly calculated internal view and an optional comparison save. The
-retained IDs come from the original stream, including earlier generated pieces
-but excluding the output being explained. Return to the historical conversation
-without generating again. The bounded receipt stays in this tab for 15 minutes.
+and choose **Explain this piece in Explore**. Its original message, exact formatted
+prompt and complete reply stay visible. A deliberate calculation uses the saved
+revision and retained input IDs; it does not generate a replacement answer.
+Continue writing through a separately labelled action, or open deeper microscope
+views. Return to the same historical conversation without generating again.
+
+The bounded receipt stays in this tab for 15 minutes. **Save reply as JSON** keeps
+an explicit portable copy; **Open a saved reply file** reads it locally. Imported
+claims are labelled, and a new model calculation requires current access and the
+matching saved model. **Measure this reply** optionally records CPU phase timings,
+cache status and sampled server-process memory. These process measurements can
+include concurrent work; they are not exclusive per-answer CPU or GPU readings.
 [Follow an actual Chat decision, including a Terminal exercise](docs/follow-a-chat-decision.md).
+
+![The original reply preserved alongside its explanation in Explore](docs/screenshots/chat-reply-explore-1440-dark.png)
+
+![Optional native CPU and sampled process memory measurements](docs/screenshots/chat-native-measurements-1440-dark.png)
+
+[Reopening a saved reply at 390 px](docs/screenshots/chat-reply-import-390-light.png).
 
 ![One recorded Chat decision: the retained input, saved model, chances and chosen token](docs/screenshots/chat-origin-1440-dark.png)
 

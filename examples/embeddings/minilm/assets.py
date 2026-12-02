@@ -236,6 +236,17 @@ def verify_base(path: Path) -> AssetReceipt:
         raise AssetError("Use a complete plain local model folder without links.") from error
 
 
+def read_base_tokeniser(path: Path) -> dict[str, bytes]:
+    """Verify the pinned tokeniser before a consumer preflights model work."""
+    required = {"tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "vocab.txt"}
+    try:
+        with _directory(path) as source:
+            return {asset.path: _read_asset(source, asset, retain=True, destination=None)[1]
+                    for asset in BASE.files if asset.path in required}
+    except OSError as error:
+        raise AssetError("Use a complete plain local model folder without links.") from error
+
+
 def read_verified(path: Path, manifest: Manifest) -> tuple[AssetReceipt, dict[str, bytes]]:
     """Give consumers only the bytes actually checked, with no later path reopen."""
     try:

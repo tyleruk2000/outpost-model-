@@ -110,6 +110,7 @@ describe("tab receipt", () => {
     expect(open([{ role: "you", text: "�" }, { role: "model", reply: source }])).toHaveProperty("key");
     expect(getChatHandoff()?.point.revision).toBeNull();
     expect(getChatHandoff()?.point.event.token.id).toBe(3);
+    expect(getChatHandoff()?.point).toMatchObject({ canonicalPrefix: false, replyText: "��", replyStatus: "stopped" });
   });
 
   it("uses the digest only from the manifest checked against the exact stream revision", () => {

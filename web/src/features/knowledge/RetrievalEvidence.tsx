@@ -1,12 +1,13 @@
 import { useId, useMemo, useState } from "react";
 import { Empty } from "../../components/StateViews";
+import { MiniLMEvidenceView } from "./MiniLMEvidence";
 import { PassageSpan } from "./Preparation";
 import { Projection } from "./Projection";
-import { codePoints, Developer, number, short, splitTitle, Table, Text } from "./Teaching";
-import type { Candidate, Encoding, Level, SearchReceipt, Snapshot } from "./types";
+import { codePoints, Developer, number, retrievalTitle, short, splitTitle, Table, Text } from "./Teaching";
+import type { Candidate, Encoding, Level, SearchReceipt, SearchTimings, Snapshot } from "./types";
 
 const noMatches = {
-  empty_query: "The search found no searchable words in this question.",
+  empty_query: "The search found no usable content in this question.",
   no_matching_terms: "No indexed passage contains a matching word.",
   invalid_query: "The encoder did not produce a usable question vector.",
   no_valid_chunks: "The encoder did not produce a usable vector for any passage.",
@@ -113,6 +114,26 @@ function Dense({ search, candidate, text }: { search: SearchReceipt; candidate: 
   </div>;
 }
 
+const timingSteps: [keyof SearchTimings, string][] = [
+  ["source_load_ms", "Open verified snapshot"], ["asset_verification_ms", "Verify MiniLM files"],
+  ["encoder_input_ms", "Prepare MiniLM input"], ["model_load_ms", "Load encoder"],
+  ["encoding_question_ms", "Encode question"], ["encoding_passages_ms", "Encode passages"],
+  ["scoring_ms", "Score and rank"], ["projection_ms", "Fit passage map"],
+];
+
+function Measurements({ search }: { search: SearchReceipt }) {
+  return <details className="kb-details">
+    <summary>Question-time measurements</summary>
+    <p className="section__note">Document preparation creates the saved snapshot before this search. Search reads the snapshot and ranks passages. These timings cover search phases, excluding answer generation. Separate process startup and receipt saving are outside the phase rows.</p>
+    <Table label="Search execution timings" headings={["Operation", "Measured wall time"]}>
+      {timingSteps.map(([key, label]) => {
+        const ms = search.timings?.[key];
+        return <tr key={key}><th scope="row">{label}</th><td>{ms == null ? "Unavailable" : `${ms.toLocaleString("en-GB", { maximumFractionDigits: 3 })} ms`}</td></tr>;
+      })}
+    </Table>
+  </details>;
+}
+
 export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, inspected, onInspect, disabled }: Props) {
   const [page, setPage] = useState(0);
   const [all, setAll] = useState(false);
@@ -124,13 +145,16 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
   const record = chunk && snapshot?.records.find(item => item.id === chunk.record_id);
   const current = level === "Beginner" ? ranked : all ? search.candidates : ranked;
   const activePage = Math.min(page, Math.max(0, Math.ceil(current.length / pageSize) - 1));
+  const ties = new Map<number, number>();
+  for (const row of ranked) if (row.score !== null) ties.set(row.score, (ties.get(row.score) ?? 0) + 1);
   const scale = search.retrieval.kind === "bm25" ? Math.max(0, ...ranked.map(item => item.score ?? 0)) : 1;
   return <section className="kb-panel" aria-labelledby={heading}>
-    <div className="kb-head"><h2 id={heading}>Search only</h2><span>{search.retrieval.kind === "bm25" ? "Word search (BM25)" : "Saved scratch encoder"}</span></div>
+    <div className="kb-head"><h2 id={heading}>Search only</h2><span>{retrievalTitle[search.retrieval.kind]}</span></div>
     <p className="kb-wrap"><strong>Question</strong> {search.question}</p>
     <p>{search.candidate_count} candidates · {ranked.length} ranked · {chosen.length} selected · {search.elapsed_ms.toLocaleString("en-GB", {maximumFractionDigits: 3})} ms to search</p>
     <p className="section__note">Read the ranked passages directly when you just need to find a fact. Search makes no language-model answer. A score orders passages for this question. It gives no probability that a passage is true.</p>
-    {search.retrieval.kind === "scratch_encoder" && <Projection projection={search.projection} candidates={search.candidates}
+    <Measurements search={search} />
+    {search.retrieval.kind !== "bm25" && <Projection projection={search.projection} space={search.projection_space} candidates={search.candidates}
       inspected={candidate?.chunk_id} chosen={chosen} level={level} onInspect={id => {
         const position = current.findIndex(item => item.chunk_id === id);
         if (position >= 0) setPage(Math.floor(position / pageSize));
@@ -150,6 +174,7 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
             onClick={() => onInspect(item.chunk_id)}>Inspect {item.rank !== null ? `rank ${item.rank}` : short(item.chunk_id)}</button>
             <small>{itemChunk && `${splitTitle[itemChunk.split]} · characters ${itemChunk.start}–${itemChunk.end}`}</small></td>
           <td>{item.score !== null && <SignedBar value={item.score} scale={scale} />}{number(item.score)}
+            {item.score !== null && (ties.get(item.score) ?? 0) > 1 && <small>Exact tie · passage ID order</small>}
             {item.reason && <small>{reasonLabel[item.reason]}</small>}</td>
           <td>{onChoose && item.rank !== null ? <input type="checkbox" checked={selected} disabled={disabled || !selected && chosen.length >= 10}
             aria-label={`Include rank ${item.rank} in model input`} onChange={event =>
@@ -164,14 +189,17 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
       <button className="button button--small" type="button" disabled={(activePage + 1) * pageSize >= current.length} onClick={() => setPage(activePage + 1)}>Next ranks</button>
     </div>}
     {chunk && (candidate?.rank !== null || all || inspected === candidate?.chunk_id) && <div className="kb-stack">
-      <h3>Passage at rank {candidate?.rank ?? "unranked"}</h3>
+      <h3>{candidate?.rank === null ? "Unranked passage" : `Passage at rank ${candidate?.rank}`}</h3>
+      <p className="section__note">Stable passage ID <code>{chunk.id}</code> · {chosen.includes(chunk.id) ? "Selected for model input review" : "Outside the current passage selection"}</p>
       {record ? <><p>{record.document} · {splitTitle[chunk.split]}</p><PassageSpan record={record} chunk={chunk} overlap={0} /></> : <Text>{chunk.text}</Text>}
     </div>}
     {level !== "Beginner" && candidate && (candidate.rank !== null || all || inspected === candidate.chunk_id) &&
       (search.retrieval.kind === "bm25" ? <BM25 search={search} candidate={candidate} /> :
-        <Dense key={candidate.chunk_id} search={search} candidate={candidate} text={chunk?.text} />)}
+        search.retrieval.kind === "base_minilm" && search.minilm_query
+          ? <MiniLMEvidenceView key={candidate.chunk_id} query={search.minilm_query} candidate={candidate} />
+          : <Dense key={candidate.chunk_id} search={search} candidate={candidate} text={chunk?.text} />)}
     {level !== "Beginner" && !ranked.length && search.encoded_query && <EncodedInput label="Question prefix" encoding={search.encoded_query} full={search.question} />}
-    {level === "Developer" && <Developer label="Saved retrieval identity and selected candidate" source="server/modellab/knowledge/retrieval.py"
-      value={{ id: search.id, digest: search.digest, snapshot_digest: search.snapshot_digest, retrieval: search.retrieval, selected_chunk_ids: chosen, candidate }} />}
+    {level === "Developer" && <Developer label="Saved retrieval identity and selected candidate" source={search.retrieval.kind === "base_minilm" ? "server/modellab/knowledge/minilm_worker.py" : "server/modellab/knowledge/retrieval.py"}
+      value={{ id: search.id, digest: search.digest, snapshot_digest: search.snapshot_digest, retrieval: search.retrieval, selected_chunk_ids: chosen, minilm_query: search.minilm_query, candidate }} />}
   </section>;
 }

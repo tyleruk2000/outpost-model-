@@ -132,7 +132,7 @@ def _prepare(lab, args):
 
 
 def _search(lab, args):
-    retrieval = {"kind": "bm25"}
+    retrieval = {"kind": "base_minilm" if args.base_minilm else "bm25"}
     if args.encoder_run:
         retrieval = {"kind": "scratch_encoder", "run_id": args.encoder_run, "step": args.encoder_step}
         pin = lab.request(f"{API}/models/pin", {**retrieval, "confirm_private": args.confirm_private})
@@ -186,11 +186,13 @@ def _parser():
                          help="import a local UTF-8 file into a private dataset, repeat for more files")
     prepare.add_argument("--chunk-size", type=int, default=600, help="maximum characters per passage (default 600)")
     prepare.add_argument("--overlap", type=int, default=80, help="characters shared by neighbouring passages (default 80)")
-    search = commands.add_parser("search", help="rank passages with words or a saved encoder")
+    search = commands.add_parser("search", help="rank passages with words, a saved encoder or local MiniLM")
     search.add_argument("--snapshot", required=True, type=_identifier(32))
     search.add_argument("--question", required=True, help="question to save and reuse for the model")
     search.add_argument("--top-k", type=int, default=3, help="number of ranked passages to select (default 3)")
-    search.add_argument("--encoder-run", type=_identifier(12), help="use a saved scratch encoder instead of BM25")
+    method = search.add_mutually_exclusive_group()
+    method.add_argument("--encoder-run", type=_identifier(12), help="use a saved scratch encoder instead of BM25")
+    method.add_argument("--base-minilm", action="store_true", help="use the verified local base MiniLM files")
     search.add_argument("--encoder-step", type=int, help="exact saved step for --encoder-run")
     preview = commands.add_parser("preview", help="display exact model input without generating")
     compare = commands.add_parser("compare", help="generate using an exact prompt that you reviewed")

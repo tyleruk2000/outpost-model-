@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Request
 
-from modellab.inspect.model_debugger_job_types import CaptureStart, CaptureStatus, CaptureTicket
+from modellab.inspect.model_debugger_job_types import CaptureStart, CaptureStatus, CaptureTicket, ChosenCaptureStart
 from modellab.inspect.model_debugger_jobs import CaptureJobs
 from modellab.inspect.model_state_routes import ModelStateRoute
 
@@ -22,6 +22,11 @@ async def start_capture(body: CaptureStart, request: Request) -> CaptureStatus:
 @router.post("/status")
 def capture_status(body: CaptureTicket, request: Request) -> CaptureStatus:
     return _jobs(request).status(body)
+
+
+@router.post("/start-window", status_code=202, response_model_exclude_none=True)
+async def start_window_capture(body: ChosenCaptureStart, request: Request) -> CaptureStatus:
+    return _jobs(request).start(body)
 
 
 @router.post("/cancel", response_model_exclude_none=True)

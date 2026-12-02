@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import { Link } from "react-router";
 import { formatCount } from "../../components/format";
 import { LearningFlow } from "../../components/LearningFlow";
+import { TableScroll } from "../../components/TableScroll";
 import type { FormValues } from "./form";
 import "./TrainingDiagrams.css";
 
@@ -17,6 +18,24 @@ interface DiagramProps {
 
 function Stage({ title, example, children }: { title: string; example?: ReactNode; children: ReactNode }) {
   return <li><strong>{title}</strong>{example}<span>{children}</span></li>;
+}
+
+function ModelUses() {
+  const label = "When the model’s weights change";
+  return <TableScroll label={label}>
+    <table className="data-table teaching-table">
+      <caption>{label}</caption>
+      <thead><tr><th scope="col">Use</th><th scope="col">Input</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Training</th><td>Practice text and its actual next tokens</td>
+          <td>Measures loss and adjusts the weights.</td></tr>
+        <tr><th scope="row">Validation</th><td>Held-back text and its actual next tokens</td>
+          <td>Measures loss. The weights stay fixed.</td></tr>
+        <tr><th scope="row">Generation</th><td>Starting text and the tokens chosen so far</td>
+          <td>Chooses another token. The weights stay fixed.</td></tr>
+      </tbody>
+    </table>
+  </TableScroll>;
 }
 
 /** Numbers come from the form's validated fields. The character example is illustrative. */
@@ -46,16 +65,17 @@ export function TrainingDiagrams({ layers, heads, width, context, steps, vocabSi
         : "The model gives every token in its vocabulary a score. Choose a ready tokeniser to see the number of scores per position."}
         {" "}After <b>ca</b>, a higher score for <b>t</b> relative to the others gives it a larger chance.</Stage>
     </ol>
-    <p>A <b>layer</b> here is one whole stage, also called a transformer block. All the tokens pass through each layer. Each layer has its own weights, the numbers it learns during training.</p>
+    <ModelUses />
     <details>
       <summary>Look inside one layer</summary>
       <div className="training-diagrams__detail">
+        <p>A <b>layer</b> here is one whole stage, also called a transformer block. All the tokens pass through each layer. Each layer has its own weights, the numbers it learns during training.</p>
         <LearningFlow label="What happens to the list for a" steps={[
-          { label: "Attention mixes information", detail: `${heads ? (heads === 1 ? "One head works" : `${heads} heads work side by side`) : "Heads work side by side"} inside each layer. ${causal ? "At a each head can mix c and a." : "The causal mask is off, so later places in the input are visible too."}`, why: "The same letter can lead to different guesses depending on the letters around it." },
-          { label: residual ? "Add the result" : "Replace the input", detail: residual ? "Add attention’s changes to the incoming list. This direct route is a residual connection." : "Residual connections are off. Attention’s output replaces the incoming list.", why: residual ? "The earlier numbers have a route forward alongside the new information." : "The next calculation now depends entirely on what attention passed on." },
+          { visual: "split", label: "Attention mixes information", detail: `${heads ? (heads === 1 ? "One head works" : `${heads} heads work side by side`) : "Heads work side by side"} inside each layer. ${causal ? "At a each head can mix c and a." : "The causal mask is off, so later places in the input are visible too."}`, why: "The same letter can lead to different guesses depending on the letters around it." },
+          { visual: "append", label: residual ? "Add the result" : "Replace the input", detail: residual ? "Add attention’s changes to the incoming list. This direct route is a residual connection." : "Residual connections are off. Attention’s output replaces the incoming list.", why: residual ? "The earlier numbers have a route forward alongside the new information." : "The next calculation now depends entirely on what attention passed on." },
           ...(mlp ? [
-            { label: "Feed-forward (MLP)", detail: "Each neuron combines numbers within one list. The same calculation runs at every place.", why: "Different combinations in a letter’s updated list can now produce different changes." },
-            { label: residual ? "Add and pass on" : "Pass on the result", detail: residual ? "Add the MLP’s changes to the list from attention." : "The MLP’s output replaces the list from attention.", why: residual ? "The next stage can use both the information from attention and the changes made here." : "Only the MLP’s revised list goes on to the next stage." },
+            { visual: "layers" as const, label: "Feed-forward (MLP)", detail: "Each neuron combines numbers within one list. The same calculation runs at every place.", why: "Different combinations in a letter’s updated list can now produce different changes." },
+            { visual: "append" as const, label: residual ? "Add and pass on" : "Pass on the result", detail: residual ? "Add the MLP’s changes to the list from attention." : "The MLP’s output replaces the list from attention.", why: residual ? "The next stage can use both the information from attention and the changes made here." : "Only the MLP’s revised list goes on to the next stage." },
           ] : []),
         ]} />
         {!mlp && <p>The feed-forward part is switched off. Attention finishes this layer.</p>}
@@ -69,16 +89,21 @@ export function TrainingDiagrams({ layers, heads, width, context, steps, vocabSi
       <summary>Follow one training step</summary>
       <div className="training-diagrams__detail">
         <p>In <b>cat</b>, the next letter after <b>c</b> is <b>a</b>, and the next after <b>ca</b> is <b>t</b>. The text supplies the answers, called targets, so we can check each guess.</p>
-        <figure className="training-diagrams__loss">
-          <figcaption>Two possible guesses for the same target, t</figcaption>
-          <div><span>50% chance for t</span><meter min="0" max="100" value="50" aria-label="50 per cent chance for t" /><span>Smaller penalty (0.69)</span></div>
-          <div><span>1% chance for t</span><meter min="0" max="100" value="1" aria-label="1 per cent chance for t" /><span>Larger penalty (4.61)</span></div>
-        </figure>
+        <TableScroll label="Two possible guesses for the same target, t">
+          <table className="data-table teaching-table training-diagrams__loss">
+            <caption>Two possible guesses for the same target, t</caption>
+            <thead><tr><th scope="col">Prediction</th><th scope="col">Chance</th><th scope="col">Penalty (nats)</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">50% chance for t</th><td><meter min="0" max="100" value="50" aria-hidden="true" /></td><td className="data-table__num">0.69</td></tr>
+              <tr><th scope="row">1% chance for t</th><td><meter min="0" max="100" value="1" aria-hidden="true" /></td><td className="data-table__num">4.61</td></tr>
+            </tbody>
+          </table>
+        </TableScroll>
         <LearningFlow label="How guesses change the weights" steps={[
-          { label: "Measure loss", detail: "Average the penalties across a group of examples, called a batch.", why: "Giving the actual next tokens a higher chance makes this number smaller. Training aims to bring it down." },
-          { label: "Find the gradients", detail: "Work backwards to find how sensitive the loss is to each weight.", why: "This indicates which way a small change in each weight would move the loss." },
-          { label: "Update the weights", detail: "The optimiser uses the gradients and its history to adjust the weights.", why: "Those changes affect future guesses. One update counts as one training step." },
-          { label: "Try the next batch", detail: `Make fresh guesses with the updated weights. ${steps ? `This run is set for ${steps} ${steps === 1 ? "step" : "steps"}.` : "The Steps setting counts these updates."}`, why: "Sampling more examples gives other parts of the text a chance to shape the weights." },
+          { visual: "compare", label: "Measure loss", detail: "Average the penalties across a group of examples, called a batch.", why: "Giving the actual next tokens a higher chance makes this number smaller. Training aims to bring it down." },
+          { visual: "inspect", label: "Find the gradients", detail: "Work backwards to find how sensitive the loss is to each weight.", why: "This indicates which way a small change in each weight would move the loss." },
+          { visual: "adjust", label: "Update the weights", detail: "The optimiser uses the gradients and its history to adjust the weights.", why: "Those changes affect future guesses. One update counts as one training step." },
+          { visual: "repeat", label: "Try the next batch", detail: `Make fresh guesses with the updated weights. ${steps ? `This run is set for ${steps} ${steps === 1 ? "step" : "steps"}.` : "The Steps setting counts these updates."}`, why: "Sampling more examples gives other parts of the text a chance to shape the weights." },
         ]} />
       </div>
     </details>

@@ -352,9 +352,16 @@ The essentials of the main requests and answers:
   asked for.
 - **`POST /api/generate`** takes `run_id`, `step`, the prompt as `text` *or* `ids`
   (exactly one), `max_new_tokens` (up to 500), `temperature`, `top_k`, `seed`,
-  `use_cache` and `forced` (step index to token id).
+  `use_cache` and `forced` (step index to token id). A recorded Chat continuation
+  supplies `expected_revision`, a concrete saved step and exact retained IDs.
 - **`POST /api/chat`** takes the same sampling options and `messages`, a list of
-  `{role: "you" | "model", text}` ending with yours.
+  `{role: "you" | "model", text}` ending with yours. Native Chat offers optional
+  `inspect_reply` for the revision and draw evidence and `measure_inference` for
+  process-scoped measurements. Both are off by default at the API.
+- **`POST /api/chat/inspect-token`** checks `run_id`, `step`, `revision`, the exact
+  retained `ids` and current `confirm_private` before returning a reconstruction.
+  **`POST /api/chat/check-point`** checks the same inputs and returns decoded
+  starting text, token pieces and architecture for a deliberate continuation.
 
 Set `"private": true` in `POST /api/datasets` to mark a dataset as private. A run
 records the dataset's flag as `config.trained_on.dataset_private`, along with its name
@@ -393,10 +400,27 @@ every 15 seconds when nothing happens:
 `cache_used`, `computed_positions`, `reused_positions`), then
 `{"done": true, "text", "total_ms"}`. Raw generation also records whether the
 model was ablated. Chat’s first event contains the script, IDs, segments and
-initial context window. Its final event includes the reply IDs. Chat ends at a
-newline if one is generated before the work limit. Anything wrong
+initial context window. Each Chat token includes the `reply_prefix`, decoded
+by the tokeniser from all generated IDs so far and formatted as the displayed
+reply. Incomplete UTF-8 uses a replacement character until another ID completes
+it. The final event includes the reply IDs. Chat ends at a newline if one is
+generated before the work limit. Anything wrong
 with a request is refused before the stream starts; a failure while writing ends the
 stream with an `{"error": {...}}` event.
+
+Opt-in native measurements appear in the `measurement` field of the prompt,
+token and final events. Version 1 covers server wall intervals, process CPU
+time, prompt and generated counts, and resident memory sampled at least 100 ms
+apart. A final event can carry up to 600 sample rows and an aggregate of later
+readings. The browser can keep the last received summary after Stop. These
+process measurements are separate from the model's per-step compute times and
+Ollama's provider-reported counters.
+
+Chat, Explore and the microscope share one receipt in the browser tab. The URL
+contains an opaque key. A person can export the retained conversation as local
+version 1 JSON and import one file of up to 2 MiB with explicit permission.
+Opened files are labelled as imported evidence. The file carries no live tab
+key or consent and reading it contacts no model service.
 
 ## Model kinds and adapters
 
@@ -558,3 +582,31 @@ archive-specified paths. Failure rolls back every new upload from that request.
 Ordinary dataset preparation retains optional `archive_name` and `archive_path`
 from server-owned upload metadata in the source record. This records a local
 import's origin, not a live Notion page identity or synchronisation guarantee.
+
+
+## Connected teaching workspaces
+
+`web/src/features/follow/` composes the existing exact-revision model-state,
+training-input, prompt and isolated-capture APIs. A bounded tab-memory lesson
+retains its source and selection for fifteen minutes; navigation does not execute
+model work. `/api/model-debugger/start-window` accepts a versioned source-window
+selection; the server derives one-row inputs from the verified saved training
+split. Optional selected attention/MLP arithmetic comes from hooks on the actual
+training forward, with a 1 MiB output budget. Original next-batch admission stays
+separate. Captured temporary updates do not publish checkpoint files.
+
+`modellab.tiny` owns the deliberately durable native Tiny laboratory lifecycle.
+It uses the native worker/checkpoint path and journals operation identities so
+reopening a request cannot apply an update twice. The UI distinguishes durable
+states from isolated capture replay. See [Tiny laboratory](tiny-laboratory.md).
+
+`modellab.coding_laboratory` is a separate local helper, not a router on the main
+network application. Its explicit launcher serves the bundled CodeMirror view,
+checks a per-launch secret and controls the isolated execution runtime. The
+normal application route supplies setup information. See
+[the coding boundary](coding-laboratory.md).
+
+Knowledge retrieval adds `/api/knowledge/minilm/setup` and a `base_minilm` search
+variant using the separately pinned offline reader runtime. Its 384D evidence is
+versioned separately from scratch-encoder receipts. Saved three-method comparisons
+read existing receipts; opening them does not run the encoders again.

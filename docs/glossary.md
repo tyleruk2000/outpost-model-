@@ -2046,3 +2046,40 @@ or no longer part of the current live running segment. See
 One file packaging other files, usually compressed to save space. Importing a ZIP
 opens the package so you can select its text files; it does not train a model.
 See [dataset ZIP imports](data-pipeline.md#import-a-notion-zip-or-another-local-text-archive).
+
+### Breakpoint
+
+A place in a programme where the debugger pauses before running the next line.
+It lets you inspect the current inputs and variables. Continuing runs actual code;
+it is different from replaying an already captured training step. See the
+[coding laboratory](coding-laboratory.md).
+
+### Debugger
+
+A tool for pausing a running programme, stepping through its instructions and
+inspecting its current variables. The coding laboratory uses Python's `pdb` in
+an isolated container. Python stepping shows Python statements; a call into
+compiled PyTorch operations is not a line-by-line view of those compiled internals.
+See the [coding laboratory](coding-laboratory.md).
+
+### Held-back question
+
+An evaluation question selected before adjusting a retrieval method or its
+settings, then kept separate from those development choices. It helps test
+whether improvements also work on questions that did not guide the tuning.
+A question used repeatedly to choose settings is no longer an untouched check.
+See [retrieval comparisons](knowledge-base-lab.md).
+
+## Resident set size (RSS)
+
+The bytes of a process currently held in physical memory. Model lab’s optional
+Chat measurement samples the whole server process, including its loaded models,
+Python and other work. It is not the memory owned exclusively by one answer,
+and a sampled maximum can miss a brief peak between samples.
+
+## Process CPU time
+
+Time the operating system reports that a process spent executing on CPU cores.
+Several cores working at once can accumulate more CPU time than the elapsed
+clock time. The Chat readout measures the server process during a reply, so
+concurrent server work can contribute. It does not measure GPU execution time.

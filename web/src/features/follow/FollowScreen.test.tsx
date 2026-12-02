@@ -1,0 +1,142 @@
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
+import { beforeEach, expect, it } from "vitest";
+import { fakeFetch } from "../../test/fakes";
+import { FollowScreen } from "./FollowScreen";
+import { clearLesson, readLesson } from "./session";
+
+const run = { id: "abcdefabcdef", kind: "gpt", status: "stopped", checkpoints: [0], config: { dataset_id: "123456789abc" } };
+const manifest = { run_id: run.id, step: 0, revision: "a".repeat(64), kind: "gpt", format: "checkpoint", file_bytes: 2000,
+  architecture: { vocab_size: 4, n_layer: 1, n_head: 1, n_embd: 8, block_size: 2, head_size: 8, dropout: 0,
+    use_position: true, use_causal_mask: true, use_residual: true, use_layer_norm: true, use_mlp: true,
+    tie_weights: true, parameter_count: 1040, parameter_bytes: 4160 },
+  settings: { seed: 1, batch_size: 1, steps: 32, learning_rate: 0.003, weight_decay: 0.1, warmup_steps: 0, grad_clip: 1, sampling: "random" },
+  tokeniser: { id: "fedcbafedcba", type: "char", sha256: "b".repeat(64) }, capabilities: [] };
+const targets = { source: { run_id: run.id, step: 0, revision: manifest.revision, format: "checkpoint" }, mode: "next_batch", split: "train",
+  tokeniser: manifest.tokeniser, dataset: { id: "123456789abc", split_text_match: true }, saved_shape: [1, 2], shown_shape: [1, 2],
+  stream_tokens: 100, rows: [{ batch_row: 0, stream_start: 5, column: 0, ids: [1, 2, 3], inputs: [1, 2], targets: [2, 3],
+    pieces: [1, 2, 3].map((id) => ({ id, text: ["", "c", "a", "t"][id], kind: "piece", bytes_hex: null })), decoded_text: "cat" }],
+  mask: { enabled: true, input_positions: 2, positions: [0, 1], visible_counts: [1, 2], cells: [[true, false], [true, true]] }, excerpt: null,
+  next_batch: { status: "reproduced", update: 1, sampling: "random", epoch: null, reason: null } };
+function setup(empty = false, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  const fetch = fakeFetch({ "/api/datasets/123456789abc": { body: { id: "123456789abc", private: false, name: "Practice" } }, "/api/runs?read_only=true": { body: empty ? [] : [run] }, "/api/runs": { body: empty ? [] : [run] },
+    [`POST /api/runs/${run.id}/model-state`]: { body: manifest }, "POST /api/model-targets/read": { body: targets } });
+  render(<QueryClientProvider client={client}>
+    <MemoryRouter><FollowScreen /></MemoryRouter></QueryClientProvider>);
+  return fetch;
+}
+beforeEach(clearLesson);
+it("explains absence of a model and offers the tiny laboratory", async () => {
+  setup(true);
+  expect(await screen.findByRole("link", { name: /tiny laboratory/i })).toBeInTheDocument();
+  expect(screen.getByText(/No saved model yet/i)).toBeInTheDocument();
+});
+it("follows one verified example through stages without another calculation on navigation", async () => {
+  const fetch = setup(); const user = userEvent.setup();
+  await user.selectOptions(await screen.findByLabelText("Training run"), run.id);
+  await user.click(screen.getByRole("button", { name: "Follow this example" }));
+  await screen.findByRole("heading", { name: "Start with writing" });
+  const requests = fetch.mock.calls.length;
+  await user.click(screen.getByRole("button", { name: "6. Build the initial model" }));
+  expect(screen.getByText("1,040")).toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText("Detail"), "technical");
+  await user.click(screen.getByRole("button", { name: "Next stage" }));
+  expect(readLesson()?.targets.rows[0]?.inputs).toEqual([1, 2]);
+  expect(readLesson()?.stage).toBe(6);
+  expect(fetch).toHaveBeenCalledTimes(requests);
+  await user.click(screen.getByRole("button", { name: "Clear lesson" }));
+  await waitFor(() => expect(readLesson()).toBeNull());
+});
+
+it("locks source controls while its exact saved selection is being opened", async () => {
+  const user = userEvent.setup();
+  const pending = new Promise<Response>(() => {});
+  fakeFetch({ '/api/datasets/123456789abc': { body: { id: '123456789abc', private: false, name: 'Practice' } }, '/api/runs?read_only=true': { body: [run] }, [`POST /api/runs/${run.id}/model-state`]: () => pending });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><FollowScreen /></MemoryRouter></QueryClientProvider>);
+  await user.selectOptions(await screen.findByLabelText('Training run'), run.id);
+  await user.click(screen.getByRole('button', { name: 'Follow this example' }));
+  expect(screen.getByLabelText('Training run')).toBeDisabled();
+  expect(screen.getByLabelText('Saved step')).toBeDisabled();
+  expect(screen.getByLabelText('Example')).toBeDisabled();
+});
+
+it("revokes retained source values when the current dataset becomes private", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  setup(false, client); const user = userEvent.setup();
+  await user.selectOptions(await screen.findByLabelText('Training run'), run.id);
+  await user.click(screen.getByRole('button', { name: 'Follow this example' }));
+  await screen.findByRole('heading', { name: 'Start with writing' });
+  act(() => client.setQueryData(['datasets', '123456789abc'], { id: '123456789abc', name: 'Practice', private: true }));
+  await waitFor(() => expect(readLesson()).toBeNull());
+  expect(screen.queryByRole('heading', { name: 'Start with writing' })).not.toBeInTheDocument();
+});
+
+it('uses draft head and weight choices only on explicit capture and keeps the draft after refusal', async () => {
+  const user = userEvent.setup();
+  const fetch = fakeFetch({ '/api/datasets/123456789abc': { body: { id: '123456789abc', private: false, name: 'Practice' } },
+    '/api/runs?read_only=true': { body: [run] }, [`POST /api/runs/${run.id}/model-state`]: { body: { ...manifest, architecture: { ...manifest.architecture, n_layer: 2, n_head: 2 } } },
+    'POST /api/model-targets/read': { body: targets },
+    'POST /api/model-tensors/catalogue': { body: { manifest, tensors: [
+      { name: 'tok_emb.weight', shape: [4,8] }, { name: 'blocks.1.attn.c_proj.weight', shape: [8,8] } ] } },
+    'POST /api/model-debugger/start': { status: 409, body: { error: { code: 'debugger_busy', message: 'Another capture is running.' } } },
+  });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><FollowScreen /></MemoryRouter></QueryClientProvider>);
+  await user.selectOptions(await screen.findByLabelText('Training run'), run.id);
+  await user.click(screen.getByRole('button', { name: 'Follow this example' }));
+  await screen.findByRole('heading', { name: 'Start with writing' });
+  await user.click(screen.getByRole('button', { name: '7. Look up a token vector' }));
+  await user.click(screen.getByText('Choose a layer, attention head and weight to capture'));
+  await user.selectOptions(screen.getByLabelText('Transformer layer'), '1');
+  await user.selectOptions(screen.getByLabelText('Attention head'), '1');
+  await user.click(screen.getByRole('button', { name: 'Read saved weight names' }));
+  await user.selectOptions(await screen.findByLabelText('Weight tensor'), 'blocks.1.attn.c_proj.weight');
+  const column = screen.getByLabelText('First weight column'); await user.clear(column); await user.type(column, '3');
+  expect(fetch.mock.calls.some(([url]) => url === '/api/model-debugger/start')).toBe(false);
+  await user.click(screen.getByRole('button', { name: 'Capture one isolated update' }));
+  await screen.findByText('Another capture is running.');
+  const call = fetch.mock.calls.find(([url]) => url === '/api/model-debugger/start')!;
+  expect(JSON.parse(String(call[1]?.body)).probe).toMatchObject({ name: 'blocks.1.attn.c_proj.weight', layer: 1, head: 1, column: 3, columns: 5 });
+  expect(readLesson()?.probeDraft?.head).toBe(1);
+  expect(readLesson()?.capture).toBeUndefined();
+});
+
+it('keeps final saves readable but does not offer another training update', async () => {
+  setup(); const user = userEvent.setup();
+  await user.selectOptions(await screen.findByLabelText('Training run'), run.id);
+  await user.click(screen.getByRole('button', { name: 'Follow this example' }));
+  await screen.findByRole('heading', { name: 'Start with writing' });
+  const value = readLesson()!;
+  value.observation.manifest.settings.steps = 0;
+  await user.click(screen.getByRole('button', { name: '7. Look up a token vector' }));
+  expect(screen.getByText(/final scheduled step/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Capture one isolated update' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Calculate this prediction' })).toBeInTheDocument();
+});
+
+it('returns to an authorised private lesson only after fresh dataset verification', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const user = userEvent.setup();
+  const privateRun = { ...run, config: { ...run.config, trained_on: { dataset_private: true, dataset_id: '123456789abc', dataset_name: 'Private notes' } } };
+  const routes = { '/api/runs?read_only=true': { body: [privateRun] },
+    [`POST /api/runs/${run.id}/model-state`]: { body: manifest }, 'POST /api/model-targets/read': { body: targets } };
+  fakeFetch({ ...routes, '/api/datasets/123456789abc': { body: { id: '123456789abc', name: 'Private notes', private: true } } });
+  const mount = () => render(<QueryClientProvider client={client}><MemoryRouter><FollowScreen /></MemoryRouter></QueryClientProvider>);
+  const first = mount();
+  await user.selectOptions(await screen.findByLabelText('Training run'), run.id);
+  await user.click(await screen.findByRole('checkbox', { name: 'Use this private model' }));
+  await user.click(screen.getByRole('button', { name: 'Follow this example' }));
+  await screen.findByRole('heading', { name: 'Start with writing' });
+  await user.click(screen.getByRole('button', { name: '6. Build the initial model' }));
+  const saved = readLesson(); first.unmount();
+  let finish!: (value: Response) => void;
+  fakeFetch({ ...routes, '/api/datasets/123456789abc': () => new Promise<Response>(resolve => { finish = resolve; }) });
+  mount();
+  await waitFor(() => expect(finish).toBeDefined());
+  expect(screen.queryByRole('heading', { name: 'Build the initial model' })).not.toBeInTheDocument();
+  expect(readLesson()).toBe(saved);
+  await act(async () => finish(new Response(JSON.stringify({ id: '123456789abc', name: 'Private notes', private: true }), { headers: { 'Content-Type': 'application/json' } })));
+  await screen.findByRole('heading', { name: 'Build the initial model' });
+  expect(readLesson()?.stage).toBe(5);
+});

@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { DatasetInfo } from "../../api/types";
 import { renderWithApp } from "../../test/render";
@@ -11,6 +12,19 @@ const base: DatasetInfo = {
 const sample = { type: "sample", label: "Sample", files: 1, chars: 19779 };
 
 describe("Dataset build story", () => {
+  it("leads with the recorded workflow and keeps the source history available on demand", async () => {
+    renderWithApp(<DatasetStory dataset={{ ...base, sources: [sample], cleaning: { steps: [] } }} />);
+    const flow = within(screen.getByRole("figure", { name: "From source text to a training dataset" }));
+    expect(flow.getByRole("list")).toHaveTextContent("1 saved file entry");
+    expect(flow.getByRole("list")).toHaveTextContent("Practice text and held-back text");
+    const origin = screen.getByText(/comes from the lab’s built-in sample/);
+    expect(origin).not.toBeVisible();
+    const details = screen.getByText("Read the build history", { selector: "summary" });
+    await userEvent.click(details);
+    expect(origin).toBeVisible();
+    expect(details).toHaveFocus();
+  });
+
   it("identifies the built-in sample from its source record, not its name", () => {
     renderWithApp(<DatasetStory dataset={{ ...base, sources: [sample], cleaning: { steps: [] } }} />);
     expect(screen.getByText(/comes from the lab’s built-in sample/)).toBeInTheDocument();

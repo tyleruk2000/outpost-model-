@@ -256,7 +256,7 @@ it("reuses the split explanations alongside the actual counts on Overview", asyn
   fakeFetch({ [datasetUrl]: { body: dataset } });
   mount("/datasets/" + dataset.id);
   const split = within(await screen.findByRole("region", { name: "Training and validation" }));
-  expect(split.getByText(/characters \(100%\)/)).toHaveTextContent("Training 10 characters (100%)");
+  expect(split.getByRole("row", { name: /Training 10 characters \(100%\)/ })).toHaveTextContent("supplies practice examples");
   expect(split.getByText(/supplies practice examples/)).toBeVisible();
   await userEvent.click(split.getByRole("button", { name: "Help with Training and validation" }));
   expect(split.getByRole("region", { name: "About Training and validation" })).toHaveTextContent(/lower validation loss/i);

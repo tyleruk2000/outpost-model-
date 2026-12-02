@@ -16,7 +16,7 @@
  */
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { AblationRequest, InspectResult, Token } from "../../api/types";
+import type { AblationRequest, ArchInfo, Token } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
 import { BarList } from "../../components/BarList";
 import { ReproduceThis } from "../../components/ReproduceThis";
@@ -57,7 +57,7 @@ export interface StepThroughProps {
   step: number;
   prompt: string;
   /** The prompt run through the checkpoint: the model's shape. */
-  promptResult: InspectResult;
+  arch: ArchInfo;
   /** Every token of the prompt, not cut to the context: what the first request sends. */
   promptTokens: Token[];
   /** The step whose moment the panels show, if any. */
@@ -65,6 +65,7 @@ export interface StepThroughProps {
   onChooseMoment: (moment: Moment | null) => void;
   /** Parts switched off while it writes; null for the whole model. */
   ablation?: AblationRequest | null;
+  pinned?: { revision: string; authorise: () => boolean };
 }
 
 function momentOf(state: BranchState, index: number): Moment {
@@ -75,7 +76,7 @@ function momentOf(state: BranchState, index: number): Moment {
   return { step: index, text: textOf(state, index), ids: idsOf(state, index), tokens, marks };
 }
 
-export function StepThrough({ consent, runId, step: checkpoint, prompt, promptResult, promptTokens, chosenStep, onChooseMoment, ablation = null }: StepThroughProps) {
+export function StepThrough({ consent, runId, step: checkpoint, prompt, arch, promptTokens, chosenStep, onChooseMoment, ablation = null, pinned }: StepThroughProps) {
   const [state, setState] = useState<BranchState>(() => startState(prompt, promptTokens));
   const [racing, setRacing] = useState(false);
   const [undo, setUndo] = useState<BranchState | null>(null);
@@ -89,7 +90,6 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, promptRe
   }, [consent.blocked]);
   useEffect(() => () => controller.current?.abort(), []);
 
-  const { arch } = promptResult;
   const useCache = requestCache && arch.has_causal_mask !== false;
   const settings = { consent, runId, step: checkpoint, temperature, topK: topK === 0 ? null : topK, seed };
   const offset = state.promptTokens.length;
@@ -116,7 +116,7 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, promptRe
 
   /** Ask for `count` steps from step `from` of `base`, with a token forced at the first if given. */
   const request = async (base: BranchState, from: number, count: number, forced?: number) => {
-    if (consent.blocked) return;
+    if (consent.blocked || (pinned && !pinned.authorise())) return;
     controller.current?.abort();
     const control = new AbortController();
     controller.current = control;
@@ -129,7 +129,8 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, promptRe
           run_id: runId,
           ...(consent.confirmed ? { confirm_private: true } : {}),
           step: checkpoint,
-          ids: idsOf(base, from - 1),
+          ids: pinned ? idsOf(base, from - 1).slice(-arch.block_size) : idsOf(base, from - 1),
+          ...(pinned ? { expected_revision: pinned.revision } : {}),
           max_new_tokens: count,
           temperature,
           top_k: settings.topK,
@@ -290,11 +291,11 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, promptRe
           />
         </div>
       ) : null}
-      <ReproduceThis
+      {!pinned && <ReproduceThis
         name="generate"
         request={snippet}
         emptyReason={shown && !confirmed ? "The server has not confirmed whether it switched off the requested parts for this draw." : "Choose Next token or Run 20 to generate some text first."}
-      />
+      />}
 
       <InferenceView
         step={shown}

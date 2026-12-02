@@ -1,5 +1,6 @@
 """Explicit local knowledge-base routes, with bounded request bodies."""
 
+from time import perf_counter_ns
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
@@ -11,6 +12,7 @@ from modellab.embeddings.store import strict_json
 from modellab.errors import LabError
 
 from .limits import MAX_REQUEST_BYTES
+from .minilm_process import setup_status
 from .types import Collection, Confirmation, DeleteRequest, EvidenceId, PrepareRequest, PreviewRequest, canonical_bytes
 
 
@@ -73,6 +75,11 @@ def work_status(identifier: EvidenceId, request: Request):
 @router.delete("/work/{identifier}")
 def stop_work(identifier: EvidenceId, request: Request):
     return request.app.state.knowledge.cancel(identifier)
+
+
+@router.get("/minilm/setup")
+def minilm_setup(request: Request):
+    return setup_status(request.app.state.knowledge.data_dir)
 
 
 @router.get("/{collection}/{identifier}")
@@ -169,11 +176,13 @@ def connect_ollama(body: ConnectRequest, request: Request):
 def search(body: SearchInput, request: Request):
     service = request.app.state.knowledge
     def work(control):
+        started = perf_counter_ns()
         snapshot = service.store.load("snapshots", body.snapshot_id)
+        source_load_ms = (perf_counter_ns() - started) / 1_000_000
         if body.retrieval.kind == "scratch_encoder":
             control.enter_context(_encoder_slot(request))
         return search_snapshot(service.data_dir, snapshot, body, check_stop=control.check_stop,
-                               progress=control.progress)
+                               progress=control.progress, source_load_ms=source_load_ms)
     return service.submit("search", work)
 
 

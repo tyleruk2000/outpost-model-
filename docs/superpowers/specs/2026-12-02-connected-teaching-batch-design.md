@@ -1,8 +1,9 @@
 # Connected teaching batch
 
-Status: proposed concrete design, 2 December 2026. The owner authorised the
-four areas and their order. This document resolves the implementation choices
-for review before building. Existing approved teaching and RAG designs remain
+Status: approved by the owner, 2 December 2026. The owner subsequently
+requested parallel implementation of the four areas and an additional coding
+laboratory using existing editor/debugger libraries. Review dependencies still
+apply; independent areas may be built concurrently. Existing approved teaching and RAG designs remain
 the foundation. Main at c262c47 is the released baseline.
 
 ## Intent and delivery order
@@ -11,7 +12,7 @@ Teach someone starting from zero to explain where a model's numbers come from,
 how training changes them, how retrieval supplies external information, and how
 a particular reply was generated. Understanding is the acceptance target.
 
-Deliver and verify in the owner's order:
+Present the learning sequence in the owner's order (independent implementation is parallel):
 
 1. Follow one real example through the model: lab-sf8.9, with scoped prerequisites
    from lab-sf8.1/.2/.4/.5.
@@ -322,3 +323,31 @@ quota; named saved weights for final generation after a disposable capture;
 and new canonical stopped-stream prefix evidence without rewriting old replies.
 These choices preserve the requested learning sequence and real-data constraints.
 No product code or running service was changed during this design pass.
+
+## Owner-directed visual refinement, 2 December
+
+Before release the owner asked for substantially more heatmaps, detailed network
+and process diagrams, charts and numerical tables across the app, not only Tiny.
+This refines the approved teaching presentation; it does not authorise fabricated
+model data or larger parked integrations. Default to a visual and one short
+explanation, with deeper prose and mathematics available on demand.
+
+- Tiny: show actual native topology and tensor shapes, selectable parameter maps,
+  matched before/after maps, signed differences and gradients, recorded attention
+  and activation matrices, and probability comparisons. Starting checkpoints show
+  real initial weights and clearly unavailable forward/update evidence.
+- Follow: connect token blocks, vocabulary tables, the actual configured architecture,
+  tensor operations and numerical output. Preserve one selected example and existing
+  consent, source identity and capture boundaries.
+- Existing dataset, tokeniser, Train and Runs pages: use existing visual components,
+  add missing process/comparison/recorded-evidence tables, and disclose long prose.
+  Inspect every main route for meaningful gaps; avoid decorative charts where a
+  concise labelled table already explains a settings or storage operation.
+- Chat and RAG: retain the original response and actual retrieval vectors/ranks;
+  preserve the recent plotted measurements and shared evidence scopes. Reuse the
+  existing libraries/components instead of introducing parallel chart frameworks.
+
+Root integrates shared files and docs. Three parallel agents own Tiny visual
+readouts, Follow presentation, and the existing core-page audit respectively.
+Independent review, numerical interaction tests, real browser checks at desktop
+and 390 px in both themes, and fresh README screenshots apply to these refinements.

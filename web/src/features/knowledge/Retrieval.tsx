@@ -1,10 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { formatBytes } from "../../components/format";
 import { knowledge } from "./api";
 import { ModelPicker } from "./ModelPicker";
 import { RetrievalEvidence } from "./RetrievalEvidence";
-import { Developer, short } from "./Teaching";
+import { Developer, guide, retrievalTitle, short } from "./Teaching";
 import type { JobStatus, Level, PinnedEncoder, Retrieval as SearchMethod, SearchReceipt, Snapshot } from "./types";
 
 export type SearchSetup = { question: string; retrieval: SearchMethod | null; topK: string; encoderPrivate: boolean };
@@ -13,13 +15,35 @@ type Props = { snapshot?: Snapshot | undefined; evidenceSnapshot?: Snapshot | un
   onSetup: (setup: SearchSetup) => void; onJob: (job: JobStatus) => void;
   onChoose: (ids: string[]) => void; onInspect: (id: string) => void; onInput: () => void };
 
+function LocalMiniLM() {
+  const setup = useMutation({ mutationFn: knowledge.minilmSetup });
+  return <div className="kb-stack">
+    <p className="section__note">MiniLM uses verified local pretrained weights. It splits text into WordPiece pieces, reads groups of up to 256 positions and returns 384 numbers per question or passage.</p>
+    <div className="kb-actions">
+      <button type="button" className="button button--small" disabled={setup.isPending} onClick={() => setup.mutate()}>Check local MiniLM setup</button>
+      <Link to={guide + "#set-up-local-minilm"}>Set up MiniLM in a terminal</Link>
+    </div>
+    {setup.isPending && <Loading label="Checking local setup" />}
+    {setup.isError && <ErrorState error={setup.error} />}
+    {setup.data && <div className="kb-budget kb-stack" role="status">
+      <p>{setup.data.runtime_present ? "Local environment found" : "Local environment missing"}
+        {" · "}{setup.data.asset_directory_present ? "Asset directory found" : "Asset directory missing"}</p>
+      <p><code>{setup.data.repository}</code> · <code>{setup.data.revision}</code> · {setup.data.licence}
+        {" · "}{formatBytes(setup.data.total_bytes)} ({setup.data.total_bytes.toLocaleString("en-GB")} bytes)</p>
+      <p className="section__note">Download the files deliberately from the pinned source. Import them into <code>{setup.data.default_destination}</code>.
+        {" "}The local search verifies the files when you run it.</p>
+      <a href={setup.data.source_url} target="_blank" rel="noreferrer">Pinned files and model card</a>
+    </div>}
+  </div>;
+}
+
 export function Retrieval({ snapshot, evidenceSnapshot, search, setup, level, chosen, inspected, current, busy, waiting, onSetup, onJob,
   onChoose, onInspect, onInput }: Props) {
   const [method, setMethod] = useState(setup.retrieval?.kind ?? "bm25");
   const [consent, setConsent] = useState(false);
   const [consentKey, setConsentKey] = useState("");
   const submit = useMutation({ mutationFn: knowledge.search, onSuccess: onJob });
-  const key = `${snapshot?.id ?? ""}/${setup.retrieval?.kind === "scratch_encoder" ? setup.retrieval.expected_revision : "words"}`;
+  const key = `${snapshot?.id ?? ""}/${setup.retrieval?.kind === "scratch_encoder" ? setup.retrieval.expected_revision : (setup.retrieval?.kind ?? method)}`;
   const confirmed = consent && consentKey === key;
   const needsConsent = snapshot?.private || setup.encoderPrivate;
   const topK = Number(setup.topK);
@@ -38,10 +62,10 @@ export function Retrieval({ snapshot, evidenceSnapshot, search, setup, level, ch
           onChange={event => onSetup({ ...setup, question: event.target.value })} /></label>
         <div className="kb-fields">
           <label>Search method<select value={method} disabled={busy || submit.isPending} onChange={event => {
-            const next = event.target.value === "bm25" ? "bm25" : "scratch_encoder";
+            const next = event.target.value as SearchMethod["kind"];
             setMethod(next); setConsent(false);
-            onSetup({ ...setup, retrieval: next === "bm25" ? { kind: "bm25" } : null, encoderPrivate: false });
-          }}><option value="bm25">Word search (BM25)</option><option value="scratch_encoder">Saved scratch encoder</option></select></label>
+            onSetup({ ...setup, retrieval: next === "scratch_encoder" ? null : { kind: next }, encoderPrivate: false });
+          }}>{Object.entries(retrievalTitle).map(([kind, title]) => <option key={kind} value={kind}>{title}</option>)}</select></label>
           <label>Top passages<input type="number" min={1} max={10} value={setup.topK} disabled={busy || submit.isPending}
             onChange={event => onSetup({ ...setup, topK: event.target.value })} /></label>
         </div>
@@ -54,6 +78,7 @@ export function Retrieval({ snapshot, evidenceSnapshot, search, setup, level, ch
               step: encoder.step, expected_revision: encoder.revision }, encoderPrivate: encoder.private })} />
           {setup.retrieval?.kind === "scratch_encoder" && <p role="status">Pinned search encoder · Saved step {setup.retrieval.step} · Revision <code>{short(setup.retrieval.expected_revision)}</code></p>}
         </>}
+        {method === "base_minilm" && <LocalMiniLM />}
         {needsConsent && <label className="kb-check"><input type="checkbox" checked={confirmed}
           disabled={busy || submit.isPending} onChange={event => { setConsent(event.target.checked); setConsentKey(key); }} />
           I agree to use the private material in this local search.

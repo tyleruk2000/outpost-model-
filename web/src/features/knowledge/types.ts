@@ -38,25 +38,48 @@ export interface Encoding {
 export type PinnedEncoder = { kind: "scratch_encoder"; run_id: string; step: number; revision: string;
   context: 64; dimensions: 32; private: boolean; tokeniser_sha256: string; bundle_id: string };
 export type Bm25Identity = { kind: "bm25"; normalisation_version: string; k1: number; b: number; average_chunk_length: number };
-export type Retrieval = { kind: "bm25" } | { kind: "scratch_encoder"; run_id: string; step: number; expected_revision: string };
+export type Retrieval = { kind: "bm25" } | { kind: "base_minilm" } |
+  { kind: "scratch_encoder"; run_id: string; step: number; expected_revision: string };
+export type MiniLMIdentity = { kind: "base_minilm"; evidence_version: 1; dimensions: 384;
+  repository: string; revision: string; licence: string; policy: string; tokeniser_sha256: string; asset_sha256: Record<string, string> };
+export interface MiniLMEncoding {
+  pieces: string[]; token_ids: number[]; content_count: number; retained_utf16_units: number;
+  omitted_utf16_units: number; coordinates: number[]; pooled_norm: number;
+  invalid_reason: "empty" | "near_zero_norm" | null;
+  stretches: { content_start: number; content_end: number; input_ids: number[]; attention_mask: (0 | 1)[];
+    mean: number[]; pooled_norm: number }[];
+}
+export interface MiniLMSetup {
+  runtime_present: boolean; asset_directory_present: boolean; repository: string; revision: string; licence: string;
+  total_bytes: number; source_url: string; default_destination: string; runtime_directory: string;
+}
+export type SearchTimings = Record<"source_load_ms" | "asset_verification_ms" | "encoder_input_ms" | "model_load_ms" |
+  "encoding_question_ms" | "encoding_passages_ms" | "scoring_ms" | "projection_ms", number | null>;
 export interface Candidate {
   chunk_id: string; rank: number | null; score: number | null;
   reason: "no_matching_terms" | "invalid_query" | "invalid_chunk" | null;
   bm25: { chunk_length: number; length_correction: number | null; term_counts: [number, number][]; term_scores: number[] } | null;
   dense: { encoding: Encoding; dot_product: number | null; coordinate_products: number[] | null; query_norm: number; chunk_norm: number } | null;
+  minilm?: { encoding: MiniLMEncoding; dot_product: number | null; query_norm: number; chunk_norm: number };
 }
 export interface ProjectionEvidence {
-  method: "pca"; dimensions: 2; source_dimensions: 32; fit: "valid_passages"; valid_passage_count: number;
+  method: "pca"; dimensions: 2; source_dimensions: 32 | 384; fit: "valid_passages"; valid_passage_count: number;
   explained_variance_ratio: [number, number] | null; points: { chunk_id: string; x: number; y: number }[];
   query: { x: number; y: number } | null;
   unavailable_reason: "too_few_valid_passages" | "zero_variance" | "rank_deficient" | "numerical_failure" | null;
   query_unavailable_reason: "invalid_query" | null;
 }
+export interface ProjectionSpace {
+  available_axes: 0 | 1 | 2 | 3; explained_variance_ratio: number[];
+  points: { chunk_id: string; coordinates: number[] }[]; query: { coordinates: number[] } | null;
+  unavailable_reason: ProjectionEvidence["unavailable_reason"];
+}
 export interface SearchReceipt extends Evidence {
-  snapshot_id: string; snapshot_digest: string; question: string; retrieval: Bm25Identity | PinnedEncoder; top_k: number;
+  snapshot_id: string; snapshot_digest: string; question: string; retrieval: Bm25Identity | PinnedEncoder | MiniLMIdentity; top_k: number;
   candidate_count: number; candidates: Candidate[]; selected_chunk_ids: string[];
   query_terms: { term: string; query_count: number; document_frequency: number; idf: number }[];
   encoded_query: Encoding | null; projection?: ProjectionEvidence; elapsed_ms: number;
+  minilm_query?: MiniLMEncoding; projection_space?: ProjectionSpace; timings?: SearchTimings;
   no_match_reason: "empty_query" | "no_matching_terms" | "invalid_query" | "no_valid_chunks" | null;
 }
 

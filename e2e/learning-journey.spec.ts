@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, type Request, type Response, type TestInfo, test as base } from "@playwright/test";
+import { expect, type Locator, type Page, type Request, type Response, type Route, type TestInfo, test as base } from "@playwright/test";
 import type { ChatApiCompletion, ChatEvent, ChatRequest, DoneEvent, ExperimentRecord, GenStep, InspectResult, NeuronCalculation, OneStepResult, PromptEvent, RunInfo, RunLosses, SurpriseResult, TraceResult } from "../web/src/api/types";
 
 const test = base.extend<{ localTraffic: void }>({
@@ -33,9 +33,10 @@ function responseAt(page: Page, path: string, method = "POST", matches = (respon
     new URL(response.url()).pathname === path && response.request().method() === method && matches(response));
 }
 
-async function readReply(response: Response) {
-  expect(response.ok()).toBeTruthy();
-  const events: ChatEvent[] = (await response.text()).split("\n")
+function readReply(response: Response, body: Buffer | undefined) {
+  expect(response.ok(), body?.toString("utf8")).toBeTruthy();
+  if (!body) throw new Error("The disposable lab did not return a Chat stream.");
+  const events: ChatEvent[] = body.toString("utf8").split("\n")
     .filter(line => line.startsWith("data: "))
     .map(line => JSON.parse(line.slice(6)));
   const prompt = events.find((event): event is PromptEvent => "prompt" in event)!;
@@ -326,6 +327,16 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
       const seeChat = (request: Request) => {
         if (request.method() === "POST" && new URL(request.url()).pathname === "/api/chat") requests.push(request.postDataJSON());
       };
+      const chatRoute = "**/api/chat";
+      const replies = new Map<string | null, Buffer>();
+      const captureChat = async (route: Route) => {
+        // Chromium's debugging protocol can discard a no-store SSE body.
+        const response = await route.fetch({ maxRedirects: 0 });
+        const body = await response.body();
+        replies.set(route.request().postData(), body);
+        await route.fulfill({ response, body });
+      };
+      await page.route(chatRoute, captureChat);
       page.on("request", seeChat);
       try {
         const draft = lesson.getByRole("textbox", { name: "Experiment message" });
@@ -336,7 +347,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
           response => response.request().postDataJSON().temperature === temperature);
         const responses = Promise.all([responseAtTemperature(0), responseAtTemperature(1.5)]);
         await keyboardActivate(lesson.getByRole("button", { name: "Run both replies" }));
-        const [zero, warm] = await Promise.all((await responses).map(readReply));
+        const [zero, warm] = (await responses).map(response => readReply(response, replies.get(response.request().postData())));
         expect(requests).toHaveLength(2);
         expect(requests[0]).toEqual({
           run_id: baselineId, step: finalStep, messages: [{ role: "you", text: message }],
@@ -393,7 +404,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
           expect(ordinaryResponse.request().postDataJSON()).toMatchObject({
             run_id: baselineId, step: finalStep, temperature: 1, max_new_tokens: 1, messages: [{ role: "you", text: ordinary }],
           });
-          const ordinaryStream = await readReply(ordinaryResponse);
+          const ordinaryStream = readReply(ordinaryResponse, replies.get(ordinaryResponse.request().postData()));
           await keyboardActivate(conversation.getByRole("button", { name: "Explain this reply" }));
           const walkthroughs = page.getByRole("region", { name: "Inside this reply", exact: true });
           await expect(walkthroughs).toHaveCount(2);
@@ -405,6 +416,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
         }
       } finally {
         page.off("request", seeChat);
+        await page.unroute(chatRoute, captureChat);
       }
     });
   }

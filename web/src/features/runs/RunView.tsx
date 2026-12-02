@@ -195,7 +195,7 @@ export function RunView() {
             checkpoints={info.checkpoints}
             vocabSize={tokeniser.data?.vocab_size ?? null}
             reproduceRunId={info.kind === "gpt" && !archiveOffline(info) ? info.id : undefined}
-            savedSteps={info.steps_available}
+            savedSteps={archiveOffline(info) ? [] : info.steps_available}
           />
         </RunSection>
         {steps.length > 0 && <>

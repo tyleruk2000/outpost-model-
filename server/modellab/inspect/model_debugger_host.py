@@ -8,7 +8,8 @@ from modellab.inspect import checkpoint
 from modellab.inspect.model_debugger_frames import CapturePacket, Source, Vocabulary
 from modellab.inspect.model_debugger_jobs import CaptureJobs, CompletedCapture
 from modellab.inspect.model_debugger_process import capture_in_child
-from modellab.inspect.model_targets import verified_capture_batch
+from modellab.inspect.model_targets import verified_capture_batch, verified_chosen_batch
+from modellab.inspect.model_debugger_job_types import ChosenCaptureStart
 from modellab.kinds import registry
 
 
@@ -38,16 +39,22 @@ def make_capture_jobs(data_dir) -> CaptureJobs:
                 ))
 
                 def measure(manifest, inputs, archive, check_checkpoint):
-                    batch, check_dataset = verified_capture_batch(
-                        data_dir, inputs,
-                        confirm_private=pinned.confirm_private, check_stop=check_stop,
-                    )
+                    chosen = request.chosen_window if isinstance(request, ChosenCaptureStart) else None
+                    if chosen is None:
+                        batch, check_dataset = verified_capture_batch(
+                            data_dir, inputs, confirm_private=pinned.confirm_private, check_stop=check_stop,
+                        )
+                    else:
+                        batch, check_dataset = verified_chosen_batch(
+                            data_dir, inputs, chosen, confirm_private=pinned.confirm_private, check_stop=check_stop,
+                        )
                     tokeniser = manifest.tokeniser
                     packet = CapturePacket(
                         source=Source(run_id=manifest.run_id, step=manifest.step,
                                       revision=manifest.revision, format="checkpoint"),
                         vocabulary=Vocabulary(id=tokeniser.id, type=tokeniser.type, sha256=tokeniser.sha256),
-                        batch=batch, probe=request.probe,
+                        batch=batch, probe=request.probe, include_arithmetic=request.include_arithmetic,
+                        chosen_window=chosen,
                     )
 
                     def check_claim():

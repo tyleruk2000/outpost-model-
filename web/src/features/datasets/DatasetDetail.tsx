@@ -7,6 +7,7 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { charCount, formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { ErrorState, Loading } from "../../components/StateViews";
+import { TableScroll } from "../../components/TableScroll";
 import { BuildProgress, DatasetActions } from "./DatasetBuild";
 import { DataViewer } from "./DataViewer";
 import { DatasetExport } from "./DatasetExport";
@@ -18,23 +19,28 @@ import { Pipeline } from "./Pipeline";
 import { datasetIsReady, datasetIsUsable, datasetQuery, datasetStateLabel } from "./queries";
 import { Stats } from "./Stats";
 
-function SplitBar({ train, val }: { train: number; val: number }) {
+function SplitEvidence({ train, val }: { train: number; val: number }) {
   const total = train + val;
   const percent = (count: number) => total > 0 ? Math.round(count / total * 100) : 0;
-  return <figure className="split">
+  return <div className="split">
     {total > 0 && <div className="split__bar" aria-hidden="true">
-      <span className="split__train" style={{ flexGrow: train }} />
-      <span className="split__val" style={{ flexGrow: val }} />
+      {train > 0 && <span className="split__train" style={{ flexGrow: train }} />}
+      {val > 0 && <span className="split__val" style={{ flexGrow: val }} />}
     </div>}
-    <figcaption className="split__legend">
-      <span className="split__key split__key--train">
-        Training <span className="num">{formatCount(train)}</span> characters ({percent(train)}%)
-      </span>
-      <span className="split__key split__key--val">
-        Validation <span className="num">{formatCount(val)}</span> characters ({percent(val)}%)
-      </span>
-    </figcaption>
-  </figure>;
+    <TableScroll label="Saved text split">
+      <table className="data-table">
+        <caption className="visually-hidden">Saved text split</caption>
+        <thead><tr><th scope="col">Split</th><th scope="col">Amount</th><th scope="col">Job</th></tr></thead>
+        <tbody>{([
+          ["train", "Training", train], ["val", "Validation", val],
+        ] as const).map(([key, label, count]) => <tr key={key}>
+          <th scope="row"><span className={`split__key split__key--${key}`}>{label}</span></th>
+          <td><span className="num">{formatCount(count)}</span> characters ({percent(count)}%)</td>
+          <td>{splitMeaning[key]}</td>
+        </tr>)}</tbody>
+      </table>
+    </TableScroll>
+  </div>;
 }
 
 function Overview({ dataset }: { dataset: DatasetInfo }) {
@@ -46,8 +52,7 @@ function Overview({ dataset }: { dataset: DatasetInfo }) {
         <h2 className="section__title" id="split-title">Training and validation</h2>
         <DatasetSplitHelp term="Training and validation" />
       </div>
-      <SplitBar train={dataset.train_chars} val={dataset.val_chars} />
-      <p className="section__note">{splitMeaning.train} {splitMeaning.val}</p>
+      <SplitEvidence train={dataset.train_chars} val={dataset.val_chars} />
       <DatasetSplitNote dataset={dataset} />
     </section>
     <section className="section" aria-labelledby="preview-title">

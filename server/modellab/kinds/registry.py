@@ -125,7 +125,8 @@ def _load(kind: ModelKind, run: RunInfo, saved: SavedStep, data_dir: Path, devic
         raise
 
 
-def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=False) -> ModelAdapter:
+def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=False,
+              on_cache: Callable[[bool], None] | None = None, require_settled: bool = False) -> ModelAdapter:
     """Use the selected step's verified file throughout the kind load, including on retries."""
     kind = get(run.kind)
     if kind.id == "embedding":
@@ -133,17 +134,19 @@ def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=F
         require_privacy(run, False)
         cached = False
     for attempt in (1, 2):
-        with store.open_step(run, step) as saved:
+        with store.open_step(run, step, require_settled=require_settled) as saved:
             key = (run.id, saved.path, device)
             if cached:
                 with _adapters_lock:
                     if key in _adapters:
                         _adapters.move_to_end(key)
+                        if on_cache is not None:
+                            on_cache(True)
                         return _adapters[key]
             try:
                 adapter = _load(kind, run, saved, store.root.parent, device)
             except FileNotFoundError as error:
-                with store.open_step(run, step) as current:
+                with store.open_step(run, step, require_settled=require_settled) as current:
                     if attempt == 1 and current.path != saved.path:
                         continue
                     if current.file is not None or current.path.is_file():
@@ -156,10 +159,13 @@ def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=F
                     _adapters[key] = adapter
                     while len(_adapters) > _ADAPTERS_KEPT:
                         _adapters.popitem(last=False)
+            if on_cache is not None:
+                on_cache(False)
             return adapter
 
 
-def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | None = "cpu") -> ModelAdapter:
+def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | None = "cpu", *,
+                 on_cache: Callable[[bool], None] | None = None) -> ModelAdapter:
     """Load the checkpoint or snapshot of `run_id` at `step` (the latest of either if
     None) with its kind's loader.
 
@@ -190,4 +196,4 @@ def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | No
             "Choose one of the run's saved checkpoints.",
             status=404,
         )
-    return read_step(store, run, step, device, cached=True)
+    return read_step(store, run, step, device, cached=True, on_cache=on_cache)

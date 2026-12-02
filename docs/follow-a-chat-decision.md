@@ -4,14 +4,19 @@ A reply is made one token at a time. The model reads the conversation it can
 currently fit, calculates a score for each possible next token, and selects one.
 That selected token becomes part of the input for the next decision.
 
-In Chat, open **Explain this reply**, select a piece, then choose **Open this
-piece in the model microscope**. The microscope keeps that decision's original
-input IDs and saved-model identity. It does not turn the displayed reply back
-into tokens and pretend those were the original inputs.
+In Chat, open **Explain this reply** and select a piece. The original message,
+formatted prompt and reply keep their spaces and line breaks beside the
+selected choice. Choose **Open this piece in Explore** to follow its calculation
+or **Open this piece in the model microscope** to examine the saved model.
+Both views keep the same recorded decision and the exact IDs it read.
 
-Choose **Calculate recorded input** when you want a new read-only CPU
-calculation. Opening the view alone does not start it. You can also choose a
-compatible saved step from the same run as comparison B.
+Choose **Calculate this token’s path** in Explore or **Calculate recorded input**
+in the microscope for a fresh CPU calculation. The server checks the saved
+revision and current private-data permission for each request. In the
+microscope you can also choose a compatible saved step from the same run as
+comparison B. **Continue this text in Explore** uses the selected piece in a
+new continuation. After checking its starting IDs, choose **Next token** or
+**Run 20** to generate explicitly.
 
 ```mermaid
 flowchart TD
@@ -84,9 +89,9 @@ of sentences that this view simply looks up.
 
 ## Returning to the conversation
 
-The linked Chat and microscope views keep one bounded receipt in this browser
-tab for 15 minutes. It preserves the recorded conversation and selected piece
-for the return journey. It is not a permanent chat-history feature. Reloading,
+The linked Chat, Explore and microscope views keep one bounded receipt in this
+browser tab for 15 minutes. It preserves the conversation and selected piece
+for the return journey. Reloading,
 expiry, withdrawing private-data permission or leaving the linked flow clears
 the receipt. An oversized conversation is refused without cutting it down or
 interrupting the current stream.
@@ -100,7 +105,42 @@ selection. Subsequent observations are separate from the original Chat event.
 
 If the original save is gone or replaced, the recorded event can still be read
 while its receipt remains valid. A fresh internal calculation is unavailable.
-The app must not quietly substitute a different model at the same step number.
+
+Use **Save reply as JSON** to keep a deliberate local copy of up to 2 MiB.
+The file includes the full retained conversation and may contain private
+writing. In Chat, choose **Open a saved reply file** and acknowledge that you
+have permission to read it. Opening it reads the file locally and keeps one
+record in the tab. An imported record has no server authentication. Its text
+and claimed decision can be read even when the original saved model is gone.
+To calculate a path from its input, open Explore or the microscope and check
+the saved revision. A private saved model requires separate current permission.
+
+The server decodes the generated IDs together as they arrive. Byte-pair pieces
+can split a UTF-8 character, so a prefix can show � until a later ID completes
+that character. After Stop, the reply and its receipt both keep the last prefix
+that arrived. A partial reply from an older stream keeps the text it displayed
+at the time and has no cumulative-decode evidence.
+
+## Measure a native reply
+
+Under **Reply settings (optional)**, turn on **Measure native inference for new
+replies** before you send a message. In the reply, open **Native inference
+measurements**. Run twice with the same saved model and read the recorded
+model load outcome. A cached load reuses the saved weights already in memory.
+First-token and later-token timing use elapsed wall time. The elapsed
+reply-work interval includes other server time such as waiting between pieces.
+It ends before sending the final event.
+
+**Process CPU time** adds the CPU time used by the lab server during the
+recorded interval. **Resident set size (RSS)** measures memory held in RAM by
+the server process. Weights, intermediate calculations and cache entries can
+all take memory. The baseline and largest sample tell you what was observed
+across this process, alongside any overlapping requests or other server work.
+The samples are at least 100 ms apart. Up to 600 individual samples are kept;
+later readings are summarised with their count, time range and memory range.
+A cancelled stream can end before the final measurements arrive. Native Chat
+uses the CPU. Ollama’s own reported counters appear separately in the
+Knowledge-base lab, where its internal calculations stay unavailable.
 
 ## Run the calculation yourself in Terminal
 
@@ -145,18 +185,27 @@ def request(path, body=None, stream=False):
 system = request("/api/system")
 if system["network"] is not False or Path(system["data_dir"]).resolve() != practice:
     raise RuntimeError("Use the separate local practice lab and its data folder")
-wire = request("/api/chat", {
+body = {
     "run_id": run_id, "step": 24, "confirm_private": True,
-    "messages": [{"role": "you", "text": "Water"}], "inspect_reply": True,
+    "messages": [{"role": "you", "text": "Water"}], "inspect_reply": True, "measure_inference": True,
     "max_new_tokens": 8, "seed": 71, "temperature": 0, "use_cache": True,
-}, stream=True)
-events = [json.loads(line[6:]) for line in wire.splitlines()
-          if line.startswith("data: ")]
+}
+
+def chat_events():
+    wire = request("/api/chat", body, stream=True)
+    return [json.loads(line[6:]) for line in wire.splitlines() if line.startswith("data: ")]
+
+events = chat_events()
 if len(events) < 3 or any("error" in event for event in events):
     raise RuntimeError("The Chat stream did not record a complete decision")
 prompt, *choices, done = events
 if not done.get("done"):
     raise RuntimeError("The Chat stream did not finish")
+assert choices[-1]["reply_prefix"] == done["text"]
+for label, last_event in (("First", done), ("Second", chat_events()[-1])):
+    measured = last_event["measurement"]
+    print(label, measured["model_load"], "first-token wall ms", measured["first_token_wall_ms"],
+          "process CPU ms", measured["process_cpu_ms"], "highest sampled RSS", measured["peak_sampled_rss_bytes"])
 generation = prompt["generation"]
 if (generation["run_id"], generation["step"]) != (run_id, 24):
     raise RuntimeError("Chat used a different saved selection")
@@ -193,12 +242,13 @@ print("This inspection did not train the model or select another output token.")
 (practice / "saved-chat-decision.json").write_text(json.dumps({
     "choice_index": choice_index, "recorded_choice": choices[choice_index],
     "recorded_settings": generation, "retained_input": retained,
-    "reconstructed": calculated,
+    "reconstructed": calculated, "native_measurement": done["measurement"],
 }, indent=2) + "\n")
 PY
 ```
 
-The JSON file separates the recorded event from the reconstructed values.
+This Terminal worksheet separates the recorded event from the reconstructed
+values. Use **Save reply as JSON** in the app to make a reopenable Chat file.
 Stop the practice server when finished. Opening the JSON afterwards requires
 no running model. It contains that practice input, so treat exports of your own
 private conversations as private too.
@@ -206,6 +256,8 @@ private conversations as private too.
 ## Find the implementation
 
 - [Chat's input script, window and streamed events](../server/modellab/chat/routes.py).
+- [Native Chat timing and process sampling](../server/modellab/chat/measurements.py).
+- [Browser reply file validation](../web/src/features/chat/portableReply.ts).
 - [Native next-token calculation and selection](../server/modellab/model/sampling.py).
 - [Protected prompt reconstruction](../server/modellab/inspect/model_prompt_provider.py).
 - [Forward calculations and captured values](../server/modellab/inspect/model_prompt_forward.py).

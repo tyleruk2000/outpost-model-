@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
-import type { GenStep, ReplyGeneration } from "../../api/types";
+import type { ChatMeasurement, GenStep, ReplyGeneration } from "../../api/types";
 import { accessRequired, sessionGeneration } from "../access/session";
 import type { ModelManifest } from "../microscope/modelState";
 import type { PromptInput } from "../microscope/prompt/promptApi";
-import { decisionWindow, type Reply, type TokenRef, type Turn } from "./conversation";
+import { decisionWindow, replyText, type Reply, type TokenRef, type Turn } from "./conversation";
 
 export const CHAT_HANDOFF_MS = 15 * 60 * 1000;
 export const MAX_CHAT_PROMPT_IDS = 128;
@@ -17,6 +17,7 @@ const revisionPattern = /^[a-f0-9]{64}$/;
 const keyPattern = /^[a-f0-9]{32}$/;
 
 type RecordedWindow = Readonly<{ first: number; total: number; ids: readonly number[] }>;
+export type ChatDestination = "microscope" | "explore" | "continue";
 
 export type RecordedChatPoint = Readonly<{
   runId: string;
@@ -24,6 +25,11 @@ export type RecordedChatPoint = Readonly<{
   revision: string | null;
   generation: ReplyGeneration | undefined;
   prompt: string | null;
+  originalMessage: string | null;
+  replyText: string;
+  replyStatus: Reply["status"];
+  canonicalPrefix: boolean;
+  measurement: ChatMeasurement | undefined;
   event: GenStep;
   window: RecordedWindow | null;
   replyNumber: number;
@@ -39,6 +45,8 @@ export type ChatHandoff = Readonly<{
   point: RecordedChatPoint;
   turns: Turn[];
   selected: TokenRef;
+  destination: ChatDestination;
+  imported: boolean;
 }>;
 
 let current: ChatHandoff | null = null;
@@ -79,6 +87,13 @@ export function authoriseChatHandoff(receipt: ChatHandoff) {
   return false;
 }
 
+/** Consent for an imported record comes from the current local model's warning. */
+export function confirmImportedChatModel(receipt: ChatHandoff, scope: string) {
+  if (!receipt.imported || !authoriseChatHandoff(receipt)) return;
+  current = freeze({ ...receipt, consent: { scope, confirmed: true } });
+  notify();
+}
+
 function clearExpiredChatHandoff() {
   if (!getChatHandoff()) clearChatHandoff();
 }
@@ -100,9 +115,13 @@ export function microscopeChatPath(key: string) {
   return `/microscope?reply=${key}`;
 }
 
+export function exploreChatPath(key: string, continuation = false) {
+  return `/explore?reply=${key}${continuation ? "&panel=step" : ""}`;
+}
+
 /** An unrelated navigation gives up the tab's private receipt. */
 export function revokeUnrelatedChatHandoff(path: string, key: string | null) {
-  if (current && ((path !== "/microscope" && path !== "/chat") || current.key !== key)) clearChatHandoff();
+  if (current && ((path !== "/microscope" && path !== "/chat" && path !== "/explore") || current.key !== key)) clearChatHandoff();
 }
 
 const isId = (value: number) => Number.isSafeInteger(value) && value >= 0;
@@ -140,7 +159,7 @@ function copyTranscript(turns: Turn[]): Turn[] | null {
       continue;
     }
     const { reply } = turn;
-    units += (reply.prompt?.length ?? 0) + (reply.text?.length ?? 0);
+    units += (reply.prompt?.length ?? 0) + replyText(reply).length;
     ids += (reply.promptIds?.length ?? 0) + (reply.ids?.length ?? 0) + reply.steps.length;
     events += reply.steps.length;
     if (ids > MAX_IDS || events > MAX_EVENTS || units > MAX_TEXT_UNITS ||
@@ -153,14 +172,16 @@ function copyTranscript(turns: Turn[]): Turn[] | null {
     }
   }
   const serial = JSON.stringify(turns.map(turn => turn.role === "you" ? turn : {
-    ...turn, reply: { ...turn.reply, error: null, status: turn.reply.status === "streaming" ? "stopped" : turn.reply.status },
+    ...turn, reply: { ...turn.reply, text: replyText(turn.reply), error: null,
+      status: turn.reply.status === "streaming" ? "stopped" : turn.reply.status },
   }));
   if (new TextEncoder().encode(serial).length > MAX_BYTES) return null;
   return JSON.parse(serial) as Turn[];
 }
 
-export function openChatHandoff({ runId, step, turns, selected, consent }: {
+export function openChatHandoff({ runId, step, turns, selected, consent, destination = "microscope", imported = false }: {
   runId: string; step: number; turns: Turn[]; selected: TokenRef; consent: ChatConsent;
+  destination?: ChatDestination; imported?: boolean;
 }): { key: string } | { error: string } {
   const chosen = turns[selected.turn];
   if (chosen?.role !== "model" || !chosen.reply.steps[selected.step]) return { error: "There is no recorded choice for this piece." };
@@ -173,12 +194,16 @@ export function openChatHandoff({ runId, step, turns, selected, consent }: {
   const revision = generation?.run_id === runId && generation.step === step &&
     revisionPattern.test(generation.revision ?? "") ? generation.revision : null;
   const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), word => word.toString(16).padStart(2, "0")).join("");
+  const originalMessage = copied.slice(0, selected.turn).findLast(item => item.role === "you")?.text ?? null;
   clearChatHandoff();
   current = freeze({
     key, expires: Date.now() + CHAT_HANDOFF_MS, access: sessionGeneration(), consent: { scope: consent.scope, confirmed: consent.confirmed },
-    point: { runId, step, revision, generation, prompt: reply.prompt, event: reply.steps[selected.step]!, window: recordedWindow(reply, selected.step),
+    point: { runId, step, revision, generation, prompt: reply.prompt, originalMessage, replyText: replyText(reply),
+      replyStatus: reply.status, canonicalPrefix: reply.canonicalPrefix === true || (reply.status === "done" && chosen.reply.text !== null),
+      measurement: reply.measurement,
+      event: reply.steps[selected.step]!, window: recordedWindow(reply, selected.step),
       replyNumber: turns.reduce((total, item, at) => at < selected.turn && item.role === "model" ? total + 1 : total, 1), stopReason: reply.stopReason },
-    turns: copied, selected: { ...selected },
+    turns: copied, selected: { ...selected }, destination, imported,
   });
   expiry = setTimeout(clearChatHandoff, CHAT_HANDOFF_MS);
   window.addEventListener("pagehide", clearChatHandoff);

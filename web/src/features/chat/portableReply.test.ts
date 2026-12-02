@@ -1,0 +1,51 @@
+import { afterEach, expect, it } from "vitest";
+import { clearChatHandoff, getChatHandoff, openChatHandoff } from "./chatHandoff";
+import type { Turn } from "./conversation";
+import { encodePortableReply, MAX_PORTABLE_REPLY_BYTES, readPortableReply } from "./portableReply";
+
+const runId = "f".repeat(12);
+const turns: Turn[] = [{ role: "you", text: "  <strong>One?</strong>\r\n  " }, { role: "model", reply: {
+  status: "stopped", prompt: "You:   <strong>One?</strong>   \nModel:", promptIds: [3, 4],
+  context: { segments: [], window: 2, total: 2, dropped: 0 },
+  steps: [{ index: 0, token: { id: 195, text: "�" }, candidates: [{ id: 195, text: "�", logit: 1, prob: 0.5 }],
+    ms: 1.25, cache_used: true, computed_positions: 2, reused_positions: 0 }],
+  text: "é  ", canonicalPrefix: true, ids: null, seed: 1, maxNewTokens: 20, error: null,
+  generation: { run_id: runId, step: 0, revision: "a".repeat(64), seed: 1, max_new_tokens: 20,
+    temperature: 0.8, top_k: null, use_cache: true, forced: {} },
+} }];
+
+function encoded() {
+  const open = openChatHandoff({ runId, step: 0, turns, selected: { turn: 1, step: 0 },
+    consent: { scope: "private-owned-file", confirmed: true } });
+  expect(open).toHaveProperty("key");
+  return encodePortableReply(getChatHandoff()!);
+}
+
+afterEach(clearChatHandoff);
+
+it("round trips the exact script and stopped reply and leaves consent and authentication outside the file", () => {
+  const serial = encoded();
+  clearChatHandoff();
+  const record = readPortableReply(serial);
+  expect(record).toEqual({ runId, step: 0, selected: { turn: 1, step: 0 }, turns });
+  expect(serial).not.toContain("private-owned-file");
+  expect(serial).not.toContain("confirmed");
+  expect(getChatHandoff()).toBeNull();
+});
+
+it("rejects a wrong version, forged consent and malformed nested evidence", () => {
+  const source = () => JSON.parse(encoded());
+  expect(() => readPortableReply(JSON.stringify({ ...source(), version: 2 }))).toThrow();
+  expect(() => readPortableReply(JSON.stringify({ ...source(), runId: "../../arbitrary" }))).toThrow();
+  expect(() => readPortableReply(JSON.stringify({ ...source(), consent: { confirmed: true } }))).toThrow();
+  const malformed = source();
+  malformed.turns[1].reply.steps[0].candidates[0].logit = "fake";
+  expect(() => readPortableReply(JSON.stringify(malformed))).toThrow();
+  const selection = source();
+  selection.selected = { turn: 1, step: 400 };
+  expect(() => readPortableReply(JSON.stringify(selection))).toThrow();
+});
+
+it("counts UTF-8 bytes before parsing a local record", () => {
+  expect(() => readPortableReply("é".repeat(MAX_PORTABLE_REPLY_BYTES / 2 + 1))).toThrow(/2 MiB/);
+});
