@@ -33,6 +33,7 @@
 .ngram-result :is(.token__text, .bar-list__label) { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ngram-result .learning-flow { min-inline-size: 0; overflow-wrap: anywhere; }
 .ngram-result .bar-list__label { overflow: visible; text-overflow: clip; }
+.ngram-bar-calculation { display: block; font-size: var(--text-sm); color: var(--ink-2); }
 @media (max-width: 480px) {
   .ngram-result .bar-list__row { grid-template-columns: minmax(0, 1fr) auto; }
   .ngram-result .bar-list__label { grid-column: 1 / -1; }

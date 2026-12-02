@@ -1,0 +1,155 @@
+{
+  "cases": [
+    {
+      "history": [],
+      "id": "literal",
+      "purpose": "retrieval",
+      "question": "What is the wait before lifting the transfer latch on XR-71?"
+    },
+    {
+      "history": [],
+      "id": "paraphrase",
+      "purpose": "retrieval",
+      "question": "When the Juniper turns yellow, how long before I can open its coupling?"
+    },
+    {
+      "history": [
+        {
+          "content": "I am reading about the Juniper relay XR-71.",
+          "role": "user"
+        }
+      ],
+      "id": "follow-up",
+      "purpose": "rewrite",
+      "question": "Can I lift it straight away?"
+    },
+    {
+      "history": [
+        {
+          "content": "I am reading about the Juniper relay XR-71.",
+          "role": "user"
+        }
+      ],
+      "id": "topic-switch",
+      "purpose": "rewrite",
+      "question": "What colour inspection seal does KD-8 take?"
+    },
+    {
+      "history": [
+        {
+          "content": "I am comparing XR-71 and KD-8.",
+          "role": "user"
+        }
+      ],
+      "id": "ambiguous",
+      "purpose": "rewrite",
+      "question": "Which colour do I use for it?"
+    },
+    {
+      "history": [],
+      "id": "missing",
+      "purpose": "missing",
+      "question": "What is the spare valve stock number for XR-71?"
+    },
+    {
+      "history": [
+        {
+          "content": "I am reading about the Juniper relay XR-71.",
+          "role": "user"
+        }
+      ],
+      "id": "empty",
+      "purpose": "retrieval",
+      "question": "Auburn glow starts. Earliest uncoupling?"
+    }
+  ],
+  "chunk_overlap": 0,
+  "chunk_size": 256,
+  "context_passages": 2,
+  "fixture_id": "juniper-relay-v1",
+  "generation": {
+    "max_new_tokens": 48,
+    "num_ctx": 1024,
+    "seed": 0,
+    "temperature": 0.0,
+    "top_k": null
+  },
+  "model": {
+    "digest": "6f76d4346c34ba89df6e137fb661b4bb4daf322c1151b6ef0dfda981070a851f",
+    "kind": "ollama",
+    "model": "qwen3:0.6b"
+  },
+  "notes": [
+    {
+      "end": 141,
+      "id": "relay-latch",
+      "sha256": "662558031dff7a6f5c5341d3e26c75dec63fccf8e5798ae50d069a752601783f",
+      "start": 0,
+      "text": "Juniper relay XR-71. Allow ten minutes after the status turns amber before lifting the transfer latch. Keep the lever closed during the wait.",
+      "title": "Juniper relay XR-71 transfer latch"
+    },
+    {
+      "end": 150,
+      "id": "relay-timer",
+      "sha256": "b4ffb5c25292930d94d1b718c1c3039a3a296f142366dd9e960070778c1b8e1f",
+      "start": 0,
+      "text": "Juniper XR-71 uses the amber status to start its transfer timer. The timer display is labelled WAIT. An unlit display means the timer is disconnected.",
+      "title": "Juniper relay XR-71 timer"
+    },
+    {
+      "end": 127,
+      "id": "relay-labels",
+      "sha256": "b4b91e8d96050cf0d391a66fa280c77c8c3fa5147e066fb45f4aca30264b9c32",
+      "start": 0,
+      "text": "The Juniper XR-71 housing has a blue inventory label. The west workshop logs its case checks on the first Tuesday of the month.",
+      "title": "Juniper relay XR-71 identification"
+    },
+    {
+      "end": 129,
+      "id": "relay-valve",
+      "sha256": "a7b7f297db6e81caa36694616e609e7649c26019469f343d18930bc7465f5ae3",
+      "start": 0,
+      "text": "Juniper relay XR-17 spare valve stock number is VP-5. This spare belongs to XR-17 only. The XR-17 guide uses grey service labels.",
+      "title": "Juniper relay XR-17 spare valve"
+    },
+    {
+      "end": 147,
+      "id": "training-latch",
+      "sha256": "2b16f3804b5e84b2ad881a95eadcad82f4accd2492f0791b43cc4ffc1cb81018",
+      "start": 0,
+      "text": "Lift the transfer latch straight away when the training board lamp is amber. This board is a practice display for visitors without a working relay.",
+      "title": "Transfer latch training board"
+    },
+    {
+      "end": 132,
+      "id": "drive-seal",
+      "sha256": "635c2b327615150ee94e5b95cbd9a21bb615087985214f3475e3a46b3c1d123b",
+      "start": 0,
+      "text": "Kestrel drive KD-8 takes a violet inspection seal. The seal sits next to the white date label. Record violet in the inspection book.",
+      "title": "Kestrel KD-8 seal"
+    },
+    {
+      "end": 98,
+      "id": "drive-shelf",
+      "sha256": "648edb2cad8816a564e55f41d60faafcb46ead4bd9970c5440743b7105f00c16",
+      "start": 0,
+      "text": "Kestrel drive KD-8 spare labels are in shelf C. The shelf card uses white text and a black border.",
+      "title": "Kestrel KD-8 spare shelf"
+    },
+    {
+      "end": 115,
+      "id": "workshop",
+      "sha256": "0e89700efdc76937592e353bd828a3ff5144307d832540c450a7b92b554e86e1",
+      "start": 0,
+      "text": "Put the transfer log beside the amber folder after inspection. Wait for the next workshop shift to update the list.",
+      "title": "West workshop transfer log"
+    }
+  ],
+  "prompt": "Use references if present. Say when unknown. Cite [n].\n",
+  "reranker": "adjacent-word-pairs-v1",
+  "rewriter": "explicit-prior-id-v1",
+  "rrf_k": 60,
+  "strict_prompt": "Use the supplied passages as evidence. If they cannot answer, say what is missing. Cite [n] for each claim.\n",
+  "top_k": 5,
+  "version": 1
+}

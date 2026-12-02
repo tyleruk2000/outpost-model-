@@ -40,14 +40,22 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
   const within = (value: number | null, min: number, max: number) => value === null || Number.isInteger(value) && value >= min && value <= max;
   const requested: PromptRequest | undefined = model && search ? { model, search_id: search.id, selected_chunk_ids: mode === "model_only" ? [] : chosen,
     generation, window_policy: provider === "native" ? policy : "require_fit", mode: mode, confirm_private: consent } : undefined;
-  const valid = requested && current && (mode === "model_only" || chosen.length > 0) && model?.kind === provider && (!needsConsent || consent) &&
-    (provider === "native" || connection?.local_only_attested && selected) &&
+  const modelReady = model?.kind === provider && (provider === "native" || connection?.local_only_attested && selected);
+  const valid = requested && current && (mode === "model_only" || chosen.length > 0) && modelReady && (!needsConsent || consent) &&
     within(generation.max_new_tokens, 1, provider === "native" ? 500 : 2048) &&
     within(generation.top_k, 1, 2048) && settings.temperature !== "" && generation.temperature >= 0 &&
     generation.temperature <= 2 && settings.seed !== "" && within(generation.seed, 0, 2 ** 31 - 1) && within(generation.num_ctx, 256, 32768);
   const reviewed = preview.data && current && preview.variables?.revision === revision &&
     JSON.stringify(preview.variables?.body) === JSON.stringify(requested) ? preview.data : undefined;
   const locked = busy || preview.isPending || generate.isPending || connect.isPending;
+  let previewBlock = "";
+  if (!valid && !locked) {
+    if (!current || !search) previewBlock = "Run a search for this setup first.";
+    else if (!modelReady) previewBlock = provider === "native" ? "Pin a saved answer model first." : "Select a verified local Ollama model first.";
+    else if (mode === "with_without" && !chosen.length) previewBlock = "Choose a passage or switch to Model only.";
+    else if (needsConsent && !consent) previewBlock = "Confirm use of this material above.";
+    else previewBlock = "Check the reply limit and sampling settings.";
+  }
   const invalidate = () => { preview.reset(); generate.reset(); onInputsChanged(); };
   const useModel = (next: Model | null) => { onModel(next); invalidate(); setConsentKey(""); };
   const set = (key: keyof typeof defaults, value: string) => { setSettings(old => ({ ...old, [key]: value })); invalidate(); };
@@ -126,11 +134,24 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
           onChange={event => { setConsentKey(event.target.checked ? consentIdentity : ""); invalidate(); }} />
           {provider === "ollama" ? "I agree to send the question and selected passages to this local Ollama service when I generate." :
             "I agree to use the private material in this experiment and save its local evidence."}</label>}
-        <p className="section__note">A generation attempt saves the question, supplied passages and output as a private copy. The model’s weights stay fixed.</p>
-        <div className="kb-actions"><button className="button" disabled={!valid || locked}>Preview model input</button>
-          <button className="button button--primary" type="button" disabled={!valid || !reviewed || locked} onClick={() => {
-            if (requested && reviewed && valid) generate.mutate({ ...requested, expected_prompt_digest: reviewed.digest });
-          }}>{mode === "model_only" ? "Generate model-only answer" : "Compare answers"}</button></div>
+        <ol aria-label="Preview and generate" className="kb-input-steps">
+          <li>
+            <strong>Check what the model will read</strong>
+            <p className="section__note">See the exact question and which chosen passages fit. Previewing creates no reply.</p>
+            <button className={reviewed ? "button" : "button button--primary"} disabled={!valid || locked}>Preview model input</button>
+            {previewBlock && <p className="section__note">{previewBlock}</p>}
+          </li>
+          <li>
+            <strong>Generate and check the reply</strong>
+            <p className="section__note">A generation attempt saves the question, supplied passages and output as a private copy. The model’s weights stay fixed.</p>
+            <button className={reviewed ? "button button--primary" : "button"} type="button" disabled={!valid || !reviewed || locked} onClick={() => {
+              if (requested && reviewed && valid) generate.mutate({ ...requested, expected_prompt_digest: reviewed.digest });
+            }}>{mode === "model_only" ? "Generate model-only answer" : "Compare answers"}</button>
+            {valid && !locked && <p className="section__note">{reviewed ?
+              mode === "model_only" ? "Input checked. Generate the answer when ready." : "Input checked. Compare answers when ready." :
+              "Preview this input first."}</p>}
+          </li>
+        </ol>
       </form>
       {preview.isPending && <Loading label="Checking the exact model input" />}
       {generate.isPending && <Loading label="Starting generation" />}

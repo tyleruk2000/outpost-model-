@@ -131,9 +131,13 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
           it does not change Outpost.
         </p>}
         {uploadRecovery && <div className="note">
-          <p>An earlier build attempt could not find a temporary file. Match the ID in the error to the temporary upload ID beside a source row.
-            Remove that old row, then upload and add the file again. If the error gives no ID, keep your rows until you can identify the missing file.
-            Your other source choices and dataset name stay here. Choosing a file sends a new copy; it does not train a model.</p>
+          <p>A temporary file is missing. Your dataset name and other source choices stay here.</p>
+          <ol aria-label="Replace the missing upload">
+            <li>Match the temporary upload ID in the error to the ID beside a source row. If the error gives no ID, keep your rows until you can tell which file is missing.</li>
+            <li>Remove only that source row.</li>
+            <li>Choose replacement files, then use <strong>Add source</strong> to put the replacement in the draft.</li>
+            <li>Use <strong>Make dataset</strong> to try the build again.</li>
+          </ol>
           <button className="button" type="button" onClick={() => setShowUploads(value => value + 1)}>Choose replacement files</button>
         </div>}
       </form>

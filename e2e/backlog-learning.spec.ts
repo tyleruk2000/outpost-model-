@@ -107,6 +107,14 @@ test("starts with the sample, replaces a missing upload and opens local learning
     await expect(page.getByRole("alert")).toContainText(missing);
     await expect(sources.getByText(missing, { exact: true })).toBeVisible();
     await expect(sources.getByText(retained, { exact: true })).toBeVisible();
+    const steps = page.getByRole("list", { name: "Replace the missing upload" });
+    const items = steps.getByRole("listitem");
+    await expect(items).toHaveCount(4);
+    await expect(items.nth(0)).toContainText("Match the temporary upload ID");
+    await expect(items.nth(1)).toContainText("Remove only that source row");
+    await expect(items.nth(2)).toContainText("Choose replacement files");
+    await expect(items.nth(2)).toContainText("Add source");
+    await expect(items.nth(3)).toContainText("Make dataset");
     await expect(button("Choose replacement files")).toBeEnabled();
   });
   await source.selectOption("text");

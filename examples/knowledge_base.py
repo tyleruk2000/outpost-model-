@@ -200,6 +200,13 @@ def _parser():
     show = commands.add_parser("show", help="read a saved comparison without regenerating")
     show.add_argument("--comparison", required=True, type=_identifier(32))
     commands.add_parser("connect", help="list eligible models in the operator-configured local Ollama daemon")
+    patterns = commands.add_parser("practice", help="open or reproduce the fixed public RAG lesson")
+    operation = patterns.add_subparsers(dest="practice_action", required=True)
+    operation.add_parser("recorded", help="read the actual verified example")
+    operation.add_parser("search", help="find passages for one frozen case").add_argument("case")
+    for name in ("preview", "answer", "saved"):
+        operation.add_parser(name).add_argument("receipt", type=_identifier(32))
+    operation.choices["answer"].add_argument("expected_prompt_digest", type=_identifier(64))
     for command in (prepare, search, preview, compare, show):
         command.add_argument("--confirm-private", action="store_true",
                              help="acknowledge use or terminal display of private copies")
@@ -223,6 +230,21 @@ def _parser():
     return parser
 
 
+def _practice(lab, args):
+    root = f"{API}/practice"
+    action = args.practice_action
+    if action == "recorded":
+        return lab.request(f"{root}/example")
+    if action == "search":
+        return lab.request(f"{root}/search", {"case_id": args.case})
+    if action == "saved":
+        return lab.request(f"{root}/saved/{args.receipt}")
+    body = {"search_id": args.receipt}
+    if action == "answer":
+        body["expected_prompt_digest"] = args.expected_prompt_digest
+    return lab.request(f"{root}/{action}", body)
+
+
 def main():
     """Run one explicit action and print its JSON evidence."""
     parser = _parser()
@@ -242,7 +264,9 @@ def main():
             parser.error("--model-only uses no --passage selections.")
     lab = LocalLab(args.base_url)
     try:
-        if args.command == "prepare":
+        if args.command == "practice":
+            result = _practice(lab, args)
+        elif args.command == "prepare":
             result = _prepare(lab, args)
         elif args.command == "search":
             result = _search(lab, args)

@@ -12,7 +12,7 @@ def digest(value: dict) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def assemble_text(question: str, chunks: list[dict]) -> tuple[str, list[dict]]:
+def assemble_text(question: str, chunks: list[dict], *, instructions: str = INSTRUCTIONS) -> tuple[str, list[dict]]:
     """Create a short native prompt and contiguous character-range descriptions.
 
     These are text ranges, not independently tokenised segments. BPE pieces may
@@ -27,7 +27,7 @@ def assemble_text(question: str, chunks: list[dict]) -> tuple[str, list[dict]]:
         text += value
         segments.append({"kind": kind, "start": start, "end": len(text), "chunk_id": chunk_id})
 
-    add("instructions", INSTRUCTIONS)
+    add("instructions", instructions)
     for number, chunk in enumerate(chunks, 1):
         add("passage", f"[{number}] {chunk['text']}\n", chunk["id"])
     add("question", f"Q: {question}\n")

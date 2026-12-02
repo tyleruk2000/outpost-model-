@@ -632,6 +632,13 @@ it("recovers a missing upload without losing other draft sources or retrying the
   await add();
   await choose("text");
   await make();
+  const steps = await screen.findByRole("list", { name: "Replace the missing upload" });
+  const instructions = within(steps).getAllByRole("listitem");
+  expect(instructions).toHaveLength(4);
+  expect(instructions[0]).toHaveTextContent(/Match the temporary upload ID/);
+  expect(instructions[1]).toHaveTextContent(/Remove only that source row/);
+  expect(instructions[2]).toHaveTextContent(/Choose replacement files.*Add source/);
+  expect(instructions[3]).toHaveTextContent(/Make dataset/);
   await userEvent.click(await screen.findByRole("button", { name: "Choose replacement files" }));
   expect(screen.getByLabelText("Choose files")).toHaveFocus();
   expect(screen.getByLabelText("Name")).toHaveValue("Collected");

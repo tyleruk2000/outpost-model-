@@ -205,6 +205,17 @@ refreshing the notes does not train the model. Old evidence remains available.
 
 [Narrow dark view](docs/screenshots/changed-note-390-dark.png).
 
+**Knowledge-base lab → Try RAG patterns** opens a recorded public example
+with actual word and vector ranks, reranking moves, selected context and
+Qwen replies. Inspect what happened when the right note fell below the
+two-passage answer limit. Select a passage in the diagram to follow its
+position, read its exact text and see whether the model received it.
+[Practical retrieval guide](docs/real-world/rag.md#follow-a-real-comparison-in-the-lab).
+
+![A real supporting passage moves from first to third and is left out of the model input](docs/screenshots/rag-passage-paths-1440-dark.png)
+
+[Narrow view](docs/screenshots/rag-passage-paths-390-light.png).
+
 **Chat → Explain this reply → Play back this reply** follows the actual recorded
 input, lookup, layer work, probabilities, draw and appended piece. Playback does
 not generate another answer. Exact retained IDs and server-decoded text stay
@@ -677,6 +688,12 @@ came from, why it is included and how many tokens overlap it in the full input
 and first model window. The model reads the selected passages without training
 on them. [Review the exact model input](docs/knowledge-base-lab.md#build-model-input).
 
+**Preview model input** checks what fits. **Compare answers** becomes available
+after the current input has been checked. Use it to start generation and save
+the private attempt.
+
+![The checked input and next Compare answers action in the narrow Knowledge view](docs/screenshots/knowledge-preview-next-action.png)
+
 The lesson uses a saved native GPT or an explicitly connected installed
 local Ollama model. An updated import gives the model new evidence without
 training again. The [Falcon notes exercise](docs/knowledge-base-lab.md#try-the-falcon-notes)
@@ -899,6 +916,16 @@ runtime. [Follow a training update from a saved checkpoint](docs/inspect-trainin
 This recorded lesson uses a small authored river notebook and a Character
 tokeniser. Its values belong to that run; your text can produce different
 results. [View the comparison in the light theme](docs/screenshots/training-comparison-light.png).
+
+### Read how a count becomes a chance
+
+In **N-gram**, enter the beginning of some text and choose **Inspect counts**.
+Select a returned bar to follow the saved history, count and added share into
+its exact calculation. Try another bar to compare two pieces on the same row.
+Change the prompt ending to look up a different history.
+[Work through the counting lesson](docs/concepts/ngram-baseline.md).
+
+![The real count for a selected N-gram token becomes a chance in three stages](docs/screenshots/ngram-count-teaching.png)
 
 ### Compare two ways to choose the next piece
 

@@ -1,0 +1,131 @@
+{
+  "cases": [
+    {
+      "answer_status": "known_answer",
+      "complete": true,
+      "expected_claim": "Wait ten minutes after the status turns amber before lifting the XR-71 transfer latch.",
+      "grades": {
+        "drive-seal": 0,
+        "drive-shelf": 0,
+        "relay-labels": 0,
+        "relay-latch": 2,
+        "relay-timer": 1,
+        "relay-valve": 0,
+        "training-latch": 1,
+        "workshop": 0
+      },
+      "id": "literal",
+      "supporting_ids": [
+        "relay-latch"
+      ]
+    },
+    {
+      "answer_status": "known_answer",
+      "complete": true,
+      "expected_claim": "Wait ten minutes after the status turns amber before lifting the XR-71 transfer latch.",
+      "grades": {
+        "drive-seal": 0,
+        "drive-shelf": 0,
+        "relay-labels": 0,
+        "relay-latch": 2,
+        "relay-timer": 1,
+        "relay-valve": 0,
+        "training-latch": 1,
+        "workshop": 0
+      },
+      "id": "paraphrase",
+      "supporting_ids": [
+        "relay-latch"
+      ]
+    },
+    {
+      "answer_status": "known_answer",
+      "complete": true,
+      "expected_claim": "Wait ten minutes after the status turns amber before lifting the XR-71 transfer latch.",
+      "grades": {
+        "drive-seal": 0,
+        "drive-shelf": 0,
+        "relay-labels": 0,
+        "relay-latch": 2,
+        "relay-timer": 1,
+        "relay-valve": 0,
+        "training-latch": 1,
+        "workshop": 0
+      },
+      "id": "follow-up",
+      "supporting_ids": [
+        "relay-latch"
+      ]
+    },
+    {
+      "answer_status": "known_answer",
+      "complete": true,
+      "expected_claim": "The KD-8 inspection seal is violet.",
+      "grades": {
+        "drive-seal": 2,
+        "drive-shelf": 1,
+        "relay-labels": 0,
+        "relay-latch": 0,
+        "relay-timer": 0,
+        "relay-valve": 0,
+        "training-latch": 0,
+        "workshop": 0
+      },
+      "id": "topic-switch",
+      "supporting_ids": [
+        "drive-seal"
+      ]
+    },
+    {
+      "answer_status": "undetermined",
+      "complete": false,
+      "expected_claim": null,
+      "grades": {},
+      "id": "ambiguous",
+      "supporting_ids": []
+    },
+    {
+      "answer_status": "declared_no_answer",
+      "complete": true,
+      "expected_claim": null,
+      "grades": {
+        "drive-seal": 0,
+        "drive-shelf": 0,
+        "relay-labels": 1,
+        "relay-latch": 0,
+        "relay-timer": 0,
+        "relay-valve": 1,
+        "training-latch": 0,
+        "workshop": 0
+      },
+      "id": "missing",
+      "supporting_ids": []
+    },
+    {
+      "answer_status": "known_answer",
+      "complete": true,
+      "expected_claim": "Wait ten minutes after the status turns amber before lifting the XR-71 transfer latch.",
+      "grades": {
+        "drive-seal": 0,
+        "drive-shelf": 0,
+        "relay-labels": 0,
+        "relay-latch": 2,
+        "relay-timer": 1,
+        "relay-valve": 0,
+        "training-latch": 0,
+        "workshop": 0
+      },
+      "id": "empty",
+      "supporting_ids": [
+        "relay-latch"
+      ]
+    }
+  ],
+  "fixture_id": "juniper-relay-v1",
+  "grade_notes": {
+    "0": "Unrelated or materially different subject",
+    "1": "Related topic without support for the answer",
+    "2": "Exact text supports the expected claim"
+  },
+  "version": 1
+}

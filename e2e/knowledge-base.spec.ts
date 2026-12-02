@@ -90,11 +90,26 @@ test("follows real notes through search, exact native input and saved RAG answer
   await activate("Pin answer model");
   // A short allowance keeps this real CPU acceptance quick; the app default is larger.
   await page.getByLabel("New token budget", { exact: true }).fill("4");
+  const actionSteps = page.getByRole("list", { name: "Preview and generate" });
+  const compareAction = actionSteps.getByRole("button", { name: "Compare answers", exact: true });
+  await expect(actionSteps.getByRole("listitem")).toHaveCount(2);
+  await expect(actionSteps.getByText("Preview this input first.", { exact: true })).toBeVisible();
+  await expect(compareAction).toBeDisabled();
+  const contextRequests: string[] = [];
+  page.on("request", event => {
+    const path = new URL(event.url()).pathname;
+    if (event.method() === "POST" && ["/api/knowledge/prompt-preview", "/api/knowledge/compare"].includes(path))
+      contextRequests.push(path);
+  });
   await activate("Preview model input");
   await expect(page.getByRole("region", { name: "Reviewed model input" })).toBeVisible();
+  await expect(actionSteps.getByText("Input checked. Compare answers when ready.", { exact: true })).toBeVisible();
+  await expect(compareAction).toBeEnabled();
+  expect(contextRequests).toEqual(["/api/knowledge/prompt-preview"]);
   await expect(page.getByRole("table", { name: "Where this model input comes from" })).toBeVisible();
   await page.getByRole("group", { name: "Input segments" }).getByRole("button", { name: "Question", exact: true }).press("Enter");
   await expect(page.getByRole("region", { name: "Selected input segment" })).toContainText("Your question from the saved search");
+  expect(contextRequests).toEqual(["/api/knowledge/prompt-preview"]);
   await page.getByText("What is absent, what changes, and what does this cost?", { exact: true }).press("Enter");
   await expect(page.getByText(/No earlier conversation or callable tools/)).toBeVisible();
   await page.setViewportSize({ width: 390, height: 900 });
@@ -109,6 +124,8 @@ test("follows real notes through search, exact native input and saved RAG answer
   await captureStage("input");
   // Inspect actual overflow, then restore strict fit before generating.
   await page.getByRole("combobox", { name: "Context policy", exact: true }).selectOption("take_suffix");
+  await expect(compareAction).toBeDisabled();
+  await expect(actionSteps.getByText("Preview this input first.", { exact: true })).toBeVisible();
   const suffixResponse = page.waitForResponse(response => new URL(response.url()).pathname === "/api/knowledge/prompt-preview" && response.request().method() === "POST");
   await activate("Preview model input");
   const suffixReply = await suffixResponse;
@@ -138,6 +155,9 @@ test("follows real notes through search, exact native input and saved RAG answer
   await activate("Compare answers");
   const compareReply = await compare;
   expect(compareReply.request().postDataJSON().generation.top_k).toBe(1);
+  expect(contextRequests).toEqual([
+    "/api/knowledge/prompt-preview", "/api/knowledge/prompt-preview", "/api/knowledge/prompt-preview", "/api/knowledge/compare",
+  ]);
   const job = await compareReply.json();
   await expect.poll(async () => (await (await request.get(`/api/knowledge/work/${job.id}`)).json()).state).toBe("complete");
   const status = await (await request.get(`/api/knowledge/work/${job.id}`)).json();

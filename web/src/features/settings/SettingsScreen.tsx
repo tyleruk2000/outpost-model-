@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { systemQuery } from "../../api/queries";
 import { api } from "../../api/client";
@@ -19,8 +19,9 @@ function TryMessage({ model, warning, completionPath }: { model?: string; warnin
   const consent = usePrivateModelConsent(model, warning);
   const [message, setMessage] = useState("The rain fell on");
   const sending = useRef(false);
+  const testEffect = useId();
   const reply = useMutation({
-    // Consent applies when Try it is pressed. Never queue this message for a reconnect.
+    // Consent applies when Send test message is pressed. Never queue it for a reconnect.
     networkMode: "always",
     retry: false,
     mutationFn: (sent: { model: string; message: string; confirmed: boolean }) => api.post<ChatApiCompletion>(completionPath, {
@@ -44,9 +45,13 @@ function TryMessage({ model, warning, completionPath }: { model?: string; warnin
           <span className="field__label">Message</span>
           <textarea className="field__input" rows={2} value={message} onChange={(event) => setMessage(event.target.value)} />
         </label>
-        <p className="section__note">Try it sends this message once to the selected model on the computer running the lab.</p>
+        <ul id={testEffect} className="section__note">
+          <li>Send one message to <code>{model}</code> through the lab’s chat API.</li>
+          <li>Read its generated continuation below. The model’s weights stay fixed.</li>
+        </ul>
         {consent.notice}
-        <div><button type="submit" className="button button--primary" disabled={consent.blocked || !message.trim()} aria-disabled={reply.isPending || undefined}>Try it</button></div>
+        <div><button type="submit" className="button button--primary" aria-describedby={testEffect}
+          disabled={consent.blocked || !message.trim()} aria-disabled={reply.isPending || undefined}>Send test message</button></div>
       </form>}
       {reply.isPending && <Loading label={`Waiting for the reply from ${reply.variables.model}`} />}
       {reply.isError && <>

@@ -50,20 +50,22 @@ it("saves both switch positions, lists the server's names and removes the test f
   await user.click(toggle);
   await waitFor(() => expect(toggle).not.toBeChecked());
   expect(JSON.parse(String(put.mock.calls[1]?.[0]?.body))).toEqual({ openai_api: false });
-  expect(screen.queryByRole("button", { name: "Try it" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Send test message" })).toBeNull();
 });
 
-it("posts exactly one chosen model and message on Try it and shows its reply", async () => {
+it("posts exactly one chosen model and message with Send test message and shows its reply", async () => {
   const user = userEvent.setup();
   const completion = vi.fn((_init?: RequestInit) => ({ body: { model: secondModel, choices: [{ message: { role: "assistant", content: "the wet leaves" } }] } }));
   openSettings({ "POST /v1/chat/completions": completion });
   await user.selectOptions(await screen.findByRole("combobox", { name: "Model" }), secondModel);
   const message = screen.getByRole("textbox", { name: "Message" });
   await user.clear(message);
-  expect(screen.getByRole("button", { name: "Try it" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Send test message" })).toBeDisabled();
   await user.type(message, "Rain on");
   expect(completion).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Try it" }));
+  const send = screen.getByRole("button", { name: "Send test message" });
+  expect(send).toHaveAccessibleDescription(/Send one message to .*the lab’s chat API.*weights stay fixed/i);
+  await user.click(send);
   expect(await screen.findByText("the wet leaves")).toBeInTheDocument();
   expect(completion).toHaveBeenCalledTimes(1);
   const request = completion.mock.calls[0]?.[0];
@@ -114,7 +116,7 @@ it("shows the server's completion error and explains a successful reply with emp
   openSettings({ "POST /v1/chat/completions": () => ++attempts === 1
     ? { status: 404, body: { error: { message: "The checkpoint has gone.", type: "invalid_request_error", code: "model_not_found" } } }
     : { body: { model, choices: [{ message: { role: "assistant", content: "" } }] } } });
-  const button = await screen.findByRole("button", { name: "Try it" });
+  const button = await screen.findByRole("button", { name: "Send test message" });
   await userEvent.click(button);
   expect(await screen.findByText("The checkpoint has gone.")).toBeInTheDocument();
   await userEvent.click(button);
@@ -132,7 +134,7 @@ it("shows progress while loading model names and prevents a second send while a 
   });
   expect(await screen.findByText(/loading model names/i)).toBeInTheDocument();
   listReady({ body: { object: "list", data: [{ id: model }] } });
-  const button = await screen.findByRole("button", { name: "Try it" });
+  const button = await screen.findByRole("button", { name: "Send test message" });
   await userEvent.click(button);
   expect(await screen.findByText(/waiting for the reply/i)).toBeInTheDocument();
   expect(button).toBeEnabled();
@@ -173,11 +175,11 @@ it("keeps a draft, one pending request and the producing model when the selectio
   await user.type(message, "A different beginning");
   await user.selectOptions(models, secondModel);
   expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("A different beginning");
-  await user.click(screen.getByRole("button", { name: "Try it" }));
+  await user.click(screen.getByRole("button", { name: "Send test message" }));
   await user.selectOptions(models, model);
   expect(screen.getByRole("status")).toHaveTextContent(secondModel);
   await user.type(screen.getByRole("textbox", { name: "Message" }), " again");
-  await user.click(screen.getByRole("button", { name: "Try it" }));
+  await user.click(screen.getByRole("button", { name: "Send test message" }));
   expect(post).toHaveBeenCalledTimes(1);
   finish({ body: { model: secondModel, choices: [{ message: { content: "a familiar end" } }] } });
   expect(await screen.findByRole("heading", { name: `Reply from ${secondModel}` })).toBeVisible();
@@ -221,7 +223,7 @@ it("binds private consent to the selected model and the recorded dataset", async
       return { body: { model, choices: [{ message: { content: "Today" } }] } };
     },
   });
-  const send = await screen.findByRole("button", { name: "Try it" });
+  const send = await screen.findByRole("button", { name: "Send test message" });
   const models = screen.getByRole("combobox", { name: "Model" });
   const consent = screen.getByRole("checkbox", { name: /use this private model/i });
   expect(screen.getByText(/Travel diary.*word for word/i)).toBeVisible();
@@ -241,7 +243,7 @@ it("binds private consent to the selected model and the recorded dataset", async
   expect(requests).toHaveLength(1);
 });
 
-it("never queues a private Try it request to send after a reconnect", async () => {
+it("never queues a private test message to send after a reconnect", async () => {
   const user = userEvent.setup();
   const attempts: { online: boolean; body: unknown }[] = [];
   openSettings({
@@ -255,7 +257,7 @@ it("never queues a private Try it request to send after a reconnect", async () =
     },
   });
   const consent = await screen.findByRole("checkbox", { name: /use this private model/i });
-  const send = screen.getByRole("button", { name: "Try it" });
+  const send = screen.getByRole("button", { name: "Send test message" });
   try {
     await user.click(consent);
     act(() => onlineManager.setOnline(false));
@@ -288,7 +290,7 @@ it("explains network access without a token and keeps the guarded browser previe
     "/api/settings/chat/models": { body: { data: [{ id: model }] } },
     "POST /api/settings/chat/completions": { body: { model, choices: [{ message: { content: "on the roof" } }] } },
   });
-  await userEvent.click(await screen.findByRole("button", { name: "Try it" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Send test message" }));
   expect(await screen.findByText("on the roof")).toBeVisible();
   expect(screen.getByRole("switch")).toHaveAccessibleDescription(/anyone who can reach this address.*without an access token/i);
   expect(screen.getByText("http://localhost:9074/v1")).toBeVisible();

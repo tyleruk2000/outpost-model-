@@ -232,3 +232,73 @@ read the search-only result, then compare the same question with and without
 the passages supplied to one pinned answer model. Import the changed Falcon
 note and repeat the question. Inspect which text reached each model and
 whether its answer follows from the source. [Falcon exercises](../knowledge-base-lab.md#try-the-falcon-notes)
+
+## Follow a real comparison in the lab
+
+Open **Knowledge-base lab → Try RAG patterns → Open recorded example**.
+The fictional Juniper relay takes ten minutes after the amber status before
+its transfer latch can open. A training board uses the same words but gives
+a different instruction. The screen shows which note came first and what
+actually reached the pinned Qwen model. In the rank diagram, choose any note
+to highlight its path and read its exact source and before-and-after
+positions. The wording control opens another saved ranking. The answer
+panel names the search words used for its saved replies.
+
+- **Resolve the subject.** “Can I lift it straight away?” receives the earlier
+  XR-71 identifier for search. Word search previously gave the supporting
+  note no rank. It moved to rank 3 after resolution. The answer prompt uses
+  the original question and the earlier message in every arm.
+- **Compare fusion and reordering.** Choose **Ask in different words**.
+  The fused list put the supporting note first. Counting adjacent word pairs
+  moved it to third, outside the two passages given to the model. The
+  fused-context Qwen reply gave ten minutes. The reranked-context reply said
+  it could not determine the time. The set in the first five stayed fixed.
+- **Read the source behind a marker.** The follow-up reply cited the actual
+  relay note alongside the training board, leaving the decision unclear.
+  The arm with the reviewed relay passage gave the correct wait and omitted
+  a numeric marker. Meaningful evidence and visible citations need separate
+  checks.
+- **Try a missing answer.** The XR-71 valve number is absent. A similar note
+  names the XR-17 number. The strict no-answer reply says the requested
+  number is missing. A search result can be relevant in topic and still
+  provide no answer.
+
+The recorded run used eight fixed passages and seven evaluation cases.
+Five have a reviewed answer, one declares no answer and one names two
+possible subjects. Top-five hit rate counts cases with any supported
+passage in the first five. Recall at 5 counts the proportion of all
+supporting passages retrieved and needs complete grades. Both fused and
+reordered lists had a top-five hit on 5 of 5 eligible cases. Mean known-gain
+nDCG at 5 fell from 0.869 to 0.806 after reordering. These are results from
+the authored fixture and the displayed recipe.
+
+The first-stage merger is reciprocal-rank fusion. The reranker is a
+deterministic word-pair exercise. A learned reranker would score each
+question and candidate passage with a trained network. Outpost's actual
+follow-up and passage-search behaviour are described above. The
+[Outpost Recorder](../outpost-recorder.md) shows actual captured requests
+and replies from that separate application.
+
+The [Knowledge command](../../examples/knowledge_base.py) can open the
+recording or reproduce the fixed cases through the ordinary local server.
+Each generated answer requires a reviewed payload digest. Here are the
+terminal steps on a disposable server with the pinned MiniLM assets and
+the approved local-only Qwen model configured.
+
+```sh
+practice_url="http://127.0.0.1:18321"
+python3 examples/knowledge_base.py --base-url "$practice_url" practice recorded > recorded.json
+python3 examples/knowledge_base.py --base-url "$practice_url" practice search paraphrase > practice-search.json
+search_id="$(python3 -c 'import json; print(json.load(open("practice-search.json"))["id"])')"
+python3 examples/knowledge_base.py --base-url "$practice_url" practice preview "$search_id" > practice-preview.json
+python3 -m json.tool practice-preview.json
+preview_digest="$(python3 -c 'import json; print(json.load(open("practice-preview.json"))["digest"])')"
+python3 examples/knowledge_base.py --base-url "$practice_url" practice answer "$search_id" "$preview_digest" > practice-answer.json
+```
+
+The recorded path opens without optional tools. For an actual rerun the
+provider uses Ollama 0.40.16 and the exact approved `qwen3:0.6b` digest
+`6f76d4346c34ba89df6e137fb661b4bb4daf322c1151b6ef0dfda981070a851f`.
+The lab keeps the actual ordered messages and provider-reported input
+and output counts. Internal token positions and per-reply model memory
+remain unavailable.

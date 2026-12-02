@@ -632,3 +632,12 @@ an original dataset or model leaves any copies inside an experiment. Confirm
 private exports separately, review dependencies before deleting an item, and
 use **Settings → Delete lab data** to preview an idle reset.
 [Storage layout and API](architecture.md#knowledge-base-lab) · [Reset guide](data-reset.md)
+
+## Practice a search and answer trade-off
+
+Open **Try RAG patterns** to follow a question through subject resolution,
+word and vector ranks, fusion, a five-passage reorder, the exact answer
+request and the actual reply. The recorded practice contains examples
+of unsupported model answers, conflicting notes and an answer that
+lost its evidence when the shortlist changed order.
+[Practical retrieval and answers](real-world/rag.md#follow-a-real-comparison-in-the-lab)

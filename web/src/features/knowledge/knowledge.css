@@ -114,6 +114,18 @@
 .kb-head > span { font-size: var(--text-sm); color: var(--ink-2); }
 .kb-actions > .button { white-space: normal; }
 
+.kb-input-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4);
+  padding-inline-start: var(--space-5);
+  margin: 0;
+}
+
+.kb-input-steps li { padding-inline-start: var(--space-2); }
+.kb-input-steps li::marker { color: var(--accent-ink); font-weight: var(--weight-medium); }
+.kb-input-steps .button { white-space: normal; }
+
 .kb-fields {
   display: flex;
   flex-wrap: wrap;

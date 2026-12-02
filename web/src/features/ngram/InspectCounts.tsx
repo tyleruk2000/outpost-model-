@@ -6,10 +6,21 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { LearningFlow } from "../../components/LearningFlow";
 import { usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { ErrorState } from "../../components/StateViews";
+import { TableScroll } from "../../components/TableScroll";
 import { TokenStrip, visibleText } from "../../components/TokenStrip";
 import { modelPath, percentage, type ContinuationEvent, type Draw, type Inspection, type Limits, type Model } from "./api";
 
 function CountResult({ result, model }: { result: Inspection; model: Model }) {
+  const [picked, setPicked] = useState<number>();
+  const chosen = picked === undefined ? undefined : result.candidates[picked];
+  const candidate = chosen ?? {
+    id: result.candidate_id, text: result.candidate_text, count: result.candidate_count, probability: result.probability,
+  };
+  const selected = result.candidates.findIndex(item => item.id === candidate.id);
+  const numerator = chosen ? chosen.count + result.alpha : result.numerator;
+  const history = result.history_ids.join(", ");
+  const token = visibleText(candidate.text);
+
   // Keep the token strip responsive for a long exact-ID transcript.
   const visible = result.tokens.slice(-64);
   const retained = visible.length - result.history_ids.length;
@@ -18,31 +29,46 @@ function CountResult({ result, model }: { result: Inspection; model: Model }) {
     {visible.length < result.tokens.length && <p>Showing the last {visible.length} of {result.tokens.length} submitted tokens. The highlighted ending is the complete history used for this lookup.</p>}
     <TokenStrip tokens={visible} label="Submitted tokens" shades={visible.map((_, i) =>
       i >= retained ? { step: 6, note: "Used as history" } : { step: null, note: "Outside the history" })} />
-    <p>History used, in order: <strong>{result.history_ids.join(", ")}</strong>. Each box above shows a token and its ID. ␣ marks a space and ↵ a new line.</p>
-    <LearningFlow label={'Chance of ' + visibleText(result.candidate_text) + ' (ID ' + result.candidate_id + ')'} steps={[
-      { label: "Count the observations", detail: `This token followed the history ${result.candidate_count} times out of ${result.row_total} observed next tokens.`,
+    <p>History used, in order: <strong>{history}</strong>. Each box above shows a token and its ID. ␣ marks a space and ↵ a new line.</p>
+    <h3>Most likely next tokens</h3>
+    <p>Choose a bar to see how its count becomes a chance. Every bar uses the same history and row total.</p>
+    <BarList label="Fitted next-token probabilities" max={1} format={percentage} selected={selected} onSelect={setPicked} items={result.candidates.map((item, index) => ({
+      key: String(item.id),
+      label: <>
+        {visibleText(item.text)} · ID {item.id} · count {item.count}
+        {picked === index && <span className="ngram-bar-calculation">
+          ({item.count} + {result.alpha}) ÷ {result.denominator} ≈ {percentage(item.probability)}
+        </span>}
+      </>,
+      value: item.probability,
+    }))} />
+    <p role="status">Selected {token} (ID {candidate.id}) · count {candidate.count} · {percentage(candidate.probability)}</p>
+    <LearningFlow label={`Chance of ${token} (ID ${candidate.id})`} steps={[
+      { visual: "lookup", label: "Count the observations", detail: `This token followed the history ${candidate.count} times out of ${result.row_total} observed next tokens.`,
         why: "A token can be common overall yet rare after these particular pieces." },
-      { label: "Give every token a share", detail: `For this token: ${result.candidate_count} + ${result.alpha} = ${result.numerator}. For the whole row: ${result.row_total} + ${result.alpha} × ${result.vocab_size} = ${result.denominator}.`,
+      { visual: "adjust", label: "Give every token a share", detail: `For this token: ${candidate.count} + ${result.alpha} = ${numerator}. For the whole row: ${result.row_total} + ${result.alpha} × ${result.vocab_size} = ${result.denominator}.`,
         why: "A token never seen after this history can still come next. The added share gives it a chance." },
-      { label: "Divide by the row total with smoothing", detail: `${result.numerator} / ${result.denominator} ≈ ${percentage(result.probability)}. Every token uses this same denominator.`,
+      { visual: "scores", label: "Divide by the row total with smoothing", detail: `${numerator} / ${result.denominator} ≈ ${percentage(candidate.probability)}. Every token uses this same denominator.`,
         why: "This turns the counts into chances that add up to 100% across the vocabulary." },
     ]} />
+    <TableScroll label="Selected count and chance">
+      <table><caption>Selected count and chance</caption>
+        <thead><tr><th scope="col">History IDs</th><th scope="col">Candidate</th><th scope="col">Count</th><th scope="col">Row total</th><th scope="col">Chance</th></tr></thead>
+        <tbody><tr><td>{history}</td><td>{token} (ID {candidate.id})</td><td>{candidate.count}</td><td>{result.row_total}</td>
+          <td>{numerator} / {result.denominator} ≈ {percentage(candidate.probability)}</td></tr></tbody>
+      </table>
+    </TableScroll>
     {result.row_total === 0 && <p>This history never occurred before a training target. Every token has the same chance, 1 / {result.vocab_size}.</p>}
-    {result.row_total > 0 && result.candidate_count === 0 && <p>This row exists, but the selected token never followed it. All of its probability comes from smoothing.</p>}
-    <h3>Most likely next tokens</h3>
+    {result.row_total > 0 && candidate.count === 0 && <p>This row exists, but the selected token never followed it. All of its probability comes from smoothing.</p>}
     <VisualReading
       what="A counting model’s next-piece chances for the highlighted ending. It counted patterns in training text; it has no neural-network layers."
       how={`Each row is a vocabulary piece. Count means how often it followed this history. Bar width is its chance after adding smoothing, with full width equal to 100%. Showing ${result.candidates.length} of ${result.vocab_size} vocabulary entries.`}
-      why="The counts show how many matching continuations were counted. Smoothing reserves some chance for continuations absent from those examples."
+      why="Comparing two counts uses one saved row. Change the prompt’s ending and choose Inspect counts to try a different row."
       notice={result.row_total === 0 ? `No matching history was observed. All ${result.vocab_size} tokens tie; the first row is not a learned favourite.`
-        : `The selected piece occurred ${result.candidate_count} times after this history. Smoothing adds a small allowance before the probability calculation above.`}
+        : `The selected piece occurred ${candidate.count} times after this history. Smoothing adds a small allowance before the probability calculation above.`}
       source={<>Model <code>{model.id}</code> counted the training split of “{model.dataset_name}”. Its frozen tokeniser is <code>{model.tokeniser_id}</code>; validation text was held back from these counts.</>}
       limits="These are fitted next-piece probabilities, not answer accuracy or retrieval relevance. Changing generation temperature changes draws, not the saved counts. Equal counts are ordered by token ID."
     />
-    <p>Each bar is a fitted probability. The labels give the observed counts before smoothing. Equal counts appear in token ID order.</p>
-    <BarList label="Fitted next-token probabilities" max={1} format={percentage} items={result.candidates.map(t => ({
-      key: String(t.id), label: `${visibleText(t.text)} · ID ${t.id} · count ${t.count}`, value: t.probability,
-    }))} />
   </div>;
 }
 

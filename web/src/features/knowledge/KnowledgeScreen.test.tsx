@@ -57,13 +57,20 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   await user.click(button(/Prepare documents stage/));
   expect(within(snapshotEvidence).getByText("Preparation wall time").parentElement).toHaveTextContent("1.25 s");
   await user.click(button(/Build model input stage/));
+  const actions = screen.getByRole("list", { name: "Preview and generate" });
+  expect(within(actions).getAllByRole("listitem")).toHaveLength(2);
+  expect(within(actions).getByText("Pin a saved answer model first.")).toBeVisible();
   await user.selectOptions(await screen.findByLabelText("Answer model run"), model.run_id);
   await user.selectOptions(screen.getByLabelText("Answer model saved step"), "0");
   await user.click(button("Pin answer model"));
+  expect(within(actions).getByText("Preview this input first.")).toBeVisible();
+  expect(within(actions).getByRole("button", { name: "Compare answers" })).toBeDisabled();
   await user.click(screen.getByText("Sampling settings", { exact: true }));
   expect(screen.getByLabelText("Sampling top-k")).toHaveAttribute("placeholder", "All candidates");
   await user.click(await screen.findByRole("button", { name: "Preview model input" }));
   expect(await screen.findByText(/Exact model input/)).toBeVisible();
+  expect(within(actions).getByText("Input checked. Compare answers when ready.")).toBeVisible();
+  expect(net.mock.calls.some(([url]) => url === base + "/compare")).toBe(false);
   await user.click(button("Compare answers"));
 
   const result = await screen.findByRole("region", { name: "Answer comparison" });

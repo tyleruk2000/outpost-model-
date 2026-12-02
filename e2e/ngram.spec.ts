@@ -95,15 +95,31 @@ test("fit, inspect and compare a count model on the same held-back IDs", async (
     await candidate.fill("1");
     await press(button("Inspect counts"));
     await expect(main.getByText(/followed the history 809 times out of 809/)).toBeVisible();
-    await expect(main.getByRole("list", { name: "Fitted next-token probabilities" }).getByRole("listitem").first())
-      .toContainText(/a · ID 1 · count 809.*99\.7537%/);
+    const bars = main.getByRole("list", { name: "Fitted next-token probabilities" });
+    await expect(bars.getByRole("listitem").first()).toContainText(/a · ID 1 · count 809.*99\.7537%/);
+    let afterLookup = 0;
+    page.on("request", request => {
+      if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/inspect")) afterLookup++;
+    });
+    const unseen = bars.getByRole("button", { name: /b · ID 2 · count 0/ });
+    await unseen.press("Enter");
+    await expect(unseen).toBeFocused();
+    await expect(unseen).toHaveAttribute("aria-pressed", "true");
+    await expect(unseen).toContainText("(0 + 1) ÷ 812");
+    const formula = main.getByRole("figure", { name: "Chance of b (ID 2)" });
+    await expect(formula).toContainText("1 / 812");
+    await expect(main.getByRole("table", { name: "Selected count and chance" })).toContainText("1 / 812");
+    expect(afterLookup).toBe(0);
+    await main.getByRole("heading", { name: "What the model looked up" }).locator("..").screenshot({
+      path: info.outputPath("ngram-count-teaching.png"), animations: "disabled",
+    });
     await candidate.fill("2");
     await press(button("Inspect counts"));
     await expect(main.getByText(/followed the history 0 times out of 809/)).toBeVisible();
     await prompt.fill("aa");
     await press(button("Inspect counts"));
     await expect(main.getByText(/this history never occurred/i)).toContainText("1 / 3");
-    await expect(main.getByText(/1 \/ 3 ≈ 33\.3333%/)).toBeVisible();
+    await expect(main.getByRole("figure", { name: "Chance of b (ID 2)" })).toContainText("1 / 3 ≈ 33.3333%");
   });
 
   await test.step("continue the saved model with explicit private consent", async () => {

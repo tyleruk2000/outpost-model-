@@ -82,8 +82,17 @@ it("looks up an off-chart zero count only when requested, with a retained histor
   await userEvent.type(prompt, "a");
   await userEvent.type(screen.getByLabelText("Candidate token ID"), "256");
   await userEvent.click(button("Inspect counts"));
-  await screen.findByText(/1 \/ 260/);
-  expect(screen.getByRole("list", { name: "Fitted next-token probabilities" })).toHaveTextContent("␣");
+  expect(await screen.findByRole("figure", { name: "Chance of é (ID 256)" })).toHaveTextContent(/1 \/ 260/);
+  const bars = screen.getByRole("list", { name: "Fitted next-token probabilities" });
+  const space = within(bars).getByRole("button", { name: /␣ · ID 32 · count 3/ });
+  expect(space).toHaveAttribute("aria-pressed", "false");
+  space.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(space).toHaveAttribute("aria-pressed", "true");
+  expect(space).toHaveFocus();
+  expect(space).toHaveTextContent("(3 + 1) ÷ 260");
+  expect(screen.getByRole("figure", { name: "Chance of ␣ (ID 32)" })).toHaveTextContent(/4 \/ 260/);
+  expect(screen.getByRole("table", { name: "Selected count and chance" })).toHaveTextContent(/97.*32.*3.*3.*4 \/ 260/);
   expect(calls).toEqual([{ text: "a", candidate_id: 256 }]);
 });
 function events(...rows: unknown[]) {

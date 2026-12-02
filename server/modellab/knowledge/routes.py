@@ -13,6 +13,7 @@ from modellab.errors import LabError
 
 from .limits import MAX_REQUEST_BYTES
 from .minilm_process import setup_status
+from .practice_routes import add_practice_routes
 from .types import Collection, Confirmation, DeleteRequest, EvidenceId, PrepareRequest, PreviewRequest, canonical_bytes
 
 
@@ -47,6 +48,7 @@ class KnowledgeRoute(APIRoute):
 
 
 router = APIRouter(prefix="/api/knowledge", route_class=KnowledgeRoute)
+add_practice_routes(router)
 
 
 @router.get("")
