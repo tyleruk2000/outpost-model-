@@ -900,10 +900,10 @@ def test_dataset_retry_checks_a_completed_size_only_file_against_a_new_digest(
     monkeypatch.setitem(fixture, "oids", {0: None})
     write_json = builds._write_json
 
-    def fail_ready(path, value):
+    def fail_ready(path, value, **kwargs):
         if value.get("status") == "ready":
             raise OSError("interrupted ready write")
-        write_json(path, value)
+        write_json(path, value, **kwargs)
 
     with monkeypatch.context() as patch:
         patch.setattr(builds, "_write_json", fail_ready)
@@ -995,10 +995,10 @@ def test_hub_originals_survive_failed_ready_write(lab, site, downloads_api, monk
     sizes = [len(_BYTES[("lab/stories", "train", index)]) for index in range(3)]
     real_write = builds._write_json
 
-    def fail_ready(path, value):
+    def fail_ready(path, value, **kwargs):
         if value.get("status") == "ready":
             raise OSError("interrupted ready write")
-        real_write(path, value)
+        real_write(path, value, **kwargs)
 
     with monkeypatch.context() as patch:
         patch.setattr(builds, "_write_json", fail_ready)

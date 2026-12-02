@@ -540,7 +540,8 @@ def read_in_child(
 ) -> None:
     """The child's whole job: `read(manifest, out, progress, **options)`, with messages on `queue`.
 
-    Messages: `("progress", done, total, path)` after each file; then exactly one of
+    Messages: `("progress", done, total, path)` after each file, an opt-in
+    measurement before exit, then exactly one of
     `("ready",)`, `("lab_error", code, message, hint)` or `("error", description)`.
     """
     # A ZIM reader can spawn zimdump. Its own session lets the parent stop both
@@ -554,8 +555,9 @@ def read_in_child(
 
         signal.signal(signal.SIGTERM, stop_zim_reader)
     _limit_resources(cpu_seconds)
+    options = dict(options or {})
+    report = options.pop("_measure_build", False)
     try:
-        options = dict(options or {})
         if snapshot := options.pop("_folder_policy", None):
             from modellab.path_policy import WorkerPolicy, check_allowed
             policy = WorkerPolicy(snapshot)
@@ -565,13 +567,21 @@ def read_in_child(
                 elif entry.get("type") in {"outpost", "export", "zim"}:
                     check_allowed(snapshot[0], Path(entry["path"]))
         read(manifest, Path(out), lambda done, total, path: queue.put(("progress", done, total, path)), **options)
-        queue.put(("ready",))
+        terminal = ("ready",)
     except LabError as error:
-        queue.put(("lab_error", error.code, error.message, error.hint))
+        terminal = ("lab_error", error.code, error.message, error.hint)
     except MemoryError:
-        queue.put(("error", f"it ran out of memory (the limit is {MEMORY_LIMIT_BYTES // 1024**3} GB)"))
+        terminal = ("error", f"it ran out of memory (the limit is {MEMORY_LIMIT_BYTES // 1024**3} GB)")
     except Exception as error:  # noqa: BLE001 - passed on as text for the parent to store
-        queue.put(("error", f"{type(error).__name__}: {error}"))
+        terminal = ("error", f"{type(error).__name__}: {error}")
+    if report:
+        try:
+            from modellab.datasets.build_report import child_measurement
+
+            queue.put(("measurement", child_measurement()))
+        except (OSError, MemoryError):
+            pass  # A failed sensor does not change the reader's normal outcome.
+    queue.put(terminal)
 
 
 def start(

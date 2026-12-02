@@ -558,7 +558,7 @@ def _worker_failed() -> LabError:
     return LabError("spark_failed", "Local Spark processing failed.", _SETUP_HINT)
 
 
-def run(attempt: Attempt, runtime: Runtime, stopped, check_space) -> None:
+def run(attempt: Attempt, runtime: Runtime, stopped, check_space, *, report=None) -> None:
     """The owner closes its pipe and waits for a positive guardian settlement status."""
     if stopped():
         return
@@ -584,16 +584,23 @@ def run(attempt: Attempt, runtime: Runtime, stopped, check_space) -> None:
         finally:
             os.close(read_end)
 
+        child = report.attach(monitor.pid, may_spawn=True) if report is not None else None
         try:
             while not stopped() and monitor.poll() is None:
+                if report is not None:
+                    report.sample()
                 check_space()
                 attempt.check()
                 _monitor_disk(job)
                 time.sleep(POLL_SECONDS)
         finally:
+            if child is not None:
+                report.sample(force=True)
             os.close(control)
             control = None
             outcome = monitor.wait()
+            if child is not None:
+                report.detach(child)
             if outcome not in spark_guardian.SETTLED:
                 # No trusted proof from the monitor. Retain a durable fence even if
                 # the guardian exited before it could write its own marker.

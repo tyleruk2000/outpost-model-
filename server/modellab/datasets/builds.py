@@ -60,6 +60,7 @@ from pydantic import TypeAdapter
 
 from modellab import hardware
 from modellab.datasets import build_process
+from modellab.datasets.build_report import Collector, interrupted_report
 from modellab.datasets import extract as ex
 from modellab.datasets import fetch as fe
 from modellab.datasets import hub, hub_rows, records, spark
@@ -303,7 +304,7 @@ def _label(data_dir: Path, source) -> str:
     return "The built-in sample"
 
 
-def _scan_folder(data_dir, source, *, quick, should_stop):
+def _scan_folder(data_dir, source, *, quick, should_stop, report=None):
     """Reuse a completed scan of this root. A quick scan can defer a large tree."""
     if source._entries is None:
         Path(data_dir).mkdir(parents=True, exist_ok=True)
@@ -311,7 +312,8 @@ def _scan_folder(data_dir, source, *, quick, should_stop):
             out = Path(scratch)
             scan = [{"root": source._resolved_path or source.path, "extensions": source.extensions, "root_identity": source._root_identity, "quick": quick}]
             if READ_IN_CHILD:
-                result = _read_in_child(scan, out, should_stop, lambda *_: None, read=build_process.scan_folder, data_dir=data_dir)
+                result = _read_in_child(scan, out, should_stop, lambda *_: None, read=build_process.scan_folder,
+                                        data_dir=data_dir, report=report)
             else:
                 build_process.scan_folder(scan, out, None)
                 result = json.loads((out / "result.json").read_text(encoding="utf-8"))
@@ -587,7 +589,7 @@ def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, u
     return download
 
 
-def _decoder(staging: Path, should_stop, progress_for, data_dir: Path | None = None):
+def _decoder(staging: Path, should_stop, progress_for, data_dir: Path | None = None, *, report=None):
     """`decode(entry)` for a Hub source: `hub_rows.read_parquet` on one Parquet file, in a
     child process (as reading is), each in a folder of its own under `staging`."""
 
@@ -597,7 +599,8 @@ def _decoder(staging: Path, should_stop, progress_for, data_dir: Path | None = N
         progress = progress_for("decode", entry["label"])
         try:
             if READ_IN_CHILD:
-                return _read_in_child([entry], out, should_stop, lambda done, total, _: progress(done, total), HUB_READ, data_dir=data_dir)
+                return _read_in_child([entry], out, should_stop, lambda done, total, _: progress(done, total), HUB_READ,
+                                      data_dir=data_dir, report=report)
             return HUB_READ([entry], out, lambda done, total, _: progress(done, total))
         finally:
             shutil.rmtree(out, ignore_errors=True)
@@ -606,7 +609,8 @@ def _decoder(staging: Path, should_stop, progress_for, data_dir: Path | None = N
 
 
 def _gather(
-    data_dir: Path, dataset_id: str, sources: list, staging: Path, bus, should_stop, used: list[_Used] | None = None
+    data_dir: Path, dataset_id: str, sources: list, staging: Path, bus, should_stop, used: list[_Used] | None = None,
+    *, report: Collector | None = None,
 ) -> tuple[list, list]:
     """Turn each source into files to read; returns (manifest, a summary of each source).
 
@@ -623,6 +627,8 @@ def _gather(
     for index, source in enumerate(sources):
         if should_stop():
             raise _Stopped
+        if report is not None:
+            report.sample()
         number = index + 1
         summary: dict = {"type": source.type, "label": _label(data_dir, source)}
 
@@ -646,7 +652,7 @@ def _gather(
 
             result = _read_in_child(
                 [source.model_dump()], scratch, should_stop, progress, read=build_process.prepare_source,
-                options={"max_bytes": budget.left()}, data_dir=data_dir,
+                options={"max_bytes": budget.left()}, data_dir=data_dir, report=report,
             )
             budget.take(result["bytes"], summary["label"])
             if isinstance(source, src.ExportSource):
@@ -670,7 +676,7 @@ def _gather(
             if source.location_id:
                 summary.update(location_id=source.location_id, storage_mode=source.storage_mode,
                                relative_path=source.path, root_identity=source._root_identity)
-            for entry in _scan_folder(data_dir, source, quick=False, should_stop=should_stop):
+            for entry in _scan_folder(data_dir, source, quick=False, should_stop=should_stop, report=report):
                 relative = entry["relative"]
                 budget.take(entry["size"], f"{source.path}/{relative}")
                 root = source._resolved_path or source.path
@@ -720,7 +726,9 @@ def _gather(
             add("sample.txt", SAMPLE_PATH, "text")
         elif isinstance(source, src.HubSource):
             progress_for = _progress_for(dataset_id, index, bus)
-            decode = _decoder(staging, should_stop, progress_for, data_dir)
+            decode = _decoder(staging, should_stop, progress_for, data_dir, report=report)
+            if report is not None:
+                report.excluded_download()
             download = _downloader(data_dir, dataset_id, index, bus, should_stop, used,
                                    source.download_location_id or "local", source_type=source.type)
             text, provenance = hub.gather(
@@ -750,6 +758,8 @@ def _gather(
                 if size is None or size > src.MAX_BYTES:
                     raise _not_confirmed(url, size)
             if external or (source.confirmed_bytes is not None and (unknown or size > src.MAX_BYTES)):
+                if report is not None:
+                    report.excluded_download()
                 limit = None
                 if unknown:
                     limit = budget.left()
@@ -856,6 +866,7 @@ def _staged_disk_checker(data_dir: Path, disk_path: Path | None = None, *, reade
 def _read_in_child(
     manifest: list, out: Path, should_stop, progress, read=None, options: dict | None = None, data_dir: Path | None = None,
     *, estimated_bytes: int = 0, disk_path: Path | None = None, seconds_limit: float | None = None,
+    report: Collector | None = None,
 ) -> dict:
     """`read` (`READ`, unless given) in a child process writing into `out`, with
     `options` as its keywords, ended if the build stops or takes too long, or (given the
@@ -890,10 +901,16 @@ def _read_in_child(
     check_space = _staged_disk_checker(data_dir, disk_path) if data_dir is not None else None
     if should_stop():
         raise _Stopped
+    if report is not None:
+        options = {**(options or {}), "_measure_build": True}
     process, queue = build_process.start(manifest, out, read or READ, options, cpu_seconds)
+    helper_possible = bool(manifest and manifest[0].get("type") == "zim")
+    child = report.attach(process.pid, may_spawn=helper_possible) if report is not None else None
     deadline = time.monotonic() + seconds
     try:
         while True:
+            if report is not None:
+                report.sample()
             if should_stop():
                 raise _Stopped
             if check_space is not None:
@@ -919,6 +936,9 @@ def _read_in_child(
                 continue
             if message[0] == "progress":
                 progress(*message[1:])
+            elif message[0] == "measurement":
+                if child is not None:
+                    report.complete(child, message[1])
             elif message[0] == "ready":
                 return json.loads((out / "result.json").read_text(encoding="utf-8"))
             elif message[0] == "lab_error":
@@ -930,6 +950,8 @@ def _read_in_child(
                     "Try again; if it fails again, the lab's log has the details.",
                 )
     finally:
+        if child is not None:
+            report.sample(force=True)
         if process.is_alive():
             process.terminate()
             process.join(2)
@@ -944,6 +966,8 @@ def _read_in_child(
                 pass
         process.join(2)
         queue.close()
+        if child is not None:
+            report.detach(child)
         if read is build_process.prepare_spark_files and process.is_alive():
             raise LabError("spark_failed", "The Spark preparation process could not be stopped.",
                            "Retry once the lab has finished closing the previous attempt.")
@@ -1018,6 +1042,43 @@ class _Build:
     upload_ids: set[str]
     stop: threading.Event = field(default_factory=threading.Event)
     thread: threading.Thread | None = None
+    directory_identity: tuple[int, int] | None = None
+    report: Collector | None = None
+
+
+@contextmanager
+def _build_folder(directory, identity):
+    """Retain write authority only for the physical folder admitted by this attempt."""
+    with _dataset_folder(directory) as folder:
+        node = folder.stat()
+        if identity is not None and (node.st_dev, node.st_ino) != identity:
+            raise _Stopped
+        yield folder
+
+
+def _prepared_output(info: DatasetInfo) -> dict:
+    return {"record_files": len(info.data_files), "record_bytes": sum(file["bytes"] for file in info.data_files)}
+
+
+def _record_stage(data_dir, info, build, stage):
+    """Keep coarse active evidence for interruption recovery, never across attempts."""
+    report = build.report
+    report.stage(stage)
+    with _builds_lock:
+        if _builds.get(info.id) is not build or build.stop.is_set():
+            raise _Stopped
+        directory = _datasets_dir(data_dir) / info.id
+        with _build_folder(directory, build.directory_identity) as folder:
+            current = json.loads(folder.read("info.json"))
+            if current.get("id") != info.id or current.get("status") != "building":
+                raise _Stopped
+            snapshot = replace(info, build_report=report.report("building"))
+            try:
+                _write_json(directory / "info.json", asdict(snapshot), expected_folder=folder)
+            except UnsafeFile as error:
+                raise _Stopped from error
+            except OSError:
+                logger.warning("Could not save interim build measurements for %s", info.id)
 
 
 # Builds running now, by dataset id. The lock also covers every change of a building
@@ -1094,13 +1155,13 @@ def _spark_lease(datasets: Path, stop: threading.Event):
     raise _Stopped
 
 
-def _run_spark(data_dir, info, manifest, summaries, attempt, stopped, progress, stage, options) -> dict:
+def _run_spark(data_dir, info, manifest, summaries, attempt, stopped, progress, stage, options, report) -> dict:
     if stopped():
         raise _Stopped
     attempt.check()
     staging = attempt.path
     prepared = _read_in_child(manifest, staging, stopped, progress, read=build_process.prepare_spark_files,
-                              options=options, data_dir=data_dir)
+                              options=options, data_dir=data_dir, report=report)
     if stopped():
         raise _Stopped
     if not prepared["files"]:
@@ -1116,7 +1177,7 @@ def _run_spark(data_dir, info, manifest, summaries, attempt, stopped, progress, 
         raise _Stopped
     stage("Splitting documents with Spark")
     runtime = spark.require_runtime()
-    spark.run(attempt, runtime, stopped, check_space)
+    spark.run(attempt, runtime, stopped, check_space, report=report)
     if stopped():
         raise _Stopped
     attempt.check()
@@ -1126,7 +1187,7 @@ def _run_spark(data_dir, info, manifest, summaries, attempt, stopped, progress, 
     writer_options = {key: prepared.pop(key) for key in ("cleaning_steps", "spark_input")}
     writer_options.update(files=prepared["files"], engine_version=runtime.version)
     written = _read_in_child([], staging, stopped, progress, read=build_process.write_spark_files,
-                             options=writer_options, data_dir=data_dir)
+                             options=writer_options, data_dir=data_dir, report=report)
     attempt.check()
     return {**prepared, **written}
 
@@ -1141,8 +1202,10 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
     spark_attempt = None
     error: dict | None = None
     lifetime = ExitStack()
+    report = Collector(info.processor)
 
     def progress(done: int, total: int | None, path: str, stage: str = "read") -> None:
+        report.sample()
         event = {"type": "dataset.progress", "dataset_id": info.id, "stage": stage, "label": path, "done": done, "total": total}
         if use_spark:
             with _builds_lock:
@@ -1152,12 +1215,18 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
             bus.publish(event)
 
     def spark_stage(label: str) -> None:
+        _record_stage(data_dir, info, build, "spark")
         progress(0, None, label, "spark")
 
     used: list[_Used] = []
     try:
+        with _builds_lock:
+            if _builds.get(info.id) is not build or build.stop.is_set():
+                raise _Stopped
+            build.report = report
+        _record_stage(data_dir, info, build, "sources")
         if use_spark:
-            spark_stage("Waiting for local Spark")
+            progress(0, None, "Waiting for local Spark", "spark")
             lock = lifetime.enter_context(_spark_lease(staging.parent, build.stop))
             if build.stop.is_set():
                 raise _Stopped
@@ -1165,23 +1234,26 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
             spark_attempt.check()
         else:
             staging.mkdir(parents=True)
-        manifest, summaries = _gather(data_dir, info.id, sources, staging, bus, build.stop.is_set, used)
+        manifest, summaries = _gather(data_dir, info.id, sources, staging, bus, build.stop.is_set, used, report=report)
         options = {"cleaning": cleaning} if cleaning else {}
         # Again, now the text is all here: its records, and a cleaned copy of the largest file.
         sizes = [entry["size"] if "size" in entry else Path(entry["file"]).stat().st_size for entry in manifest
                  if "size" in entry or Path(entry["file"]).is_file()]
         _check_room(data_dir, 0, int(sum(sizes) * RECORDS_PER_TEXT_BYTE), max(sizes, default=0) if cleaning else 0, "now its sources are in",
                     except_dataset=info.id)  # fmt: skip
+        _record_stage(data_dir, info, build, "read")
         if use_spark:
             result = _run_spark(data_dir, info, manifest, summaries, spark_attempt, build.stop.is_set,
-                                progress, spark_stage, options)
+                                progress, spark_stage, options, report)
             if build.stop.is_set():
                 raise _Stopped
         elif READ_IN_CHILD:
-            result = _read_in_child(manifest, staging, build.stop.is_set, progress, options=options, data_dir=data_dir)
+            result = _read_in_child(manifest, staging, build.stop.is_set, progress, options=options,
+                                    data_dir=data_dir, report=report)
         else:
             result = READ(manifest, staging, progress, **options)
         finished = _finished(info, sources, summaries, result)
+        _record_stage(data_dir, info, build, "publish")
         # These files can be large. Flush the outputs before taking either publication
         # lock, while other downloads and dataset requests can still run.
         if spark_attempt is not None:
@@ -1195,7 +1267,8 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
                 raise _Stopped
             service = downloads.service_for(data_dir) if used else None
             with service.placing_files() if service else nullcontext():
-                _publish_build(directory, staging, finished, used, service, spark_attempt=spark_attempt)
+                _publish_build(directory, staging, finished, used, service, spark_attempt=spark_attempt,
+                               build=build)
             del _builds[info.id]
             if use_spark:
                 bus.publish({"type": "dataset.ready", "dataset_id": info.id})
@@ -1237,10 +1310,17 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
                 if error is not None and not build.stop.is_set():
                     # There is no request to send this back on, so it is kept with the dataset.
                     logger.error("Making dataset %s failed: %s", info.id, error["message"])
-                    _write_json(directory / "info.json", asdict(replace(info, status="failed", error=error)))
-                    failed = True
-                    if use_spark:
-                        bus.publish({"type": "dataset.failed", "dataset_id": info.id})
+                    report.sample(force=True)
+                    updated = replace(info, status="failed", error=error, build_report=report.report("failed"))
+                    try:
+                        with _build_folder(directory, build.directory_identity) as folder:
+                            _write_json(directory / "info.json", asdict(updated), expected_folder=folder)
+                    except (FileNotFoundError, _Stopped):
+                        pass
+                    else:
+                        failed = True
+                        if use_spark:
+                            bus.publish({"type": "dataset.failed", "dataset_id": info.id})
     if failed and not use_spark:
         bus.publish({"type": "dataset.failed", "dataset_id": info.id})
 
@@ -1259,13 +1339,13 @@ def _flush_output(folder: Folder) -> None:
 
 def _publish_build(
     directory: Path, staging: Path, finished: DatasetInfo, used: list[_Used], service,
-    *, spark_attempt: spark.Attempt | None = None,
+    *, spark_attempt: spark.Attempt | None = None, build: _Build | None = None,
 ) -> None:
     """The ready manifest commits publication. Until then every downloaded byte can
     return to its original name. The journal survives both a crash and failed rollback."""
     if spark_attempt is not None:
         spark_attempt.check()
-    with _dataset_folder(directory) as dataset:
+    with _build_folder(directory, build.directory_identity if build else None) as dataset:
         ids = [item.download_id for item in used]
         # Persist the path to the journal before allowing an original to leave Downloads.
         with Folder.registered(dataset.path.parent) as datasets, Folder.registered(datasets.path.parent) as root:
@@ -1287,7 +1367,10 @@ def _publish_build(
                         service.move_into(item.download_id, dataset.path / "sources" / item.keep_as, item.completed)
             if spark_attempt is not None:
                 spark_attempt.check()
-            _write_json(directory / "info.json", asdict(finished))
+            if build is not None and build.report is not None:
+                build.report.sample(force=True)
+                finished = replace(finished, build_report=build.report.report("ready", output=_prepared_output(finished)))
+            _write_json(directory / "info.json", asdict(finished), expected_folder=dataset)
         except BaseException:
             # A writer may fail after its atomic rename. The visible manifest decides
             # ownership in that case, just as it would after a process interruption.
@@ -1359,6 +1442,9 @@ def _start(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list
         target=_run, args=(Path(data_dir), info, sources, bus, build, cleaning), name=f"dataset-{info.id}", daemon=True
     )
     with _builds_lock:
+        with _dataset_folder(_datasets_dir(data_dir) / info.id) as folder:
+            node = folder.stat()
+            build.directory_identity = (node.st_dev, node.st_ino)
         _builds[info.id] = build
         if info.processor == "spark":
             _spark_builds[id(build)] = build
@@ -1374,8 +1460,16 @@ def _end(data_dir: Path, dataset_id: str, error: dict) -> DatasetInfo | None:
     info = read_dataset(data_dir, dataset_id)
     if info.status != "building":
         return None
-    info = replace(info, status="failed", error=error, processor_receipt=None)
-    _write_json(_datasets_dir(data_dir) / dataset_id / "info.json", asdict(info))
+    outcome = "cancelled" if error == _cancelled() else "interrupted"
+    report = (build.report.report(outcome) if build is not None and build.report is not None
+              else interrupted_report(info.build_report))
+    info = replace(info, status="failed", error=error, processor_receipt=None, build_report=report)
+    directory = _datasets_dir(data_dir) / dataset_id
+    try:
+        with _build_folder(directory, build.directory_identity if build else None) as folder:
+            _write_json(directory / "info.json", asdict(info), expected_folder=folder)
+    except (FileNotFoundError, _Stopped):
+        return None
     return info
 
 
@@ -1453,7 +1547,9 @@ def fail_interrupted_builds(data_dir: Path, service=None) -> None:
                 logger.warning("Keeping unfinished publication for dataset %s: %s", path.name, error)
             clear_half_converted(path, info)  # a conversion cut short
             if info.status == "building":
-                _write_json(path / "info.json", asdict(replace(info, status="failed", error=_interrupted(), processor_receipt=None)))
+                failed = replace(info, status="failed", error=_interrupted(), processor_receipt=None,
+                                 build_report=interrupted_report(info.build_report))
+                _write_json(path / "info.json", asdict(failed))
 
 
 # ---------------------------------------------------------------- making and retrying
@@ -1466,6 +1562,7 @@ def _in_background(data_dir: Path, info: DatasetInfo, sources: list, bus, cleani
         status="building",
         error=None,
         processor_receipt=None,
+        build_report=None,
         sources=[{"type": source.type, "label": _label(data_dir, source), "files": 0, "chars": 0} for source in sources],
     )
     directory = _datasets_dir(data_dir) / info.id
@@ -1516,15 +1613,22 @@ def create(
     # half-written dataset is never listed.
     datasets = _datasets_dir(data_dir)
     staging = datasets / f".staging-{info.id}"
+    report = Collector(info.processor)
+    report.stage("sources")
     staging.mkdir(parents=True)
     try:
-        manifest, summaries = _gather(data_dir, info.id, checked, staging, bus, lambda: False)
+        manifest, summaries = _gather(data_dir, info.id, checked, staging, bus, lambda: False, report=report)
+        report.stage("read")
         if READ_IN_CHILD:
-            result = _read_in_child(manifest, staging, lambda: False, lambda *_: None, options={"cleaning": steps}, data_dir=data_dir)
+            result = _read_in_child(manifest, staging, lambda: False, lambda *_: None, options={"cleaning": steps},
+                                    data_dir=data_dir, report=report)
         else:
             result = build_process.read_files(manifest, staging, cleaning=steps)
         info = _finished(info, checked, summaries, result)
+        report.stage("publish")
         (staging / "result.json").unlink()
+        report.sample(force=True)
+        info = replace(info, build_report=report.report("ready", output=_prepared_output(info)))
         (staging / "info.json").write_text(json.dumps(asdict(info), indent=2), encoding="utf-8")
         if not any((staging / "sources").iterdir()):
             (staging / "sources").rmdir()

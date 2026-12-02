@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Literal
 
 from modellab.datasets import records
-from modellab.downloads.safefs import Folder
+from modellab.downloads.safefs import Folder, UnsafeFile
 from modellab.errors import LabError
 
 logger = logging.getLogger(__name__)
@@ -88,6 +88,13 @@ class DatasetInfo:
     private: bool = False  # older manifests have no privacy mark
     processor: Processor = "python"
     processor_receipt: dict | None = None
+    build_report: dict | None = None
+
+    def __post_init__(self) -> None:
+        if self.build_report is not None:
+            from modellab.datasets.build_report import validated_report
+
+            self.build_report = validated_report(self.build_report)
 
 
 def _datasets_dir(data_dir: Path) -> Path:
@@ -100,9 +107,11 @@ def _dataset_folder(directory: Path) -> Folder:
     return Folder.registered(datasets.parent.resolve() / datasets.name / directory.name)
 
 
-def _write_json(path: Path, value: dict) -> None:
+def _write_json(path: Path, value: dict, *, expected_folder: Folder | None = None) -> None:
     """Persist the complete manifest before replacing its name, then flush the directory."""
     with _dataset_folder(path.parent) as dataset:
+        if expected_folder is not None and not os.path.samestat(dataset.stat(), expected_folder.stat()):
+            raise UnsafeFile("The dataset folder changed before publication")
         dataset.write(path.name, json.dumps(value, indent=2).encode(), durable=True, strict=True)
 
 

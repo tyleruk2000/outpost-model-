@@ -53,10 +53,10 @@ def test_two_downloads_survive_a_failed_publication(api, site, monkeypatch, fail
             raise OSError("interrupted after rename")
         real_placed(download_id, where, how)
 
-    def write(path, value):
+    def write(path, value, **options):
         if failure == "ready" and value.get("status") == "ready":
             raise OSError("interrupted ready write")
-        real_write(path, value)
+        real_write(path, value, **options)
 
     with monkeypatch.context() as patch:
         patch.setattr(service, "move_into", move)
@@ -104,7 +104,7 @@ def test_rollback_preserves_a_download_if_its_old_name_was_reused(api, site, mon
     write = builds._write_json
     occupied = {}
 
-    def fail_ready(path, value):
+    def fail_ready(path, value, **options):
         if value.get("status") == "ready":
             first, _ = service.for_dataset(value["id"])
             own = lab.data_dir / first["file_path"]
@@ -112,7 +112,7 @@ def test_rollback_preserves_a_download_if_its_old_name_was_reused(api, site, mon
             own.write_bytes(b"Another file now lives here.")
             occupied["path"] = own
             raise OSError("interrupted ready write")
-        write(path, value)
+        write(path, value, **options)
 
     with monkeypatch.context() as patch:
         patch.setattr(builds, "_write_json", fail_ready)
