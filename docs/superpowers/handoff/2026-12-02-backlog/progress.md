@@ -519,3 +519,9 @@ paths and first-action placement are the next private cohort. Guarded retirement
 helpers passed independent review but remain inactive; native Continue after
 retiring an older full checkpoint is the next dependency. No owner retention
 policy is enabled.
+
+Seventh release deployed from `3dbbab4` at the unchanged LAN address. All 316
+owner files and the complete inventory were preserved. Live Chromium checked
+the actual passage diagram and keyboard source selection in four width/theme
+combinations with no write requests, outside requests or browser errors.
+See `../2026-12-02-seventh-batch/deployment.md`.
