@@ -46,6 +46,7 @@ test("captures a real private CPU update and replays every stage locally with th
   await expect(accept).not.toBeChecked();
   await page.getByRole("link", { name: "Training debugger" }).press("Enter");
   await expect(page).toHaveURL(/view=debugger$/);
+  await expect(page.getByRole("heading", { name: "Private training debugger" })).toBeVisible();
   expect(observationRequests).toHaveLength(0);
   await accept.press("Space");
   const panel = page.getByRole("region", { name: "Training debugger", exact: true });

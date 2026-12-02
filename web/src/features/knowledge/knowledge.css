@@ -256,6 +256,8 @@
 .kb-seg-band-selected { fill: var(--segment-ink); }
 .kb-segment-text[data-selected="true"], .kb-segment-control[aria-pressed="true"] { background: var(--segment-wash); color: var(--segment-ink); }
 .kb-segment-text[data-selected="true"] { text-decoration: underline; text-underline-offset: var(--space-1); }
+.kb-segment-text [data-window="omitted"] { color: var(--ink-2); text-decoration: line-through; }
+.kb-segment-text [data-window="partial"] { text-decoration: underline dotted; }
 
 .kb-piece-list { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .kb-piece { display: grid; gap: var(--space-1); }

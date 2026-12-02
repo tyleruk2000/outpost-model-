@@ -10,9 +10,9 @@ import type { Generation, JobStatus, Level, Mode, Model, PromptPreview, PromptRe
 const defaults = { output: "", temperature: "0", topK: "", seed: "0", context: "4096" };
 type Props = { search?: SearchReceipt | undefined; snapshot?: Snapshot | undefined; current: boolean; level: Level;
   chosen: string[]; inspected: string; onInspect: (id: string) => void; revision: number; busy: boolean; onJob: (job: JobStatus) => void;
-  model: Model | null; onModel: (model: Model | null) => void; initial?: PromptPreview | undefined };
+  model: Model | null; onModel: (model: Model | null) => void; onInputsChanged: () => void; initial?: PromptPreview | undefined };
 
-export function Context({ search, snapshot, current, level, chosen, inspected, onInspect, revision, busy, onJob, model, onModel, initial }: Props) {
+export function Context({ search, snapshot, current, level, chosen, inspected, onInspect, revision, busy, onJob, model, onModel, onInputsChanged, initial }: Props) {
   const [provider, setProvider] = useState<Model["kind"]>(model?.kind ?? "native");
   const [privateModel, setPrivateModel] = useState(initial?.model.kind === "native");
   const [capacity, setCapacity] = useState<number | null>(null);
@@ -48,7 +48,7 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
   const reviewed = preview.data && current && preview.variables?.revision === revision &&
     JSON.stringify(preview.variables?.body) === JSON.stringify(requested) ? preview.data : undefined;
   const locked = busy || preview.isPending || generate.isPending || connect.isPending;
-  const invalidate = () => { preview.reset(); generate.reset(); };
+  const invalidate = () => { preview.reset(); generate.reset(); onInputsChanged(); };
   const useModel = (next: Model | null) => { onModel(next); invalidate(); setConsentKey(""); };
   const set = (key: keyof typeof defaults, value: string) => { setSettings(old => ({ ...old, [key]: value })); invalidate(); };
 

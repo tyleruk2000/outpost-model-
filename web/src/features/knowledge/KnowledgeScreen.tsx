@@ -80,6 +80,8 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     ? { search: initialSearch.id, ids: initialComparison.preview.selected_chunk_ids } : null);
   const [inspected, setInspected] = useState("");
   const [revision, setRevision] = useState(0);
+  const [answerRevision, setAnswerRevision] = useState(0);
+  const submittedRevision = useRef(0);
   const [jobId, setJob] = useState("");
   const [jobPending, setPending] = useState(false);
   const finished = useRef("");
@@ -102,7 +104,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     client.setQueryData(workQuery(job.id).queryKey, job);
     setJob(job.id);
     setPending(true);
-    if (job.kind === "compare") goTo(3);
+    if (job.kind === "compare") { submittedRevision.current = revision; goTo(3); }
   };
 
   useEffect(() => {
@@ -120,6 +122,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
       setRevision(value => value + 1);
     } else {
       setComparison(job.result_id);
+      setAnswerRevision(submittedRevision.current);
     }
     void client.invalidateQueries({ queryKey: catalogueKey });
     void client.invalidateQueries({ queryKey: ["storage"] });
@@ -172,10 +175,10 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     </div>}
     {visited.includes(2) && <div hidden={stage !== 2} className="kb-stack">
       <Context search={search.data} snapshot={snapshot.data} current={current} level={level} chosen={confirmed}
-        inspected={inspected} onInspect={inspect} model={model} onModel={setModel} initial={initialComparison?.preview} busy={busy} onJob={onJob} revision={revision} />
+        inspected={inspected} onInspect={inspect} model={model} onModel={setModel} onInputsChanged={invalidate} initial={initialComparison?.preview} busy={busy} onJob={onJob} revision={revision} />
     </div>}
     {visited.includes(3) && <div hidden={stage !== 3} className="kb-stack">
-      {comparison.data && (!current || comparison.data.search_id !== searchId || activeJob(work.query.data) || comparison.data.preview.model.kind !== model?.kind) && <p className="note">This saved answer keeps its original inputs. The current controls may describe another attempt.</p>}
+      {comparison.data && (revision !== answerRevision || !current || comparison.data.search_id !== searchId || activeJob(work.query.data) || comparison.data.preview.model.kind !== model?.kind) && <p className="note">This saved answer keeps its original inputs. The current controls may describe another attempt.</p>}
       <Answers comparison={comparison.data} currentSearch={searchId} waiting={comparison.isLoading} level={level} onInspect={inspect}
         actions={comparison.data && <>
           <div className="kb-actions"><button type="button" className="button" onClick={() => goTo(2)}>Try another answer model</button>

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { expect, it } from "vitest";
@@ -82,6 +82,47 @@ it("opens history read-only and retains the search after an experimental questio
   await user.click(button(/Answer and check stage/));
   expect(screen.getByRole("region", { name: "Answer comparison" })).toHaveTextContent("Three servers [1].");
   expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+});
+
+it.each(["model", "budget", "passages"])("labels the original answer when %s changes", async change => {
+  const user = userEvent.setup();
+  mount({ ["POST " + base + "/models/pin"]: { body: { ...model, step: 2, revision: digest, architecture: { block_size: 512 } } } },
+    "/knowledge/comparisons/" + ids.comparison);
+  await screen.findByRole("region", { name: "Answer comparison" });
+  if (change === "passages") {
+    await user.click(button(/Find passages stage/));
+    await user.click(await screen.findByRole("checkbox", { name: /Include/ }));
+  } else {
+    await user.click(button(/Build model input stage/));
+    if (change === "model") {
+      await user.selectOptions(await screen.findByLabelText("Answer model saved step"), "2");
+      await user.click(button("Pin answer model"));
+      await screen.findByText(/Pinned GPT run.*step 2/);
+    } else {
+      await user.clear(screen.getByLabelText("New token budget"));
+      await user.type(screen.getByLabelText("New token budget"), "4");
+    }
+  }
+  await user.click(button(/Answer and check stage/));
+  expect(screen.getByText(/This saved answer keeps its original inputs/)).toBeVisible();
+  expect(screen.getByRole("region", { name: "Answer comparison" })).toHaveTextContent("Three servers [1].");
+});
+
+it.each([false, true])("a late encoder pin preserves the current question and search method (switch=%s)", async switchMethod => {
+  const user = userEvent.setup();
+  let finish!: (value: { body: unknown }) => void;
+  const pending = new Promise<{ body: unknown }>(resolve => { finish = resolve; });
+  mount({ ["POST " + base + "/models/pin"]: () => pending }, "/knowledge/searches/" + ids.search);
+  await user.selectOptions(await screen.findByLabelText("Search method"), "scratch_encoder");
+  await user.selectOptions(await screen.findByLabelText("Search encoder run"), "b".repeat(12));
+  await user.click(button("Pin search encoder"));
+  await screen.findByText(/Checking the saved search encoder/);
+  await user.type(screen.getByLabelText("Question"), " changed");
+  if (switchMethod) await user.selectOptions(screen.getByLabelText("Search method"), "bm25");
+  await act(async () => { finish({ body: { run_id: "b".repeat(12), step: 2, revision: digest, context: 64, dimensions: 32, private: false } }); });
+  expect(screen.getByLabelText("Question")).toHaveValue(search.question + " changed");
+  expect(screen.getByLabelText("Search method")).toHaveValue(switchMethod ? "bm25" : "scratch_encoder");
+  if (switchMethod) expect(screen.getByLabelText("Current experiment setup")).toHaveTextContent("Word search (BM25)");
 });
 
 it("stops an active comparison and reopens its saved partial result without polling a terminal job", async () => {

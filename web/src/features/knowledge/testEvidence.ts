@@ -27,6 +27,7 @@ export const search = { ...evidence, id: ids.search, private: false, snapshot_id
 };
 export const model = { kind: "native", run_id: "a".repeat(12), step: 0, expected_revision: digest };
 export const preview = { ...evidence, model, identity: { revision: digest }, question,
+  provider_preview_digest: null,
   generation: { max_new_tokens: 1, temperature: 0, seed: 0, top_k: null, num_ctx: 4096 },
   mode: "with_without", private: true, weights_change: false, snapshot_id: ids.snapshot, snapshot_digest: digest,
   search_id: ids.search, search_digest: digest, selected_chunk_ids: [ids.chunk], source_map: [{ id: ids.chunk, text }],

@@ -83,7 +83,7 @@ export interface SourceCopy { id: string; text: string }
 export interface PromptArm {
   name: ArmName; text: string; messages: { role: string; content: string }[];
   segments: { kind: string; start: number; end: number; chunk_id: string | null }[];
-  payload?: Record<string, unknown>; ids?: number[]; decoded_input?: string;
+  payload?: Record<string, unknown>; ids?: number[]; decoded_input?: string; first_window_decoded_input?: string;
   pieces?: { id: number; text: string; byte_start: number; byte_end: number; kind: string }[];
   included_chunk_ids: string[]; omitted_chunks: { chunk_id: string; reason: string }[];
   first_window_chunk_ids?: string[];

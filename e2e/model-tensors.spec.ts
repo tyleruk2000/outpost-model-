@@ -68,6 +68,7 @@ test("opens exact private tensor values, checkpoint differences, a download and 
   await expect(consent).not.toBeChecked();
   await page.getByRole("link", { name: "Saved tensors" }).press("Enter");
   await expect(page).toHaveURL(/view=tensors$/);
+  await expect(page.getByRole("heading", { name: "Private saved tensors" })).toBeVisible();
   expect(tensorRequests).toHaveLength(0);
   await consent.press("Space");
   const panel = page.getByRole("region", { name: "Saved tensors", exact: true });

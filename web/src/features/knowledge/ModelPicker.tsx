@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { readOnlyRunsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
@@ -28,9 +28,21 @@ export function ModelPicker(props: Props) {
   const run = eligible.find(item => item.id === runId);
   const selected = run && steps(run).includes(Number(step)) && step !== "";
   const label = purpose === "answer" ? "Answer model" : "Search encoder";
+  const latest = useRef(props);
+  const active = useRef(false);
+  useLayoutEffect(() => { latest.current = props; });
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const pin = useMutation({ mutationFn: async (point: Point) => {
-    if (props.purpose === "answer") props.onPinned(await knowledge.pinNative(point));
-    if (props.purpose === "search") props.onPinned(await knowledge.pinEncoder(point));
+    if (props.purpose === "answer") {
+      const result = await knowledge.pinNative(point);
+      if (active.current && latest.current.purpose === "answer") latest.current.onPinned(result);
+    } else {
+      const result = await knowledge.pinEncoder(point);
+      if (active.current && latest.current.purpose === "search") latest.current.onPinned(result);
+    }
   } });
   const change = () => { setConsent(false); pin.reset(); onChange(); };
   return <div className="kb-stack">

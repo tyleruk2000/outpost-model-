@@ -167,6 +167,8 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
   const laterInput = decisionInput(later, 1);
   expect(laterInput.first).toBe(firstInput.first + 1);
   const laterNative = independent(run, 0, laterInput.ids);
+  // Finish opening A before selecting B: cancelling a browser read does not stop its CPU work.
+  await expect(inspector.getByRole("button", { name: "Calculate recorded input" })).toBeVisible();
   await page.getByRole("combobox", { name: "Compare with" }).selectOption("3");
   const paired = await calculate();
   expect(paired.input).toMatchObject(laterInput);

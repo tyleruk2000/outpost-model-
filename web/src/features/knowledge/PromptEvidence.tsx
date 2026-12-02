@@ -7,6 +7,21 @@ const segmentCopy: Record<string, string> = {
   instructions: "Application instructions", passage: "Reference passage", question: "Question", answer_prefix: "Answer prefix",
 };
 
+function SourceSpan({ text, start, cutoff }: { text: string; start: number; cutoff: number }) {
+  let offset = start;
+  const encoder = new TextEncoder();
+  const groups: { state: string; text: string }[] = [];
+  for (const character of text) {
+    const end = offset + encoder.encode(character).length;
+    const state = end <= cutoff ? "omitted" : offset < cutoff ? "partial" : "retained";
+    const last = groups.at(-1);
+    if (last?.state === state) last.text += character;
+    else groups.push({ state, text: character });
+    offset = end;
+  }
+  return groups.map((group, index) => <span key={index} data-window={group.state}>{group.text}</span>);
+}
+
 type PromptEvidenceProps = { preview: PromptPreview; level: Level; inspected?: string | undefined;
   onInspect?: ((id: string) => void) | undefined };
 
@@ -47,6 +62,9 @@ function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceP
   const { context } = arm;
   const known = context.input_tokens !== null;
   const visible = context.effective_first_tokens ?? 0;
+  const omitted = context.omitted_input_tokens ?? 0;
+  const cutoff = omitted ? arm.pieces?.[omitted]?.byte_start ?? byteRanges.at(-1)?.end ?? 0 : 0;
+  const firstWindow = arm.first_window_decoded_input ?? (omitted === 0 ? arm.decoded_input : undefined);
   const reserved = context.strict_through_output ? context.output_budget : 0;
   const label = (item: PromptArm["segments"][number]) => item.chunk_id ?
     `Reference [${arm.included_chunk_ids.indexOf(item.chunk_id) + 1}]` : segmentCopy[item.kind] ?? item.kind;
@@ -64,15 +82,27 @@ function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceP
         aria-pressed={index === segment} onClick={() => chooseSegment(index)}>{label(item)}</button>)}
     </div>
     <svg viewBox="0 0 100 10" preserveAspectRatio="none" role="img" className="kb-span-map"
-      aria-label={`Input segments by character count, ${length} characters`}>
+      aria-label={`Assembled source segments by character count, ${length} characters`}>
       {arm.segments.map((item, index) => <rect key={index} x={100 * item.start / (length || 1)} y="1" height="8"
         width={100 * (item.end - item.start) / (length || 1)} data-kind={item.kind}
         className={index === segment ? "kb-seg-band-selected" : "kb-seg-band"} />)}
     </svg>
-    {known ? <Text label={`Exact text for ${armTitle[arm.name]}`}>
+    {known ? <><p className="section__note">This is the assembled source text, before tokenisation and the context window.
+      Struck-through text is outside the first window. A dotted underline marks a character whose bytes straddle its boundary.</p>
+    <Text label={`Assembled source text for ${armTitle[arm.name]}`}>
       {arm.segments.map((item, index) => <span key={index} className="kb-segment-text" data-kind={item.kind} data-selected={index === segment}>
-        {codePoints(arm.text, item.start, item.end)}</span>)}
-    </Text> : <><p className="section__note">The lab assembles these text segments into roles for Ollama. Read the exact submitted roles below.</p>
+        <SourceSpan text={codePoints(arm.text, item.start, item.end)} start={byteRanges[index]?.start ?? 0} cutoff={cutoff} /></span>)}
+    </Text>
+    <section className="kb-budget" aria-label="First input window">
+      <h4>What the model receives first</h4>
+      <p>{omitted} tokens from the beginning are outside the first window. The remaining {visible} token IDs enter the model to predict the first new token.</p>
+      {firstWindow !== undefined ? <Text label="Decoded first input window">{firstWindow}</Text> :
+        <p>This older receipt did not save the decoded first window. Inspect its saved token IDs below.</p>}
+      <p className="section__note">The text above decodes those IDs for you to read. An unknown character becomes an unknown token;
+        a byte sequence cut through a character can decode as �. The original source text is kept above, but it is not all necessarily represented in these IDs.</p>
+      <details className="kb-details"><summary>Exact first-window token IDs</summary><Text label="First-window token IDs">{arm.ids?.slice(omitted).join(", ")}</Text></details>
+    </section>
+    </> : <><p className="section__note">The lab assembles these text segments into roles for Ollama. Read the exact submitted roles below.</p>
       <Text label={`Assembled text for ${armTitle[arm.name]}`}>
         {arm.segments.map((item, index) => <span key={index} className="kb-segment-text" data-kind={item.kind} data-selected={index === segment}>
           {codePoints(arm.text, item.start, item.end)}</span>)}
@@ -129,11 +159,11 @@ function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceP
       <div className="kb-actions"><button type="button" className="button button--small" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous tokens</button>
         <span>{page * piecePageSize + 1}–{Math.min((page + 1) * piecePageSize, arm.pieces.length)} of {arm.pieces.length}</span>
         <button type="button" className="button button--small" disabled={(page + 1) * piecePageSize >= arm.pieces.length} onClick={() => setPage(page + 1)}>Next tokens</button></div>
-      <Table label="Exact token pieces and byte spans" headings={["Position", "ID", "Piece", "Byte start", "Byte end", "Kind"]}>
+      <Table label="Exact token pieces and byte spans" headings={["Position", "ID", "Piece", "Byte start", "Byte end", "Kind", "First window"]}>
         {arm.pieces.slice(page * piecePageSize, (page + 1) * piecePageSize).map((item, i) => {
           const index = i + page * piecePageSize;
           return <tr key={index} data-selected={piece === index}><th scope="row">{index + 1}</th>
-            <td>{item.id}</td><td><code>{JSON.stringify(item.text)}</code></td><td>{item.byte_start}</td><td>{item.byte_end}</td><td>{item.kind}</td></tr>;
+            <td>{item.id}</td><td><code>{JSON.stringify(item.text)}</code></td><td>{item.byte_start}</td><td>{item.byte_end}</td><td>{item.kind}</td><td>{index < omitted ? "Outside window" : "Retained"}</td></tr>;
         })}
       </Table>
       <details className="kb-details"><summary>All encoded IDs and decoded text</summary>
