@@ -437,3 +437,17 @@
 {"id":"int-eda3755d","kind":"field_change","created_at":"2026-12-02T14:05:18.573907Z","actor":"Tyler Allen","issue_id":"lab-sf8.10","extra":{"field":"status","new_value":"open","old_value":"deferred"}}
 {"id":"int-cd9238d4","kind":"field_change","created_at":"2026-12-02T14:05:19.458594Z","actor":"Tyler Allen","issue_id":"lab-qp8","extra":{"field":"status","new_value":"open","old_value":"deferred"}}
 {"id":"int-9b2869f9","kind":"field_change","created_at":"2026-12-02T14:05:19.927247Z","actor":"Tyler Allen","issue_id":"lab-3cn","extra":{"field":"status","new_value":"open","old_value":"deferred"}}
+{"id":"int-5be2a8cb","kind":"field_change","created_at":"2026-12-02T15:01:47.241505Z","actor":"Tyler Allen","issue_id":"lab-sf8.9","extra":{"field":"status","new_value":"in_progress","old_value":"open"}}
+{"id":"int-513bd761","kind":"field_change","created_at":"2026-12-02T15:01:47.407538Z","actor":"Tyler Allen","issue_id":"lab-sf8.10","extra":{"field":"status","new_value":"in_progress","old_value":"open"}}
+{"id":"int-0d50f984","kind":"field_change","created_at":"2026-12-02T15:01:47.565509Z","actor":"Tyler Allen","issue_id":"lab-djc.2.1","extra":{"field":"status","new_value":"in_progress","old_value":"open"}}
+{"id":"int-fd8051b2","kind":"field_change","created_at":"2026-12-02T15:01:47.725521Z","actor":"Tyler Allen","issue_id":"lab-qp8","extra":{"field":"status","new_value":"in_progress","old_value":"open"}}
+{"id":"int-35fe4254","kind":"field_change","created_at":"2026-12-02T15:01:47.882519Z","actor":"Tyler Allen","issue_id":"lab-3cn","extra":{"field":"status","new_value":"in_progress","old_value":"open"}}
+{"id":"int-9b02f93b","kind":"field_change","created_at":"2026-12-02T15:01:48.053637Z","actor":"Tyler Allen","issue_id":"lab-uiq","extra":{"field":"status","new_value":"in_progress","old_value":"open"}}
+{"id":"int-bb3b5d8a","kind":"field_change","created_at":"2026-12-02T15:46:07.986711Z","actor":"Tyler Allen","issue_id":"lab-sf8.11","extra":{"field":"status","new_value":"in_progress","old_value":"open"}}
+{"id":"int-b5a372a9","kind":"field_change","created_at":"2026-12-02T16:11:28.38377Z","actor":"Tyler Allen","issue_id":"lab-sf8.9","extra":{"field":"status","new_value":"closed","old_value":"in_progress"}}
+{"id":"int-bcc9444f","kind":"field_change","created_at":"2026-12-02T16:11:29.368779Z","actor":"Tyler Allen","issue_id":"lab-sf8.10","extra":{"field":"status","new_value":"closed","old_value":"in_progress"}}
+{"id":"int-ebf7364e","kind":"field_change","created_at":"2026-12-02T16:11:29.868809Z","actor":"Tyler Allen","issue_id":"lab-djc.2.1","extra":{"field":"status","new_value":"closed","old_value":"in_progress"}}
+{"id":"int-926159cd","kind":"field_change","created_at":"2026-12-02T16:11:30.369635Z","actor":"Tyler Allen","issue_id":"lab-qp8","extra":{"field":"status","new_value":"closed","old_value":"in_progress"}}
+{"id":"int-ca186f7e","kind":"field_change","created_at":"2026-12-02T16:11:30.927772Z","actor":"Tyler Allen","issue_id":"lab-3cn","extra":{"field":"status","new_value":"closed","old_value":"in_progress"}}
+{"id":"int-daf294b6","kind":"field_change","created_at":"2026-12-02T16:11:31.439819Z","actor":"Tyler Allen","issue_id":"lab-uiq","extra":{"field":"status","new_value":"closed","old_value":"in_progress"}}
+{"id":"int-b6a7bd16","kind":"field_change","created_at":"2026-12-02T16:11:31.950785Z","actor":"Tyler Allen","issue_id":"lab-sf8.11","extra":{"field":"status","new_value":"closed","old_value":"in_progress"}}
