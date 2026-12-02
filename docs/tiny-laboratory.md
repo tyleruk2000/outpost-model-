@@ -194,3 +194,14 @@ page explains an invalid count, and adjusts an older count when fewer updates
 remain. **Replay saved update** reads saved evidence without training again.
 **Repeat prediction** performs inference with the chosen checkpoint and reports
 the text position selected above; it does not update weights.
+
+## Connect the tables to the whole network
+
+[Brendan Bycroft’s LLM visualisation](https://bbycroft.net/llm) offers a spatial
+walkthrough: start with the embedding stage and locate the IDs, the embedding-table
+lookup and the resulting vector. It is a separate demonstration, not this Tiny
+model. Come back to [Tiny → Learn](http://127.0.0.1:8321/tiny-laboratory) and **View network connections** to inspect
+the saved weights in your own example. For another pretrained model's attention
+and probability views, try [Transformer Explainer](https://poloclub.github.io/transformer-explainer/).
+The [Dentro collection](https://dentro.de/ai/visualizations/) gathers additional
+visual explanations. Opening these links is optional; the lab's lessons work offline.

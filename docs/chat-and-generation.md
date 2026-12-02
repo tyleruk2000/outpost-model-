@@ -282,3 +282,15 @@ finished to stop the practice server.
 practice server, exact commands and a saved evidence file. Compare two actual
 replies from the same checkpoint, inspect recorded probabilities and follow
 the first calculation without changing your usual lab data.
+
+## See the next-token loop another way
+
+If the loop is still hard to picture, open
+[Dentro’s next-token graphic](https://dentro.de/ai/visualizations/next-word-prediction/graphic.html).
+Pause when a token is selected and find where it joins the next input. Its example
+uses recorded sequences; the four displayed candidate bars are renormalised over
+that shortlist. The moving diagram illustrates the process. These are not your
+model's values. Return to [Chat → Explain this reply](http://127.0.0.1:8321/chat) for your actual saved
+reply, or [Follow one example](http://127.0.0.1:8321/learn/follow) for the calculations leading to a prediction.
+The [visual reference library](resources.md#visual-learning-library) has more
+ways to see embeddings, attention and network shapes.

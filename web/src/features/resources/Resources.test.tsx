@@ -56,7 +56,7 @@ describe("Resources", () => {
 
   it.each([
     ["training", ["TensorFlow Playground", "TensorBloom", "LLaMA-Factory"]],
-    ["forward-pass", ["Transformer Explainer"]],
+    ["forward-pass", ["Transformer Explainer", "Dentro AI visualisations", "Dentro next-token prediction", "Brendan Bycroft’s LLM visualisation"]],
     ["comparison", ["Weights & Biases", "TensorBoard", "trackio"]],
     ["timeline", ["TensorBloom", "TensorBoard"]],
     ["hardware", ["Weights & Biases system metrics", "TensorBoard Profiler"]],
@@ -77,4 +77,23 @@ describe("Resources", () => {
     }
     expect(fetch).not.toHaveBeenCalled();
   });
+});
+
+it("links the requested visual references with local practice and evidence descriptions", async () => {
+  const fetch = fakeFetch({});
+  renderWithApp(<Resources />);
+  for (const [title, destination] of [
+    ["Dentro AI visualisations", "/learn/follow"], ["Dentro next-token prediction", "/chat"],
+    ["Brendan Bycroft’s LLM visualisation", "/tiny-laboratory"], ["Transformer Explainer", "/learn/follow"],
+  ]) {
+    const link = screen.getByRole("link", { name: title });
+    link.focus(); expect(link).toHaveFocus();
+    expect(link).toHaveAttribute("target", "_blank");
+    const card = within(link.closest("li")!);
+    await userEvent.click(card.getByText("What to try"));
+    expect(card.getByText(/Evidence:/)).toBeVisible();
+    expect(card.getByRole("link", { name: /Try in Model lab:/ })).toHaveAttribute("href", destination);
+  }
+  expect(fetch).not.toHaveBeenCalled();
+  expect(document.querySelector("iframe, link[rel=prefetch], link[rel=preconnect]")).toBeNull();
 });

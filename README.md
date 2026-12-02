@@ -1002,6 +1002,17 @@ weights, and tracking-copy timestamps from actual training time.
   [contributing](CONTRIBUTING.md) and [adding a model kind](docs/adding-a-model-kind.md)
   explain terms and interfaces.
 
+### More visual explanations
+
+The **Resources** page links [Dentro’s visual learning collection](https://dentro.de/ai/visualizations/),
+its [next-token loop](https://dentro.de/ai/visualizations/next-word-prediction/graphic.html),
+[Polo Club’s Transformer Explainer](https://poloclub.github.io/transformer-explainer/)
+and [Brendan Bycroft’s model walkthrough](https://bbycroft.net/llm).
+Each selected reference explains what to try, which model or example its numbers
+belong to, and where to practise with your own saved model. These external links
+are optional; opening Model lab does not fetch their examples or send your text.
+See the [reference guide](docs/resources.md#visual-learning-library).
+
 ## Roadmap
 
 1. **Deeper look and scratch GPT.** Built in this lab, with tokenisers,

@@ -21,6 +21,8 @@ export function ResourceList({ entries, compact = false }: { entries: ResourceLi
                   <summary>What to try<span className="visually-hidden"> in {entry.title}</span></summary>
                   <p>{entry.look}</p>
                   <p>{entry.when}</p>
+                  {entry.evidence && <p><strong>Evidence:</strong> {entry.evidence}</p>}
+                  {entry.lab && <p><a href={entry.lab.href}>Try in Model lab: {entry.lab.title}</a></p>}
                 </details>}
                 <span className="elsewhere__checked">Checked <time dateTime={entry.checked}>{entry.checked}</time>.</span>
               </>

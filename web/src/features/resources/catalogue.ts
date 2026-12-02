@@ -1,7 +1,7 @@
 /** Official pages read when each entry was added. The printed guide is checked against these entries. */
 export type ResourceTopic = "training" | "forward-pass" | "comparison" | "timeline" | "hardware";
 
-export type ResourceLink = { title: string; href: string } & (
+export type ResourceLink = { title: string; href: string; evidence?: string; lab?: { title: string; href: string } } & (
   | { checked: string; what: string; look: string; when: string }
   | { checked: null }
 );
@@ -21,6 +21,8 @@ export const resources: Resource[] = [
   },
   {
     title: "Transformer Explainer",
+    evidence: "A live pretrained GPT-2 small model running in that site’s browser page. Its values are not results from your selected Model lab model.",
+    lab: { title: "Follow one example", href: "/learn/follow" },
     href: "https://poloclub.github.io/transformer-explainer/",
     group: "Following a prompt",
     topics: ["forward-pass"],
@@ -98,5 +100,35 @@ export const resources: Resource[] = [
     what: "A guide to profiling TensorFlow programs.",
     look: "Find the step-time breakdown to see how much time goes into reading input and how much into computation.",
     when: "Use it when you need to identify which part of a training step is holding up the rest.",
+  },
+  {
+    title: "Dentro AI visualisations",
+    href: "https://dentro.de/ai/visualizations/",
+    group: "Visual learning library", topics: ["forward-pass"], checked: "2026-12-02",
+    what: "Dentro’s collection of visual explanations of tokens, networks and text generation.",
+    look: "Choose one topic you find difficult, then follow one token through the linked example. Start with tokens before attention.",
+    when: "Use this collection to find another explanation, then return to Follow one example with your own saved model.",
+    evidence: "A directory of independent resources, not measurements from your model. Only the selected references described here have been checked.",
+    lab: { title: "Follow one example", href: "/learn/follow" },
+  },
+  {
+    title: "Dentro next-token prediction",
+    href: "https://dentro.de/ai/visualizations/next-word-prediction/graphic.html",
+    group: "Following a prompt", topics: ["forward-pass"], checked: "2026-12-02",
+    what: "An animated loop connects input tokens, model processing, candidate scores and the next piece of text.",
+    look: "Pause after a token is chosen. Find it at the end of the next input, then compare the available temperature settings.",
+    when: "Start here if generating a reply still feels like one operation. Return to Chat to examine a reply from your own model.",
+    evidence: "The page loads recorded token sequences and scores. Motion illustrates the process; its bars renormalise the four displayed candidates, not the whole vocabulary.",
+    lab: { title: "Chat and explain a reply", href: "/chat" },
+  },
+  {
+    title: "Brendan Bycroft’s LLM visualisation",
+    href: "https://bbycroft.net/llm",
+    group: "Following a prompt", topics: ["forward-pass"], checked: "2026-12-02",
+    what: "A spatial walkthrough of the numerical blocks used when a language model processes text.",
+    look: "Start at the embedding stage. Locate the input IDs, the table they select from and the resulting vectors before moving on to attention.",
+    when: "Use it after trying tokenisation to connect table shapes to the larger network. Return to Tiny to inspect your saved weights and connections.",
+    evidence: "The checked nano-gpt walkthrough uses a worked letter-sorting example with its own weights. It is not your checkpoint; other model modes are not covered by this check.",
+    lab: { title: "Tiny laboratory", href: "/tiny-laboratory" },
   },
 ];

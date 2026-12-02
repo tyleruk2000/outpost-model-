@@ -1,0 +1,19 @@
+# First-use dataset and learning-reference review
+
+Approved for the sample shortcut, upload recovery and local reference links. The review checked the first finding in the [first-use audit](2026-12-02-first-use-all-pages-review.md) against the Datasets form and landing screen.
+
+- The landing page offers **Try the built-in sample** in the first 390 × 900 viewport and links to **Start with a tiny model** in the teaching area. The sample opens a draft with the built-in source selected and listed once, an editable name, and **Make dataset** enabled. Opening or cancelling the draft sends no dataset creation request. Pressing **Make dataset** sent one request with the one sample source. The real dataset became ready, and its Overview linked to making a tokeniser with that dataset selected.
+- Cancel followed by ordinary **New dataset** restores the blank Folder draft. I found a conflict between the re-import deep link and the sample shortcut before verification. The route originally kept selecting Upload files after cancellation. The corrected browser flow followed **Re-import source files**, cancelled, selected the sample, then cancelled and opened ordinary New. Each entry showed its own correct source picker.
+- I uploaded two authored notes, removed one of their temporary receipts through the lab API, and submitted the draft. The actual missing-upload error supplied its ID. The screen identified both rows by receipt ID. Removing the named row and activating **Choose replacement files** kept the other row and draft name, focused the file picker, and sent no resubmission. The next deliberate submission used the retained receipt and its replacement. The prepared text was still readable after deleting its temporary upload. A separate unreadable PDF produced a failed background build. After removing its upload, **Retry build** offered the working re-import link. The picker and Storage both described startup cleanup, the greater-than-24-hour threshold, last use, ZIP preview and independent saved copies.
+- I used Enter to open the four Resources disclosures. Their evidence descriptions and local practice links were readable. I activated all four external anchors by keyboard, intercepted and aborted each destination locally, and opened each local practice link by keyboard. Ordinary browsing produced no external requests.
+- The built Chromium journey passed with page-error and horizontal-overflow checks at 1,440 px and 390 px in light and dark. The 24 screenshots cover the sample form, upload teaching, draft recovery, failed-build recovery, Storage and Resources. The fixture used a disposable server and authored data. The browser exercised file uploads; the Outpost re-selection instruction remains covered by the earlier i6r review.
+
+The teaching banner still showed the older **New dataset** instruction in the captured sample flow. The upload paragraph appeared twice when the Upload files picker and staged rows were visible together. The direct Tiny link was below the teaching card at 390 px. These are presentation observations for the remaining first-use audit.
+
+Verification was `pnpm exec playwright test backlog-learning.spec.ts --trace retain-on-failure --output /private/tmp/modellab-first-use-backlog` from `e2e`. The test passed in 9.8 seconds, 14.7 seconds including the production build and server. The local test server shut down. The expected malformed-PDF diagnostic applied only to the authored failure fixture. `git diff --check` passed.
+
+Parent follow-up: updated both teaching-banner instructions to the direct sample
+button. Replaced the duplicate full upload policy beside staged rows with a short
+reminder; the detailed lifecycle remains in the upload picker and Storage.
+The direct Tiny link stays alongside the existing Follow route; its precise page
+position is part of the broader learning-first layout work.
