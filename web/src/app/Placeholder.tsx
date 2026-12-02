@@ -15,10 +15,10 @@ export function PlaceholderPage({ title, lede, topic = "lab_overview" }: { title
   );
 }
 
-export function NotFound() {
+export function NotFound({ destination = "/datasets", returnLabel = "Go to datasets" }: { destination?: string; returnLabel?: string }) {
   return (
     <Page title="Not found">
-      <Empty title="There is no page here" hint="The address may be mistyped, or point to something that has gone." action={<Link to="/datasets">Go to datasets</Link>} />
+      <Empty title="There is no page here" hint="The address may be mistyped, or point to something that has gone." action={<Link to={destination}>{returnLabel}</Link>} />
     </Page>
   );
 }

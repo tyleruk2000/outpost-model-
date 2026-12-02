@@ -5,6 +5,7 @@
  */
 
 import { Route, Routes } from "react-router";
+import { NotFound } from "../../app/Placeholder";
 import { CompareRuns } from "./CompareRuns";
 import { OneStep } from "./OneStep";
 import { RunList } from "./RunList";
@@ -20,6 +21,7 @@ export function RunsScreen() {
       <Route path=":id" element={<RunView />} />
       <Route path=":id/one-step" element={<OneStep />} />
       <Route path=":id/timeline" element={<Timeline />} />
+      <Route path="*" element={<NotFound destination="/runs" returnLabel="Back to runs" />} />
     </Routes>
   );
 }

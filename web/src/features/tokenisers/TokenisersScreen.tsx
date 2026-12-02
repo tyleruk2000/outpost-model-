@@ -2,6 +2,7 @@
 
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router";
+import { NotFound } from "../../app/Placeholder";
 import { Loading } from "../../components/StateViews";
 import { TokeniserProgressProvider } from "./progress";
 import { TokeniserDetail } from "./TokeniserDetail";
@@ -17,6 +18,7 @@ export function TokenisersScreen() {
         <Route index element={<TokeniserList />} />
         <Route path="compare" element={<Suspense fallback={<Loading label="Opening tokeniser comparison" />}><TokeniserCompare /></Suspense>} />
         <Route path=":id" element={<TokeniserDetail />} />
+        <Route path="*" element={<NotFound destination="/tokenisers" returnLabel="Back to tokenisers" />} />
       </Routes>
     </TokeniserProgressProvider>
   );

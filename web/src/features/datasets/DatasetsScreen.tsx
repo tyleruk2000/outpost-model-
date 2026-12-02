@@ -1,6 +1,7 @@
 /** The Datasets screen: the list at `/datasets`, one dataset at `/datasets/<id>`. */
 
 import { Route, Routes } from "react-router";
+import { NotFound } from "../../app/Placeholder";
 import { DatasetDetail } from "./DatasetDetail";
 import { DatasetList } from "./DatasetList";
 import "./datasets.css";
@@ -11,6 +12,7 @@ export function DatasetsScreen() {
       <Routes>
         <Route index element={<DatasetList />} />
         <Route path=":id" element={<DatasetDetail />} />
+        <Route path="*" element={<NotFound destination="/datasets" returnLabel="Back to datasets" />} />
       </Routes>
     </div>
   );
