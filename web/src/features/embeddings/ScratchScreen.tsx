@@ -32,7 +32,10 @@ function ScratchScreen({ mode }: { mode: "inspect" | "evaluate" }) {
   const full = search.get("step");
   const linkRun = requested ?? run?.id;
   const change = (runId: string, exact?: string) => setSearch({ run: runId, ...(exact !== undefined ? { step: exact } : {}) });
-  return <Page title={title} actions={<Link className="button" to="/guides/embedding-training">Encoder training guide</Link>}>
+  return <Page title={title} lede={mode === "inspect"
+    ? "See how one saved encoder turns a question and a passage into numbers the search can compare."
+    : "Check whether the same document search returns more useful passages after training."}
+    actions={<Link className="button" to="/guides/embedding-training">Encoder training guide</Link>}>
     <div className="corpus corpus-stack">
       <nav className="corpus-view-switch" aria-label="Embeddings stages">
         <Link className="button" to={run && inputEvidence(run) ? prepareEvidencePath(inputEvidence(run)!.bundle_id) : "/embeddings"}>Prepare</Link>

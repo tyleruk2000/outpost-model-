@@ -1,30 +1,82 @@
 # Teach a model to compare a question and a passage
 
-A search system needs to decide which passages might help with a question.
-A **passage encoder** turns text into a list of numbers called a **vector**.
-It applies the same calculation to a question and to each passage, then compares
-their vectors. Each text goes through separately; both passes use the same
-saved weights. This pattern is a **bi-encoder**. Training adjusts that
-calculation using your recorded answers.
+A field-station technician asks how to fill the brine pump before powering it.
+The manual calls this priming. Document search is useful when it can return
+that instruction even if the technician remembers different words.
 
-Start with the [corpus lesson](embedding-lab.md). Its source passages, questions
-and grades give this model something concrete to practise. Keep the source
-inspector available: a high score only tells you what the model preferred.
-Reading the passage tells you whether it contains useful evidence.
+A **passage encoder** turns a whole question or passage into a list of numbers
+called a **vector**. Both texts go through the same saved encoder separately.
+This pattern is a **bi-encoder**. Search ranks the original passages by
+comparing those vectors. The technician can read the results directly. A
+separate answer-writing model can also read those results as evidence.
 
 ```mermaid
-flowchart TD
-  accTitle: The encoder's job in search
-  accDescr: Apply the same encoder weights to a question and to each passage. Compare the resulting vectors to rank passages, then inspect the original text to check whether they help answer the question.
-  Q["Question text"] --> EQ["Encode the question separately"]
-  P["Passage text"] --> EP["Encode the passage separately"]
+flowchart LR
+  accTitle: How the technician finds an instruction
+  accDescr: Prepare passages from manuals and save their vectors. Turn a new question into a vector using the same encoder weights. Compare the vectors to rank passages, then read the sources or supply their text to a separate answer model.
+  D["Manuals"] --> P["Prepared passages"] --> EP["Encode each passage"] --> PV["Stored passage vectors"]
+  Q["Technician's question"] --> EQ["Encode the question"] --> QV["Question vector"]
   W["One shared set of saved weights"] -.-> EQ
   W -.-> EP
-  EQ --> QV["Question vector"]
-  EP --> PV["Passage vector"]
   QV --> C["Compare the two vectors"]
   PV --> C
-  C --> R["Rank passages, then check their text"]
+  C --> R["Rank passages"] --> S["Return source text"]
+  S -.-> A["Optional answer-writing model"]
+```
+
+An existing search service can keep a **vector index**, a searchable collection
+of passage vectors linked to their text. Knowledge in the lab computes the
+passage vectors when it searches the selected document snapshot. Inside the
+encoder, a different table holds
+learned numbers for individual text pieces. If you change the encoder weights
+or text preparation, rebuild the index with that same new calculation.
+
+## Try the field-station lesson
+
+1. Open **Embeddings → Open the field-station example**. Read the pump question,
+   passages and grades in [Prepare](embedding-lab.md).
+2. Open **Train a scratch encoder** and look at the eligible Train questions.
+   Start the CPU run and open **Inspect encoder** at update 0. Replay its next
+   update to see the actual grades, loss and change to one weight.
+3. In **Evaluate**, compare update 0 with update 24. Choose **Final · held back**,
+   then **How do I mark arrivals when the deck was wet?**. Compare the same
+   passage across both saves and open its original text.
+4. Follow **Open Knowledge to try document search**. Prepare a separate document
+   snapshot, select **Saved scratch encoder**, pin the later step you compared,
+   and ask a question. Read the returned passages, or choose **Build model input**
+   with a separate saved GPT to inspect the exact evidence supplied to it.
+
+Knowledge uses the documents you actually prepare. The Evaluate page uses a
+fixed, graded collection. To follow those same passages in Knowledge, set
+**Show first results** to 4 and open each of the four Final passages. In
+Datasets, add each stored passage as a separate pasted-text source in one
+dataset. Append a short line such as “Field-station reference copy.” after each
+passage. Datasets holds back the final tenth of each paste, and the extra line
+keeps each original passage in one record. Prepare the dataset in Knowledge
+with a chunk size of 256 and zero overlap. Pin the same later checkpoint, and
+use the same wet-arrivals question. The extra validation fragments also enter
+the search inventory, so ranks can differ. The original passages' encoded
+prefixes can still give the same cosine scores.
+
+In one browser run with three questions per update, the direct register
+instruction had cosine **0.0239358** at update 24. It came first among the
+four Final candidates and fifth among the eight Knowledge candidates.
+Select the register passage in Knowledge to see the same instruction in
+the separate GPT’s input. The preview confirms which text reached that
+model’s first window. Its presence supplies evidence for an answer.
+
+Outpost is an example of where a search system
+could use an encoder. This lesson uses the lab's native documents and models.
+
+```mermaid
+flowchart LR
+  accTitle: How this lab teaches its scratch encoder
+  accDescr: Start with the chosen small model, starting weights and fixed character table. Score a labelled Train question against known useful passages and explicitly unrelated candidates. Calculate a loss, use a gradient to update the weights, and compare ranks on a held-back question after the run.
+  I["CPU model, seed and fixed character table"] --> Q["Labelled Train question and allowed passages"]
+  Q --> S["Full similarity scores"]
+  G["Saved relevance grades"] --> L["Loss from useful passages' combined share"]
+  S --> L --> W["Gradient and weight update"] --> R["Ranks with changed weights"]
+  R --> F["Check a held-back question"]
 ```
 
 **Why use numbers?** A model needs a calculation that training can change.
@@ -347,7 +399,30 @@ process works; they do not establish reliability on a real library. Keep wins,
 ties, regressions, clipping and missing evidence visible. Use the
 [evaluation guide](real-world/evaluation.md) to plan a broader measurement.
 
+The **Same passages at two saved updates** table pairs returned rows by passage
+identity. It shows the saved grade and the measured rank and full cosine from
+each save. Choose a passage name to read the stored text and original excerpt.
+Increase **Show first results** for more rows. A missing row supplies no
+passage-level score in this view. The “first known answer” figure is measured
+across the full fixed inventory.
+
+For **How do I mark arrivals when the deck was wet?**, one recorded default CPU
+run compared 4 passages, all graded, with 2 known answers. The table shows the
+two known answer passages from that run.
+
+| Saved passage | Grade | Update 0 rank and cosine | Update 24 rank and cosine |
+| --- | --- | --- | --- |
+| Write the wet arrivals register | 3 · Direct answer | 2 · 0.839285 | 1 · 0.008338 |
+| Transfer morning arrivals | 2 · Part of an answer | 1 · 0.848433 | 3 · −0.193931 |
+
+The first known-answer rank stayed at 1. The direct answer replaced the
+partial one in that spot. The direct answer’s cosine fell while its rank improved
+because the other passages’ scores moved too. Open its source to read the
+instruction about the circle in the green register.
+
 ## Follow the same calculation outside the app
+
+### Run the field-station encoder and check its numbers
 
 The [terminal walkthrough](../examples/embeddings/README.md#train-a-real-encoder-on-the-example)
 prepares the example, trains the real PyTorch encoder, opens a saved step in a
@@ -355,6 +430,24 @@ new process, compares its ranks and checks its arithmetic with NumPy. It uses
 the lab's implementation and file format. The command entry point is
 [scratch.py](../examples/embeddings/scratch.py). Reading the code gives you the
 individual operations that a larger training system also needs.
+
+Use a new folder from the repository root. Fill in the printed bundle and run
+IDs before running their next commands.
+
+```sh
+encoder_lesson_data="$(mktemp -d)"
+uv run --project server --offline --no-sync python examples/embeddings/prepare.py \
+  --data-dir "$encoder_lesson_data" authored
+
+encoder_bundle='paste the printed bundle_id here'
+uv run --project server --offline --no-sync python examples/embeddings/scratch.py \
+  --data-dir "$encoder_lesson_data" train --bundle "$encoder_bundle"
+
+encoder_run='paste the printed run_id here'
+uv run --project server --offline --no-sync python examples/embeddings/scratch.py \
+  --data-dir "$encoder_lesson_data" evaluate --run "$encoder_run" \
+  --earlier 0 --later 24 --query mark-wet-arrivals --top-k 4
+```
 
 | Part of this lesson | What you need in a larger search project | Why keep it? |
 | --- | --- | --- |

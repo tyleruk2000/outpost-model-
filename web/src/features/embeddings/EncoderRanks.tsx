@@ -3,13 +3,15 @@ import { Link } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { TableScroll } from "../../components/TableScroll";
 import { useRunMetrics } from "../runs/metrics";
 import { type Split } from "./api";
 import { prepareEvidencePath } from "./evidenceLinks";
 import { ObservationDetails, RequestFeedback } from "./EncoderMeasurements";
-import { splitNames } from "./Passages";
+import { GradeLabel } from "./Grades";
+import { SavedPassage, splitNames } from "./Passages";
 import { SavedQuestionPicker, StepSelect } from "./ScratchControls";
-import { numberReading, scratchApi, type RankArm, type RankReceipt } from "./scratchApi";
+import { numberReading, scratchApi, type RankArm, type RankReceipt, type RankRow } from "./scratchApi";
 import { fullStep, settledEncoder, useSavedEvidence } from "./scratchState";
 
 export function EncoderRanks({ run, bundle, requested, steps, confirmed, permission }: {
@@ -114,11 +116,13 @@ function rankChange(a: number | null, b: number | null) {
 function RankResults({ result }: { result: RankReceipt }) {
   const { query } = result;
   const heading = useRef<HTMLHeadingElement>(null);
+  const [passage, setPassage] = useState("");
   useLayoutEffect(() => { heading.current?.focus(); }, [result]);
   return <section className="corpus-stack scratch-result" aria-label="Measured rank comparison">
     <h3 tabIndex={-1} ref={heading}>{query.text}</h3>
     <div className="scratch-inset corpus-stack" role="status">
       <strong>{splitNames[query.split]}{result.held_back ? " · held-back question" : ""}</strong>
+      {result.held_back && <p>This checks one Final question. A split-wide success rate would need the other eligible Final questions too.</p>}
       <p>{result.inventory_count} candidate passages · {result.judged_count} judged · {result.known_answer_count} known {result.known_answer_count === 1 ? "answer" : "answers"}.
         {" "}{query.coverage === "complete" ? "Complete coverage." : query.coverage === "partial" ? "Partial coverage." : "Coverage unknown."}</p>
       {query.answer_status === "declared_no_answer" ? <p>Declared no answer. The rows show similarity scores for this question. Use the saved grades to see the no-answer declaration.</p> :
@@ -126,10 +130,20 @@ function RankResults({ result }: { result: RankReceipt }) {
         <p><strong>First known answer.</strong> {rankChange(result.earlier.first_known_answer_rank, result.later.first_known_answer_rank)}</p>}
       <Link to={prepareEvidencePath(result.bundle_id, { question: query.id })}>Open question and saved grades</Link>
     </div>
-    <div className="scratch-inputs">
-      <RankColumn arm={result.earlier} result={result} />
-      <RankColumn arm={result.later} result={result} />
-    </div>
+    <RankTable result={result} selected={passage} onSelect={setPassage} />
+    {passage && <SavedPassage key={passage} bundleId={result.bundle_id} selected={passage} />}
+    <section className="scratch-inset corpus-stack" aria-label="Use the saved encoder in document search">
+      <h3>Try this encoder on documents</h3>
+      <p>In Knowledge, prepare a document snapshot from a ready dataset. Under Find passages, choose Saved scratch encoder, select run <strong>{result.run_id.slice(0, 8)}</strong> at saved step <strong>{result.later.step}</strong>, then pin it. Enter the question above to search those documents.</p>
+      <p>Knowledge uses the passages in that snapshot, so its results can differ from this fixed comparison. Read the retrieved text or open Build model input to see what evidence a separate answer model would receive.</p>
+      <Link to="/knowledge">Open Knowledge to try document search</Link>
+    </section>
+    <details><summary>Per-update rows, source links and measurements</summary>
+      <div className="scratch-inputs">
+        <RankColumn arm={result.earlier} result={result} />
+        <RankColumn arm={result.later} result={result} />
+      </div>
+    </details>
     <details><summary>Exact comparison identity</summary>
       <dl className="corpus-data">
         <dt>Earlier checkpoint revision</dt><dd><code>{result.earlier.revision}</code></dd>
@@ -140,7 +154,41 @@ function RankResults({ result }: { result: RankReceipt }) {
   </section>;
 }
 
-const grades = { 0: "Irrelevant", 1: "Related", 2: "Part of an answer", 3: "Direct answer" };
+function RankTable({ result, selected, onSelect }: { result: RankReceipt; selected: string; onSelect: (id: string) => void }) {
+  const earlier = new Map(result.earlier.rows.map(row => [row.passage_id, row]));
+  const later = new Map(result.later.rows.map(row => [row.passage_id, row]));
+  const candidates = [...later.values(), ...result.earlier.rows.filter(row => !later.has(row.passage_id))];
+  if (!candidates.length) return <Empty title="No passage rows available" hint="Open the per-update measurements to check the inputs." />;
+  const label = "Same passages at two saved updates";
+  return <div className="corpus-stack">
+    <p>Compare each passage across the two saves. The rank orders the full cosine scores. The grade is separate evidence about how useful the passage is for this question. Increase Show first results to see more rows, or choose a passage to read its source text.</p>
+    {(result.earlier.unranked_count > 0 || result.later.unranked_count > 0) &&
+      <p>Some passages could not be ranked. Open the per-update measurements to check why.</p>}
+    <TableScroll label={label}><table className="data-table scratch-rank-table">
+      <caption>{label}</caption>
+      <thead><tr><th scope="col">Candidate passage</th><th scope="col">Saved grade</th>
+        <th scope="col">Update {result.earlier.step}</th><th scope="col">Update {result.later.step}</th></tr></thead>
+      <tbody>{candidates.map(row => {
+        const title = row.heading_path.join(" › ") || row.source_path;
+        return <tr key={row.passage_id}>
+          <th scope="row"><button className="button button--small" type="button"
+            aria-pressed={selected === row.passage_id}
+            aria-label={`Read passage: ${title}`}
+            onClick={() => onSelect(selected === row.passage_id ? "" : row.passage_id)}>{title}</button></th>
+          <td>{row.grade === null ? "No saved grade" : <GradeLabel grade={row.grade} />}</td>
+          <td><RankReading row={earlier.get(row.passage_id)} /></td><td><RankReading row={later.get(row.passage_id)} /></td>
+        </tr>;
+      })}</tbody>
+    </table></TableScroll>
+  </div>;
+}
+
+function RankReading({ row }: { row: RankRow | undefined }) {
+  if (!row) return "Outside returned rows";
+  return <>{row.rank === null ? "Unranked" : `Rank ${row.rank}`}
+    <br />Full cosine {row.cosine === null ? "unavailable" : numberReading(row.cosine)}</>;
+}
+
 function RankColumn({ arm, result }: { arm: RankArm; result: RankReceipt }) {
   return <section className="scratch-inset corpus-stack" aria-label={`Ranks at update ${arm.step}`}>
     <h3>Update {arm.step}{arm.step === 0 ? " · starting weights" : ""}</h3>
@@ -153,9 +201,8 @@ function RankColumn({ arm, result }: { arm: RankArm; result: RankReceipt }) {
         <Link to={prepareEvidencePath(result.bundle_id, { question: result.query.id, passage: row.passage_id })}>
           {row.heading_path.join(" › ") || row.source_path}
         </Link>
-        <p><span className="corpus-grade" data-grade={row.grade ?? "ungraded"}>
-          {row.grade === null ? "Ungraded" : `${row.grade} · ${grades[row.grade]}`}
-        </span>{" "}<span className="corpus-tag">{row.seen_in_update ? "Used in updates by this step" : "Unseen in updates at this step"}</span></p>
+        <p><GradeLabel grade={row.grade ?? undefined} />{" "}
+          <span className="corpus-tag">{row.seen_in_update ? "Used in updates by this step" : "Unseen in updates at this step"}</span></p>
       </li>)}
     </ol> : <Empty title="No ranked rows are available" />}
     <ObservationDetails observation={arm.observation} step={arm.step} />

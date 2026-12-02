@@ -556,8 +556,8 @@ usefulness is unknown. The colours label recorded grades, not model predictions.
 These screenshots use the authored field-station example. Its invented device
 codes make the distinctions easy to inspect. Read [the corpus lesson](docs/embedding-lab.md) for
 why those distinctions matter, family splits, changed boundaries and repeating
-the preparation outside the browser. Next, choose **Train a scratch encoder** to make
-a small encoder, the model that converts text into comparable lists of numbers.
+the preparation outside the browser. Next, choose **Train a scratch encoder**
+to follow a technician who needs to find the pump priming instructions.
 
 ### Follow a search model from text to a ranked passage
 
@@ -588,10 +588,11 @@ Replay leaves the saved checkpoint and the run untouched. The inspector shows
 the allowed passages, known-answer chances, loss, gradient and one weight change.
 
 In **Evaluate**, compare the starting model with a later saved model on the
-same questions and passage inventory. Rankings can improve, stay the same or
-worsen. Grades still come from the corpus; the model supplies the scores.
+same question and passage inventory. Read each candidate’s grade, score and
+rank at both saved steps, then open the source passage. Follow the link to
+**Knowledge** to pin the later encoder and search notes with it.
 
-![The same held-back question ranked at updates 0 and 24, with the original passage grades](docs/screenshots/encoder-ranking.png)
+![A held-back question with passage grades, paired ranks and cosine scores at updates 0 and 24, and a link to reuse the encoder in Knowledge](docs/screenshots/encoder-ranking.png)
 
 Read [the encoder lesson](docs/embedding-training.md) for the reason behind each
 calculation, worked diagrams and complete terminal and NumPy walkthroughs.
@@ -606,7 +607,10 @@ passages with word search or a saved scratch encoder, and review the passages
 before asking a model. Search only shows the ranked source text. Compare an
 answer using the question alone with an answer using the same question and
 the selected passages. Read the exact model input and check whether the
-answer follows from its citations.
+answer follows from its citations. The input table shows where each segment
+came from, why it is included and how many tokens overlap it in the full input
+and first model window. The model reads the selected passages without training
+on them. [Review the exact model input](docs/knowledge-base-lab.md#build-model-input).
 
 The lesson uses a saved native GPT or an explicitly connected installed
 local Ollama model. An updated import gives the model new evidence without
@@ -727,6 +731,10 @@ packing and representation, not language-model accuracy.
 [Compare saved tokenisers from a terminal](docs/compare-tokenisers.md), including
 fitting a BPE tokeniser in a separate practice lab. [Light-theme view](docs/screenshots/tokeniser-comparison-light.png).
 
+In a saved tokeniser, choose **Verify fitting text** to check the current training
+text against the recorded fitting input. Older tokenisers can show that this
+evidence was unrecorded. [Read what each tokeniser fits](docs/concepts/tokens.md).
+
 ### Count the pieces actually saved for training
 
 **Model microscope → Token frequencies** counts the IDs in the run's verified
@@ -794,6 +802,10 @@ percent accuracy. A short run can keep the same favourite piece, produce
 unreadable text or increase validation loss; the lesson displays those actual
 results. Read [one training step](docs/concepts/one-training-step.md) for why
 each stage exists and how to repeat the experiment with standard tools.
+
+New full checkpoints from ordinary GPT runs record the CPU dropout state when
+dropout is active. **Continue** can restore that stream on a compatible CPU
+runtime. [Follow a training update from a saved checkpoint](docs/inspect-training-update.md).
 
 ![The same real input compared at steps 0 and 24, with aligned next-piece chances, an actual changed weight, measured losses and saved samples](docs/screenshots/training-comparison.png)
 

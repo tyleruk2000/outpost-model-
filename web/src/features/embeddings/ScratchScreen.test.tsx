@@ -146,7 +146,10 @@ describe("scratch checkpoint evidence", () => {
     const user = userEvent.setup();
     const makeArm = (step: number, rank: number) => ({ step, revision: `revision-${step}`, observation: null,
       first_known_answer_rank: rank, invalid_query_reason: null, unranked_count: 0,
-      rows: [{ passage_id: "p", rank: 1, cosine: 0.5, grade: null, seen_in_update: false, heading_path: ["Example passage"] }] });
+      rows: [{ passage_id: "p", rank: step === 0 ? 2 : 1, cosine: step === 0 ? 0.5 : 0.7, grade: null,
+        seen_in_update: false, heading_path: ["Example passage"] }, ...(step === 0 ? [{
+        passage_id: "q", rank: 1, cosine: 0.8, grade: 3, seen_in_update: false, heading_path: ["Only earlier"],
+      }] : [])] });
     show(`/embeddings/evaluate?run=${runId}`, {
       [`POST ${base}/evaluate`]: { body: { run_id: runId, bundle_id: bundleId,
         query: { ...question, coverage: "partial" }, inventory_count: 4, judged_count: 1, known_answer_count: 1, held_back: false,
@@ -157,7 +160,11 @@ describe("scratch checkpoint evidence", () => {
     await user.selectOptions(screen.getByLabelText("Saved evaluation question"), question.id);
     await user.click(screen.getByRole("button", { name: "Compare saved ranks" }));
     expect(await screen.findByText(/Moved down from rank 1 to 3/)).toBeVisible();
-    expect(screen.getAllByText("Ungraded")).toHaveLength(2);
+    const paired = screen.getByRole("table", { name: "Same passages at two saved updates" });
+    expect(within(paired).getByRole("row", { name: /Example passage/ })).toHaveTextContent(/No saved grade.*Rank 2.*0.5.*Rank 1.*0.7/);
+    expect(within(paired).getByRole("row", { name: /Only earlier/ })).toHaveTextContent(/Direct answer.*Rank 1.*0.8.*Outside returned rows/);
+    expect(screen.getByRole("link", { name: "Open Knowledge to try document search" })).toHaveAttribute("href", "/knowledge");
+    await user.click(screen.getByText("Per-update rows, source links and measurements"));
     await user.click(screen.getByText("Measured retrieval at update 12"));
     expect(within(screen.getByRole("region", { name: "Ranks at update 12" }))
       .getByText("Checkpoint measurements unavailable at this update.")).toBeVisible();

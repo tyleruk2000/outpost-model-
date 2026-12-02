@@ -22,6 +22,11 @@
 }
 .scratch-inset summary { color: var(--ink-1); }
 .scratch-result { padding-block-start: var(--space-4); border-block-start: var(--line-width) solid var(--line-2); }
+.scratch-rank-table { min-inline-size: 32rem; }
+.scratch-rank-table th, .scratch-rank-table td { white-space: normal; }
+.scratch-rank-table th button { text-align: start; white-space: normal; }
+.scratch-training-examples tbody th { inline-size: 65%; }
+.scratch-training-examples tbody th p { margin-block-end: 0; font-weight: var(--weight-regular); }
 
 .scratch-facts {
   display: flex;

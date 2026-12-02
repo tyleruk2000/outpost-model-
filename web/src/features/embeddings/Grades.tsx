@@ -14,11 +14,11 @@ const evidenceNames = {
   independent_human: "Author-supplied independent human label",
 } as const;
 
-function EvidenceText({ evidence }: { evidence: Evidence }) {
+export function EvidenceText({ evidence }: { evidence: Evidence }) {
   return <>{evidenceNames[evidence.kind]} · {evidence.label}{evidence.note ? ` · ${evidence.note}` : ""}</>;
 }
 
-function GradeLabel({ grade }: { grade?: Grade }) {
+export function GradeLabel({ grade }: { grade?: Grade }) {
   return <span className="corpus-grade" data-grade={grade ?? "ungraded"}>
     {grade === undefined ? "Ungraded" : `${grade} · ${gradeNames[grade]}`}
   </span>;

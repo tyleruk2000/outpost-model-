@@ -1308,6 +1308,13 @@ vectors use a compatible representation. An embedding’s values are its
 coordinates; token IDs identify the inputs. See
 [embeddings](concepts/embeddings.md).
 
+### Vector index
+
+A searchable collection of vectors and links back to the original items.
+A document search can compute passage vectors ahead of time, then compare them
+with a new question vector from the same encoder. Different index types organise
+the stored vectors for exact or approximate search. See [encoder training](embedding-training.md).
+
 ### Vector store
 
 A store for vectors and the items they represent. It can return items whose vectors are close to a query vector according to a chosen measure.

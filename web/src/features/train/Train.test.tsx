@@ -223,6 +223,9 @@ describe("Train", () => {
     expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
     await user.selectOptions(choice, "embedding");
     expect(await screen.findByRole("heading", { name: "Train a scratch encoder" })).toBeVisible();
+    expect(screen.getByRole("figure", { name: "How the technician finds a passage" })).toHaveTextContent(/stored passage vectors.*same saved encoder.*rank.*optional answer/i);
+    expect(screen.getByRole("figure", { name: "What training does" })).toHaveTextContent(/saved grades.*change the weights.*held-back/i);
+    expect(screen.getByRole("link", { name: "Open the field-station example" })).toHaveAttribute("href", "/embeddings");
     expect(screen.queryByText("Practise this workflow in Terminal")).not.toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Guided experiments" }));
     expect(screen.queryByRole("heading", { name: "Train a scratch encoder" })).not.toBeInTheDocument();

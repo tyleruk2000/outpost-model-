@@ -1,6 +1,9 @@
 import { cp, lstat, mkdir, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test, type APIRequestContext, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type APIRequestContext, type APIResponse, type Locator, type Page, type Response, type TestInfo } from "@playwright/test";
+import type { PassageDetail } from "../web/src/features/embeddings/api";
+import type { RankReceipt } from "../web/src/features/embeddings/scratchApi";
+import type { JobStatus, PinnedEncoder, PromptPreview, SearchReceipt, Snapshot } from "../web/src/features/knowledge/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 
 const corpusApi = "/api/embeddings/bundles";
@@ -15,11 +18,25 @@ async function labRoot(request: APIRequestContext) {
 }
 
 async function posted<T>(page: Page, button: Locator, path: string): Promise<T> {
-  const response = page.waitForResponse(result => new URL(result.url()).pathname === path && result.request().method() === "POST");
+  await expect(button).toBeEnabled();
+  const response = page.waitForResponse(result => new URL(result.url()).pathname === path && result.request().method() === "POST", { timeout: 15_000 });
   await button.press("Enter");
-  const actual = await response;
-  expect(actual.ok(), `${path}: ${actual.status()} ${actual.ok() ? "" : await actual.text()}`).toBeTruthy();
-  return (await actual.json()) as T;
+  return checkedJson(await response);
+}
+
+async function checkedJson<T>(response: APIResponse | Response): Promise<T> {
+  expect(response.ok(), `${response.url()}: ${response.status()} ${response.ok() ? "" : await response.text()}`).toBeTruthy();
+  return (await response.json()) as T;
+}
+
+async function settledWork(request: APIRequestContext, path: "snapshots" | "searches", job: JobStatus) {
+  let status = job;
+  await expect.poll(async () => {
+    status = await checkedJson<JobStatus>(await request.get(`/api/knowledge/work/${job.id}`));
+    return status.state;
+  }).toBe("complete");
+  expect(status.result_id).toMatch(/^[a-f0-9]{32}$/);
+  return request.get(`/api/knowledge/${path}/${status.result_id}`);
 }
 
 async function screenshot(panel: Locator, info: TestInfo, file: string) {
@@ -45,6 +62,8 @@ async function waitForRun(request: APIRequestContext, id: string): Promise<RunRe
 }
 
 test("trains the real field-station encoder and follows one real vector, update and held-back ranking", async ({ page, request, baseURL }, info) => {
+  test.setTimeout(120_000);
+  page.setDefaultTimeout(15_000);
   await labRoot(request);
   const errors: string[] = [];
   const apiReads: string[] = [];
@@ -65,11 +84,19 @@ test("trains the real field-station encoder and follows one real vector, update 
   await expect(page.getByLabel("Model kind")).toHaveValue("embedding");
   await expect(page.getByLabel("Saved corpus")).toHaveValue(bundle.bundle_id);
   await expect(page.getByRole("heading", { name: "Train a scratch encoder" })).toBeVisible();
+  const searchFlow = page.getByRole("figure", { name: "How the technician finds a passage" });
+  await expect(searchFlow).toContainText("The encoder supplies numbers for search. A separate model writes a reply.");
+  await screenshot(searchFlow, info, "encoder-document-search-flow");
   await expect(page.getByText("3 eligible training questions")).toBeVisible();
   await expect(page.getByText(/Fitted on all 7 Train passages and 3 eligible Train questions/)).toBeVisible();
   expect(apiReads).not.toContain("/api/datasets");
   expect(apiReads).not.toContain("/api/tokenisers");
-  await expect(page.getByRole("region", { name: "Make a prediction" }).getByRole("link", { name: "Prime the brine pump" })).toBeVisible();
+  const trainEvidence = page.getByRole("table", { name: "Passages and grades for this training question" });
+  const primeEvidence = trainEvidence.getByRole("row", { name: /Prime the brine pump/ });
+  await expect(primeEvidence.getByRole("link", { name: "Prime the brine pump" })).toBeVisible();
+  await expect(primeEvidence).toContainText("pour 200 ml of clean brine into the priming cup");
+  await expect(primeEvidence).toContainText("3 · Direct answer");
+  await expect(primeEvidence).toContainText("Model lab field-station lesson v1");
   await page.getByText("Training settings", { exact: true }).press("Enter");
   // Use all three eligible authored questions in this verified first update.
   await page.getByLabel("Questions per update").fill("3");
@@ -171,25 +198,55 @@ test("trains the real field-station encoder and follows one real vector, update 
   await expect(page.getByLabel("Later saved update")).toHaveValue("24");
   await page.getByLabel("Question split").selectOption("final");
   await page.getByLabel("Saved evaluation question").selectOption("mark-wet-arrivals");
-  const comparison = await posted<{ held_back: boolean; earlier: { step: number; first_known_answer_rank: number };
-    later: { step: number; first_known_answer_rank: number; rows: { cosine: number; seen_in_update: boolean }[] } }>(
-    page, page.getByRole("button", { name: "Compare saved ranks" }), api + "/evaluate");
+  await page.getByLabel("Show first results").selectOption("4");
+  const comparison = await posted<RankReceipt>(page, page.getByRole("button", { name: "Compare saved ranks" }), api + "/evaluate");
   expect(comparison.held_back).toBe(true);
+  expect([comparison.inventory_count, comparison.judged_count, comparison.known_answer_count]).toEqual([4, 4, 2]);
   expect([comparison.earlier.step, comparison.later.step]).toEqual([0, 24]);
+  expect(comparison.earlier.revision).not.toEqual(comparison.later.revision);
   expect(comparison.later.rows.every(row => !row.seen_in_update)).toBeTruthy();
   const ranking = page.getByRole("region", { name: "Measured rank comparison" });
   await expect(ranking.getByText("Final · held-back question")).toBeVisible();
-  await expect(ranking.getByRole("region", { name: "Ranks at update 24" })).toContainText(reading(comparison.later.rows[0]!.cosine));
   const [a, b] = [comparison.earlier.first_known_answer_rank, comparison.later.first_known_answer_rank];
+  if (a === null || b === null) throw new Error("Expected a known-answer rank at both fixture steps");
   await expect(ranking).toContainText(a === b ? `Unchanged at rank ${a}.` : `Moved ${a > b ? "up" : "down"} from rank ${a} to ${b}.`);
-  await screenshot(ranking, info, "encoder-ranking-desktop");
-  if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
-    await writeFile(info.outputPath("encoder-authored-evidence.json"), JSON.stringify({ bundle, run, observed, replay, comparison }, null, 2));
+  const label = "Same passages at two saved updates";
+  const rankTable = ranking.getByRole("table", { name: label });
+  const direct = comparison.later.rows.find(row => row.grade === 3)!;
+  const directEarlier = comparison.earlier.rows.find(row => row.passage_id === direct.passage_id)!;
+  const title = direct.heading_path.join(" › ");
+  const directRow = rankTable.getByRole("row", { name: new RegExp(title) });
+  await expect(directRow.getByRole("cell").nth(0)).toHaveText("3 · Direct answer");
+  for (const [column, row] of [directEarlier, direct].entries()) {
+    const cell = directRow.getByRole("cell").nth(column + 1);
+    await expect(cell).toContainText(`Rank ${row.rank}`);
+    await expect(cell).toContainText(reading(row.cosine!));
   }
-  await ranking.getByRole("region", { name: "Ranks at update 24" }).getByRole("link").first().press("Enter");
-  await expect(page.getByRole("region", { name: "Passage inspector" })).toBeVisible();
-  await page.goBack();
-
+  await screenshot(ranking, info, "encoder-ranking-desktop");
+  const path = `${corpusApi}/${bundle.bundle_id}/passages/`;
+  expect(apiReads).not.toContain(path + direct.passage_id);
+  await directRow.getByRole("button").press("Enter");
+  const passage = ranking.getByRole("region", { name: "Passage inspector" });
+  await expect(passage.getByText(/Mark the line with a circle if the deck was wet/).last()).toBeVisible();
+  await expect(passage.getByRole("heading")).toBeFocused();
+  for (const theme of ["Dark", "Light"]) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).click();
+    const rankScroll = ranking.getByRole("region", { name: label, exact: true });
+    await expect(rankScroll).toHaveAttribute("tabindex", "0");
+    await rankScroll.focus();
+    await rankScroll.press("ArrowRight");
+    await expect.poll(() => rankScroll.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+    await fitsPhone(page);
+    await screenshot(rankScroll, info, `encoder-ranking-phone-${theme.toLowerCase()}`);
+  }
+  await page.setViewportSize({ width: 1440, height: 1060 });
+  const handoff = await followIntoKnowledge(page, request, comparison, path, info);
+  if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
+    await writeFile(info.outputPath("encoder-authored-evidence.json"), JSON.stringify({ bundle, run, observed, replay, comparison, ...handoff }, null, 2));
+  }
+  await page.goto(`/embeddings/evaluate?run=${actual.id}&step=24`);
   await page.getByLabel("Question split").selectOption("validation");
   await page.getByLabel("Saved evaluation question").selectOption({ label: jam });
   await posted(page, page.getByRole("button", { name: "Compare saved ranks" }), api + "/evaluate");
@@ -215,8 +272,111 @@ test("trains the real field-station encoder and follows one real vector, update 
   await fitsPhone(page);
   await page.goto(`/embeddings/inspect?run=${actual.id}&step=13`);
   await expect(page.getByText(/Update 13 is unavailable/)).toBeVisible();
+  await page.getByRole("link", { name: "Encoder training guide" }).press("Enter");
+  await expect(page.getByRole("img", { name: "How the technician finds an instruction", exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "How this lab teaches its scratch encoder", exact: true })).toBeVisible();
+  await page.getByText(/^sh code · \d+ lines$/).press("Enter");
+  await expect(page.getByLabel("sh code", { exact: true })).toContainText("mark-wet-arrivals --top-k 4");
+  await fitsPhone(page);
   expect(errors).toEqual([]);
 });
+
+async function followIntoKnowledge(page: Page, request: APIRequestContext, comparison: RankReceipt, passagePath: string, info: TestInfo) {
+  const examples = await Promise.all(comparison.later.rows.map(async row => ({
+    row, passage: await checkedJson<PassageDetail>(await request.get(passagePath + row.passage_id)),
+  })));
+  const readyDataset = async (name: string, sources: { title: string; text: string }[]) => {
+    const created = await checkedJson<{ id: string }>(await request.post("/api/datasets", { data: {
+      name, private: false, sources: sources.map(source => ({ type: "text", ...source })),
+    } }));
+    await expect.poll(async () => (await checkedJson<{ status: string }>(await request.get(`/api/datasets/${created.id}`))).status).toBe("ready");
+    return created.id;
+  };
+  // Datasets holds back the last tenth of each paste. Keep the whole authored
+  // passage above that split and leave the extra validation records visible.
+  const notes = await readyDataset("Field-station held-back notes", examples.map(({ passage }) => ({
+    title: passage.heading_path.join(" › "), text: `${passage.text.trim()}\n\nField-station reference copy.`,
+  })));
+  const alphabet = Array.from({ length: 95 }, (_, index) => String.fromCharCode(32 + index)).join("");
+  const practice = await readyDataset("Field-station answer model practice", [{ title: "Practice alphabet", text: (alphabet + "\n").repeat(80) }]);
+  const tokeniser = await checkedJson<{ id: string }>(await request.post("/api/tokenisers", { data: { dataset_id: practice, type: "char" } }));
+  await expect.poll(async () => (await checkedJson<{ status: string }>(await request.get(`/api/tokenisers/${tokeniser.id}`))).status).toBe("ready");
+  const answer = await checkedJson<{ id: string }>(await request.post("/api/runs", { data: { kind: "gpt", config: {
+    dataset_id: practice, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 1, n_head: 2, n_embd: 16,
+    block_size: 512, batch_size: 2, steps: 1, dropout: 0, sample_prompt: "A", sampling: "random",
+    learning_rate: 0.003, warmup_steps: 0, weight_decay: 0.1, grad_clip: 1, seed: 91,
+    eval_interval: 1, eval_iters: 1, checkpoint_interval: 1, save_initial: true,
+  } } }));
+  await waitForRun(request, answer.id);
+
+  const action = (name: string) => page.getByRole("button", { name, exact: true });
+  const choice = (name: string) => page.getByRole("combobox", { name, exact: true });
+  await page.getByRole("link", { name: "Open Knowledge to try document search" }).press("Enter");
+  await expect(page).toHaveURL("/knowledge");
+  await choice("Ready dataset").selectOption(notes);
+  await page.getByLabel("Chunk size (characters)", { exact: true }).fill("256");
+  await page.getByLabel("Overlap (characters)", { exact: true }).fill("0");
+  await posted(page, action("Preview document snapshot"), "/api/knowledge/preview");
+  const preparation = await posted<JobStatus>(page, action("Save document snapshot"), "/api/knowledge/prepare");
+  const snapshot = await checkedJson<Snapshot>(await settledWork(request, "snapshots", preparation));
+  expect(snapshot.chunks.filter(chunk => chunk.split === "train")).toHaveLength(4);
+  expect(snapshot.chunks.filter(chunk => chunk.split === "val")).toHaveLength(4);
+  const sourceExamples = new Map(examples.map(example => {
+    const chunk = snapshot.chunks.find(chunk => chunk.text.startsWith(example.passage.text.trim()));
+    if (!chunk) throw new Error(`The prepared notes lost passage ${example.passage.id}`);
+    return [chunk.id, example] as const;
+  }));
+  await expect(action("Continue to search")).toBeVisible();
+  await action("Continue to search").press("Enter");
+  await choice("Search method").selectOption("scratch_encoder");
+  await choice("Search encoder run").selectOption(comparison.run_id);
+  await choice("Search encoder saved step").selectOption(String(comparison.later.step));
+  const pin = await posted<PinnedEncoder>(page, action("Pin search encoder"), "/api/knowledge/models/pin");
+  expect(pin.revision).toBe(comparison.later.revision);
+  await page.getByLabel("Question", { exact: true }).fill(comparison.query.text);
+  await page.getByLabel("Top passages", { exact: true }).fill(String(snapshot.chunks.length));
+  const job = await posted<JobStatus>(page, action("Find passages"), "/api/knowledge/search");
+  const search = await checkedJson<SearchReceipt>(await settledWork(request, "searches", job));
+  expect(search).toMatchObject({ snapshot_id: snapshot.id, question: comparison.query.text, candidate_count: 8,
+    retrieval: { kind: "scratch_encoder", revision: comparison.later.revision } });
+  expect(search.encoded_query?.encoded_prefix).toBe(comparison.query.text);
+  expect(search.encoded_query?.coordinates).toHaveLength(32);
+  const ranked = page.getByRole("table", { name: "Ranked passage scores" });
+  await expect(ranked).toBeVisible();
+  const source = examples.find(({ row }) => row.grade === 3)!;
+  let chosen = "";
+  let matched = 0;
+  for (const item of search.candidates) {
+    const match = sourceExamples.get(item.chunk_id);
+    if (match) {
+      matched++;
+      expect(item.dense?.encoding.encoded_prefix).toBe(match.passage.text.slice(0, 64));
+      expect(item.score).toBeCloseTo(match.row.cosine!, 5);
+      expect(item.dense?.coordinate_products?.reduce((sum, coordinate) => sum + coordinate, 0)).toBeCloseTo(item.score!, 5);
+    }
+    if (match === source) chosen = item.chunk_id;
+    else if (item.rank !== null) await ranked.getByRole("checkbox", { name: `Include rank ${item.rank} in model input` }).uncheck();
+  }
+  expect(matched).toBe(4);
+  expect(chosen).not.toBe("");
+  await action("Build model input").press("Enter");
+  await choice("Answer model run").selectOption(answer.id);
+  await choice("Answer model saved step").selectOption("1");
+  await posted(page, action("Pin answer model"), "/api/knowledge/models/pin");
+  await page.getByLabel("New token budget", { exact: true }).fill("4");
+  const prompt = await posted<PromptPreview>(page, action("Preview model input"), "/api/knowledge/prompt-preview");
+  expect(prompt).toMatchObject({ search_id: search.id, selected_chunk_ids: [chosen], question: comparison.query.text,
+    model: { kind: "native", run_id: answer.id, step: 1 }, weights_change: false });
+  expect(prompt.arms[0]!.text).toContain(comparison.query.text);
+  expect(prompt.arms[0]!.text).not.toContain(source.passage.text.trim());
+  expect(prompt.arms[1]!.first_window_decoded_input).toContain(comparison.query.text);
+  expect(prompt.arms[1]!.first_window_decoded_input).toContain(source.passage.text.trim());
+  expect(prompt.arms[1]!.passage_windows).toEqual([expect.objectContaining({ chunk_id: chosen, first_window: "full" })]);
+  const provenance = page.getByRole("table", { name: "Where this model input comes from" });
+  await expect(provenance).toBeVisible();
+  await screenshot(provenance, info, "encoder-knowledge-input");
+  return { search, prompt };
+}
 
 test("trains the staged Outpost encoder and opens a real partial final ranking when a verified stage is supplied", async ({ page, request }, info) => {
   const source = process.env.MODELLAB_E2E_EMBEDDING_STAGE;
