@@ -474,6 +474,55 @@ The [pretrained encoder chapter](docs/pretrained-encoders.md) explains how this
 differs from starting with an existing model. Pretrained adaptation and the
 later Outpost export workflow are still in progress.
 
+### Compare search and answers from the same notes
+
+Open **Knowledge-base lab**. Prepare a snapshot of a ready dataset, find
+passages with word search or a saved scratch encoder, and review the passages
+before asking a model. Search only shows the ranked source text. Compare an
+answer using the question alone with an answer using the same question and
+the selected passages. Read the exact model input and check whether the
+answer follows from its citations.
+
+The lesson uses a saved native GPT or an explicitly connected installed
+local Ollama model. An updated import gives the model new evidence without
+training again. The [Falcon notes exercise](docs/knowledge-base-lab.md#try-the-falcon-notes)
+keeps both snapshots and compares the results without rewriting their
+history. [Run the same steps from Terminal](docs/knowledge-base-lab.md#run-the-lesson-from-terminal).
+
+The lab keeps the search model and answer model separate. The scratch encoder
+turns short passages and the question into vectors for comparison. The answer
+model reads the selected passages as text. **RAG does not update either model’s
+weights.** Word search is also a valid retrieval method; use it when it finds
+what you need.
+
+```mermaid
+flowchart LR
+    Notes["Your imported notes"] --> Chunks["Saved passages"]
+    Question["Your question"] --> Search["Word or vector search"]
+    Chunks --> Search
+    Search --> Read["Search only: read the passages"]
+    Search --> Input["Question + selected passages"]
+    Input --> Model["Answer model: unchanged weights"]
+    Model --> Answer["Original answer + source checks"]
+```
+
+![Actual saved passage vectors and the question projected onto two dimensions, with matching numerical coordinates and search scores](docs/screenshots/knowledge-vector-map-1440-dark.png)
+
+Select a point to follow its passage into the score table and inspect all 32
+vector coordinates. The diamond represents the question. The map uses PCA to
+show two directions of variation; **search ranks use the full vectors**, and
+closeness on this map can be misleading. A cosine score is not a percentage
+chance that a passage or answer is correct. These are measured vectors from a
+small scratch encoder, not invented topic clusters.
+
+[Light-theme vector map](docs/screenshots/knowledge-vector-map-1440-light.png).
+Screenshots use authored test notes and a real saved encoder; the app header is
+hidden in these component captures so it does not cover the chart.
+
+The RAG implementation is saved in this checkout. Final release review and
+home deployment remain tracked in **lab-djc.7.6.1**; see the
+[checkpoint handoff](docs/superpowers/handoff/2026-12-01-knowledge-base/RESUME.md).
+
 ### Where does a token come from?
 
 In **Learning path → Text and tokenisation**, run the small example and choose a
@@ -666,6 +715,7 @@ and portable dataset export.
 | [Explore](http://127.0.0.1:8321/explore) | Follow one checkpoint's calculation, switch a component off, score surprise, inspect neurons and step through generation. |
 | [Chat](http://127.0.0.1:8321/chat) | Send a message, inspect an actual token decision and follow its retained input through a saved model. |
 | [Embeddings](http://127.0.0.1:8321/embeddings) | Prepare a searchable corpus, train a scratch encoder, inspect real attention and pooling, replay an update, and compare saved passage rankings. [Corpus lesson](docs/embedding-lab.md) · [Encoder lesson](docs/embedding-training.md) |
+| [Knowledge-base lab](http://127.0.0.1:8321/knowledge) | Inspect word or vector search, compare answers with and without passages, and reopen the exact saved evidence. [Falcon exercise](docs/knowledge-base-lab.md) |
 | [Outpost recorder](http://127.0.0.1:8321/recorder) | Ask a separate offline Outpost a question, inspect the messages sent to local Ollama and compare the reply with Outpost’s citations. [Setup and experiments](docs/outpost-recorder.md) |
 | [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app. |
 | [Downloads and tasks](http://127.0.0.1:8321/downloads) | Track transfers, pause or retry them and see background work. |
@@ -787,6 +837,8 @@ weights, and tracking-copy timestamps from actual training time.
   their code and screens.
 - [Real-world AI systems](docs/real-world/README.md) follows documents through
   search and cited chat, with examples for training, tools, evaluation and serving.
+- [Knowledge-base lab](docs/knowledge-base-lab.md) follows prepared notes through
+  search, model input, answers and citations in the browser and Terminal.
 - [Data platforms](docs/real-world/data-platforms.md) uses eight diagrams to
   explain Spark, Delta Lake, MLflow and managed Databricks features. Follow
   the optional [Spark](docs/spark-processing.md), [Delta Lake](docs/delta-lake.md)
@@ -815,8 +867,9 @@ weights, and tracking-copy timestamps from actual training time.
    retrieval comparison remain in progress.
 5. **Tuning lab.** Planned. Compare full fine-tuning, low-rank adaptation, merges,
    quantisation and export for serving.
-6. **Knowledge-base lab.** Planned. Measure retrieval, cited answers and the
-   effect of prompting and tuning on Outpost documents.
+6. **Knowledge-base lab.** Compare word and scratch-encoder retrieval and
+   native or local Ollama answers on manually imported documents. Hybrid search,
+   reranking and adaptation comparisons remain future work.
 7. **Agents lab.** Planned. Inspect operations a model can request, how tools
    respond and how a complete task is evaluated.
 
