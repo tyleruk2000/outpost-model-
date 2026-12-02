@@ -221,3 +221,28 @@ All 81 pre-existing owner data files match their pre-release size and SHA-256.
 The home app is idle with one dataset, one tokeniser and one run. Local Ollama
 0.40.16 was started on numeric loopback with OLLAMA_NO_CLOUD=1, using existing
 Qwen3 0.6b files. Final deployment and post-restart checks follow below.
+
+## Deployment accepted, 2 December
+
+Pushed main and deployed reviewed release df9eaa6 through the committed-snapshot
+script. Previous runtime metadata remains available for rollback. The app binds
+the existing home-network address, access-token requirement remains off, and
+the operator-configured Ollama endpoint is numeric loopback with local-only
+attestation. Live browser check opened /knowledge, found all four stages,
+connected to installed Qwen3 0.6b, and found no page errors or desktop overflow.
+No prompt was generated and no test dataset was added to the owner store.
+System is idle; catalogue counts remain one dataset, one tokeniser and one run.
+
+Preservation qualification: before restart all 81 original files matched. After
+restart, all 27 saved owner/configuration files still match exactly, including
+dataset source copies, records, tokeniser, model checkpoints and metrics. The
+existing startup call to clear_stale_uploads removed 18 expired temporary
+upload folders (54 files) under its 24-hour last-use policy. Those temporary
+receipts are gone; do not report all 81 files as preserved or reconstruct their
+metadata. No changed surviving file was found. lab-i6r records expiry teaching
+and private staging preservation in future deployment procedures.
+
+Closed lab-djc.7, its six tasks and release follow-up .7.6.1 after live acceptance.
+Remaining work: lab-djc.8 (small teaching polish), lab-guw (rapid microscope
+navigation coordination), lab-i6r (temporary uploads), and the previously
+detailed larger embedding/RAG integrations including lab-djc.2.1.

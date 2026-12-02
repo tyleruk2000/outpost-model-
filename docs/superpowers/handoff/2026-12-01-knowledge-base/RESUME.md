@@ -6,15 +6,23 @@ The owner resumed the main work on 2 December after the small layout task.
 The stop instructions below are historical, superseded by that explicit request.
 The whole-change independent review is complete; five important findings have
 regression fixes, recorded in final-review.md. Full server gate: 3,365 passed,
-nine skipped; web: 1,462 passed with typecheck/build. Full browser acceptance passed: 64 tests, three optional skips. Safe deployment
-is next; progress.md records the actual restart outcome.
+nine skipped; web: 1,462 passed with typecheck/build. Full browser acceptance passed: 64 tests, three optional skips. Release df9eaa6
+was deployed and checked at http://192.168.1.232:8321/knowledge. The four-stage
+page connects to the existing local Qwen3 0.6b through cloud-disabled Ollama.
+Exact current runtime metadata is /private/tmp/modellab-owner-app/process.json;
+subsequent documentation/Beads-only commits do not change the tested app logic.
 README includes actual answer-comparison, first-window and vector screenshots.
 
 Minor teaching polish is tracked in lab-djc.8. Rapid microscope navigation can
 cancel a browser request while its CPU read finishes, yielding an explicit busy
 state; product coordination is tracked in lab-guw. Browser acceptance now waits
 for the displayed private view and primary saved state before the next action.
-No production retry loop was introduced. No owner data or Outpost changes.
+No production retry loop was introduced. All 27 saved owner data/config files
+are unchanged. Existing startup cleanup expired 54 temporary upload files
+(18 folders unused for over 24 hours); those temporary receipts are not claimed
+to survive. Dataset source copies remain unchanged. Follow-up lab-i6r covers
+clear expiry teaching and deployment staging preservation. Outpost is untouched.
+The release epic and six tasks are closed; larger integrations remain parked.
 
 ## Historical stop checkpoint
 
