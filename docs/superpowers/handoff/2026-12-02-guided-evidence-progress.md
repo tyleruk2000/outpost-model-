@@ -77,3 +77,11 @@ across every page, not only Tiny and not merely a sequence of tasks. Its durable
 acceptance rules are in CONTRIBUTING.md. Every visual must explain its object,
 source data, representation, operation, purpose, interpretation, important
 observations and limitations, connected to selected real values.
+
+Proposed designs have received independent review with no outstanding blockers:
+`2026-12-02-learning-first-design.md` (Bead `lab-sf8.12`) and
+`2026-12-02-main-page-coding-runner-design.md` (Bead `lab-51z`, dependent on
+runner ownership recovery `lab-218`). The owner selected main-page browser
+controls with execution on the Mac; confirmation of the concrete implementation
+designs is pending. Whole-app visual audit `lab-sf8.1` remains open in scope.
+Do not confuse the recorded requirements with a completed redesign.
