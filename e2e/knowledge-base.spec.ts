@@ -92,6 +92,20 @@ test("follows real notes through search, exact native input and saved RAG answer
   await page.getByLabel("New token budget", { exact: true }).fill("4");
   await activate("Preview model input");
   await expect(page.getByRole("region", { name: "Reviewed model input" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Where this model input comes from" })).toBeVisible();
+  await page.getByRole("group", { name: "Input segments" }).getByRole("button", { name: "Question", exact: true }).press("Enter");
+  await expect(page.getByRole("region", { name: "Selected input segment" })).toContainText("Your question from the saved search");
+  await page.getByText("What is absent, what changes, and what does this cost?", { exact: true }).press("Enter");
+  await expect(page.getByText(/No earlier conversation or callable tools/)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 900 });
+  const counts = page.getByLabel("Selected segment counts");
+  await counts.scrollIntoViewIfNeeded();
+  await expect(counts.getByText("In first window", { exact: true })).toBeInViewport();
+  const inputScroll = page.getByRole("region", { name: "Where this model input comes from", exact: true });
+  await expect(inputScroll).toHaveAttribute("tabindex", "0");
+  await inputScroll.focus();
+  await expect(inputScroll).toBeFocused();
+  await inputScroll.press("End");
   await captureStage("input");
   // Inspect actual overflow, then restore strict fit before generating.
   await page.getByRole("combobox", { name: "Context policy", exact: true }).selectOption("take_suffix");
@@ -103,6 +117,18 @@ test("follows real notes through search, exact native input and saved RAG answer
   expect(suffix.context.omitted_input_tokens).toBeGreaterThan(0);
   await expect(page.getByLabel("Decoded first input window", { exact: true })).toHaveText(suffix.first_window_decoded_input);
   expect(suffix.passage_windows.some((item: { first_window: string }) => item.first_window === "full")).toBe(true);
+  const inputRows = page.getByRole("table", { name: "Where this model input comes from" }).getByRole("row");
+  expect(await inputRows.count()).toBe(suffix.segments.length + 1);
+  for (let index = 0; index < suffix.segments.length; index++) {
+    const segment = suffix.segments[index];
+    const start = Buffer.byteLength(Array.from(suffix.text as string).slice(0, segment.start).join(""));
+    const end = Buffer.byteLength(Array.from(suffix.text as string).slice(0, segment.end).join(""));
+    const indices = suffix.pieces.flatMap((piece: { byte_start: number; byte_end: number }, i: number) =>
+      piece.byte_start < end && piece.byte_end > start ? [i] : []);
+    const cells = inputRows.nth(index + 1).getByRole("cell");
+    await expect(cells.nth(2)).toHaveText(String(indices.length));
+    await expect(cells.nth(3)).toHaveText(String(indices.filter((i: number) => i >= suffix.context.omitted_input_tokens).length));
+  }
   await captureStage("input-window");
   await page.getByRole("combobox", { name: "Context policy", exact: true }).selectOption("require_fit");
   await sampling.press("ArrowUp");

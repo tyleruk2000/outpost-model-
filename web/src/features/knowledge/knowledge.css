@@ -178,6 +178,9 @@
 .kb-table tr[data-selected="true"] { background: var(--accent-wash); }
 .kb-table code { overflow-wrap: anywhere; }
 .kb-table button { white-space: normal; }
+.kb-input-origins { min-inline-size: 0; }
+.kb-input-origins .kb-table { min-inline-size: 42rem; }
+.kb-input-origins .kb-table :is(th, td) { overflow-wrap: normal; word-break: normal; }
 .kb-workspace .kb-table .kb-score-bar { inline-size: min(7rem, 100%); margin-block-end: var(--space-1); min-inline-size: var(--space-7); }
 
 .kb-details > summary { cursor: pointer; font-weight: var(--weight-bold); }

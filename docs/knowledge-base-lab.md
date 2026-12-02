@@ -329,6 +329,22 @@ numbered reference. Review imported notes as data. Note text can contain
 misleading instructions, and the model can follow them. Neither arm gives
 the model tools to run. [Prompt assembly](../server/modellab/knowledge/prompts.py)
 
+Choose a named segment to see its source, purpose and actual text. The coloured
+strip measures characters, not importance. **Where this model input comes from**
+connects the same segments to their numerical counts. For a saved lab GPT,
+**Tokens touching it** counts token byte spans that overlap that segment;
+**In first window** counts how many of those are retained for the first
+prediction. A token can cross a segment boundary and appear in two rows, so
+these rows must not be added. The overall input count counts each token once.
+Ollama's internal token spans are unavailable, rather than estimated from words.
+
+This experiment adds no earlier conversation, tool descriptions or tool results.
+Other applications can include those in their input, using the same limited
+context space. Supplied text is temporary input; saving the experiment preserves
+evidence but does not change the model's learned weights. Local generation uses
+compute and electricity. The lab records the available timings in Answers; it
+does not measure electricity consumption or assign a monetary charge.
+
 | What to inspect | Native GPT | Installed Ollama |
 | --- | --- | --- |
 | Exact submitted input | Full text, saved tokeniser pieces and IDs, included whole passages, omitted passages, and the effective first window. | The exact chat messages, roles, options and model tag sent to the daemon. |

@@ -1,9 +1,15 @@
 # Context: everything the model can see
 
-A model's **context** is everything it can see when it picks the next token, and
-nothing else. It has no other memory. Training changed its weights; talking to it never
-does. Whatever is not in the context, the model cannot know: not your name, not what you
-said ten minutes ago, not that there was a conversation at all.
+A model's **context** is the input available for its next prediction: your words,
+any conversation history the app includes, and any retrieved passages. The model
+also uses its **weights**, the numbers adjusted during training. Those numbers can
+encode learned patterns and information; they do not guarantee accurate recall.
+
+Chatting in this lab does not update those weights. To use a new note or an earlier
+message, the app must include it in the current input. Saving a conversation in an
+app does not by itself make it visible to the model. This is why a knowledge-base
+app retrieves relevant passages and adds them to the context before asking for an
+answer.
 
 ## The idea
 

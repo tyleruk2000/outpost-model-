@@ -1,10 +1,17 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router";
 import { armTitle, codePoints, Developer, number, short, Table, Text } from "./Teaching";
 import type { Level, PromptArm, PromptPreview } from "./types";
 
 const piecePageSize = 32;
 const segmentCopy: Record<string, string> = {
   instructions: "Application instructions", passage: "Reference passage", question: "Question", answer_prefix: "Answer prefix",
+};
+const segmentMeaning: Record<string, { source: string; why: string }> = {
+  instructions: { source: "Model lab’s prompt builder", why: "Asks the model to use references, admit missing information and write source markers. These are requests, not a guarantee it will obey." },
+  passage: { source: "A passage chosen from the saved search", why: "Supplies the document’s words for this answer. The model can use them without being trained on them." },
+  question: { source: "Your question from the saved search", why: "Tells the model what you want answered. The same question is used in both sides of the comparison." },
+  answer_prefix: { source: "Model lab’s prompt builder", why: "Marks where the answer should begin in the assembled text. It is not an answer already supplied by the model." },
 };
 
 function SourceSpan({ text, start, cutoff }: { text: string; start: number; cutoff: number }) {
@@ -66,6 +73,19 @@ function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceP
   const cutoff = omitted ? arm.pieces?.[omitted]?.byte_start ?? byteRanges.at(-1)?.end ?? 0 : 0;
   const firstWindow = arm.first_window_decoded_input ?? (omitted === 0 ? arm.decoded_input : undefined);
   const reserved = context.strict_through_output ? context.output_budget : 0;
+  const segmentReadings = useMemo(() => arm.segments.map((_, index) => {
+    const span = byteRanges[index];
+    if (!span || !arm.pieces || context.input_tokens === null) return null;
+    let touching = 0;
+    let retained = 0;
+    arm.pieces.forEach((token, position) => {
+      if (token.byte_start < span.end && token.byte_end > span.start) {
+        touching++;
+        if (position >= (context.omitted_input_tokens ?? 0)) retained++;
+      }
+    });
+    return { touching, retained: context.omitted_input_tokens === undefined ? null : retained };
+  }), [arm.segments, arm.pieces, byteRanges, context.input_tokens, context.omitted_input_tokens]);
   const label = (item: PromptArm["segments"][number]) => item.chunk_id ?
     `Reference [${arm.included_chunk_ids.indexOf(item.chunk_id) + 1}]` : segmentCopy[item.kind] ?? item.kind;
   const chooseSegment = (index: number) => {
@@ -77,6 +97,8 @@ function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceP
   };
   return <div className="kb-stack">
     <h3>Exact model input · {armTitle[arm.name]}</h3>
+    <p>This is the material the application supplies for one answer. The model reads it to predict its next token.
+      Reading this input does not update its learned weights; keeping a saved experiment does not train it either.</p>
     <div className="kb-actions" role="group" aria-label="Input segments">
       {arm.segments.map((item, index) => <button type="button" key={index} className="button button--small kb-segment-control" data-kind={item.kind}
         aria-pressed={index === segment} onClick={() => chooseSegment(index)}>{label(item)}</button>)}
@@ -87,6 +109,45 @@ function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceP
         width={100 * (item.end - item.start) / (length || 1)} data-kind={item.kind}
         className={index === segment ? "kb-seg-band-selected" : "kb-seg-band"} />)}
     </svg>
+    <p className="section__note">Each coloured band is one source segment; its width shows its share of the assembled characters, not its importance or token count.
+      Choose a named segment above to follow it into the text and numerical evidence.</p>
+    {arm.segments[segment] && <section className="kb-budget" aria-label="Selected input segment">
+      <h4>{label(arm.segments[segment])}</h4>
+      <p><strong>Where it came from.</strong> {segmentMeaning[arm.segments[segment].kind]?.source ?? "Source description unavailable in this reader"}.</p>
+      <p><strong>Why it is here.</strong> {segmentMeaning[arm.segments[segment].kind]?.why ?? "Inspect the saved segment and submitted input below."}</p>
+      <dl className="kb-stats" aria-label="Selected segment counts">
+        <div><dt>Characters</dt><dd>{arm.segments[segment].end - arm.segments[segment].start}</dd></div>
+        <div><dt>Tokens touching it</dt><dd>{segmentReadings[segment]?.touching ?? "Unavailable"}</dd></div>
+        <div><dt>In first window</dt><dd>{segmentReadings[segment]?.retained ?? "Unavailable"}</dd></div>
+      </dl>
+      <Text label="Selected segment text">{codePoints(arm.text, arm.segments[segment].start, arm.segments[segment].end)}</Text>
+    </section>}
+    {!known && <p className="section__note">This character table describes the text before it is arranged into Ollama message roles.
+      For example, the system message omits the instructions’ trailing newline. The exact submitted messages below are authoritative;
+      Ollama’s later template and token counts are unavailable here.</p>}
+    <div className="kb-input-origins"><Table label="Where this model input comes from" headings={["Segment", "Source", "Characters", "Tokens touching it", "In first window"]}>
+      {arm.segments.map((item, index) => <tr key={index} data-selected={index === segment}>
+        <th scope="row">{label(item)}</th><td>{segmentMeaning[item.kind]?.source ?? "Unavailable"}</td>
+        <td>{item.end - item.start}</td><td>{segmentReadings[index]?.touching ?? "Unavailable"}</td>
+        <td>{segmentReadings[index]?.retained ?? "Unavailable"}</td>
+      </tr>)}
+    </Table></div>
+    <p className="section__note">A token crossing a segment boundary is counted in both rows. Do not add these rows to obtain the total;
+      the input count below counts each token once. “In first window” counts touching tokens retained for the first prediction.
+      Characters count Unicode code points, including spaces and labels. Missing token spans mean unavailable counts.</p>
+    <details className="kb-details"><summary>What is absent, what changes, and what does this cost?</summary>
+      <p>No earlier conversation or callable tools are added by this Knowledge-base experiment. It uses one saved question,
+        application instructions and, for RAG, selected passages. Other applications may also supply conversation history,
+        tool descriptions and tool results; those would consume context space too.</p>
+      <p>The submitted text occupies temporary context, not permanent learned weights. Retaining more tokens takes more window space
+        and can require more model work; the exact time depends on the model and runtime. Passages dropped below cannot help this answer.</p>
+      <p>An application can save notes or conversation on disk and choose to send them again. That stored history only reaches the model
+        when included in its input. A key-value cache is different: it reuses attention calculations while generating, without teaching new weights.</p>
+      <p>Generation runs on your local machine or its configured local Ollama service. Electricity use and a monetary cost are not measured.
+        After generation, Answers shows the timings and token counts actually recorded, with their measurement scope. No cost estimate is implied by these bars.</p>
+      <div className="kb-actions"><Link to="/chat">Inspect conversation context in Chat</Link>
+        <Link to="/recorder">Inspect recorded Outpost requests</Link><Link to="/guides/concepts-context">Read how context and stored history differ</Link></div>
+    </details>
     {known ? <><p className="section__note">This is the assembled source text, before tokenisation and the context window.
       Struck-through text is outside the first window. A dotted underline marks a character whose bytes straddle its boundary.</p>
     <Text label={`Assembled source text for ${armTitle[arm.name]}`}>
