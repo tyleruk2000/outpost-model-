@@ -9,6 +9,7 @@ import { Page } from "../../components/Page";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { BuildProgress, DatasetActions } from "./DatasetBuild";
+import { BuildReport } from "./BuildReport";
 import { DataViewer } from "./DataViewer";
 import { DatasetExport } from "./DatasetExport";
 import { DatasetSplitNote } from "./DatasetSplitNote";
@@ -67,8 +68,8 @@ function Overview({ dataset }: { dataset: DatasetInfo }) {
   </>;
 }
 
-const views = ["Overview", "View data", "Statistics", "Pipeline", "Export"] as const;
-const viewKey = (name: typeof views[number]) => name === "View data" ? "data" : name.toLowerCase();
+const views = ["Overview", "View data", "Statistics", "Build report", "Pipeline", "Export"] as const;
+const viewKey = (name: typeof views[number]) => name === "View data" ? "data" : name === "Build report" ? "report" : name.toLowerCase();
 
 function DetailBody({ info }: { info: DatasetInfo }) {
   const [params] = useSearchParams();
@@ -90,6 +91,7 @@ function DetailBody({ info }: { info: DatasetInfo }) {
       {view === "Overview" && <Overview dataset={info} />}
       {view === "View data" && <DataViewer datasetId={info.id} dataset={info} />}
       {view === "Statistics" && <Stats dataset={info} />}
+      {view === "Build report" && <BuildReport dataset={info} />}
       {view === "Pipeline" && <Pipeline dataset={info} />}
       {view === "Export" && <DatasetExport dataset={info} />}
     </> : info.status === "building" ? <BuildProgress id={info.id} /> :
@@ -106,7 +108,8 @@ function DetailBody({ info }: { info: DatasetInfo }) {
         </>}
       </div>}
     <DatasetActions dataset={info} />
-    {datasetIsReady(info) && view !== "Pipeline" && view !== "Export" && <RunTrainingByHand stage="data" />}
+    {!datasetIsReady(info) && <BuildReport dataset={info} />}
+    {datasetIsReady(info) && view !== "Pipeline" && view !== "Export" && view !== "Build report" && <RunTrainingByHand stage="data" />}
   </>;
 }
 

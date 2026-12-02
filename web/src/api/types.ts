@@ -359,6 +359,40 @@ export interface DatasetInfo {
   /** Omitted by older datasets, which used Python. */
   processor?: DatasetProcessor;
   processor_receipt?: SparkDatasetReceipt | null;
+  /** Latest preparation attempt only; absent for builds made before measurement. */
+  build_report?: DatasetBuildReport | null;
+}
+
+/** Observations of preparation, not model training or whole-machine resource use. */
+export interface DatasetBuildReport {
+  version: 1;
+  attempt_id: string;
+  processor: "python" | "spark";
+  outcome: "building" | "ready" | "failed" | "cancelled" | "interrupted";
+  started_at: string;
+  ended_at: string | null;
+  wall_ms: number | null;
+  observed_ms: number;
+  cpu_ms: number | null;
+  orchestration_cpu_ms: number | null;
+  child_cpu_ms: number | null;
+  peak_sampled_rss_bytes: number | null;
+  gpu: "not_used" | "unavailable";
+  minimum_sample_interval_ms: number;
+  samples_dropped: number;
+  stages: { stage: "sources" | "read" | "spark" | "publish"; start_ms: number; end_ms: number | null }[];
+  samples: { elapsed_ms: number; cpu_percent: number | null; rss_bytes: number | null; process_count: number }[];
+  coverage: {
+    cpu: "complete" | "partial" | "unavailable";
+    memory: "sampled" | "partial" | "unavailable";
+    children_started: number;
+    children_observed: number;
+    children_completed: number;
+    descendants_observed: number;
+    descendants_may_be_unobserved: boolean;
+    download_worker_excluded: boolean;
+  };
+  output: { record_files: number; record_bytes: number } | null;
 }
 
 /** The fields accepted by datasets/sources.py, in the order to gather them. */

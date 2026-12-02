@@ -534,6 +534,26 @@ These are locations in the current saved split, not evidence that a historical
 BPE merge fired at those positions. Ordinary page responses remain unchanged.
 
 
+### Dataset build measurements
+
+`datasets/build_report.py` records one preparation attempt in the optional
+`DatasetInfo.build_report`. It measures the orchestration thread's own CPU and
+identified child processes, including observed descendants. Child terminal
+messages can supply CPU work missed between polls. The shared server's resident
+memory and separate download workers are outside the measurement. Memory is a
+sampled sum of observed workers' resident bytes, which can count shared pages
+more than once. Missing sensors remain unknown.
+
+The collector keeps at most 240 graph samples, plus cumulative observed CPU and
+the peak across all observations. Build registration and physical directory
+identity guard stage and terminal writes: an old attempt cannot overwrite a
+retry or recreate a deleted dataset. Cancellation saves existing observations;
+restart recovery cannot invent an unobserved end time. Ready measurements end
+after prepared files are written, before final metadata publication and cleanup.
+The existing dataset read API supplies the report without starting new work.
+The [Build report guide](data-pipeline.md#build-report) describes its units,
+coverage and numerical tables. Older datasets have no historical measurements.
+
 ## Exact saved-model observations
 
 `POST /api/runs/{run_id}/model-state` reads an explicitly selected saved GPT

@@ -7,6 +7,12 @@ const training = { name: "Training loss", points: [1, 2, 3, 4, 5].map((x) => ({ 
 const validation = { name: "Validation loss", points: [{ x: 2, y: 4.1 }, { x: 4, y: 3.6 }], dots: true };
 
 describe("LineChart", () => {
+  it("can show recorded points without suggesting values between observations", () => {
+    const { container } = render(<LineChart series={[{ ...validation, connect: false }]} xLabel="Seconds" yLabel="CPU" />);
+    expect(container.querySelectorAll("path.chart__line")).toHaveLength(0);
+    expect(container.querySelectorAll("circle.chart__dot")).toHaveLength(2);
+    expect(screen.getByRole("img")).toHaveAccessibleName(/CPU/);
+  });
   it("draws one line per series", () => {
     const { container } = render(<LineChart series={[training, validation]} xLabel="Step" yLabel="Loss" />);
     const lines = container.querySelectorAll("path.chart__line");

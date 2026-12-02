@@ -21,6 +21,8 @@ export interface ChartSeries {
   points: Point[];
   /** Draw a dot at each point too (for sparse series, such as evaluations). */
   dots?: boolean;
+  /** False shows separate observations without a line across unmeasured intervals. */
+  connect?: boolean;
   /** Which `--series-N` colour to use, 1 to 8; by default the series' place in the list. */
   colour?: number;
   /** A thinner, fainter line, for a noisy series drawn under a steadier one. */
@@ -365,13 +367,13 @@ export function LineChart({
               ))}
             {drawn.map((one, index) => (
               <g key={one.name}>
-                <path
+                {one.connect !== false && <path
                   className={`chart__line${one.faint ? " chart__line--faint" : ""}`}
                   data-series={one.name}
                   d={path(one.points)}
                   strokeDasharray={one.dash}
                   style={{ stroke: colourOf(one, index) }}
-                />
+                />}
                 {one.dots
                   ? one.points.map((point) => (
                       <circle

@@ -765,6 +765,13 @@ import that kept an earlier split is described differently from fresh text.
 
 ![Dataset split help beside the saved text viewer](docs/screenshots/dataset-split-help.png)
 
+Open **Build report** to see what the latest preparation attempt used.
+It separates elapsed time, observed CPU time, sampled worker memory and saved
+record bytes. The report also shows what cleaning kept or skipped. Older
+datasets cannot supply those past measurements. [Read the build report and its saved values](docs/data-pipeline.md#build-report).
+
+![A saved build report for authored station notes with preparation stages, CPU and worker-memory observations, and saved record sizes](docs/screenshots/dataset-build-report.png)
+
 **Train → Memory and saved files** separates FP32 weight bytes, the named
 training arrays, runtime weights and cache, and saved files on disk. These
 figures are scoped payloads, not a promise that the whole process will fit.

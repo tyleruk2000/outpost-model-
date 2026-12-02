@@ -234,6 +234,7 @@ preview and statistics, it holds:
 | `splits` | for `train` and `validation`: `rows`, `chars` and `text_sha256`, the hash of the split's text |
 | `split_rule` | the rule in words, `validation_fraction`, `unit` ("document") and `seed` (none) |
 | `cleaning` | the funnel: `steps` (as above), `passages_in`, `passages_out` |
+| `build_report` | observations saved for the latest preparation attempt, when available |
 | `fingerprint` | a SHA-256 over the dataset's content: each split's `text_sha256`, the cleaning steps and the split rule. It changes when one character of the text does, and not when the same text is written again (every Parquet file names the `pyarrow` version that wrote it) or kept as text files instead of records; the files' own hashes, in `data_files`, check the files |
 | `converted` | for a dataset converted from text files: when, and whether the old files are kept |
 
@@ -242,6 +243,50 @@ preview and statistics, it holds:
 from disk; the Hub stores datasets as Parquet. Image and audio sets are often kept as
 [WebDataset](https://github.com/webdataset/webdataset) tar shards, numbered like
 `something-000000.tar`, which can be read straight from object storage.
+
+### Build report
+
+Open a dataset and choose **Build report** to see where the preparation took
+time and what it saved. For example, someone importing a station notebook
+can check whether cleaning kept the instructions, how long the work took, and
+how much data the tokeniser will read next. Preparing a dataset leaves the
+model's learned weights alone.
+
+| Read this value | What it tells you |
+| --- | --- |
+| **Elapsed time** | Time from the start of the measured attempt to its recorded outcome. It includes waiting and excludes request preflight. A successful build samples after writing the prepared files and before final publication and cleanup. |
+| **Observed processor time** | CPU time on the thread coordinating this build plus measured self CPU for its identified workers and observed helpers. Concurrent work can accumulate more CPU time than the elapsed time. Separate download workers stay outside this counter. |
+| **CPU observations** | Change in cumulative observed CPU divided by the elapsed interval. 100% means one fully occupied logical CPU. A missing endpoint leaves that interval unavailable. |
+| **Peak sampled worker memory** | Largest recorded sum of resident memory for observed workers at one sample. The shared server is outside this measurement. Shared pages can be counted more than once, and peaks between samples can be missed. |
+| **Saved record files and bytes** | Count and on-disk size of the prepared files. Check the kept, skipped and cleaning counts beside the report, then open **Pipeline** to read the actual cleaning examples. |
+
+The chart dots come from saved readings. Use the arrow keys on either chart,
+or open **Exact recorded samples** for the numerical table. Ordinary
+observations are at least 250 ms apart. Extra observations at stage and worker
+boundaries can be closer. The graph retains the latest 240 rows, while the
+running peak and processor totals use all observed readings. A short worker
+can report its total CPU before exiting even if the sampler missed its memory.
+Native Python preparation uses CPU. Spark and other helpers can start and
+exit between observations, and this report leaves Spark GPU use unknown.
+
+A cancelled attempt records the stop and retains the readings already
+observed. If the lab restarts before the stop was recorded, the last saved
+observations can survive with an unknown end time. A retry starts a new
+attempt report. For older datasets, the report says no build measurements
+were recorded. The existing files cannot reveal what those builds used.
+
+To read your saved measurements from Terminal on the lab machine, substitute
+the ID shown on the dataset page. This uses the local read-only API. A protected
+network deployment also needs its configured authentication.
+
+```sh
+DATASET_ID='replace with the ID shown on the dataset page'
+curl --fail -sS "http://127.0.0.1:8321/api/datasets/$DATASET_ID" |
+  python3 -c 'import json, sys; report = json.load(sys.stdin).get("build_report"); print(json.dumps(report, indent=2) if report else "Not recorded")'
+```
+
+The saved report holds the chart values at their recorded precision, without
+source text, physical source paths or process IDs. [Build-report collector](../server/modellab/datasets/build_report.py) · [Dataset publication](../server/modellab/datasets/builds.py)
 
 ## 4. Token shards
 

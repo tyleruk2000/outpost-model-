@@ -1,0 +1,163 @@
+import { writeFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+import type { DatasetInfo } from "../web/src/api/types";
+import { formatBytes, formatCount } from "../web/src/components/format";
+import { assertDisposableDataDir } from "./disposable-data.mjs";
+
+const numbers = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 6 });
+const seconds = (ms: number | null) => ms === null ? "Unavailable" : `${numbers.format(ms / 1000)} s`;
+const memory = (bytes: number | null) => bytes === null ? "Unavailable" : `${numbers.format(bytes / 1024 ** 2)} MiB`;
+const percentage = (value: number | null) => value === null ? "Unavailable" : `${numbers.format(value)}%`;
+
+type SavedDataset = DatasetInfo & { data_files: { bytes: number }[] };
+
+test("reads a real dataset build report by keyboard and matches its saved measurements", async ({ page, request, baseURL }, info) => {
+  const system = await request.get("/api/system");
+  expect(system.ok()).toBe(true);
+  assertDisposableDataDir((await system.json()).data_dir);
+
+  const created = await request.post("/api/datasets", { data: {
+    name: "Field-station build report", private: true,
+    sources: [
+      { type: "text", title: "Receiving notes", text: "Record the station reading before opening the valve.\n\nCheck the incoming crates against the blue ledger." },
+      { type: "text", title: "Shift handover", text: "Record the station reading before opening the valve.\n\nClose the shutters after writing the last observation." },
+      { type: "text", title: "Desk label", text: "Spare key." },
+    ],
+    cleaning: [{ name: "exact_duplicates" }, { name: "min_length", min_chars: 30 }],
+  } });
+  expect(created.ok(), await created.text()).toBe(true);
+  const setup = await created.json() as DatasetInfo;
+  const uri = `/api/datasets/${setup.id}`;
+  const receipt = await request.get(uri);
+  expect(receipt.ok()).toBe(true);
+  const dataset = await receipt.json() as SavedDataset;
+  const evidence = dataset.build_report;
+  if (!evidence) throw new Error("The authored build did not publish a report");
+  expect(dataset.status).toBe("ready");
+  expect(evidence).toMatchObject({ version: 1, outcome: "ready", processor: "python", gpu: "not_used",
+    coverage: { children_started: 1, children_observed: 1, children_completed: 1, cpu: "complete" } });
+  expect(evidence.wall_ms).toBeGreaterThanOrEqual(evidence.observed_ms);
+  expect(evidence.cpu_ms).toBeGreaterThan(0);
+  expect(evidence.child_cpu_ms).toBeGreaterThan(0);
+  expect(evidence.orchestration_cpu_ms).toBeGreaterThan(0);
+  expect(evidence.cpu_ms).toBeCloseTo(evidence.orchestration_cpu_ms! + evidence.child_cpu_ms!, 6);
+  expect(evidence.output?.record_bytes).toBe(dataset.data_files.reduce((sum, file) => sum + file.bytes, 0));
+  expect(dataset.files).toHaveLength(2);
+  expect(dataset.skipped).toHaveLength(1);
+  expect(dataset.cleaning?.passages_in).toBeGreaterThan(dataset.cleaning?.passages_out ?? 0);
+  expect(evidence.stages.map(row => row.stage)).toEqual(["sources", "read", "publish"]);
+  expect(evidence.samples.length).toBeGreaterThan(0);
+  expect(evidence.samples.every(row => (row.rss_bytes === null) === (row.process_count === 0))).toBe(true);
+
+  const errors: string[] = [];
+  const writes: string[] = [];
+  const origin = new URL(baseURL!).origin;
+  await page.route("**/*", route => {
+    if (new URL(route.request().url()).origin === origin) return route.fallback();
+    errors.push(`Unexpected request outside the lab: ${route.request().url()}`);
+    return route.abort("blockedbyclient");
+  });
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+  page.on("request", outgoing => {
+    if (!["GET", "HEAD"].includes(outgoing.method())) writes.push(`${outgoing.method()} ${outgoing.url()}`);
+  });
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`/datasets/${dataset.id}`);
+  const read = page.getByRole("link", { name: "Build report", exact: true });
+  await read.press("Enter");
+  await expect(page).toHaveURL(`/datasets/${dataset.id}?view=report`);
+  await expect(read).toHaveAttribute("aria-current", "page");
+  const report = page.getByRole("region", { name: "Build report" });
+  await expect(report.getByText("Preparation complete")).toBeVisible();
+
+  const summary = report.getByRole("table", { name: "What this build used" });
+  for (const [label, value] of [
+    ["Elapsed time", seconds(evidence.wall_ms)],
+    ["Observed processor time", seconds(evidence.cpu_ms)],
+    ["Peak sampled worker memory", memory(evidence.peak_sampled_rss_bytes)],
+    ["Saved record files", formatCount(evidence.output!.record_files)],
+    ["Saved record bytes", formatBytes(evidence.output!.record_bytes)],
+    ["GPU use", "Not used by this processor"],
+  ]) {
+    await expect(summary.getByRole("row").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) })
+      .getByRole("cell").first()).toHaveText(value);
+  }
+  await expect(report.getByText(/2 readable files recorded; 1 skipped/)).toBeVisible();
+  await expect(report.getByText(new RegExp(`Cleaning recorded ${dataset.cleaning!.passages_in} input passages and ${dataset.cleaning!.passages_out} output passages`))).toBeVisible();
+  const stages = report.getByRole("table", { name: "Recorded preparation stages" }).getByRole("row");
+  await expect(stages).toHaveCount(evidence.stages.length + 1);
+  for (const [index, stage] of evidence.stages.entries()) {
+    const cells = stages.nth(index + 1).getByRole("cell");
+    await expect(cells.nth(0)).toHaveText(seconds(stage.start_ms));
+    await expect(cells.nth(1)).toHaveText(seconds(stage.end_ms));
+  }
+
+  const firstCpu = evidence.samples.find(point => point.cpu_percent !== null);
+  const plot = page.getByRole("group", { name: /^CPU \(%\) against seconds since build start/ });
+  if (evidence.samples.filter(point => point.cpu_percent !== null).length > 1) {
+    const figure = report.getByRole("figure").filter({ has: plot });
+    await plot.focus();
+    await plot.press("Home");
+    await expect(figure.getByTestId("chart-readout")).toContainText(`Observed CPU ${percentage(firstCpu!.cpu_percent)}`);
+    await expect(figure.locator("path.chart__line")).toHaveCount(0);
+  } else if (firstCpu) {
+    await expect(report.getByText(/One CPU observation/)).toContainText(percentage(firstCpu.cpu_percent));
+  } else {
+    await expect(report.getByText("No CPU samples were recorded.")).toBeVisible();
+  }
+
+  const toggleSamples = report.getByText("Exact recorded samples", { exact: true });
+  await toggleSamples.press("Enter");
+  const samples = report.getByRole("table", { name: "Recorded resource samples" }).getByRole("row");
+  await expect(samples).toHaveCount(evidence.samples.length + 1);
+  for (const [index, sample] of evidence.samples.entries()) {
+    const row = samples.nth(index + 1);
+    await expect(row.getByRole("rowheader")).toHaveText(seconds(sample.elapsed_ms));
+    await expect(row.getByRole("cell")).toHaveText([percentage(sample.cpu_percent), memory(sample.rss_bytes), String(sample.process_count)]);
+  }
+  const toggleJson = report.getByText("Saved report JSON", { exact: true });
+  await toggleJson.press("Enter");
+  const raw = report.locator("pre.preview");
+  await expect(raw).toBeVisible();
+  expect(JSON.parse(await raw.innerText())).toEqual(evidence);
+
+  for (const width of [1440, 390]) for (const theme of ["Dark", "Light"]) {
+    await page.setViewportSize({ width, height: 1040 });
+    await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).click();
+    await expect.poll(() => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)))
+      .toBeLessThanOrEqual(width);
+    if (width === 390) {
+      const scroll = report.getByRole("region", { name: "What this build used", exact: true });
+      await expect(scroll).toHaveAttribute("tabindex", "0");
+      await scroll.scrollIntoViewIfNeeded();
+      await scroll.evaluate(node => { node.scrollLeft = 0; });
+      await scroll.focus();
+      await expect(scroll).toBeFocused();
+      await page.keyboard.press("ArrowRight");
+      await expect.poll(() => scroll.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  }
+  await toggleJson.press("Enter");
+  await toggleSamples.press("Enter");
+  if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
+    await writeFile(info.outputPath("dataset-build-report.json"), JSON.stringify(evidence, null, 2));
+    for (const width of [1440, 390]) for (const theme of ["Dark", "Light"]) {
+      await page.setViewportSize({ width, height: 1040 });
+      await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).click();
+      await report.screenshot({ path: info.outputPath(`dataset-build-report-${width}-${theme.toLowerCase()}.png`),
+        animations: "disabled", style: ".shell__header { position: static !important; }" });
+    }
+  }
+
+  await page.reload();
+  await expect(report.getByText("Preparation complete")).toBeVisible();
+  await report.getByRole("link", { name: "See how preparation fits the training pipeline" }).press("Enter");
+  await expect(page).toHaveURL(`/datasets/${dataset.id}?view=pipeline`);
+  await expect(page.getByRole("region", { name: "Dataset pipeline" })).toBeVisible();
+  expect((await (await request.get(uri)).json()).build_report).toEqual(evidence);
+  expect(errors).toEqual([]);
+  expect(writes).toEqual([]);
+});

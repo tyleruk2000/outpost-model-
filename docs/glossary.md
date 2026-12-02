@@ -2094,6 +2094,23 @@ Chat measurement samples the whole server process, including its loaded models,
 Python and other work. It is not the memory owned exclusively by one answer,
 and a sampled maximum can miss a brief peak between samples.
 
+The dataset build report instead sums observed preparation workers at each
+sample and excludes the shared server's memory. Shared pages can appear in
+more than one worker's reading, so the sum is not exclusive physical RAM.
+
+## Mebibyte (MiB)
+
+1,048,576 bytes (1,024 × 1,024). The dataset report uses MiB for memory charts.
+A decimal megabyte (MB) is 1,000,000 bytes; check the unit when comparing values.
+
+## Thread CPU time
+
+Time spent executing on CPUs by one thread, rather than the entire server
+process. Dataset preparation records its own coordination thread separately
+from its worker processes, so unrelated server work is not counted as that
+thread's work. Observations that miss helpers or their final counters remain
+partial.
+
 ## Process CPU time
 
 Time the operating system reports that a process spent executing on CPU cores.
