@@ -27,7 +27,7 @@ export interface Trace {
   parameters: Record<string, Parameter>; forward?: Record<string, Tensor>;
   inputs?: number[]; targets?: number[]; start?: number; vocabulary?: string[]; loss?: number; after_loss?: number;
   position_loss?: number[]; grad_norm?: number; clip?: number; lr?: number; after_probabilities?: Tensor;
-  after_logits?: Tensor;
+  after_logits?: Tensor; decoded_input_and_final_target?: string;
 }
 export const active = (status?: string) => ["queued", "running", "paused"].includes(status ?? "");
 export const count = (n: number) => n.toLocaleString("en-GB");

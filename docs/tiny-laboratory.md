@@ -144,3 +144,45 @@ confirmation. Server errors explain incompatible data or missing evidence.
 For learning Python itself while changing actual model code, use the separate
 [coding laboratory](coding-laboratory.md). For connecting a saved example through
 all eighteen stages, use [Follow one example](follow-one-example.md).
+
+## Read a captured update as one connected lesson
+
+Start with **What did the model practise, and what changed?** Select a piece of
+text. The six cards keep that position fixed: the prefix it could see, the next
+piece supplied by the dataset, the probability before learning, its loss, an
+example of a changed weight and the probability after learning. The update uses
+all positions in the training window. The displayed weight is one example of a
+change, not an explanation of the whole prediction. An individual prediction can
+get worse while the mean loss improves.
+
+New captures include text decoded by the saved tokeniser from the input IDs and
+the final target ID. Older captures still show their recorded token pieces; the
+app does not join those pieces and claim that this is faithful decoded text.
+
+**Attention** shows the selected query connected to the input positions, with
+line thickness proportional to the saved attention weight. The table labels both
+axes with actual token pieces and positions. A cross means the saved causal mask
+blocked that position. Select a cell to change the query and contributing key.
+Open the weighted-sum calculation to inspect a value-vector column, every
+attention proportion, its multiplication and the resulting sum. Attention is an
+information-mixing operation, not a complete explanation of model reasoning.
+
+In **Activations**, queries, keys and values have separate column ranges. Each
+row belongs to an input position. The numbers are temporary results calculated
+from the input and current weights; they are not new stored knowledge. For a
+projection, open **How this selected number was made** to see the input values,
+pre-update weights, products, bias and sum alongside the captured result. This
+calculation is reconstructed in the browser, so small differences from the saved
+float32 result are possible.
+
+Feed-forward arrays also show the actual input, expanded and output widths as a
+connection diagram. Select a circle using a pointer or the keyboard to inspect
+its value and relevant projection calculation. Lines show matrix connections;
+their colour does not measure weight strength. The middle column shows the
+recorded values after GELU; its selected value also shows the value before GELU.
+
+**Continue** can only perform the number of updates left in the experiment. The
+page explains an invalid count, and adjusts an older count when fewer updates
+remain. **Replay saved update** reads saved evidence without training again.
+**Repeat prediction** performs inference with the chosen checkpoint and reports
+the text position selected above; it does not update weights.

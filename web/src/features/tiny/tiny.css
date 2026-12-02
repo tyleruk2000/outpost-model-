@@ -296,3 +296,41 @@
   .tiny-network,.tiny-inspector {padding:var(--space-3);}
   .tiny-card-heading > span,.tiny-network__node {font-size:var(--text-xs);}
 }
+
+.tiny-story-steps {list-style:none; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:var(--space-3);}
+.tiny-story-steps li {display:grid; gap:var(--space-2); border:var(--line-width) solid var(--line-1); border-block-start:var(--focus-width) solid var(--diagram-input); border-radius:var(--radius-md); padding:var(--space-3); background:var(--diagram-input-wash); min-width:0;}
+.tiny-story-steps li:nth-child(n+4) {border-color:var(--diagram-operation); background:var(--diagram-operation-wash);}
+.tiny-story-steps li:last-child {border-color:var(--diagram-output); background:var(--diagram-output-wash);}
+.tiny-story-steps li > span {font-size:var(--text-lg); overflow-wrap:anywhere;}
+.tiny-story-steps small {font-size:var(--text-sm); line-height:var(--leading-normal);}
+.tiny-meaning-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:var(--space-3);}
+.tiny-meaning-grid > div {padding:var(--space-3); background:var(--surface-page); border-radius:var(--radius-md);}
+.tiny-meaning-grid dt {font-weight:var(--weight-bold); color:var(--accent-ink);}
+.tiny-meaning-grid dd {margin:var(--space-2) 0 0; line-height:var(--leading-normal);}
+.tiny-array-lesson,.tiny-relations {min-width:0;}
+.tiny-relations h4 {margin:var(--space-3) 0;}
+.tiny-attention-links {display:block; width:100%; min-width:28rem;}
+.tiny-attention-links [role=button] {cursor:pointer;}
+.tiny-attention-links [role=button]:focus-visible rect {stroke:var(--ink-1); stroke-width:3;}
+.tiny-attention-links rect {fill:var(--diagram-operation-wash); stroke:var(--diagram-operation);}
+.tiny-attention-links path {stroke:var(--diagram-operation);}
+.tiny-attention-links text,.tiny-mlp-diagram text {fill:var(--ink-1); text-anchor:middle; font:var(--text-sm) var(--font-sans);}
+.tiny-attention-links .is-selected {stroke:var(--accent); stroke-width:3;}
+.tiny-lab .tiny-attention-table {width:max-content;}
+.tiny-lab .tiny-attention-table td,.tiny-lab .tiny-attention-table th {padding:var(--space-1); text-align:center; font-size:var(--text-sm); max-width:10ch; overflow-wrap:anywhere;}
+.tiny-attention-table button {min-width:4.3rem; min-height:3rem; color:var(--ink-1); border:var(--line-width) solid var(--line-1); border-radius:var(--radius-md); font:inherit; cursor:pointer;}
+.tiny-attention-table caption {max-width:65ch; text-align:left;}
+.tiny-mlp-diagram {display:block; width:100%; min-height:18rem;}
+.tiny-mlp-diagram line {stroke:var(--diagram-operation); opacity:.12;}
+.tiny-mlp-diagram line.is-selected {opacity:.8; stroke-width:1.5;}
+.tiny-mlp-diagram circle {fill:var(--diagram-input); cursor:pointer;}
+.tiny-mlp-diagram circle.is-selected,.tiny-mlp-diagram circle:focus-visible {stroke:var(--ink-1); stroke-width:3; fill:var(--diagram-operation); outline:none;}
+.tiny-table__selected {background:var(--accent-wash);}
+
+.tiny-workspace--expanded {grid-template-columns:minmax(0,1fr);}
+.tiny-workspace--expanded > .tiny-network {display:none;}
+.tiny-qkv-groups {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-1);}
+.tiny-qkv-groups button {display:grid; padding:var(--space-2); background:var(--diagram-operation-wash); white-space:normal;}
+.tiny-qkv-groups button:nth-child(2) {background:var(--diagram-input-wash);}
+.tiny-qkv-groups button:nth-child(3) {background:var(--diagram-output-wash);}
+.tiny-qkv-groups small {font-size:var(--text-xs);}

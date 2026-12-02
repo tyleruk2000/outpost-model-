@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatValue } from "../../components/chart";
 import { count, type Depth, type Tensor, type Trace } from "./types";
 import { network, TinyNetwork, tokenText, type NodeId } from "./TinyVisualsNetwork";
 import { ActivationVisuals, arrayLabel, arrayMeaning, AttentionVisuals, ParameterVisuals } from "./TinyVisualsTensor";
+import { LearningStory } from "./TinyTeaching";
 import { PredictionVisuals } from "./TinyVisualsPrediction";
 
 const views = {
@@ -59,7 +60,7 @@ function TokenStrip({ trace, position, setPosition }: { trace: Trace; position: 
   </section>;
 }
 
-export function TinyEvidence({ trace, depth }: { trace: Trace; depth: Depth }) {
+export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace; depth: Depth; onPositionChange?: (position: number) => void }) {
   const names = Object.keys(trace.parameters);
   const forward: Record<string, Tensor> = {
     ...trace.forward,
@@ -68,6 +69,8 @@ export function TinyEvidence({ trace, depth }: { trace: Trace; depth: Depth }) {
   };
   const initialParameter = trace.parameters["tok_emb.weight"] ? "tok_emb.weight" : names[0] ?? "";
   const [position, changePosition] = useState(0);
+  useEffect(() => { onPositionChange?.(position); }, [position, onPositionChange]);
+  const [expanded, setExpanded] = useState(false);
   const [view, setView] = useState<View>("weights");
   const [node, setNode] = useState<NodeId | null>(initialParameter === "tok_emb.weight" ? "token" : initialParameter === "pos_emb.weight" ? "position" : null);
   const [parameterName, setParameterName] = useState(initialParameter);
@@ -108,9 +111,11 @@ export function TinyEvidence({ trace, depth }: { trace: Trace; depth: Depth }) {
       <h3>{heading}</h3><span className="tiny-step-chip">Step {trace.step} · {initial ? "Initial weights" : checkpoint ? "Full checkpoint" : "Captured update"}</span>
     </header>
     <TokenStrip trace={trace} position={position} setPosition={setPosition} />
-    <div className="tiny-workspace">
+    <LearningStory trace={trace} position={position} />
+    <div className={`tiny-workspace${expanded ? " tiny-workspace--expanded" : ""}`}>
       <TinyNetwork trace={trace} selected={node} onSelect={selectNode} />
       <section className="tiny-inspector" aria-label="Inspect complete arrays" ref={inspector} tabIndex={-1}>
+        <button type="button" className="button" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "Show the model map alongside" : "Expand the visual workspace"}</button>
         <nav aria-label="Tiny evidence views" className="tiny-view-picker">
           {viewIds.map(id => <button type="button" key={id} className="tiny-view-button" aria-pressed={view === id}
             onClick={() => selectView(id)}>{views[id]}</button>)}
@@ -137,7 +142,7 @@ export function TinyEvidence({ trace, depth }: { trace: Trace; depth: Depth }) {
             {Object.keys(forward).map(name => <option key={name} value={name}>{arrayLabel(name)}</option>)}
           </select></label>
           {forward[activation]?.values.length
-            ? <ActivationVisuals key={activation} name={activation} tensor={forward[activation]} depth={depth} position={position}
+            ? <ActivationVisuals trace={trace} key={activation} name={activation} tensor={forward[activation]} depth={depth} position={position}
                 setPosition={setPosition} vocabulary={trace.vocabulary ?? []} />
             : <p className="tiny-empty">This stage’s array is unavailable in this capture.</p>}
         </> : <>{stageMeaning && <p className="tiny-note">{stageMeaning}</p>}<p className="tiny-empty">{noCapture}</p></>)}

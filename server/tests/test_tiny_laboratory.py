@@ -52,6 +52,7 @@ def test_initialise_capture_reopen_and_continue(lab, monkeypatch):
         assert parameter["before"] == zero["model"][name].flatten().tolist()
         assert parameter["after"] == result["model"][name].flatten().tolist()
     assert trace["inputs"][1:] == trace["targets"][:-1]
+    assert trace["decoded_input_and_final_target"] == tokeniser.decode(trace["inputs"] + [trace["targets"][-1]])
     assert len(trace["forward"]["attention"]["values"]) == 16 * 16
     assert trace["loss"] == pytest.approx(sum(trace["position_loss"]) / 16)
     assert service.advance(worker, run_id, request, state["revision"], 1, True, False)["id"] == run_id

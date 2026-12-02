@@ -4,6 +4,9 @@ import { Histogram } from "../../components/Histogram";
 import { count, type Depth, type Parameter, type Tensor, type Trace } from "./types";
 import { tensorMeaning, tokenText } from "./TinyVisualsNetwork";
 
+import { ActivationLesson } from "./TinyTeaching";
+import { AttentionRelationships, FeedForwardRelationships } from "./TinyRelationships";
+
 const pageSize = 32;
 const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumSignificantDigits: 3 }).format;
 const exact = (value: number | boolean | undefined) => value === undefined ? "—" : Object.is(value, -0) ? "-0" : String(value);
@@ -207,8 +210,8 @@ type ForwardName = keyof typeof tensorMeaning;
 export const arrayLabel = (name: string) => tensorMeaning[name as ForwardName]?.[0] ?? name.replaceAll("_", " ");
 export const arrayMeaning = (name: string) => tensorMeaning[name as ForwardName]?.[1];
 
-export function ActivationVisuals({ depth, tensor, name, position, setPosition, vocabulary }: {
-  depth: Depth; tensor: Tensor; name: string; position: number; setPosition: (position: number) => void; vocabulary: string[];
+export function ActivationVisuals({ trace, depth, tensor, name, position, setPosition, vocabulary }: {
+  trace: Trace; depth: Depth; tensor: Tensor; name: string; position: number; setPosition: (position: number) => void; vocabulary: string[];
 }) {
   const [column, setColumn] = useState(0);
   const cols = tensor.shape.at(-1) ?? 1;
@@ -224,7 +227,12 @@ export function ActivationVisuals({ depth, tensor, name, position, setPosition, 
   const colLabels = useVocabulary && vocabulary.length ? vocabulary.map((_, id) => tokenText(vocabulary, id)) : undefined;
   const nonNegative = ["attention", "probabilities", "after_probabilities", "excluded"].includes(name);
   return <>
+    <ActivationLesson trace={trace} name={name} position={row} column={column} />
+    {name.startsWith("mlp_") && <FeedForwardRelationships trace={trace} position={row} />}
     <h5>{label} <span className="tiny-shape">{dimensions(tensor.shape)}</span></h5>
+    {name === "queries_keys_values" && <div className="tiny-qkv-groups" role="group" aria-label="Query key value column groups">
+      {["Query", "Key", "Value"].map((group, i) => <button className="button" type="button" key={group} aria-pressed={Math.floor(column / (cols / 3)) === i} onClick={() => setColumn(i * cols / 3)}>{group}<small>{["This position’s matching vector", "Vector other positions compare against", "Information blended into the result"][i]}</small><small>Columns {i * cols / 3}–{(i + 1) * cols / 3 - 1}</small></button>)}
+    </div>}
     <TensorMap label={`${label} heatmap`} tensor={tensor} index={index} onSelect={onSelect}
       domain={nonNegative ? [0, 1] : undefined} nonNegative={nonNegative} colLabels={colLabels}
       rowLabels={Array.from({ length: rows }, (_, i) => `Position ${i + 1}`)} />
@@ -256,11 +264,14 @@ export function AttentionVisuals({ trace, tensor, position, setPosition, depth }
   };
   const blocked = isBlocked(query, keyPosition);
   return <>
+    <AttentionRelationships trace={trace} tensor={tensor} query={query} selectedKey={keyPosition} select={(row, col) => select({row, col})} />
+    <details className="tiny-detail"><summary>Compact attention heatmap</summary>
     <h5>Query positions ↓ <span className="tiny-shape">Key positions →</span></h5>
     <Heatmap label="Causal attention map" values={values} domain={[0, 1]} curve="sqrt"
       rowLabels={values.map((_, i) => String(i + 1))} colLabels={Array.from({ length: cols }, (_, i) => String(i + 1))}
       isNone={mask ? isBlocked : undefined} noneLabel="Blocked" formatValue={percent} formatLegendValue={percent}
       strongest={0} selected={{ row: query, col: keyPosition }} onSelect={select} maxCell={26} />
+    </details>
     <section className="tiny-cell-facts" aria-label="Selected attention cell" aria-live="polite">
       <h5>Query {at(query)} → key {at(keyPosition)}</h5>
       <p>{blocked ? "Blocked by the causal mask" : <>Attention weight <code>{exact(tensor.values[index])}</code></>}

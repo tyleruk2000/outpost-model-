@@ -54,3 +54,25 @@ it("keeps earlier evidence available when the latest operation is uncertain", as
   expect(await screen.findByRole("heading", { name: "Where the numbers start" })).toBeInTheDocument();
   expect(screen.getByText(/Recorded training-forward arrays/)).toBeInTheDocument();
 });
+
+
+it("explains an older continuation count reduced when an update leaves fewer steps", async () => {
+  const id = "987654321abc";
+  let run = {id,dataset:"Count lesson",horizon:3,step:0,status:"stopped",disk_bytes:0,private:false,
+    checkpoints:[0],revision:"a",receipts:[],operations:[]};
+  fakeFetch({"/api/tiny-laboratory/runs":{body:{runs:[run],total_bytes:0}},
+    "/api/datasets":{body:[]},"/api/tokenisers":{body:[]},
+    [`/api/tiny-laboratory/runs/${id}`]:()=>Response.json(run),
+    [`POST /api/tiny-laboratory/runs/${id}/advance`]:()=>{run={...run,step:1,revision:"b"};return Response.json(run);}});
+  renderWithApp(<TinyLaboratory/>);
+  await screen.findByRole("option", {name:/Count lesson/});
+  fireEvent.change(screen.getByLabelText("Lesson run"), {target:{value:id}});
+  const count=await screen.findByLabelText("Steps to continue");
+  fireEvent.change(count,{target:{value:"3"}});
+  fireEvent.click(screen.getByRole("button",{name:"Run one update and capture"}));
+  expect(await screen.findByText(/earlier count of 3 has been reduced to 2/)).toBeVisible();
+  expect(count).toHaveValue(2);
+  fireEvent.change(count,{target:{value:"25"}});
+  expect(screen.getByText(/Enter a whole number from 1 to 2/)).toBeVisible();
+  expect(count).toHaveValue(25);
+});

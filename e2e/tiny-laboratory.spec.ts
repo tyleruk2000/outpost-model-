@@ -36,6 +36,19 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
     await page.getByRole('button', { name: 'Dark', exact: true }).click();
     await page.locator(".tiny-workspace").screenshot({ path: `${process.env.MODELLAB_SCREENSHOTS_DIR}/tiny-laboratory-dark.png` });
   }
+  await page.getByRole("button", {name:"Activations", exact:true}).click();
+  await page.getByLabel("Forward array").selectOption("queries_keys_values");
+  await expect(page.getByRole("region", {name:"What this array does"})).toContainText("Query: columns 0–7; Key: 8–15; Value: 16–23");
+  await page.getByText("How this selected number was made", {exact:true}).click();
+  await expect(page.getByRole("table", {name:"Selected projection calculation"})).toBeVisible();
+  await page.getByLabel("Forward array").selectOption("mlp_output");
+  await expect(page.getByRole("region", {name:"Feed-forward network connections"})).toContainText("8 → 32 → 8");
+  await page.getByRole("button", {name:/After GELU column 3:/}).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", {name:"Feed-forward network connections"})).toContainText("After GELU · column 3");
+  await page.getByLabel("Steps to continue").fill("25");
+  await expect(page.getByText("Enter a whole number from 1 to 2", {exact:false})).toBeVisible();
+  await expect(page.getByRole("button", {name:"Continue", exact:true})).toBeDisabled();
   await page.getByLabel("Steps to continue").fill("2");
   await page.getByRole("button", {name:"Continue", exact:true}).click();
   await expect(page.getByText(/Experiment complete · 3 of 3/)).toBeVisible();
@@ -45,6 +58,7 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
   await page.getByRole("combobox", {name:"Saved step", exact:true}).selectOption("1");
   await page.getByRole("button", {name:"Replay saved update"}).click();
   await page.getByRole("button", {name: "Attention", exact:true}).click();
+  await page.getByText("Compact attention heatmap", {exact:true}).click();
   const attention = page.getByRole("group", {name: /Causal attention map/});
   await attention.focus();
   await page.keyboard.press("ArrowRight");
@@ -52,6 +66,16 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
   await expect(page.getByRole("region", {name:"Selected attention cell"})).toContainText("Blocked by the causal mask");
   await page.getByRole("button", {name:"Predictions", exact:true}).click();
   await expect(page.getByRole("list", {name:"Prediction candidates at position 1"})).toBeVisible();
+  if (process.env.MODELLAB_SCREENSHOTS_DIR) {
+    await page.getByRole("button", {name:"Position 6,", exact:false}).click();
+    await page.getByRole("button", {name:"Attention", exact:true}).click();
+    await page.addStyleTag({content:".shell__header { position: static !important; }"});
+    await page.getByRole("button", {name:"Expand the visual workspace"}).click();
+    await page.locator(".tiny-relations").screenshot({path:`${process.env.MODELLAB_SCREENSHOTS_DIR}/tiny-attention.png`});
+    await page.getByRole("button", {name:"Activations", exact:true}).click();
+    await page.getByLabel("Forward array").selectOption("mlp_output");
+    await page.locator(".tiny-relations").screenshot({path:`${process.env.MODELLAB_SCREENSHOTS_DIR}/tiny-feed-forward.png`});
+  }
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
   for (const theme of ["Light", "Dark"]) {

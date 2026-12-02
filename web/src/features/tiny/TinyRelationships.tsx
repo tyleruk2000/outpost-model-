@@ -1,0 +1,103 @@
+import { useState } from "react";
+import { ActivationLesson, percentage } from "./TinyTeaching";
+import { tokenText } from "./TinyVisualsNetwork";
+import type { Trace, Tensor } from "./types";
+
+export function AttentionRelationships({ trace, tensor, query, selectedKey, select }: {
+  trace: Trace; tensor: Tensor; query: number; selectedKey: number; select: (row: number, col: number) => void;
+}) {
+  const width = tensor.shape.at(-1) ?? 0;
+  const mask = trace.forward?.excluded;
+  const label = (i: number) => trace.inputs?.[i] === undefined ? "Piece unavailable" : tokenText(trace.vocabulary ?? [], trace.inputs[i]);
+  const row = tensor.values.slice(query * width, (query + 1) * width);
+  const blocked = (r: number, c: number) => mask ? Boolean(mask.values[r * width + c]) : undefined;
+  const shown = Array.from({ length: width }, (_, i) => i);
+  const pageStart = Math.floor(selectedKey / 6) * 6;
+  const linked = shown.slice(pageStart, pageStart + 6);
+  const svgWidth = 600;
+  const x = (i: number) => (i - pageStart + 0.5) * svgWidth / linked.length;
+  const outside = row.reduce((sum, value, i) => sum + (linked.includes(i) ? 0 : value), 0);
+  const headWidth = trace.forward?.queries_keys_values?.shape.at(-1);
+  const vectorWidth = headWidth ? headWidth / 3 : 0;
+  const packed = trace.forward?.queries_keys_values;
+  const mixture = trace.forward?.weighted_values;
+  const [feature, setFeature] = useState(0);
+  return <section className="tiny-relations" aria-label="How attention combines text">
+    <h4>Which pieces contribute information to {label(query)}?</h4>
+    <p>The selected position’s <strong>query</strong> is compared with <strong>keys</strong> at allowed positions. Each percentage tells us how much of that position’s <strong>value vector</strong> goes into the mixture.</p>
+    <div className="tiny-actions">
+      <button type="button" className="button" disabled={!pageStart} onClick={() => select(query, pageStart - 6)}>Earlier connections</button>
+      <span>Positions {pageStart + 1}–{Math.min(pageStart + 6, width)} of {width}</span>
+      <button type="button" className="button" disabled={pageStart + 6 >= width} onClick={() => select(query, pageStart + 6)}>Later connections</button>
+    </div>
+    <div className="tiny-scroll" tabIndex={0} role="region" aria-label="Attention connections">
+      <svg viewBox={`0 0 ${svgWidth} 260`} role="group" aria-label={`Recorded attention from position ${query + 1}; thicker lines mean larger proportions`} className="tiny-attention-links">
+        <rect x={svgWidth / 2 - 100} y="4" width="200" height="48" rx="8"/>
+        <text x={svgWidth / 2} y="25">Query · position {query + 1}</text><text x={svgWidth / 2} y="43">{label(query)}</text>
+        {linked.map(i => <g key={i} role="button" tabIndex={0} aria-label={`Follow connection from position ${query + 1} to position ${i + 1}: ${percentage(row[i] ?? 0)}`}
+          onClick={() => select(query, i)} onKeyDown={event => {if (event.key === "Enter" || event.key === " ") {event.preventDefault(); select(query, i);}}}>
+          <path d={`M ${svgWidth / 2} 53 C ${svgWidth / 2} 95, ${x(i)} 95, ${x(i)} 123`} fill="none" strokeWidth={Math.max(.5, 18 * (row[i] ?? 0))} opacity={row[i] ? .8 : .15}/>
+          <rect x={x(i) - 40} y="124" width="80" height="58" rx="6" className={i === selectedKey ? "is-selected" : undefined}/>
+          <text x={x(i)} y="141">{i + 1} · Key / Value</text><text x={x(i)} y="160">{label(i).slice(0, 10)}</text>
+          <text x={x(i)} y="177">{blocked(query, i) ? "Blocked" : percentage(row[i] ?? 0)}</text>
+          <path d={`M ${x(i)} 183 L ${svgWidth / 2} 222`} fill="none" opacity={row[i] ? .4 : .1}/>
+        </g>)}
+        <rect x={svgWidth / 2 - 115} y="222" width="230" height="32" rx="6"/><text x={svgWidth / 2} y="243">Weighted mixture of value vectors</text>
+      </svg>
+    </div>
+    <p className="tiny-note">{width > linked.length && <>Other positions together contribute {percentage(outside)}; use Earlier/Later connections to see them. </>}Recorded proportions for one head. Attention describes information mixing; it does not by itself explain the model’s reasoning. Select a cell below to follow another connection.</p>
+    <div className="tiny-scroll" tabIndex={0} role="region" aria-label="Token attention percentages">
+      <table className="tiny-attention-table"><caption>Rows: position gathering information. Columns: positions contributing information. × means blocked by the saved causal mask.</caption>
+        <thead><tr><th>Reads ↓ / From →</th>{shown.map(i => <th key={i}>{i + 1}<br/>{label(i)}</th>)}</tr></thead>
+        <tbody>{shown.map(r => <tr key={r}>{<th>{r + 1} {label(r)}</th>}{shown.map(c => <td key={c}>
+          <button type="button" onClick={() => select(r, c)} aria-pressed={r === query && c === selectedKey}
+            aria-label={`Position ${r + 1} ${label(r)} from position ${c + 1} ${label(c)}: ${blocked(r, c) ? "blocked" : percentage(tensor.values[r * width + c] ?? 0)}`}
+            style={{ background: `color-mix(in srgb, var(--diagram-input) ${Math.round(12 + 62 * (tensor.values[r * width + c] ?? 0))}%, var(--surface-panel))` }}>
+            {blocked(r, c) ? "×" : percentage(tensor.values[r * width + c] ?? 0)}
+          </button></td>)}</tr>)}</tbody>
+      </table>
+    </div>
+    {!mask && <p>Mask data was not saved; zero values alone do not tell us whether a position was blocked.</p>}
+    {packed && vectorWidth > 0 && mixture && <details className="tiny-detail"><summary>How the percentages become one output number</summary>
+      <label>Value-vector column <select value={feature} onChange={event => setFeature(Number(event.target.value))}>{Array.from({ length: vectorWidth }, (_, i) => <option key={i}>{i}</option>)}</select></label>
+      <div className="tiny-scroll" tabIndex={0} role="region" aria-label="Attention weighted sum"><table>
+        <thead><tr><th>Source position</th><th>Attention proportion</th><th>Value number</th><th>Contribution: multiply</th></tr></thead>
+        <tbody>{shown.map(i => { const value = packed.values[i * vectorWidth * 3 + vectorWidth * 2 + feature]!; return <tr key={i} className={i === selectedKey ? "tiny-table__selected" : undefined}>
+          <th>{i + 1} {label(i)}</th><td>{row[i]}</td><td>{value}</td><td>{(row[i] ?? 0) * value}</td></tr>; })}</tbody>
+      </table></div>
+      <p>Add these contributions. Browser reconstruction: {row.reduce((sum, value, i) => sum + value * packed.values[i * vectorWidth * 3 + vectorWidth * 2 + feature]!, 0)}. Recorded mixture: {mixture.values[query * vectorWidth + feature]}. Small rounding differences are possible.</p>
+    </details>}
+  </section>;
+}
+
+export function FeedForwardRelationships({ trace, position }: { trace: Trace; position: number }) {
+  const input = trace.forward?.mlp_input;
+  const expanded = trace.forward?.mlp_activation;
+  const output = trace.forward?.mlp_output;
+  const [selected, setSelected] = useState({ layer: 1, column: 0 });
+  if (!input || !expanded || !output) return null;
+  const widths = [input.shape.at(-1)!, expanded.shape.at(-1)!, output.shape.at(-1)!];
+  const arrays = [input, expanded, output];
+  const labels = ["Input", "After GELU", "Project back"];
+  // Tiny presets are bounded; unknown wider captures retain exact arrays elsewhere.
+  if (widths.some(width => width > 64)) return <p>The connection diagram is limited to 64 values per layer. Use the array viewer for this larger capture.</p>;
+  const y = (layer: number, index: number) => 40 + (index + .5) * 400 / widths[layer]!;
+  return <section className="tiny-relations" aria-label="Feed-forward network connections">
+    <h4>Transform each position’s information: {widths.join(" → ")}</h4>
+    <p>Attention has mixed information across text positions. This network now transforms each position separately, using the same learned weights. Each circle is one numerical feature, not a word. Select a circle to inspect its value.</p>
+    <svg viewBox="0 0 600 490" className="tiny-mlp-diagram" aria-label="Actual feed-forward dimensions and connections" role="group">
+      {[0, 1].flatMap(layer => Array.from({ length: widths[layer]! }, (_, i) => Array.from({ length: widths[layer + 1]! }, (_, j) => <line key={`${layer}-${i}-${j}`} x1={70 + layer * 230} y1={y(layer, i)} x2={70 + (layer + 1) * 230} y2={y(layer + 1, j)} className={(selected.layer === layer + 1 && selected.column === j) || (selected.layer === layer && selected.column === i) ? "is-selected" : undefined}/>)))}
+      {widths.map((width, layer) => <g key={layer}><text x={70 + layer * 230} y="18">{labels[layer]}</text><text x={70 + layer * 230} y="478">{width} values</text>
+        {Array.from({ length: width }, (_, column) => <circle key={column} cx={70 + layer * 230} cy={y(layer, column)} r={width > 16 ? 5 : 9}
+          role="button" tabIndex={0} aria-pressed={selected.layer === layer && selected.column === column} aria-label={`${labels[layer]} column ${column}: ${arrays[layer]!.values[position * width + column]}`}
+          onClick={() => setSelected({ layer, column })} onKeyDown={event => {if (event.key === "Enter" || event.key === " ") {event.preventDefault(); setSelected({ layer, column });}}}
+          className={selected.layer === layer && selected.column === column ? "is-selected" : undefined}/>)}
+      </g>)}
+    </svg>
+    <p className="tiny-note">Lines show actual matrix connections; their colour does not encode strength. Highlighted lines touch the selected feature. GELU acts after expansion and before the second projection.</p>
+    <div className="tiny-cell-facts" aria-live="polite"><strong>{labels[selected.layer]} · column {selected.column}</strong><p>Position {position + 1}: {arrays[selected.layer]!.values[position * widths[selected.layer]! + selected.column]}</p>
+      {selected.layer === 1 && <p>Before GELU: {trace.forward?.mlp_pre_activation?.values[position * widths[1]! + selected.column] ?? "not recorded"} → after GELU: {expanded.values[position * widths[1]! + selected.column]}. GELU smoothly transforms each number; it is not an on/off switch.</p>}
+    </div>
+    {selected.layer > 0 && <ActivationLesson trace={trace} name={selected.layer === 1 ? "mlp_pre_activation" : "mlp_output"} position={position} column={selected.column}/>}
+  </section>;
+}

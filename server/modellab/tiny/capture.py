@@ -76,6 +76,7 @@ def update(state, x, y, lr, clip, step, tokeniser, start):
     finally:
         model.train()
     return {"parameters": parameters, "forward": forward, "inputs": values(x), "targets": values(y),
+            "decoded_input_and_final_target": tokeniser.decode(values(x) + [int(y.flatten()[-1])]),
             "start": start, "vocabulary": [tokeniser.token_text(i) for i in range(tokeniser.vocab_size)],
             "loss": loss.item(), "position_loss": values(per_position), "grad_norm": norm, "clip": clip, "lr": lr,
             "after_logits": array(after), "after_probabilities": array(after_probabilities), "after_loss": after_loss.item(),

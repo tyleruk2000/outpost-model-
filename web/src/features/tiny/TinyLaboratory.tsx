@@ -88,11 +88,24 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
     refetchInterval: query => active(query.state.data?.status) ? 350 : 5000, retry: false});
   const [confirmed, setConfirmed] = useState(false);
   const [steps, setSteps] = useState("1");
+  const [countNotice, setCountNotice] = useState("");
+  const [selectedPosition, setSelectedPosition] = useState(0);
   const [desired, setDesired] = useState<number | null>(null);
   const [view, setView] = useState<{step: number; private: boolean; checkpoint: boolean; revision: string} | null>(null);
   const [predictionStep, setPredictionStep] = useState<number | null>(null);
   const [prediction, setPrediction] = useState<{step: number; trace_step: number; revision: string; probabilities: number[][]} | null>(null);
   const run = q.data;
+  const remaining = run ? Math.max(0, run.horizon - Math.max(run.step, 0)) : undefined;
+  const previousRemaining = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (remaining === previousRemaining.current) return;
+    previousRemaining.current = remaining;
+    if (remaining === undefined || remaining === 0) return;
+    if (Number(steps) > remaining) {
+      setCountNotice(`Only ${remaining} updates now remain, so the earlier count of ${steps} has been reduced to ${remaining}.`);
+      setSteps(String(remaining));
+    }
+  }, [remaining, steps]);
   const privacy = !!run?.private;
   const canRead = !!run && !q.error && (!privacy || confirmed);
   const hasView = !!view && canRead && view.private === privacy;
@@ -110,7 +123,8 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
   }, [privacy]);
   if (q.isPending) return <Loading label="Opening the tiny run"/>;
   if (q.error || !run) return <ErrorState error={q.error} retry={() => void q.refetch()}/>;
-  const remaining = run.horizon - Math.max(run.step, 0), busy = active(run.status);
+  const busy = active(run.status);
+  const invalidCount = !Number.isInteger(Number(steps)) || Number(steps) < 1 || Number(steps) > (remaining ?? 0);
   const uncertain = run.operations.find(op => op.status === "uncertain");
   const latest = run.receipts.at(-1);
   const selected = run.receipts.find(r => r.step === desired) ?? latest;
@@ -138,14 +152,19 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
     <div className="tiny-actions">
       <button className="button button--primary" disabled={!canRead || busy || !!uncertain || !remaining || !run.revision || action.pending}
         onClick={() => advance(true)}>Run one update and capture</button>
-      <label>Steps to continue <input type="number" value={steps} min={1} max={remaining} onChange={e => setSteps(e.target.value)}/></label>
-      <button className="button" disabled={!canRead || busy || !!uncertain || !run.revision || !Number.isInteger(Number(steps)) || Number(steps) < 1 || Number(steps) > remaining || action.pending}
+      <label>Steps to continue <input type="number" value={steps} disabled={!remaining} min={1} max={remaining} onChange={e => {setSteps(e.target.value); setCountNotice("");}}/></label>
+      <button className="button" disabled={!canRead || busy || !!uncertain || !run.revision || invalidCount || action.pending}
         onClick={() => advance(false)}>Continue</button>
       {busy && <button className="button" disabled={action.pending} onClick={() => void action.run("stop",
         (_, signal) => api.post(`/api/runs/${id}/stop`, {}, {signal}), () => refresh())}>Stop</button>}
     </div>
+    <p><strong>{remaining} updates remain.</strong> An update means: read a window of training text, predict its next pieces, measure the error, then adjust the model’s weights once. The fixed total is the experiment you chose, not a claim that the model has finished learning.</p>
+    <progress value={Math.max(0, run.step)} max={run.horizon} aria-label="Completed training updates" />
+    {countNotice && <p role="status">{countNotice}</p>}
+    {!!remaining && invalidCount && <p role="status">Enter a whole number from 1 to {remaining} to continue. This run cannot go beyond its planned {run.horizon} updates.</p>}
     <p>One captured update records the actual calculations and saves the resulting weights. Continue saves each step’s weights and optimiser without recording those temporary calculations.
       {" "}{!remaining && <>This run reached its fixed horizon. <Link to="/train">Start a larger experiment in Train.</Link></>}</p>
+    <p><strong>Inspect without training:</strong> choose a saved step, then replay it below. Replay reads the calculations that were recorded; it does not repeat the weight update.</p>
     <div className="tiny-actions"><label>Saved step <select value={selected?.step ?? ""} onChange={e => {setDesired(Number(e.target.value)); setView(null); setPrediction(null);}}>
       {run.receipts.map(r => <option value={r.step} key={r.step}>Step {r.step} · {r.status.replaceAll("_", " ")}</option>)}</select></label>
       <button className="button" disabled={!canRead || !selected} onClick={() => {
@@ -159,15 +178,15 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
       {" "}<Link to={`/runs/${id}`}>Open ordinary run</Link></p>}
     {action.pending && <Loading label="Waiting for the worker"/>}{action.error != null && <ErrorState error={action.error}/>}
     {hasView && trace.isPending && <Loading label="Reading recorded values"/>}{hasView && trace.error && <ErrorState error={trace.error}/>}
-    {evidence && <TinyEvidence key={evidence.revision} trace={evidence} depth={depth}/>}
+    {evidence && <TinyEvidence key={evidence.revision} trace={evidence} depth={depth} onPositionChange={setSelectedPosition}/>}
     {evidence?.inputs && selectedModel && <section><h3>Repeat the prediction</h3>
-      <p>Run a fresh forward pass on the sixteen saved input IDs. Choose which step supplies the weights. No optimiser runs.</p>
+      <p>Inference means using a model to make predictions. Here it reads the saved input IDs with the checkpoint you choose. Its weights stay unchanged. Select a text position above to inspect that prediction.</p>
       <label>Prediction checkpoint <select value={selectedModel.step} onChange={e => {setPredictionStep(Number(e.target.value)); setPrediction(null);}}>
         {run.receipts.map(r => <option key={r.step} value={r.step}>Step {r.step}</option>)}</select></label>
       <button className="button" disabled={action.pending} onClick={() => void action.run("predict", (_, signal) =>
         api.post<{step: number; trace_step: number; revision: string; probabilities: number[][]}>(`${url}/prediction`, {trace_step: evidence.step, step: selectedModel.step,
           revision: selectedModel.revision, confirm_private: confirmed}, {signal}), setPrediction)}>Repeat prediction</button>
-      {prediction && prediction.revision === selectedModel.revision && prediction.trace_step === evidence.step && <p>At position 1, step {prediction.step} assigns probability {prediction.probabilities[0]![evidence.targets![0]!]} to the true next token {JSON.stringify(evidence.vocabulary![evidence.targets![0]!])}.</p>}
+      {prediction && prediction.revision === selectedModel.revision && prediction.trace_step === evidence.step && <p>At position {selectedPosition + 1}, step {prediction.step} assigns probability {prediction.probabilities[selectedPosition]?.[evidence.targets![selectedPosition]!]} to the true next token {JSON.stringify(evidence.vocabulary![evidence.targets![selectedPosition]!])}.</p>}
     </section>}
     {depth === "Developer" && selected && <details open><summary>Read a saved result in Terminal</summary>
       <p>In a terminal on the computer running the lab, set LAB to its local address. This request reads the published trace as JSON. Training code is in <code>server/modellab/tiny/runner.py</code> and <code>server/modellab/training/loop.py</code>.</p>
