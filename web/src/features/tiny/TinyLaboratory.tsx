@@ -2,13 +2,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api/client";
+import { LearningFlow } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { useAccessRequired } from "../access/session";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { guideForScreen } from "../guides/guideSlugs";
 import { tokenisersQuery } from "../tokenisers/queries";
 import { TinyEvidence } from "./TinyEvidence";
-import { active, base, count, type Depth, type Detail, type Run, type Trace } from "./types";
+import { active, base, count, type Depth, type Detail, type Run, type Trace, type Receipt } from "./types";
 import "./tiny.css";
 
 function requestId() {
@@ -94,6 +95,8 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
   const [view, setView] = useState<{step: number; private: boolean; checkpoint: boolean; revision: string; sourceRevision?: string | null; expires:number} | null>(null);
   const [predictionStep, setPredictionStep] = useState<number | null>(null);
   const [prediction, setPrediction] = useState<{step: number; trace_step: number; revision: string; probabilities: number[][]} | null>(null);
+  const lessonPanel = useRef<HTMLElement>(null);
+  const focusLesson = useRef(false);
   const run = q.data;
   const remaining = run ? Math.max(0, run.horizon - Math.max(run.step, 0)) : undefined;
   const previousRemaining = useRef<number | undefined>(undefined);
@@ -130,6 +133,13 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
   useEffect(() => {
     setConfirmed(false); setView(null); setPrediction(null);
   }, [privacy]);
+  useEffect(() => {
+    if (hasView && trace.data && focusLesson.current && lessonPanel.current) {
+      focusLesson.current = false;
+      lessonPanel.current.focus();
+      lessonPanel.current.scrollIntoView?.({block:"start"});
+    }
+  }, [hasView, trace.data]);
   if (q.isPending) return <Loading label="Opening the tiny run"/>;
   if (q.error || !run) return <ErrorState error={q.error} retry={() => void q.refetch()}/>;
   const busy = active(run.status);
@@ -150,6 +160,14 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
     });
   };
   const evidence = hasView ? trace.data : undefined;
+  const openReceipt = (saved: Receipt) => {
+    if (!canRead) return;
+    focusLesson.current = true;
+    setDesired(saved.step);
+    setView({step:saved.step, private:privacy, revision:saved.revision, sourceRevision:saved.source_revision,
+      expires:Date.now()+15*60_000, checkpoint:saved.status !== "captured"});
+    setPrediction(null);
+  };
   return <section className="tiny-panel" aria-label="Saved tiny model">
     <div className="tiny-heading"><h2>{run.dataset}</h2><button className="button" onClick={exit}>Choose another run</button></div>
     <p className="tiny-status" role="status">{busy ? run.status : run.step === run.horizon ? "Experiment complete" : run.status === "stopped" ? "Stopped at a saved boundary" : run.status} ·
@@ -158,6 +176,16 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
     {uncertain && <p role="alert">{uncertain.reason} Further updates are blocked until the saved files can be verified.
       {" "}You can still inspect earlier saved steps.</p>}
     {run.private && <label><input type="checkbox" checked={confirmed} onChange={e => {setConfirmed(e.target.checked); setView(null); setPrediction(null);}}/> Show private model evidence</label>}
+    {!hasView && selected && <section className="tiny-example" aria-label="Where to start learning">
+      <h3>{selected.step === 0 ? "Before learning: the numbers already exist" : selected.status === "captured" ? `Open the lesson saved at update ${selected.step}` : "This step saved weights, without a lesson recording"}</h3>
+      <p>{selected.step === 0
+        ? "Initialising creates the model’s numerical tables. Most weights start randomly; biases and normalisation scales have fixed starting values. Your training text is still a separate dataset: no learning update has used it to adjust these numbers yet."
+        : selected.status === "captured" ? "The recording keeps the actual text pieces, guesses, error and weight changes from this update. Open it to follow what happened. Reading it does not apply the update again."
+        : "You can inspect the saved numerical tables. This step has no available recording of the temporary calculations; choose a captured step to follow those calculations."}</p>
+      <button type="button" className="button button--primary" disabled={!canRead} onClick={()=>openReceipt(selected)}>
+        {selected.step === 0 ? "Begin with starting weights" : selected.status === "captured" ? "Open captured lesson" : "Open these saved numbers"}
+      </button>
+    </section>}
     <div className="tiny-actions">
       <button className="button button--primary" disabled={!canRead || busy || !!uncertain || !remaining || !run.revision || action.pending}
         onClick={() => advance(true)}>Run one update and capture</button>
@@ -176,9 +204,7 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
     <p><strong>Inspect without training:</strong> choose a saved step, then replay it below. Replay reads the calculations that were recorded; it does not repeat the weight update.</p>
     <div className="tiny-actions"><label>Saved step <select value={selected?.step ?? ""} onChange={e => {setDesired(Number(e.target.value)); setView(null); setPrediction(null);}}>
       {run.receipts.map(r => <option value={r.step} key={r.step}>Step {r.step} · {r.status.replaceAll("_", " ")}</option>)}</select></label>
-      <button className="button" disabled={!canRead || !selected} onClick={() => {
-        setView({step: selected!.step, private: privacy, revision: selected!.revision, sourceRevision:selected!.source_revision, expires:Date.now()+15*60_000, checkpoint: selected!.status !== "captured"}); setPrediction(null);
-      }}>{selected?.status !== "captured" ? "Inspect saved weights" : selected?.step ? "Replay saved update" : "Inspect starting weights"}</button>
+      <button className="button" disabled={!canRead || !selected} onClick={() => selected && openReceipt(selected)}>{selected?.status !== "captured" ? "Inspect saved weights" : selected?.step ? "Replay saved update" : "Inspect starting weights"}</button>
       {hasView && <button className="button" onClick={() => {setView(null); setPrediction(null);}}>Clear evidence</button>}
     </div>
     {selected && <p>Full checkpoint · {count(selected.checkpoint_bytes)} bytes. {selected.status === "missing_trace" ?
@@ -187,7 +213,9 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
       {" "}<Link to={`/runs/${id}`}>Open ordinary run</Link></p>}
     {action.pending && <Loading label="Waiting for the worker"/>}{action.error != null && <ErrorState error={action.error}/>}
     {hasView && trace.isPending && <Loading label="Reading recorded values"/>}{hasView && trace.error && <ErrorState error={trace.error}/>}
-    {evidence && <TinyEvidence key={evidence.revision} trace={evidence} depth={depth} onPositionChange={setSelectedPosition}/>}
+    {evidence && <section className="tiny-opened-lesson" ref={lessonPanel} tabIndex={-1} aria-label="Opened saved lesson">
+      <TinyEvidence key={evidence.revision} trace={evidence} depth={depth} onPositionChange={setSelectedPosition}/>
+    </section>}
     {evidence?.inputs && selectedModel && <section><h3>Repeat the prediction</h3>
       <p>Inference means using a model to make predictions. Here it reads the saved input IDs with the checkpoint you choose. Its weights stay unchanged. Select a text position above to inspect that prediction.</p>
       <label>Prediction checkpoint <select value={selectedModel.step} onChange={e => {setPredictionStep(Number(e.target.value)); setPrediction(null);}}>
@@ -214,6 +242,11 @@ export default function TinyLaboratory() {
     <header><h1>Tiny laboratory</h1>
       <p>Make a model small enough to see every weight. Save its starting state, train on one real example, then trace how that example changed its next prediction.</p>
       <Link to={guideForScreen.train}>Training guide</Link></header>
+    {!id && <LearningFlow label="How text teaches this model" steps={[
+      {label:"Writing supplies answers",detail:"The next piece in the saved text is the expected answer.",why:"The writing provides its own labels; nobody has to label every next letter.",visual:"text"},
+      {label:"The model makes guesses",detail:"Its current weights turn numbered pieces into next-piece chances.",why:"A newly initialised model can calculate, but has not learned from this text.",visual:"scores"},
+      {label:"Training adjusts weights",detail:"Compare guesses with the real next pieces and make one numerical update.",why:"Repeating this process can improve predictions. It does not copy the text file into the model.",visual:"adjust"},
+    ]}/>}
     <div className="tiny-fields"><label>Explanation depth <select value={depth} onChange={e => setDepth(e.target.value as Depth)}>
       <option>Beginner</option><option>Technical</option><option>Developer</option></select></label>
       <label>Lesson run <select value={id} onChange={e => open(e.target.value)}><option value="">New tiny model</option>

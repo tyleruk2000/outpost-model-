@@ -137,6 +137,10 @@ predictions, loss and weight updates. Choose a lesson directly or replay the
 explanations; replaying does not repeat the update. Token-labelled attention tables and connection diagrams show who
 contributes to whom. Feed-forward nodes expose their recorded values; projection
 tables show input × pre-update weight, products, bias and the saved result.
+Use **Begin with starting weights** before training, or **Open captured lesson**
+after a captured update. The lesson opens at its saved example without applying
+another update. In Follow, select an embedding feature to read its actual table
+cell and carry that column into the token-plus-position calculation.
 [Tiny laboratory guide](docs/tiny-laboratory.md).
 
 ![Tiny Learn starts with an actual captured training window and its next piece](docs/screenshots/tiny-learn.png)
@@ -156,6 +160,12 @@ the lab computer through a separately enabled local helper in a bounded, offline
 container. The runner has its own key even when ordinary viewing needs no token;
 LAN execution requires an exact address and admitted devices. The editable copy is separate from app code and saved
 models. [Setup, limits and manual commands](docs/coding-laboratory.md).
+
+The page starts with the bundled program’s actual character IDs and shifted
+targets, before the editor. At a breakpoint, its weight arrays explain which
+character each row belongs to and how to compare a weight before and after the
+update. Edited programs retain the generic debugger; the original walkthrough
+is labelled separately.
 
 ![Editing and stepping a real model in the coding laboratory](docs/screenshots/coding-lab-1440-light.png)
 

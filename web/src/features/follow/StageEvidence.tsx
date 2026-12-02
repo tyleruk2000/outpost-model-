@@ -1,27 +1,69 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { Heatmap } from "../../components/Heatmap";
 import { TableScroll } from "../../components/TableScroll";
 import { TokenStrip } from "../../components/TokenStrip";
+import { VisualReading } from "../../components/VisualReading";
 import { formatValue } from "../../components/chart";
 import { formatCount, formatProbability } from "../../components/format";
+import { pieceName } from "../learning/TrainingExample";
 import { TargetReadout } from "../microscope/targets/TargetReadout";
 import { CaptureStageData } from "../microscope/debugger/CapturedReplay";
 import { piecesForStrip } from "../microscope/prompt/promptPieces";
 import type { TargetRow } from "../microscope/targets/targetsApi";
 import { ArithmeticReadout } from "./ArithmeticReadout";
 import { ArchitectureEvidence } from "./ArchitectureEvidence";
-import { pieceDisplay, PredictionChange, PredictionReadout } from "./PredictionReadout";
+import { pieceDisplay, PredictionChange, PredictionInputs, PredictionReadout } from "./PredictionReadout";
 import { selectLessonInput, type Lesson } from "./session";
 
-function Vectors({ series, technical }: { series: Array<{ label: string; values: readonly number[] }>; technical: boolean }) {
-  const width = series[0]?.values.length ?? 0;
+function EmbeddingReadout({ lesson, row }: { lesson: Lesson; row: TargetRow }) {
+  const [feature, setFeature] = useState(0);
+  const model = lesson.observation.manifest;
+  const record = lesson.capture?.record;
+  const observed = lesson.prompt?.primary.embedding;
+  const token = record ? record.embedding.token_values : observed?.token;
+  const position = record ? record.embedding.position_values : observed?.position;
+  const combined = record ? record.embedding.before_dropout : observed?.combined;
+  const addPosition = lesson.stage === 7 && model.architecture.use_position;
+  const skipPosition = lesson.stage === 7 && !model.architecture.use_position;
+  const addition = addPosition && position && combined ? { position, combined } : undefined;
+  const width = addition ? Math.min(token?.length ?? 0, addition.position.length, addition.combined.length) : token?.length ?? 0;
+  if (!token || !width || (addPosition && !addition)) {
+    return <p>{skipPosition ? "Position embeddings are switched off in this saved model. Only the token row is used. " : ""}
+      Calculate the selected prediction or capture an update to reveal the actual lookup values.</p>;
+  }
+  const piece = row.pieces[lesson.position]!;
+  const positionIndex = record?.probe.position ?? lesson.prompt?.input.position;
+  const series = [{ label: "Token row", values: token }];
+  if (addition) series.push({ label: "Position row", values: addition.position }, { label: "Sum", values: addition.combined });
   const labels = series.map(row => row.label);
-  const title = labels.length === 1 ? labels[0]! : "Adding token and position vectors";
+  const title = addition ? "Adding token and position vectors" : "Token row";
+  const column = Math.min(feature, width - 1);
+  const toFirstBlock = record && record.build.dropout > 0
+    ? "Training can temporarily change this row through dropout before the first Transformer block uses it."
+    : "The row goes to the first Transformer block.";
   return <div className="follow-prediction">
-    <Heatmap label={title} values={series.map(row => [...row.values])} rowLabels={labels}
+    <VisualReading what={<>{pieceName(piece)} at position {lesson.position + 1} in this window has ID {piece.id}.
+      That number selects row {piece.id} from the saved token table. {skipPosition && "Position embeddings are switched off. The token row passes through this stage unchanged."}</>}
+      how={<>Each column is one place to hold a number, called a feature. Table rows and columns are numbered from zero.
+        {addition && " The two stored rows are at the top and their temporary sum is below them. All three share a scale."}
+        {" "}Blue means negative, red means positive and the neutral colour means zero.
+        Stronger colour means a value further from zero. Choose a column to read it.</>}
+      why={<>The lookup gives the model learned numbers it can combine across its layers.
+        {" "}{addition || skipPosition || !model.architecture.use_position ? toFirstBlock
+          : "The model adds the matching column of the position row next, so the same piece can have a different combined row at another position."}</>}
+      notice={<span role="status">Feature {column} in token-table row {piece.id}{addition
+        ? <> plus the same feature in position-table row {positionIndex}. The right-hand side is the recorded float32 sum{record && " before dropout"}.
+          {" "}<code>{token[column]} + {addition.position[column]} = {addition.combined[column]}</code>.</>
+        : <> is <code>{token[column]}</code>.</>}</span>}
+      source={<>{record ? `Training pass recorded before isolated update ${record.update}` : "Explicit evaluation with fixed weights"}.
+        Saved step {model.step}, revision <code>{model.revision}</code>.</>}
+      limits={<>Showing {width} of {model.architecture.n_embd} columns from the selected row. A feature’s sign and size do not identify a word meaning or determine a prediction on their own.</>} />
+    <Heatmap label={title} values={series.map(row => row.values.slice(0, width))} rowLabels={labels}
       colLabels={Array.from({ length: width }, (_, index) => `Feature ${index}`)}
+      selected={{ col: column }} onSelect={cell => setFeature(cell.col)}
       scale="diverging" onlyZeroNeutral rowHeight={30} strongest={0} drawLabels={width <= 12 && labels.every(label => label.length < 20)} />
-    <details open={technical}><summary>Exact vector values</summary>
+    <details open={lesson.depth !== "beginner"}><summary>Exact vector values</summary>
       <TableScroll label={title}><table className="data-table"><caption>{title}</caption>
         <thead><tr><th scope="col">Feature</th>{labels.map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{Array.from({ length: width }, (_, i) => <tr key={i}><th scope="row">{i}</th>
@@ -53,7 +95,7 @@ function TokenEvidence({ row, vocabulary }: { row: TargetRow; vocabulary: boolea
   </>;
 }
 export function StageEvidence({ lesson }: { lesson: Lesson }) {
-  const { stage, targets, observation, capture, prompt } = lesson;
+  const { stage, targets, observation, capture } = lesson;
   const model = observation.manifest; const row = targets.rows[lesson.row]!;
   const record = capture?.record;
   const technical = lesson.depth !== "beginner";
@@ -75,10 +117,14 @@ export function StageEvidence({ lesson }: { lesson: Lesson }) {
   }
   if (record && stage === 16) return <>
     <p>Evaluation after the update averaged <strong>{formatValue(record.evaluation.mean_nats)} nats per token</strong>.</p>
+    <PredictionInputs lesson={lesson} batchAverage />
     <PredictionChange before={record.prediction} after={record.evaluation.prediction} dropout={record.build.dropout}
       pieces={row.pieces} technical={technical} />
   </>;
-  if (record && capturedStages[stage] !== undefined) return <CaptureStageData record={record} index={capturedStages[stage]!} />;
+  if (record && capturedStages[stage] !== undefined) return <>
+    {stage === 12 && <PredictionInputs lesson={lesson} batchAverage />}
+    <CaptureStageData record={record} index={capturedStages[stage]!} />
+  </>;
   if (stage === 0 || stage === 1) return <>
     <h3>The saved example we can verify</h3><pre>{row.decoded_text}</pre>
     <p>This decodes the displayed stored IDs, including the final target. It is a window in prepared training text, not necessarily a complete sentence.</p>
@@ -98,22 +144,7 @@ export function StageEvidence({ lesson }: { lesson: Lesson }) {
     onRow={row => selectLessonInput({ row, position: 0 })}
     onPosition={position => selectLessonInput({ position })} />;
   if (stage === 5) return <ArchitectureEvidence manifest={model} inputIds={row.inputs} technical={lesson.depth !== "beginner"} />;
-  if (stage === 6 || stage === 7) {
-    const embedding = record?.embedding;
-    const token = embedding?.token_values ?? prompt?.primary.embedding.token;
-    const position = embedding?.position_values ?? prompt?.primary.embedding.position;
-    const combined = embedding?.before_dropout ?? prompt?.primary.embedding.combined;
-    const series = token ? stage === 6 ? [{ label: "Token row", values: token }] : position && combined ? [
-      { label: "Token row", values: token }, { label: "Position row", values: position }, { label: "Sum", values: combined },
-    ] : [] : [];
-    const shown = series[0]?.values.length;
-    return shown ? <><p>Selected token ID {row.inputs[lesson.position]}, position {row.column + lesson.position}.
-      {" "}{record ? "Captured training lookup." : "Reconstructed evaluation lookup."}
-      {" "}Showing {shown} of {model.architecture.n_embd} coordinates.</p>
-      {stage === 7 && <p>Top row + middle row = bottom row. The same colour scale applies to all three.</p>}
-      <Vectors series={series} technical={lesson.depth !== "beginner"} /></>
-      : <p>{stage === 7 && !model.architecture.use_position ? "Position embeddings are switched off in this saved model." : "Calculate the selected prediction or capture an update to reveal the actual lookup values."}</p>;
-  }
+  if (stage === 6 || stage === 7) return <EmbeddingReadout lesson={lesson} row={row} />;
   if (stage === 10 || stage === 11) return <PredictionReadout lesson={lesson} logits={stage === 10} />;
   if (stage === 17) return <>
     <p>Generation uses the model’s saved step {model.step}. Each chosen piece becomes part of the input for the next decision.</p>

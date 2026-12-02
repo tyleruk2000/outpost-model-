@@ -91,3 +91,26 @@ it("refuses a captured trace whose saved revision differs from the opened receip
   expect(await screen.findByText(/does not match the opened receipt/)).toBeVisible();
   expect(screen.queryByRole("group",{name:"How to read this model"})).toBeNull();
 });
+
+it("opens the selected captured lesson without applying another training update", async () => {
+  const id="123456789abc";
+  const r={id,dataset:"Example",horizon:4,step:1,status:"stopped",disk_bytes:32,private:false,checkpoints:[1],
+    revision:"a",receipts:[{step:1,revision:"a",source_revision:"s",status:"captured",checkpoint_bytes:4}],operations:[]};
+  const fetch=fakeFetch({"/api/tiny-laboratory/runs":{body:{runs:[r],total_bytes:32}}, "/api/datasets":{body:[]}, "/api/tokenisers":{body:[]},
+    [`/api/tiny-laboratory/runs/${id}`]:{body:r}, [`POST /api/tiny-laboratory/runs/${id}/steps/1`]:{body:{
+      run_id:id, step:1, revision:"a", source_revision:"s", parameters:{"tok_emb.weight":{shape:[2,2],after:[.1,.2,.3,.4]}},
+      inputs:[0],targets:[1],vocabulary:["a","b"],decoded_input_and_final_target:"ab",forward:{probabilities:{shape:[1,1,2],values:[.4,.6]}},
+      weight_bytes:16, optimiser_bytes:0, activation_bytes:8}}});
+  renderWithApp(<TinyLaboratory />);
+  await screen.findByRole("option",{name:/Example/});
+  fireEvent.change(screen.getByLabelText("Lesson run"),{target:{value:id}});
+  const open=await screen.findByRole("button",{name:"Open captured lesson"});
+  expect(fetch.mock.calls.filter(([,init])=>init?.method==="POST")).toHaveLength(0);
+  fireEvent.click(open);
+  await screen.findByRole("group",{name:"How to read this model"});
+  expect(screen.getByRole("heading",{name:"What follows this piece in the training text?"})).toBeVisible();
+  expect(screen.getByRole("region",{name:"Opened saved lesson"})).toHaveFocus();
+  const posts=fetch.mock.calls.filter(([,init])=>init?.method==="POST");
+  expect(posts).toHaveLength(1);
+  expect(String(posts[0]![0])).toContain(`/runs/${id}/steps/1`);
+});

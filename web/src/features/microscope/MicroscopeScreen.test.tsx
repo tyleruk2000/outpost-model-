@@ -705,6 +705,10 @@ it("reopens the selected query and key without a second calculation, then clears
   fireEvent.change(await screen.findByRole("textbox", { name: "Text for the model" }), { target: { value: "ab" } });
   await user.click(screen.getByRole("button", { name: "Follow the input" }));
   const keyButton = await screen.findByRole("button", { name: /Key position 0:.*weight 0.25/ });
+  await user.click(screen.getByRole("button",{name:"Learn"}));
+  expect(screen.getByText(/First token-row coordinate:/)).toHaveTextContent("First token-row coordinate: 2. First combined coordinate: 2.");
+  expect(fetch.mock.calls.filter(([url])=>String(url).includes("model-prompt/observe"))).toHaveLength(1);
+  await user.click(screen.getByRole("button",{name:"Inspect"}));
   expect(screen.getByRole("table", { name: "Layer stack connections" })).toHaveTextContent("2 retained positions");
   await user.click(keyButton);
   await user.click(screen.getByRole("link", { name: "Model stages" }));
@@ -796,6 +800,7 @@ it("presents the same verified save in all reading modes without another model-s
   const user = userEvent.setup();
   const {fetch} = setup(`${route}&step=3`,[run()]);
   await screen.findByRole("heading",{name:/saved step 3/i});
+  expect(screen.getByRole("figure",{name:"From a text piece to numbers the network can use"})).toHaveTextContent("16 numbers");
   const count = () => fetch.mock.calls.filter(([,init])=>init?.method==="POST").length;
   const before=count();
   for (const name of ["Explore","Inspect","Learn"]) await user.click(screen.getByRole("button",{name}));

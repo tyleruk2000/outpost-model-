@@ -1,11 +1,74 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import example from "../../../../examples/coding-laboratory/tiny_model.py?raw";
+import { LearningFlow } from "../../components/LearningFlow";
+import { TableScroll } from "../../components/TableScroll";
+import { VisualReading } from "../../components/VisualReading";
 import { PythonEditor } from "./PythonEditor";
 import "./coding.css";
 
 type Value = { text: string } | { shape: number[]; dtype: string; values: (number | boolean | string)[] };
 type Paused = { kind: "paused"; line: number; function: string; locals: Record<string, Value> };
 type Result = { event: Paused | { kind: "finished" | "stopped" } | { kind: "error"; text: string }; console: string };
+
+const exerciseText = "a cat ";
+const exerciseAlphabet = "act ";
+const embeddingRoles = new Map([
+  ["embedding", "The current weights used to look up input characters and score possible next characters."],
+  ["gradient", "How the loss responds to a small increase in each matching weight before the update."],
+  ["before", "A copy of the weights before the update."],
+  ["after", "A copy of the weights after the update."],
+  ["change", "Updated weight minus starting weight in each cell."],
+]);
+
+function ExerciseWalkthrough({ isBundledExample }: { isBundledExample: boolean }) {
+  const title = useId();
+  const caption = "Training input and expected next characters";
+  const rows = [["Input", exerciseText.slice(0, -1)], ["Target", exerciseText.slice(1)]] as const;
+  return <section className="section" aria-labelledby={title}>
+    <h2 id={title}>Follow one weight update</h2>
+    <p className="section__note">{isBundledExample
+      ? <>This walkthrough follows the bundled <code>tiny_model.py</code> in the editor.</>
+      : <>Static walkthrough of the original bundled example. The editor now contains different Python.</>}</p>
+    <p>The program reads <code>{JSON.stringify(exerciseText)}</code>. Its alphabet <code>{JSON.stringify(exerciseAlphabet)}</code> gives each character an ID in order
+      from zero. The final character in both strings is a space. Shift the text by one place to get the answers directly from the text.</p>
+    <TableScroll label={caption}>
+      <table className="data-table teaching-table">
+        <caption>{caption}</caption>
+        <thead><tr><th scope="col">Row</th><th scope="col">Characters</th><th scope="col">IDs</th></tr></thead>
+        <tbody>{rows.map(([label, text]) => {
+          const characters = Array.from(text);
+          return <tr key={label}><th scope="row">{label}</th>
+            <td>{characters.map(character => character === " " ? "space" : character).join(" · ")}</td>
+            <td><code>{characters.map(character => exerciseAlphabet.indexOf(character)).join(" ")}</code></td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </TableScroll>
+    <LearningFlow label="From the training rows to a new prediction" steps={[
+      { label: "Score each candidate", visual: "scores",
+        detail: "Look up each input ID’s learned row. Attention uses that character and the earlier ones to score each possible next character.",
+        why: "Each guess uses only the text the model has read so far." },
+      { label: "Measure the error", visual: "compare",
+        detail: "Compare the scores with the five targets. Cross-entropy gives a larger penalty when the correct character gets a smaller chance.",
+        why: "One loss summarises how well the model scored the known answers." },
+      { label: "Update and predict again", visual: "adjust",
+        detail: "Subtract the learning rate times the gradient from each weight. The new weights score the character after the final space.",
+        why: "The gradient measures how the error responds to each weight and guides the update." },
+    ]} />
+    <p className="section__note">In the bundled example, the output reports the starting loss, the largest embedding change and all four next-character chances.</p>
+    <details><summary>Try one weight update</summary><p>In the bundled example, set a breakpoint on <code>after = embedding.detach().clone()</code>.
+      Choose Debug Python, then Continue. Inspect the gradient and step over the line to see the updated weights.
+      Finish the run, change <code>rate = 0.2</code> to <code>rate = 0.0</code> and repeat. Compare the largest embedding change in the output.</p>
+      <p>Step into follows your own Python functions. PyTorch computes its native tensor operations internally.
+      Steps and breakpoints pause before the highlighted statement executes.</p></details>
+  </section>;
+}
+
+function exampleEmbeddingRole(name: string, value: Value) {
+  if ("shape" in value && value.shape.length === 2 && value.shape[0] === exerciseAlphabet.length && value.shape[1] === 4) {
+    return embeddingRoles.get(name);
+  }
+}
 
 function download(source: string) {
   const link = document.createElement("a");
@@ -86,6 +149,10 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
   }, [check, localRunner]);
   const generation = useRef(0);
   const sourceLocked = !!session || opening;
+  const isBundledExample = source === example;
+  const locals = Object.entries(paused?.locals ?? {}).map(([name, value]) => ({
+    name, value, role: isBundledExample && paused?.function === "<module>" ? exampleEmbeddingRole(name, value) : undefined,
+  }));
 
   function edit(value: string) {
     setSource(value);
@@ -215,6 +282,7 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
     <header><h1>Coding laboratory</h1>
       <p>Edit a small character language model, follow its Python and inspect the numbers it actually uses.</p>
     </header>
+    <ExerciseWalkthrough isBundledExample={isBundledExample} />
     {!localRunner && access !== "enabled" && <section className="section">
       <h2>Python runner</h2>
       <p role="status">{{
@@ -232,11 +300,6 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
       <label>Local session key <input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} /></label>
       <button className="button" disabled={!key.trim() || busy}>Unlock runner</button>
     </form>}
-    <details><summary>Try one weight update</summary><p>Find <code>after = embedding.detach().clone()</code> and set a breakpoint on its line.
-      Choose Debug Python, then Continue. Inspect the gradient. Step over the clone to see the updated weights.
-      Finish the run, change <code>rate = 0.2</code> to <code>rate = 0.0</code> and repeat. Compare the largest embedding change in the output.</p>
-      <p>Step into follows your own Python functions. PyTorch computes its native tensor operations internally.
-      Steps and breakpoints pause before the highlighted statement executes.</p></details>
     <section className="section"><h2>Experiment code</h2>
       <div className="coding-controls"><button className="button" onClick={() => download(source)}>Download Python file</button>
         <label>Open Python file <input type="file" accept=".py,text/plain" disabled={sourceLocked} onChange={async event => {
@@ -268,9 +331,16 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
       <h3>Local variables</h3>
       {paused && <p>These names hold the values in the paused function before the highlighted line runs.
         For a tensor, shape gives the length of each dimension. Read the preview in row order and step over a statement to see what changed.</p>}
-      {paused && Object.keys(paused.locals).length ? <dl className="coding-locals">
-        {Object.entries(paused.locals).map(([name, value]) => <div key={name}><dt>{name}</dt>
-          <dd>{"text" in value ? value.text : <><span>{value.dtype}</span> · shape [{value.shape.join(", ")}]
+      {locals.some(local => local.role) && <VisualReading
+        what="The labelled weight arrays below share the embedding table’s layout."
+        how="Rows follow character IDs. Row 0 is a, 1 is c, 2 is t and 3 is space. The columns are the four learned numbers for each character, counted from zero."
+        why="Match the same row and column across the arrays to follow one weight through the update."
+        source={<>The Python debugger captured these values at the current pause in the bundled <code>tiny_model.py</code>.</>}
+        limits="The debugger shows up to 16 cells per array. The labels for the weight arrays apply to this original exercise." />}
+      {locals.length ? <dl className="coding-locals">
+        {locals.map(({ name, value, role }) => <div key={name}><dt>{name}</dt>
+          <dd>{role && <p>{role}</p>}
+            {"text" in value ? value.text : <><span>{value.dtype}</span> · shape [{value.shape.join(", ")}]
             <pre>{JSON.stringify(value.values)}</pre><small>First {value.values.length} cells in row order</small></>}</dd></div>)}
       </dl> : <p>{paused ? "No displayable values in this frame yet." : "Pause Python to inspect values from the current frame."}</p>}
       <h3>Output</h3><pre className="coding-output">{consoleText || "No output yet."}</pre>

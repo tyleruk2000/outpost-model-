@@ -77,6 +77,21 @@ export function PredictionChange({ before, after, dropout, pieces, technical = f
   </div>;
 }
 
+export function PredictionInputs({ lesson, batchAverage = false }: { lesson: Lesson; batchAverage?: boolean }) {
+  const record = lesson.capture?.record;
+  const prompt = lesson.prompt;
+  const mask = record ? record.build.use_causal_mask : prompt?.primary.source.architecture.use_causal_mask;
+  if (mask !== false) return null;
+  if (batchAverage) {
+    if (!record?.prepare.batch.inputs.some(row => row.length > 1)) return null;
+    return <p>The mask that blocks later positions is off. The batch average includes positions that can read their expected next piece from later in their input row.</p>;
+  }
+  const hasLaterPiece = record ? record.prepare.batch.inputs[record.probe.batch_row]?.[record.probe.position + 1] !== undefined
+    : prompt && prompt.input.position + 1 < prompt.input.ids.length;
+  if (!hasLaterPiece) return null;
+  return <p>The mask that blocks later positions is off. This calculation can read later input pieces, including the expected next piece.</p>;
+}
+
 export function PredictionReadout({ lesson, logits }: { lesson: Lesson; logits: boolean }) {
   const recorded = lesson.capture?.record;
   const observed = lesson.prompt?.primary.evidence;
@@ -94,6 +109,7 @@ export function PredictionReadout({ lesson, logits }: { lesson: Lesson; logits: 
   const caption = logits ? "Raw output scores" : "Next-token probabilities";
   return <div className="follow-prediction">
     <p><strong>{recorded ? "Recorded training prediction" : "Reconstructed evaluation prediction"}</strong></p>
+    <PredictionInputs lesson={lesson} />
     <p>{logits ? "The output projection gives one signed score to every vocabulary ID." :
       `To get chances, compare all ${formatCount(entries.length)} scores with softmax. The full set of chances adds up to 100%.`}</p>
     {shown.length < entries.length && <p>Showing the top eight and the actual next piece. The full vocabulary is used to calculate the chances.</p>}

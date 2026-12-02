@@ -37,6 +37,43 @@ function evidence(value: Lesson) {
   return <MemoryRouter><StageEvidence lesson={value} /></MemoryRouter>;
 }
 
+function promptAt(position: number, build = architecture): NonNullable<Lesson["prompt"]> {
+  return { version: 1, mode: "cpu_eval_uncached", dtype: "float32", comparison: null, candidates: null,
+    input: { kind: "ids", ids: [1, 2], pieces: [pieces[1], pieces[2]], first: 0, total: 2, position,
+      absolute_position: position, inspector_crop: 0 },
+    primary: { source: { ...source, architecture: build, tokeniser },
+      embedding: { token: [0.125, -0.75, 0, 0, 0, 0, 0, 0], position: build.use_position ? [0.25, 1.25, 0, 0, 0, 0, 0, 0] : null,
+        combined: build.use_position ? [0.375, 0.5, 0, 0, 0, 0, 0, 0] : [0.125, -0.75, 0, 0, 0, 0, 0, 0] },
+      evidence: { kind: "prediction", logits: [-3, -2, -1, 0, 2], probabilities: [0.006, 0.015, 0.04, 0.112, 0.827], top: [...pieces] } },
+  };
+}
+
+function lastPositionCapture(width: 1 | 2, useCausalMask = false): NonNullable<Lesson["capture"]> {
+  const position = width - 1;
+  const row = lesson.targets.rows[0]!;
+  const inputs = row.inputs.slice(0, width), targets = row.targets.slice(0, width);
+  const prediction = { logits: [-3, -2, -1, 0, 2], probabilities: [0.006, 0.015, 0.04, 0.112, 0.827],
+    target: targets[position]!, target_probability: width === 1 ? 0.04 : 0.015 };
+  const probe = { name: "tok_emb.weight", rows: 1, columns: 1, row: inputs[position]!, column: 0, batch_row: 0, position, layer: 0, head: 0 };
+  return { checksum: "c".repeat(64), record: {
+    version: 1, chosen_window: { version: 1, start: 4, width }, source, vocabulary: tokeniser,
+    build: { ...architecture, use_causal_mask: useCausalMask },
+    training: { ...lesson.observation.manifest.settings, seed: "1" },
+    device: "cpu", torch_version: "2.15", intraop_threads: 1, interop_threads: 1, state_policy: "dropout_disabled", update: 1,
+    probe, window: { ...probe, canonical_name: probe.name, aliases: [], shape: [5, 8], dtype: "float32", order: "row-major" },
+    prepare: { batch: { sampling: "random", epoch: null, stream_tokens: 10, ids_sha256: "e".repeat(64), starts: [4], inputs: [inputs], targets: [targets] },
+      tokens: [1, width], displayed_row: 0, piece_ids: row.ids.slice(0, width + 1), pieces: row.pieces.slice(0, width + 1).map(piece => piece.text),
+      decoded_input_and_final_target: row.decoded_text.slice(0, width + 1) },
+    embedding: { token_id: inputs[position]!, feature_start: 0, token_values: [0.1], position_values: [0.2], before_dropout: [0.3], after_dropout: [0.3] },
+    forward: { feature_start: 0, key_start: 0, residual_in: [0.3], residual_out: [0.23], attention_before_dropout: [1], attention_after_dropout: [1] },
+    prediction, loss: { mean_nats: width === 1 ? 3.22 : 3.71, positions: width, per_position: [[3.22, 4.2].slice(0, width)] },
+    gradient: { norm_before: 0.5, limit: 1, clipped: false, scale: 1, before: [0.5], after: [0.5] },
+    optimiser: { betas: [0.9, 0.999], epsilon: 1e-8, weight_decay: 0.1, learning_rate: 0.003, before: null, after: null, arithmetic: null },
+    weights: { before: [0.1], after: [0.098], delta: [-0.002], changed_cells: 1, maximum_absolute_change: 0.002 },
+    evaluation: { mode: "evaluation_after", prediction, mean_nats: 3.65 },
+  } };
+}
+
 it("shows a repeated token once in the dictionary and twice in the sequence", () => {
   const { rerender } = render(evidence({ ...lesson, stage: 2 }));
   expect(within(screen.getByRole("list", { name: "Saved example pieces" })).getAllByRole("listitem")).toHaveLength(3);
@@ -60,16 +97,61 @@ it("shows the saved architecture's repeated processing, shortcuts and shared wei
 });
 
 it("labels the real next-piece target and pairs raw scores with measured chances", () => {
-  const prompt: Lesson["prompt"] = { version: 1, mode: "cpu_eval_uncached", dtype: "float32", comparison: null, candidates: null,
-    input: { kind: "ids", ids: [1, 2], pieces: [pieces[1], pieces[2]], first: 0, total: 2, position: 0, absolute_position: 0, inspector_crop: 0 },
-    primary: { source: { ...source, architecture, tokeniser }, embedding: { token: [], position: null, combined: [] },
-      evidence: { kind: "prediction", logits: [-3, -2, -1, 0, 2], probabilities: [0.006, 0.015, 0.04, 0.112, 0.827], top: [...pieces] } },
-  };
-  render(evidence({ ...lesson, stage: 11, prompt }));
+  render(evidence({ ...lesson, stage: 11, prompt: promptAt(0) }));
   const table = screen.getByRole("table", { name: "Next-token probabilities" });
   const target = within(table).getByRole("row", { name: /ID 2.*Target.*-1.*4\.0%/ });
   expect(within(target).getByText("␣")).toBeInTheDocument();
   expect(screen.getByText(/compare all 5 scores/i)).toBeInTheDocument();
+});
+
+it("follows a keyboard-selected feature into the matching token-plus-position calculation", async () => {
+  const value = { ...lesson, stage: 6, position: 1, prompt: promptAt(1) };
+  const { rerender } = render(evidence(value));
+  const reading = () => within(screen.getByRole("region", { name: "Reading this visual" }));
+  expect(reading().getByText(/space at position 2.*ID 2/)).toBeVisible();
+  expect(reading().getByRole("status")).toHaveTextContent("Feature 0");
+  const user = userEvent.setup();
+  screen.getByRole("group", { name: /Token row.*Enter to choose/ }).focus();
+  await user.keyboard("{ArrowRight}{Enter}");
+  expect(reading().getByRole("status")).toHaveTextContent("Feature 1");
+  expect(reading().getByRole("status")).toHaveTextContent("-0.75");
+  rerender(evidence({ ...value, stage: 7, depth: "technical" }));
+  expect(reading().getByRole("status")).toHaveTextContent("-0.75 + 1.25 = 0.5");
+  expect(reading().getByRole("status")).toHaveTextContent("recorded float32 sum");
+  expect(reading().getByRole("status")).toHaveTextContent("position-table row 1");
+  expect(reading().getByText(/goes to the first Transformer block/)).toBeVisible();
+});
+
+it("shows the observed pass-through when position embeddings are disabled", () => {
+  const build = { ...architecture, use_position: false };
+  const value = { ...lesson, stage: 7, prompt: promptAt(0, build), observation: { ...lesson.observation,
+    manifest: { ...lesson.observation.manifest, architecture: build } } };
+  render(evidence(value));
+  const reading = within(screen.getByRole("region", { name: "Reading this visual" }));
+  expect(reading.getByText(/Position embeddings are switched off/)).toBeVisible();
+  expect(reading.getByRole("status")).toHaveTextContent("0.125");
+  expect(screen.queryByRole("group", { name: /Adding token and position vectors/ })).not.toBeInTheDocument();
+});
+
+it("identifies when a full-window prediction can read the expected piece at a later input position", () => {
+  const unmasked = { ...architecture, use_causal_mask: false };
+  const value = { ...lesson, stage: 11, prompt: promptAt(0, unmasked), observation: { ...lesson.observation,
+    manifest: { ...lesson.observation.manifest, architecture: unmasked } } };
+  const { rerender } = render(evidence(value));
+  expect(screen.getByText(/can read later input pieces, including the expected next piece/)).toBeVisible();
+  rerender(evidence({ ...value, position: 1, prompt: promptAt(1, unmasked) }));
+  expect(screen.queryByText(/can read later input pieces/)).not.toBeInTheDocument();
+});
+
+it.each([12, 16])("stage %s warns for the batch average even with a final position selected", stage => {
+  const value = { ...lesson, stage, position: 1, capture: lastPositionCapture(2) };
+  const { rerender } = render(evidence(value));
+  const notice = /batch average includes positions that can read their expected next piece/;
+  expect(screen.getByText(notice)).toBeVisible();
+  rerender(evidence({ ...value, capture: lastPositionCapture(2, true) }));
+  expect(screen.queryByText(notice)).not.toBeInTheDocument();
+  rerender(evidence({ ...value, position: 0, capture: lastPositionCapture(1) }));
+  expect(screen.queryByText(notice)).not.toBeInTheDocument();
 });
 
 it("updates the product chart and mask for the selected recorded key", async () => {

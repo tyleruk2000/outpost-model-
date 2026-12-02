@@ -8,18 +8,24 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
   await page.getByLabel("Planned updates").fill("3");
   await page.getByRole("button", {name: "Initialise", exact: true}).click();
   await expect(page.getByText(/Stopped at a saved boundary · 0 of 3/)).toBeVisible();
-  await page.getByRole("button", {name: "Inspect starting weights"}).click();
+  await page.getByRole("button", {name: "Begin with starting weights"}).press("Enter");
   await expect(page.getByRole("heading", {name:"Where the numbers start"})).toBeVisible();
   await page.getByRole("button", {name: "Run one update and capture"}).click();
   await expect(page.getByText(/Stopped at a saved boundary · 1 of 3/)).toBeVisible();
-  await page.getByRole("button", {name: "Replay saved update"}).click();
+  await page.getByRole("button", {name: "Open captured lesson"}).press("Enter");
+  await expect(page.getByRole("region",{name:"Opened saved lesson"})).toBeFocused();
+  await expect.poll(async () => {
+    const lesson = await page.getByRole("heading", {name:"Follow the saved update"}).boundingBox();
+    const header = await page.locator(".shell__header").boundingBox();
+    return !!lesson && !!header && lesson.y >= header.y + header.height;
+  }).toBe(true);
   await expect(page.getByRole("heading", {name:"What follows this piece in the training text?"})).toBeVisible();
   await page.getByRole("button", {name:"Reveal the answer"}).click();
   await expect(page.getByLabel("Expected next piece")).toBeVisible();
   if (process.env.MODELLAB_SCREENSHOTS_DIR) {
     await page.addStyleTag({ content: ".machine-name, .shell__data-dir { visibility: hidden !important; }" });
     await page.getByRole('button', {name:'Light', exact:true}).click();
-    await page.getByRole('heading', {name:'Follow the saved update'}).scrollIntoViewIfNeeded();
+    await page.getByRole('region', {name:'Opened saved lesson'}).evaluate(element => element.scrollIntoView({block:'start'}));
     await page.screenshot({path:`${process.env.MODELLAB_SCREENSHOTS_DIR}/tiny-learn.png`});
   }
   await page.getByRole("button", {name:"Explore", exact:true}).press("Enter");

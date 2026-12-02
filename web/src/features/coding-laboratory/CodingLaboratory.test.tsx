@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import example from "../../../../examples/coding-laboratory/tiny_model.py?raw";
 import { CodingLaboratory } from "./CodingLaboratory";
 
 // jsdom has no layout engine. CodeMirror measures text using the browser Range API.
@@ -13,15 +14,52 @@ afterAll(() => {
   Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
 });
 
+const weightPreview = { shape: [4, 4], dtype: "torch.float32", values: Array(16).fill(0) };
+
 it("opens the main editor with a read-only status check and preserves editing when disabled", async () => {
   const fetch = vi.fn(async (_url: string) => Response.json({ enabled: false, reachable: false, cleanup_pending: false }));
   vi.stubGlobal("fetch", fetch);
   render(<CodingLaboratory />);
   expect(await screen.findByText(/Execution is disabled/)).toBeInTheDocument();
+  const walkthrough = within(screen.getByRole("region", { name: "Follow one weight update" }));
+  expect(walkthrough.getByText(/follows the bundled/)).toBeVisible();
+  expect(walkthrough.getByText('"a cat "')).toBeVisible();
+  expect(walkthrough.getByText('"act "')).toBeVisible();
+  expect(example).toContain('text = "a cat "');
+  expect(example).toContain('alphabet = "act "');
+  const table = within(walkthrough.getByRole("table", { name: "Training input and expected next characters" }));
+  expect(table.getByRole("row", { name: "Input a · space · c · a · t 0 3 1 0 2" })).toBeVisible();
+  expect(table.getByRole("row", { name: "Target space · c · a · t · space 3 1 0 2 3" })).toBeVisible();
+  expect(walkthrough.getByText(/new weights score the character after the final space/i)).toBeVisible();
   expect(screen.getByRole("textbox", { name: "Experiment Python source" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Run Python" })).toBeNull();
   expect(fetch.mock.calls).toHaveLength(1);
   expect(fetch.mock.calls[0]?.[0]).toBe("/api/coding-runner/status");
+});
+
+it("reads the original example’s paused weight arrays using the character and weight axes", async () => {
+  const user = userEvent.setup();
+  const responses = [
+    { ready: true },
+    { console: "", event: { kind: "paused", line: 47, function: "<module>", locals: {
+      embedding: weightPreview, gradient: weightPreview, before: weightPreview, after: weightPreview, change: weightPreview,
+    } } },
+  ];
+  const fetch = vi.fn().mockImplementation(async () => Response.json(responses.shift()));
+  vi.stubGlobal("fetch", fetch);
+  render(<CodingLaboratory localRunner />);
+  expect(fetch).not.toHaveBeenCalled();
+  await user.type(screen.getByLabelText("Local session key"), "local-fixture");
+  await user.click(screen.getByRole("button", { name: "Unlock runner" }));
+  await user.click(screen.getByRole("button", { name: "Debug Python" }));
+  expect(JSON.parse(fetch.mock.calls[1]![1].body).source).toBe(example);
+  expect(await screen.findByText(/Rows follow character IDs/)).toBeVisible();
+  expect(screen.getByText(/columns are the four learned numbers/)).toBeVisible();
+  expect(screen.getByText(/look up input characters and score possible next characters/)).toBeVisible();
+  expect(screen.getByText(/loss responds to a small increase/)).toBeVisible();
+  expect(screen.getByText("A copy of the weights before the update.")).toBeVisible();
+  expect(screen.getByText("A copy of the weights after the update.")).toBeVisible();
+  expect(screen.getByText("Updated weight minus starting weight in each cell.")).toBeVisible();
 });
 
 it("uses the main page, the viewer cookie and a separate key on plain HTTP", async () => {
@@ -50,7 +88,7 @@ it("unlocks, sends the edited source and breakpoint, then shows a stepped tensor
     { ready: true },
     { console: "", event: { kind: "paused", line: 1, function: "<module>", locals: {} } },
     { console: "", event: { kind: "paused", line: 2, function: "<module>",
-      locals: { values: { shape: [2], dtype: "torch.float32", values: [1, 2] } } } },
+      locals: { embedding: weightPreview } } },
     { console: "finished lesson", event: { kind: "finished" } },
   ];
   const fetch = vi.fn().mockImplementation(async () => Response.json(responses.shift()));
@@ -58,15 +96,22 @@ it("unlocks, sends the edited source and breakpoint, then shows a stepped tensor
   render(<CodingLaboratory localRunner />);
   await user.type(screen.getByLabelText("Local session key"), "local-fixture");
   await user.click(screen.getByRole("button", { name: "Unlock runner" }));
-  await user.upload(screen.getByLabelText("Open Python file"), new File(["x = 1\ny = x + 1\n"], "lesson.py"));
+  const editedSource = "embedding = torch.zeros(4, 4)\nprint(embedding)\n";
+  await user.upload(screen.getByLabelText("Open Python file"), new File([editedSource], "lesson.py"));
+  expect(await screen.findByText(/Static walkthrough of the original bundled example/)).toBeVisible();
+  expect(screen.queryByText(/follows the bundled/)).not.toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledTimes(1);
   fireEvent.change(screen.getByLabelText("Breakpoint line"), { target: { value: "2" } });
   await user.click(screen.getByRole("button", { name: "Toggle breakpoint" }));
   await user.click(screen.getByRole("button", { name: "Debug Python" }));
   const run = JSON.parse(fetch.mock.calls[1]![1].body);
-  expect(run.source).toBe("x = 1\ny = x + 1\n");
+  expect(run.source).toBe(editedSource);
   expect(run.breakpoints).toEqual([2]);
   await user.click(screen.getByRole("button", { name: "Step over" }));
   expect(await screen.findByText("torch.float32")).toBeInTheDocument();
+  expect(screen.getByText(/shape gives the length of each dimension/)).toBeVisible();
+  expect(screen.queryByText(/Rows follow character IDs/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/look up input characters and score possible next characters/)).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Continue" }));
   expect(await screen.findByText("finished lesson")).toBeInTheDocument();
 });

@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { VisualReading } from "../../components/VisualReading";
+import { LearningFlow } from "../../components/LearningFlow";
 import { ArchitectureEvidence } from "../follow/ArchitectureEvidence";
 import type { ReadingMode } from "../learning/ReadingModes";
 import { pieceName } from "../learning/TrainingExample";
@@ -20,6 +21,23 @@ export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {man
         This explicit prompt has no training target. These values came from an evaluation with fixed weights.</p>
         <p>Retained pieces: {input.pieces.map((p,i)=><span key={i}>{i===input.position ? <mark>{pieceName(p)}</mark> : pieceName(p)} </span>)}</p></>
        : <p>Step {m.step} supplies the model’s saved weights. Open a training example to read the actual passage, select an occurrence and reveal the following piece.</p>}
+      <LearningFlow label="From a text piece to numbers the network can use" steps={[
+        {label:`One of ${arch.vocab_size} saved pieces`,detail:"The tokeniser gives each piece an ID: an address in a table, not a measure of meaning.",why:"The same piece needs a consistent address whenever it appears.",visual:"pieces"},
+        {label:`Look up ${arch.n_embd} numbers`,detail:"That ID selects a row of learned weights, called a token embedding.",why:"The network calculates with this list of numbers, rather than directly with letters.",visual:"lookup"},
+        {label:`Process through ${arch.n_layer} ${arch.n_layer === 1 ? "block" : "blocks"}`,detail:"The model transforms each position’s representation and scores possible next pieces.",why:"The operations let predictions depend on the input. Inference reads weights; training adjusts them.",visual:"layers"},
+      ]}/>
+      <p><strong>These counts come from this saved model’s configuration.</strong> This diagram explains the route; it is not a recording of a new calculation.</p>
+      <p><strong>{lesson.title}: why this stage exists.</strong> {lesson.what} {lesson.why}</p>
+      {piece && prompt && <VisualReading
+        what={<>For {pieceName(piece)} at position {input!.position+1}, ID {piece.id} selects row {piece.id} of the saved token table.</>}
+        how="The row is a list of numerical features. The first coordinate below is one cell of that list, not the token’s meaning or a probability."
+        why="This lookup supplies the position’s starting representation. Where enabled, position numbers are added before the first transformer block. Reading the row does not change its weights."
+        notice={<>First token-row coordinate: {prompt.primary.embedding.token[0] ?? "unavailable"}.
+          {prompt.primary.embedding.position && <> Position-row coordinate: {prompt.primary.embedding.position[0] ?? "unavailable"}.</>}
+          {" "}First combined coordinate: {prompt.primary.embedding.combined[0] ?? "unavailable"}.</>}
+        source={`The already-retained prompt observation for saved step ${m.step}, revision ${m.revision}. No new prediction is run when changing reading modes.`}
+        limits="A single coordinate does not have a predefined topic label. The full representation and later operations affect the output; this lookup alone cannot explain a whole reply."
+      />}
       <Link to={`/learn/follow?run=${m.run_id}&step=${m.step}`} state={{revision:m.revision}}>Open a verified training example</Link>
     </>}
     {mode==="Explore" && <><h2>{lesson.title} in this model</h2>
