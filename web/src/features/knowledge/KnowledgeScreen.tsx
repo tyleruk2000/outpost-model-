@@ -84,6 +84,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
   const [revision, setRevision] = useState(0);
   const [answerRevision, setAnswerRevision] = useState(0);
   const submittedRevision = useRef(0);
+  const [preparationJob, setPreparationJob] = useState<JobStatus>();
   const [jobId, setJob] = useState("");
   const [jobPending, setPending] = useState(false);
   const finished = useRef("");
@@ -93,6 +94,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
   const searchSnapshot = useQuery(evidenceQuery("snapshots", search.data?.snapshot_id ?? ""));
   const work = useWork(jobId);
   const busy = jobPending || activeJob(work.query.data);
+  const preparationTimeInSnapshot = stage === 0 && preparationJob?.id === jobId && preparationJob.result_id === snapshot.data?.id;
   const current = !!search.data && search.data.snapshot_id === snapshotId && matchesSearch(search.data, setup);
   const confirmed = chosen?.search === searchId ? chosen.ids : search.data?.selected_chunk_ids ?? [];
   const invalidate = () => setRevision(value => value + 1);
@@ -116,6 +118,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     setPending(false);
     if (!job.result_id) return;
     if (job.kind === "prepare") {
+      setPreparationJob(job);
       setSnapshot(job.result_id);
       setRevision(value => value + 1);
     } else if (job.kind === "search") {
@@ -131,7 +134,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
   }, [client, work.query.data]);
 
   const onDeleted = (collection: Collection, id: string) => {
-    if (collection === "snapshots") { setSnapshot(""); setSearch(""); setComparison(""); }
+    if (collection === "snapshots") { setSnapshot(""); setPreparationJob(undefined); setSearch(""); setComparison(""); }
     if (collection === "searches") { setSearch(""); setComparison(""); }
     if (collection === "comparisons") setComparison("");
     invalidate();
@@ -154,12 +157,12 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
       <div><dt>Answer model</dt><dd>{model ? modelTitle(model) : "Choose a model"}</dd></div>
     </dl>
     <Teaching stage={stage} level={level} onLevel={selectLevel} />
-    {jobId && <WorkStatus work={work} />}
+    {jobId && <WorkStatus work={work} showDuration={!preparationTimeInSnapshot} />}
     {snapshot.isError && <ErrorState error={snapshot.error} retry={() => void snapshot.refetch()} />}
     {search.isError && <ErrorState error={search.error} retry={() => void search.refetch()} />}
     {comparison.isError && <ErrorState error={comparison.error} retry={() => void comparison.refetch()} />}
     {visited.includes(0) && <div hidden={stage !== 0} className="kb-stack">
-      <Preparation snapshot={snapshot.data} waiting={snapshot.isLoading} level={level} busy={busy} onJob={onJob} />
+      <Preparation snapshot={snapshot.data} preparationJob={preparationJob} waiting={snapshot.isLoading} level={level} busy={busy} onJob={onJob} />
       {snapshot.data && <div className="kb-panel">
         <div className="kb-actions"><button type="button" className="button button--primary" onClick={() => goTo(1)}>Continue to search</button>
           <Link to={knowledgePath("snapshots", snapshot.data.id)}>Link to this snapshot</Link></div>

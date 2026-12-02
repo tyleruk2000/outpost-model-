@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { ApiError } from "../../api/client";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { activeJob, evidenceId, knowledge, knowledgePath, resultCollection, workQuery } from "./api";
-import { stateTitle } from "./Teaching";
+import { stateTitle, wallDuration } from "./Teaching";
 import type { JobStatus } from "./types";
 
 const stageNames: Record<string, string> = {
@@ -25,7 +25,7 @@ export function useWork(id: string) {
   return { query, stop };
 }
 
-export function WorkStatus({ work }: { work: ReturnType<typeof useWork> }) {
+export function WorkStatus({ work, showDuration = true }: { work: ReturnType<typeof useWork>; showDuration?: boolean }) {
   const { query, stop } = work;
   const data = query.data;
   const pending = activeJob(data);
@@ -41,7 +41,7 @@ export function WorkStatus({ work }: { work: ReturnType<typeof useWork> }) {
         {...(data.done !== null && data.total !== null && data.total > 0 ? { value: data.done, max: data.total } : {})} />}
       {pending && <div><button className="button button--small" type="button"
         disabled={data.state === "stopping" || stop.isPending} onClick={() => stop.mutate()}>Stop</button></div>}
-      {data.finished_at && <p className="section__note">Job wall time {Math.max(0, Date.parse(data.finished_at) - Date.parse(data.started_at)).toLocaleString("en-GB")} ms
+      {showDuration && data.finished_at && <p className="section__note">Job wall time {wallDuration(Date.parse(data.finished_at) - Date.parse(data.started_at))}
         {" · "}{data.kind === "prepare" ? "Document preparation" : data.kind === "search" ? "Question-time retrieval" : "Answer generation"}</p>}
       {data.error && <ErrorState error={new ApiError({ status: 0, ...data.error })} />}
       {data.state === "cancelled" && !data.result_id && <p>The work stopped before saving a result.</p>}

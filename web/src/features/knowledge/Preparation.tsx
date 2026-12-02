@@ -5,7 +5,7 @@ import { formatBytes } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { knowledge } from "./api";
-import { codePoints, Developer, short, splitTitle, Table, Text } from "./Teaching";
+import { codePoints, Developer, short, splitTitle, Table, Text, wallDuration } from "./Teaching";
 import type { Chunk, JobStatus, Level, Snapshot, SourceRecord } from "./types";
 
 const boundary: Record<Chunk["boundary"], string> = {
@@ -13,11 +13,11 @@ const boundary: Record<Chunk["boundary"], string> = {
 };
 
 type Props = {
-  snapshot?: Snapshot | undefined; waiting: boolean; level: Level; busy: boolean;
+  snapshot?: Snapshot | undefined; preparationJob?: JobStatus | undefined; waiting: boolean; level: Level; busy: boolean;
   onJob: (job: JobStatus) => void;
 };
 
-export function Preparation({ snapshot, waiting, level, busy, onJob }: Props) {
+export function Preparation({ snapshot, preparationJob, waiting, level, busy, onJob }: Props) {
   const query = useQuery(datasetsQuery);
   const [datasetId, setDatasetId] = useState(snapshot?.dataset.id ?? "");
   const [size, setSize] = useState(String(snapshot?.recipe.size ?? 600));
@@ -32,6 +32,9 @@ export function Preparation({ snapshot, waiting, level, busy, onJob }: Props) {
   const preview = useMutation({ mutationFn: knowledge.preview });
   const save = useMutation({ mutationFn: knowledge.prepare, onSuccess: onJob });
   const reviewed = preview.data && JSON.stringify(preview.variables) === JSON.stringify(request) ? preview.data : undefined;
+  const preparationMs = preparationJob?.kind === "prepare" && preparationJob.state === "complete" &&
+    preparationJob.result_id === snapshot?.id && preparationJob.finished_at ?
+    Date.parse(preparationJob.finished_at) - Date.parse(preparationJob.started_at) : undefined;
 
   return <div className="kb-stack">
     <section className="kb-panel">
@@ -79,7 +82,7 @@ export function Preparation({ snapshot, waiting, level, busy, onJob }: Props) {
     </section>
     {waiting && <Loading label="Loading the saved snapshot" />}
     {(reviewed || snapshot) && <SnapshotEvidence key={(reviewed ?? snapshot)!.id} snapshot={(reviewed ?? snapshot)!}
-      saved={!(reviewed && reviewed.id !== snapshot?.id)} level={level} />}
+      saved={!(reviewed && reviewed.id !== snapshot?.id)} preparationMs={preparationMs} level={level} />}
   </div>;
 }
 
@@ -97,7 +100,9 @@ export function PassageSpan({ record, chunk, overlap }: { record: SourceRecord; 
   </div>;
 }
 
-function SnapshotEvidence({ snapshot, saved, level }: { snapshot: Snapshot; saved: boolean; level: Level }) {
+function SnapshotEvidence({ snapshot, saved, preparationMs, level }: {
+  snapshot: Snapshot; saved: boolean; preparationMs: number | undefined; level: Level;
+}) {
   const [recordId, selectRecord] = useState(snapshot.records[0]?.id ?? "");
   const [chunkId, selectChunk] = useState("");
   const record = snapshot.records.find(item => item.id === recordId);
@@ -112,6 +117,10 @@ function SnapshotEvidence({ snapshot, saved, level }: { snapshot: Snapshot; save
   return <section className="kb-panel" aria-label="Document snapshot evidence">
     <div className="kb-head"><h2>{saved ? "Saved snapshot" : "Snapshot preview"}</h2><span>{snapshot.private ? "Private copy" : "Local copy"}</span></div>
     <p><strong>{snapshot.dataset.name}</strong> · {snapshot.totals.records} records · {snapshot.totals.chunks} chunks · {snapshot.totals.characters} characters · {formatBytes(snapshot.totals.utf8_bytes)}</p>
+    {saved && <>
+      <dl className="kb-stats"><div><dt>Preparation wall time</dt><dd>{wallDuration(preparationMs)}</dd></div></dl>
+      <p className="section__note">Elapsed time from the start of the preparation job through saving this snapshot.</p>
+    </>}
     <p className="section__note">Both splits keep their saved boundaries. A document index applies only within one split.
       {snapshot.totals.empty_records > 0 && ` ${snapshot.totals.empty_records} empty records produce no chunks.`}
       {snapshot.totals.separator_characters > 0 && ` ${snapshot.totals.separator_characters} characters between records are excluded from chunks.`}</p>

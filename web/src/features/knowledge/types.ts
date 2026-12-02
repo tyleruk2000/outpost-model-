@@ -145,6 +145,7 @@ export interface AnswerArm {
 export interface Comparison extends Evidence {
   snapshot_id: string; search_id: string; state: Terminal; created_at: string; preview: PromptPreview;
   arms: AnswerArm[]; error: ErrorInfo | null;
+  measurements?: { input_preview_wall_ms?: number | null };
 }
 
 export type EvidenceMap = { snapshots: Snapshot; searches: SearchReceipt; comparisons: Comparison };

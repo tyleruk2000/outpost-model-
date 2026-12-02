@@ -2093,3 +2093,10 @@ Time the operating system reports that a process spent executing on CPU cores.
 Several cores working at once can accumulate more CPU time than the elapsed
 clock time. The Chat readout measures the server process during a reply, so
 concurrent server work can contribute. It does not measure GPU execution time.
+
+## Wall time
+
+Time that elapses from the start to the end of an operation. It includes any
+time spent waiting during that operation. In the knowledge-base lab, the
+preparation job and the input preview each measure their own elapsed time.
+See the [knowledge-base lab](knowledge-base-lab.md).

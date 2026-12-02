@@ -5,7 +5,7 @@ import { ApiError } from "../../api/client";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { evidenceQuery, knowledgePath } from "./api";
 import { PromptEvidence } from "./PromptEvidence";
-import { armTitle, Developer, modelTitle, number, short, splitTitle, stateTitle, Table, Text } from "./Teaching";
+import { armTitle, Developer, modelTitle, number, samplingTopKDefault, short, splitTitle, stateTitle, Table, Text, wallDuration } from "./Teaching";
 import type { AnswerArm, Comparison, Level, SearchReceipt, Snapshot } from "./types";
 
 function Baseline({ search, snapshot, onInspect }: {
@@ -151,6 +151,10 @@ export function Answers({ comparison, level, waiting, currentSearch, onInspect, 
       <p className="kb-wrap"><strong>Question</strong> {preview.question}</p>
       <p className="kb-wrap">{modelTitle(preview.model)} · Saved snapshot <code>{short(comparison.snapshot_id)}</code> · {new Date(comparison.created_at).toLocaleString("en-GB")}</p>
       <p className="section__note">These are the original results from this attempt. The model’s weights stayed fixed.</p>
+      <dl className="kb-stats">
+        <div><dt>Input preview wall time</dt><dd>{wallDuration(comparison.measurements?.input_preview_wall_ms)}</dd></div>
+      </dl>
+      <p className="section__note">Elapsed time spent reading the saved search and documents, checking the model and assembling the input before generation.</p>
       {comparison.error && <ErrorState error={new ApiError({ status: 0, ...comparison.error })} />}
       {actions}
     </header>
@@ -173,7 +177,7 @@ export function Answers({ comparison, level, waiting, currentSearch, onInspect, 
       <PromptEvidence key={preview.digest} preview={preview} level={level} />
     </details>
     {level === "Developer" && <Developer label="Comparison identity and measurements" source="server/modellab/knowledge/workflow.py"
-      value={{ id: comparison.id, digest: comparison.digest, state: comparison.state, preview_digest: preview.digest,
+      value={{ id: comparison.id, digest: comparison.digest, state: comparison.state, preview_digest: preview.digest, measurements: comparison.measurements,
         arms: comparison.arms.map(({ name, state, output_ids, metrics, context }) => ({ name, state, output_ids, metrics, context })) }} />}
   </section>;
 }
@@ -191,7 +195,7 @@ export function variables(comparison: Comparison, search?: SearchReceipt) {
     "Model revision": model.kind === "native" ? `${modelTitle(model)} · ${model.expected_revision}` : `${model.model} · ${model.digest}`,
     "Output limit": number(preview.generation.max_new_tokens),
     "Temperature": number(preview.generation.temperature),
-    "Sampling top-k": preview.generation.top_k == null ? "All candidates" : number(preview.generation.top_k),
+    "Sampling top-k": preview.generation.top_k == null ? samplingTopKDefault(model.kind) : number(preview.generation.top_k),
     "Seed": number(preview.generation.seed),
     "Context policy": preview.arms[0]?.context.window_policy ?? `Configured ${preview.generation.num_ctx} tokens`,
     "Experiment": preview.mode === "model_only" ? "Model only" : "Model with and without passages",

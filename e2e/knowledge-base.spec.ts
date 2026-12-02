@@ -2,9 +2,11 @@ import { expect, test } from "@playwright/test";
 
 test("follows real notes through search, exact native input and saved RAG answers", async ({ page, request, baseURL }, info) => {
   test.setTimeout(120_000);
+  page.setDefaultTimeout(15_000);
   const errors: string[] = [];
   const external: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
   await page.route("**/*", route => {
     if (new URL(route.request().url()).origin === new URL(baseURL!).origin) return route.continue();
     external.push(route.request().url()); return route.abort();
@@ -20,7 +22,9 @@ test("follows real notes through search, exact native input and saved RAG answer
       await page.setViewportSize({ width, height: 1000 });
       await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).click();
       await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.evaluate(() => window.scrollTo(0, 0));
       expect(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      await expect(page.locator("vite-error-overlay")).toHaveCount(0);
       await page.screenshot({ path: info.outputPath(`knowledge-${stage}-${width}-${theme.toLowerCase()}.png`), fullPage: true });
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -50,9 +54,21 @@ test("follows real notes through search, exact native input and saved RAG answer
   await page.getByLabel("Chunk size (characters)", { exact: true }).fill("80");
   await page.getByLabel("Overlap (characters)", { exact: true }).fill("8");
   await activate("Preview document snapshot");
+  const preparationResponse = page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/api/knowledge/prepare" && response.request().method() === "POST");
   await activate("Save document snapshot");
   // Wait for the saved snapshot, rather than entering search while preparation is running.
   await expect(page.getByRole("button", { name: "Continue to search", exact: true })).toBeVisible();
+  const preparationId = (await (await preparationResponse).json()).id;
+  const preparationStatus = await (await request.get(`/api/knowledge/work/${preparationId}`)).json();
+  expect(preparationStatus.state).toBe("complete");
+  const elapsed = Date.parse(preparationStatus.finished_at) - Date.parse(preparationStatus.started_at);
+  const duration = (ms: number) => ms >= 1000
+    ? `${(ms / 1000).toLocaleString("en-GB", { maximumFractionDigits: 3 })} s`
+    : `${ms.toLocaleString("en-GB", { maximumFractionDigits: 3 })} ms`;
+  expect(elapsed).toBeGreaterThanOrEqual(0);
+  const preparationTime = page.getByRole("region", { name: "Document snapshot evidence" }).locator("dl").locator("dd");
+  await expect(preparationTime).toHaveText(duration(elapsed));
   await captureStage("documents");
   await activate("Continue to search");
   await page.getByLabel("Question", { exact: true }).fill("How many servers does Falcon use?");
@@ -60,6 +76,15 @@ test("follows real notes through search, exact native input and saved RAG answer
   await expect(page.getByRole("region", { name: "Search only", exact: true }).getByText("Falcon uses three servers.", { exact: false }).first()).toBeVisible();
   await captureStage("search");
   await page.getByRole("button", { name: "Build model input stage", exact: true }).press("Enter");
+  const provider = page.getByRole("combobox", { name: "Answer provider", exact: true });
+  const sampling = page.getByLabel("Sampling top-k", { exact: true });
+  await provider.selectOption("ollama");
+  await page.getByText("Sampling settings", { exact: true }).press("Enter");
+  await expect(sampling).toBeVisible();
+  await expect(sampling).toHaveAttribute("placeholder", "Runtime default");
+  await captureStage("ollama-sampling");
+  await provider.selectOption("native");
+  await expect(sampling).toHaveAttribute("placeholder", "All candidates");
   await page.getByRole("combobox", { name: "Answer model run", exact: true }).selectOption(run.id);
   await page.getByRole("combobox", { name: "Answer model saved step", exact: true }).selectOption("3");
   await activate("Pin answer model");
@@ -72,16 +97,22 @@ test("follows real notes through search, exact native input and saved RAG answer
   await page.getByRole("combobox", { name: "Context policy", exact: true }).selectOption("take_suffix");
   const suffixResponse = page.waitForResponse(response => new URL(response.url()).pathname === "/api/knowledge/prompt-preview" && response.request().method() === "POST");
   await activate("Preview model input");
-  const suffix = (await (await suffixResponse).json()).arms[1];
+  const suffixReply = await suffixResponse;
+  expect(suffixReply.request().postDataJSON().generation.top_k).toBeNull();
+  const suffix = (await suffixReply.json()).arms[1];
   expect(suffix.context.omitted_input_tokens).toBeGreaterThan(0);
   await expect(page.getByLabel("Decoded first input window", { exact: true })).toHaveText(suffix.first_window_decoded_input);
   expect(suffix.passage_windows.some((item: { first_window: string }) => item.first_window === "full")).toBe(true);
   await captureStage("input-window");
   await page.getByRole("combobox", { name: "Context policy", exact: true }).selectOption("require_fit");
+  await sampling.press("ArrowUp");
+  await expect(sampling).toHaveValue("1");
   await activate("Preview model input");
   const compare = page.waitForResponse(response => new URL(response.url()).pathname === "/api/knowledge/compare" && response.request().method() === "POST");
   await activate("Compare answers");
-  const job = await (await compare).json();
+  const compareReply = await compare;
+  expect(compareReply.request().postDataJSON().generation.top_k).toBe(1);
+  const job = await compareReply.json();
   await expect.poll(async () => (await (await request.get(`/api/knowledge/work/${job.id}`)).json()).state).toBe("complete");
   const status = await (await request.get(`/api/knowledge/work/${job.id}`)).json();
   const original = await (await request.get(`/api/knowledge/comparisons/${status.result_id}`)).json();
@@ -92,9 +123,22 @@ test("follows real notes through search, exact native input and saved RAG answer
   await expect(page.getByRole("region", { name: "Answer comparison" })).toBeVisible();
   await page.getByRole("link", { name: "Link to this saved attempt", exact: true }).click();
   await page.reload();
-  await expect(page.getByRole("region", { name: "Answer comparison" })).toBeVisible();
+  const answerComparison = page.getByRole("region", { name: "Answer comparison" });
+  await expect(answerComparison).toBeVisible();
+  const recordedPreview = original.measurements.input_preview_wall_ms;
+  expect(recordedPreview).toBeGreaterThanOrEqual(0);
+  await expect(answerComparison.locator("header dl dd")).toHaveText(duration(recordedPreview));
   expect(await (await request.get(`/api/knowledge/comparisons/${status.result_id}`)).json()).toEqual(original);
   await captureStage("answers");
+  await page.getByRole("link", { name: "Knowledge-base guide", exact: true }).press("Enter");
+  for (const [label, source] of [["Job timestamps", "service.py"], ["Ollama request options", "ollama.py"],
+    ["Comparison measurements", "workflow.py"]]) {
+    const link = page.getByRole("link", { name: label, exact: true });
+    await expect(link).toHaveAttribute("href", `/guides/source/server/modellab/knowledge/${source}`);
+    await link.press("Enter");
+    await expect(page.getByRole("heading", { name: source, exact: true })).toBeVisible();
+    await page.goBack();
+  }
   expect(external).toEqual([]);
   expect(errors).toEqual([]);
 });

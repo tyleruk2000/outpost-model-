@@ -11,6 +11,7 @@ const base = "/api/knowledge";
 const saved = (collection: string, id: string) => base + "/" + collection + "/" + id;
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const requestBody = (init?: RequestInit) => JSON.parse(String(init?.body));
+const ollama = { kind: "ollama", model: "qwen:test", digest };
 
 function mount(replies: Replies = {}, path = "/knowledge") {
   const net = fakeFetch({
@@ -33,7 +34,9 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   const user = userEvent.setup();
   const net = mount({
     ["POST " + base + "/preview"]: { body: snapshot },
-    ["POST " + base + "/prepare"]: { body: job("prepare", "complete", ids.snapshot) },
+    ["POST " + base + "/prepare"]: { body: {
+      ...job("prepare", "complete", ids.snapshot), finished_at: "2026-12-01T09:00:01.250Z",
+    } },
     ["POST " + base + "/search"]: { body: job("search", "complete", ids.search) },
     ["POST " + base + "/models/pin"]: { body: { ...model, revision: digest, architecture: { block_size: 512 } } },
     ["POST " + base + "/prompt-preview"]: { body: preview },
@@ -44,15 +47,21 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   await user.click(button("Preview document snapshot"));
   expect(await screen.findByText(/1 prepared record/)).toBeVisible();
   await user.click(button("Save document snapshot"));
+  const snapshotEvidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
+  expect(await within(snapshotEvidence).findByText("1.25 s")).toBeVisible();
 
   await user.click(await screen.findByRole("button", { name: /Find passages stage/ }));
   await user.type(screen.getByLabelText("Question"), search.question);
   await user.click(button("Find passages"));
   expect(within(await screen.findByRole("region", { name: "Search only" })).getByText("Falcon 🪶 uses three servers.")).toBeVisible();
+  await user.click(button(/Prepare documents stage/));
+  expect(within(snapshotEvidence).getByText("Preparation wall time").parentElement).toHaveTextContent("1.25 s");
   await user.click(button(/Build model input stage/));
   await user.selectOptions(await screen.findByLabelText("Answer model run"), model.run_id);
   await user.selectOptions(screen.getByLabelText("Answer model saved step"), "0");
   await user.click(button("Pin answer model"));
+  await user.click(screen.getByText("Sampling settings", { exact: true }));
+  expect(screen.getByLabelText("Sampling top-k")).toHaveAttribute("placeholder", "All candidates");
   await user.click(await screen.findByRole("button", { name: "Preview model input" }));
   expect(await screen.findByText(/Exact model input/)).toBeVisible();
   await user.click(button("Compare answers"));
@@ -65,6 +74,7 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   expect(posts.map(([url]) => String(url))).toEqual(["/preview", "/prepare", "/search", "/models/pin", "/prompt-preview", "/compare"].map(suffix => base + suffix));
   expect(requestBody(posts[1]?.[1])).toMatchObject({ expected_digest: snapshot.digest });
   expect(requestBody(posts[3]?.[1])).toMatchObject({ kind: "native", step: 0 });
+  expect(requestBody(posts[4]?.[1])).toMatchObject({ model: { kind: "native" }, generation: { top_k: null } });
   expect(requestBody(posts[5]?.[1])).toEqual({ ...requestBody(posts[4]?.[1]), expected_prompt_digest: preview.digest });
 });
 
@@ -193,9 +203,8 @@ it("keeps a no-match search and requires choosing model-only deliberately", asyn
   expect(requestBody(call?.[1])).toMatchObject({ mode: "model_only", selected_chunk_ids: [] });
 });
 
-it("connects to local Ollama only when asked and clears a checked preview when settings change", async () => {
+it.each([null, 7])("connects to local Ollama only when asked and submits sampling top-k %s", async topK => {
   const user = userEvent.setup();
-  const ollama = { kind: "ollama", model: "qwen:test", digest };
   const net = mount({
     ["POST " + base + "/ollama/connect"]: { body: { version: "0.24.0", endpoint: "http://127.0.0.1:11434",
       local_only_attested: true, listing_truncated: false, models: [{ ...ollama, architecture: "qwen", context_length: 2048 }] } },
@@ -205,10 +214,14 @@ it("connects to local Ollama only when asked and clears a checked preview when s
   await user.click(button(/Build model input stage/));
   await user.selectOptions(screen.getByLabelText("Answer provider"), "ollama");
   expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+  await user.click(screen.getByText("Sampling settings", { exact: true }));
+  const sampling = screen.getByLabelText("Sampling top-k");
+  expect(sampling).toHaveAttribute("placeholder", "Runtime default");
   await user.click(button("Connect to local Ollama"));
   await user.selectOptions(await screen.findByLabelText("Installed Ollama model"), ollama.model);
   expect(button("Preview model input")).toBeDisabled();
   await user.click(screen.getByLabelText(/I agree to send/));
+  if (topK !== null) await user.type(sampling, String(topK));
   await user.click(button("Preview model input"));
   await screen.findByRole("region", { name: "Reviewed model input" });
   expect(button("Compare answers")).toBeEnabled();
@@ -217,19 +230,60 @@ it("connects to local Ollama only when asked and clears a checked preview when s
   expect(net.mock.calls.filter(([, init]) => init?.method === "POST").map(([url]) => url)).toEqual([
     base + "/ollama/connect", base + "/prompt-preview",
   ]);
+  const call = net.mock.calls.find(([url]) => url === base + "/prompt-preview");
+  expect(requestBody(call?.[1])).toMatchObject({ model: ollama, generation: { top_k: topK } });
 });
 
-it("pages history and compares two original attempts without sending model requests", async () => {
+it("submits an explicit native sampling limit", async () => {
+  const user = userEvent.setup();
+  const net = mount({ ["POST " + base + "/prompt-preview"]: { body: preview } }, "/knowledge/comparisons/" + ids.comparison);
+  await screen.findByRole("region", { name: "Answer comparison" });
+  await user.click(button(/Build model input stage/));
+  await user.click(screen.getByText("Sampling settings", { exact: true }));
+  await user.type(screen.getByLabelText("Sampling top-k"), "11");
+  await user.click(screen.getByLabelText(/I agree to use the private material/));
+  await user.click(button("Preview model input"));
+  const call = net.mock.calls.find(([url]) => url === base + "/prompt-preview");
+  expect(requestBody(call?.[1])).toMatchObject({ model: { kind: "native" }, generation: { top_k: 11 } });
+});
+
+it("shows unavailable preparation time when opening a saved snapshot without its job", async () => {
+  mount({}, "/knowledge/snapshots/" + ids.snapshot);
+  const evidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
+  expect(within(evidence).getByText("Preparation wall time").parentElement).toHaveTextContent("Unavailable");
+});
+
+it.each([
+  [undefined, "Unavailable"],
+  [null, "Unavailable"],
+  [0, "0 ms"],
+  [37.425, "37.425 ms"],
+  [2000, "2 s"],
+])("shows saved input preview wall time %s as %s", async (elapsed, formatted) => {
+  mount(elapsed === undefined ? {} : {
+    [saved("comparisons", ids.comparison)]: { body: { ...comparison, measurements: { input_preview_wall_ms: elapsed } } },
+  }, "/knowledge/comparisons/" + ids.comparison);
+  const result = await screen.findByRole("region", { name: "Answer comparison" });
+  expect(within(result).getByText("Input preview wall time").parentElement).toHaveTextContent(formatted);
+  expect(within(result).getByText(/reading the saved search and documents, checking the model and assembling the input/)).toBeVisible();
+});
+
+it.each([
+  { answerModel: model, defaultLabel: "All candidates" },
+  { answerModel: ollama, defaultLabel: "Runtime default" },
+])("pages history and compares original sampling settings for $answerModel.kind", async ({ answerModel, defaultLabel }) => {
   const user = userEvent.setup();
   const otherId = "1".repeat(32);
-  const summary = { id: ids.comparison, digest, private: true, state: "complete", model_kind: "native", bytes: 20 };
+  const summary = { id: ids.comparison, digest, private: true, state: "complete", model_kind: answerModel.kind, bytes: 20 };
   const net = mount({
     [base + "?limit=20"]: { body: { ...catalogue, comparisons: { items: [summary], next: ids.comparison } } },
     [base + "?limit=20&comparison_after=" + ids.comparison]: {
       body: { ...catalogue, comparisons: { items: [{ ...summary, id: otherId }], next: null } },
     },
+    [saved("comparisons", ids.comparison)]: { body: { ...comparison, preview: { ...preview, model: answerModel } } },
     [saved("comparisons", otherId)]: { body: { ...comparison, id: otherId,
-      preview: { ...preview, model: { ...model, step: 2 } }, arms: [{ ...comparison.arms[0], output: "Two servers." }] } },
+      preview: { ...preview, model: answerModel.kind === "native" ? { ...model, step: 2 } : { ...ollama, model: "qwen:other" },
+        generation: { ...preview.generation, top_k: 7 } }, arms: [{ ...comparison.arms[0], output: "Two servers." }] } },
   });
   await user.click(await screen.findByText("Saved evidence and model comparisons"));
   await user.click(await screen.findByRole("checkbox", { name: "Compare attempt cccccccc" }));
@@ -240,6 +294,8 @@ it("pages history and compares two original attempts without sending model reque
   expect(pair).toHaveTextContent("Three servers [1].");
   expect(pair).toHaveTextContent("Two servers.");
   expect(within(pair).getByRole("row", { name: /Model revision/ })).toHaveTextContent("Changed");
+  const topK = within(pair).getByRole("row", { name: /Sampling top-k/ });
+  expect(within(topK).getAllByRole("cell").slice(0, 2).map(cell => cell.textContent)).toEqual([defaultLabel, "7"]);
   expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
 });
 

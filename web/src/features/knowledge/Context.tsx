@@ -4,7 +4,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { knowledge } from "./api";
 import { ModelPicker } from "./ModelPicker";
 import { PromptEvidence } from "./PromptEvidence";
-import { Developer, modelTitle, short } from "./Teaching";
+import { Developer, modelTitle, samplingTopKDefault, short } from "./Teaching";
 import type { Generation, JobStatus, Level, Mode, Model, PromptPreview, PromptRequest, SearchReceipt, Snapshot, WindowPolicy } from "./types";
 
 const defaults = { output: "", temperature: "0", topK: "", seed: "0", context: "4096" };
@@ -117,7 +117,8 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
         <details className="kb-details"><summary>Sampling settings</summary>
           <fieldset className="kb-fields" disabled={locked}>
             <label>Temperature<input type="number" min={0} max={2} step="any" value={settings.temperature} onChange={event => set("temperature", event.target.value)} /></label>
-            <label>Sampling top-k<input type="number" min={1} max={2048} placeholder="All candidates" value={settings.topK} onChange={event => set("topK", event.target.value)} /></label>
+            <label>Sampling top-k<input type="number" min={1} max={2048} placeholder={samplingTopKDefault(provider)}
+              value={settings.topK} onChange={event => set("topK", event.target.value)} /></label>
             <label>Seed<input type="number" min={0} max={2 ** 31 - 1} value={settings.seed} onChange={event => set("seed", event.target.value)} /></label>
           </fieldset>
         </details>

@@ -26,7 +26,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/tests/test_recorder_proxy.py",
   "../../../../server/modellab/chat/{routes,measurements}.py",
   "../../../../examples/embeddings/minilm/assets.py",
-  "../../../../server/modellab/knowledge/{dense,lexical,projection,prompts,routes,source,retrieval,native}.py",
+  "../../../../server/modellab/knowledge/{dense,lexical,projection,prompts,routes,source,retrieval,native,service,ollama,workflow}.py",
   "../../../../server/modellab/datasets/store.py",
   "../../../../server/modellab/hardware.py",
   "../../../../server/modellab/locations.py",

@@ -83,7 +83,11 @@ Reimported text or a changed recipe creates distinct evidence when saved.
 An old experiment still has its original snapshot. This local lesson accepts
 at most 512 KiB of prepared UTF-8 text, 128 records, 512 chunks and an 8 MiB
 snapshot. The app refuses an over-limit preparation before publishing it.
-[Preparation and chunking code](../server/modellab/knowledge/source.py)
+
+**Preparation wall time** in the saved snapshot shows the time from the start
+of its preparation job through saving. Reopening the snapshot on its own
+shows the time as unavailable because the timestamps belong to the job.
+[Preparation and chunking code](../server/modellab/knowledge/source.py) · [Job timestamps](../server/modellab/knowledge/service.py)
 
 ## Find passages
 
@@ -230,9 +234,9 @@ question is a small held-back check on this collection. It says nothing about
 which method will rank best on other collections.
 
 Document preparation saves a snapshot first. The top-level job status shows
-wall time while a settled job remains available. Open **Question-time
-measurements** for saved phase times, or **Answer and check** for generation
-metrics. A missing measurement is labelled unavailable. Inspect the ranked
+elapsed time while a settled job remains available. Open **Question-time
+measurements** for saved search phase times, or **Answer and check** for
+input preview and generation metrics. A missing measurement is labelled unavailable. Inspect the ranked
 source, then **Build model input** to see the same selected passage and exact
 text that the answer model can read. A marker in the answer resolves to a
 passage. Check whether the passage actually supports the claim. Good
@@ -357,6 +361,11 @@ settings and supplied no truncation flag. The tested guard produced an
 explicit overflow error. The lab still cannot see which internal tokens
 were read. [Ollama chat API](https://docs.ollama.com/api/chat) · [Local runtime evidence](superpowers/handoff/2026-12-01-knowledge-base/task-4-provider-report.md)
 
+An empty **Sampling top-k** uses all candidates for the lab GPT. For Ollama,
+an empty field leaves the option out of the submitted request and the runtime
+uses its default for the model. A number entered in the field sets the limit.
+[Top-k](glossary.md#top-k) · [Native model settings](../server/modellab/knowledge/native.py) · [Ollama request options](../server/modellab/knowledge/ollama.py)
+
 ## Answer and check
 
 Run the comparison after reviewing the prompt. The lab generates the two
@@ -374,9 +383,13 @@ mid-sentence. A native arm records elapsed CPU generation time and lab process
 CPU time during it. Other threads can contribute to process CPU time. An
 Ollama arm records the lab's elapsed provider call time in milliseconds,
 separately from daemon-reported timings in nanoseconds and reported counts.
-The input preview timing covers loading, verification and prompt assembly.
-An absent measurement means unknown. Compare measured search and generation
-times when deciding if a model draft is worth the extra work for your question.
+**Input preview wall time** measures how long the comparison spent reading
+the saved search and documents, checking the model and assembling the input
+again before generation. The comparison saves that elapsed time separately
+from the generation measurements. An absent measurement shows as unavailable.
+Compare measured search and generation times when deciding if a model draft
+is worth the extra work for your question.
+[Wall time](glossary.md#wall-time) · [Comparison measurements](../server/modellab/knowledge/workflow.py)
 
 **Stop** requests the active work to end. It closes the Ollama connection
 when one is open. The separate daemon controls its own process. A cancelled

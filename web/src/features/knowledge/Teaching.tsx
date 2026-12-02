@@ -27,6 +27,12 @@ export function modelTitle(model: Model) {
 }
 export const short = (id: string) => id.slice(0, 8);
 export const number = (value: number | null | undefined) => value == null ? "Unavailable" : value.toString();
+export const samplingTopKDefault = (provider: Model["kind"]) => provider === "native" ? "All candidates" : "Runtime default";
+export function wallDuration(ms: number | null | undefined) {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return "Unavailable";
+  const seconds = ms >= 1000;
+  return `${(seconds ? ms / 1000 : ms).toLocaleString("en-GB", { maximumFractionDigits: 3 })} ${seconds ? "s" : "ms"}`;
+}
 export const codePoints = (text: string, start: number, end?: number) => Array.from(text).slice(start, end).join("");
 export const guide = "/guides/knowledge-base-lab";
 
