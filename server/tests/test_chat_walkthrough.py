@@ -113,12 +113,14 @@ def test_real_chat_token_reconstructs_its_own_truncated_window_and_draw(trained_
     prompt, first, done = stream[0], stream[1], stream[-1]
     record = prompt["generation"]
     assert record["run_id"] == run["id"] and record["step"] in run["checkpoints"]
+    assert record["native_gpt"] is True
     assert record["seed"] == 1 and record["temperature"] == 0.8 and record["top_k"] == 5
     assert prompt["dropped"] > 0
     draw = first["sampling_evidence"]
     assert draw["lower"] <= draw["point"] < draw["upper"]
     assert draw["sampled_id"] == first["token"]["id"]
     assert 0 < draw["prob"] <= 1 and 0 < draw["base_prob"] <= 1
+    assert 0 <= draw["base_omitted_mass"] <= 1 and draw["omitted_mass"] == 0
     assert done["stop_reason"] == ("newline" if "\n" in stream[-2]["token"]["text"] else "token_limit")
     ids = prompt["ids"][-prompt["window"]:]
     body = dict(run_id=run["id"], step=record["step"], revision=record["revision"], ids=ids)

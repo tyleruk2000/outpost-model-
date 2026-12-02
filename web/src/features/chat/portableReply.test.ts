@@ -49,3 +49,19 @@ it("rejects a wrong version, forged consent and malformed nested evidence", () =
 it("counts UTF-8 bytes before parsing a local record", () => {
   expect(() => readPortableReply("é".repeat(MAX_PORTABLE_REPLY_BYTES / 2 + 1))).toThrow(/2 MiB/);
 });
+
+it("round trips cumulative UTF-8 and omitted masses without inferring either from a token fragment", () => {
+  const raw = JSON.parse(encoded());
+  const event = raw.turns[1].reply.steps[0];
+  event.reply_prefix = "é  ";
+  event.sampling_evidence = { point: 0.25, lower: 0, upper: 0.5, sampled_id: 195, forced: false, logit: 1,
+    base_prob: 0.1, prob: 0.5, base_omitted_mass: 0.9, omitted_mass: 0.5 };
+  const parsed = readPortableReply(JSON.stringify(raw));
+  const opened = openChatHandoff({ ...parsed, imported: true, consent: { scope: "", confirmed: false } });
+  expect(opened).toHaveProperty("key");
+  const result = readPortableReply(encodePortableReply(getChatHandoff()!));
+  expect(result.turns[1]).toMatchObject({ reply: { steps: [{ token: { id: 195, text: "�" }, reply_prefix: "é  ",
+    sampling_evidence: { base_omitted_mass: 0.9, omitted_mass: 0.5 } }] } });
+  event.sampling_evidence.omitted_mass = 1.01;
+  expect(() => readPortableReply(JSON.stringify(raw))).toThrow();
+});

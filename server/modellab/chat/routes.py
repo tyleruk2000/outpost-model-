@@ -170,6 +170,7 @@ def _steps(
         from modellab.kinds.gpt_kind import GPTAdapter
         if isinstance(adapter, GPTAdapter):
             extra["record_draw"] = True
+            extra["record_candidate_mass"] = True
     return adapter.generate(
         ids,
         **extra,

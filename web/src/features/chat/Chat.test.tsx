@@ -3,10 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMeasurement, ChatRequest, DatasetInfo, GenStep, KindInfo, RunInfo } from "../../api/types";
+import { privateModelConsentScope } from "../../components/PrivateModelConsent";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes, streamResponse } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { ChatScreen } from "./ChatScreen";
-import { clearChatHandoff, getChatHandoff } from "./chatHandoff";
+import { clearChatHandoff, exploreChatPath, getChatHandoff, openChatHandoff, playbackChatPath } from "./chatHandoff";
+import { pendingReply, streamReply } from "./streamReply";
 import { ExploreScreen } from "../explore/ExploreScreen";
 
 const NEW = "aaaaaaaaaaaa";
@@ -137,6 +139,153 @@ function renderAt(path: string, realExplore = false) {
     { path },
   );
 }
+
+function playbackReply(init: RequestInit | undefined, native = true) {
+  const request: ChatRequest = JSON.parse(String(init?.body));
+  const first = firstDecision("�", 195, 0.5);
+  const prompt = experimentPrompt(request, [14, 28, 9]);
+  return streamResponse([
+    data({ ...prompt, generation: { ...prompt.generation, native_gpt: native } }),
+    data({ ...first, reply_prefix: "�", candidates: [{ ...first.token, logit: 1, prob: 0.5 }, { id: 90, text: "a", logit: 0.7, prob: 0.38 }],
+      sampling_evidence: { ...first.sampling_evidence, base_omitted_mass: 0.217, omitted_mass: 0.12 } }),
+    data({ ...step(1, "�", 169), reply_prefix: "é " }),
+    data({ done: true, text: "é ", ids: [195, 169], total_ms: 2, stop_reason: "token_limit" }),
+  ]);
+}
+
+async function openPlayback() {
+  renderAt(`/chat?run=${NEW}&step=200`, true);
+  await say("Save these actual pieces");
+  await userEvent.click(await screen.findByRole("button", { name: "Explain this reply" }));
+  await userEvent.click(screen.getByRole("button", { name: "Play back this reply" }));
+  return within(await screen.findByRole("region", { name: "Reply playback" }));
+}
+
+it("plays only recorded phases, pauses on manual selection and keeps the selected exact IDs after browser Back", async () => {
+  const net = fakeFetch(routes({ "/api/runs?read_only=true": { body: [run(NEW)] }, "POST /api/chat": playbackReply }));
+  const view = await openPlayback();
+  expect(view.getByRole("heading", { name: "Read the retained input" })).toBeVisible();
+  expect(screen.getByLabelText("Exact reply text").textContent).toBe("é ");
+  await userEvent.click(view.getByRole("button", { name: "Lookup" }));
+  expect(view.getByText("Token embedding row 9")).toBeVisible();
+  await userEvent.click(view.getByRole("button", { name: "Scores and chances" }));
+  await userEvent.click(view.getByText("Exact recorded candidate values"));
+  expect(view.getByRole("table", { name: "Recorded candidate scores and chances" })).toHaveTextContent("0.12");
+  expect(view.getByRole("table", { name: "Recorded candidate scores and chances" })).toHaveTextContent("0.217");
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(view.getByRole("button", { name: "Play" }));
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(view.getByRole("heading", { name: "Replay the recorded draw" })).toBeVisible();
+    fireEvent.click(view.getByRole("button", { name: "Next token" }));
+    expect(view.getByRole("button", { name: "Play" })).toBeVisible();
+    fireEvent.click(view.getByRole("button", { name: "Append" }));
+    act(() => vi.advanceTimersByTime(6_000));
+    expect(view.getByLabelText("Recorded reply prefix").textContent).toBe("é ");
+    fireEvent.click(view.getByRole("button", { name: "Play" }));
+    fireEvent.click(view.getByRole("button", { name: "Stop playback" }));
+    expect(view.getByRole("heading", { name: "Read the retained input" })).toBeVisible();
+    fireEvent.click(view.getByRole("button", { name: "Previous token" }));
+    fireEvent.click(view.getByRole("button", { name: "Next decision" }));
+    fireEvent.click(view.getByRole("button", { name: "Play" }));
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(view.getByRole("combobox", { name: "Reply token" })).toHaveValue("1");
+    expect(view.getByRole("heading", { name: "Read the retained input" })).toBeVisible();
+    fireEvent.click(view.getByRole("button", { name: "Next decision" }));
+    expect(view.getByRole("button", { name: "Play" })).toBeDisabled();
+    expect(view.getByText("The reply reached its token limit.")).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(getChatHandoff()?.point.window?.ids).toEqual([9, 195]);
+  const key = getChatHandoff()?.key;
+  await userEvent.click(screen.getByRole("link", { name: "Open this piece in the model microscope" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Browser Back" }));
+  expect(await screen.findByRole("region", { name: "Reply playback" })).toBeVisible();
+  expect(getChatHandoff()?.key).toBe(key);
+  expect(getChatHandoff()?.point.window?.ids).toEqual([9, 195]);
+  expect(net.mock.calls.filter(([, init]) => init?.method === "POST").map(([path]) => path)).toEqual(["/api/chat"]);
+});
+
+it("discards late reconstruction after moving to another decision and can explicitly recalculate that decision", async () => {
+  let finishFirst: ((response: { body: unknown }) => void) | undefined;
+  const reads: Array<{ body: unknown; signal: AbortSignal | null | undefined }> = [];
+  fakeFetch(routes({ "/api/runs?read_only=true": { body: [run(NEW)] }, "POST /api/chat": playbackReply,
+    "POST /api/chat/inspect-token": init => {
+      reads.push({ body: JSON.parse(String(init?.body)), signal: init?.signal });
+      if (reads.length === 1) return new Promise(resolve => { finishFirst = resolve; });
+      return { body: { position: 1, tokens: [{ id: 9, text: "current" }, { id: 195, text: "�" }], steps: [], truncated: false } };
+    },
+  }));
+  const view = await openPlayback();
+  await userEvent.click(await screen.findByRole("button", { name: "Calculate this token’s path" }));
+  await waitFor(() => expect(reads).toHaveLength(1));
+  await userEvent.click(view.getByRole("button", { name: "Next token" }));
+  expect(reads[0]?.signal?.aborted).toBe(true);
+  await act(async () => finishFirst?.({ body: { position: 1, tokens: [{ id: 28, text: "prior" }, { id: 9, text: "stale response" }], steps: [], truncated: false } }));
+  expect(screen.queryByRole("heading", { name: "Reconstructed from the saved weights" })).not.toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("button", { name: "Calculate this token’s path" }));
+  expect(await screen.findByRole("heading", { name: "Reconstructed from the saved weights" })).toBeVisible();
+  expect(reads.map(read => read.body)).toEqual([
+    { run_id: NEW, step: 200, revision: EXPERIMENT_REVISION, ids: [28, 9] },
+    { run_id: NEW, step: 200, revision: EXPERIMENT_REVISION, ids: [9, 195] },
+  ]);
+  expect(screen.queryByText("stale response")).not.toBeInTheDocument();
+});
+
+it("shows recorded IDs and counters without assigning native model stages to a plugin reply", async () => {
+  const plugInRun = run(NEW, { kind: "plugin" });
+  const plugIn = { ...gpt, id: "plugin", name: "Plugin generator" };
+  fakeFetch(routes({ "/api/runs": { body: [plugInRun] }, "/api/kinds": { body: [plugIn] },
+    "/api/runs?read_only=true": { body: [plugInRun] }, "POST /api/chat": init => playbackReply(init, false) }));
+  const view = await openPlayback();
+  await userEvent.click(view.getByRole("button", { name: "Lookup" }));
+  expect(view.getByText("Last input ID 9")).toBeVisible();
+  expect(view.queryByText(/Token embedding row/)).not.toBeInTheDocument();
+  await userEvent.click(view.getByRole("button", { name: "Layers and cache" }));
+  expect(view.getByText("1 positions calculated")).toBeVisible();
+  expect(view.queryByText(/Attention combines information/)).not.toBeInTheDocument();
+});
+
+it.each(["inspect-token", "check-point"] as const)("revokes a recorded reply when %s reports changed privacy", async operation => {
+  const request = { run_id: NEW, step: 200, seed: 1, max_new_tokens: 2, messages: [{ role: "you" as const, text: "Hi" }] };
+  const prompt = experimentPrompt(request, [1, 2]);
+  const receipt = openChatHandoff({ runId: NEW, step: 200, selected: { turn: 0, step: 0 }, consent: { scope: privateModelConsentScope(NEW), confirmed: false },
+    turns: [{ role: "model", reply: { ...pendingReply(request), status: "done", text: "Captured private writing",
+      prompt: prompt.prompt, promptIds: prompt.ids, generation: { ...prompt.generation, step: 200, seed: 1, max_new_tokens: 2,
+        temperature: 1, top_k: null, use_cache: true },
+      context: { segments: [], window: 2, total: 2, dropped: 0 }, steps: [step(0, "a")] } }] });
+  if (!("key" in receipt)) throw Error(receipt.error);
+  fakeFetch(routes({ "/api/runs?read_only=true": { body: [run(NEW)] },
+    [`POST /api/chat/${operation}`]: { status: 403, body: { error: { code: "private_training_data", message: "The model now requires permission." } } },
+  }));
+  renderAt(exploreChatPath(receipt.key, operation === "check-point"), true);
+  const button = operation === "check-point" ? "Check the starting input" : "Calculate this token’s path";
+  await userEvent.click(await screen.findByRole("button", { name: button }));
+  expect(await screen.findByRole("heading", { name: "Recorded reply unavailable" })).toBeVisible();
+  expect(screen.queryByLabelText("Exact reply text")).not.toBeInTheDocument();
+  expect(getChatHandoff()).toBeNull();
+});
+
+it("mounts the retained ID table only when opened and pages the exact rows of a long record", async () => {
+  const ids = Array.from({ length: 140 }, (_, index) => 7000 + index);
+  const request = { run_id: NEW, step: 200, seed: 1, max_new_tokens: 2, messages: [{ role: "you" as const, text: "Hi" }] };
+  const receipt = openChatHandoff({ runId: NEW, step: 200, selected: { turn: 0, step: 0 }, imported: true, consent: { scope: "", confirmed: false },
+    turns: [{ role: "model", reply: { ...pendingReply(request), status: "done", text: "Long record", promptIds: ids,
+      context: { segments: [], window: ids.length, total: ids.length, dropped: 0 }, steps: [step(0, "end")] } }] });
+  if (!("key" in receipt)) throw Error(receipt.error);
+  fakeFetch(routes({ "/api/runs?read_only=true": { body: [] } }));
+  renderAt(playbackChatPath(receipt.key), true);
+  expect(screen.queryByRole("table", { name: "Exact retained input IDs", hidden: true })).not.toBeInTheDocument();
+  await userEvent.click(await screen.findByText("Exact retained input IDs"));
+  const table = await screen.findByRole("table", { name: "Exact retained input IDs" });
+  expect(within(table).getAllByRole("row")).toHaveLength(129);
+  expect(within(table).getByRole("cell", { name: "7127" })).toBeVisible();
+  expect(within(table).queryByRole("cell", { name: "7139" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Next input rows" }));
+  expect(within(table).getAllByRole("row")).toHaveLength(13);
+  expect(within(table).getByRole("cell", { name: "7139" })).toBeVisible();
+});
 
 async function say(text: string) {
   const input = await screen.findByRole("textbox", { name: "Your message" });
@@ -1180,6 +1329,25 @@ it("keeps the server's last full UTF-8 decode after Stop and in the saved decisi
   }
 });
 
+it("caps cumulative step snapshots while keeping the latest original display text", async () => {
+  const first = "a".repeat(70_000);
+  const last = first + "é".repeat(15_000);
+  const request = { run_id: NEW, step: 200, seed: 1, max_new_tokens: 2, messages: [{ role: "you" as const, text: "Hi" }] };
+  fakeFetch({ "POST /api/chat": () => streamResponse([
+    data(experimentPrompt(request, [1, 2])), data({ ...step(0, "a"), reply_prefix: first }),
+    data({ ...step(1, "�"), reply_prefix: last }), data({ done: true, text: last, ids: [1, 2], total_ms: 2 }),
+  ]) });
+  let reply = pendingReply(request);
+  await streamReply(request, new AbortController().signal, patch => { reply = patch(reply); });
+  expect(reply.steps[0]?.reply_prefix).toBe(first);
+  expect(reply.steps[1]?.reply_prefix).toBeUndefined();
+  expect(reply.text).toBe(last);
+  openChatHandoff({ runId: NEW, step: 200, turns: [{ role: "model", reply }], selected: { turn: 0, step: 1 },
+    consent: { scope: "", confirmed: false } });
+  expect(getChatHandoff()?.point.replyText).toBe(last);
+  expect(getChatHandoff()?.point.event.reply_prefix).toBeUndefined();
+});
+
 it("reads an imported file locally, then asks for separate consent to calculate with private weights", async () => {
   const privateRun = run(NEW, { config: { trained_on: { dataset_id: DATASET, dataset_name: "Practice diary", dataset_private: true } } });
   const traced: unknown[] = [];
@@ -1214,7 +1382,18 @@ it("reads an imported file locally, then asks for separate consent to calculate 
   expect(screen.getByLabelText("Exact reply text").textContent).toBe("  <script>literal</script>  ");
   expect(net.mock.calls).toHaveLength(existingCalls);
   expect(getChatHandoff()?.consent.confirmed).toBe(false);
-  await user.click(screen.getByRole("link", { name: "Open this piece in Explore" }));
+  await user.click(screen.getByRole("link", { name: "Play back this reply" }));
+  const playback = within(await screen.findByRole("region", { name: "Reply playback" }));
+  expect(screen.getByRole("heading", { name: "Imported reply record" })).toBeVisible();
+  await user.click(playback.getByRole("checkbox", { name: "Manual mode" }));
+  expect(playback.getByRole("button", { name: "Play" })).toBeDisabled();
+  await user.click(playback.getByRole("button", { name: "Next phase" }));
+  expect(playback.getByRole("heading", { name: "Look up the input pieces" })).toBeVisible();
+  await user.click(playback.getByRole("button", { name: "Scores and chances" }));
+  expect(playback.getByText("Some or all of these chances are unavailable in this record.")).toBeVisible();
+  await user.click(playback.getByRole("button", { name: "Append" }));
+  expect(playback.getByText(/A cumulative decode is unavailable/)).toBeVisible();
+  expect(screen.getByLabelText("Exact reply text").textContent).toBe("  <script>literal</script>  ");
   const consent = await screen.findByRole("checkbox", { name: "Use this private model" });
   expect(consent).not.toBeChecked();
   expect(traced).toHaveLength(0);

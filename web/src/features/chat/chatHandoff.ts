@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
-import type { ChatMeasurement, GenStep, ReplyGeneration } from "../../api/types";
+import type { ChatMeasurement, ReplyGeneration } from "../../api/types";
 import { accessRequired, sessionGeneration } from "../access/session";
 import type { ModelManifest } from "../microscope/modelState";
 import type { PromptInput } from "../microscope/prompt/promptApi";
-import { decisionWindow, replyText, type Reply, type TokenRef, type Turn } from "./conversation";
+import { decisionWindow, MAX_RECORDED_PREFIX_UNITS, replyText, type RecordedReplyStep, type Reply, type TokenRef, type Turn } from "./conversation";
 
 export const CHAT_HANDOFF_MS = 15 * 60 * 1000;
 export const MAX_CHAT_PROMPT_IDS = 128;
@@ -17,7 +17,7 @@ const revisionPattern = /^[a-f0-9]{64}$/;
 const keyPattern = /^[a-f0-9]{32}$/;
 
 type RecordedWindow = Readonly<{ first: number; total: number; ids: readonly number[] }>;
-export type ChatDestination = "microscope" | "explore" | "continue";
+export type ChatDestination = "microscope" | "explore" | "playback" | "continue";
 
 export type RecordedChatPoint = Readonly<{
   runId: string;
@@ -30,7 +30,7 @@ export type RecordedChatPoint = Readonly<{
   replyStatus: Reply["status"];
   canonicalPrefix: boolean;
   measurement: ChatMeasurement | undefined;
-  event: GenStep;
+  event: RecordedReplyStep;
   window: RecordedWindow | null;
   replyNumber: number;
   stopReason: Reply["stopReason"];
@@ -87,6 +87,20 @@ export function authoriseChatHandoff(receipt: ChatHandoff) {
   return false;
 }
 
+/** Move within the immutable reply, without replacing its transcript or its original expiry. */
+export function selectChatHandoffStep(receipt: ChatHandoff, step: number) {
+  if (!authoriseChatHandoff(receipt) || !isId(step)) return false;
+  const turn = receipt.turns[receipt.selected.turn];
+  const event = turn?.role === "model" ? turn.reply.steps[step] : undefined;
+  if (!event || turn?.role !== "model") return false;
+  if (step !== receipt.selected.step) {
+    current = freeze({ ...receipt, selected: { ...receipt.selected, step },
+      point: { ...receipt.point, event, window: recordedWindow(turn.reply, step) } });
+    notify();
+  }
+  return true;
+}
+
 /** Consent for an imported record comes from the current local model's warning. */
 export function confirmImportedChatModel(receipt: ChatHandoff, scope: string) {
   if (!receipt.imported || !authoriseChatHandoff(receipt)) return;
@@ -119,6 +133,10 @@ export function exploreChatPath(key: string, continuation = false) {
   return `/explore?reply=${key}${continuation ? "&panel=step" : ""}`;
 }
 
+export function playbackChatPath(key: string) {
+  return `${exploreChatPath(key)}&panel=playback`;
+}
+
 /** An unrelated navigation gives up the tab's private receipt. */
 export function revokeUnrelatedChatHandoff(path: string, key: string | null) {
   if (current && ((path !== "/microscope" && path !== "/chat" && path !== "/explore") || current.key !== key)) clearChatHandoff();
@@ -139,7 +157,7 @@ export function recordedWindow(reply: Reply, index: number): RecordedWindow | nu
 }
 
 function freeze<T>(value: T): T {
-  if (value && typeof value === "object") {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
     for (const part of Object.values(value)) freeze(part);
     Object.freeze(value);
   }
@@ -147,7 +165,7 @@ function freeze<T>(value: T): T {
 }
 
 /** Bound this scan before making a second copy of an existing conversation. */
-function copyTranscript(turns: Turn[]): Turn[] | null {
+function copyTranscript(turns: Turn[], selectedTurn: number): Turn[] | null {
   if (turns.length > MAX_TURNS) return null;
   let units = 0;
   let ids = 0;
@@ -171,10 +189,22 @@ function copyTranscript(turns: Turn[]): Turn[] | null {
       if (units > MAX_TEXT_UNITS) return null;
     }
   }
-  const serial = JSON.stringify(turns.map(turn => turn.role === "you" ? turn : {
-    ...turn, reply: { ...turn.reply, text: replyText(turn.reply), error: null,
-      status: turn.reply.status === "streaming" ? "stopped" : turn.reply.status },
-  }));
+  // Give the chosen reply first use of the optional prefix budget. The original
+  // display text still travels with each reply if its snapshots do not fit.
+  let remaining = MAX_RECORDED_PREFIX_UNITS;
+  function copy(turn: Turn): Turn {
+    if (turn.role === "you") return turn;
+    const { reply } = turn;
+    const steps = reply.steps.map(({ reply_prefix, ...step }) => {
+      if (typeof reply_prefix !== "string" || reply_prefix.length > remaining) return step;
+      remaining -= reply_prefix.length;
+      return { ...step, reply_prefix };
+    });
+    return { ...turn, reply: { ...reply, steps, text: replyText(reply), error: null,
+      status: reply.status === "streaming" ? "stopped" : reply.status } };
+  }
+  const selected = copy(turns[selectedTurn]!);
+  const serial = JSON.stringify(turns.map((turn, index) => index === selectedTurn ? selected : copy(turn)));
   if (new TextEncoder().encode(serial).length > MAX_BYTES) return null;
   return JSON.parse(serial) as Turn[];
 }
@@ -185,7 +215,7 @@ export function openChatHandoff({ runId, step, turns, selected, consent, destina
 }): { key: string } | { error: string } {
   const chosen = turns[selected.turn];
   if (chosen?.role !== "model" || !chosen.reply.steps[selected.step]) return { error: "There is no recorded choice for this piece." };
-  const copied = copyTranscript(turns);
+  const copied = copyTranscript(turns, selected.turn);
   if (!copied) return { error: "This conversation is too large to keep for a microscope visit. A shorter conversation will fit." };
   const turn = copied[selected.turn];
   if (turn?.role !== "model") return { error: "There is no recorded reply at this point." };

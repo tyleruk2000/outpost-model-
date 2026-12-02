@@ -17,9 +17,10 @@ function measured(value: number | undefined) {
   return recordedNumber(value) ? String(value) : "Unavailable";
 }
 
-export function RecordedChatEvidence({ point, actions, historical = false, imported = false }: {
+export function RecordedChatEvidence({ point, actions, children, historical = false, imported = false }: {
   point: RecordedChatPoint;
   actions: ReactNode;
+  children?: ReactNode;
   historical?: boolean;
   imported?: boolean;
 }) {
@@ -59,7 +60,9 @@ export function RecordedChatEvidence({ point, actions, historical = false, impor
       : "A new calculation uses the same input IDs and checked saved weights on the CPU without the cache. Its rounding can differ."}</>}</p>
     <OriginalReplyText message={point.originalMessage} prompt={point.prompt} reply={point.replyText} status={point.replyStatus}
       canonical={point.canonicalPrefix} imported={imported} />
+    {children}
     <InferenceMeasurements value={point.measurement} imported={imported} />
+    {!children && <>
     <ol className="recorded-chat__path" aria-label="From retained context to the appended piece">
       <li><h3>Read the retained IDs</h3>
         {window ? <>
@@ -115,5 +118,6 @@ export function RecordedChatEvidence({ point, actions, historical = false, impor
         </table>
       </TableScroll>}
     </details>
+    </>}
   </section>;
 }

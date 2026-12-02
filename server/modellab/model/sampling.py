@@ -233,6 +233,7 @@ def generate(
     use_cache: bool = True,
     forced: dict[int, int] | None = None,
     record_draw: bool = False,
+    record_candidate_mass: bool = False,
     observe_decision: Callable[[GenStep, tuple[int, ...], Tensor, Tensor], None] | None = None,
 ) -> Iterator[GenStep]:
     """Continue the prompt `ids` by up to `max_new_tokens` tokens, one step at a time.
@@ -244,6 +245,8 @@ def generate(
     led. The optional synchronous observer receives the selected step, exact
     pre-choice window, native logits and adjusted probabilities. It should
     copy only the data its caller will retain.
+    With both recording options on, the draw also carries the two probabilities
+    left outside the candidate list, before and after sampling settings.
     """
     if not ids:
         raise ValueError("Generation needs at least one token to start from.")
@@ -296,8 +299,16 @@ def generate(
             reused_positions=reused,
         )
         if draw is not None:
+            base = F.softmax(logits, dim=-1)  # (V,)
             draw.update(forced=index in forced, logit=float(logits[picked]), prob=float(probs[picked]),
-                        base_prob=float(F.softmax(logits, dim=-1)[picked]))
+                        base_prob=float(base[picked]))
+            if record_candidate_mass:
+                # Add the probabilities of the omitted IDs directly. Subtraction
+                # from 1 could lose a small tail through round-off in the sum.
+                omitted = torch.ones_like(probs, dtype=torch.bool)  # (V,)
+                omitted[[candidate["id"] for candidate in step["candidates"]]] = False
+                draw.update(base_omitted_mass=min(1.0, float(base[omitted].sum(dtype=torch.float64))),
+                            omitted_mass=min(1.0, float(probs[omitted].sum(dtype=torch.float64))))
             step["sampling_evidence"] = draw
         if observe_decision is not None:
             observe_decision(step, tuple(sequence[-model.config.block_size - 1:-1]), logits, probs)

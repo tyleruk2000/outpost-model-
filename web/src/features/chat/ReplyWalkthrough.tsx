@@ -85,7 +85,8 @@ export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, ch
       <button type="button" className="button button--small" disabled={index + 1 >= reply.steps.length} onClick={() => onChoose(index + 1)}>Next token</button>
     </div>
     <div className="reply-path__navigation">
-      <button className="button button--primary" type="button" onClick={() => onOpen(index, "microscope")}>Open this piece in the model microscope</button>
+      <button className="button button--primary" type="button" onClick={() => onOpen(index, "playback")}>Play back this reply</button>
+      <button className="button" type="button" onClick={() => onOpen(index, "microscope")}>Open this piece in the model microscope</button>
       <button className="button" type="button" onClick={() => onOpen(index, "explore")}>Open this piece in Explore</button>
       <Link to={guideHref("docs/follow-a-chat-decision.md")}>Guide to this Chat decision</Link>
     </div>

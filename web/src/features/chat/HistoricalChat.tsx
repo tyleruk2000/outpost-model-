@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { Link } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { Empty } from "../../components/StateViews";
-import { clearChatHandoff, exploreChatPath, microscopeChatPath, type ChatHandoff } from "./chatHandoff";
+import { clearChatHandoff, exploreChatPath, microscopeChatPath, playbackChatPath, type ChatHandoff } from "./chatHandoff";
 import { RecordedChatConsent } from "./RecordedChatConsent";
 import { RecordedChatEvidence } from "./RecordedChatEvidence";
 import { PortableReplyExport } from "./PortableReplyActions";
@@ -21,6 +21,7 @@ export function HistoricalChat({ receipt, run }: { receipt: ChatHandoff; run?: R
     <RecordedChatEvidence point={receipt.point} historical imported={receipt.imported} actions={<>
       <Link ref={receipt.destination === "microscope" ? resume : undefined} className="button" to={microscopeChatPath(receipt.key)}>Open this piece in the model microscope</Link>
       <Link ref={receipt.destination === "explore" ? resume : undefined} className="button" to={exploreChatPath(receipt.key)}>Open this piece in Explore</Link>
+      <Link ref={receipt.destination === "playback" ? resume : undefined} className="button" to={playbackChatPath(receipt.key)}>Play back this reply</Link>
       {receipt.destination === "continue" && <Link ref={resume} className="button" to={exploreChatPath(receipt.key, true)}>Continue this text in Explore</Link>}
       <Link className="button" to="/chat" onClick={clearChatHandoff}>Start a new conversation</Link>
     </>} />

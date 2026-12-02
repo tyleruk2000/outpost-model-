@@ -1,6 +1,6 @@
 import { ApiError } from "../../api/client";
 import type { ChatRequest } from "../../api/types";
-import type { Reply, ReplyStatus } from "./conversation";
+import { MAX_RECORDED_PREFIX_UNITS, type Reply, type ReplyStatus } from "./conversation";
 import { chat } from "./queries";
 
 export type PreparedChatRequest = ChatRequest & Required<Pick<ChatRequest, "seed" | "max_new_tokens">>;
@@ -24,6 +24,7 @@ export function pendingReply(request: PreparedChatRequest): Reply {
 
 /** Keep what arrived even when the reply ended early. The caller owns which reply receives the changes. */
 export async function streamReply(request: PreparedChatRequest, signal: AbortSignal, patch: (change: ReplyChange) => void): Promise<ReplyStatus> {
+  let prefixUnits = 0;
   try {
     signal.throwIfAborted();
     const done = await chat(request, {
@@ -31,8 +32,13 @@ export async function streamReply(request: PreparedChatRequest, signal: AbortSig
         if (!signal.aborted) patch(current => ({ ...current, prompt, promptIds, context, generation, measurement }));
       },
       onStep: ({ reply_prefix, measurement, ...step }) => {
-        if (!signal.aborted) patch(current => ({ ...current, steps: [...current.steps, step],
-          ...(typeof reply_prefix === "string" ? { text: reply_prefix, canonicalPrefix: true } : {}),
+        if (signal.aborted) return;
+        const prefix = typeof reply_prefix === "string" ? reply_prefix : undefined;
+        prefixUnits += prefix?.length ?? 0;
+        const recorded = prefix !== undefined && prefixUnits <= MAX_RECORDED_PREFIX_UNITS
+          ? { ...step, reply_prefix: prefix } : step;
+        patch(current => ({ ...current, steps: [...current.steps, recorded],
+          ...(prefix !== undefined ? { text: prefix, canonicalPrefix: true } : {}),
           ...(measurement ? { measurement } : {}) }));
       },
     }, signal);

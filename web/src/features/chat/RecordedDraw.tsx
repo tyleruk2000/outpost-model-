@@ -9,7 +9,7 @@ function Probability({ label, value }: { label: string; value: number }) {
   </div>;
 }
 
-export function RecordedDraw({ step }: { step: GenStep }) {
+export function RecordedDraw({ step, showChances = true, explainOrder = true }: { step: GenStep; showChances?: boolean; explainOrder?: boolean }) {
   const draw = step.sampling_evidence;
   if (!draw) return <p>The original server did not record the random point or this token’s full score.</p>;
   const validPoint = Number.isFinite(draw.point) && Number.isFinite(draw.lower) && Number.isFinite(draw.upper)
@@ -17,12 +17,12 @@ export function RecordedDraw({ step }: { step: GenStep }) {
   const end = validPoint ? Math.max(1, draw.upper) : 1;
   const percent = (value: number) => `${100 * value / end}%`;
   return <div className="reply-path__charts">
-    <figure><figcaption>Chance of token {step.token.id}</figcaption>
+    {showChances && <figure><figcaption>Chance of token {step.token.id}</figcaption>
       {Number.isFinite(draw.base_prob) && <Probability label="Before settings" value={draw.base_prob} />}
       {Number.isFinite(draw.prob) && <Probability label="After settings" value={draw.prob} />}
-    </figure>
+    </figure>}
     <figure><figcaption>Where the random point landed</figcaption>
-      {validPoint ? <><p>The sampler lines up the tokens by id. A larger chance takes up more space.</p>
+      {validPoint ? <>{explainOrder && <p>The sampler lines up the tokens by id. A larger chance takes up more space.</p>}
       <div className="reply-path__ruler" aria-hidden="true">
         <span style={{ left: percent(draw.lower), width: percent(draw.upper - draw.lower) }} />
         <i style={{ left: percent(draw.point) }} />

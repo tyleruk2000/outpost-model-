@@ -424,3 +424,30 @@ test("keeps the native origin read-only after reloading the microscope or openin
   expect(recovering).toEqual([]);
   expect(chatPosts).toHaveLength(3);
 });
+
+test("plays the recorded reply phases without generating another answer", async ({page,request}) => {
+  const run = await makePrivateRun(request);
+  const original = await sendChat(page,run,0,0,13);
+  const posts:string[]=[];
+  page.on("request", request => {if(request.method()==="POST") posts.push(new URL(request.url()).pathname);});
+  await page.getByRole("button",{name:"Play back this reply",exact:true}).click();
+  const playback=page.getByRole("region",{name:"Reply playback",exact:true});
+  await expect(playback).toBeVisible();
+  await playback.getByRole("button",{name:"Next phase",exact:true}).click();
+  await expect(playback.getByRole("heading",{name:"Look up the input pieces"})).toBeVisible();
+  await playback.getByRole("button",{name:"Scores and chances",exact:true}).click();
+  await expect(playback).toContainText("All IDs outside the candidate list");
+  await playback.getByRole("button",{name:"Append",exact:true}).click();
+  await expect(playback).toContainText(String(original.events[0]!.token.id));
+  await playback.getByRole("combobox",{name:"Reply token",exact:true}).selectOption("1");
+  await expect(playback.getByRole("heading",{name:"Read the retained input"})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
+  expect(posts).toEqual([]);
+  if(process.env.MODELLAB_SCREENSHOTS_DIR){
+    await page.setViewportSize({width:1440,height:900});
+    await playback.getByRole("button",{name:"Scores and chances",exact:true}).click();
+    await page.addStyleTag({content:".shell__header {position:static!important}"});
+    await playback.screenshot({path:`${process.env.MODELLAB_SCREENSHOTS_DIR}/reply-playback.png`});
+  }
+});

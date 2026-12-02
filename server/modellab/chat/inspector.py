@@ -35,7 +35,7 @@ def generation_record(adapter, options):
     """The effective request and saved inputs for this reply; a plugin may expose fewer internals."""
     return dict(run_id=options.run_id, step=getattr(adapter, "checkpoint_step", options.step), revision=revision(adapter),
                 seed=options.seed, temperature=options.temperature, top_k=options.top_k, use_cache=options.use_cache,
-                max_new_tokens=options.max_new_tokens, forced=options.forced)
+                max_new_tokens=options.max_new_tokens, forced=options.forced, native_gpt=isinstance(adapter, GPTAdapter))
 
 
 class ChatTrace(BaseModel):

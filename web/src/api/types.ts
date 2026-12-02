@@ -164,7 +164,12 @@ export type Ability = "surprise" | "components" | "neurons" | "timeline" | "walk
 /** One turn of the generation loop: `model/sampling.py` `GenStep`. */
 export interface GenStep {
   /** The sampling evidence retained by an opted-in local Chat reply. */
-  sampling_evidence?: { point: number; lower: number; upper: number; sampled_id: number; forced: boolean; logit: number; base_prob: number; prob: number };
+  sampling_evidence?: {
+    point: number; lower: number; upper: number; sampled_id: number; forced: boolean; logit: number; base_prob: number; prob: number;
+    /** Full-distribution probability outside the recorded candidate IDs, before and after settings. */
+    base_omitted_mass?: number;
+    omitted_mass?: number;
+  };
   /** 0 for the first new token. */
   index: number;
   token: Token;
@@ -1369,6 +1374,8 @@ export interface ReplyGeneration {
   run_id: string;
   step: number | null;
   revision: string | null;
+  /** Identifies which implementation generated this reply, independently of today's catalogue. */
+  native_gpt?: boolean;
   temperature: number;
   top_k: number | null;
   seed: number;

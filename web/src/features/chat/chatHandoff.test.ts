@@ -3,8 +3,9 @@ import type { ReplyGeneration } from "../../api/types";
 import { type Reply, type Turn } from "./conversation";
 import {
   CHAT_HANDOFF_MS, clearChatHandoff, getChatHandoff, openChatHandoff, promptFromChat,
-  readChatHandoffKey, recordedWindow, revokeUnrelatedChatHandoff,
+  readChatHandoffKey, recordedWindow, revokeUnrelatedChatHandoff, selectChatHandoffStep,
 } from "./chatHandoff";
+import { requireAccess } from "../access/session";
 import type { ModelManifest } from "../microscope/modelState";
 
 const run = "abcdabcdabcd";
@@ -36,6 +37,7 @@ function open(turns: Turn[] = [{ role: "you", text: "�" }, { role: "model", re
 
 afterEach(() => {
   clearChatHandoff();
+  requireAccess(false);
   vi.useRealTimers();
 });
 
@@ -57,6 +59,33 @@ describe("recorded reply window", () => {
 });
 
 describe("tab receipt", () => {
+  it("moves only the selected decision, keeping the same exact text, consent, access and original expiry", () => {
+    vi.useFakeTimers();
+    open();
+    const receipt = getChatHandoff()!;
+    vi.advanceTimersByTime(CHAT_HANDOFF_MS - 10);
+    expect(selectChatHandoffStep(receipt, 1)).toBe(true);
+    const selected = getChatHandoff()!;
+    expect(selected).toMatchObject({ key: receipt.key, expires: receipt.expires, access: receipt.access,
+      consent: receipt.consent, selected: { turn: 1, step: 1 }, point: { event: { token: { id: 34 } },
+        window: { ids: [14, 28, 9, 17] }, replyText: "��" } });
+    expect(selected.turns).toBe(receipt.turns);
+    expect(selectChatHandoffStep(receipt, 0)).toBe(false);
+    expect(selectChatHandoffStep(selected, 5)).toBe(false);
+    vi.advanceTimersByTime(10);
+    expect(getChatHandoff()).toBeNull();
+  });
+
+  it("rejects a stale cursor after access is required and then restored", () => {
+    open();
+    const receipt = getChatHandoff()!;
+    requireAccess(true);
+    expect(selectChatHandoffStep(receipt, 0)).toBe(false);
+    requireAccess(false);
+    expect(selectChatHandoffStep(receipt, 1)).toBe(false);
+    expect(getChatHandoff()).toBeNull();
+  });
+
   it("keeps one immutable snapshot, stops a captured stream, and revokes by expiry or route", () => {
     vi.useFakeTimers();
     const source = reply();

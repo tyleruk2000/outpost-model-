@@ -6,9 +6,10 @@ That selected token becomes part of the input for the next decision.
 
 In Chat, open **Explain this reply** and select a piece. The original message,
 formatted prompt and reply keep their spaces and line breaks beside the
-selected choice. Choose **Open this piece in Explore** to follow its calculation
-or **Open this piece in the model microscope** to examine the saved model.
-Both views keep the same recorded decision and the exact IDs it read.
+selected choice. Choose **Play back this reply** to follow its recorded pieces
+in Explore. **Open this piece in Explore** goes straight to one choice and its
+details. **Open this piece in the model microscope** opens the saved model.
+Each view keeps the same recorded decision and the exact IDs it read.
 
 Choose **Calculate this token’s path** in Explore or **Calculate recorded input**
 in the microscope for a fresh CPU calculation. The server checks the saved
@@ -29,6 +30,34 @@ flowchart TD
   P --> T["Select one new piece"]
   T --> E
 ```
+
+## Play back the recorded reply
+
+Choose **Play** to move through the input IDs, the embedding lookup, the
+recorded work in the layers, the candidate scores and chances, the random
+draw and the chosen piece. The last phase shows where that piece became part
+of the next recorded input. Pick a phase or a different token to pause. **Stop
+playback** returns to the input phase for the selected token. **Manual mode**
+lets you step at your own pace and is selected when your system requests
+reduced motion. The speed controls the reading pace. The layer phase's work
+table gives the original measured step time and cache counters.
+
+The chances use the full vocabulary as their scale. The original sampler
+recorded the chosen ID's chance before and after settings. Its candidate list
+shows rounded values, and newer records give the combined chance of the IDs
+outside the list. Older records may have no outside-list total. The exact
+tables show the available numbers as stored.
+
+A byte-pair token can hold just part of a character. The append phase shows the
+chosen piece and the server's cumulative decoded text if a snapshot was kept
+for that choice. Step snapshots have a size limit. The original displayed
+reply and formatted prompt stay visible when a snapshot is unavailable.
+
+Playback reads the reply already kept in the tab. To see the saved embedding
+row or intermediate layer values, choose **Calculate this token’s path**. The
+new CPU calculation uses the exact input window and checks the saved revision.
+When you open the microscope from playback and go Back, Explore returns to the
+input phase for the token you selected.
 
 ## Why does the input change with every piece?
 

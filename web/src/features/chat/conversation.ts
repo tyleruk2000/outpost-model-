@@ -7,9 +7,13 @@
  * in the text the model read.
  */
 
-import type { ChatMeasurement, ChatMessage, GenStep, PromptContext, ReplyGeneration } from "../../api/types";
+import type { ChatMeasurement, ChatMessage, ChatStepEvent, GenStep, PromptContext, ReplyGeneration } from "../../api/types";
 
 export type ReplyStatus = "streaming" | "done" | "stopped" | "failed";
+export type RecordedReplyStep = GenStep & Pick<ChatStepEvent, "reply_prefix">;
+
+/** Bound retained cumulative text, which can grow quadratically with the reply length. */
+export const MAX_RECORDED_PREFIX_UNITS = 131_072;
 
 export interface Reply {
   status: ReplyStatus;
@@ -22,7 +26,7 @@ export interface Reply {
   /** How the script divides into parts and how much of it the model reads, from the same event; null until it arrives, or from a server that does not send it. */
   context: PromptContext | null;
   /** Every step as it arrived, the one that wrote the newline included. */
-  steps: GenStep[];
+  steps: RecordedReplyStep[];
   /** The last server-decoded prefix (or the final text); older streams may only give final text. */
   text: string | null;
   canonicalPrefix?: boolean | undefined;

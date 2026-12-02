@@ -114,6 +114,23 @@ def test_steps_are_numbered_and_described():
     assert step["ms"] >= 0
 
 
+@pytest.mark.parametrize("top_k", [None, 5, 27])
+def test_recorded_candidate_mass_uses_the_full_native_distributions(top_k):
+    distributions = []
+    result = run(max_new_tokens=1, temperature=0.7, top_k=top_k, record_draw=True,
+                 record_candidate_mass=True, observe_decision=lambda step, ids, logits, probs: distributions.append((logits, probs)))[0]
+    logits, adjusted = distributions[0]
+    displayed = {candidate["id"] for candidate in result["candidates"]}
+    omitted = [i for i in range(len(logits)) if i not in displayed]
+    assert len(displayed) == 20 and omitted
+    evidence = result["sampling_evidence"]
+    base = torch.softmax(logits, dim=-1)
+    assert evidence["base_omitted_mass"] == pytest.approx(sum(float(base[i]) for i in omitted), abs=1e-10)
+    assert evidence["omitted_mass"] == pytest.approx(sum(float(adjusted[i]) for i in omitted), abs=1e-10)
+    assert 0 <= evidence["omitted_mass"] <= 1
+    assert evidence["base_omitted_mass"] > 0
+
+
 def test_temperature_zero_is_greedy():
     logits = torch.tensor([0.5, 2.0, -1.0, 1.9])
     probs = adjust(logits, 0.0, None)
