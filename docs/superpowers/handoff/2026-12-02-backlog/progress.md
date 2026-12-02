@@ -340,3 +340,25 @@ reviews. Their export and exact-source/pruning successors remain unfinished.
 A fresh backup preserved all 316 owner files at
 `/private/tmp/modellab-owner-rollback-20261202-214612`; hashes still matched
 before release preparation. Publication and preview restart follow next.
+
+## Fourth batch published
+
+`ac9e946` contains MiniLM and managed host integration, `4ffb90f` the support
+entry corrections, and `3d9d3eb` the reviewed evidence. All are pushed to main.
+The owner preview runs the frozen `3d9d3ebf906a5026ec8858101c810e65aa00e5e6`
+snapshot at `http://192.168.1.232:8321`, PID 25194. All 316 original file hashes
+matched the verified backup after restart. The view token remains disabled;
+the private coding runner key was refreshed without disclosure. Its status
+reported enabled, reachable and no pending cleanup. System activity was idle.
+
+Read-only live Chromium opened the new MiniLM Train page at 1440 and 390 px,
+followed the adaptation guide to its local README source, checked the clearer
+downloads first action and reopened the owner's historical dataset Build report.
+No writes, external requests, page overflow or browser errors occurred.
+The check receipt is `/private/tmp/modellab-owner-app/fourth-live-check.json`.
+No owner catalogue was enrolled for retention and no Outpost state changed.
+
+The next three agents work only in private candidates: source protection under
+lab-g3c.11.8, export under lab-lf3.4, and architecture under lab-sf8.6. The first
+q8 export recipe failed its predeclared numerical floor and remains recorded
+as failed; no adoption or compatibility claim has been made.
