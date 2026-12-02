@@ -506,6 +506,29 @@ flowchart LR
     Model --> Answer["Original answer + source checks"]
 ```
 
+![Search-only passages, the original model-only answer and the answer with supplied passages, side by side](docs/screenshots/knowledge-answers-1440-dark.png)
+
+This screenshot uses real output from a tiny GPT after just three training
+steps. Its punctuation is not a useful answer: **adding passages does not
+teach an untrained model to follow instructions**. The search result still
+contains the answer for you to read. Try the same question with an installed
+local instruction model, then compare its answer with the actual source.
+[Light-theme answer comparison](docs/screenshots/knowledge-answers-1440-light.png).
+
+<details>
+<summary>See exactly which input fits inside the model</summary>
+
+![The assembled passages, crossed-out omitted prefix, actual decoded first window and passage visibility table](docs/screenshots/knowledge-input-window-1440-dark.png)
+
+This real 256-token model receives only the final 256 of the assembled 333
+input tokens in the optional rolling-window experiment. The original text
+stays visible, but 77 leading tokens are outside its first window. Unknown
+characters are shown as the saved tokeniser represents them. Strict mode
+instead reserves room for output and leaves out whole passages that do not fit.
+[Light-theme input inspection](docs/screenshots/knowledge-input-window-1440-light.png).
+
+</details>
+
 ![Actual saved passage vectors and the question projected onto two dimensions, with matching numerical coordinates and search scores](docs/screenshots/knowledge-vector-map-1440-dark.png)
 
 Select a point to follow its passage into the score table and inspect all 32
@@ -519,9 +542,10 @@ small scratch encoder, not invented topic clusters.
 Screenshots use authored test notes and a real saved encoder; the app header is
 hidden in these component captures so it does not cover the chart.
 
-The RAG implementation is saved in this checkout. Final release review and
-home deployment remain tracked in **lab-djc.7.6.1**; see the
-[checkpoint handoff](docs/superpowers/handoff/2026-12-01-knowledge-base/RESUME.md).
+This first lab uses manual imports, word search and your saved scratch encoder.
+Pretrained search-model comparisons and 3D maps are later work in **lab-djc.2.1**.
+See the [release handoff](docs/superpowers/handoff/2026-12-01-knowledge-base/RESUME.md)
+for verification and deployment status.
 
 ### Where does a token come from?
 

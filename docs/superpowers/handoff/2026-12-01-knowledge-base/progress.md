@@ -175,3 +175,49 @@ Fresh web suite: 1,455 passed; typecheck/build passed. Vector browser passed;
 native browser synchronisation and narrow Technical table layout remain in
 lab-djc.7.6.1. README uses verified desktop dark/light vector captures.
 Deployment remains unchanged. See RESUME.md for current next actions.
+
+## Approved resumption, 2 December
+
+The owner explicitly resumed the main RAG work after the small table fix.
+Continue the approved six-task release on main; do not restart Deeper look or
+expand into the deferred integrations. Browser plugin unavailable; use the
+repository Playwright workflow on disposable data.
+
+Initial resumed native/vector journeys passed. The earlier native flakiness
+was addressed by waiting for enabled keyboard controls and the saved snapshot
+before search. All four stages now have 1440/390px light/dark captures. The
+complete browser suite passed: 64 tests, three skips, 4.1 minutes before review
+fixes. Post-fix gates are required before release.
+
+The independent whole-change review and five important fixes are recorded in
+final-review.md. Red-to-green tests cover historical-answer labels, late encoder
+pins, actual first-window decoding, interrupted journal publication, and accepted
+Stop with one or two write failures. Minor findings stay in lab-djc.8.
+
+Ruling: keep earlier saved prompt receipts readable without rewriting their
+digests. A missing decoded first-window field is unavailable; full source and
+saved token IDs remain inspectable. Fabricating a decoded suffix would imply
+evidence the historical receipt never recorded.
+
+## Final release gates, 2 December
+
+All post-review gates passed: server 3,365 passed/nine skipped (396.74s);
+web 1,462 passed, typecheck and production build passed; full browser suite
+64 passed/three optional skips (4.1 minutes). Updated docs checks: 23 passed.
+Native and scratch-vector RAG browser journeys use actual models, preserve
+original replies across reload and capture all four stages at 1440/390px in
+both themes. README answer and first-window screenshots were visually checked.
+
+The browser gate initially exposed rapid navigation overlapping an aborted
+saved-model read. Instrumentation reproduced the original step-0 read followed
+5–10ms later by its replacement; stopping browser delivery does not cancel the
+server CPU read. The affected tests now wait for the displayed private view or
+verified primary before their next action; ten repeated microscope checks and
+the final full suite passed. These small test-only changes were root-reviewed,
+not independently agent-reviewed. Product navigation coordination remains
+lab-guw. No production reader or retry behaviour was changed.
+
+All 81 pre-existing owner data files match their pre-release size and SHA-256.
+The home app is idle with one dataset, one tokeniser and one run. Local Ollama
+0.40.16 was started on numeric loopback with OLLAMA_NO_CLOUD=1, using existing
+Qwen3 0.6b files. Final deployment and post-restart checks follow below.

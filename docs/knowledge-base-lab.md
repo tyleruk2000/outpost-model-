@@ -206,6 +206,14 @@ With native GPT, the optional `take_suffix` policy retains the end of the
 prompt when the input is too long. Every next token can advance that window.
 Read the omitted prefix and passage window status. In strict mode the
 included passage stays in the window throughout the requested generation.
+The assembled-source view strikes through bytes outside the first window;
+a dotted underline marks a character cut across a byte boundary. **What the
+model receives first** shows the retained IDs decoded by the saved tokeniser.
+Compare it with the source: characters outside a Character vocabulary become
+unknown tokens, and a byte-pair window cut through a UTF-8 character can begin
+with a replacement symbol. The source remains saved, but the model does not
+receive its missing characters. Older receipts without this decoded view keep
+their original IDs and report the missing view rather than inventing it.
 Native defaults to the smaller of 256 new tokens and one quarter of the saved
 context (rounded down, at least one), adjustable up to 500 subject to fit.
 A 64-token model may be too small for this lesson. Try 256 context and a

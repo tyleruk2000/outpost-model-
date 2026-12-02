@@ -1,6 +1,22 @@
-# Resume the approved RAG lab — owner-requested stop, 2 December 2026
+# Approved RAG lab — release handoff, 2 December 2026
 
-## Read this first
+## Current release pass
+
+The owner resumed the main work on 2 December after the small layout task.
+The stop instructions below are historical, superseded by that explicit request.
+The whole-change independent review is complete; five important findings have
+regression fixes, recorded in final-review.md. Full server gate: 3,365 passed,
+nine skipped; web: 1,462 passed with typecheck/build. Full browser acceptance passed: 64 tests, three optional skips. Safe deployment
+is next; progress.md records the actual restart outcome.
+README includes actual answer-comparison, first-window and vector screenshots.
+
+Minor teaching polish is tracked in lab-djc.8. Rapid microscope navigation can
+cancel a browser request while its CPU read finishes, yielding an explicit busy
+state; product coordination is tracked in lab-guw. Browser acceptance now waits
+for the displayed private view and primary saved state before the next action.
+No production retry loop was introduced. No owner data or Outpost changes.
+
+## Historical stop checkpoint
 
 The owner explicitly asked to stop soon because tokens were low and to file all
 remaining work in detailed Beads. Work is now stopped at a saved implementation
