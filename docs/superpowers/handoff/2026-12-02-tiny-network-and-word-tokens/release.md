@@ -49,7 +49,16 @@ overflow; the corrected starting, captured and completed checkpoint flows pass.
   added, all 23 server documentation/Guides tests and all three web catalogue
   tests passed. No backend integration failure remained. The earlier restricted
   run could not open local fixture sockets and was not used as release evidence.
-- Deployment verification follows below after the idle restart.
+- Deployment: code commit `1405cecf168f2f102cde07301f2691754240fd17` is installed
+  from a frozen source snapshot at `http://192.168.1.232:8321` (PID 64581).
+  Fresh backup and post-restart verification confirmed all 316 pre-existing data
+  files were unchanged. A read-only live browser check verified the Whole-word
+  choice and comparison, opened an existing public step-zero checkpoint, and
+  confirmed Learn, the graph and Lesson 10 without running training. The coding
+  runner is healthy; its separate private execution key was refreshed only in
+  the existing private local file. Viewing remains access-token-free. Live
+  Outpost was not changed. This final record is documentation only and does not
+  require another restart.
 
 The separate [first-use browser audit](../2026-12-02-first-use-all-pages-review.md)
 covers every routed screen family and records what was actually exercised and
