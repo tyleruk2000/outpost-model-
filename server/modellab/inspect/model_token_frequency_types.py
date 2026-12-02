@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from modellab.inspect.checkpoint_inputs import SavedInputSource, Split
 from modellab.ngram.limits import MAX_VOCAB
-from modellab.tokenisers.base import Tokeniser
+from modellab.tokenisers.base import Tokeniser, TokeniserType
 
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 RunID = Annotated[str, Field(pattern=r"^[a-f0-9]{12}$")]
@@ -96,7 +96,7 @@ class FrozenFrequencyVocabulary(_Frozen):
     """Frozen labels in ID order, using exact base64 bytes for BPE."""
 
     id: RunID
-    type: Literal["char", "bpe"]
+    type: TokeniserType
     sha256: Digest
     unknown_id: Count | None
     pieces: tuple[str, ...] = Field(min_length=1, max_length=MAX_VOCAB)

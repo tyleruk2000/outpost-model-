@@ -1,5 +1,5 @@
 """Bounded local requests for Tiny model laboratory."""
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Path, Request
 from fastapi.responses import JSONResponse
@@ -21,6 +21,7 @@ class Initialise(Body):
     horizon: int = Field(default=32, ge=1, le=128)
     dataset_id: str | None = Field(default=None, pattern="^[a-f0-9]{12}$")
     tokeniser_id: str | None = Field(default=None, pattern="^[a-f0-9]{12}$")
+    recipe_tokeniser: Literal["char", "word"] = "char"
 
 
 class Advance(Body):
@@ -47,7 +48,7 @@ def runs(request: Request):
 @router.post("/runs")
 def initialise(request: Request, body: Initialise):
     return reply(service.initialise, request.app.state.worker, body.request_id, body.horizon,
-                 body.dataset_id, body.tokeniser_id, body.confirm_private)
+                 body.dataset_id, body.tokeniser_id, body.confirm_private, body.recipe_tokeniser)
 
 
 @router.get("/runs/{run_id}")

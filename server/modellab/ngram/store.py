@@ -23,6 +23,7 @@ from modellab.ngram import limits
 from modellab.ngram.core import CountModel, CountRow
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import tokeniser_from_bytes
+from modellab.tokenisers.word import WordTokeniser
 
 MODEL_ID = re.compile(r"[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}")
 CATALOGUE_ID = re.compile(r"[0-9a-f]{12}")
@@ -62,6 +63,12 @@ def checked_tokeniser(raw: bytes) -> Tokeniser:
     """Bound the vocabulary and expanded byte pieces *before* building a tokeniser."""
     _check(len(raw) <= limits.MAX_TOKENISER_BYTES, "The tokeniser file is too large.")
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=_distinct)
+    if isinstance(data, dict) and data.get("type") == WordTokeniser.type:
+        tokeniser = WordTokeniser.from_json(data)
+        sizes = [len(piece.encode("utf-8")) for piece in tokeniser.pieces]
+        _check(tokeniser.vocab_size <= limits.MAX_VOCAB and max(sizes, default=0) <= limits.MAX_PIECE_BYTES
+               and sum(sizes) <= limits.MAX_EXPANDED_BYTES, "Whole-word pieces exceed this lesson's limits.")
+        return tokeniser
     if _fields(data, {"type", "chars"}) and data["type"] == "char":
         chars = data["chars"]
         _check(isinstance(chars, list) and len(chars) < limits.MAX_VOCAB

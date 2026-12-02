@@ -4,10 +4,10 @@ Each tokeniser directory holds `info.json` (a `TokeniserInfo`) and, once trainin
 finished, `tokeniser.json` (what the tokeniser's `to_json` returned). A tokeniser is
 listed as soon as its `info.json` exists; its status says whether it can be used yet.
 
-A character tokeniser is trained before the request is answered. A byte-pair tokeniser
-takes seconds or more, so it is trained in a child process (`bpe_process.py`), watched
-by a background thread: it is listed as "training" at once, reports progress on the
-event bus, and becomes "ready" or "failed".
+Whole-word and small character tokenisers finish fitting before the request returns.
+A byte-pair tokeniser takes seconds or more, so it is trained in a child process
+(`bpe_process.py`), watched by a background thread. It is listed as "training" at
+once, reports progress on the event bus, and becomes "ready" or "failed".
 """
 
 import hashlib
@@ -26,18 +26,17 @@ from typing import Literal, Protocol, TypedDict
 
 from modellab.datasets.store import DatasetInfo, iter_source, split_source, using_dataset
 from modellab.errors import LabError
-from modellab.tokenisers import bpe_process
-from modellab.tokenisers.base import Tokeniser
+from modellab.tokenisers import bpe_process, word
+from modellab.tokenisers.base import Tokeniser, TokeniserType
 from modellab.tokenisers.bpe import BYTE_COUNT, DEFAULT_VOCAB_SIZE, BPETokeniser, check_vocab_size
 from modellab.tokenisers.char import CharTokeniser
 
 logger = logging.getLogger(__name__)
 
-TokeniserType = Literal["char", "bpe"]
 Status = Literal["ready", "training", "failed"]
 
 # How to rebuild each type from its `tokeniser.json`.
-TOKENISER_CLASSES: dict[str, type[Tokeniser]] = {"char": CharTokeniser, "bpe": BPETokeniser}
+TOKENISER_CLASSES: dict[str, type[Tokeniser]] = {"char": CharTokeniser, "bpe": BPETokeniser, "word": word.WordTokeniser}
 
 # A progress event after every this many merges: often enough for a smooth progress
 # bar, rarely enough not to flood the browser with events.
@@ -47,6 +46,8 @@ PROGRESS_EVERY = 16
 # source). Learning merges is plain Python that counts every chunk of its text, so a
 # larger text would take far longer and more memory for much the same merges.
 BPE_TRAIN_CHARS = 50_000_000
+# Bound whole-word fitting work and the number of distinct pieces counted in a request.
+WORD_TRAIN_CHARS = 1_000_000
 # A character tokeniser of a training split up to this many characters is trained in the
 # request (a moment); a larger one on a thread of its own, reported as a byte-pair one is
 # (`tokeniser.ready` or `tokeniser.failed`), since reading 20 GB takes minutes.
@@ -251,8 +252,8 @@ def create_tokeniser(
 ) -> TokeniserInfo:
     """Train a new tokeniser of `type` on the training split of a dataset.
 
-    Only the training split is used, so validation text stays unseen: characters that
-    appear only there show up as unknown tokens, as they would in a new prompt.
+    Only the training split is used, so validation text stays unseen. Whole-word fitting
+    counts complete pieces in a bounded training prefix and keeps at most `vocab_size` IDs.
     `vocab_size` is the size to train a byte-pair tokeniser to (1,024 if None); a
     character tokeniser ignores it, since its size is the number of distinct characters.
     A byte-pair tokeniser is returned while still "training"; watch for its
@@ -262,11 +263,14 @@ def create_tokeniser(
         raise LabError(
             "bad_tokeniser_type",
             f"There is no tokeniser of type {type!r}.",
-            "Choose the character or the byte-pair tokeniser.",
+            "Choose the character, whole-word or byte-pair tokeniser.",
         )
     if type == "bpe":
         vocab_size = DEFAULT_VOCAB_SIZE if vocab_size is None else vocab_size
         check_vocab_size(vocab_size)  # refuse a bad size now, not later in the thread
+    elif type == "word":
+        vocab_size = word.DEFAULT_VOCAB_SIZE if vocab_size is None else vocab_size
+        word.check_vocab_size(vocab_size)
     with using_dataset(data_dir, dataset_id) as dataset:
         return _train_on_dataset(data_dir, bus, dataset, type, vocab_size)
 
@@ -277,6 +281,10 @@ def _train_on_dataset(data_dir: Path, bus: Publisher, dataset: DatasetInfo, kind
 
     if kind == "char" and dataset.train_chars <= CHAR_IN_REQUEST_CHARS:
         tokeniser = CharTokeniser(sorted(_characters(source, lambda: False)))
+        return _save_trained(data_dir, bus, _new_info(kind, dataset_id, tokeniser.vocab_size), tokeniser)
+    if kind == "word":
+        text = _start_of(source, WORD_TRAIN_CHARS + 1)
+        tokeniser = word.WordTokeniser.train(text, vocab_size, max_chars=WORD_TRAIN_CHARS)
         return _save_trained(data_dir, bus, _new_info(kind, dataset_id, tokeniser.vocab_size), tokeniser)
 
     text = _start_of(source, BPE_TRAIN_CHARS) if kind == "bpe" else None

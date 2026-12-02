@@ -1,4 +1,5 @@
 """A real worker, native checkpoints and durable lesson records on temporary data."""
+import json
 import time
 import uuid
 
@@ -193,6 +194,72 @@ def test_tiny_routes_validate_and_return_the_recorded_operation(lab):
     assert client.post(f"{path}/{run_id}/advance", json=capture).status_code == 200
     assert wait(lab.app.state.worker, run_id).status == "finished"
     assert client.post(f"{path}/{run_id}/steps/1", json={}).json()["source_revision"] == state["revision"]
+
+
+def test_word_recipe_is_a_new_model_on_the_same_text_and_replays_real_updates(lab):
+    from modellab.datasets.store import get_dataset, split_text_sha256
+    from modellab.tokenisers.store import load_tokeniser
+
+    client, worker = lab.client, lab.app.state.worker
+    path = "/api/tiny-laboratory/runs"
+    char_body = {"request_id": uuid.uuid4().hex, "horizon": 1}
+    word_body = {"request_id": uuid.uuid4().hex, "horizon": 1, "recipe_tokeniser": "word"}
+    char = client.post(path, json=char_body)
+    assert char.status_code == 200, char.text
+    char_id = char.json()["id"]
+    assert wait(worker, char_id).checkpoints == [0]
+    old_state = service.detail(worker, char_id)
+
+    word = client.post(path, json=word_body)
+    assert word.status_code == 200, word.text
+    word_id = word.json()["id"]
+    assert word_id != char_id and word.json()["tokeniser_type"] == "word"
+    assert wait(worker, word_id).checkpoints == [0]
+    char_data, word_data = (get_dataset(worker.data_dir, run.json()["dataset_id"]) for run in (char, word))
+    for split in ("train", "val"):
+        assert split_text_sha256(worker.data_dir, char_data, split) == split_text_sha256(worker.data_dir, word_data, split)
+    assert client.post(path, json={**char_body, "recipe_tokeniser": "char"}).json()["id"] == char_id
+    assert client.post(path, json=word_body).json()["id"] == word_id
+    assert client.post(path, json={**word_body, "recipe_tokeniser": "char"}).status_code == 409
+    assert client.post(path, json={**word_body, "request_id": uuid.uuid4().hex, "dataset_id": char.json()["dataset_id"],
+                                  "tokeniser_id": char.json()["tokeniser_id"]}).status_code == 422
+    tok = load_tokeniser(worker.data_dir, word.json()["tokeniser_id"])
+    assert [tok.token_text(i) for i in tok.encode("the red hen sat on the mat.\n")] == [
+        "the", " ", "red", " ", "hen", " ", "sat", " ", "on", " ", "the", " ", "mat", ".", "\n",
+    ]
+
+    word_path = f"{path}/{word_id}"
+    revision = client.get(word_path).json()["revision"]
+    advance = client.post(f"{word_path}/advance", json={"request_id": uuid.uuid4().hex, "revision": revision, "capture": True})
+    assert advance.status_code == 200, advance.text
+    assert wait(worker, word_id).checkpoints == [0, 1]
+    trace = client.post(f"{word_path}/steps/1", json={}).json()
+    assert trace["inputs"][1:] == trace["targets"][:-1]
+    assert trace["decoded_input_and_final_target"] == tok.decode(trace["inputs"] + [trace["targets"][-1]])
+    assert service.detail(worker, char_id) == old_state
+    reopened = client.post(f"/api/runs/{word_id}/model-state", json={"step": 1})
+    assert reopened.status_code == 200, reopened.text
+    assert reopened.json()["tokeniser"]["type"] == "word"
+
+
+def test_tiny_tokeniser_type_reports_recorded_identity_instead_of_current_catalogue(lab):
+    client, worker = lab.client, lab.app.state.worker
+    run_id = service.initialise(worker, uuid.uuid4().hex, 1, None, None, False)["id"]
+    assert wait(worker, run_id).checkpoints == [0]
+    endpoint = f"/api/tiny-laboratory/runs/{run_id}"
+    recorded = client.get(endpoint).json()
+    catalogue = worker.data_dir / "tokenisers" / recorded["tokeniser_id"] / "info.json"
+    current = json.loads(catalogue.read_text(encoding="utf-8"))
+    catalogue.write_text(json.dumps({**current, "type": "word"}), encoding="utf-8")
+    assert client.get(endpoint).json()["tokeniser_type"] == "char"
+
+    # Older Tiny runs have no recorded type field. A catalogue replacement must
+    # not mislabel that run even when its original checkpoint is still readable.
+    config = worker.store.root / run_id / "config.json"
+    legacy = json.loads(config.read_text(encoding="utf-8"))
+    del legacy["config"]["tiny_tokeniser_type"]
+    config.write_text(json.dumps(legacy), encoding="utf-8")
+    assert client.get(endpoint).json()["tokeniser_type"] is None
 
 
 def test_continue_checkpoint_can_be_inspected_without_making_training_evidence(lab):

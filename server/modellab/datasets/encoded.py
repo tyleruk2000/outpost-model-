@@ -583,7 +583,7 @@ def _encode_here(job: _Job, tokeniser, pieces) -> list[dict]:
 
 
 def _encode_in_child(job: _Job, tokeniser, source: dict) -> list[dict]:
-    """A byte-pair tokeniser's ids for the split `source` describes, into shards, from
+    """A byte-pair or whole-word tokeniser's ids for the split `source` describes, into shards, from
     a child process; the child is ended if `job.cancel` is set meanwhile. Returns the
     split's shards."""
     dtype = job.tokeniser["dtype"]
@@ -677,7 +677,7 @@ def _make(job: _Job, tokeniser, tokeniser_type: str, source: dict) -> None:
         job.folder.mkdir(parents=True, exist_ok=True)
         encodes += 1
         started = time.monotonic()
-        if tokeniser_type == "bpe":
+        if tokeniser_type in ("bpe", "word"):
             # The child reads the text and reports its length; it is not held here as well.
             shards = _encode_in_child(job, tokeniser, source)
         else:

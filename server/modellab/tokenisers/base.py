@@ -1,11 +1,14 @@
 """What every tokeniser offers, whatever way it cuts text into tokens.
 
 A tokeniser turns text into a list of integer ids (one per token) and back. The model
-only ever sees ids; the tokeniser decides what one id stands for: a character, a byte,
-or a run of bytes that often appear together.
+only ever sees ids. A tokeniser defines which piece each id represents, such as a
+character, a whole word or a run of bytes that often appear together.
 """
 
-from typing import Protocol, Self, TypedDict
+from typing import Literal, Protocol, Self, TypedDict
+
+
+TokeniserType = Literal["char", "bpe", "word"]
 
 
 class Token(TypedDict):

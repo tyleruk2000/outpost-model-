@@ -10,6 +10,7 @@ from modellab.inspect.model_projections_math import (
     MAX_FRAMES, MAX_VOCABULARY, EmbeddingTable, Neighbour, Projection, ReferenceBasis, Spread,
     TokenNeighbours, check_table_shape,
 )
+from modellab.tokenisers.base import TokeniserType
 
 RunID = Annotated[str, Field(pattern=r"^[a-f0-9]{12}$")]
 Revision = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
@@ -48,7 +49,7 @@ class SavedSource(Frozen):
 
 class TokeniserIdentity(Frozen):
     id: RunID
-    type: Literal["char", "bpe"]
+    type: TokeniserType
     sha256: Revision
 
 

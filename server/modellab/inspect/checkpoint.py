@@ -33,6 +33,7 @@ from modellab.inspect.model_debugger_protocol import failure as capture_failure
 from modellab.kinds.gpt_kind import GPTAdapter, checkpoint_changed
 from modellab.model.gpt import GPT, GPTConfig
 from modellab.ngram.store import checked_tokeniser
+from modellab.tokenisers.base import TokeniserType
 from modellab.tokenisers.store import ReadyTokeniser
 from modellab.training.lesson import is_training_lesson
 from modellab.training.loop import model_config, step_file_version, verify_step_inputs
@@ -65,7 +66,7 @@ class Source:
 @dataclass(frozen=True)
 class TokeniserIdentity:
     id: str
-    type: Literal["char", "bpe"]
+    type: TokeniserType
     sha256: str
 
 

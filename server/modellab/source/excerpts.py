@@ -42,6 +42,7 @@ TITLES: dict[str, str] = {
     "dataset_record": "The columns in a passage record",
     "dataset_split": "Splitting a dataset for training and validation",
     "char_tokeniser": "The character tokeniser",
+    "word_tokeniser": "The whole-word tokeniser",
     "bpe_train": "Learning byte-pair merges",
     "bpe_encode": "Encoding text with byte-pair merges",
     "embeddings": "Token and position embeddings",

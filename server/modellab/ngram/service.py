@@ -33,7 +33,7 @@ def read_lesson_tokeniser(data_dir, tokeniser_id, *, dataset_id=None):
         return ready
     except (ValueError, KeyError, TypeError, OSError, RecursionError) as exc:
         raise LabError("ngram_tokeniser", f"The tokeniser cannot be opened for this lesson ({exc}).",
-                       "Choose another ready character or byte-pair tokeniser.", 409) from exc
+                       "Choose another ready character, whole-word or byte-pair tokeniser.", 409) from exc
 
 
 class Job:

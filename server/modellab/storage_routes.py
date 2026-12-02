@@ -55,7 +55,8 @@ def _storage_item(state, kind: str, item_id: str) -> dict:
         name = read_dataset(state.data_dir, item_id).name
     elif kind == "tokeniser":
         tokeniser = get_tokeniser(state.data_dir, item_id)
-        name = "Character tokeniser" if tokeniser.type == "char" else "Byte-pair tokeniser"
+        name = {"char": "Character tokeniser", "bpe": "Byte-pair tokeniser",
+                "word": "Whole-word tokeniser"}.get(tokeniser.type, "Tokeniser")
     else:
         name = get_upload(state.data_dir, item_id).name
     return {

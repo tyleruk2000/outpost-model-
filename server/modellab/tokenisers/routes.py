@@ -1,7 +1,6 @@
 """HTTP routes for tokenisers."""
 
 from dataclasses import asdict
-from typing import Literal
 
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
@@ -9,21 +8,22 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from modellab.errors import LabError
-from modellab.tokenisers.base import Token
+from modellab.tokenisers.base import Token, TokeniserType
 from modellab.tokenisers.bpe import BPETokeniser, Merge
 from modellab.tokenisers.compare import compare_saved
 from modellab.tokenisers.lesson import MAX_BODY_BYTES, MAX_TEXT_CHARS, Lesson, tokeniser_lesson
 from modellab.tokenisers.store import create_tokeniser, get_tokeniser, list_tokenisers, read_ready_tokeniser
+from modellab.tokenisers.word import WordTokeniser
 
 router = APIRouter()
 router.add_api_route("/api/tokenisers/compare", compare_saved, methods=["POST"])
 
 
 class NewTokeniser(BaseModel):
-    """What to train: a tokeniser of `type` on a dataset, to `vocab_size` for byte-pair."""
+    """What to fit on a dataset, with `vocab_size` for byte-pair or whole-word."""
 
     dataset_id: str
-    type: Literal["char", "bpe"]
+    type: TokeniserType
     vocab_size: int | None = None
 
 
@@ -97,7 +97,7 @@ def vocab(tokeniser_id: str, request: Request, with_revision: bool = False) -> l
 
 @router.get("/api/tokenisers/{tokeniser_id}/merges")
 def merges(tokeniser_id: str, request: Request, with_revision: bool = False) -> list[Merge] | dict:
-    """The merges a byte-pair tokeniser learned, in order; a character tokeniser learns none."""
+    """The merges learned by a byte-pair tokeniser, or an empty list for other types."""
     ready = read_ready_tokeniser(request.app.state.data_dir, tokeniser_id)
     tok = ready.tokeniser
     rules = tok.merges if isinstance(tok, BPETokeniser) else []
@@ -106,14 +106,17 @@ def merges(tokeniser_id: str, request: Request, with_revision: bool = False) -> 
 
 @router.post("/api/tokenisers/{tokeniser_id}/encode")
 def encode(tokeniser_id: str, body: EncodeRequest, request: Request, with_revision: bool = False) -> dict:
-    """The tokens of `text`, and the positions (indexes into `tokens`) that are the unknown token."""
+    """The tokens of `text` and their unknown positions, with source spans for whole words."""
     ready = read_ready_tokeniser(request.app.state.data_dir, tokeniser_id)
     tok = ready.tokeniser
-    ids = tok.encode(body.text)
+    spans = list(tok.encode_spans(body.text)) if isinstance(tok, WordTokeniser) else None
+    ids = tok.encode(body.text) if spans is None else [id_ for id_, _, _ in spans]
     result = {
         "tokens": [{"id": id, "text": tok.token_text(id)} for id in ids],
         "unknown": [position for position, id in enumerate(ids) if id == tok.unknown_id],
     }
+    if spans is not None:
+        result["spans"] = [{"start": start, "end": end} for _, start, end in spans]
     if with_revision:
         result["revision"] = ready.sha256
     return result

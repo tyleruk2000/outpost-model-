@@ -18,6 +18,7 @@ from modellab.tokenisers.bpe import BPETokeniser
 from modellab.tokenisers.checked import CatalogueReceipt, catalogue_receipt, catalogue_versions, read_bounded_ready
 from modellab.tokenisers.lesson import MAX_BODY_BYTES, MAX_TEXT_CHARS
 from modellab.tokenisers.store import ReadyTokeniser
+from modellab.tokenisers.word import WordTokeniser
 
 MAX_TEXT_BYTES = 4 * MAX_TEXT_CHARS
 MAX_RESPONSE_BYTES = 256 * 1024
@@ -99,7 +100,7 @@ def _pin(data_dir: Path, source: Source, side: str) -> tuple[ReadyTokeniser, Cat
         if source.expected_revision is not None:
             raise _changed(side) from error
         raise LabError("tokeniser_compare_unavailable", f"Tokeniser {side} could not be opened within the comparison limits.",
-                       "Choose a ready saved Character or Byte-pair tokeniser.", status=409) from error
+                       "Choose a ready saved tokeniser.", status=409) from error
     if source.expected_revision is not None and ready.sha256 != source.expected_revision:
         raise _changed(side)
     return ready, receipt
@@ -121,17 +122,23 @@ def _recheck(data_dir: Path, pair: tuple[tuple[str, str, CatalogueReceipt], ...]
 
 def _encode(ready: ReadyTokeniser, text: str) -> Arm:
     tokeniser = ready.tokeniser
-    ids = tokeniser.encode(text)
+    if isinstance(tokeniser, WordTokeniser):
+        encoded = ((id_, text[start:end].encode("utf-8")) for id_, start, end in tokeniser.encode_spans(text))
+    else:
+        ids = tokeniser.encode(text)
+        if isinstance(tokeniser, BPETokeniser):
+            data = (tokeniser._token_bytes(id_) for id_ in ids)
+        else:
+            # Character IDs consume one code point each. A replacement glyph can
+            # have a different byte length from the unknown character it stands for.
+            data = (character.encode("utf-8") for character in text)
+        encoded = zip(ids, data, strict=True)
+    ids = []
     pieces: list[Piece] = []
     unknown = []
     offset = 0
-    if isinstance(tokeniser, BPETokeniser):
-        data = (tokeniser._token_bytes(id_) for id_ in ids)
-    else:
-        # The native Character encoder consumes one Unicode code point per token,
-        # including unknowns. Its replacement glyph can have a different byte length.
-        data = (character.encode("utf-8") for character in text)
-    for position, (id_, raw) in enumerate(zip(ids, data, strict=True)):
+    for position, (id_, raw) in enumerate(encoded):
+        ids.append(id_)
         piece = Piece(id=id_, text=tokeniser.token_text(id_), byte_start=offset, byte_end=offset + len(raw), kind="piece")
         if id_ == tokeniser.unknown_id:
             piece["kind"] = "unknown"

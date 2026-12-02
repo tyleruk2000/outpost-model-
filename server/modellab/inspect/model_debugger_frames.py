@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 
+from modellab.tokenisers.base import TokeniserType
+
 MAX_ARCHIVE_BYTES = 8 * 1024**2
 MAX_PACKET_BYTES = 24 * 1024
 MAX_RECORD_BYTES = 1024 * 1024
@@ -45,7 +47,7 @@ class Source(Frozen):
 
 class Vocabulary(Frozen):
     id: RunID
-    type: Literal["char", "bpe"]
+    type: TokeniserType
     sha256: Digest
 
 

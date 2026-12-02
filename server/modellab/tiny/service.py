@@ -36,7 +36,8 @@ def _summary(worker, run):
         private = True
     return {"id": run.id, "status": run.status, "horizon": run.total_steps, "step": max(run.checkpoints, default=-1),
             "dataset_id": run.config["dataset_id"], "dataset": run.config["trained_on"]["dataset_name"],
-            "tokeniser_id": run.config["tokeniser_id"], "private": private, "error": run.error,
+            "tokeniser_id": run.config["tokeniser_id"], "tokeniser_type": run.config.get("tiny_tokeniser_type"),
+            "private": private, "error": run.error,
             "disk_bytes": run.disk_bytes, "checkpoints": run.checkpoints}
 
 
@@ -121,11 +122,17 @@ def _unregistered_admission(run_dir, directory, key, args):
     return saved
 
 
-def initialise(worker, key, horizon, dataset_id, tokeniser_id, confirmed):
+def initialise(worker, key, horizon, dataset_id, tokeniser_id, confirmed, recipe_tokeniser="char"):
     if not journal.ID.fullmatch(key) or not 1 <= horizon <= 128 or bool(dataset_id) != bool(tokeniser_id):
         raise journal.problem("Choose 1–128 updates and either both saved inputs or the authored recipe.")
+    use_recipe = dataset_id is None
+    if recipe_tokeniser not in ("char", "word") or (not use_recipe and recipe_tokeniser != "char"):
+        raise LabError("tiny_recipe_tokeniser", "Choose a recipe tokeniser only when using the built-in sample.", status=422)
     run_id = hashlib.sha256(("tiny-v1/" + key).encode()).hexdigest()[:12]
     args = {"horizon": horizon, "dataset_id": dataset_id, "tokeniser_id": tokeniser_id}
+    # The old request and an explicit character choice use the same saved identity.
+    if recipe_tokeniser == "word":
+        args["recipe_tokeniser"] = recipe_tokeniser
     with journal.LOCK:
         admission = None
         if (worker.store.root / run_id).exists():
@@ -146,7 +153,7 @@ def initialise(worker, key, horizon, dataset_id, tokeniser_id, confirmed):
             dataset = create_dataset(worker.data_dir, "The red hen and the red cat",
                                      sources=[TextSource(type="text", text=RECIPE * 12, title="The red hen and the red cat")])
             dataset_id = dataset.id
-            tokeniser_id = create_tokeniser(worker.data_dir, worker.bus, dataset_id, "char", None).id
+            tokeniser_id = create_tokeniser(worker.data_dir, worker.bus, dataset_id, recipe_tokeniser, None).id
         dataset = get_dataset(worker.data_dir, dataset_id)
         if dataset.private and not confirmed:
             raise LabError("private_training_data", "This dataset is private.", "Confirm using it for the tiny lesson.", status=403)
@@ -167,6 +174,9 @@ def initialise(worker, key, horizon, dataset_id, tokeniser_id, confirmed):
             stack.callback(inputs.close)
             if inputs.tokeniser.vocab_size > 128:
                 raise journal.problem("The loaded vocabulary exceeds 128 entries.")
+            if use_recipe and inputs.tokeniser.type != recipe_tokeniser:
+                raise journal.problem("The saved recipe tokeniser no longer matches this request.")
+            config["tiny_tokeniser_type"] = inputs.tokeniser.type
             op = journal.Operation(key, -1, 0, None, True, args)
             with journal.folder(worker.store, run_id, create=True) as directory:
                 if admission is None:

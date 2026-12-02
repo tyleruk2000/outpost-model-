@@ -10,6 +10,7 @@ from modellab.inspect.model_token_frequency_types import (
 from modellab.ngram.limits import MAX_EXPANDED_BYTES, MAX_PIECE_BYTES, MAX_VOCAB
 from modellab.tokenisers.bpe import BPETokeniser
 from modellab.tokenisers.char import CharTokeniser
+from modellab.tokenisers.word import WordTokeniser
 
 MAX_RESULT_BYTES = 3 * 1024**2 // 2
 
@@ -41,8 +42,8 @@ def frequency_result(view: VerifiedFrequencyInput, counts: FrequencyCounts, chec
             if len(raw) > MAX_PIECE_BYTES or total > MAX_EXPANDED_BYTES:
                 raise _too_large()
             pieces.append(b64encode(raw).decode("ascii"))
-    elif isinstance(tok, CharTokeniser):
-        kind = "char"
+    elif isinstance(tok, (CharTokeniser, WordTokeniser)):
+        kind = tok.type
         pieces = [tok.token_text(id_) for id_ in range(tok.vocab_size)]
     else:
         raise mismatch("The frozen tokeniser type is unavailable for this count.")

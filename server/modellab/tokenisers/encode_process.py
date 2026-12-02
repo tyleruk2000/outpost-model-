@@ -1,4 +1,4 @@
-"""Encode a long text with a byte-pair tokeniser in a child process.
+"""Encode a long text with a byte-pair or whole-word tokeniser in a child process.
 
 Byte-pair encoding is plain Python (see `bpe.py`), and Python runs one thread of
 Python code at a time (the "global interpreter lock"). On a thread of the server,
@@ -34,6 +34,7 @@ from pathlib import Path
 from queue import Queue
 
 from modellab.tokenisers.bpe import CHUNK_PATTERN, BPETokeniser
+from modellab.tokenisers.word import WordTokeniser
 
 # How often the child reports, in characters of text: about 250 reports for a 50 MB
 # text, a handful for a small one.
@@ -236,6 +237,26 @@ def bpe_stream(tokeniser: BPETokeniser, pieces, start: int) -> Iterator[tuple[in
         yield at + match.end(), tokeniser._encode_chunk(match.group().encode("utf-8"))
 
 
+def word_stream(tokeniser: WordTokeniser, pieces, start: int, *, batch_size: int) -> Iterator[tuple[int, list[int]]]:
+    """Encode whole pieces after a saved boundary, batching writes without cutting words."""
+    def remaining():
+        offset = 0
+        for piece in pieces:
+            end = offset + len(piece)
+            if end > start:
+                yield piece[max(0, start - offset):]
+            offset = end
+
+    ids = []
+    for end, id_ in tokeniser.iter_ids(remaining()):
+        ids.append(id_)
+        if len(ids) == batch_size:
+            yield start + end, ids
+            ids = []
+    if ids:
+        yield start + end, ids
+
+
 def encode_in_child(tokeniser_json: dict, source: dict, job: dict, queue: Queue) -> None:
     """The child's whole job: encode the split `source` describes (`store.split_source`)
     into shards, as `job` says (`folder`, `split_name`, `dtype`, `shard_tokens`,
@@ -250,13 +271,20 @@ def encode_in_child(tokeniser_json: dict, source: dict, job: dict, queue: Queue)
 
         from modellab.path_policy import WorkerPolicy
         policy = WorkerPolicy(job.get("folder_policy"))  # keep alive through all source and destination opens
-        tokeniser = BPETokeniser.from_json(tokeniser_json)
         # Read a piece at a time, so a large split is never held whole.
         total = source["chars"]
         with ShardWriter(Path(job["folder"]), job["split_name"], job["dtype"], job["shard_tokens"], job["made_from"], job.get("placement")) as writer:
             reported = writer.resume_char
             queue.put(("progress", reported, total))  # loaded: encoding starts now
-            for end, ids in bpe_stream(tokeniser, iter_source(source), writer.resume_char):
+            pieces = iter_source(source)
+            if tokeniser_json["type"] == WordTokeniser.type:
+                tokeniser = WordTokeniser.from_json(tokeniser_json)
+                batch_size = min(writer.shard_tokens, WRITE_BYTES // ITEM_BYTES[writer.dtype])
+                batches = word_stream(tokeniser, pieces, writer.resume_char, batch_size=batch_size)
+            else:
+                tokeniser = BPETokeniser.from_json(tokeniser_json)
+                batches = bpe_stream(tokeniser, pieces, writer.resume_char)
+            for end, ids in batches:
                 writer.add(end, ids)
                 if end - reported >= PROGRESS_CHARS:
                     reported = end

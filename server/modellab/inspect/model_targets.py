@@ -29,6 +29,7 @@ from modellab.inspect.model_target_text import (
     unavailable,
 )
 from modellab.locations import reserve_locations
+from modellab.tokenisers.base import TokeniserType
 from modellab.tokenisers.bpe import BPETokeniser
 from modellab.training.loop import batch_starts, get_batch
 
@@ -87,7 +88,7 @@ class DatasetIdentity:
 @dataclass(frozen=True)
 class VocabularyIdentity:
     id: str
-    type: Literal["char", "bpe"]
+    type: TokeniserType
     sha256: str
 
 
