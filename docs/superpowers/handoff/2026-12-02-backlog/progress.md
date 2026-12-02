@@ -430,3 +430,24 @@ hashes: root resolved shared architecture/format paths, strengthened the Chat
 wire-format tests, clarified the glossary, adjusted the export-reopen progress
 label and added the three teaching docstrings. All final gates above ran on the
 integrated result. No further product edit followed the final server gate.
+
+## Fifth release deployed
+
+Pushed implementation `56b1830` and evidence `7dd3b17` to `origin/main`. Restarted
+the idle home-network service from the frozen `7dd3b17` snapshot at
+`http://192.168.1.232:8321` (PID 40753). Viewing remains token-free; the Coding
+runner keeps its separate execution protection. The verified optional export
+paths are configured without installing or downloading anything on page load.
+
+All **316 owner files** still match the independently verified pre-restart
+backup. Read-only live Chromium checked the operation guide, optional export
+guide and executable-command source link at 1440 and 390 px. The export setup
+reported configured. No write requests, external requests, overflow or browser
+errors occurred. Receipt: `/private/tmp/modellab-owner-app/fifth-live-check.json`.
+No owner retention policy or Outpost state changed.
+
+Next independent candidates are matched model comparisons (`lab-sf8.8`), visible
+saved-source protection and passive retention preview (part of `lab-g3c.11.8`),
+and fixed-development retrieval evaluation (`lab-lf3.5`). Seven real encoder arms
+and two fresh unchanged-Outpost indexes have run in a coordinated quiet test
+window; scoring and interpretation remain under review, not yet a release claim.
