@@ -109,6 +109,7 @@ export function byteHex(bytes: Uint8Array): string {
 
 export function literalPiece(token: Token, type: string, graph?: RuleIndex): string | null {
   if (type === "char") return token.id !== 0 && Array.from(token.text).length === 1 ? token.text : null;
+  if (type === "word") return token.id !== 0 && token.text && Array.from(token.text).length <= 200 ? token.text : null;
   if (type !== "bpe" || !graph) return null;
   const length = pieceLength(graph, token.id);
   if (length === 0 || length > 800) return null;
@@ -150,6 +151,24 @@ export function inputSpan(encoded: RevisionEncoded, index: number, type: string,
     const matches = encoded.tokens.every((token, i) =>
       unknown.has(i) ? token.id === 0 : token.id !== 0 && token.text === characters[i]);
     return matches ? { characterStart: index, characterEnd: index + 1 } : null;
+  }
+  if (type === "word") {
+    const characters = Array.from(encoded.text);
+    const spans = encoded.spans;
+    const unknown = new Set(encoded.unknown);
+    if (!spans || spans.length !== encoded.tokens.length) return null;
+    let at = 0;
+    for (const [position, token] of encoded.tokens.entries()) {
+      const span = spans[position];
+      if (!span || span.start !== at || !Number.isInteger(span.end) ||
+          span.end <= at || span.end > characters.length) return null;
+      if (unknown.has(position)
+        ? token.id !== 0
+        : token.id === 0 || token.text !== characters.slice(at, span.end).join("")) return null;
+      at = span.end;
+    }
+    const selected = spans[index];
+    return selected && at === characters.length ? { characterStart: selected.start, characterEnd: selected.end } : null;
   }
   if (type !== "bpe" || !graph || encoded.unknown.length) return null;
   const original = utf8.encode(encoded.text);

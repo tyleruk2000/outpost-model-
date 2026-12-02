@@ -62,6 +62,7 @@ function pieceCount(count: number): string {
 
 interface VocabularyOverviewProps {
   bpe: boolean;
+  word: boolean;
   hasRules: boolean;
   summary: ReturnType<typeof summariseVocabulary>;
   filter: number | null;
@@ -69,7 +70,7 @@ interface VocabularyOverviewProps {
   controls: string;
 }
 
-export function VocabularyOverview({ bpe, hasRules, summary, filter, onFilter, controls }: VocabularyOverviewProps) {
+export function VocabularyOverview({ bpe, word, hasRules, summary, filter, onFilter, controls }: VocabularyOverviewProps) {
   const headingId = useId();
   const sizeAvailable = !bpe || hasRules;
   const lengths = [...summary.counts.keys()].sort((a, b) => a - b);
@@ -81,16 +82,17 @@ export function VocabularyOverview({ bpe, hasRules, summary, filter, onFilter, c
         <h3>How the vocabulary was made</h3>
         <ol className="vocabulary-overview__steps" aria-label="How the saved vocabulary was made">
           <li>
-            <span className="vocabulary-overview__step-label">{bpe ? "Starting bytes" : "Characters found"}</span>
+            <span className="vocabulary-overview__step-label">{bpe ? "Starting bytes" : word ? "Pieces found" : "Characters found"}</span>
             <strong>{formatCount(summary.starting)}</strong>
-            <span>{bpe ? "Small units that store text in UTF-8." : "Different code points in the fitting text."}</span>
+            <span>{bpe ? "Small units that store text in UTF-8." : word
+              ? "Words and other pieces kept from the fitting text." : "Different code points in the fitting text."}</span>
           </li>
           <li>
             <span className="vocabulary-overview__step-label">{extraLabel}</span>
             <strong>{formatCount(summary.extra)}</strong>
             <span>{bpe
               ? (hasRules ? "Each rule joins two pieces into one new entry." : "The matching rules are unavailable.")
-              : "ID 0 stands for a character missing from this vocabulary."}</span>
+              : `ID 0 stands for a ${word ? "piece" : "character"} missing from this vocabulary.`}</span>
           </li>
           <li>
             <span className="vocabulary-overview__step-label">Saved entries</span>
@@ -117,7 +119,7 @@ export function VocabularyOverview({ bpe, hasRules, summary, filter, onFilter, c
           notice={filter !== null ? `The selected length group contains ${formatCount(summary.counts.get(filter) ?? 0)} saved entries. The table below is filtered to that length.`
             : `${formatCount(summary.total)} entries are saved. Select a length bar to locate its actual pieces in the table.`}
           source={bpe ? "The saved vocabulary and its matching pair-merge rules determine byte lengths. Missing rules remain unavailable."
-            : "The saved character vocabulary supplies these lengths. ID 0 is the separate unknown entry."}
+            : `The saved ${word ? "whole-word" : "character"} vocabulary supplies these lengths. ID 0 is the separate unknown entry.`}
           limits="An ID is an arbitrary lookup label, not a meaning or learned model weight. Training a language model changes its embedding numbers; it does not change this saved dictionary."
         />
         {sizeAvailable ? (
@@ -149,7 +151,7 @@ export function VocabularyOverview({ bpe, hasRules, summary, filter, onFilter, c
                     onClick={() => onFilter(null)}>Clear length filter</button>
                 </div>
               </>
-            ) : <p className="section__note">{bpe ? "No saved piece lengths are available." : "No character lengths to show."}</p>}
+            ) : <p className="section__note">No saved piece lengths are available.</p>}
             {summary.unavailable > 0 && <p className="section__note">Length unavailable for {pieceCount(summary.unavailable)}.</p>}
           </>
         ) : <p className="section__note">Byte sizes are unavailable without matching saved rules. You can still search the saved entries by text or ID.</p>}

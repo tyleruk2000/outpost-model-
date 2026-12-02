@@ -99,7 +99,9 @@ function Workbench({ tokeniser, dataset, initialText }: {
             {sourceAvailable ? <>
               <p className="section__note">{bpe
                 ? "Byte-pair fitting reads up to the first 50 million characters of the training split."
-                : "Character fitting reads the full training split."}
+                : tokeniser.type === "word"
+                  ? "Whole-word fitting reads up to the first million characters of the training split."
+                  : "Character fitting reads the full training split."}
                 {" "}<Link to={`${datasetPath}?view=pipeline`}>See how the dataset was prepared</Link>
               </p>
               <TokeniserDataViewer tokeniser={tokeniser} origin={{
@@ -241,7 +243,7 @@ export function TokeniserDetail() {
           <ExplainPanel topic="tokens_bpe_encode" />
         </div>
       ) : (
-        <ExplainPanel topic="tokens_char" />
+        <ExplainPanel topic={type === "word" ? "tokens_word" : "tokens_char"} />
       )}
     </Page>
   );

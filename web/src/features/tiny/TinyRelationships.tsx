@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TableScroll } from "../../components/TableScroll";
 import { FunctionPlot } from "./FunctionPlot";
 import { ActivationLesson, percentage } from "./TinyTeaching";
 import { tokenText } from "./TinyVisualsNetwork";
@@ -97,37 +98,70 @@ export function FeedForwardRelationships({ trace, position, array, column, onSel
   const expanded = trace.forward?.mlp_activation;
   const output = trace.forward?.mlp_output;
   const [local, setLocal] = useState({ layer: 1, column: 0 });
-  if (!input || !expanded || !output) return null;
-  const widths = [input.shape.at(-1)!, expanded.shape.at(-1)!, output.shape.at(-1)!];
+  const captured = !!(input && expanded && output);
+  const fc = trace.parameters["blocks.0.mlp.fc.weight"], projection = trace.parameters["blocks.0.mlp.proj.weight"];
+  const savedShape = fc?.shape.length === 2 && projection?.shape.length === 2 && fc.shape[0] === projection.shape[1];
+  if (!captured && !savedShape) return <p>The saved expansion and projection tables are unavailable, so this diagram cannot show verified dimensions.</p>;
+  const widths = captured ? [input.shape.at(-1)!, expanded.shape.at(-1)!, output.shape.at(-1)!]
+    : [fc!.shape[1]!, fc!.shape[0]!, projection!.shape[0]!];
   const arrays = [input, expanded, output];
   const selectedLayer = feedForwardArrays.findIndex(name => name === array);
   const selected = selectedLayer < 0 ? local : { layer: selectedLayer, column: Math.min(column ?? 0, widths[selectedLayer]! - 1) };
   function setSelected(next: {layer: number; column: number}) {
     setLocal(next);
-    onSelect?.(feedForwardArrays[next.layer]!, next.column);
+    if (captured) onSelect?.(feedForwardArrays[next.layer]!, next.column);
   }
   const labels = ["Input", "After GELU", "Project back"];
   // Tiny presets are bounded; unknown wider captures retain exact arrays elsewhere.
-  if (widths.some(width => width > 64)) return <p>The connection diagram is limited to 64 values per layer. Use the array viewer for this larger capture.</p>;
+  if (widths.some(width => !Number.isInteger(width) || width < 1 || width > 64)) return <p>The connection diagram needs verified dimensions between 1 and 64 values per layer. Use the array viewer for other saved shapes.</p>;
   const y = (layer: number, index: number) => 40 + (index + .5) * 400 / widths[layer]!;
   return <section className="tiny-relations" aria-label="Feed-forward network connections">
     <h4>Transform each position’s information: {widths.join(" → ")}</h4>
-    <p>Attention has mixed information across text positions. This network now transforms each position separately, using the same learned weights. Each circle is one numerical feature, not a word. Select a circle to inspect its value.</p>
+    <p>During a prediction, attention mixes information across text positions. This network then transforms each position separately, using the same current weights. Each circle is one numerical feature, not a word or a token. Select a circle to inspect {captured ? "its recorded value" : "its saved connections"}. Use arrow keys to move between dots.</p>
+    {!captured && <p><strong>The network exists before training.</strong> These dimensions come from the saved weight tables at step {trace.step}.
+      No sentence is flowing through this diagram: no input values were recorded in this save. The dots show where values will be calculated, not measured activations.</p>}
     <svg viewBox="0 0 600 490" className="tiny-mlp-diagram" aria-label="Actual feed-forward dimensions and connections" role="group">
       {[0, 1].flatMap(layer => Array.from({ length: widths[layer]! }, (_, i) => Array.from({ length: widths[layer + 1]! }, (_, j) => <line key={`${layer}-${i}-${j}`} x1={70 + layer * 230} y1={y(layer, i)} x2={70 + (layer + 1) * 230} y2={y(layer + 1, j)} className={(selected.layer === layer + 1 && selected.column === j) || (selected.layer === layer && selected.column === i) ? "is-selected" : undefined}/>)))}
       {widths.map((width, layer) => <g key={layer}><text x={70 + layer * 230} y="18">{labels[layer]}</text><text x={70 + layer * 230} y="478">{width} values</text>
         {Array.from({ length: width }, (_, column) => <circle key={column} cx={70 + layer * 230} cy={y(layer, column)} r={width > 16 ? 5 : 9}
-          role="button" tabIndex={0} aria-pressed={selected.layer === layer && selected.column === column} aria-label={`${labels[layer]} column ${column}: ${arrays[layer]!.values[position * width + column]}`}
-          onClick={() => setSelected({ layer, column })} onKeyDown={event => {if (event.key === "Enter" || event.key === " ") {event.preventDefault(); setSelected({ layer, column });}}}
+          role="button" tabIndex={selected.layer === layer && selected.column === column ? 0 : -1} data-layer={layer} data-column={column}
+          aria-pressed={selected.layer === layer && selected.column === column} aria-label={`${labels[layer]} column ${column}: ${captured ? arrays[layer]!.values[position * width + column] : "no input value recorded"}`}
+          onClick={() => setSelected({ layer, column })} onKeyDown={event => {
+            if (event.key === "Enter" || event.key === " ") {event.preventDefault(); setSelected({ layer, column });}
+            else if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.key)) {
+              event.preventDefault();
+              const nextLayer=Math.max(0,Math.min(2,layer+(event.key==="ArrowLeft" ? -1 : event.key==="ArrowRight" ? 1 : 0)));
+              const nextColumn=Math.max(0,Math.min(widths[nextLayer]!-1,column+(event.key==="ArrowUp" ? -1 : event.key==="ArrowDown" ? 1 : 0)));
+              setSelected({layer:nextLayer,column:nextColumn});
+              event.currentTarget.ownerSVGElement?.querySelector<SVGElement>(`[data-layer="${nextLayer}"][data-column="${nextColumn}"]`)?.focus();
+            }
+          }}
           className={selected.layer === layer && selected.column === column ? "is-selected" : undefined}/>)}
       </g>)}
     </svg>
     <p className="tiny-note">Lines show actual matrix connections; their colour does not encode strength. Highlighted lines touch the selected feature. GELU acts after expansion and before the second projection.</p>
-    <div className="tiny-cell-facts" aria-live="polite"><strong>{labels[selected.layer]} · column {selected.column}</strong><p>Position {position + 1}: {arrays[selected.layer]!.values[position * widths[selected.layer]! + selected.column]}</p>
-      {selected.layer === 1 && <p>Before GELU: {trace.forward?.mlp_pre_activation?.values[position * widths[1]! + selected.column] ?? "not recorded"} → after GELU: {expanded.values[position * widths[1]! + selected.column]}. GELU smoothly transforms each number; it is not an on/off switch.</p>}
+    <div className="tiny-cell-facts" aria-live="polite"><strong>{labels[selected.layer]} · column {selected.column}</strong>
+      {captured ? <p>Position {position + 1}: {arrays[selected.layer]!.values[position * widths[selected.layer]! + selected.column]}</p>
+        : <p>Each line uses one saved weight to multiply an incoming value. The results are added, with a bias where present. GELU smoothly transforms each expanded number before the second projection.</p>}
+      {captured && selected.layer === 1 && <p>Before GELU: {trace.forward?.mlp_pre_activation?.values[position * widths[1]! + selected.column] ?? "not recorded"} → after GELU: {expanded.values[position * widths[1]! + selected.column]}. GELU smoothly transforms each number; it is not an on/off switch.</p>}
     </div>
-    {selected.layer===1 && trace.forward?.mlp_pre_activation?.values[position*widths[1]!+selected.column] !== undefined &&
+    {!captured && fc && projection && <>
+      <p>Reading these weights does not change the model. Training adjusts them; a prediction uses them to calculate temporary values for the chosen input.</p>
+      <TableScroll label="Saved coefficients for the selected feature"><table>
+        <caption>Saved coefficients for the selected feature</caption>
+        <thead><tr><th scope="col">From feature</th><th scope="col">To feature</th><th scope="col">Saved weight</th></tr></thead>
+        <tbody>{Array.from({length:selected.layer === 0 ? widths[1]! : widths[selected.layer-1]!},(_,i)=>{
+          const from=selected.layer === 0 ? selected.column : i, to=selected.layer === 0 ? i : selected.column;
+          const weights=selected.layer === 2 ? projection : fc;
+          return <tr key={i}><td>{from}</td><td>{to}</td><td>{weights.after[to*weights.shape[1]!+from] ?? "Unavailable"}</td></tr>;
+        })}</tbody>
+      </table></TableScroll>
+      <p>Table: {selected.layer === 2 ? "blocks.0.mlp.proj.weight" : "blocks.0.mlp.fc.weight"}. Indices start at zero.
+        {selected.layer > 0 && <> Bias for this output: {trace.parameters[selected.layer === 2 ? "blocks.0.mlp.proj.bias" : "blocks.0.mlp.fc.bias"]?.after[selected.column] ?? "not available"}.</>}
+        {selected.layer === 1 && " The table lists incoming expansion connections only. These coefficients produce the value before GELU; GELU then transforms it. Select a Project back dot to inspect the outgoing projection weights."}</p>
+    </>}
+    {captured && selected.layer===1 && trace.forward?.mlp_pre_activation?.values[position*widths[1]!+selected.column] !== undefined &&
       <FunctionPlot kind="gelu" input={trace.forward.mlp_pre_activation.values[position*widths[1]!+selected.column]!} output={expanded.values[position*widths[1]!+selected.column]!}/>}
-    {selected.layer > 0 && <ActivationLesson trace={trace} name={selected.layer === 1 ? "mlp_pre_activation" : "mlp_output"} position={position} column={selected.column}/>}
+    {captured && selected.layer > 0 && <ActivationLesson trace={trace} name={selected.layer === 1 ? "mlp_pre_activation" : "mlp_output"} position={position} column={selected.column}/>}
   </section>;
 }

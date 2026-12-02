@@ -143,6 +143,15 @@ export const entries: Record<StartTopic, ExplainEntry> = {
     ].join("\n\n"),
     excerpt: "char_tokeniser",
   },
+  tokens_word: {
+    title: "One token per known word",
+    body: [
+      "Whole-word uses one piece for a run of letters or numbers, including attached accents. Each space, punctuation mark or line break is its own piece. For example, `cat sat.` starts as four pieces: `cat`, a space, `sat` and a full stop.",
+      "Fitting counts pieces in up to the first million characters of the training split and saves the most frequent eligible pieces up to the vocabulary limit. The limit includes ID 0, and pieces larger than 256 UTF-8 bytes are excluded.",
+      "Encoding looks each piece up in the saved list. Any piece outside the vocabulary uses ID 0 and decodes as `�`. A model can read a known word in one position, while missing spellings all share that same unknown ID.",
+    ].join("\n\n"),
+    excerpt: "word_tokeniser",
+  },
   tokens_bpe: {
     title: "Byte-pair encoding: learning which bytes go together",
     body: [

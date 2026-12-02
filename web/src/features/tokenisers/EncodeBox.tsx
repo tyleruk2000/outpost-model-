@@ -120,7 +120,7 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
             <>
               Token <span className="num">{(selected ?? 0) + 1}</span> of <span className="num">{tokens.length}</span>: id{" "}
               <span className="num">{chosen.id}</span>, text <code>{exactText(chosen.text)}</code>
-              {marks[selected ?? -1] === "unknown" ? ", the unknown token: this character was not in the training text" : null}
+              {marks[selected ?? -1] === "unknown" ? ", the unknown token for a piece outside the saved vocabulary" : null}
             </>
           ) : (
             "Choose a token to see its id and exact text."
@@ -143,7 +143,9 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
         See the input a model would receive. This tokeniser learned from <Link to={`/datasets/${tokeniser.dataset_id}`}>its dataset’s training text</Link>.{" "}
         {tokeniser.type === "char"
           ? "It looks up each character you type in its saved vocabulary. Any unseen character gets the unknown ID."
-          : "It starts with the bytes of whatever you type and applies its saved merges in the order it learned them."}
+          : tokeniser.type === "word"
+            ? "It keeps each word together and looks up words, spaces and punctuation in its saved vocabulary. Missing pieces get the unknown ID."
+            : "It starts with the bytes of whatever you type and applies its saved merges in the order it learned them."}
         {" "}These results come from this saved tokeniser. Typing here does not retrain the tokeniser or the language model, or ask the model for a reply.
       </p>
       <p className="section__note">Try “hello heloo”. Compare the two spellings and look for the space. Choose a piece to see its ID. Identical pieces share an ID.</p>

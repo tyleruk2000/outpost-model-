@@ -139,6 +139,24 @@ characters, so their character tokeniser has 174 ids; the built-in sample has ab
 57. The model has few ids to learn, but every word takes several tokens, so it has to
 learn spelling as well as language.
 
+### Whole-word tokenisation
+
+The lab's Whole-word tokeniser keeps runs of letters and numbers together,
+including attached accents. Each space, line break and punctuation mark uses
+a separate piece. In the Tiny laboratory recipe, `the red hen sat on the mat.`
+and its line break take 15 whole-word pieces or 28 character pieces. A
+16-position model can read more of that line with whole-word IDs.
+
+Fitting counts pieces in up to the first million characters of the training
+split. It keeps the most frequent pieces that fit the chosen vocabulary limit,
+including a slot for ID 0. Pieces over 256 UTF-8 bytes stay out of the vocabulary.
+When encoding, every piece outside the saved list, including an unfamiliar
+spelling, receives ID 0 and decodes as `�`.
+
+To see the effect on the same input, choose **Compare saved tokenisers** and
+select a ready Character tokeniser and a ready Whole-word tokeniser. Both read
+the same text and report their actual pieces and unknown counts.
+
 ### Byte-pair encoding
 
 The lab’s BPE starts from bytes. Text is stored as UTF-8, where an English letter
@@ -151,7 +169,7 @@ The list of merges, in the order they were learned, is the tokeniser.
 
 ### Read a real tokenisation
 
-We trained both lab tokenisers on the training split of the built-in sample and
+We trained Character and Byte-pair on the training split of the built-in sample and
 encoded the text inside these quotes, including its initial space: `" the kettle, café!"`. With 1,024 requested
 vocabulary entries, byte-pair produced these 11 tokens in order:
 

@@ -20,7 +20,7 @@ function describeEntries(result: FrequencyResult): Entry[] {
   const preview = new TextDecoder("utf-8", { ignoreBOM: true });
   return result.counts.map((count, id) => {
     const encoded = vocabulary.pieces[id]!;
-    if (vocabulary.type === "char") return { id, count, label: encoded, unknown: id === vocabulary.unknown_id, partial: false };
+    if (vocabulary.type !== "bpe") return { id, count, label: encoded, unknown: id === vocabulary.unknown_id, partial: false };
     const bytes = bytesOf(encoded);
     try {
       return { id, count, label: complete.decode(bytes), unknown: false, partial: false, encoded };
@@ -90,7 +90,7 @@ function SelectedPiece({ entry, total }: { entry: Entry; total: number }) {
   return <div className="token-frequency-piece" aria-live="polite">
     <h3>Selected vocabulary ID {formatCount(entry.id)}</h3>
     <p>{formatCount(entry.count)} out of {formatCount(total)} stored IDs</p>
-    <p>{entry.unknown ? "The frozen Character tokeniser uses this ID for an unseen code point."
+    <p>{entry.unknown ? "The frozen tokeniser uses this ID for a piece missing from its vocabulary."
       : <> {entry.partial ? "Text preview" : "Piece"} <code>{exactText(entry.label)}</code></>}</p>
     {entry.encoded !== undefined && <p>UTF-8 bytes <code>{byteHex(bytesOf(entry.encoded))}</code></p>}
     {entry.partial && <p>This piece cannot be decoded as complete UTF-8 on its own. A piece can start or end inside a

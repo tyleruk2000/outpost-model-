@@ -31,7 +31,7 @@ const flows: Record<string, LessonStage[]> = {
   ],
   "text-and-tokenisation": [
     ["text", "Text", "Keep spaces and punctuation", "A single space can change which piece comes next."],
-    ["pieces", "Pieces", "Characters or learned byte groups", "The model needs units it can predict one at a time."],
+    ["pieces", "Pieces", "Characters, whole words or learned byte groups", "The model needs units it can predict one at a time."],
     ["lookup", "Token IDs", "Look up the saved vocabulary", "A consistent ID lets the model find the same piece again."],
     ["append", "Decode", "Join the pieces in order", "Decoding turns the model’s numbered predictions into readable text."],
   ],
@@ -122,7 +122,13 @@ export function LearningPath() {
   const definition = paragraphEnd < 0 ? lesson.body : lesson.body.slice(0, paragraphEnd);
   const reading = paragraphEnd < 0 ? "" : lesson.body.slice(paragraphEnd + 2);
   return <Page title="Learning path" lede="Start with no assumed knowledge. Follow a small model from examples to predictions, then connect those ideas to real applications.">
-    <Link className="button button--primary" to="/learn/follow">Follow one real example through the model</Link>
+    <section className="section" aria-label="Choose your starting point">
+      <h2>First time here?</h2>
+      <p>Start with the built-in text in Tiny laboratory. Initialise a real small model, see its starting network, then capture one update to follow how its numbers change. You do not need to prepare a dataset first.</p>
+      <Link className="button button--primary" to="/tiny-laboratory">Start with a tiny model</Link>
+      <p>Already have a saved model? Open its verified training example below.</p>
+      <Link className="button" to="/learn/follow">Follow one real example through the model</Link>
+    </section>
     <details className="learning-path__index"><summary>Choose a lesson · {index + 1} of {lessons.length}</summary>
     <nav className="learning-path__lessons" aria-label="Lessons">
       {lessons.map((entry, position) => <Link key={entry.id} to={`/learn?lesson=${entry.id}`} aria-current={lesson.id === entry.id ? "page" : undefined}>

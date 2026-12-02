@@ -3,13 +3,14 @@ import { Link } from "react-router";
 import type { RunInfo, TrainedOn } from "../../api/types";
 import { TableScroll } from "../../components/TableScroll";
 import { formatCount } from "../../components/format";
+import { typeLabel } from "../tokenisers/queries";
 import type { ModelManifest } from "./modelState";
 import { lessons } from "./lessons";
 import { stageIds, type StageId } from "./paths";
 
 function SavedEvidence({ stage, manifest, run }: { stage: StageId; manifest: ModelManifest; run: RunInfo }) {
   const { architecture: arch, tokeniser, settings } = manifest;
-  const type = tokeniser.type === "char" ? "Character" : "Byte-pair";
+  const type = typeLabel(tokeniser.type);
   let facts: ReactNode;
   switch (stage) {
     case "text": {

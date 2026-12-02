@@ -411,7 +411,7 @@ export interface DefaultSource {
 
 // ---------------------------------------------------------------- tokenisers
 
-export type TokeniserType = "char" | "bpe";
+export type TokeniserType = "char" | "word" | "bpe";
 export type TokeniserStatus = "ready" | "training" | "failed";
 
 /** `tokenisers/store.py` `TokeniserInfo`: `GET /api/tokenisers`, `GET /api/tokenisers/{id}`. */
@@ -426,7 +426,7 @@ export interface TokeniserInfo {
   error: ErrorInfo | null;
 }
 
-/** `POST /api/tokenisers`. `vocab_size` is for byte-pair only (1,024 if left out). */
+/** `POST /api/tokenisers`. `vocab_size` is for byte-pair and whole-word (1,024 if left out). */
 export interface NewTokeniser {
   dataset_id: string;
   type: TokeniserType;
@@ -452,6 +452,8 @@ export interface EncodeRequest {
 export interface EncodeResult {
   tokens: Token[];
   unknown: number[];
+  /** Whole-word input spans in Unicode code points, with the end excluded. */
+  spans?: { start: number; end: number }[];
 }
 
 // ---------------------------------------------------------------- kinds
@@ -1574,6 +1576,7 @@ export type ExcerptName =
   | "dataset_record"
   | "dataset_split"
   | "char_tokeniser"
+  | "word_tokeniser"
   | "bpe_train"
   | "bpe_encode"
   | "embeddings"

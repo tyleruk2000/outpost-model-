@@ -130,7 +130,8 @@ export function TokeniserCompare() {
   const requested = search.get("a") ?? "";
   const first = /^[a-f0-9]{12}$/.test(requested) ? requested : "";
   const catalogue = useQuery(tokenisersQuery);
-  const ready = catalogue.data?.filter(entry => entry.status === "ready" && (entry.type === "char" || entry.type === "bpe")) ?? [];
+  const ready = catalogue.data?.filter(entry => entry.status === "ready" &&
+    (entry.type === "char" || entry.type === "word" || entry.type === "bpe")) ?? [];
   return <Page title="Compare saved tokenisers" lede="See how two fitted vocabularies cut the same submitted text."
     actions={<Link className="button" to="/tokenisers">Back to tokenisers</Link>}>
     <p><Link to={guideHref("docs/compare-tokenisers.md")}>Compare from a terminal</Link></p>

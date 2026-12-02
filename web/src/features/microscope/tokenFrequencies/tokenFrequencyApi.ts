@@ -1,4 +1,5 @@
 import { api, ApiError } from "../../../api/client";
+import type { TokeniserType } from "../../../api/types";
 import type { MicroscopeSelection } from "../selection";
 
 const base = "/api/model-token-frequencies";
@@ -24,7 +25,7 @@ export type FrequencyResult = {
   scope: "exact";
   observed_ids: number;
   input: { dataset_id: string; dataset_fingerprint: string; text_sha256: string; ids_sha256: string };
-  vocabulary: { id: string; type: "char" | "bpe"; sha256: string; unknown_id: number | null; pieces: string[] };
+  vocabulary: { id: string; type: TokeniserType; sha256: string; unknown_id: number | null; pieces: string[] };
   counts: number[];
 };
 
@@ -61,7 +62,7 @@ export async function claimCount(ticket: FrequencyTicket, signal: AbortSignal) {
     !Number.isSafeInteger(observed) || observed < 0 || observed > 8 * 1024 ** 2 ||
     !Array.isArray(counts) || counts.length === 0 || counts.length > 8192 ||
     !Array.isArray(vocabulary?.pieces) || vocabulary.pieces.length !== counts.length ||
-    (vocabulary.type !== "char" && vocabulary.type !== "bpe") ||
+    (vocabulary.type !== "char" && vocabulary.type !== "word" && vocabulary.type !== "bpe") ||
     vocabulary.pieces.some(piece => typeof piece !== "string" ||
       (vocabulary.type === "bpe" && (piece.length === 0 || piece.length > 344 || !boundedBase64.test(piece)))) ||
     counts.some(value => !Number.isSafeInteger(value) || value < 0 || value > observed) ||

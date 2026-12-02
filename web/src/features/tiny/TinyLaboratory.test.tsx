@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import TinyLaboratory from "./TinyLaboratory";
 import { TinyEvidence } from "./TinyEvidence";
+import type { Detail } from "./types";
 
 it("opens on a recipe and creates only on an explicit Initialise", async () => {
   const calls: unknown[] = [];
@@ -19,8 +20,44 @@ it("opens on a recipe and creates only on an explicit Initialise", async () => {
   fireEvent.change(screen.getByLabelText("Planned updates"), { target: { value: "3" } });
   fireEvent.click(start);
   await waitFor(() => expect(calls).toHaveLength(1));
-  expect(calls[0]).toMatchObject({ horizon: 3, dataset_id: null, tokeniser_id: null });
+  expect(calls[0]).toMatchObject({ horizon: 3, dataset_id: null, tokeniser_id: null, recipe_tokeniser: "char" });
   expect(await screen.findByText("Test refusal")).toBeInTheDocument();
+});
+
+it("compares the same recipe line and uses whole-word only for new recipe runs", async () => {
+  const id = "123456789abc";
+  const calls: Record<string, unknown>[] = [];
+  fakeFetch({
+    "/api/tiny-laboratory/runs": { body: { runs: [], total_bytes: 0 } },
+    "/api/datasets": { body: [{ id, name: "Own text", status: "ready" }] },
+    "/api/tokenisers": { body: [{ id, type: "word", dataset_id: id, status: "ready", vocab_size: 19 }] },
+    "POST /api/tiny-laboratory/runs": init => {
+      calls.push(JSON.parse(String(init?.body)));
+      return Response.json({ error: { code: "test", message: "Test refusal" } }, { status: 409 });
+    },
+  });
+  renderWithApp(<TinyLaboratory />);
+  const method = screen.getByLabelText("Recipe tokeniser");
+  expect(method).toHaveValue("char");
+  expect(within(screen.getByRole("list", { name: "Character pieces" })).getAllByRole("listitem")).toHaveLength(28);
+  const words = within(screen.getByRole("list", { name: "Whole-word pieces" })).getAllByRole("listitem");
+  expect(words.map(piece => piece.textContent)).toEqual(["the", "␣", "red", "␣", "hen", "␣", "sat", "␣", "on", "␣", "the", "␣", "mat", ".", "↵"]);
+  expect(screen.getByText(/unknown ID 0/)).toBeInTheDocument();
+
+  fireEvent.change(method, { target: { value: "word" } });
+  fireEvent.click(screen.getByRole("button", { name: "Initialise" }));
+  expect(await screen.findByText("Test refusal")).toBeInTheDocument();
+  expect(calls[0]).toMatchObject({ dataset_id: null, tokeniser_id: null, recipe_tokeniser: "word" });
+
+  await screen.findByRole("option", { name: "Own text" });
+  fireEvent.change(screen.getByLabelText("Training text"), { target: { value: id } });
+  expect(screen.queryByLabelText("Recipe tokeniser")).toBeNull();
+  await screen.findByRole("option", { name: /Whole-word · 19 entries/ });
+  fireEvent.change(screen.getByLabelText("Matching tokeniser"), { target: { value: id } });
+  fireEvent.click(screen.getByRole("button", { name: "Initialise" }));
+  await waitFor(() => expect(calls).toHaveLength(2));
+  expect(calls[1]).toMatchObject({ dataset_id: id, tokeniser_id: id });
+  expect(calls[1]).not.toHaveProperty("recipe_tokeniser");
 });
 
 it("selects every saved cell locally, including the last partial page", async () => {
@@ -29,9 +66,52 @@ it("selects every saved cell locally, including the last partial page", async ()
     step: 0, run_id: "a", revision: "b", source_revision: null, weight_bytes: 160, optimiser_bytes: 0,
     activation_bytes: 0, parameters: { "pos_emb.weight": { shape: [5, 8], after } },
   }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Inspect" }));
   fireEvent.click(await screen.findByRole("button", { name: "Next cells" }));
   fireEvent.click(screen.getByRole("button", { name: "Select [4, 7]" }));
   expect(screen.getByText(/Selected \[4, 7\]/)).toBeInTheDocument();
+});
+
+it.each([true, false])("automatically opens only the receipt from this capture (matching request: %s)", async matching => {
+  const id = "123456789abc";
+  const path = `/api/tiny-laboratory/runs/${id}`;
+  const initial: Detail = { id, dataset: "Read this capture", dataset_id: "dataset", tokeniser_id: "tokeniser",
+    horizon: 3, step: 0, status: "stopped", disk_bytes: 32,
+    private: false, error: null, checkpoints: [0], revision: "a", operations: [],
+    receipts: [{ step: 0, revision: "a", source_revision: null, status: "captured", checkpoint_bytes: 4 }] };
+  let run = initial;
+  let reads = 0;
+  let request = "";
+  const fetch = fakeFetch({
+    "/api/tiny-laboratory/runs": { body: { runs: [run], total_bytes: 32 } }, "/api/datasets": { body: [] }, "/api/tokenisers": { body: [] },
+    [path]: () => {
+      if (run.status === "running" && ++reads > 1) {
+        run = { ...initial, step: 1, status: "stopped", checkpoints: [0, 1], revision: "b",
+          receipts: [...initial.receipts, { step: 1, request: matching ? request : "different", revision: "b", source_revision: "a", status: "captured", checkpoint_bytes: 4 }] };
+      }
+      return Response.json(run);
+    },
+    [`POST ${path}/advance`]: init => {
+      request = JSON.parse(String(init?.body)).request_id;
+      run = { ...initial, status: "running" };
+      return Response.json(run);
+    },
+    [`POST ${path}/steps/1`]: { body: { run_id: id, step: 1, revision: "b", source_revision: "a",
+      parameters: { bias: { shape: [1], after: [0] } }, weight_bytes: 4, optimiser_bytes: 0, activation_bytes: 0 } },
+  });
+  renderWithApp(<TinyLaboratory />);
+  await screen.findByRole("option", { name: /Read this capture/ });
+  fireEvent.change(screen.getByLabelText("Lesson run"), { target: { value: id } });
+  fireEvent.click(await screen.findByRole("button", { name: "Run one update and capture" }));
+  await screen.findByText(/1 of 3 planned updates/);
+  if (matching) {
+    await waitFor(() => expect(screen.getByRole("region", { name: "Opened saved lesson" })).toHaveFocus());
+  } else {
+    expect(screen.getByRole("button", { name: "Open captured lesson" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Opened saved lesson" })).toBeNull();
+  }
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST").map(([url]) => url))
+    .toEqual(matching ? [`${path}/advance`, `${path}/steps/1`] : [`${path}/advance`]);
 });
 
 it("keeps earlier evidence available when the latest operation is uncertain", async () => {

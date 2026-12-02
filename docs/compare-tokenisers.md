@@ -27,6 +27,11 @@ saved vocabulary. An unseen character uses the unknown ID. Decoding that ID
 produces a replacement character, because the unknown ID does not retain which
 unseen character it represented.
 
+A **Whole-word** tokeniser can encode a known word as one piece. Spaces and
+punctuation stay separate. An unfamiliar spelling or other piece outside the
+saved vocabulary uses the unknown ID and decodes as `�`. Select an unknown
+piece in Compare to see the original text that used that ID.
+
 A **Byte-pair** tokeniser starts with byte entries and learns ordered joins from
 the fitting text. Encoding new text applies its saved rules. Frequent pieces
 may have become one token, but a new spelling can split into smaller pieces.
@@ -53,7 +58,7 @@ comparison.
 | Token count | How many IDs encode this particular input. | How accurate a language model will be. |
 | Bytes per token | Input UTF-8 bytes divided by output token count. | That every token represents that many bytes. |
 | Code points per token | Input Unicode code points divided by token count. | A count of words, or necessarily visible characters. |
-| Unknown pieces | Which input positions the Character vocabulary cannot represent distinctly. | That a BPE token with ID 0 is unknown; BPE has its own ID meanings. |
+| Unknown pieces | Which input pieces the Character or Whole-word vocabulary cannot represent distinctly. | That a BPE token with ID 0 is unknown; BPE has its own ID meanings. |
 | Decoded text | What the actual ID sequence reconstructs. | That a model understood the text. |
 | Saved revision | The SHA-256 fingerprint of the exact fitted bytes used in this comparison. | That a separately trained model uses the same current catalogue file. |
 
@@ -167,6 +172,7 @@ encoding and the model's lookup rows.
   checked files to identical input and reports exact byte spans.
 - [Checked saved reader](../server/modellab/tokenisers/checked.py) bounds reads
   and retains the observed file identities.
-- [Character tokeniser](../server/modellab/tokenisers/char.py) and
-  [Byte-pair tokeniser](../server/modellab/tokenisers/bpe.py) implement fitting,
+- The [Character](../server/modellab/tokenisers/char.py),
+  [Whole-word](../server/modellab/tokenisers/word.py) and
+  [Byte-pair](../server/modellab/tokenisers/bpe.py) tokenisers implement fitting,
   encoding and decoding.

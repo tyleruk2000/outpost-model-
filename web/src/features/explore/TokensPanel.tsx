@@ -12,7 +12,8 @@ export function TokensPanel({ inputs, result, position, tokeniserId }: StageProp
   const { tokens, arch, truncated, unknown } = result;
   const chosen = tokens[position];
   const unknownId = unknown.length > 0 ? tokens[unknown[0] as number]?.id : undefined;
-  const topic = tokeniser.data?.type === "bpe" ? "tokens_bpe_encode" : "tokens_char";
+  const type = tokeniser.data?.type;
+  const topic = type === "bpe" ? "tokens_bpe_encode" : type === "word" ? "tokens_word" : "tokens_char";
 
   return (
     <Panel
@@ -50,7 +51,7 @@ export function TokensPanel({ inputs, result, position, tokeniserId }: StageProp
       {unknown.length > 0 ? (
         <p className="note">
           {unknown.length === 1 ? "1 token is the unknown token" : `${formatCount(unknown.length)} tokens are the unknown token`}
-          {unknownId !== undefined ? ` (id ${unknownId})` : ""}: characters the tokeniser never saw in its training text. The model reads them all as the same
+          {unknownId !== undefined ? ` (id ${unknownId})` : ""}. The associated {type === "char" ? "characters are" : "pieces are"} missing from the saved vocabulary. The model reads them all as the same
           token, so it cannot tell them apart.
         </p>
       ) : null}

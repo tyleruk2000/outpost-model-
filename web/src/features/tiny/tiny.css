@@ -1,12 +1,13 @@
-.tiny-lab {max-width:var(--content-max); min-width:0; padding:var(--space-5); display:grid; gap:var(--space-5); color:var(--ink-1);}
+.tiny-lab {max-width:var(--content-max); min-width:0; padding:var(--space-5); display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-5); color:var(--ink-1);}
 .tiny-lab h1,.tiny-lab h2,.tiny-lab h3 {margin:0; line-height:var(--leading-tight);}
 .tiny-lab p {max-width:var(--measure); line-height:var(--leading-normal);}
 .tiny-panel {background:var(--surface-panel); border:var(--line-width) solid var(--line-1); border-radius:var(--radius-lg); padding:var(--space-5); min-width:0;}
-.tiny-opened-lesson {scroll-margin-block-start:calc(var(--header-height) + var(--space-4));}
+.tiny-opened-lesson {min-width:0; scroll-margin-block-start:calc(var(--header-height) + var(--space-4));}
 .tiny-actions,.tiny-fields,.tiny-heading,.tiny-strip {display:flex; flex-wrap:wrap; align-items:end; gap:var(--space-3); margin-block:var(--space-3);}
 .tiny-heading {justify-content:space-between; align-items:center;}
 .tiny-lab label {display:inline-flex; flex-wrap:wrap; align-items:center; max-width:100%; gap:var(--space-2); margin-right:var(--space-3);}
-.tiny-fields label,.tiny-actions label {flex-direction:column;align-items:start;}
+.tiny-fields {min-width:0;}
+.tiny-fields label,.tiny-actions label {min-width:0;flex-direction:column;align-items:start;}
 .tiny-lab select,.tiny-lab input {max-width:100%; color:var(--ink-1); background:var(--surface-panel); border:var(--line-width) solid var(--line-control); border-radius:var(--radius-md); padding:var(--space-2);}
 .tiny-lab input[type=number] {width:6em;}
 .tiny-lab pre,.tiny-scroll {overflow-x:auto; max-width:100%;}
@@ -19,6 +20,8 @@
 
 .tiny-evidence {
   display:grid;
+  min-width:0;
+  grid-template-columns:minmax(0,1fr);
   gap:var(--space-4);
   margin-block:var(--space-5);
   container-type:inline-size;

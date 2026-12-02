@@ -41,9 +41,9 @@ function PageTokens({ tokeniser, text, excerpt, origin, whole }: {
   const [requested, setRequested] = useState(false);
   const encoded = useQuery({ ...originEncodeQuery(tokeniser.id, text, channel, origin.read), enabled: requested });
   const noun = whole ? "page" : "excerpt";
-  const explanation = tokeniser.type === "bpe"
-    ? `Encoding this ${noun} on its own can change the first or last piece compared with encoding the complete document.`
-    : `This character tokeniser gives each character on the ${noun} one token ID.`;
+  const explanation = tokeniser.type === "char"
+    ? `This character tokeniser gives each character on the ${noun} one token ID.`
+    : `Encoding this ${noun} on its own can change the first or last piece compared with encoding the complete document.`;
   const actions = <div className="data-viewer__buttons">
     <button className="button" type="button" aria-disabled={requested} tabIndex={requested ? -1 : undefined}
       onClick={() => { if (!requested) setRequested(true); }}>Tokenise this {noun}</button>

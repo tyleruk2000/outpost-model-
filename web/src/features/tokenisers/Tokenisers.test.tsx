@@ -34,6 +34,7 @@ function tokeniser(overrides: Partial<TokeniserInfo> = {}): TokeniserInfo {
 
 const excerpts: FakeRoutes = {
   "/api/source/char_tokeniser": { body: { name: "char_tokeniser", file: "server/modellab/tokenisers/char.py", start_line: 1, code: "class CharTokeniser:" } },
+  "/api/source/word_tokeniser": { body: { name: "word_tokeniser", file: "server/modellab/tokenisers/word.py", start_line: 1, code: "class WordTokeniser:" } },
   "/api/source/bpe_train": { body: { name: "bpe_train", file: "server/modellab/tokenisers/bpe.py", start_line: 1, code: "def train():" } },
   "/api/source/bpe_encode": { body: { name: "bpe_encode", file: "server/modellab/tokenisers/bpe.py", start_line: 2, code: "def _merge_pair():" } },
 };
@@ -65,13 +66,14 @@ describe("Tokenisers list", () => {
     renderAt("/tokenisers");
     expect(await screen.findByRole("heading", { name: "No tokenisers yet" })).toBeInTheDocument();
     expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
-    const methods = within(screen.getByRole("table", { name: "How character and byte-pair tokenisers differ" }));
+    const methods = within(screen.getByRole("table", { name: "How tokenisers split the same text" }));
     expect(methods.getByRole("row", { name: /^Character / })).toHaveTextContent("One ID per character");
     const character = within(methods.getByRole("row", { name: /^Character / }));
     expect(character.getByRole("cell", { name: /characters in ID order/i })).toHaveTextContent(/ID 0.*unknown/);
     const bytePair = within(methods.getByRole("row", { name: /Byte-pair .* saved rule/i }));
     expect(bytePair.getByRole("cell", { name: /pairs of IDs in merge order/i })).toHaveTextContent(/count.*piece.*ID/i);
-    expect(screen.getByText("Read how the two tokenisers work", { selector: "summary" }).closest("details")).not.toHaveAttribute("open");
+    expect(methods.getByRole("row", { name: /^Whole-word / })).toHaveTextContent("unknown");
+    expect(screen.getByText("Read how the tokenisers work", { selector: "summary" }).closest("details")).not.toHaveAttribute("open");
   });
 
   it("shows the server's error", async () => {
@@ -170,6 +172,34 @@ describe("Tokenisers list", () => {
     expect(alert).toHaveTextContent("not 9,000.");
     expect(alert).toHaveTextContent("Choose a size in that range.");
   });
+
+  it("fits a whole-word vocabulary and lists it as ready", async () => {
+    let posted: unknown;
+    let list: TokeniserInfo[] = [];
+    fakeFetch({
+      ...excerpts,
+      "/api/tokenisers": () => ({ body: list }),
+      "/api/datasets": { body: [dataset] },
+      "POST /api/tokenisers": init => {
+        posted = JSON.parse(String(init?.body));
+        list = [tokeniser({ type: "word", vocab_size: 114 })];
+        return { body: list[0] };
+      },
+    });
+    renderAt("/tokenisers");
+    await userEvent.click((await screen.findAllByRole("button", { name: "New tokeniser" }))[0]!);
+    await screen.findByRole("option", { name: /Sample/ });
+    await userEvent.click(screen.getByRole("radio", { name: /Whole-word/ }));
+    const size = screen.getByRole("spinbutton", { name: "Maximum vocabulary size" });
+    expect(size).toHaveValue(1024);
+    await userEvent.clear(size);
+    await userEvent.type(size, "128");
+    await userEvent.click(screen.getByRole("button", { name: "Make tokeniser" }));
+    const row = (await screen.findByRole("link", { name: "cccccccccccc" })).closest("tr");
+    expect(row).toHaveTextContent("Whole-word");
+    expect(row).toHaveTextContent("Ready");
+    expect(posted).toEqual({ dataset_id: dataset.id, type: "word", vocab_size: 128 });
+  });
 });
 
 describe("Tokeniser detail", () => {
@@ -181,6 +211,27 @@ describe("Tokeniser detail", () => {
     fakeFetch({ ...excerpts, "/api/tokenisers/cccccccccccc": never });
     renderAt("/tokenisers/cccccccccccc");
     expect(screen.getByText("Loading the tokeniser…").closest("[role=status]")).toBeInTheDocument();
+  });
+
+  it("highlights the full input for an unknown whole-word piece", async () => {
+    fakeFetch({
+      ...excerpts,
+      "/api/tokenisers/cccccccccccc": { body: tokeniser({ type: "word", vocab_size: 4 }) },
+      "/api/datasets/dddddddddddd": { body: { ...dataset, preview: "Hen unknown!" } },
+      "/api/tokenisers/cccccccccccc/vocab?with_revision=true": { body: { revision: "saved", tokens: [{ id: 0, text: "�" }, { id: 1, text: "Hen" }, { id: 2, text: " " }, { id: 3, text: "!" }] } },
+      "POST /api/tokenisers/cccccccccccc/encode?with_revision=true": {
+        body: { revision: "saved", tokens: [{ id: 1, text: "Hen" }, { id: 2, text: " " }, { id: 0, text: "�" }, { id: 3, text: "!" }], unknown: [2],
+          spans: [{ start: 0, end: 3 }, { start: 3, end: 4 }, { start: 4, end: 11 }, { start: 11, end: 12 }] },
+      },
+    });
+    renderAt("/tokenisers/cccccccccccc");
+    expect(await screen.findByRole("heading", { name: "Whole-word tokeniser" })).toBeInTheDocument();
+    await userEvent.click(within(await screen.findByRole("listbox", { name: "Tokens of the text" })).getByRole("option", { name: /unknown token/ }));
+    expect(await screen.findByRole("heading", { name: "Saved ID 0" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Matching input characters").querySelector("mark")).toHaveTextContent("unknown");
+    expect(screen.getByText(/ID 0 for a piece missing from the vocabulary/)).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Browse the saved vocabulary", { selector: "summary" }));
+    expect(await screen.findByText("Pieces found")).toBeInTheDocument();
   });
 
   it("shows the server's error for a tokeniser that is not there", async () => {

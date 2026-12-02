@@ -7,6 +7,7 @@ import { PredictionVisuals } from "./TinyVisualsPrediction";
 import { FunctionPlot } from "./FunctionPlot";
 import { DescentIllustration } from "./DescentIllustration";
 import type { Trace } from "./types";
+import { CheckpointLesson } from "./CheckpointLesson";
 
 type Chapter = {title:string; node?:NodeId; array?:string};
 export const chapters: readonly Chapter[] = [
@@ -34,6 +35,14 @@ export function TinyCourse({trace, position, selectPosition, chapter, name, visi
   const loss = trace.position_loss?.[position], token=id === undefined ? "unavailable" : tokenText(vocabulary,id);
   const attention=trace.forward?.attention;
   const missing=<p>This recording lacks the operands for this operation. Inspect the saved arrays to see which measurements were retained.</p>;
+  if (!trace.inputs || !trace.targets) return <section className="tiny-example" aria-label="Guided model lesson">
+    <label>Lesson <select value={chapter} onChange={event=>visit(Number(event.target.value))}>{chapters.map((c,i)=><option key={c.title} value={i}>{i+1}. {c.title}</option>)}</select></label>
+    <h4>{entry.title}</h4><CheckpointLesson trace={trace} chapter={chapter}/>
+    {chapter===5 && <TinyNetwork trace={trace} selected={null} onSelect={node=>{selectNode(node);explore();}}/>}
+    <div className="tiny-actions"><button type="button" className="button" onClick={inspect}>Inspect these numbers</button>
+      <button type="button" className="button" disabled={chapter===0} onClick={()=>visit(chapter-1)}>Previous lesson</button>
+      <button type="button" className="button" disabled={chapter===chapters.length-1} onClick={()=>visit(chapter+1)}>Next lesson</button></div>
+  </section>;
   return <section className="tiny-example" aria-label="Guided model lesson">
     <label>Lesson <select value={chapter} onChange={event=>visit(Number(event.target.value))}>{chapters.map((c,i)=><option key={c.title} value={i}>{i+1}. {c.title}</option>)}</select></label>
     {chapter!==0 && <h4>{entry.title}</h4>}
@@ -42,7 +51,7 @@ export function TinyCourse({trace, position, selectPosition, chapter, name, visi
       Read each numbered piece in order, including spaces and line breaks. The fixed encoding supplies the row numbers for the model’s lookup.</p>}
     {chapter===2 && <p>The saved dictionary contains {vocabulary.length} entries. ID {id} names {token} and occurs {trace.inputs?.filter(x=>x===id).length} times in this input.
       That count covers this window. Its embedding comes from row {id} of the shared token table.</p>}
-    {name && (tensor && width ? <><label>Output column <select value={currentColumn} onChange={event=>setColumn(Number(event.target.value))}>
+    {name && chapter!==9 && (tensor && width ? <><label>Output column <select value={currentColumn} onChange={event=>setColumn(Number(event.target.value))}>
       {Array.from({length:width},(_,i)=><option key={i} value={i}>{i}</option>)}</select></label>
       <ActivationLesson trace={trace} name={name} position={position} column={currentColumn}/></> : missing)}
     {chapter===5 && <><p>Read the arrows from the token and position tables to the output distribution. The two skip paths carry a copy of the incoming vector for a later addition.</p>

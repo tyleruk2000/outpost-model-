@@ -1,4 +1,5 @@
 import { api, ApiError } from "../../../api/client";
+import type { TokeniserType } from "../../../api/types";
 import type { MicroscopeSelection } from "../selection";
 
 type Split = "train" | "val";
@@ -31,7 +32,7 @@ export type TargetData = {
   source: { run_id: string; step: number; revision: string; format: "checkpoint" | "snapshot" };
   mode: TargetSelection["mode"];
   split: Split;
-  tokeniser: { id: string; type: "char" | "bpe"; sha256: string };
+  tokeniser: { id: string; type: TokeniserType; sha256: string };
   dataset: {
     id: string;
     current_fingerprint: string | null;

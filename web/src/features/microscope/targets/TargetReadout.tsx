@@ -230,7 +230,7 @@ export function TargetReadout({ result, selectWindow, row: controlledRow, onRow,
         <summary>{result.mode === "excerpt" ? "Read the decoded example pieces" : "Read the decoded token stream"}</summary>
         <p>This display decodes the shown IDs, including the final target.
           {result.mode !== "excerpt" && " Original document positions are unavailable for these stored IDs."}
-          {" "}An unknown character or part of a UTF-8 character can appear as �.</p>
+          {" "}An unknown piece or part of a UTF-8 character can appear as �.</p>
         <pre>{active.decoded_text}</pre>
       </details>
     </> : <Empty title="No next piece in this selection" hint="Choose an earlier start or a longer excerpt to include an input and its successor." />}

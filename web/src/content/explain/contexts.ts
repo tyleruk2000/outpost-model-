@@ -115,6 +115,16 @@ export const excerptContexts = {
     next: "When you try text, the lab loads the tokeniser and looks up one number per character.",
     example: "For `chars = [\"a\", \"b\"]`, `encode(\"ba?\")` returns `[2, 1, 0]`.",
   },
+  word_tokeniser: {
+    title: "Keep known words together",
+    trigger: "You make a whole-word tokeniser or use one to encode text.",
+    input: "Training text and a vocabulary limit when fitting, or new text and the saved lookup when encoding.",
+    location: "Tokeniser on the Python server",
+    operation: "Python groups consecutive letters and numbers, with attached combining marks. It counts pieces when fitting or looks up their IDs when encoding.",
+    output: "A saved vocabulary or a sequence of token IDs.",
+    next: "The model uses the IDs to choose input rows and predict the next piece.",
+    example: "The text `cat sat.` splits into `cat`, a space, `sat` and a full stop. Each piece absent from the saved list uses ID 0.",
+  },
   bpe_train: {
     title: "Learn pairs of tokens",
     trigger: "You make a byte-pair tokeniser and choose a vocabulary size.",

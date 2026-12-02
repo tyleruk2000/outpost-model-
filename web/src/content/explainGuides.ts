@@ -33,6 +33,7 @@ export const explainGuides = {
   parquet: guide("docs/data-pipeline.md", "Read how Parquet stores dataset records", "3-records-the-dataset-on-disk"),
   hub_datasets: guide("docs/data-pipeline.md", "Read about large datasets and the Hub", "large-datasets"),
   tokens_char: guide("docs/concepts/tokens.md", "Read how character tokenisation works", "one-token-per-character"),
+  tokens_word: guide("docs/concepts/tokens.md", "Read how whole-word tokenisation works", "whole-word-tokenisation"),
   tokens_bpe: guide("docs/concepts/tokens.md", "Read how byte-pair merges are learned", "byte-pair-encoding"),
   tokens_bpe_encode: guide("docs/concepts/tokens.md", "Read a measured example of tokenisation", "read-a-real-tokenisation"),
   ngram_fit: guide("docs/concepts/ngram-baseline.md", "Read how counting fits a language model"),

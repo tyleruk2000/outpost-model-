@@ -13,6 +13,29 @@ const initial: Trace = {
   },
 };
 
+it("shows real network dimensions immediately when opening starting weights", () => {
+  renderWithApp(<TinyEvidence trace={{...initial,parameters:{...initial.parameters,
+    "blocks.0.mlp.fc.weight":{shape:[3,2],after:[1,2,3,4,5,6]},
+    "blocks.0.mlp.proj.weight":{shape:[2,3],after:[6,5,4,3,2,1]},
+  }}} depth="Beginner"/>);
+  expect(screen.getByRole("region",{name:"Feed-forward network connections"})).toBeVisible();
+  expect(screen.getByRole("heading",{name:/2 → 3 → 2/})).toBeVisible();
+  expect(screen.getByText(/No sentence is flowing through this diagram/)).toBeVisible();
+  expect(screen.getByRole("button",{name:"Learn"})).toHaveAttribute("aria-pressed","true");
+  fireEvent.change(screen.getByLabelText("Lesson"),{target:{value:"9"}});
+  expect(screen.getByRole("heading",{name:"Feed-forward networks"})).toBeVisible();
+  expect(screen.getByText(/The lesson is available; the missing part/)).toBeVisible();
+});
+
+it("keeps completed checkpoint lessons available and opens actual weights from a gradient lesson",()=>{
+  renderWithApp(<TinyEvidence trace={{...initial,step:32,observation:"checkpoint"}} depth="Beginner"/>);
+  expect(screen.queryByText(/without a recorded lesson/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Pin this reading"})).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Lesson"),{target:{value:"16"}});
+  fireEvent.click(screen.getByRole("button",{name:"Inspect these numbers"}));
+  expect(screen.getByRole("group",{name:/Saved weight heatmap/})).toBeVisible();
+});
+
 const captured: Trace = {
   ...initial, step: 1, revision: "captured", source_revision: "initial",
   inputs: [0, 1], targets: [1, 0], vocabulary: ["a", "b"],
@@ -33,6 +56,7 @@ const captured: Trace = {
 
 it("opens the tied token table or the position table from the starting model diagram", () => {
   renderWithApp(<TinyEvidence trace={initial} depth="Beginner" />);
+  fireEvent.click(screen.getByRole("button",{name:"Inspect"}));
   const network = screen.getByRole("region", { name: "Network diagram" });
   expect(within(network).getByRole("button", { name: /Position embedding/ })).toHaveTextContent("3 × 2");
   fireEvent.click(within(network).getByRole("button", { name: /Position embedding/ }));
@@ -68,6 +92,7 @@ it("uses zero-based heatmap coordinates and keeps the sign of a saved zero", () 
   renderWithApp(<TinyEvidence trace={{ ...initial, parameters: { ...initial.parameters,
     "tok_emb.weight": { shape: [2, 2], after: [-2, -0, 0, -1] },
   } }} depth="Technical" />);
+  fireEvent.click(screen.getByRole("button",{name:"Inspect"}));
   const map = screen.getByRole("group", { name: /Saved weight heatmap/ });
   fireEvent.keyDown(map, { key: "ArrowRight" });
   expect(screen.getByTestId("heatmap-readout")).toHaveTextContent("Token 0 → Column 1: -0");
@@ -152,7 +177,8 @@ it.each([
 it("pins the exact feed-forward neuron chosen by keyboard and opens that captured array in Inspect", () => {
   const trace = {...captured, forward:{...captured.forward, mlp_input:{shape:[1,2,1],values:[10,20]}, mlp_output:{shape:[1,2,1],values:[30,40]}}};
   renderWithApp(<TinyEvidence trace={trace} depth="Beginner"/>);
-  fireEvent.change(screen.getByLabelText("Lesson"),{target:{value:"9"}});
+  fireEvent.click(screen.getByRole("button",{name:"View network connections"}));
+  expect(screen.getByLabelText("Current Tiny lesson")).toHaveFocus();
   fireEvent.keyDown(screen.getByRole("button",{name:"After GELU column 2: 1"}),{key:"Enter"});
   fireEvent.click(screen.getByRole("button",{name:"Pin this reading"}));
   const pinned = screen.getByLabelText("Pinned Tiny reading");

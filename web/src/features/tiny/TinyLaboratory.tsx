@@ -1,13 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api/client";
+import type { TokeniserType } from "../../api/types";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { visibleText } from "../../components/TokenStrip";
 import { useAccessRequired } from "../access/session";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { guideForScreen } from "../guides/guideSlugs";
-import { tokenisersQuery } from "../tokenisers/queries";
+import { tokenisersQuery, typeLabel } from "../tokenisers/queries";
 import { TinyEvidence } from "./TinyEvidence";
 import { active, base, count, type Depth, type Detail, type Run, type Trace, type Receipt } from "./types";
 import "./tiny.css";
@@ -43,17 +45,40 @@ function useAction() {
   return { run, error, pending };
 }
 
+// The first line of the authored recipe, including its line break.
+const wordPieces = ["the", " ", "red", " ", "hen", " ", "sat", " ", "on", " ", "the", " ", "mat", ".", "\n"];
+const recipeLine = wordPieces.join("");
+const recipeSplits = [{ label: "Character", pieces: Array.from(recipeLine) }, { label: "Whole-word", pieces: wordPieces }];
+
+function RecipeTokenisation() {
+  return <figure className="tiny-example">
+    <figcaption><strong>Same recipe line, different pieces</strong></figcaption>
+    <p>The recipe repeats <q>{recipeLine.trimEnd()}</q> and <q>the red cat sat on the mat.</q> on separate lines. The pieces below show the first line. ␣ marks a space and ↵ marks the line break.</p>
+    {recipeSplits.map(({ label, pieces }) => <div key={label}>
+      <p><strong>{label}</strong> · {pieces.length} tokens</p>
+      <ol className="token-strip" aria-label={`${label} pieces`}>
+        {pieces.map((piece, index) => <li key={index}>
+          <code className={`token token--${index % 2 ? "b" : "a"}`}>{visibleText(piece)}</code>
+        </li>)}
+      </ol>
+    </div>)}
+    <p>Whole-word keeps each known word together. Spaces, punctuation and line breaks are separate pieces. The model reads one ID per piece, so its 16 positions can cover more of this line with Whole-word. Pieces missing from the saved vocabulary, including unfamiliar spellings, use the unknown ID 0 and decode as <code>�</code>.</p>
+  </figure>;
+}
+
 function NewModel({opened}: {opened: (id: string) => void}) {
   const datasets = useQuery(datasetsQuery), tokenisers = useQuery(tokenisersQuery);
   const [datasetId, setDataset] = useState("");
   const [tokeniserId, setTokeniser] = useState("");
+  const [recipeTokeniser, setRecipeTokeniser] = useState<Extract<TokeniserType, "char" | "word">>("char");
   const [horizon, setHorizon] = useState("32");
   const [confirmed, setConfirmed] = useState(false);
   const action = useAction();
   const dataset = datasets.data?.find(d => d.id === datasetId);
   const match = tokenisers.data?.filter(t => t.dataset_id === datasetId && t.status === "ready") ?? [];
   const selected = match.find(t => t.id === tokeniserId);
-  const body = {dataset_id: datasetId || null, tokeniser_id: tokeniserId || null, horizon: Number(horizon), confirm_private: confirmed};
+  const body = {dataset_id: datasetId || null, tokeniser_id: tokeniserId || null, horizon: Number(horizon), confirm_private: confirmed,
+    ...(datasetId ? {} : { recipe_tokeniser: recipeTokeniser })};
   return <section className="tiny-panel" aria-label="Initialise a tiny model">
     <h2>Start before the first update</h2>
     <p>Choose the text and how many updates the model may take. The worker prepares the text, creates the weights and saves step 0. The first training example waits until you ask for an update.</p>
@@ -63,13 +88,18 @@ function NewModel({opened}: {opened: (id: string) => void}) {
           <option value="">The red hen and the red cat · authored recipe</option>
           {datasets.data?.filter(datasetIsUsable).map(d => <option key={d.id} value={d.id}>{d.name}{d.private ? " (private)" : ""}</option>)}
         </select></label>
+        {!datasetId && <label>Recipe tokeniser <select value={recipeTokeniser} disabled={action.pending}
+          onChange={e => setRecipeTokeniser(e.target.value === "word" ? "word" : "char")}>
+          <option value="char">Character</option>
+          <option value="word">Whole-word</option>
+        </select></label>}
         {datasetId && <label>Matching tokeniser <select value={tokeniserId} disabled={action.pending} onChange={e => setTokeniser(e.target.value)}>
           <option value="">Choose a ready tokeniser</option>
-          {match.map(t => <option value={t.id} key={t.id}>{t.type} · {t.vocab_size} entries · {t.id}</option>)}
+          {match.map(t => <option value={t.id} key={t.id}>{typeLabel(t.type)} · {t.vocab_size} entries · {t.id}</option>)}
         </select></label>}
         <label>Planned updates <input type="number" value={horizon} min={1} max={128} step={1} required onChange={e => setHorizon(e.target.value)} disabled={action.pending}/></label>
       </div>
-      {!datasetId && <p><q>the red hen sat on the mat.</q> and <q>the red cat sat on the mat.</q> repeat on separate lines. The recipe fits a vocabulary of characters on its training split. Each letter, space and line break has a token ID.</p>}
+      {!datasetId && <RecipeTokenisation />}
       {dataset?.private && <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/> Use this private dataset</label>}
       {datasetId && !match.length && <p>No ready matching tokeniser. <Link to="/tokenisers">Open Tokenisers</Link></p>}
       {selected && selected.vocab_size > 128 && <p>This vocabulary exceeds the 128-entry lesson limit. <Link to="/train">Use ordinary Train</Link>.</p>}
@@ -97,7 +127,9 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
   const [prediction, setPrediction] = useState<{step: number; trace_step: number; revision: string; probabilities: number[][]} | null>(null);
   const lessonPanel = useRef<HTMLElement>(null);
   const focusLesson = useRef(false);
+  const pendingCapture = useRef<{request: string; step: number; sourceRevision: string; private: boolean} | null>(null);
   const run = q.data;
+  const busy = active(run?.status);
   const remaining = run ? Math.max(0, run.horizon - Math.max(run.step, 0)) : undefined;
   const previousRemaining = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -111,6 +143,15 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
   }, [remaining, steps]);
   const privacy = !!run?.private;
   const canRead = !!run && !q.error && (!privacy || confirmed);
+  const openReceipt = useCallback((saved: Receipt) => {
+    if (!canRead) return;
+    pendingCapture.current = null;
+    focusLesson.current = true;
+    setDesired(saved.step);
+    setView({step:saved.step, private:privacy, revision:saved.revision, sourceRevision:saved.source_revision,
+      expires:Date.now()+15*60_000, checkpoint:saved.status !== "captured"});
+    setPrediction(null);
+  }, [canRead, privacy]);
   const receipt = view && run?.receipts.find(item => item.step === view.step);
   const changed = !!view && !!run && (!receipt || receipt.revision !== view.revision || receipt.source_revision !== view.sourceRevision);
   const hasView = !!view && canRead && view.private === privacy && !changed && view.expires > Date.now();
@@ -134,6 +175,21 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
     setConfirmed(false); setView(null); setPrediction(null);
   }, [privacy]);
   useEffect(() => {
+    const capture = pendingCapture.current;
+    if (!capture) return;
+    if (!canRead || capture.private !== privacy || action.error) {
+      pendingCapture.current = null;
+      return;
+    }
+    if (!run || busy || action.pending) return;
+    const saved = run.receipts.find(item => item.step === capture.step && item.request === capture.request &&
+      item.status === "captured" && item.source_revision === capture.sourceRevision);
+    if (saved && run.step === capture.step) openReceipt(saved);
+    else if (run.step >= capture.step || run.operations.some(op => op.request === capture.request && op.status !== "pending")) {
+      pendingCapture.current = null;
+    }
+  }, [run, busy, canRead, privacy, action.pending, action.error, openReceipt]);
+  useEffect(() => {
     if (hasView && trace.data && focusLesson.current && lessonPanel.current) {
       focusLesson.current = false;
       lessonPanel.current.focus();
@@ -142,7 +198,6 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
   }, [hasView, trace.data]);
   if (q.isPending) return <Loading label="Opening the tiny run"/>;
   if (q.error || !run) return <ErrorState error={q.error} retry={() => void q.refetch()}/>;
-  const busy = active(run.status);
   const invalidCount = !Number.isInteger(Number(steps)) || Number(steps) < 1 || Number(steps) > (remaining ?? 0);
   const uncertain = run.operations.find(op => op.status === "uncertain");
   const latest = run.receipts.at(-1);
@@ -155,27 +210,28 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
   const advance = (capture: boolean) => {
     if (!run.revision) return;
     const body = {count: capture ? 1 : Number(steps), capture, revision: run.revision, confirm_private: confirmed};
-    void action.run(JSON.stringify(body), (key, signal) => api.post<Detail>(`${url}/advance`, {...body, request_id: key}, {signal}), next => {
-      setDesired(null); setView(null); setPrediction(null); refresh(next);
+    void action.run(JSON.stringify(body), (key, signal) => {
+      pendingCapture.current = capture ? {request: key, step: run.step + 1, sourceRevision: body.revision, private: privacy} : null;
+      return api.post<Detail>(`${url}/advance`, {...body, request_id: key}, {signal});
+    }, next => {
+      if (!capture || pendingCapture.current) {
+        setDesired(null); setView(null); setPrediction(null);
+      }
+      refresh(next);
     });
   };
   const evidence = hasView ? trace.data : undefined;
-  const openReceipt = (saved: Receipt) => {
-    if (!canRead) return;
-    focusLesson.current = true;
-    setDesired(saved.step);
-    setView({step:saved.step, private:privacy, revision:saved.revision, sourceRevision:saved.source_revision,
-      expires:Date.now()+15*60_000, checkpoint:saved.status !== "captured"});
-    setPrediction(null);
-  };
   return <section className="tiny-panel" aria-label="Saved tiny model">
     <div className="tiny-heading"><h2>{run.dataset}</h2><button className="button" onClick={exit}>Choose another run</button></div>
+    {run.tokeniser_type && <p>Tokeniser · {typeLabel(run.tokeniser_type)}</p>}
     <p className="tiny-status" role="status">{busy ? run.status : run.step === run.horizon ? "Experiment complete" : run.status === "stopped" ? "Stopped at a saved boundary" : run.status} ·
       {" "}{Math.max(0,run.step)} of {run.horizon} planned updates · {count(run.disk_bytes)} bytes on disk</p>
     {run.error && <p role="alert">{run.error.message} {run.error.hint}</p>}
     {uncertain && <p role="alert">{uncertain.reason} Further updates are blocked until the saved files can be verified.
       {" "}You can still inspect earlier saved steps.</p>}
-    {run.private && <label><input type="checkbox" checked={confirmed} onChange={e => {setConfirmed(e.target.checked); setView(null); setPrediction(null);}}/> Show private model evidence</label>}
+    {run.private && <label><input type="checkbox" checked={confirmed} onChange={e => {
+      pendingCapture.current = null; setConfirmed(e.target.checked); setView(null); setPrediction(null);
+    }}/> Show private model evidence</label>}
     {!hasView && selected && <section className="tiny-example" aria-label="Where to start learning">
       <h3>{selected.step === 0 ? "Before learning: the numbers already exist" : selected.status === "captured" ? `Open the lesson saved at update ${selected.step}` : "This step saved weights, without a lesson recording"}</h3>
       <p>{selected.step === 0
@@ -192,20 +248,24 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
       <label>Steps to continue <input type="number" value={steps} disabled={!remaining} min={1} max={remaining} onChange={e => {setSteps(e.target.value); setCountNotice("");}}/></label>
       <button className="button" disabled={!canRead || busy || !!uncertain || !run.revision || invalidCount || action.pending}
         onClick={() => advance(false)}>Continue</button>
-      {busy && <button className="button" disabled={action.pending} onClick={() => void action.run("stop",
-        (_, signal) => api.post(`/api/runs/${id}/stop`, {}, {signal}), () => refresh())}>Stop</button>}
+      {busy && <button className="button" disabled={action.pending} onClick={() => {
+        pendingCapture.current = null;
+        void action.run("stop", (_, signal) => api.post(`/api/runs/${id}/stop`, {}, {signal}), () => refresh());
+      }}>Stop</button>}
     </div>
     <p><strong>{remaining} updates remain.</strong> An update means: read a window of training text, predict its next pieces, measure the error, then adjust the model’s weights once. The fixed total is the experiment you chose, not a claim that the model has finished learning.</p>
     <progress value={Math.max(0, run.step)} max={run.horizon} aria-label="Completed training updates" />
     {countNotice && <p role="status">{countNotice}</p>}
     {!!remaining && invalidCount && <p role="status">Enter a whole number from 1 to {remaining} to continue. This run cannot go beyond its planned {run.horizon} updates.</p>}
-    <p>One captured update records the actual calculations and saves the resulting weights. Continue saves each step’s weights and optimiser without recording those temporary calculations.
+    <p>One captured update records the actual calculations, saves the resulting weights and opens the lesson. Continue saves each step’s weights and optimiser without recording those temporary calculations.
       {" "}{!remaining && <>This run reached its fixed horizon. <Link to="/train">Start a larger experiment in Train.</Link></>}</p>
     <p><strong>Inspect without training:</strong> choose a saved step, then replay it below. Replay reads the calculations that were recorded; it does not repeat the weight update.</p>
-    <div className="tiny-actions"><label>Saved step <select value={selected?.step ?? ""} onChange={e => {setDesired(Number(e.target.value)); setView(null); setPrediction(null);}}>
+    <div className="tiny-actions"><label>Saved step <select value={selected?.step ?? ""} onChange={e => {
+      pendingCapture.current = null; setDesired(Number(e.target.value)); setView(null); setPrediction(null);
+    }}>
       {run.receipts.map(r => <option value={r.step} key={r.step}>Step {r.step} · {r.status.replaceAll("_", " ")}</option>)}</select></label>
       <button className="button" disabled={!canRead || !selected} onClick={() => selected && openReceipt(selected)}>{selected?.status !== "captured" ? "Inspect saved weights" : selected?.step ? "Replay saved update" : "Inspect starting weights"}</button>
-      {hasView && <button className="button" onClick={() => {setView(null); setPrediction(null);}}>Clear evidence</button>}
+      {hasView && <button className="button" onClick={() => {pendingCapture.current = null; setView(null); setPrediction(null);}}>Clear evidence</button>}
     </div>
     {selected && <p>Full checkpoint · {count(selected.checkpoint_bytes)} bytes. {selected.status === "missing_trace" ?
       "The weights were saved, but the update’s trace is missing. Repeating the request does not repeat the update." :
@@ -243,7 +303,7 @@ export default function TinyLaboratory() {
       <p>Make a model small enough to see every weight. Save its starting state, train on one real example, then trace how that example changed its next prediction.</p>
       <Link to={guideForScreen.train}>Training guide</Link></header>
     {!id && <LearningFlow label="How text teaches this model" steps={[
-      {label:"Writing supplies answers",detail:"The next piece in the saved text is the expected answer.",why:"The writing provides its own labels; nobody has to label every next letter.",visual:"text"},
+      {label:"Writing supplies answers",detail:"The next piece in the saved text is the expected answer.",why:"The writing provides its own labels. The tokeniser supplies the pieces.",visual:"text"},
       {label:"The model makes guesses",detail:"Its current weights turn numbered pieces into next-piece chances.",why:"A newly initialised model can calculate, but has not learned from this text.",visual:"scores"},
       {label:"Training adjusts weights",detail:"Compare guesses with the real next pieces and make one numerical update.",why:"Repeating this process can improve predictions. It does not copy the text file into the model.",visual:"adjust"},
     ]}/>}
@@ -251,7 +311,7 @@ export default function TinyLaboratory() {
       <option>Beginner</option><option>Technical</option><option>Developer</option></select></label>
       <label>Lesson run <select value={id} onChange={e => open(e.target.value)}><option value="">New tiny model</option>
         {id && !list.data?.runs.some(r => r.id === id) && <option value={id}>{id}</option>}
-        {list.data?.runs.map(r => <option key={r.id} value={r.id}>{r.dataset} · {r.id} · {Math.max(r.step, 0)}/{r.horizon}</option>)}</select></label></div>
+        {list.data?.runs.map(r => <option key={r.id} value={r.id}>{r.dataset}{r.tokeniser_type && ` · ${typeLabel(r.tokeniser_type)}`} · {r.id} · {Math.max(r.step, 0)}/{r.horizon}</option>)}</select></label></div>
     {list.isPending && <Loading label="Loading saved tiny models"/>}
     {list.error && <ErrorState error={list.error} retry={() => void list.refetch()}/>}
     {list.data && !list.data.runs.length && !id && <Empty title="No saved tiny models yet" hint="Initialise the recipe below to save your first starting state."/>}

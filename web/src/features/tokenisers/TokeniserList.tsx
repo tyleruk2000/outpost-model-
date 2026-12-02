@@ -15,7 +15,7 @@ import { TokeniserStatus } from "./TokeniserStatus";
 import { TableScroll } from "../../components/TableScroll";
 
 function TokeniserMethods() {
-  const label = "How character and byte-pair tokenisers differ";
+  const label = "How tokenisers split the same text";
   return <section className="section" aria-labelledby="tokeniser-methods">
     <h2 className="section__title" id="tokeniser-methods">{label}</h2>
     <TableScroll label={label}>
@@ -24,15 +24,18 @@ function TokeniserMethods() {
         <tbody>
           <tr><th scope="row">Character</th><td>One ID per character, <code>a</code> then <code>b</code>.</td>
             <td>Characters in ID order, starting at 1. ID 0 represents an unknown character.</td></tr>
+          <tr><th scope="row">Whole-word</th><td>One ID for <code>ab</code> if it is in the vocabulary. Otherwise it uses the unknown ID.</td>
+            <td>Known words and other pieces in ID order. Spaces and punctuation stay separate.</td></tr>
           <tr><th scope="row">Byte-pair</th><td>Starts with the bytes for <code>a</code> and <code>b</code>. A matching saved rule can join them into <code>ab</code>.</td>
             <td>Pairs of IDs in merge order, with each pair’s count during fitting. Loading the pairs rebuilds the pieces and their IDs.</td></tr>
         </tbody>
       </table>
     </TableScroll>
     <details className="explain__details">
-      <summary>Read how the two tokenisers work</summary>
+      <summary>Read how the tokenisers work</summary>
       <div className="explain-pair">
         <ExplainPanel topic="tokens_char" />
+        <ExplainPanel topic="tokens_word" />
         <ExplainPanel topic="tokens_bpe" />
       </div>
     </details>

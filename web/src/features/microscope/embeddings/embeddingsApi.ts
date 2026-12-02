@@ -1,4 +1,5 @@
 import { ApiError } from "../../../api/client";
+import type { TokeniserType } from "../../../api/types";
 import { exactText, visibleText } from "../../../components/TokenStrip";
 import { requireAccess, sessionGeneration } from "../../access/session";
 import type { MicroscopeSelection } from "../selection";
@@ -12,7 +13,7 @@ export type Frame = Readonly<{
 }>;
 export type Receipt = Readonly<{
   method: "fixed_reference_pca_v1"; reference: SavedSource; tensor: "tok_emb.weight"; shape: readonly [number, number];
-  tokeniser: Readonly<{ id: string; type: "char" | "bpe"; sha256: string }>;
+  tokeniser: Readonly<{ id: string; type: TokeniserType; sha256: string }>;
   pieces: readonly TokenPiece[];
   basis: Readonly<{ mean: readonly number[]; axes: readonly (readonly number[])[]; rank: number;
     eigenvalue_threshold: number; tied_blocks: readonly (readonly [number, number])[] }>;

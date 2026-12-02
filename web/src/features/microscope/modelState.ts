@@ -1,4 +1,5 @@
 import { api, ApiError } from "../../api/client";
+import type { TokeniserType } from "../../api/types";
 import { runPath } from "../runs/queries";
 import type { MicroscopeSelection } from "./selection";
 import type { PlaybackFrame } from "./timeline/useSavedPlayback";
@@ -32,7 +33,7 @@ export interface ModelManifest {
   // The saved seed can exceed Number.MAX_SAFE_INTEGER. Its exact value is in the raw response.
   settings: { seed: number; batch_size: number; steps: number; learning_rate: number; weight_decay: number;
     warmup_steps: number; grad_clip: number; sampling: "random" | "epochs" };
-  tokeniser: { id: string; type: "char" | "bpe"; sha256: string };
+  tokeniser: { id: string; type: TokeniserType; sha256: string };
   capabilities: string[];
 }
 

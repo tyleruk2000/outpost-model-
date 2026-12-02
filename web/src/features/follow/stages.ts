@@ -12,7 +12,7 @@ export const stages = [
   { title: "Make a vocabulary", input: "Text used to fit a tokeniser", output: "A fixed piece-to-ID dictionary", visual: "lookup",
     what: "The tokeniser gives each recognised piece of text a number, called its token ID.",
     why: "The model needs a consistent set of pieces to read and predict. ID 12 points to a vocabulary entry; twelve is not its meaning or importance.",
-    how: "Character tokenisers collect individual characters. Byte-pair tokenisers learn joins between frequent neighbouring byte pieces. The saved vocabulary stays fixed while this model’s weights train.",
+    how: "Character tokenisers collect individual characters. Whole-word tokenisers save frequent words and other pieces. Byte-pair tokenisers learn joins between frequent neighbouring byte pieces. The saved vocabulary stays fixed while this model’s weights train.",
     change: "Tokeniser fitting and model training are different operations. A saved vocabulary alone cannot prove every historical fitting count.", guide: "concepts-tokens" },
   { title: "Turn text into IDs", input: "Prepared writing and saved vocabulary", output: "An ordered stream of token IDs", visual: "pieces",
     what: "Text becomes a sequence of dictionary numbers. Spaces and punctuation are pieces too.",

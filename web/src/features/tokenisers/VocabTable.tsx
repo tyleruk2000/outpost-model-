@@ -36,6 +36,7 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
   const titleId = useId();
   const resultsId = useId();
   const bpe = type === "bpe";
+  const word = type === "word";
   const saved = vocab.data;
   const summary = useMemo(() => saved ? summariseVocabulary(saved.tokens, bpe, graph) : undefined, [saved, bpe, graph]);
   const length = lengthFilter?.revision === saved?.revision && lengthFilter && summary?.counts.has(lengthFilter.length)
@@ -89,7 +90,7 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
                     </th>
                   </>
                 ) : (
-                  <th scope="col">Code point</th>
+                  <th scope="col">{word ? "Code points" : "Code point"}</th>
                 )}
               </tr>
             </thead>
@@ -127,7 +128,9 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
                         <td className="data-table__num">{merge ? formatCount(merge.count) : ""}</td>
                       </>
                     ) : (
-                      <td className="data-table__mono">{token.id === 0 ? <span className="data-table__meta">the unknown token</span> : codePoint(token.text)}</td>
+                      <td className="data-table__mono">{token.id === 0
+                        ? <span className="data-table__meta">the unknown token</span>
+                        : word ? formatCount(Array.from(token.text).length) : codePoint(token.text)}</td>
                     )}
                   </tr>
                 );
@@ -148,7 +151,7 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
       <h2 className="section__title" id={titleId}>Vocabulary</h2>
       {vocab.isSuccess && saved && summary && summary.total > 0 && (
         <>
-          <VocabularyOverview bpe={bpe} hasRules={graph !== undefined} summary={summary} filter={length} controls={resultsId}
+          <VocabularyOverview bpe={bpe} word={word} hasRules={graph !== undefined} summary={summary} filter={length} controls={resultsId}
             onFilter={length => setLengthFilter(length === null ? null : { revision: saved.revision, length })} />
           {selectedRule && <VocabularyConstruction rule={selectedRule}
             canInspect={id => operands.some(token => token.id === id)}

@@ -89,6 +89,19 @@ describe("exact token frequencies", () => {
     expect(within(table).getAllByRole("cell", { name: "No relative frequency" })).toHaveLength(6);
   });
 
+  it("reads whole words as literal text and preserves the unknown entry", async () => {
+    const user = userEvent.setup();
+    setup({ primary }, { [`POST ${base}/result`]: {
+      body: { ...result, observed_ids: 3, counts: [1, 2],
+        vocabulary: { ...result.vocabulary, type: "word", pieces: ["�", "red"] } },
+    } });
+    await count(user);
+    const most = await screen.findByRole("region", { name: "Most common pieces" });
+    expect(within(most).getByRole("button", { name: /ID 1, red, 2 occurrences/ })).toBeVisible();
+    await user.click(within(most).getByRole("button", { name: /ID 0, Unknown piece/ }));
+    expect(screen.getByText(/uses this ID for a piece missing from its vocabulary/)).toBeVisible();
+  });
+
   it("paginates frozen BPE IDs, preserves partial bytes and searches unused entries", async () => {
     const user = userEvent.setup();
     const pieces = Array.from({ length: 257 }, (_, id) => id === 256 ? btoa("a\xc3") : btoa(String.fromCharCode(id)));

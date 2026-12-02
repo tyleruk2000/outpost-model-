@@ -1,17 +1,21 @@
+import type { TokeniserType } from "../../api/types";
+
 export const base = "/api/tiny-laboratory/runs";
 export type Depth = "Beginner" | "Technical" | "Developer";
 export interface Receipt {
+  request?: string;
   step: number; revision: string; source_revision: string | null;
   status: "captured" | "checkpoint_only" | "missing_trace"; checkpoint_bytes: number;
 }
 export interface Run {
   id: string; dataset: string; dataset_id: string; tokeniser_id: string; private: boolean;
+  tokeniser_type?: TokeniserType | null;
   horizon: number; step: number; status: string; disk_bytes: number; checkpoints: number[];
   error: {message: string; hint?: string} | null;
 }
 export interface Detail extends Run {
   revision: string | null; receipts: Receipt[];
-  operations: {status: string; step?: number; target: number; reason?: string}[];
+  operations: {request?: string; status: string; step?: number; target: number; reason?: string}[];
 }
 export interface Tensor {shape: number[]; values: number[]}
 export interface Parameter {

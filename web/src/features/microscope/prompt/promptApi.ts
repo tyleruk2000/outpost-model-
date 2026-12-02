@@ -1,4 +1,5 @@
 import { api, ApiError } from "../../../api/client";
+import type { TokeniserType } from "../../../api/types";
 import type { MicroscopeSelection, MicroscopeSelectionPair } from "../selection";
 
 export type PromptInput = { kind: "text"; text: string } | {
@@ -20,7 +21,7 @@ export interface PromptSource {
   revision: string;
   format: "snapshot" | "checkpoint";
   architecture: PromptBuild;
-  tokeniser: { id: string; type: "char" | "bpe"; sha256: string };
+  tokeniser: { id: string; type: TokeniserType; sha256: string };
 }
 
 export interface PromptBuild {

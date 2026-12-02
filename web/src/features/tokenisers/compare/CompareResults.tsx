@@ -6,7 +6,7 @@ import { typeLabel } from "../queries";
 import { byteHex } from "../tokeniserOriginModel";
 import type { ComparedArm, ComparedPiece, Comparison, InputEvidence } from "./compareApi";
 
-function PieceEvidence({ piece, input }: { piece: ComparedPiece; input: Uint8Array }) {
+function PieceEvidence({ piece, input, type }: { piece: ComparedPiece; input: Uint8Array; type: ComparedArm["type"] }) {
   const bytes = input.subarray(piece.byte_start, piece.byte_end);
   const partial = piece.kind === "partial_utf8";
   return <div className="tokeniser-compare__piece" aria-live="polite">
@@ -19,7 +19,9 @@ function PieceEvidence({ piece, input }: { piece: ComparedPiece; input: Uint8Arr
     </dl>
     {piece.kind === "unknown" && <p>The submitted text <code>{
       exactText(new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes))
-    }</code> contains an unseen code point. Character uses the unknown ID and decodes it as �.</p>}
+    }</code> {type === "word"
+      ? "is outside the saved whole-word vocabulary. Whole-word uses the unknown ID and decodes it as �."
+      : "contains an unseen code point. Character uses the unknown ID and decodes it as �."}</p>}
     {partial && <p>This piece starts or ends inside a Unicode code point. It can also contain complete code points. The preview uses � for incomplete bytes. Byte-pair joins the pieces before decoding the whole text.</p>}
   </div>;
 }
@@ -50,7 +52,7 @@ function ComparedTokeniser({ side, arm, evidence, input }: {
     {count > 0 ? <>
       <TokenStrip tokens={arm.pieces} label={`Pieces from tokeniser ${side}`} selected={selected} marks={marks}
         onSelect={setSelected} isPartial={token => partial.has(token.id)} />
-      {piece ? <PieceEvidence piece={piece} input={input} />
+      {piece ? <PieceEvidence piece={piece} input={input} type={arm.type} />
         : <p className="section__note">Choose a piece to read its exact ID and bytes.</p>}
     </> : <p>No pieces for empty input.</p>}
     <div className="tokeniser-compare__decoded">

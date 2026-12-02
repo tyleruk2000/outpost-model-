@@ -1,5 +1,52 @@
 import { expect, test } from "@playwright/test";
 
+test("whole-word Tiny teaches initial, captured and checkpoint-only states", async ({page})=>{
+  const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto("/tiny-laboratory");
+  await page.getByLabel("Recipe tokeniser").selectOption("word");
+  await expect(page.getByRole("list",{name:"Whole-word pieces",exact:true})).toContainText("hen");
+  await page.getByLabel("Planned updates").fill("2");
+  await page.getByRole("button",{name:"Initialise",exact:true}).click();
+  await expect(page.getByText(/Stopped at a saved boundary · 0 of 2/)).toBeVisible();
+  await page.getByRole("button",{name:"Begin with starting weights"}).click();
+  await expect(page.getByRole("region",{name:"Feed-forward network connections"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Learn",exact:true})).toHaveAttribute("aria-pressed","true");
+  for(const width of [1440,390]) {
+    await page.setViewportSize({width,height:900});
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  if(process.env.MODELLAB_SCREENSHOTS_DIR){
+    await page.setViewportSize({width:1440,height:900});
+    await page.addStyleTag({content:".tiny-relations{max-width:700px}"});
+    await page.getByRole("region",{name:"Feed-forward network connections"}).screenshot({path:`${process.env.MODELLAB_SCREENSHOTS_DIR}/tiny-starting-network.png`,style:".shell__header{visibility:hidden!important}"});
+  }
+  await page.getByRole("button",{name:"Run one update and capture"}).click();
+  await expect(page.getByRole("heading",{name:"Follow the saved update"})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Training example",exact:true})).toBeVisible();
+  await expect(page.getByLabel("Decoded training window")).toContainText(/the|red|hen|cat|sat|mat/);
+  await page.getByRole("button",{name:"View network connections",exact:true}).press("Enter");
+  await expect(page.getByRole("region",{name:"Current Tiny lesson"})).toBeFocused();
+  await expect(page.getByRole("region",{name:"Feed-forward network connections"})).toContainText("8 → 32 → 8");
+  await page.getByLabel("Steps to continue").fill("1");
+  await page.getByRole("button",{name:"Continue",exact:true}).click();
+  await expect(page.getByText(/Experiment complete · 2 of 2/)).toBeVisible();
+  await page.getByRole("button",{name:"Open these saved numbers"}).click();
+  await expect(page.getByRole("button",{name:"Learn",exact:true})).toHaveAttribute("aria-pressed","true");
+  await page.getByRole("combobox",{name:"Lesson",exact:true}).selectOption("9");
+  await expect(page.getByRole("heading",{name:"Feed-forward networks",exact:true})).toBeVisible();
+  await expect(page.getByText(/No sentence is flowing through this diagram/)).toBeVisible();
+  const runId=await page.getByRole("combobox",{name:"Lesson run",exact:true}).inputValue();
+  const runInfo=await (await page.request.get(`/api/tiny-laboratory/runs/${runId}`)).json();
+  expect(runInfo.tokeniser_type).toBe("word");
+  await page.goto(`/tokenisers/${runInfo.tokeniser_id}`);
+  await page.getByLabel("Text to tokenise").fill("the spacecraft");
+  await expect(page.getByRole("listbox",{name:"Tokens of the text"})).toContainText("the");
+  await expect(page.locator(".counts")).toContainText("3 tokens");
+  await expect(page.locator(".counts")).toContainText("1 unknown");
+  expect(errors).toEqual([]);
+});
+
 test("tiny model saves, captures, replays and resumes from its ordinary checkpoints", async ({ page }) => {
   const failures: string[] = [];
   page.on("pageerror", e => failures.push(e.message));
@@ -10,9 +57,13 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
   await expect(page.getByText(/Stopped at a saved boundary · 0 of 3/)).toBeVisible();
   await page.getByRole("button", {name: "Begin with starting weights"}).press("Enter");
   await expect(page.getByRole("heading", {name:"Where the numbers start"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Learn",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByRole("region",{name:"Feed-forward network connections"})).toContainText("8 → 32 → 8");
+  await expect(page.getByText(/No sentence is flowing through this diagram/)).toBeVisible();
+  await page.getByRole("combobox",{name:"Lesson",exact:true}).selectOption("9");
+  await expect(page.getByRole("heading",{name:"Feed-forward networks",exact:true})).toBeVisible();
   await page.getByRole("button", {name: "Run one update and capture"}).click();
   await expect(page.getByText(/Stopped at a saved boundary · 1 of 3/)).toBeVisible();
-  await page.getByRole("button", {name: "Open captured lesson"}).press("Enter");
   await expect(page.getByRole("region",{name:"Opened saved lesson"})).toBeFocused();
   await expect.poll(async () => {
     const lesson = await page.getByRole("heading", {name:"Follow the saved update"}).boundingBox();
@@ -20,6 +71,10 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
     return !!lesson && !!header && lesson.y >= header.y + header.height;
   }).toBe(true);
   await expect(page.getByRole("heading", {name:"What follows this piece in the training text?"})).toBeVisible();
+  await page.getByRole("button",{name:"View network connections",exact:true}).press("Enter");
+  await expect(page.getByRole("region",{name:"Feed-forward network connections"})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Current Tiny lesson"})).toBeFocused();
+  await page.getByRole("combobox",{name:"Lesson",exact:true}).selectOption("0");
   await page.getByRole("button", {name:"Reveal the answer"}).click();
   await expect(page.getByLabel("Expected next piece")).toBeVisible();
   if (process.env.MODELLAB_SCREENSHOTS_DIR) {

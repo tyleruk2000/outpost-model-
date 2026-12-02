@@ -9,7 +9,14 @@ float32 on the CPU with AdamW.
 ## Start with a model that has not trained
 
 Choose the authored red-hen text or your own ready dataset and matching
-tokeniser. Choose the total number of planned updates before initialising;
+tokeniser. The authored recipe offers **Character** and **Whole-word**. Its
+first line, including the line break, takes 28 character tokens or 15 whole-word
+tokens. Each known word takes one position with Whole-word, and spaces,
+punctuation and line breaks take separate positions. Text pieces outside
+its saved vocabulary use ID 0 and decode as `�`. An existing run continues to
+use the tokeniser saved with it.
+
+Choose the total number of planned updates before initialising;
 the default is 32 and the maximum for this laboratory is 128. This total controls
 the learning-rate schedule and stays fixed.
 
@@ -30,16 +37,17 @@ flowchart LR
 ```
 
 The same source pieces become both practice inputs and expected answers: the
-answer for each position is the next piece in the text. Character tokens keep
-this small recipe readable; they are not the only real-world tokenisation choice.
-Own tokenisers must have no more than 128 entries here. Larger vocabularies remain
-available in ordinary Train; the laboratory does not silently truncate yours.
+answer for each position is the next piece in the text. To try Whole-word
+on your own text, make a tokeniser in **Tokenisers** with a maximum vocabulary
+size of 128 or less, then select it here. Tiny accepts ready tokenisers with up
+to 128 entries. Byte-pair starts with 256 byte entries and is available in
+ordinary **Train**.
 
 ## Watch one actual update
 
 Choose **Run one update and capture**. One real training operation produces both
-the newly saved checkpoint and the numerical capture. Replay does not run it
-again. Follow the input/target pair, embedding lookup, forward arrays, loss,
+the newly saved checkpoint and the numerical capture. The lesson opens when
+the capture is ready. Replay does not run the update again. Follow the input/target pair, embedding lookup, forward arrays, loss,
 gradients, AdamW arithmetic and changed weights.
 
 | Value | What it is | What changes it? |

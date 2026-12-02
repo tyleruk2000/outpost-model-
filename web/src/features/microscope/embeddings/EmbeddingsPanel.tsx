@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { formatCount } from "../../../components/format";
 import { guideHref } from "../../guides/guideSlugs";
+import { typeLabel } from "../../tokenisers/queries";
 import { useMicroscopeSelection, type MicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
 import { usePlaybackReadiness } from "../timeline/readiness";
 import type { PlaybackFrame } from "../timeline/useSavedPlayback";
@@ -365,7 +366,7 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow, pause
       <p>Reference rank {receipt.basis.rank}. {receipt.basis.tied_blocks.length > 0
         ? "Nearly equal directions use a fixed orientation chosen from the native columns."
         : "The displayed directions have no tied group at the reference tolerance."}</p>
-      <p>Frozen {receipt.tokeniser.type === "char" ? "Character" : "byte-pair"} tokeniser <code>{receipt.tokeniser.id}</code>
+      <p>Frozen {typeLabel(receipt.tokeniser.type)} tokeniser <code>{receipt.tokeniser.id}</code>
         {" "}· <code>{receipt.tokeniser.sha256}</code></p>
       <ul className="embeddings-evidence-sources">{receipt.frames.map(frame => <li key={frame.source.step}>
         {title(frame.source.step)} · {sourceFormat(frame.source)} · <code>{frame.source.revision}</code>
@@ -535,7 +536,7 @@ export function EmbeddingsPanel(props: Props) {
     <header>
       <h2 id={heading}>Embedding maps</h2>
       <p>Every token ID selects a row of learned numbers. Each point is one saved token seen along two or three directions.
-        A Character token is usually one character. A byte-pair token can hold a byte or a joined piece.</p>
+        A Character token holds one code point. A Whole-word token can hold a word. A Byte-pair token can hold a byte or a joined piece.</p>
       <Link to={guideHref("docs/inspect-embedding-movement.md")}>Watch saved embedding rows change from the terminal</Link>
     </header>
     {pair ? <SelectedEmbeddings key={scope} {...props} pair={pair} />

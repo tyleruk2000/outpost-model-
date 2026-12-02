@@ -1356,6 +1356,12 @@ own weights. See [embeddings](concepts/embeddings.md).
 
 The sum of input values multiplied by their corresponding weights. The checkpoint lesson shows this sum before the separate bias is added; its full table lists every product. See [neurons](concepts/neurons.md).
 
+### Whole-word tokeniser
+
+The lab's word-level tokeniser. It keeps runs of letters and numbers together
+and gives each known word or separator its own ID. A piece outside the saved
+vocabulary uses ID 0 and decodes as `�`. See [whole-word tokenisation](concepts/tokens.md#whole-word-tokenisation).
+
 ### Width (`n_embd`, `C`)
 
 *(setting)* How many numbers describe each token in the residual stream. Most of the

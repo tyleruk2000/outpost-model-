@@ -3,11 +3,10 @@ import { formatValue } from "../../components/chart";
 import { count, type Depth, type Tensor, type Trace } from "./types";
 import { network, TinyNetwork, tokenText, type NodeId } from "./TinyVisualsNetwork";
 import { ActivationVisuals, arrayLabel, arrayMeaning, AttentionVisuals, ParameterVisuals } from "./TinyVisualsTensor";
-import { LearningStory } from "./TinyTeaching";
 import { ReadingModes, type ReadingMode } from "../learning/ReadingModes";
 import { TrainingExample } from "../learning/TrainingExample";
 import { TinyCourse, chapters } from "./TinyCourse";
-import type { FeedForwardArray } from "./TinyRelationships";
+import { FeedForwardRelationships, type FeedForwardArray } from "./TinyRelationships";
 import { PredictionVisuals } from "./TinyVisualsPrediction";
 
 const views = {
@@ -55,7 +54,7 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
     ...(trace.after_probabilities ? { after_probabilities: trace.after_probabilities } : {}),
   };
   const initialParameter = trace.parameters["tok_emb.weight"] ? "tok_emb.weight" : names[0] ?? "";
-  const [mode, setMode] = useState<ReadingMode>(trace.inputs?.length ? "Learn" : "Inspect");
+  const [mode, setMode] = useState<ReadingMode>("Learn");
   const [lesson, setLesson] = useState<{ chapter: number; array?: string }>({ chapter: 0 });
   const { chapter } = lesson;
   const [feature, setFeature] = useState(0), [keyPosition, setKeyPosition] = useState(0);
@@ -69,6 +68,17 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
   const [activation, setActivation] = useState(Object.keys(forward)[0] ?? "");
   const [cell, setCell] = useState(() => lookupCell(trace, initialParameter, 0, 0) ?? 0);
   const inspector = useRef<HTMLElement>(null);
+  const connections = useRef<HTMLElement>(null);
+  const focusConnections = useRef(false);
+  const hasExample = !!(trace.inputs && trace.targets);
+  const hasConnections = !!(trace.parameters["blocks.0.mlp.fc.weight"] && trace.parameters["blocks.0.mlp.proj.weight"]);
+  useEffect(() => {
+    if (focusConnections.current && connections.current) {
+      focusConnections.current = false;
+      connections.current.focus();
+      connections.current.scrollIntoView?.({block:"start"});
+    }
+  }, [mode, chapter]);
   const parameter = trace.parameters[parameterName];
   const initial = trace.step === 0;
   const checkpoint = trace.observation === "checkpoint";
@@ -143,17 +153,26 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
       <h3>{heading}</h3><span className="tiny-step-chip">Step {trace.step} · {initial ? "Initial weights" : checkpoint ? "Full checkpoint" : "Captured update"}</span>
     </header>
     <ReadingModes mode={mode} change={setMode} />
+    {(hasConnections || trace.forward?.mlp_activation) && <div className="tiny-actions">
+      <button type="button" className="button button--primary" onClick={()=>{
+        if (!hasExample || (mode === "Learn" && chapter===9)) {connections.current?.focus();connections.current?.scrollIntoView?.({block:"start"});}
+        else {focusConnections.current=true;visit(9);setMode("Learn");}
+      }}>View network connections</button>
+      <span>{hasExample ? "Open the feed-forward graph and this example’s recorded values." : "See the network now. No training update is needed."}</span>
+    </div>}
+    {!hasExample && hasConnections && <section className="tiny-opened-lesson" ref={connections} tabIndex={-1} aria-label="Saved network structure">
+      <FeedForwardRelationships trace={trace} position={0}/>
+    </section>}
     {trace.inputs && trace.targets && <TrainingExample key={position} inputs={trace.inputs} targets={trace.targets} pieces={pieces}
       position={position} select={setPosition} decoded={trace.decoded_input_and_final_target} exercise={mode === "Learn" && chapter===0}
       source={`Captured Tiny update ${trace.step} · training split · token offset ${trace.start ?? "unavailable"}`}/>}
-    {parameter && <div className="tiny-actions"><button type="button" className="button" onClick={pinReading}>{pin ? "Replace pinned reading" : "Pin this reading"}</button></div>}
+    {parameter && hasExample && <div className="tiny-actions"><button type="button" className="button" onClick={pinReading}>{pin ? "Replace pinned reading" : "Pin this reading"}</button></div>}
     {pin && <aside className="tiny-example" aria-label="Pinned Tiny reading"><strong>Saved step {trace.step}, position {pin.position+1} · {pin.label}</strong>
       <p>{pin.facts} Before revision <code>{trace.source_revision ?? "unavailable"}</code>. Saved revision <code>{trace.revision}</code>.</p>
       <button className="button" type="button" onClick={()=>setPin(null)}>Remove pin</button></aside>}
-    {mode === "Learn" && (trace.inputs && trace.targets ? <TinyCourse trace={trace} position={position} selectPosition={setPosition}
-      chapter={chapter} name={lesson.array} visit={visit} inspect={()=>setMode("Inspect")} explore={()=>setMode("Explore")} selectNode={fromMap} column={feature}
-      setColumn={setFeature} selectNeuron={selectNeuron} keyPosition={keyPosition} setKeyPosition={setKeyPosition} parameterName={parameterName} cell={cell}/>
-      : <LearningStory trace={trace} position={position}/>)}
+    {mode === "Learn" && <section className="tiny-opened-lesson" ref={hasExample && chapter===9 ? connections : undefined} tabIndex={-1} aria-label="Current Tiny lesson"><TinyCourse trace={trace} position={position} selectPosition={setPosition}
+      chapter={chapter} name={lesson.array} visit={visit} inspect={()=>{if(!hasExample)setView("weights");setMode("Inspect");}} explore={()=>setMode("Explore")} selectNode={fromMap} column={feature}
+      setColumn={setFeature} selectNeuron={selectNeuron} keyPosition={keyPosition} setKeyPosition={setKeyPosition} parameterName={parameterName} cell={cell}/></section>}
     {mode !== "Learn" && <div className={`tiny-workspace${expanded ? " tiny-workspace--expanded" : ""}`}>
       <TinyNetwork trace={trace} selected={node} onSelect={fromMap} />
       <section className="tiny-inspector" aria-label={mode==="Explore" ? "Explore the selected operation" : "Inspect complete arrays"} ref={inspector} tabIndex={-1}>

@@ -34,7 +34,7 @@ export function vocabQuery(id: string) {
   };
 }
 
-/** A byte-pair tokeniser's merges in learned order; none for a character tokeniser. */
+/** A byte-pair tokeniser's merges in learned order. */
 export function mergesQuery(id: string) {
   return {
     queryKey: ["tokenisers", id, "merges"] as const,
@@ -65,8 +65,9 @@ export function createTokeniser(body: NewTokeniser): Promise<TokeniserInfo> {
 
 /** The server's limits on a byte-pair vocabulary (`tokenisers/bpe.py`). */
 export const BPE_VOCAB = { min: 257, max: 8192, default: 1024 };
+export const WORD_VOCAB = { min: 2, max: 8192, default: 1024 };
 
-export const TYPE_LABELS: Record<string, string> = { char: "Character", bpe: "Byte-pair" };
+export const TYPE_LABELS: Record<string, string> = { char: "Character", word: "Whole-word", bpe: "Byte-pair" };
 
 export function typeLabel(type: string): string {
   return TYPE_LABELS[type] ?? type;

@@ -210,17 +210,20 @@ function PieceDetails({ tokeniser, dataset, sourceAvailable, pick, token: picked
         {parent && <button className="button button--small" type="button" onClick={() => move(parent)}>Back to parent ID {parent.token.id}</button>}
       </div>
       <div className="piece-origin__caption">
-        <code>{partial ? "Partial UTF-8" : known ? exactText(pieceCaption(token.text)) : "Unknown character"}</code>
+        <code>{partial ? "Partial UTF-8" : known ? exactText(pieceCaption(token.text)) : type === "word" ? "Unknown piece" : "Unknown character"}</code>
       </div>
       {type === "char" && <p>{known
         ? "This exact character has this ID in the saved lookup."
         : "The saved lookup uses ID 0 for a character it cannot find."}</p>}
+      {type === "word" && <p>{known
+        ? "This exact piece has this ID in the saved lookup."
+        : "The saved lookup uses ID 0 for a piece missing from the vocabulary."}</p>}
       {type === "bpe" && graph && <BpeRule token={token} graph={graph} follow={child => move({ token: child, parent: path })} />}
     </div>
     {query !== null && sourceAvailable
       ? <OccurrenceSearch key={token.id} datasetId={tokeniser.dataset_id} dataset={dataset} query={query} />
       : <p className="section__note">{query !== null ? "The linked dataset is unavailable for text search." :
-        !known ? "The unknown ID stands in for different characters." :
+        !known ? (type === "word" ? "The unknown ID stands in for different pieces." : "The unknown ID stands in for different characters.") :
         partial ? "These bytes form only part of a character. Literal search needs complete text." :
         "Literal search needs a complete piece of at most 200 characters."}</p>}
   </>;

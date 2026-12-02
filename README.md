@@ -137,13 +137,22 @@ predictions, loss and weight updates. Choose a lesson directly or replay the
 explanations; replaying does not repeat the update. Token-labelled attention tables and connection diagrams show who
 contributes to whom. Feed-forward nodes expose their recorded values; projection
 tables show input × pre-update weight, products, bias and the saved result.
-Use **Begin with starting weights** before training, or **Open captured lesson**
-after a captured update. The lesson opens at its saved example without applying
+Use **Begin with starting weights** before training: the connection graph is
+already visible, with real saved coefficients and no invented input values.
+Every checkpoint opens in **Learn** and keeps all twenty lessons available.
+**Run one update and capture** opens its matching recording when it finishes;
+**View network connections** jumps directly to the feed-forward graph.
+Use **Open captured lesson** to revisit an earlier capture without applying
 another update. In Follow, select an embedding feature to read its actual table
 cell and carry that column into the token-plus-position calculation.
+For a new model on the built-in text, choose **Character** or **Whole-word**.
+The comparison shows how words, spaces and punctuation occupy the model's
+input positions.
 [Tiny laboratory guide](docs/tiny-laboratory.md).
 
 ![Tiny Learn starts with an actual captured training window and its next piece](docs/screenshots/tiny-learn.png)
+
+![The network before training, with actual saved connections and coefficients](docs/screenshots/tiny-starting-network.png)
 
 ![Actual weights and captured learning in the Tiny laboratory](docs/screenshots/tiny-laboratory-light.png)
 
@@ -848,7 +857,7 @@ and portable dataset export.
 | Screen | What you can do there |
 | --- | --- |
 | [Datasets](http://127.0.0.1:8321/datasets) | Add text, browse the saved training and validation text, inspect its source and open the pipeline. |
-| [Tokenisers](http://127.0.0.1:8321/tokenisers) | Learn a character or byte-pair vocabulary, try your own text and view a page of the dataset as tokens. |
+| [Tokenisers](http://127.0.0.1:8321/tokenisers) | Fit a character, whole-word or byte-pair vocabulary, try your own text and view a page of the dataset as tokens. |
 | [N-gram lab](http://127.0.0.1:8321/ngram) | Count which tokens follow a short history, generate from a saved table and compare it with a GPT on the same held-back targets. [Worked lesson](docs/concepts/ngram-baseline.md) |
 | [Train](http://127.0.0.1:8321/train) | Choose a preset or change settings, then start one run or a paired experiment. |
 | [Runs](http://127.0.0.1:8321/runs) | Read live measurements and samples, compare runs and follow one training step. |

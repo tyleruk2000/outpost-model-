@@ -11,6 +11,7 @@ import { TargetReadout } from "../microscope/targets/TargetReadout";
 import { CaptureStageData } from "../microscope/debugger/CapturedReplay";
 import { piecesForStrip } from "../microscope/prompt/promptPieces";
 import type { TargetRow } from "../microscope/targets/targetsApi";
+import { typeLabel } from "../tokenisers/queries";
 import { ArithmeticReadout } from "./ArithmeticReadout";
 import { ArchitectureEvidence } from "./ArchitectureEvidence";
 import { pieceDisplay, PredictionChange, PredictionInputs, PredictionReadout } from "./PredictionReadout";
@@ -135,7 +136,7 @@ export function StageEvidence({ lesson }: { lesson: Lesson }) {
     {targets.dataset && <Link to={`/datasets/${targets.dataset.id}?view=data`}>Inspect the saved dataset and preparation record</Link>}
   </>;
   if (stage === 2 || stage === 3) return <>
-    <p>This saved {model.tokeniser.type === "char" ? "character" : "byte-pair"} vocabulary has {formatCount(model.architecture.vocab_size)} entries.</p>
+    <p>This saved {typeLabel(model.tokeniser.type).toLowerCase()} vocabulary has {formatCount(model.architecture.vocab_size)} entries.</p>
     <TokenEvidence row={row} vocabulary={stage === 2} />
     {stage === 2 && <details><summary>Where fitting evidence is kept</summary><p>The tokeniser page shows the saved dictionary and any surviving fitting history.</p></details>}
     <Link to={`/tokenisers/${model.tokeniser.id}`}>Open the saved vocabulary</Link>

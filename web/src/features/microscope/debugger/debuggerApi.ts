@@ -1,4 +1,5 @@
 import { api, ApiError } from "../../../api/client";
+import type { TokeniserType } from "../../../api/types";
 import type { MicroscopeSelection } from "../selection";
 
 export type Probe = Readonly<{
@@ -22,7 +23,7 @@ export type CaptureRecord = Readonly<{
     mlp: { inputs: Values; weights: Values; bias: number; before_gelu: number; after_gelu: number } | null;
   };
   source: RecordedSource;
-  vocabulary: Readonly<{ id: string; type: "char" | "bpe"; sha256: string }>;
+  vocabulary: Readonly<{ id: string; type: TokeniserType; sha256: string }>;
   build: Readonly<{
     vocab_size: number; n_layer: number; n_head: number; n_embd: number; block_size: number; dropout: number;
     use_position: boolean; use_causal_mask: boolean; use_residual: boolean; use_layer_norm: boolean;

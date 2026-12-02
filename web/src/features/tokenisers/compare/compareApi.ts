@@ -1,4 +1,5 @@
 import { api, ApiError } from "../../../api/client";
+import type { TokeniserType } from "../../../api/types";
 
 export const MAX_CODE_POINTS = 120;
 export const MAX_UTF8_BYTES = 480;
@@ -16,7 +17,7 @@ export type ComparedPiece = {
 };
 export type ComparedArm = {
   id: string;
-  type: "char" | "bpe";
+  type: TokeniserType;
   revision: string;
   vocab_size: number;
   unknown_id: number | null;

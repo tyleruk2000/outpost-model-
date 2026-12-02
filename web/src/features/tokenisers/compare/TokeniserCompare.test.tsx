@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { TokeniserInfo } from "../../../api/types";
+import type { TokeniserInfo, TokeniserType } from "../../../api/types";
 import { fakeEventSource, fakeFetch, type Route as FakeReply } from "../../../test/fakes";
 import { renderWithApp } from "../../../test/render";
 import { TokenisersScreen } from "../TokenisersScreen";
@@ -14,8 +14,8 @@ const TEXT = "é🙂\t";
 const revA = "a".repeat(64);
 const revB = "b".repeat(64);
 
-function catalogueEntry(id: string, type: "char" | "bpe"): TokeniserInfo {
-  return { id, type, dataset_id: "cccccccccccc", vocab_size: type === "char" ? 4 : 257,
+function catalogueEntry(id: string, type: TokeniserType): TokeniserInfo {
+  return { id, type, dataset_id: "cccccccccccc", vocab_size: type === "bpe" ? 257 : 4,
     status: "ready", created_at: "2026-12-01T10:00:00Z", error: null };
 }
 
@@ -52,6 +52,21 @@ async function selectPair(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => fakeEventSource());
 
 describe("compare saved tokenisers", () => {
+  it("can compare Whole-word and shows the complete unknown input piece", async () => {
+    const user = userEvent.setup();
+    renderAt(comparePath, { body: {
+      input: { code_points: 3, utf8_bytes: 4, sha256: "c".repeat(64) },
+      a: { ...reply.a, unknown_positions: [], decoded: "éla", pieces: [piece(1, "é", 0, 2), piece(2, "l", 2, 3), piece(3, "a", 3, 4)] },
+      b: { ...reply.b, type: "word", vocab_size: 4, unknown_id: 0, unknown_positions: [0], decoded: "�", pieces: [piece(0, "�", 0, 4, "unknown")] },
+    } }, [catalogueEntry(A, "char"), catalogueEntry(B, "word")]);
+    await selectPair(user);
+    fireEvent.change(field(), { target: { value: "éla" } });
+    await user.click(submit());
+    const wholeWord = await screen.findByRole("region", { name: "B · Whole-word" });
+    await user.click(within(wholeWord).getByRole("option", { name: /unknown token/ }));
+    expect(within(wholeWord).getByText('"éla"')).toBeVisible();
+    expect(within(wholeWord).getByText(/outside the saved whole-word vocabulary/)).toBeVisible();
+  });
   it("opens a discoverable route and sends only one comparison on explicit submit", async () => {
     const user = userEvent.setup();
     const fetch = renderAt("/tokenisers");

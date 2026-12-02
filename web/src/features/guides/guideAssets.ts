@@ -37,7 +37,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/kinds/{base,gpt_kind,registry}.py",
   "../../../../server/modellab/model/{edits,gpt,sampling}.py",
   "../../../../server/modellab/openai/routes.py",
-  "../../../../server/modellab/tokenisers/{base,bpe,char,checked,compare,prompt}.py",
+  "../../../../server/modellab/tokenisers/{base,bpe,char,checked,compare,prompt,word}.py",
   "../../../../server/modellab/training/{lesson,loop,one_step,schedule,timing,weight_updates}.py",
   "../../../../server/tests/{test_examples,test_kinds,test_knowledge_example,test_changed_note_experiment}.py",
 ], { query: "?raw", import: "default" });
