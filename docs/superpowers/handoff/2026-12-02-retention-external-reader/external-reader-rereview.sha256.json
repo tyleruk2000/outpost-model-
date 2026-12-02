@@ -1,0 +1,19 @@
+{
+  "patch": "f051400f081114af932dd787bdbee600a26e4e2660c5177fb5faa219a75dbced",
+  "sources": {
+    "server/modellab/datasets/encoded.py": "1a8cd32b6d549e99fd68e6a3c2ba78af747b176889b215466805d273079bfa00",
+    "server/modellab/datasets/shards.py": "5c4bd46fc332c06044f5f8b8f170fd3526d72494ae78e262050359b943166e91",
+    "server/modellab/datasets/store.py": "b0f8b70d1512fbb5de1d9d4bdcead8fbceaeea57f1a633b91b51cb29e0d36692",
+    "server/modellab/datasets/token_location.py": "caaf2753e939be2aff74fc5b39e4816b25a7318de33a0f15130a6eb7b3a39080",
+    "server/modellab/kinds/registry.py": "bd4aedbff451c1570e984957019e271763f4c15501eb4a920c90232a9fa3d740",
+    "server/modellab/lab.py": "774481d70db086d2a3000d6932489998167add5d3562f1bda597dd89dde47231",
+    "server/modellab/retention_runtime.py": "be116ed47828055e1b97a968c4f9e1d41226d960c39b1900a1ab9717b9c0f160",
+    "server/modellab/settings.py": "2b4805e5942bb65b2bc132ae1024d302f005b530c5db4c8253f7fdbbe00f99c0",
+    "server/modellab/storage.py": "e119f24ef1903aab6064da0c9b2c1c183fea868d803dfdff44b2f1abaf57fc40",
+    "server/modellab/tokenisers/store.py": "cb2d32003881c2313dce2c07fa3ab4f4856e722c7089b5041079604b544a9adb",
+    "server/modellab/training/loop.py": "19ff92ccf38c5e7adc10f8c33b4bf50ff2d239b87fda5eb0bca60abe22235af8",
+    "server/modellab/training/placed_weights.py": "1712ce2925b7cbc9a8cadf946dcab6efa1a3fe3d372d144306323131990e1ea3",
+    "server/modellab/training/runs.py": "bf30a26114f5d599bbac2562b8385cb2978a2f776c2880b8eb3cf441558be6e5",
+    "server/tests/test_retention_lab_reads.py": "f05ba20284eb4e8af69486dcab28116c63c06247e0612ba064f9657476c53881"
+  }
+}

@@ -184,3 +184,61 @@ its concrete plan scopes thread/owned-child CPU and sampled memory, rather than
 claiming the whole server's usage belongs to one dataset. Root owns the future
 report UI and integration. Current owner deployment remains frozen until this
 committed batch's backup/idle checks and restart are recorded below.
+
+## Second batch deployment
+
+Pushed source and evidence through e0331661037b0151065a889dfe5f455a557d68bf.
+The idle preview now runs that frozen snapshot, PID 91591, at
+`http://192.168.1.232:8321`. Verified all 316 owner files before restart in
+`/private/tmp/modellab-owner-rollback-20261202-203012`; all still matched after
+restart. Viewing protection remains off, while coding execution remains gated.
+The private key file was refreshed without displaying it. Coding status reports
+enabled/reachable with no pending cleanup. An initial status probe used the
+wrong endpoint and returned 404; the correct `/api/coding-runner/status` passed.
+
+Read-only live Chromium confirmed nested recovery and the corrected context
+guide at desktop and 390px. A first guide assertion did not allow a source line
+break; the corrected whole-paragraph assertion passed with zero write requests.
+No owner data was changed. Subsequent UOP work is not in this deployed snapshot.
+
+
+## Third batch checks in progress
+
+Dataset build reports now have actual per-attempt measurements, honest missing
+readings, charts and tables, recovery-state displays and linked preparation
+teaching. The final authored browser passed at 1440 and 390 px in both themes,
+including expanded tables and exact API/JSON parity. Its screenshot uses only
+disposable authored notes. Detailed review: `../2026-12-02-backlog-uop.md`.
+
+The first full web gate found two new guide source links absent from the local
+source catalogue. Added the explicit build-report and build-publication source
+entries; the catalogue regression passed. The rerun passed **1,632 tests across
+142 files**, typecheck and build. The full server gate is still running; do not
+treat this batch as released yet.
+
+The corrected private external reader increment `lab-g3c.11.6` is independently
+approved and closed. Its patch digest, source hashes, original review findings
+and successful rereview are tracked in `../2026-12-02-retention-external-reader/`.
+The final archived-base gate passed 258 tests and independent rereview passed
+22 plus the original adversarial probes. This remains private foundation work;
+current-source integration and host lifetime protections are `lab-g3c.11.7`.
+No production retention, owner enrolment or deletion is claimed.
+
+The first complete third-batch server run reached 3,496 passes and 17 skips,
+with three failures in two Hub rollback fixtures. Their wrappers did not forward
+the new `expected_folder` argument and therefore failed before their intended
+ready-write boundary. Forwarded the keyword without changing rollback or
+integrity assertions; all three focused cases passed in 7.27 seconds. A full
+server rerun is in progress. The final guide catalogue check passed and the
+production bundle was rebuilt after the architecture measurement note.
+
+The owner preview was idle before preparing release. A fresh verified backup
+preserves all 316 owner files at
+`/private/tmp/modellab-owner-rollback-20261202-210739`. No restart yet.
+
+
+Third-batch full server rerun: **3,499 passed, 17 skipped in 471.96 seconds**.
+Frontend remains **1,632 passed**, typecheck/build and final guide-source checks
+passed. UOP's real authored browser and independent source/measurement review
+are recorded in `../2026-12-02-backlog-uop.md`. Closing lab-uop against those
+checks; older owner builds remain truthfully unrecorded.
