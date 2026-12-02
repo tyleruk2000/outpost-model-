@@ -330,7 +330,7 @@ describe("One step", () => {
     const lastOnGpu: RunInfo = { ...auto, hardware_summary: { ...(run.hardware_summary ?? {}), device: "mps" } as RunInfo["hardware_summary"] };
     expect(sameAsTheRun({ ...fromCheckpoint, seed: null }, lastOnGpu)).toMatch(/The run trained on mps/);
     expect(sameAsTheRun({ ...withDropout, seed: null }, { ...dropoutRun, config: { ...dropoutRun.config, device: "cpu" } })).toMatch(
-      /very next batch\. With dropout on, the numbers dropped here are not the ones the run dropped/,
+      /very next batch\. One step starts a fresh CPU dropout stream from the seed\. The training debugger can use recorded dropout state/,
     );
   });
 

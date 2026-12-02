@@ -252,7 +252,8 @@ def test_live_dropout_training_with_child_matches_uninterrupted_control(native_r
 
     folder, dropout, *_ = native_runs
     store = RunStore(folder)
-    source = store.checkpoint_path(dropout, 0)
+    source_step = 1
+    source = store.checkpoint_path(dropout, source_step)
     saved = torch.load(source, weights_only=True, map_location="cpu")
     config = saved["config"]
     training = {key: config[key] for key in TINY_RUN_CONFIG}
@@ -260,7 +261,7 @@ def test_live_dropout_training_with_child_matches_uninterrupted_control(native_r
     source_files = [source, *sorted((folder / "datasets" / config["dataset_id"] / "encoded").rglob("*.bin"))]
     original_hashes = [hashlib.sha256(path.read_bytes()).digest() for path in source_files]
     assert len(source_files) > 1
-    cached = registry.load_adapter(folder, dropout, 0, device="cpu")
+    cached = registry.load_adapter(folder, dropout, source_step, device="cpu")
     original_tables = {key: value.clone() for key, value in cached.model.state_dict().items()}
     child_spawned, training_at_update = Event(), Event()
     children, rows = [], []
@@ -289,7 +290,7 @@ def test_live_dropout_training_with_child_matches_uninterrupted_control(native_r
         control = train_to_completion(lab, training)
         control_seconds = perf_counter() - started
         assert len(rows) == training["steps"]
-        pinned = request_for(lab, dropout, 0)
+        pinned = request_for(lab, dropout, source_step)
         started = perf_counter()
         overlapping = start_run(lab, training)
         assert training_at_update.wait(10)
@@ -300,6 +301,7 @@ def test_live_dropout_training_with_child_matches_uninterrupted_control(native_r
         result = terminal(lab, ticket)
         capture_seconds = perf_counter() - started
         assert result["phase"] == "ready", result
+        assert result["capture"]["record"]["state_policy"] == "saved_cpu_dropout_rng"
         assert children[0].returncode == 0
         assert len(rows) == 2 * training["steps"]
         for (control_values, control_rng), (live_values, live_rng) in zip(
@@ -312,11 +314,12 @@ def test_live_dropout_training_with_child_matches_uninterrupted_control(native_r
 
         expected, live = checkpoint_for(control), checkpoint_for(overlapping["id"])
         assert torch.equal(expected["batch_rng"], live["batch_rng"])
+        assert torch.equal(expected["cpu_rng"], live["cpu_rng"])
         assert all(torch.equal(value, live["model"][key]) for key, value in expected["model"].items())
         for key, moments in expected["optimiser"]["state"].items():
             assert all(torch.equal(value, live["optimiser"]["state"][key][field]) for field, value in moments.items())
         assert original_hashes == [hashlib.sha256(path.read_bytes()).digest() for path in source_files]
-        assert registry.load_adapter(folder, dropout, 0, device="cpu") is cached
+        assert registry.load_adapter(folder, dropout, source_step, device="cpu") is cached
         assert all(torch.equal(value, cached.model.state_dict()[key]) for key, value in original_tables.items())
         print(f"CPU overlap wall seconds: control={control_seconds:.3f}, training={simultaneous_seconds:.3f}, "
               f"capture and training={capture_seconds:.3f}")
@@ -414,12 +417,16 @@ def test_capture_checks_named_shard_inventory_before_validation_or_enumeration(l
     assert seen[-1] == (inventory["shards"], True)
 
 
-def test_unsupported_full_later_dropout_terminal_oversize_and_snapshot_do_not_launch(lab, monkeypatch):
+def test_legacy_dropout_terminal_oversize_and_snapshot_do_not_launch(lab, monkeypatch):
     from modellab.inspect import model_debugger_host as host
     from test_model_targets import make_run
 
     run, *_ = make_run(lab, config={"batch_size": 2, "dropout": 0.2, "steps": 4, "eval_interval": 4,
                                     "snapshot_interval": 1, "checkpoint_interval": 2})
+    historical = RunStore(lab.data_dir).checkpoint_path(run, 2)
+    payload = torch.load(historical, weights_only=True, map_location="cpu")
+    del payload["training_rng"], payload["cpu_rng"]
+    torch.save(payload, historical)
     large, *_ = make_run(lab)
     monkeypatch.setattr(host, "capture_in_child", lambda *a, **kw: pytest.fail("model worker launched"))
     for run_id, step, code in (

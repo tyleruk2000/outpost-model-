@@ -274,11 +274,14 @@ be read safely, the debugger reports that problem and withholds the capture.
 These limits apply to this inspection experiment. Total process memory also
 includes the decoder, training calculation and temporary copies.
 
-A terminal save has no next scheduled update. An accelerator save is outside
-this exact CPU experiment. Some older ordinary full saves with active dropout
-lack its saved CPU random state; the debugger must report that missing evidence.
-An actual supported initial save or guided full save can provide it. No seed can
-reconstruct a missing historical random position merely from the step number.
+A terminal save has no next scheduled update. This experiment uses CPU saves.
+New ordinary full CPU saves made after an update carry the position of the
+dropout stream when dropout is active. Supported initial and guided full saves
+can also provide that state. The capture uses it separately from the saved batch
+selection state. Older ordinary saves without CPU dropout state still allow
+Continue with a fresh dropout stream. For an exact capture from such a save,
+the debugger reports the missing historical state. A step number and seed alone
+cannot identify that earlier position.
 
 The separate process still uses CPU time and memory. It isolates the experiment's
 weights, optimiser and random state; it does not make the calculation free.

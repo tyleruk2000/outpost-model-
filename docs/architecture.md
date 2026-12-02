@@ -69,6 +69,15 @@ evaluation recipe; publication follows the atomic checkpoint save. Step 0
 contains the real initial weights and random state, so continuing it restores
 that saved state rather than rebuilding a new model.
 
+New ordinary full GPT saves after an update carry a versioned `training_rng`
+receipt naming the actual training device. With active CPU dropout, the separate
+`cpu_rng` tensor records the dropout stream after the last completed update.
+`batch_rng` records batch sampling. The CPU worker validates and restores the
+recorded streams before continuing. When an older ordinary save lacks dropout
+state, Continue uses a fresh stream from seeded model construction. An exact
+capture then reports the historical state as unavailable. CPU dropout continuity
+uses a compatible runtime on the CPU, and accelerator RNG remains unrecorded.
+
 `POST /api/runs/{id}/training-lesson` compares two ordered saved steps from a
 settled lesson run. It captures both file versions before reading either,
 checks the opened files and rechecks both versions before returning. With one

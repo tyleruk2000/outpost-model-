@@ -284,9 +284,13 @@ def test_one_train_forward_backward_update_and_one_eval_forward(native_runs, mon
 
 
 def test_missing_dropout_state_refuses_ordinary_mature_checkpoint(native_runs):
-    _path, blob, packet = fixture(native_runs, 0, 1, "tok_emb.weight")
+    path, _blob, packet = fixture(native_runs, 0, 1, "tok_emb.weight")
+    saved = torch.load(path, weights_only=True, map_location="cpu")
+    del saved["training_rng"], saved["cpu_rng"]
+    legacy = io.BytesIO()
+    torch.save(saved, legacy)
     with pytest.raises(LabError) as refused:
-        capture_in_child(packet, blob)
+        capture_in_child(packet, legacy.getvalue())
     assert refused.value.code == "debugger_dropout_state_unavailable"
 
 

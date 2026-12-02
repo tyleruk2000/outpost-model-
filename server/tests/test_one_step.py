@@ -269,14 +269,18 @@ def test_a_fresh_model_learns_from_one_step(trained_lab, run):
     assert result["forward"]["loss"] == pytest.approx(first[0]["loss"], abs=1e-6)
 
 
-def test_with_dropout_the_step_is_still_the_loops_and_repeats_exactly(trained_lab):
-    # Built and seeded as the loop builds a run it carries on, the dropout too is the
-    # loop's: the step matches the run carried on from that checkpoint. (A run that was
-    # never interrupted has drawn more random numbers by then, for its earlier dropout.)
+def test_with_dropout_the_sandbox_matches_legacy_continue_and_repeats_exactly(trained_lab):
+    # The sandbox starts a fresh dropout stream, as Continue did for older saves.
     trained = train_by_hand(trained_lab, dropout=0.2, steps=2, checkpoint_interval=1, snapshot_interval=0)
     body = {"step": 1, "steps": 1, "weight": {"parameter": "blocks.0.mlp.fc.weight", "index": [1, 1]}}
     first = ok(trained_lab, trained["id"], **body)
-    one_step.forget_session()  # so the second is worked out afresh
+
+    path = trained["store"].checkpoint_path(trained["id"], 1)
+    legacy = torch.load(path, map_location="cpu", weights_only=True)
+    assert legacy.pop("training_rng")["dropout"] == "recorded"
+    del legacy["cpu_rng"]
+    torch.save(legacy, path)
+    one_step.forget_session()  # calculate again from a save without the newer RNG members
     again = ok(trained_lab, trained["id"], **body)
     trained = train_by_hand(trained_lab, resume=(trained, 1))
 

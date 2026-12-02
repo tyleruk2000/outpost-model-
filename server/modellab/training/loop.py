@@ -45,6 +45,7 @@ from modellab.kinds.base import TrainContext
 from modellab.model.gpt import GPT, GPTConfig
 from modellab.model.sampling import generate
 from modellab.tokenisers.store import read_ready_tokeniser
+from modellab.training.gpt_rng import SavedDropoutStateError, checked_cpu_rng_state, training_rng_device, training_rng_record
 from modellab.training.lesson import (
     EVAL_BATCHES,
     EVAL_SEED_OFFSET,
@@ -426,7 +427,13 @@ def save_checkpoint(
         # an uninterrupted run would have.
         "batch_rng": generator.get_state(),
     }
-    if ctx.tiny_operation is not None or lesson_evaluation is not None or (step == 0 and saves_initial_checkpoint(ctx.run.config)):
+    keep_cpu_state = (ctx.tiny_operation is not None or lesson_evaluation is not None
+                      or (step == 0 and saves_initial_checkpoint(ctx.run.config)))
+    if not keep_cpu_state and step > 0:
+        device = str(next(model.parameters()).device)
+        checkpoint["training_rng"] = training_rng_record(device, model.config.dropout)
+        keep_cpu_state = device == "cpu" and bool(model.config.dropout)
+    if keep_cpu_state:
         with GLOBAL_RNG_LOCK:
             checkpoint["cpu_rng"] = torch.get_rng_state()
     if lesson_evaluation is not None:
@@ -599,6 +606,19 @@ class GPTTrainingState:
 
 def prepare_gpt_state(config: dict, vocab_size: int, device: str, *, saved: dict | None = None) -> GPTTrainingState:
     """Build the training objects and, for a continuation, load the actual saved state."""
+    recorded_cpu_rng = None
+    if saved is not None:
+        try:
+            source_device = training_rng_device(saved, config["dropout"])
+            if source_device is not None:
+                requested = config.get("device", "auto")
+                if requested not in {None, "auto", torch.device(source_device).type}:
+                    raise SavedDropoutStateError("The saved device differs from the configured device.")
+                if "cpu_rng" in saved:
+                    recorded_cpu_rng = checked_cpu_rng_state(saved["cpu_rng"])
+        except SavedDropoutStateError as error:
+            raise LabError("dropout_state_unreadable", "The checkpoint's saved training dropout state cannot be restored.",
+                           "Restore a verified copy of this full checkpoint.", status=409) from error
     # A Continue request can race with another launch. Building its temporary model must
     # not advance a running model's generator. Install the training seed only at launch.
     with GLOBAL_RNG_LOCK, torch.random.fork_rng(devices=[]):
@@ -615,6 +635,8 @@ def prepare_gpt_state(config: dict, vocab_size: int, device: str, *, saved: dict
             lesson = is_training_lesson(config)
             if "tiny_operation" in saved or lesson or (completed == 0 and saves_initial_checkpoint(config)):
                 cpu_rng = torch.Generator().set_state(saved["cpu_rng"]).get_state()
+            elif recorded_cpu_rng is not None and torch.device(device).type == "cpu":
+                cpu_rng = recorded_cpu_rng
             if lesson:
                 saved_evaluation = saved.get("lesson_evaluation")
         except torch.OutOfMemoryError:

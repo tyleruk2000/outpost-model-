@@ -263,6 +263,10 @@ actual initial checkpoint when present. For the guided lesson and runs with
 or explicitly opted-out ordinary runs retain their earlier missing-zero fresh
 copy behaviour. Use `None` when you mean a fresh copy.
 
+One step starts its own CPU dropout stream from the seed. To inspect an update
+using the dropout state recorded in a full CPU checkpoint, use the
+[training debugger](../inspect-training-update.md).
+
 For commands you can run yourself, start with the
 [two-Terminal training lesson](../run-a-training-lesson.md). It identifies which
 terminal runs the server, which runs the Python script, and where the saved

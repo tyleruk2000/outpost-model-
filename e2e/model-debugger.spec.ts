@@ -14,7 +14,7 @@ async function waitForDebuggerSave(page: Page, panel: Locator, step: number) {
   await expect(ready).toBeVisible();
 }
 
-test("captures a real private CPU update and replays every stage locally with the keyboard", async ({ context, page, request, baseURL }, info) => {
+test("captures a real mature private CPU update and replays every stage locally with the keyboard", async ({ context, page, request, baseURL }, info) => {
   const origin = new URL(baseURL!).origin;
   const problems: string[] = [];
   const observationRequests: string[] = [];
@@ -59,7 +59,7 @@ test("captures a real private CPU update and replays every stage locally with th
   await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
   const started = await request.post("/api/runs", { data: { kind: "gpt", config: {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 1, n_head: 2, n_embd: 32, block_size: 16,
-    batch_size: 2, dropout: 0.25, steps: 3, checkpoint_interval: 3, snapshot_interval: 2, eval_interval: 3,
+    batch_size: 2, dropout: 0.25, steps: 3, checkpoint_interval: 1, eval_interval: 1,
     learning_rate: 0.003, weight_decay: 0.1, grad_clip: 0.07, sampling: "random", sample_prompt: "Estuary",
     warmup_steps: 2, seed: 71, save_initial: true,
   } } });
@@ -68,7 +68,7 @@ test("captures a real private CPU update and replays every stage locally with th
   await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
 
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(`/microscope?run=${run.id}&step=0&compare=3`);
+  await page.goto(`/microscope?run=${run.id}&step=1&compare=3`);
   const accept = page.getByRole("checkbox", { name: "Use this private model" });
   await expect(accept).not.toBeChecked();
   await page.getByRole("link", { name: "Training debugger" }).press("Enter");
@@ -77,7 +77,7 @@ test("captures a real private CPU update and replays every stage locally with th
   expect(observationRequests).toHaveLength(0);
   await accept.press("Space");
   const panel = page.getByRole("region", { name: "Training debugger", exact: true });
-  await waitForDebuggerSave(page, panel, 0);
+  await waitForDebuggerSave(page, panel, 1);
   await expect(panel.getByRole("button", { name: "Capture next update" })).toBeVisible();
   expect(observationRequests.filter(path => path.includes("/model-debugger/"))).toHaveLength(0);
 
@@ -90,13 +90,14 @@ test("captures a real private CPU update and replays every stage locally with th
   expect(response.headers()["cache-control"]).toBe("no-store");
   const { capture }: { capture: CapturedStep } = await response.json();
   expect(capture.record.source.run_id).toBe(run.id);
-  expect(capture.record.source.step).toBe(0);
-  expect(capture.record.update).toBe(1);
+  expect(capture.record.source.step).toBe(1);
+  expect(capture.record.update).toBe(2);
   expect(capture.record.state_policy).toBe("saved_cpu_dropout_rng");
   expect(capture.record.prepare.batch.inputs).toHaveLength(2);
   expect(capture.record.prepare.batch.inputs[0]).toHaveLength(16);
-  expect(capture.record.optimiser.learning_rate).toBe(0.0015);
-  expect(capture.record.optimiser.after?.step).toBe(1);
+  expect(capture.record.optimiser.learning_rate).toBe(0.003);
+  expect(capture.record.optimiser.before?.step).toBe(1);
+  expect(capture.record.optimiser.after?.step).toBe(2);
   expect(capture.record.gradient.clipped).toBe(true);
   expect(capture.record.weights.delta.some(value => value !== 0)).toBe(true);
   expect(capture.record.loss.per_position[0]![0]).toBeCloseTo(-Math.log(capture.record.prediction.target_probability), 5);

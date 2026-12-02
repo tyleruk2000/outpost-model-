@@ -58,6 +58,8 @@ CHECKPOINT_FIXED_BYTES = 5_056
 INPUT_EVIDENCE_BYTES = 2_500
 INITIAL_OPTIMISER_BYTES = 1_000
 LESSON_EVALUATION_BYTES = 2_500
+TRAINING_RNG_RECEIPT_BYTES = 256
+CPU_RNG_SERIALISATION_BYTES = 512
 
 
 @dataclass(frozen=True)
@@ -67,6 +69,15 @@ class GPTStepBytes:
     checkpoint: int
     snapshot: int
     initial: int
+
+
+def mature_rng_overhead(config: dict) -> int:
+    """Allowance for the new receipt and CPU member of an ordinary full save."""
+    if is_training_lesson(config) or config.get("tiny_laboratory") == 1:
+        return 0
+    may_record_cpu = config.get("dropout", 0) and config.get("device", "auto") in (None, "auto", "cpu")
+    member = CHECKPOINT_FIXED_BYTES + CPU_RNG_SERIALISATION_BYTES if may_record_cpu else 0
+    return TRAINING_RNG_RECEIPT_BYTES + member
 
 
 def _step_bytes(model: GPT, parameters: int, config: dict, tokeniser_bytes: int) -> GPTStepBytes:
@@ -84,7 +95,7 @@ def _step_bytes(model: GPT, parameters: int, config: dict, tokeniser_bytes: int)
     # the optimiser settings, the batch RNG and the CPU RNG for the next update.
     initial = (snapshot + 2 * CHECKPOINT_FIXED_BYTES + INITIAL_OPTIMISER_BYTES + evaluation
                if saves_initial_checkpoint(config) else 0)
-    return GPTStepBytes(checkpoint + lesson_bytes, snapshot, initial)
+    return GPTStepBytes(checkpoint + lesson_bytes + mature_rng_overhead(config), snapshot, initial)
 
 
 def checkpoint_count(steps: int, checkpoint_interval: int) -> int:

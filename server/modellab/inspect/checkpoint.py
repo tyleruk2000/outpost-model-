@@ -33,6 +33,7 @@ from modellab.model.gpt import GPT, GPTConfig
 from modellab.ngram.store import checked_tokeniser
 from modellab.tokenisers.base import TokeniserType
 from modellab.tokenisers.store import ReadyTokeniser
+from modellab.training.gpt_rng import SavedDropoutStateError, checked_cpu_rng_state, training_rng_device
 from modellab.training.lesson import is_training_lesson
 from modellab.training.loop import model_config, step_file_version, verify_step_inputs
 from modellab.training.runs import RunInfo, RunStore
@@ -346,7 +347,7 @@ def _manifest(selected: _Selection, saved: dict) -> tuple[Manifest, GPT, ReadyTo
                 or type(optimiser.get("param_groups")) is not list or not optimiser["param_groups"]
                 or not isinstance(rng, header.Tensor) or len(rng.shape) != 1 or rng.storage.item_bytes != 1):
             raise decode.unreadable()
-    elif "optimiser" in saved or "batch_rng" in saved or "cpu_rng" in saved:
+    elif {"optimiser", "batch_rng", "cpu_rng", "training_rng"} & saved.keys():
         raise decode.unreadable()
     tokeniser = checked_tokeniser(raw)
     if tokeniser.vocab_size != shape.vocab_size:
@@ -668,6 +669,12 @@ def _capture_state(checked, manifest: Manifest, selected: _Selection) -> None:
         raise capture_failure("debugger_source_mismatch")
     if config.get("device", "auto") not in ("auto", "cpu") or recorded.get("device", "auto") not in ("auto", "cpu"):
         raise capture_failure("debugger_unsupported_device")
+    try:
+        source_device = training_rng_device(saved, arch.dropout)
+    except SavedDropoutStateError as error:
+        raise capture_failure("debugger_dropout_state_unavailable") from error
+    if source_device not in (None, "cpu"):
+        raise capture_failure("debugger_unsupported_device")
     native = saved["optimiser"]["state"]
     if (any(tensor.storage.device != "cpu" for tensor in saved["model"].values()) or any(
             isinstance(tensor, header.Tensor) and tensor.storage.device != "cpu"
@@ -679,15 +686,12 @@ def _capture_state(checked, manifest: Manifest, selected: _Selection) -> None:
     ):
         if not needed and field not in saved:
             continue
-        state = saved.get(field)
-        if not isinstance(state, header.Tensor) or state.storage.device != "cpu":
-            raise capture_failure(code)
-        raw = decode.cpu_generator_state(checked, field)
-        if raw is None:
-            raise capture_failure(code)
         try:
-            torch.Generator(device="cpu").set_state(torch.frombuffer(bytearray(raw), dtype=torch.uint8))
-        except (ValueError, RuntimeError) as error:
+            raw = decode.cpu_generator_state(checked, field)
+            if raw is None:
+                raise capture_failure(code)
+            checked_cpu_rng_state(torch.frombuffer(bytearray(raw), dtype=torch.uint8))
+        except SavedDropoutStateError as error:
             raise capture_failure(code) from error
 
 

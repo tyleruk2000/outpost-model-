@@ -16,11 +16,11 @@ import torch
 
 from modellab.errors import LabError
 from modellab.inspect import checkpoint_metadata as header
+from modellab.training.gpt_rng import MAX_CPU_RNG_BYTES
 
 MAX_FILE_BYTES = 96 * 1024**2
 MAX_METADATA_BYTES = header.MAX_METADATA_BYTES
 MAX_RECORDS = 1024
-MAX_BATCH_RNG_BYTES = 16 * 1024
 _RECORD = re.compile(r"[^/]+/(data/[0-9]+|data\.pkl|byteorder|version|\.format_version|\.storage_alignment|\.data/serialization_id)")
 
 
@@ -181,8 +181,8 @@ def cpu_generator_state(checked: CheckedArchive, field: str) -> bytes | None:
     state = checked.metadata.get(field)
     # The metadata parser already requires an offset of zero, a contiguous
     # stride and a tensor whose shape owns its entire storage.
-    if (not isinstance(state, header.Tensor) or state.storage.item_bytes != 1
-            or state.shape != (state.storage.elements,) or not 1 <= state.storage.elements <= MAX_BATCH_RNG_BYTES):
+    if (not isinstance(state, header.Tensor) or state.storage.item_bytes != 1 or state.storage.device != "cpu"
+            or state.shape != (state.storage.elements,) or not 1 <= state.storage.elements <= MAX_CPU_RNG_BYTES):
         return None
     leaf = f"data/{state.storage.key}"
     name = next((member for member in checked.members if member.split("/", 1)[1] == leaf), None)

@@ -26,11 +26,10 @@ PyTorch's shared generator and put it back as they found it.
 
 The model runs on the CPU, in training mode as the loop's does, so dropout (if the
 run has any) is on during the step; the response says how much (`dropout`), since
-with it on a step depends on which numbers it happened to drop. The model is built
-and seeded as `train_gpt` builds a run it carries on, so the step, dropout and all,
-is the one that run would take; a run never interrupted has drawn more random
-numbers by then (for its earlier dropout), so with dropout on its step differs a
-little.
+with it on a step depends on which numbers it happened to drop. One step starts
+its CPU dropout stream from seeded model construction. A selected checkpoint
+supplies the weights, optimiser and batch state. The training debugger can also
+use recorded CPU dropout state to capture the update from the saved boundary.
 """
 
 import math
@@ -447,8 +446,7 @@ def _update(session: _Session, taken: _Taken, name: str, index: list[int], grad_
 
 
 def _new_session(key: tuple, run: RunInfo, store: RunStore, inputs: TrainInputs, step: int | None) -> _Session:
-    """Build the model, optimiser and batch generator as `train_gpt` builds a run it
-    carries on from `step` (or a new run, for None)."""
+    """Build a fresh sandbox dropout stream around the chosen model and batch state."""
     config = run.config
     # Seeded as `train_gpt` seeds a run, so fresh weights are the run's own first
     # weights and dropout repeats exactly. Only the CPU's generator: the model is made

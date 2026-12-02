@@ -51,7 +51,7 @@ from modellab.errors import LabError
 from modellab.events import EventBus
 from modellab.kinds import registry
 from modellab.kinds.base import ModelKind, TrainContext
-from modellab.kinds.gpt_kind import GPTKind
+from modellab.kinds.gpt_kind import GPTKind, mature_rng_overhead
 from modellab import locations
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import get_tokeniser, read_ready_tokeniser
@@ -546,7 +546,8 @@ class TrainingWorker:
             run = self.store.get(queued[0], measure=False)
             latest = self.store.latest_checkpoint_bytes(run.id)
             if latest and (run.kind != "gpt" or any(step > 0 for step in run.checkpoints)):
-                return latest
+                # An older ordinary save may omit the receipt and CPU dropout state.
+                return latest + (mature_rng_overhead(run.config) if run.kind == "gpt" else 0)
             if run.kind == "embedding":
                 # No read or re-fit is needed just to keep a queued run's disk space free.
                 return CHECKPOINT_LIMIT

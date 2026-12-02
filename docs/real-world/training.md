@@ -152,6 +152,12 @@ was saved, Continue restores the last available checkpoint and takes
 the later steps again. A pause holds the live run. Open One step to
 examine how a batch update is calculated.
 
+New full CPU saves also record the position of the dropout stream when dropout
+is active, separately from the batch sampler. On a compatible CPU runtime,
+Continue can use the same next dropout draws. If the older checkpoint lacks
+that position, Continue starts a fresh dropout stream. Switching to another
+training device follows that device’s continuation policy.
+
 Random windows are the default. The epoch option uses shuffled,
 non-overlapping windows in passes across the training text. Both
 settings log an estimate of validation loss from fixed-seed evaluation

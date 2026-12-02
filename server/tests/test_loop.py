@@ -75,7 +75,8 @@ def test_reports_step_eval_and_checkpoint_rows(ctx_factory):
     assert json.loads(json.dumps(rows)) == ctx.store.read_metrics(ctx.run.id) == rows
 
     saved = torch.load(ctx.store.checkpoint_path(ctx.run.id, 40), weights_only=True)
-    assert set(saved) == {"model", "optimiser", "step", "config", "batch_rng"}
+    assert set(saved) == {"model", "optimiser", "step", "config", "batch_rng", "training_rng"}
+    assert saved["training_rng"] == {"version": 1, "device": "cpu", "dropout": "inactive"}
     assert saved["step"] == 40
     assert saved["config"]["vocab_size"] == ctx.tokeniser.vocab_size
     assert saved["config"]["n_embd"] == 64

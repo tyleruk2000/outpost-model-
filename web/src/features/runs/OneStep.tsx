@@ -312,7 +312,7 @@ export function sameAsTheRun(result: OneStepResult, run: RunInfo): string {
   const last = run.hardware_summary?.device ?? null;
   const gpu = setting === "cuda" || setting === "mps" ? setting : last !== null && last !== "cpu" ? last : null;
   if (result.dropout > 0) {
-    return `It is ${batch}. With dropout on, the numbers dropped here are not the ones the run dropped, so the run's own step differs a little.`;
+    return `It is ${batch}. One step starts a fresh CPU dropout stream from the seed. The training debugger can use recorded dropout state from eligible saves.`;
   }
   if (gpu) {
     return `It is ${batch}. The run trained on ${gpu}, which rounds its arithmetic a little differently from the CPU used here, so the numbers may differ from the run's own step in their last figures.`;

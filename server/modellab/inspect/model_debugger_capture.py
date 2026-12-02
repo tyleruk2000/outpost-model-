@@ -5,9 +5,7 @@ archive and batch packet. It owns and discards the training objects and RNG.
 """
 
 import hashlib
-import io
 import math
-import zipfile
 from dataclasses import asdict
 
 import torch
@@ -18,7 +16,7 @@ from torch.nn import functional as F
 from modellab.inspect import checkpoint_decode as decode, checkpoint_metadata as meta, checkpoint_optimiser
 from modellab.inspect.checkpoint_tensors import catalogue
 from modellab.inspect.model_debugger_frames import (
-    MAX_ARCHIVE_BYTES, MAX_AXIS, MAX_PARAMETERS, MAX_RNG_BYTES, AdamWArithmetic, ArrayWindow, Build, CapturePacket,
+    MAX_ARCHIVE_BYTES, MAX_AXIS, MAX_PARAMETERS, AdamWArithmetic, ArrayWindow, Build, CapturePacket,
     CaptureRecord, Embedding, Evaluation, Forward, Gradient, Loss, MomentWindow, Optimiser,
     Prediction, Preparation, Training, Weights,
 )
@@ -26,6 +24,7 @@ from modellab.inspect.model_debugger_protocol import failure
 from modellab.model.gpt import Capture, GPT
 from modellab.ngram.store import checked_tokeniser
 from modellab.tokenisers.base import Tokeniser
+from modellab.training.gpt_rng import SavedDropoutStateError, checked_cpu_rng_state, training_rng_device
 from modellab.training.loop import compute_gradients, model_config, prepare_gpt_state, update_weights
 from modellab.training.schedule import lr_at
 
@@ -50,6 +49,8 @@ def _checked_source(packet: CapturePacket, archive: bytes) -> tuple[decode.Check
             raise failure("debugger_unsupported_device")
         shape = model_config(config, config["vocab_size"])
         build = Build(**asdict(shape))
+        if training_rng_device(saved, build.dropout) not in (None, "cpu"):
+            raise failure("debugger_unsupported_device")
         seed = config["seed"]
         if type(seed) is not int or not 0 <= seed <= 2**63 - 1:
             raise decode.unreadable()
@@ -64,6 +65,8 @@ def _checked_source(packet: CapturePacket, archive: bytes) -> tuple[decode.Check
             raise failure("debugger_source_mismatch")
     except ValidationError as error:
         raise failure("debugger_budget") from error
+    except SavedDropoutStateError as error:
+        raise failure("debugger_dropout_state_unavailable") from error
     except (KeyError, TypeError, ValueError, OverflowError, AttributeError) as error:
         raise decode.unreadable() from error
     return checked, build, training, tokeniser
@@ -94,27 +97,15 @@ def _schema(checked: decode.CheckedArchive, build: Build) -> GPT:
 
 
 def _generator_member(checked: decode.CheckedArchive, field: str, *, needed: bool, code: str) -> Tensor | None:
-    record = checked.metadata.get(field)
     if field not in checked.metadata and not needed:
         return None
-    invalid = failure(code)
-    if (not isinstance(record, meta.Tensor) or record.storage.item_bytes != 1
-            or record.shape != (record.storage.elements,) or not 1 <= record.storage.elements <= MAX_RNG_BYTES):
-        raise invalid
-    leaf = f"data/{record.storage.key}"
-    member = next((name for name in checked.members if name.split("/", 1)[1] == leaf), None)
-    if member is None:
-        raise invalid
     try:
-        with zipfile.ZipFile(io.BytesIO(checked.data)) as archive, archive.open(member) as stream:
-            raw = stream.read(record.storage.elements + 1)
-        if len(raw) != record.storage.elements:
-            raise invalid
-        state = torch.frombuffer(bytearray(raw), dtype=torch.uint8)
-        torch.Generator(device="cpu").set_state(state)
-        return state
-    except (OSError, ValueError, RuntimeError, EOFError, zipfile.BadZipFile) as error:
-        raise invalid from error
+        raw = decode.cpu_generator_state(checked, field)
+        if raw is None:
+            raise failure(code)
+        return checked_cpu_rng_state(torch.frombuffer(bytearray(raw), dtype=torch.uint8))
+    except SavedDropoutStateError as error:
+        raise failure(code) from error
 
 
 def _check_batch(packet: CapturePacket, training: Training, build: Build) -> None:
@@ -270,6 +261,8 @@ def capture_cpu(packet: CapturePacket, archive: bytes) -> CaptureRecord:
     step = packet.source.step
     _check_saved_optimiser(raw_optimiser, schema, weights, step, training)
     safe = {"step": step, "model": weights, "optimiser": raw_optimiser, "batch_rng": batch_rng}
+    if "training_rng" in checked.metadata:
+        safe["training_rng"] = checked.metadata["training_rng"]
     if cpu_rng is not None:
         safe["cpu_rng"] = cpu_rng
     state = prepare_gpt_state(checked.metadata["config"], build.vocab_size, "cpu", saved=safe)

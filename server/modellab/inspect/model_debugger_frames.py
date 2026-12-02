@@ -20,7 +20,6 @@ MAX_WIDTH = 128
 MAX_AXIS = 16
 MAX_WINDOW_EDGE = 8
 MAX_IDS = 8 * 1024**2
-MAX_RNG_BYTES = 16 * 1024
 
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 RunID = Annotated[str, Field(pattern=r"^[a-f0-9]{12}$")]
