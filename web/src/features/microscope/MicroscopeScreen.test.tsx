@@ -293,6 +293,46 @@ describe("the microscope route", () => {
     expect(within(summary()).getByText("120,003 bytes")).toBeVisible();
   });
 
+  it("reopens a private selected save only when asked after an earlier read leaves it busy", async () => {
+    const held = pending();
+    const calls: Array<ReturnType<typeof body>> = [];
+    let firstSignal: AbortSignal | null | undefined;
+    let reading = true;
+    const user = userEvent.setup();
+    setup(`${route}&step=0`, [run({ config: {
+      trained_on: { dataset_id: "authored-data", dataset_private: true },
+    } })], init => {
+      const request = body(init);
+      calls.push(request);
+      if (request.step === 0) {
+        firstSignal = init?.signal;
+        return held.reply;
+      }
+      return reading ? refusal("model_state_busy", "Another inspection is in progress.") : { body: saved(3) };
+    });
+    const consent = await screen.findByRole("checkbox", { name: "Use this private model" });
+    expect(calls).toEqual([]);
+    await user.click(consent);
+    await waitFor(() => expect(calls).toEqual([{ step: 0, confirm_private: true }]));
+    await user.selectOptions(primary(), "3");
+    const retry = await screen.findByRole("button", { name: "Try selected save again" });
+    expect(firstSignal?.aborted).toBe(true);
+    expect(consent).toBeChecked();
+    expect(calls).toEqual([{ step: 0, confirm_private: true }, { step: 3, confirm_private: true }]);
+    expect(screen.queryByRole("region", { name: "Saved model state" })).not.toBeInTheDocument();
+
+    reading = false;
+    await act(() => held.resolve({ body: saved(0) }));
+    expect(calls).toHaveLength(2);
+    retry.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { name: "Saved step 3" })).toBeVisible();
+    expect(calls).toEqual([
+      { step: 0, confirm_private: true }, { step: 3, confirm_private: true }, { step: 3, confirm_private: true },
+    ]);
+    expect(screen.queryByRole("heading", { name: "Before training — saved step 0" })).not.toBeInTheDocument();
+  });
+
   it("pins on refresh, retries busy once per action and requires reopening stale evidence", async () => {
     const calls: Array<ReturnType<typeof body>> = [];
     const user = userEvent.setup();
@@ -306,7 +346,7 @@ describe("the microscope route", () => {
     await user.click(screen.getByRole("button", { name: "Verify saved state again" }));
     expect(await screen.findByText("Another inspection is in progress.")).toBeVisible();
     expect(calls).toHaveLength(2);
-    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try selected save again" }));
     expect(await screen.findByText("The saved file changed.")).toBeVisible();
     expect(calls.slice(1).map(call => call.expected_revision)).toEqual([revision(0), revision(0)]);
     expect(screen.queryByRole("region", { name: "Saved model state" })).not.toBeInTheDocument();

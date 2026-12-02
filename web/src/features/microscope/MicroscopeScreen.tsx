@@ -161,9 +161,15 @@ function ObservationError({ error, step, retry, reopen }: {
   retry: () => void;
   reopen?: (step: number) => void;
 }) {
-  const needsReopen = error instanceof ApiError && REOPEN_CODES.has(error.code);
+  const code = error instanceof ApiError ? error.code : undefined;
+  const busy = code === "model_state_busy";
+  const needsReopen = code !== undefined && REOPEN_CODES.has(code);
   return <div>
-    <ErrorState error={error} retry={needsReopen ? undefined : retry} />
+    <ErrorState error={error} retry={busy || needsReopen ? undefined : retry} />
+    {busy && <div className="microscope-reopen">
+      <p>The earlier read can finish after you leave its view. Try the same saved selection again in a moment.</p>
+      <button className="button button--small" type="button" onClick={retry}>Try selected save again</button>
+    </div>}
     {needsReopen && reopen && <div className="microscope-reopen">
       <p>Reopen this step to check the currently available file, or choose a different save.</p>
       <button className="button button--small" type="button" onClick={() => reopen(step)}>Reopen step {step}</button>

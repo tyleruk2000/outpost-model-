@@ -1,11 +1,25 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import type { CapturedStep } from "../web/src/features/microscope/debugger/debuggerApi";
+
+async function waitForDebuggerSave(page: Page, panel: Locator, step: number) {
+  const ready = panel.getByText(`This capture uses the primary saved step ${step}.`);
+  const error = page.getByRole("alert").filter({ has: page.locator("code") });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await expect(ready.or(error).first()).toBeVisible();
+    if (await ready.isVisible()) return;
+    expect(await error.locator("code").textContent()).toBe("model_state_busy");
+    await page.getByRole("button", { name: "Try selected save again" }).press("Enter");
+  }
+  await expect(ready).toBeVisible();
+}
 
 test("captures a real private CPU update and replays every stage locally with the keyboard", async ({ context, page, request, baseURL }, info) => {
   const origin = new URL(baseURL!).origin;
   const problems: string[] = [];
   const observationRequests: string[] = [];
+  const observationConflicts: Promise<string | undefined>[] = [];
+  let reportedConflicts = 0;
   await context.route("**/*", route => {
     const url = new URL(route.request().url());
     if (url.origin === origin) return route.fallback();
@@ -13,7 +27,20 @@ test("captures a real private CPU update and replays every stage locally with th
     return route.abort("blockedbyclient");
   });
   page.on("pageerror", error => problems.push(error.message));
-  page.on("console", message => { if (["error", "warning"].includes(message.type())) problems.push(message.text()); });
+  page.on("response", response => {
+    if (response.status() === 409 && response.url().endsWith("/model-state")) {
+      observationConflicts.push(response.json().then(body => body?.error?.code, () => undefined));
+    }
+  });
+  page.on("console", message => {
+    if (!["error", "warning"].includes(message.type())) return;
+    if (message.location().url.endsWith("/model-state") &&
+        /^Failed to load resource: the server responded with a status of 409\b/.test(message.text())) {
+      reportedConflicts++;
+    } else {
+      problems.push(message.text());
+    }
+  });
   page.on("request", outgoing => {
     const path = new URL(outgoing.url()).pathname;
     if (path.startsWith("/api/model-debugger/") || path.endsWith("/model-state")) observationRequests.push(path);
@@ -50,7 +77,7 @@ test("captures a real private CPU update and replays every stage locally with th
   expect(observationRequests).toHaveLength(0);
   await accept.press("Space");
   const panel = page.getByRole("region", { name: "Training debugger", exact: true });
-  await expect(panel.getByText("This capture uses the primary saved step 0.")).toBeVisible();
+  await waitForDebuggerSave(page, panel, 0);
   await expect(panel.getByRole("button", { name: "Capture next update" })).toBeVisible();
   expect(observationRequests.filter(path => path.includes("/model-debugger/"))).toHaveLength(0);
 
@@ -133,9 +160,14 @@ test("captures a real private CPU update and replays every stage locally with th
   await expect(replay.getByRole("heading", { name: "Prepare the batch", exact: true })).toBeVisible();
   await page.getByRole("combobox", { name: "Saved step", exact: true }).selectOption("2");
   await expect(replay).toHaveCount(0);
-  await expect(panel.getByText("This capture uses the primary saved step 2.")).toBeVisible();
+  await waitForDebuggerSave(page, panel, 2);
   await accept.press("Space");
   await expect(replay).toHaveCount(0);
   await expect(page.getByText(capture.checksum, { exact: true })).toHaveCount(0);
+  // Chromium reports these HTTP responses as console errors too. Each excluded
+  // console message needs an actual named busy response from the save endpoint.
+  const conflicts = await Promise.all(observationConflicts);
+  expect(conflicts.every(code => code === "model_state_busy")).toBe(true);
+  expect(reportedConflicts).toBeLessThanOrEqual(conflicts.length);
   expect(problems).toEqual([]);
 });
