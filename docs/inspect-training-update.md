@@ -267,9 +267,12 @@ instead, use [the standard-tools project](standard-tools.md) and the
 This interactive capture uses small full CPU checkpoints: at most 262,144 unique
 float32 parameters, 512 vocabulary entries, four layers and heads, width 128,
 four batch rows and context 64. The checkpoint file is limited to 8 MiB. Input
-verification also has bounded dataset and token-file limits. These are limits
-on the inspection experiment, not limits on what a trained language model can
-be or a claim that total process memory equals its parameter bytes.
+verification also has bounded dataset and token-file limits. The exact run
+reader allows up to 4 MiB for saved settings and 256 KiB for saved status, both
+when starting and when releasing a completed capture. If either record cannot
+be read safely, the debugger reports that problem and withholds the capture.
+These limits apply to this inspection experiment. Total process memory also
+includes the decoder, training calculation and temporary copies.
 
 A terminal save has no next scheduled update. An accelerator save is outside
 this exact CPU experiment. Some older ordinary full saves with active dropout

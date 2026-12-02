@@ -550,6 +550,18 @@ and after calculations. Registered and archived placements retain their existing
 storage checks. Inspection neither recovers pending placement nor changes the
 live training model, its adapters or its random-number stream.
 
+The exact reader opens the local run's `config.json` and `status.json` as
+plain single-link files. It captures at most 4 MiB of configuration and 256 KiB
+of status, with one extra byte to detect growth up to each limit. It checks the
+open files and their directory entries before and after decoding JSON. The
+same checks apply before publishing an observation or releasing a ready job.
+Oversized records return `run_metadata_too_large`. Unreadable records return
+`run_unreadable`. Both responses leave the requested saved revision unverified.
+These two limits apply to exact GPT inspection, including the training debugger,
+embedding projections and token frequencies. The ordinary Runs catalogue and
+training use their existing readers. The registered and archive inventories
+have separate storage policies.
+
 The reader admits one observation at a time. Each source file is limited to
 96 MiB and unique float32 parameters to 32 MiB; a copied window contains at most
 1,024 cells. There are additional GPT shape and container metadata limits.

@@ -112,7 +112,7 @@ export type ObservePrompt = (pair: MicroscopeSelectionPair, body: PromptRequest,
 
 const staleSourceCodes = new Set([
   "checkpoint_changed", "checkpoint_not_found", "checkpoint_revision_unavailable", "checkpoint_read_failed", "checkpoint_unreadable",
-  "prompt_identity_mismatch", "prompt_source_incomplete", "run_not_found", "run_unreadable",
+  "prompt_identity_mismatch", "prompt_source_incomplete", "run_not_found", "run_unreadable", "run_metadata_too_large",
   "archive_files", "location_offline", "location_record_damaged", "location_write_failed", "input_evidence_mismatch",
 ]);
 

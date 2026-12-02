@@ -33,6 +33,7 @@ _PROBLEMS = {
     "checkpoint_unreadable": (409, "The selected saved file could not be read safely."),
     "run_not_found": (404, "The saved run is no longer available."),
     "run_unreadable": (409, "The saved run record could not be read."),
+    "run_metadata_too_large": (413, "The saved run metadata exceeds the inspection limits."),
     "out_of_memory": (503, "There was too little memory for the saved embedding analysis."),
     "checkpoint_read_failed": (503, "The selected saved file could not be read."),
     "location_offline": (409, "The recorded storage location is offline."),
@@ -54,6 +55,7 @@ _PROBLEMS = {
 }
 _HINTS = {
     "run_not_found": "Choose a run that still has saved weights.",
+    "run_metadata_too_large": "Choose a run with smaller saved metadata.",
     "storage_busy": "Wait for the storage transfer to finish, then start a new analysis.",
     "projection_budget": "Choose fewer saved steps or a model with fewer vocabulary entries or a smaller embedding width.",
 }

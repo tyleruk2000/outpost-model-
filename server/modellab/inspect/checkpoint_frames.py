@@ -51,7 +51,12 @@ class Frames(BaseModel):
 def run_stamp(run: RunInfo) -> bytes:
     """Bind a stamp to the same immutable run and placement an exact observation checks."""
     record = [run.id, run.created_at, run.kind, run.archived, run.config]
-    return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).digest()
+    try:
+        # Canonical JSON distinguishes boolean switches from numerically equal 0/1.
+        return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).digest()
+    except (RecursionError, ValueError) as error:
+        raise LabError("run_unreadable", "This run's saved record is unreadable.",
+                       "Choose another run or restore its original record.", status=409) from error
 
 
 def frame_stamp(run_identity: bytes, step: int, format: SavedFormat, version: tuple[int, ...]) -> str:

@@ -24,6 +24,8 @@ _PROTECTED_ERRORS = {
     "source_changed", "source_offline", "source_missing", "bad_source_folder",
 }
 _MESSAGES = {
+    "run_metadata_too_large": ("The saved run metadata exceeds the inspection limits.",
+                               "Choose a run with smaller saved metadata."),
     "private_training_data": ("This count uses private training data.", "Confirm this private model before counting."),
     "checkpoint_changed": ("The saved weights changed during the count.", "Reopen this saved step and count again."),
     "checkpoint_not_found": ("The selected save is unavailable.", "Choose an available saved step."),

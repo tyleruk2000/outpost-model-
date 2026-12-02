@@ -153,6 +153,7 @@ it("uses the same reopen flow if the successful HTTP response cannot verify the 
 
 it.each([
   { code: "checkpoint_revision_unavailable", invalidates: true },
+  { code: "run_metadata_too_large", invalidates: true },
   { code: "prompt_budget", invalidates: false },
 ])("handles a generation 413 with $code", async ({ code, invalidates }) => {
   const generate = vi.fn<GeneratePrompt>()

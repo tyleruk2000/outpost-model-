@@ -45,9 +45,12 @@ short CPU experiment and the terminal guide, and names its model limits.
   consume-once claim. Claim uses descriptor checks and byte-limited dataset
   catalogue, token manifest and token placement reads. It checks versions
   of prepared files and token shards without rereading their payloads. The
-  inherited run reader reads config.json and status.json without a byte
-  ceiling, and storage placement lookups use their existing policy. The
-  follow-up lab-fg3 covers those inherited metadata limits.
+  inherited run reader used at the time read config.json and status.json
+  without a byte ceiling, and storage placement lookups used their existing policy. The
+  follow-up lab-fg3 covers those inherited metadata limits. Its subsequent
+  implementation gives exact inspection separate config and status limits.
+  See the [run metadata handoff](../2026-12-02-backlog-fg3.md) for the new
+  limits, checks and coverage. Storage placement inventories remain separate.
   Descriptor versions detect replacement and ordinary changes at the recheck
   boundaries. They cannot stop independent filesystem edits after a check.
 - The fixed child uses the installed interpreter and trusted module lookup,

@@ -28,6 +28,7 @@ import shutil
 import stat
 import threading
 import uuid
+from collections.abc import Callable
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -35,6 +36,7 @@ from pathlib import Path
 from typing import Literal, get_args
 
 from modellab import locations, storage
+from modellab.downloads.safefs import Folder
 from modellab.training import placed_weights
 from modellab.errors import LabError
 from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
@@ -43,6 +45,7 @@ RunStatus = Literal["queued", "running", "paused", "stopped", "finished", "faile
 
 _ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 _STEP_FILE_PATTERN = re.compile(r"step_(\d+)\.pt")
+_RUN_METADATA_LIMITS = {"config.json": 4 * 1024**2, "status.json": 256 * 1024}
 
 # `set_status` and `append_metric` both rewrite status.json, possibly from different
 # threads; one lock for the whole process keeps either from losing the other's change.
@@ -126,6 +129,52 @@ def _write_json(path: Path, value: dict) -> None:
 def _read_json(path: Path) -> dict:
     """The JSON object stored at `path`."""
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _inspection_unreadable() -> LabError:
+    return LabError("run_unreadable", "This run's saved record is unreadable.",
+                    "Choose another run or restore its original record.", status=409)
+
+
+def _check_metadata_size(name: str, size: int, limit: int) -> None:
+    if size > limit:
+        label = "configuration" if name == "config.json" else "status record"
+        raise LabError("run_metadata_too_large", f"The saved run {label} exceeds the inspection limit of {limit // 1024:,} KiB.",
+                       "Choose a run with smaller saved metadata.", status=413)
+
+
+def _plain_metadata_version(node: os.stat_result | None) -> tuple[int, ...]:
+    if node is None or not stat.S_ISREG(node.st_mode) or node.st_nlink != 1 or node.st_size < 0:
+        raise ValueError("Expected a single-link run metadata file.")
+    return node.st_dev, node.st_ino, node.st_size, node.st_mtime_ns, node.st_ctime_ns
+
+
+def _inspect_metadata(directory: Folder, reopen: Callable[[], Folder]) -> tuple[dict, dict]:
+    with ExitStack() as files:
+        captured = []
+        for name, limit in _RUN_METADATA_LIMITS.items():
+            stream = files.enter_context(directory.open(name, "rb"))
+            version = _plain_metadata_version(os.fstat(stream.fileno()))
+            length = version[2]
+            _check_metadata_size(name, length, limit)
+            raw = stream.read(length + 1)
+            _check_metadata_size(name, len(raw), limit)
+            captured.append((name, limit, stream, version, raw))
+
+        def check_versions():
+            for name, limit, stream, version, raw in captured:
+                current = _plain_metadata_version(os.fstat(stream.fileno()))
+                _check_metadata_size(name, current[2], limit)
+                if len(raw) != version[2] or current != version or _plain_metadata_version(directory.lstat(name)) != version:
+                    raise ValueError("A run metadata file changed during inspection.")
+            with reopen() as current:
+                if not os.path.samestat(directory.stat(), current.stat()):
+                    raise ValueError("The run folder changed during inspection.")
+
+        check_versions()
+        stored, status = (json.loads(raw.decode("utf-8")) for *_, raw in captured)
+        check_versions()
+        return stored, status
 
 
 def _parse_metrics(run_id: str, text: str, name: str = "metrics.jsonl") -> list[tuple[str, dict]]:
@@ -356,6 +405,44 @@ class RunStore:
             status=500,
         )
 
+    def get_for_inspection(self, run_id: str) -> RunInfo:
+        """Read only the selected run, with bounded metadata and settled placement."""
+        def not_found():
+            return LabError("run_not_found", "There is no run with this id.", "Choose a run from the list.", status=404)
+
+        def reopen():
+            # The configured data folder may be an operator-selected alias.
+            # Its managed children must be plain directories.
+            return Folder.anchored(self.root.parent.resolve() / "runs" / run_id)
+
+        if not _ID_PATTERN.fullmatch(run_id):
+            raise not_found()
+        with storage.transfer_lock:
+            try:
+                directory = reopen()
+            except FileNotFoundError as error:
+                raise not_found() from error
+            except (OSError, RuntimeError, ValueError) as error:
+                raise _inspection_unreadable() from error
+            try:
+                with directory, _status_lock:
+                    # Normal status publication takes the same lock. Verify descriptor and
+                    # pathname versions as well, since other processes can still edit them.
+                    stored, status = _inspect_metadata(directory, reopen)
+                if (not isinstance(stored, dict) or not isinstance(status, dict)
+                        or not isinstance(stored["kind"], str) or not isinstance(stored["config"], dict)
+                        or not isinstance(stored["created_at"], str) or type(stored["total_steps"]) is not int
+                        or status["status"] not in get_args(RunStatus) or type(status["step"]) is not int
+                        or status["error"] is not None and not isinstance(status["error"], dict)):
+                    raise ValueError("Malformed saved run metadata.")
+                for key in ("checkpoint_location_id", "token_location_id"):
+                    location_id = stored["config"].get(key, "local")
+                    if not isinstance(location_id, str) or not re.fullmatch(r"local|[0-9a-f]{32}", location_id):
+                        raise ValueError("Malformed saved run location ID.")
+                return self._info(self.root / run_id, stored, status, False, placement="inspection")
+            except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
+                raise _inspection_unreadable() from error
+
     def _stored(self, run_id: str) -> tuple[dict, dict]:
         """A run's config.json and status.json, read and nothing else."""
         directory = self._run_dir(run_id)
@@ -447,7 +534,7 @@ class RunStore:
         return [path.name for path in self.root.iterdir() if _ID_PATTERN.fullmatch(path.name)]
 
     def _info(self, directory: Path, stored: dict, status: dict, measure: bool, *,
-              placement: Literal["recover", "require_settled", "catalogue"]) -> RunInfo:
+              placement: Literal["recover", "require_settled", "catalogue", "inspection"]) -> RunInfo:
         """A RunInfo from a run's two JSON files (without its queue position)."""
         if stored["id"] != directory.name:
             raise ValueError("The run id does not match its folder.")
@@ -473,8 +560,8 @@ class RunStore:
                     token_connected = False
             placement_connected = None
             operation_pending = False
-            if stored["config"].get("checkpoint_location_id", "local") != "local":
-                placed = self._placed(directory)
+            if (location_id := stored["config"].get("checkpoint_location_id", "local")) != "local":
+                placed = self._placed(directory, location_id=location_id if placement == "inspection" else None)
                 try:
                     placement_connected = placed_weights.available(directory, placed, recover=placement == "recover")
                 except LabError as error:
@@ -682,9 +769,11 @@ class RunStore:
                     removed.append(path)
         return removed
 
-    def _placed(self, directory):
+    def _placed(self, directory, *, location_id=None):
         record = placed_weights.load(directory)
-        if record is None or record["location_id"] != _read_json(directory / "config.json")["config"].get("checkpoint_location_id"):
+        if location_id is None and record is not None:
+            location_id = _read_json(directory / "config.json")["config"].get("checkpoint_location_id")
+        if record is None or record["location_id"] != location_id:
             raise LabError("placed_weights_changed", "The local record for the saved weights is missing.",
                            "Check the run folder and reconnect its original storage location.", 409)
         return record
@@ -739,14 +828,23 @@ class RunStore:
             return placed_weights.open_step(directory, self._placed(directory), folder, step)
         return storage.open_step(self._run_dir(run.id), folder, step)
 
+    def open_inspection_step(self, run: RunInfo, step: int):
+        """Open the exact save chosen from `get_for_inspection`, without rereading config."""
+        directory = self.root / run.id
+        folder = "checkpoints" if step in run.checkpoints else "snapshots"
+        location_id = run.config.get("checkpoint_location_id", "local")
+        if location_id != "local":
+            return self._open_settled_placement(directory, folder, step, location_id=location_id)
+        return storage.open_step(directory, folder, step)
+
     @contextmanager
-    def _open_settled_placement(self, directory, folder, step):
+    def _open_settled_placement(self, directory, folder, step, *, location_id=None):
         with ExitStack() as stack:
             # Inspect the current journal and pin the exact version under the
             # same lock used to begin a publication or deletion. Release the
             # lock before the caller decodes a potentially large checkpoint.
             with storage.transfer_lock:
-                record = self._placed(directory)
+                record = self._placed(directory, location_id=location_id)
                 placed_weights.require_settled(record)
                 saved = stack.enter_context(placed_weights.open_step(directory, record, folder, step))
             yield saved

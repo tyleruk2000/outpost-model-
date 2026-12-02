@@ -1,6 +1,4 @@
 """An exact, short-lived CPU view of one or two selected saved GPT states."""
-import hashlib
-import json
 import os
 import re
 from collections.abc import Callable, Iterator
@@ -122,6 +120,7 @@ class _Selection:
     request: StateRequest
     format: Literal["checkpoint", "snapshot"]
     version: tuple[int, ...]
+    run_identity: bytes
 
 
 class OptimiserUnavailable(ValueError):
@@ -202,9 +201,7 @@ class Observation:
 
 
 def _run(store: RunStore, run_id: str, request: StateRequest) -> RunInfo:
-    if not _ID.fullmatch(run_id):
-        raise LabError("run_not_found", "There is no run with this id.", "Choose a run from the list.", status=404)
-    run = store.get(run_id, measure=False, recover_placed=False)
+    run = store.get_for_inspection(run_id)
     if run.kind != "gpt":
         raise LabError("model_state_unsupported", "This inspection supports saved GPT runs.",
                        "Choose a saved GPT run.", status=409)
@@ -223,7 +220,7 @@ def _run(store: RunStore, run_id: str, request: StateRequest) -> RunInfo:
 
 @contextmanager
 def _descriptor(store: RunStore, run: RunInfo, step: int) -> Iterator:
-    with store.open_step(run, step, require_settled=True) as entry:
+    with store.open_inspection_step(run, step) as entry:
         if entry.file is not None:  # named placement and archives already pin a safe descriptor
             yield entry.file
         else:
@@ -245,10 +242,11 @@ def _select(store: RunStore, run_id: str, request: StateRequest) -> _Selection:
         raise mismatch("This run has no verified record of its saved tokeniser and training inputs.")
     _architecture(run.config, run.config.get("vocab_size", 1))
     format: SavedFormat = "checkpoint" if request.step in run.checkpoints else "snapshot"
+    run_identity = run_stamp(run)
     with _descriptor(store, run, request.step) as stream:
         version = step_file_version(os.fstat(stream.fileno()))
         if request.expected_frame is not None and request.expected_frame != frame_stamp(
-            run_stamp(run), request.step, format, version,
+            run_identity, request.step, format, version,
         ):
             raise checkpoint_changed(request.step)
     if version[2] > decode.MAX_FILE_BYTES:
@@ -256,7 +254,7 @@ def _select(store: RunStore, run_id: str, request: StateRequest) -> _Selection:
             raise LabError("checkpoint_revision_unavailable", "The selected revision cannot be verified within the file size limit.",
                            "Refresh the saved steps and choose a smaller file.", status=409)
         raise decode.too_large()
-    return _Selection(run, request, format, version)
+    return _Selection(run, request, format, version, run_identity)
 
 
 def _architecture(config, vocab) -> GPTConfig:
@@ -278,13 +276,13 @@ def _architecture(config, vocab) -> GPTConfig:
 
 @contextmanager
 def _pin_descriptor(store: RunStore, run_id: str, request: StateRequest, format: str, version: tuple[int, ...],
-                    matches: Callable[[RunInfo], bool]):
+                    run_identity: bytes):
     """Reauthorise and pin the current descriptor together."""
     with ExitStack() as held:
         try:
             with storage.transfer_lock:
                 current = _run(store, run_id, request)
-                if (not matches(current) or request.step not in current.steps_available
+                if (run_stamp(current) != run_identity or request.step not in current.steps_available
                         or (request.step in current.checkpoints) != (format == "checkpoint")):
                     raise checkpoint_changed(request.step)
                 stream = held.enter_context(_descriptor(store, current, request.step))
@@ -300,28 +298,17 @@ def _pin_descriptor(store: RunStore, run_id: str, request: StateRequest, format:
 
 
 def _checked_descriptor(store: RunStore, selected: _Selection):
-    run = selected.run
-
-    def matches(current: RunInfo) -> bool:
-        # JSON distinguishes boolean switches from numerically equal 0/1.
-        return (current.created_at == run.created_at and current.archived == run.archived
-                and json.dumps(current.config, sort_keys=True) == json.dumps(run.config, sort_keys=True))
-
-    return _pin_descriptor(store, run.id, selected.request, selected.format, selected.version, matches)
+    return _pin_descriptor(store, selected.run.id, selected.request, selected.format,
+                           selected.version, selected.run_identity)
 
 
 def _claim_check(store: RunStore, selected: _Selection) -> Callable[[], None]:
     """Keep a short source identity and its explicit authorisation for one ready job."""
     run_id, request, format, version = selected.run.id, selected.request, selected.format, selected.version
-    created, archived = selected.run.created_at, selected.run.archived
-    config_digest = hashlib.sha256(json.dumps(selected.run.config, sort_keys=True).encode()).digest()
-
-    def matches(current: RunInfo) -> bool:
-        return (current.created_at == created and current.archived == archived
-                and hashlib.sha256(json.dumps(current.config, sort_keys=True).encode()).digest() == config_digest)
+    run_identity = selected.run_identity
 
     def recheck() -> None:
-        with _pin_descriptor(store, run_id, request, format, version, matches):
+        with _pin_descriptor(store, run_id, request, format, version, run_identity):
             pass
 
     return recheck
