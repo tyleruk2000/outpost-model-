@@ -85,7 +85,7 @@ export const firstActions = {
   explore: "Choose a saved step and run a short prompt.",
   chat: "Choose a saved model and send it a short message.",
   map: "Select a layer to see what it does.",
-  downloads: "Open a transfer to see its progress.",
+  downloads: "If a transfer is listed below, open it to see its progress. If you have not started a transfer, choose a source in Datasets. If this list cannot load, use Try again to check existing work first.",
   storage: "Check Local disk to see how much space is free.",
   settings: "Read Local chat API to see how another program can request a reply.",
   resources: "Choose a tool related to a question from your experiment.",

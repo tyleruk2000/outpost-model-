@@ -126,7 +126,7 @@ export function SettingsScreen() {
   localAddress.port = window.location.port;
   const address = network ? new URL("/v1", window.location.origin) : localAddress;
   return (
-    <Page guide="settings" title="Settings" lede="Let another program talk to a model you trained.">
+    <Page guide="settings" title="Settings" lede="Connect another program, read how to connect Outpost’s Chat, or preview a lab data reset.">
       <section className="section settings-card" aria-labelledby="settings-chat-api">
         <h2 id="settings-chat-api" className="section__title">Local chat API</h2>
         {system.isPending ? <Loading label="Reading the server mode" /> : !accessKnown &&

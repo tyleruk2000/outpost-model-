@@ -31,11 +31,13 @@ test("separates a downloads outage from the task board and recovers by keyboard"
   await page.goto("/downloads");
   await requested;
   await expect(page.getByText("Loading downloads…", { exact: true })).toBeVisible();
+  expect((await page.getByText("Loading downloads…", { exact: true }).boundingBox())!.y).toBeLessThan(844);
   await expect(page.getByRole("heading", { name: "No tasks under way" })).toBeVisible();
   release();
   const failure = page.getByRole("alert");
   await expect(failure).toContainText("The download list is temporarily unavailable.");
   await expect(failure).toContainText("Try reading the list again.");
+  expect((await failure.boundingBox())!.y).toBeLessThan(844);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({ path: info.outputPath("downloads-separate-outage-390.png"), animations: "disabled" });
   unavailable = false;
@@ -67,7 +69,7 @@ test("keeps the coding exercise editable when the runner is unavailable or clean
   await expect(editor).toContainText("authored signal");
   cleanup = true;
   await page.getByRole("button", { name: "Check runner" }).press("Enter");
-  await expect(page.getByText(/Cleanup pending\. The supervisor/)).toBeVisible();
+  await expect(page.getByText(/The runner cannot yet confirm that its previous Python workspace/)).toBeVisible();
   await expect(editor).toContainText("authored signal");
   await expect(page.getByRole("button", { name: "Debug Python" })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

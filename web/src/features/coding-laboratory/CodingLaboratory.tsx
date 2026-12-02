@@ -290,7 +290,7 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
         disabled: "Execution is disabled. You can edit and download the Python file here.",
         denied: "This device or address has editor access only.",
         offline: "The runner is unavailable. Your edits are still here.",
-        pending: "Cleanup pending. The supervisor needs to confirm that the previous container has gone before another run.",
+        pending: "The runner cannot yet confirm that its previous Python workspace and temporary files are gone. Another run must wait, but you can keep editing here. Choose Check runner to check again.",
       }[access]}</p>
       {access === "disabled" && <p>On the lab computer, prepare the CPU image once with <code>scripts/prepare-coding-lab.sh</code>.
         Start Model lab with <code>MODELLAB_CODING_RUNNER=1 scripts/start.sh</code>, then enter its printed key here.</p>}

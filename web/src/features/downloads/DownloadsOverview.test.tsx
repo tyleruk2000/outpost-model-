@@ -46,7 +46,10 @@ describe("Downloads and tasks", () => {
     open({ "/api/downloads": { status: 503, body: { error: { code: "downloads_unavailable", message: "Cannot read the downloads folder", hint: "Check its permissions." } } },
       "/api/tasks": { body: { tasks: [] } } });
     expect(screen.getByText(/Loading downloads/)).toBeVisible();
+    const guide = screen.getByRole("heading", { name: "See where incoming data has got to" });
+    expect(screen.getByText(/Loading downloads/).compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(await screen.findByText("Check its permissions.")).toBeVisible();
+    expect(screen.getByText("Check its permissions.").compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(await screen.findByText("No tasks under way")).toBeVisible();
   });
 
