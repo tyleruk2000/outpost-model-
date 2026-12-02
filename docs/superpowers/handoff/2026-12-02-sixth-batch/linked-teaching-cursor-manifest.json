@@ -1,0 +1,23 @@
+{
+  "base_cohort_patch": "7d202382becd05c45d0dbff3867727ef66f93218fbb6ac65d6101ecab1ae7e59",
+  "patch_sha256": "5f9ac902bb5a3d4d3a8e534a77b67106cd8e89ac85b9f6a343911968746b9d01",
+  "files": {
+    "README.md": {
+      "before_sha256": "ba9b7d92f12188c4f95d5628262b9fc50674277d02512ef337ed27d511841427",
+      "after_sha256": "be0a2f77210fb6581d7177e879439242fdd16ee50f56161b21438a7b5c256d97"
+    },
+    "e2e/linked-teaching.spec.ts": {
+      "before_sha256": "520805959b4339088269520ad33bbbb7b1246b2f33a8a42978181152b99d1180",
+      "after_sha256": "43a2202b2f1786993819daa748935995a6d18457770d879c0932af3fbc8f5d1e"
+    },
+    "web/src/components/LineChart.tsx": {
+      "before_sha256": "77a7948d40fc4cc1cf6de6b49cdb0e65a4e65bd4884aa37f1e31eecb81ce734e",
+      "after_sha256": "2970ca13c930f5a3187f50a92f99785c55f5a460fa43fa9767bdb9950efb1e5d"
+    },
+    "web/src/components/LineChart.test.tsx": {
+      "before_sha256": "77d355c280ca55d31a8d7196ce18b226468be0c38f659096183b99aebcc7b6ff",
+      "after_sha256": "ee76ec11926c17c40511f01525a7c9e2795b06c42d4666b28daba7f6b58c4b4b"
+    }
+  },
+  "shared_readme_sha256_at_freeze": "59ae41f8a659b67976054b0f765be36aef7b6ea6688fbc7d57366413786d4535"
+}

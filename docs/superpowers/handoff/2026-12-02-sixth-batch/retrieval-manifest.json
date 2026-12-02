@@ -1,0 +1,31 @@
+{
+  "base": "9466c089f1d5203ffb0a4d25ef5db5a738956a51",
+  "patch_sha256": "64575d7a943841c170a1772351e5fde7f30838326c8ffa4406327dd53fd9b5ef",
+  "paths": {
+    "docs/embedding-training.md": "f2150056aa45f0ba8976cb654f3825758d21f92ad62d70e8012280f2d77f29a2",
+    "docs/glossary.md": "37fcff0ddbc450f3ea6dab3f4e8ab41513619e0f4a3c17b2b6b94e702350638e",
+    "docs/superpowers/handoff/2026-12-02-minilm-retrieval.md": "b99e56b03ccadbfe2f5fd8f8d765428ef8e784328903d2cdbf783dec5bebd27c",
+    "e2e/embedding-development.spec.ts": "5869bc3e6ad19bab56c4effd5213dd96b7c3b2e3f8d73cb00007198749587e8c",
+    "examples/embeddings/README.md": "2148dd4ecedba92e90e42a389009daf05f8e9f9a5a164d2d05a536faab98afdd",
+    "examples/embeddings/evaluate.py": "c490a776d67032bb5babc34dc7c8c47a2599c09b30f309aeaa982895b0d5e532",
+    "examples/embeddings/fixtures/development-protocol.json": "2932b5c58db014b66c8f24a15ba28f5be91c834d21bafdd217e12a09cab00efd",
+    "examples/embeddings/fixtures/development-sources.json": "491722a2d32d66a705c12edffd07ccf956046ae69a230dece2777080605610ae",
+    "examples/embeddings/minilm/development_vectors.py": "9d00f480855552a930fb4949558660f224d47d3ad1cc013f6be48614e6971703",
+    "examples/embeddings/stage_development.py": "bc6f8b51d176f1a8eddf3d69ff960e7bcea82c5d8fecebe5eb9795926168e1f8",
+    "runtime/embeddings/development-vectors.mjs": "e2df6536637a29339613fa94cab90ccf58410007ee9f909e1dc9855b2e9a1162",
+    "runtime/embeddings/hybrid-eval.mjs": "e53cc691ce9c873f3d0216a3cecd3801b5d4b9f82e091fb01e6021346f771f29",
+    "runtime/embeddings/hybrid-eval.test.mjs": "2c8d9a89fc0572f2df3a0eb9a185041e6e1c9787d6c1f6c2f7ba2d348c07986f",
+    "runtime/embeddings/worker-verify.mjs": "05ac6f860f5e1aa148dac3fa08ec5a34b36e9d1fbffb947d6dfd05b533d2aa34",
+    "server/modellab/app.py": "3ee81f8619acd7c901ce041c53f106dd26f258d59d86fc9b55ec866509dd4cdf",
+    "server/modellab/embeddings/development-example.json": "78f542e22e6ebe75e32b7ec6a523d62c04ab5bbca1b84ee113d72d7c25a2c02e",
+    "server/modellab/embeddings/development_routes.py": "f7b8445283cc22345070d425e078bd21a53ce3a92fa41cb4f530f4efc5be8257",
+    "server/modellab/embeddings/evaluation.py": "ad1dc4e754a3bc271f5e3df353cfd740c71518f9fc4ee02f68bbd9c5e2682c6e",
+    "server/tests/test_development_embedding_evaluation.py": "fd642b016b02e2f1bb6c00f899673f4d38d8376eb5ffb641e417da7ee4f2ea4a",
+    "server/tests/test_development_embedding_routes.py": "cb9f8718a6f9d71f92ce3f53c8503a989b3bce5c5d02277a6a579bbcb467ea34",
+    "web/src/features/embeddings/DevelopmentEvaluation.tsx": "8c58df43d296f432073d052f4bd71aad4f07ea7ce2c7ff622d3af9dc4d6addda",
+    "web/src/features/embeddings/ScratchScreen.tsx": "ec3a4c1b5207c625de308e1485292c2040592c90f154bea19c9291cdbe1a45c6",
+    "web/src/features/embeddings/minilm.css": "0d381635e87d88792c1d59e5a52528c3e327492f7e7bbdb03693361fd05911a2",
+    "web/src/features/guides/guideApiPaths.json": "70b1238909c7a3eb053d04fafc97135c4c40f4911b7ac8f6a95890e48ca39cda",
+    "web/src/features/guides/guideAssets.ts": "5e5f204dc255b29abafb1d1bf80b445a104d8334a5f7345199929bae5fca8e7b"
+  }
+}

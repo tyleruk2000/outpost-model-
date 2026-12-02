@@ -451,3 +451,50 @@ saved-source protection and passive retention preview (part of `lab-g3c.11.8`),
 and fixed-development retrieval evaluation (`lab-lf3.5`). Seven real encoder arms
 and two fresh unchanged-Outpost indexes have run in a coordinated quiet test
 window; scoring and interpretation remain under review, not yet a release claim.
+
+## Sixth integration in progress
+
+Integrated exact reviewed comparison r2 (26 paths) and passive retention preview
+r3 (21 paths). Root independently verified the comparison's native scorer/docs
+(26 passes) and actual browser path (13.0 s). The retention reviewer reproduced
+and resolved late named/archive destination detachment, unfocused lease acquire
+and overly frequent renewal; corrected probes and the author's 98 native/docs,
+76 web and actual two-tab browser checks passed. This increment previews policy
+outcomes; it does not apply a limiting policy or delete saved files.
+
+The owner reinforced learning through diagrams and short bullets, acting before
+reading long prose. Added detailed follow-up `lab-sf8.13` for an observed every-page
+review using that method. Root extended the selected-target comparison with two
+actual calculation diagrams: saved step → expected-piece probability → recorded
+loss, retaining raw tables and explicit no-training/rounding notes. The 22-test
+comparison suite and typecheck passed; an independent copy review corrected the
+formula caption so it does not suggest recalculating exact loss from rounded
+percentages. Browser coverage now checks both diagrams against the selected
+actual target's native score. Integrated gates and publication remain pending.
+
+### Sixth batch: frozen retrieval development comparison integrated
+
+Integrated independently reviewed lab-lf3.5 evidence and the explicit recorded-example lesson. All 25 incoming digests verified; glossary and app routes cleanly merged with the current comparison/retention preview. Independent 175-query arithmetic and metric denominators verified, 32 native/docs, 4 Node, and 2 actual browser flows passed. Full release gates and deployment pending; see `../2026-12-02-sixth-batch/retrieval-review.md`. No owner data or live Outpost changes.
+
+### Sixth batch: linked source pieces, configured training shapes and exact result steps
+
+Integrated the independently reviewed 22-path teaching cohort and four-path
+keyboard correction. Same-source byte spans now connect saved tokenisers; Train
+shows configured batch→feature→score dimensions beside its deliberate start;
+Loss and Layer statistics share an exact step, with explicit missing readings.
+README includes actual authored captures. Independent real four-update browser
+fixture passed; final shared interface suite1667 and typecheck passed. Root found
+and fixed read-only layer chart keyboard movement before release. Combined
+browser follow-up also updates the historical Chat exact-format assertion to
+match the already shipped request contract. Final full release gates pending.
+The broader learning/audit tickets remain open; partial evidence is not closure.
+
+### Sixth release verified and committed
+
+Product commit `925babb`: final3720server/21optional skips,1667web, typecheck,
+build,21documentation and9actualbrowser scenarios passed. Closed lab-sf8.8,
+lab-lf3.5 and parentlab-lf3 on their complete scoped evidence. The current embedding
+evaluation uses146 ordinary queries, superseding the historical165; sealed and
+retired sets remain excluded. Thirty-nine Beads remain unfinished, including
+broader teaching/audit, practical RAG, guarded retention and later standalone
+projects. No all-backlog completion claim. Deployment verification follows.

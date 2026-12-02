@@ -1,0 +1,94 @@
+{
+  "shared_head_at_freeze": "9466c089f1d5203ffb0a4d25ef5db5a738956a51",
+  "files": {
+    "README.md": {
+      "before_sha256": "0b355354c2ea13d9afbf67abb402cfb9e0d2a42304c75ba4e43be7814daf46fc",
+      "after_sha256": "ba9b7d92f12188c4f95d5628262b9fc50674277d02512ef337ed27d511841427"
+    },
+    "docs/compare-tokenisers.md": {
+      "before_sha256": "905c14509a7db4f22664c6135ea655858c1acaf6ff229b25e22a972e5f45a1c8",
+      "after_sha256": "2add83b9a613ae9d5338efcbdf477ab5d149d37fe26055ebe5571c1a1a0a5320"
+    },
+    "docs/concepts/loss-and-gradients.md": {
+      "before_sha256": "8e95386dc3fbc6644b0973e16b07e54fb02e2c57eae2ebebb27aa6263807c300",
+      "after_sha256": "cfb1e9390262fd52fc601fb69917ebd91411b4314c3ff55d0c86edb1da5eacd0"
+    },
+    "docs/manual-training-requests.md": {
+      "before_sha256": "88d05a45be94e8cd1e48ea3f472b873addb1b93d9b208cedc7e2dafe10873c86",
+      "after_sha256": "6d89ecde82548287a94cc843e3218966e9644c85470dca66381c4e51f1f331ee"
+    },
+    "docs/screenshots/same-source-bytes.png": {
+      "before_sha256": null,
+      "after_sha256": "7fd90a918d20d17b83312e338dc338c35ac52a2f506566a1a80fa1f4e0ba89f3"
+    },
+    "docs/screenshots/train-practice-batch.png": {
+      "before_sha256": null,
+      "after_sha256": "a47aa42d302981291124e18a5057c1ed7785b109b022fd843d4861a4d5c1f83a"
+    },
+    "docs/screenshots/matching-loss-step.png": {
+      "before_sha256": null,
+      "after_sha256": "25b39ce6124e1c92a8a9024863cebd3e1ec1e5338c5e4322ef3f561cf6ec1bb2"
+    },
+    "docs/screenshots/matching-layer-step.png": {
+      "before_sha256": null,
+      "after_sha256": "b4651f38fec8ed5c784606713b1603f985290f85564c517d27120b2012dd770d"
+    },
+    "e2e/linked-teaching.spec.ts": {
+      "before_sha256": null,
+      "after_sha256": "520805959b4339088269520ad33bbbb7b1246b2f33a8a42978181152b99d1180"
+    },
+    "web/src/components/LineChart.tsx": {
+      "before_sha256": "47f321b850cccf4bcf57e9121bbb84dc574c281423a5bbefe423197075d81830",
+      "after_sha256": "77a7948d40fc4cc1cf6de6b49cdb0e65a4e65bd4884aa37f1e31eecb81ce734e"
+    },
+    "web/src/components/TokenStrip.tsx": {
+      "before_sha256": "13a0a280cf668a653a569c555c2bbe66e95dc4f7e23d44ae4de1e8ee63dde867",
+      "after_sha256": "6faf8be3fa9eab4bfa187a693682488ca02946b38b35f9efa092315272e004ec"
+    },
+    "web/src/features/runs/LayerStats.tsx": {
+      "before_sha256": "98b1b568b7142671614dbd84ba851c075c89090d2dd0fc3f291acc74c69e9dac",
+      "after_sha256": "2e75e586daf5d2af9cb876689dba48e7096c00e9dd5da30c4eabef62ea9ad91d"
+    },
+    "web/src/features/runs/RunCharts.tsx": {
+      "before_sha256": "c44e53643191c050b188404ab8f03d3a443a89cfbaa1bcbd38496f9376d6c86b",
+      "after_sha256": "6d5ed6e0cbf87e6d68d9f860650385b10504672a9574b7333e2e8317de110fa8"
+    },
+    "web/src/features/runs/RunView.tsx": {
+      "before_sha256": "4cab238ecc0c79bb9c8f5004a24cbf7a51980421aa7a5fd8f544552a0245312b",
+      "after_sha256": "95a071cf25aeda4e3ad9a4ac9598aa2051ba3f03bb8b6736131b72d419287294"
+    },
+    "web/src/features/runs/Runs.test.tsx": {
+      "before_sha256": "592341355fd4117701094587a1910f5053c412df538a2d7a3762147bdcc7eb1b",
+      "after_sha256": "85af124c5a298aa7364317c542b2b0f069ac0275dd8af056dffdfd362d7ec9e8"
+    },
+    "web/src/features/tokenisers/compare/CompareResults.tsx": {
+      "before_sha256": "9c1b5206c5f2294d3a3cb5f2576b6530297320106734fc033dc0986dff1d2341",
+      "after_sha256": "729f726a67275c39e8ea3b800cbbbff47520b97af47c29561c4c277c0230d17a"
+    },
+    "web/src/features/tokenisers/compare/TokeniserCompare.test.tsx": {
+      "before_sha256": "9f1e7551ff296f009713159d1d514208e9286bc84826f52d9e14b9ce89f1fba2",
+      "after_sha256": "3b29bec998c23b70cc940cc7f32eec104c3522bcf2505d9c8ff7f5f5cd5e807c"
+    },
+    "web/src/features/tokenisers/compare/compare.css": {
+      "before_sha256": "852d8be8ae6864f864ba375d5f42432229461d14022105609c8a5d7a946eee32",
+      "after_sha256": "4a46b0195d7d5a85127098ce5e6eb54aa23d41c5926a4124d51b5dbbc961dbff"
+    },
+    "web/src/features/train/Train.test.tsx": {
+      "before_sha256": "a4e43ef4457ca4a2fdc3a8e08e102a11a126748e2d750b966ae2410936976d39",
+      "after_sha256": "5ae4096be8463250e27f6cb6326e66aa853659faf0dbc6a2c7b8774723c7fb4c"
+    },
+    "web/src/features/train/TrainForm.tsx": {
+      "before_sha256": "d84cfe4859f0707ef4bd9cb3b7766ccdf1af79d6146184db3f3bd9219da3c02c",
+      "after_sha256": "f790fda0d446192417b53481eda68d36f73a3bc37cb999768e4c6255d2ebde6a"
+    },
+    "web/src/features/train/TrainingDiagrams.tsx": {
+      "before_sha256": "728380e306d4601f99f75d0ff969e4d5af027d31a30c9a8a5acd571be03b0706",
+      "after_sha256": "6afac82a7b4b29862cd7b27535ce78e2263ec81193b52c2e37eea0eadac25cce"
+    },
+    "web/src/features/train/train.css": {
+      "before_sha256": "3deb3fbdcbec954c3c0d752ee9431b66de36c679ef9e040d4fbe98a788928252",
+      "after_sha256": "e5465b9eb24a3c5ba56140ca034f673a7787680cc38a6590c50dd19947098d8a"
+    }
+  },
+  "patch_sha256": "7d202382becd05c45d0dbff3867727ef66f93218fbb6ac65d6101ecab1ae7e59"
+}

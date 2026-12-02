@@ -1,0 +1,90 @@
+{
+  "base": "Fifth release 7dd3b17 (56b1830 source and verified handoff)",
+  "files": {
+    "docs/storage-and-timing.md": {
+      "after_sha256": "394caae463ad7a3767c3d22b881a89ba2cc5f6aca44fb43efff3c7a96a74c7d7",
+      "before_sha256": "0d5f7f88772eb296e17318c4c266bdd47219df2f011e72fafede3b2aff8e2a04"
+    },
+    "e2e/checkpoint-retention-preview.spec.ts": {
+      "after_sha256": "0968e194c83591f44aae525d8d43a9b8729f27ad3b86cb4917d3b159178641b6",
+      "before_sha256": null
+    },
+    "e2e/serve.mjs": {
+      "after_sha256": "f9d1aaa3f186389c1645815e6bb86d9f07a15f2b35d6a83c3cd99dd11a5295a2",
+      "before_sha256": "f8d088736398b389f6bb85e2a788b09343b998bfd1350338b8831ba3fa54f878"
+    },
+    "server/modellab/app.py": {
+      "after_sha256": "bfd1695c13c5d8bd1b548d330792e93041f0306c08ca91653c04d1b5be161fd9",
+      "before_sha256": "98c49f108019d303ced93a210397b3b9939e272bcbcd26e2e3622c26bffa1c4d"
+    },
+    "server/modellab/locations.py": {
+      "after_sha256": "3d56f651f05c20d21127f4404e7e4c84bbc6c37a2df66441eef5e940d0435149",
+      "before_sha256": "ec26f3de04c1d53158a84b011261b012ec1a1887f6e8e3359f648ed2d4a63687"
+    },
+    "server/modellab/settings.py": {
+      "after_sha256": "f0f15be552eb33b79755ea3e0af025e77064122e172247499c71b4e3f19884b1",
+      "before_sha256": "2b4805e5942bb65b2bc132ae1024d302f005b530c5db4c8253f7fdbbe00f99c0"
+    },
+    "server/modellab/storage.py": {
+      "after_sha256": "df4b8e20a41cb4cb9ec2c47385a64d913b6ad5fb4628960c9359de92e56c2330",
+      "before_sha256": "df93b38e0f0e0b5154f3b36ef90a3aeb1ecc82ad883eb5e87ca1d9b32c8845e8"
+    },
+    "server/modellab/training/placed_weights.py": {
+      "after_sha256": "ef219521d86983303ce68d8ed0015626e3b5707ead67815fa68875b6651fbcc1",
+      "before_sha256": "29f262534a6f885ce122f91691301f6d66052846a6bd53e625ecffc2c7cb876e"
+    },
+    "server/modellab/training/retention_preview.py": {
+      "after_sha256": "294f2144b232b2c87bd87cd00fcf067acdf76b9bf1b1f249f55ff3c64cf13e3a",
+      "before_sha256": null
+    },
+    "server/modellab/training/retention_preview_routes.py": {
+      "after_sha256": "52627d2837fdec3fdcfb0050307376d9ccd9e861132f4f672099ac0c65c1ffa0",
+      "before_sha256": null
+    },
+    "server/modellab/training/retention_publication.py": {
+      "after_sha256": "34642d4ad39cd6d37147695a1c04c945f395c19f9c60a538811e79da20f5b34b",
+      "before_sha256": "2d7a21750bc636aad0f0e7516c4f885b294cc8af1271bde6bffe6966aded989c"
+    },
+    "server/tests/test_retention_preview.py": {
+      "after_sha256": "ab9c3154719692fdacf51bb6c281f0e1661c825d0635b8a069dabc82723130d8",
+      "before_sha256": null
+    },
+    "web/src/api/types.ts": {
+      "after_sha256": "3b0fcb87bc8a5b1b33bbc4694b19e713d0dd6b4f69aab4acb805f533a5dc1cc0",
+      "before_sha256": "0ebd4c500c8cf09b8ea1337ff6295095923a9ca4774b251c435906b3fe30ad62"
+    },
+    "web/src/features/microscope/MicroscopeScreen.test.tsx": {
+      "after_sha256": "a531f6deda1057ab1f594a714deb760160e1e630ba54ef85a6571a99a4d98505",
+      "before_sha256": "76cc4c2db4578fe80f2033829719f04b540d10dafcc0cdac57bf9c294355531e"
+    },
+    "web/src/features/microscope/MicroscopeScreen.tsx": {
+      "after_sha256": "57cad3a2c390ee9f39edaa45da50a4a8ecfcb6b87bbb1f08e215d0b92c293858",
+      "before_sha256": "7c861f0043e1c3a5b94894dc37b7804de03507f16c609fd0f2ad3d8464b74419"
+    },
+    "web/src/features/microscope/SavedSourceProtection.test.tsx": {
+      "after_sha256": "0394e2e5fb85a207e31ad3c8d4d5d4baaf75fcf49ee477396dab51ef7d1acfa3",
+      "before_sha256": null
+    },
+    "web/src/features/microscope/SavedSourceProtection.tsx": {
+      "after_sha256": "aa0fb54fc94bd6ff09e34042a6577d708c82a8202259ae1fd72ddf431574ae2e",
+      "before_sha256": null
+    },
+    "web/src/features/storage/RetentionPreview.tsx": {
+      "after_sha256": "ef2c9d8a87d0b104ece922ae490a7436d0166a9f702731ac93b30f4c75ff56c4",
+      "before_sha256": null
+    },
+    "web/src/features/storage/StorageItemRow.tsx": {
+      "after_sha256": "9df6e9b8811d6707b5187e2a19cf01c1fc89c782c659781ea6e8f6c15b783d94",
+      "before_sha256": "c60a1718cc41ca311962866315efce1d85123f25a124ea64c763f923da4015aa"
+    },
+    "web/src/features/storage/StorageScreen.test.tsx": {
+      "after_sha256": "542b513f39f18214a3a74a621e334a889fe37cf5f8c96dd6ce5f878a187ed007",
+      "before_sha256": "a030dfb7e090936ce51b541a8bcf86712948d40ede53ee9959bd11ff0ed5255b"
+    },
+    "web/src/features/storage/storage.css": {
+      "after_sha256": "757c76701f6b5273d4e1b8b55216b1eac92fab51045cd927f339c0f31354abc1",
+      "before_sha256": "5547075cab1af443a25e7a30c968717236f107bf340a47b88a00bb1df6c3a57c"
+    }
+  },
+  "patch_sha256": "0eb3fe6405da589e8207c06b4dd091328162c5d89d30cdbd3d8fb3a879a69b6b"
+}

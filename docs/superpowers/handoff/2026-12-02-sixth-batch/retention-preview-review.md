@@ -1,0 +1,30 @@
+# Independent saved-file preview review
+
+## Frozen r1 source
+
+The 21 predecessor hashes match `git show 7dd3b17:<path>`, and the 21 resulting hashes match `review-candidate`. The patch SHA-256 is `32f77b600ca5b90d5e0d80a05a93e1acef8837faea1ef050b6ac4bcf8afb8773`. Strict forward and reverse checks pass in the detached source copies.
+
+### Findings for correction
+
+1. **P2 · Final named and archive location identity.** `server/modellab/training/retention_preview.py:260` and `:288` open the recorded destination and initially compare its current run-directory identity. The final check at `:433` examines the run catalogue and file paths from held directory descriptors. A named drive or archive can detach in between. In two independent real fixture probes, moving the actual destination during the protection query left the held file descriptors readable. The named response stayed settled with policy support and 2,555,012 exact bytes. The archive response retained 2,554,628 exact bytes as current. Reopen the actual recorded destination at the final boundary and refuse a changed binding or report only recorded/offline evidence. `independent_preview_probe.py` and `independent-preview-probe-r1.log` retain the two native reds from 4.89 s.
+2. **P2 · Visible and engaged renewal cadence.** `web/src/features/microscope/SavedSourceProtection.tsx:124` renews immediately on every return from blur or visibility change, with only concurrent request deduplication. The approved contract caps visible, engaged checks to one per 30 s. The independent clock test saw one periodic renewal and two additional renewals during two refocuses over the next four seconds. Schedule renewal around each lease's last check and keep return status paused until an eligible check validates the descriptor again. `independent-preview-web/src/features/microscope/IndependentLeaseProbe.test.tsx` and `independent-lease-probe-r1.log` retain the red.
+3. **P3 · Initial browser focus.** `SavedSourceProtection.tsx:44` starts with an assumed focus flag before any window event. Mounting with an already-unfocused document and triggering the protect button still sent two HTTP calls in the second isolated component case. Use actual document focus alongside visibility for admission and renewal. This probe models a click event in an unfocused visible browser document. It establishes the client gate's behaviour without alleging that an ordinary mouse click in an active browser bypasses browser activation.
+
+### Other boundaries inspected
+
+- The Storage panel takes a deliberate **Preview saved files** action before it submits a request. The server uses bounded JSON reads and directory scans, file descriptors and version comparisons. Its saved-payload check uses file metadata and no tensor or serialised training-state decode. It does not settle a publication receipt, move files, create a policy or apply one.
+- Measured lengths, recorded fallback and unknown values are distinct. Unsettled and damaged inventories are not presented as ready for a limit. Archive and unknown continuation protections remain conservative. The named/archive defect concerns the final observation's accuracy, with no deletion path in this endpoint.
+- The browser acquires only after source-bound receipts, using the exact run, step, format, revision and applicable confirmation. A scope remount or unmount aborts pending verification and releases a granted lease. A later grant is released if the original view became inactive. A hidden view pauses its status. `pagehide` cleanup is best effort with server expiry as the final bound. The host's 90 s idle and 10 min hard caps remain authoritative.
+- E2E retention installation uses `assertDisposableDataDir` before host enrolment and checks the identity again at cleanup. The author's Chromium r2 log reports a pass on the same r1 runtime after a step-0 label fixture correction. The four independent red cases above exercise behaviour outside that browser workflow.
+
+Approval awaits the exact correction and rerun of the two native and two client probes. The review used no shared writes or owner catalogue data.
+
+## Exact r3 correction approved
+
+Patch `preview-review-r3.patch` SHA-256 `0eb3fe6405da589e8207c06b4dd091328162c5d89d30cdbd3d8fb3a879a69b6b`. All 21 before/after sources were independently hashed against `7dd3b17` and `preview-final-candidate`. Strict forward and reverse checks passed. I reviewed the nine paths changed from r1.
+
+- The final check inside `_preview_run` reopens the bound named or archive destination after protection, catalogue and file checks. It confirms the held run-directory inode against the current path, revalidating archive ownership, and reports `retention_inventory_unavailable` for late detach. A destination already offline at initial observation still returns its recorded fallback. Both unchanged native probes now pass in 4.84 s (`independent-preview-probe-r3.log`).
+- Actual document focus and visibility gate use. The browser schedules one verification no sooner than 30 s after the last response. A blur cancels the next clock and marks the current response epoch invalid for showing protection. Focus return can arm a check without showing protected prematurely; stale replies cannot restore the label. In-document acquisition is serialised across cancelled routes because the server owns one lease per tab. Both unchanged component probes now pass (`independent-lease-probe-r3.log`, 636 ms total). I inspected the author's added stale-reply and cancelled-acquire cases.
+- The revised preview displays measured bytes, explicit proposed target, retained/removable sizes and protection in scan-friendly bullets. Estimates are separately disclosed. The CSS width rule is scoped to the two checkboxes. The browser fixture's step-0 label now uses the actual current control text.
+
+No independent source blocker remains in r3. This review approves the preview and lease presentation patch only. It does not add policy writes, apply or pruning. Native compatibility and author real browser verification are reported separately.
