@@ -131,10 +131,10 @@ def _prepare(
     if text == "" and given_ids is None:
         raise _empty_prompt()
     if measurement is None:
-        loaded = load_adapter(request.app.state.data_dir, options.run_id, options.step, DEVICE)
+        loaded = load_adapter(request.app.state.data_dir, options.run_id, options.step, DEVICE, host_owned=True)
     else:
         started = monotonic_ns()
-        loaded = load_adapter(request.app.state.data_dir, options.run_id, options.step, DEVICE, on_cache=measurement.cache_result)
+        loaded = load_adapter(request.app.state.data_dir, options.run_id, options.step, DEVICE, on_cache=measurement.cache_result, host_owned=True)
         measurement.model_load_ms = milliseconds(monotonic_ns() - started)
     adapter = require_generating(loaded)
     vocab_size = adapter.describe()["vocab_size"]

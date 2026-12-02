@@ -7,6 +7,7 @@
  * error states; `ChatView` is the screen itself.
  */
 
+import { isEncoderRun } from "../embeddings/minilmApi";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -62,11 +63,11 @@ export function ChatScreen() {
       />,
     );
   }
-  if (run?.kind === "embedding") {
+  if (run && isEncoderRun(run)) {
     return frame(
       <Empty
         title="This run is an encoder"
-        hint="Chat needs a model that writes replies. A scratch encoder reads text and returns a list of numbers for search."
+        hint="Chat needs a model that writes replies. An encoder reads text and returns a list of numbers for search."
         action={<Link className="button" to={inspectEncoderPath(run.id, search.get("step") ?? run.checkpoints.at(-1))}>Inspect encoder</Link>}
       />,
     );

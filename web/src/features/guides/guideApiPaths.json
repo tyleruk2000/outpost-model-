@@ -20,6 +20,8 @@
   "/api/embeddings/bundles/{bundle_id}/passages/{passage_id}",
   "/api/embeddings/bundles/{bundle_id}/queries",
   "/api/embeddings/bundles/{bundle_id}/queries/{query_id}",
+  "/api/embeddings/minilm/runs/{run_id}",
+  "/api/embeddings/minilm/setup",
   "/api/events",
   "/api/experiments",
   "/api/experiments/catalogue",

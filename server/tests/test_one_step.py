@@ -33,7 +33,7 @@ CONFIG = {
 }
 
 
-def train_by_hand(lab, resume: tuple[dict, int] | None = None, **change) -> dict:
+def train_by_hand(lab, resume: tuple[dict, int] | None = None, *, stop_after=None, **change) -> dict:
     """A tiny GPT trained by the loop itself on the whole sample (the inputs the worker
     would prepare), with `change` made to `CONFIG`: its id, config, each step's loss
     and its store. With `resume`, (a run this made, a checkpoint step), that run is
@@ -58,7 +58,7 @@ def train_by_hand(lab, resume: tuple[dict, int] | None = None, **change) -> dict
         device="cpu",
         report=lambda row: (store.append_metric(stored.id, row), rows.append(row)),
         wait_if_paused=lambda: None,
-        should_stop=lambda: False,
+        should_stop=lambda: stop_after is not None and store.get(stored.id, measure=False).step >= stop_after,
         resume_step=resume[1] if resume else None,
     )
     train_gpt(ctx)
@@ -271,7 +271,7 @@ def test_a_fresh_model_learns_from_one_step(trained_lab, run):
 
 def test_with_dropout_the_sandbox_matches_legacy_continue_and_repeats_exactly(trained_lab):
     # The sandbox starts a fresh dropout stream, as Continue did for older saves.
-    trained = train_by_hand(trained_lab, dropout=0.2, steps=2, checkpoint_interval=1, snapshot_interval=0)
+    trained = train_by_hand(trained_lab, dropout=0.2, steps=2, checkpoint_interval=1, snapshot_interval=0, stop_after=1)
     body = {"step": 1, "steps": 1, "weight": {"parameter": "blocks.0.mlp.fc.weight", "index": [1, 1]}}
     first = ok(trained_lab, trained["id"], **body)
 

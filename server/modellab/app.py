@@ -1,6 +1,5 @@
 """The FastAPI application: shared state, error handling and every router."""
 
-import asyncio
 import os
 import shutil
 import subprocess
@@ -9,7 +8,7 @@ from functools import cache
 
 import psutil
 from collections.abc import AsyncIterator, Iterable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from threading import Lock
 from pathlib import Path
 
@@ -19,7 +18,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 
 from modellab.recorder import routes as recorder_routes
 from modellab.recorder.service import RecorderService
-from modellab import access, events, reset_data, settings, storage_routes, tasks
+from modellab import access, events, reset_data, retention_host, settings, storage_routes, tasks
 from modellab.chat import routes as chat_routes
 from modellab.config import REPO_ROOT, WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
 from modellab.datasets import encoded, export_routes
@@ -27,7 +26,8 @@ from modellab.datasets import routes as datasets_routes
 from modellab.datasets import sources, store
 from modellab.downloads import routes as downloads_routes
 from modellab.downloads import service as downloads
-from modellab.embeddings import routes as embeddings_routes
+from modellab.embeddings import minilm_routes, routes as embeddings_routes
+from modellab.embeddings.optional import active_session_count, start_local_sessions, stop_local_sessions
 from modellab.embeddings import scratch_routes
 from modellab.knowledge import routes as knowledge_routes
 from modellab.knowledge.service import KnowledgeService
@@ -91,6 +91,7 @@ def system(request: Request, response: Response) -> dict:
         "projections": int(state.projection_jobs.occupied),
         "token_frequencies": int(state.token_frequency_jobs.occupied),
         "prompt": int(state.prompt_work.occupied),
+        "minilm": active_session_count(state.data_dir),
     }
     task_count = state.tasks.count(training=int(active_run is not None) + queued)
     download_count = state.downloads.active_count if state.downloads is not None else 0
@@ -201,55 +202,82 @@ def create_app(
     Only requests addressed to one of `allowed_hosts` (any port) are answered, and only
     from pages on them; see `modellab.hosts`. The tests add their client's `testserver`.
     """
-    if network is None:
-        network = network_settings()
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
+    host = retention_host.elect(data_dir)
+    with retention_host.constructing(host):
+        return _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, network, host)
+
+
+def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, network, host):
+    if network is None:
+        network = network_settings()
     threads = torch_threads()
     apply_torch_threads(threads)
 
-    @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def start_services(app):
         # Runs left queued by the last session wait their turn as before; the first starts
         # on a background thread, so the lab opens without waiting for its inputs to load.
-        await asyncio.to_thread(app.state.recorder.startup)
+        start_local_sessions(data_dir)
+        await retention_host.to_thread(app.state.recorder.startup)
         app.state.worker.start_queued()
         # Downloads the person started and has not paused or cancelled carry on: the one
         # thing the lab does on the network at start-up, and only because they asked.
         if app.state.downloads is not None:
             app.state.downloads.start_scheduler()
-        yield
-        await asyncio.to_thread(app.state.debugger_jobs.shutdown)
-        await asyncio.to_thread(app.state.projection_jobs.shutdown)
-        await asyncio.to_thread(app.state.token_frequency_jobs.shutdown)
+
+    async def stop_services(app):
+        await retention_host.to_thread(stop_local_sessions, data_dir, include_training=False)
+        await retention_host.to_thread(app.state.debugger_jobs.shutdown)
+        await retention_host.to_thread(app.state.projection_jobs.shutdown)
+        await retention_host.to_thread(app.state.token_frequency_jobs.shutdown)
         # Let a transfer finish or leave a recoverable copy before closing its event bus.
-        await asyncio.to_thread(app.state.ngram.shutdown)
-        await asyncio.to_thread(app.state.knowledge.shutdown)
-        await asyncio.to_thread(app.state.recorder.shutdown)
-        await asyncio.to_thread(locations.stop_benchmarks, data_dir)
-        await asyncio.to_thread(app.state.storage.shutdown)
+        await retention_host.to_thread(app.state.ngram.shutdown)
+        await retention_host.to_thread(app.state.knowledge.shutdown)
+        await retention_host.to_thread(app.state.recorder.shutdown)
+        await retention_host.to_thread(locations.stop_benchmarks, data_dir)
+        await retention_host.to_thread(app.state.storage.shutdown)
         # Open event streams end, so nothing waits on them.
         encoded.release_publisher(data_dir, app.state.bus)
         app.state.bus.close()
         # A neuron index being built stops at the end of its batch, unwritten; it can be
         # built again. Leftover temporary files are cleared at the next start.
-        await asyncio.to_thread(neurons.stop_building, data_dir, bus=app.state.bus)
+        await retention_host.to_thread(neurons.stop_building, data_dir, bus=app.state.bus)
         # A dataset still downloading stops at its next chunk and is marked interrupted.
-        await asyncio.to_thread(store.stop_building, data_dir)
+        await retention_host.to_thread(store.stop_building, data_dir)
         # A download stops where it is and carries on from its partial file next time.
-        await asyncio.to_thread(downloads.close_service, data_dir)
+        await retention_host.to_thread(downloads.close_service, data_dir)
         # Shutting down stops the run cleanly: it saves a checkpoint, is "stopped",
         # and can carry on next time. Waited for off the event loop, which keeps
         # serving, and for at most STOP_RUN_SECONDS.
-        await asyncio.to_thread(app.state.worker.shutdown, STOP_RUN_SECONDS)
+        await retention_host.to_thread(app.state.worker.shutdown, STOP_RUN_SECONDS)
+        await retention_host.to_thread(stop_local_sessions, data_dir)
         # A byte-pair tokeniser still training is ended; it can be made again.
-        await asyncio.to_thread(stop_training, data_dir)
+        await retention_host.to_thread(stop_training, data_dir)
         # The model One step keeps in memory goes; it was never saved anywhere.
         one_step.forget_session()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        if host is not None:
+            host.start()
+        try:
+            with host.active() if host is not None else nullcontext():
+                await start_services(app)
+            yield
+        finally:
+            if host is None:
+                await stop_services(app)
+            else:
+                async with host.teardown():
+                    await stop_services(app)
 
     # FastAPI's /docs and /redoc pages load their scripts from a CDN, and the lab
     # makes no outbound request, so they are off (with the schema they read).
     app = FastAPI(title="Model lab", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    if host is not None:
+        app.add_middleware(retention_host.HostMiddleware, host=host)
+        app.state.close_unstarted = lambda: host.close(unstarted=True)
     app.state.network = network
     if network.enabled and not network.require_access_token:
         access.check_data_directory(data_dir)
@@ -318,6 +346,7 @@ def create_app(
     app.include_router(system_router)
     app.include_router(ngram_routes.router)
     app.include_router(embeddings_routes.router)
+    app.include_router(minilm_routes.router)
     app.include_router(scratch_routes.router)
     app.include_router(knowledge_routes.router)
     app.include_router(tiny_router)

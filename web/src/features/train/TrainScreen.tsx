@@ -15,6 +15,7 @@ import { UnavailableDatasets } from "../datasets/DatasetPickerOptions";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { tokenisersQuery } from "../tokenisers/queries";
 import { Experiments } from "./Experiments";
+import { MiniLMTrainForm } from "./MiniLMTrainForm";
 import { EmbeddingTrainForm } from "./EmbeddingTrainForm";
 import { EncoderAdmissionNotice, useEncoderAdmission, type EncoderAdmission } from "./EncoderAdmission";
 import { kindsQuery } from "./queries";
@@ -58,7 +59,7 @@ function TrainSettings({ admission, experiments = false }: { admission: EncoderA
   const kinds = useQuery(kindsQuery);
   const [params, setParams] = useSearchParams();
   const id = experiments ? "gpt" : (params.get("kind") ?? "gpt");
-  const available = kinds.data?.filter(item => item.id === "gpt" || item.id === "embedding") ?? [];
+  const available = kinds.data?.filter(item => item.id === "gpt" || item.id === "embedding" || item.id === "minilm") ?? [];
   const kind = available.find(item => item.id === id);
   const embedding = kind?.id === "embedding";
   let form;
@@ -68,12 +69,14 @@ function TrainSettings({ admission, experiments = false }: { admission: EncoderA
   else if (!kind) form = <Empty title="This model kind is unavailable" hint="Choose a model kind listed by this lab." />;
   else if (embedding) form = <EmbeddingTrainForm kind={kind} bundleId={params.get("bundle") ?? ""} admission={admission}
     selectBundle={bundle => setParams({ kind: "embedding", ...(bundle ? { bundle } : {}) })} />;
+  else if (kind.id === "minilm") form = <MiniLMTrainForm kind={kind} bundleId={params.get("bundle") ?? ""} admission={admission}
+    selectBundle={bundle => setParams({ kind: "minilm", ...(bundle ? { bundle } : {}) })} />;
   else form = <GptSettings kind={kind} experiments={experiments} />;
 
   const lede = experiments
     ? "Choose a question. Train two models on the same text and compare what happens when you change one setting."
     : "Set up and start a new experiment. Follow its progress and saved results in Runs.";
-  return <Page title="Train" guide={!experiments && !embedding ? "train" : undefined} lede={lede}>
+  return <Page title="Train" guide={!experiments && id === "gpt" ? "train" : undefined} lede={lede}>
       <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
     <Tabs />
     <EncoderAdmissionNotice admission={admission} />

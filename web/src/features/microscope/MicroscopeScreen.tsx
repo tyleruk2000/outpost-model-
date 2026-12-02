@@ -1,3 +1,4 @@
+import { isEncoderRun } from "../embeddings/minilmApi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
 import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
@@ -81,7 +82,7 @@ function ChooseModel({ runs, steps, selection, onChange, onStep }: {
         <option value="">Choose a training run</option>
         {runId && !run && <option value={runId} disabled>Requested run unavailable</option>}
         {runs.map(entry => <option key={entry.id} value={entry.id}>
-          {shortId(entry.id)} · {entry.kind === "gpt" ? "GPT" : entry.kind === "embedding" ? "Scratch encoder" : entry.kind} · {RUN_STATUS_LABELS[entry.status]}
+          {shortId(entry.id)} · {entry.kind === "gpt" ? "GPT" : entry.kind === "embedding" ? "Scratch encoder" : entry.kind === "minilm" ? "MiniLM encoder" : entry.kind} · {RUN_STATUS_LABELS[entry.status]}
         </option>)}
       </select>
     </label>
@@ -135,9 +136,9 @@ function OffOrMissing({ run, selection, steps, refresh }: {
 }) {
   const { step } = selection;
   const openRun = <Link to={`/runs/${encodeURIComponent(run.id)}`}>Open the training run</Link>;
-  if (run.kind !== "gpt") return <Empty title={run.kind === "embedding" ? "This model has its own inspector" : "This model kind is unavailable here"}
+  if (run.kind !== "gpt") return <Empty title={isEncoderRun(run) ? "This model has its own inspector" : "This model kind is unavailable here"}
     hint="The model microscope reads saved GPT weights. Choose a GPT run to use its lessons with a saved model."
-    action={run.kind === "embedding" ? <Link to={inspectEncoderPath(run.id, typeof step === "number" ? step : steps.at(-1))}>Inspect the scratch encoder</Link> : openRun} />;
+    action={isEncoderRun(run) ? <Link to={inspectEncoderPath(run.id, typeof step === "number" ? step : steps.at(-1))}>{run.kind === "minilm" ? "Inspect MiniLM" : "Inspect the scratch encoder"}</Link> : openRun} />;
   if (archiveOffline(run)) return <Empty title="Saved weights disconnected"
     hint="Reconnect the recorded storage to open this run's saved steps."
     action={<Link to="/storage">Open Storage</Link>} />;

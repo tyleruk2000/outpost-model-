@@ -4,6 +4,7 @@
  * screen's loading, empty and error states; `ExploreView` is the screen itself.
  */
 
+import { isEncoderRun } from "../embeddings/minilmApi";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
@@ -49,11 +50,11 @@ function PromptExplore() {
   if (runs.isError) return frame(<ErrorState error={runs.error} retry={() => void runs.refetch()} />);
 
   const selected = params.run === null ? undefined : runs.data.find((run) => run.id === params.run);
-  if (selected?.kind === "embedding") {
+  if (selected && isEncoderRun(selected)) {
     return <Navigate to={inspectEncoderPath(selected.id, search.get("step") ?? selected.checkpoints.at(-1))} replace />;
   }
   // Encoder inspection has its own controls, inputs and checkpoint selection.
-  const promptRuns = runs.data.filter((run) => run.kind !== "embedding");
+  const promptRuns = runs.data.filter((run) => !isEncoderRun(run));
   const run = chooseRun(promptRuns, params.run);
   if (!run) {
     if (params.run !== null) {

@@ -8,7 +8,7 @@ from typing import Literal
 import numpy as np
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from starlette.concurrency import run_in_threadpool
+from modellab.retention_host import run_in_threadpool
 
 from modellab.errors import LabError
 from modellab.inspect.checkpoint import Manifest, Observation, OptimiserUnavailable, Source, StateRequest, admission

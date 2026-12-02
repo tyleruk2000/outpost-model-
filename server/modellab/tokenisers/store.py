@@ -24,6 +24,7 @@ from pathlib import Path
 from queue import Empty
 from typing import Literal, Protocol, TypedDict
 
+from modellab import retention_host
 from modellab.datasets.store import DatasetInfo, using_dataset
 from modellab.errors import LabError
 from modellab.tokenisers import bpe_process, fitting_input, word
@@ -235,6 +236,7 @@ def _watch_bpe(data_dir: Path, bus: Publisher, info: TokeniserInfo, process: Spa
         }
     finally:
         process.join(timeout=5)
+        retention_host.retain_child(process)
         with _children_lock:
             stopped = _children.pop(info.id, None) is None  # `stop_training` took it out
         queue.close()
@@ -321,7 +323,7 @@ def _train_on_dataset(data_dir: Path, bus: Publisher, dataset: DatasetInfo, kind
             stop = threading.Event()
             trainer = threading.Thread(target=_train_chars, args=(data_dir, bus, info, stop), name=f"tokeniser-{info.id}", daemon=True)
             with _children_lock:
-                trainer.start()
+                retention_host.start_thread(trainer, host=retention_host.current(data_dir))
                 _char_training[info.id] = (Path(data_dir), stop)
         else:
             fitting = fitting_input.receipt(dataset, kind, BPE_TRAIN_CHARS, vocab_size, captured)
@@ -342,7 +344,7 @@ def _start_watched_bpe(data_dir: Path, bus: Publisher, info: TokeniserInfo, text
     try:
         watcher = threading.Thread(target=_watch_bpe, args=(data_dir, bus, info, process, queue, fitting), name=f"tokeniser-{info.id}", daemon=True)
         with _children_lock:
-            watcher.start()
+            retention_host.start_thread(watcher, host=retention_host.current(data_dir))
             _children[info.id] = (Path(data_dir), process)
     except BaseException:
         bpe_process.abandon_start(process, queue)
@@ -429,6 +431,20 @@ def _unreadable(data_dir: Path, tokeniser_id: str, name: str, error: Exception) 
 def get_tokeniser(data_dir: Path, tokeniser_id: str) -> TokeniserInfo:
     """The description of the tokeniser with this id; raises `tokeniser_not_found` if
     there is none and `tokeniser_unreadable` if its info.json is damaged."""
+    from modellab import retention_runtime
+
+    if retention_runtime.reading(data_dir):
+        try:
+            if not _ID_PATTERN.fullmatch(tokeniser_id):
+                raise FileNotFoundError(tokeniser_id)
+            with retention_runtime.reader_folder(data_dir, "tokenisers", tokeniser_id) as folder:
+                raw = retention_runtime.read_record(folder, "info.json", 4 * 1024**2)
+                return TokeniserInfo(**raw)
+        except FileNotFoundError as error:
+            raise LabError("tokeniser_not_found", f"There is no tokeniser with the id {tokeniser_id!r}.",
+                           "Choose a tokeniser from the list, or make a new one.", status=404) from error
+        except (OSError, ValueError, TypeError) as error:
+            raise _unreadable(data_dir, tokeniser_id, "info.json", error) from error
     directory = _tokeniser_dir(data_dir, tokeniser_id)
     try:
         return _read_info(directory)
@@ -479,7 +495,12 @@ def tokeniser_from_bytes(raw: bytes) -> Tokeniser:
 
 
 def _raw_tokeniser(data_dir: Path, tokeniser_id: str) -> bytes:
+    from modellab import retention_runtime
+
     try:
+        with retention_runtime.reader_folder(data_dir, "tokenisers", tokeniser_id) as folder:
+            if folder is not None:
+                return retention_runtime.read_bytes(folder, "tokeniser.json")
         return (_tokeniser_dir(data_dir, tokeniser_id) / "tokeniser.json").read_bytes()
     except OSError as error:
         raise _unreadable(data_dir, tokeniser_id, "tokeniser.json", error) from error

@@ -104,10 +104,22 @@ def storage(request: Request) -> dict:
 
 def _transfer(request: Request, run_id: str, action: str) -> dict:
     state = request.app.state
-    if state.worker.store.get(run_id, measure=False).config.get("checkpoint_location_id", "local") != "local":
+    store = state.worker.store
+    run = store.get(run_id, measure=False)
+    if run.config.get("checkpoint_location_id", "local") != "local":
         raise LabError("external_run", "This run already keeps its weights on a named location.",
                        "Reconnect its location to read or resume it. Archiving is available for locally saved weights.", 409)
-    return state.worker.storage_operation(run_id, lambda: state.storage.start(run_id, action))
+
+    def transfer():
+        if action == "archive" and run.kind == "minilm":
+            from modellab.training.minilm_saved import pending_checkpoint
+
+            if pending_checkpoint(store.root / run_id) is not None:
+                raise LabError("minilm_checkpoint_pending", "This run has an unfinished checkpoint publication.",
+                               "Continue the run to clear the unfinished save before archiving.", status=409)
+        return state.storage.start(run_id, action)
+
+    return state.worker.storage_operation(run_id, transfer)
 
 
 @router.post("/api/runs/{run_id}/archive", status_code=202)

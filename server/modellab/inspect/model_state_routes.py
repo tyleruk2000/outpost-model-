@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
-from starlette.concurrency import run_in_threadpool
+from modellab.retention_host import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
 from modellab.errors import LabError

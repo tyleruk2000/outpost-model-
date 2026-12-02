@@ -451,7 +451,10 @@ def save_checkpoint(
         with journal.folder(ctx.store, ctx.run.id, child="checkpoints") as directory:
             journal.publish(directory, f"step_{step}.pt", stream.getvalue())
     else:
-        ctx.store.save_step(ctx.run.id, "checkpoints", step, lambda target: _save_tensors(checkpoint, target))
+        ctx.store.publish_gpt_step(
+            ctx.run, "checkpoint", step, lambda target: _save_tensors(checkpoint, target),
+            retrain_finished=ctx.resume_step is None and ctx.run.status == "finished",
+        )
     # A run stopped just after a snapshot saves a checkpoint at the same step; the
     # snapshot's weights are in the checkpoint too, so the snapshot is not kept as well.
     ctx.store.discard_snapshot(ctx.run.id, step)
@@ -472,7 +475,10 @@ def save_snapshot(ctx: TrainContext, model: GPT, step: int) -> None:
         "config": {**ctx.run.config, "vocab_size": model.config.vocab_size},
     }
     # Under a temporary name and renamed, as a checkpoint is.
-    ctx.store.save_step(ctx.run.id, "snapshots", step, lambda target: _save_tensors(snapshot, target))
+    ctx.store.publish_gpt_step(
+        ctx.run, "snapshot", step, lambda target: _save_tensors(snapshot, target),
+        retrain_finished=ctx.resume_step is None and ctx.run.status == "finished",
+    )
     ctx.report({"type": "run.snapshot", "run_id": ctx.run.id, "step": step})
 
 
@@ -540,14 +546,15 @@ def read_checkpoint_with_version(path: Path, *, max_checkpoint_bytes: int | None
 
 
 def restore_checkpoint(
-    path: Path, model: GPT, optimiser: torch.optim.Optimizer, generator: torch.Generator
+    path: Path, model: GPT, optimiser: torch.optim.Optimizer, generator: torch.Generator,
+    *, expected_version: tuple[int, ...] | None = None,
 ) -> int:
     """Load a checkpoint saved by `save_checkpoint` into the model, optimiser and batch
     generator, wherever the model is; returns the step it was saved after."""
     # Everything is loaded onto the CPU first. The batch generator lives on the CPU and
     # only takes a CPU state; the model and optimiser copy their tensors across to
     # whichever device the model's parameters are on as they load them.
-    return _restore(read_checkpoint(path), model, optimiser, generator)
+    return _restore(read_checkpoint(path, expected_version=expected_version), model, optimiser, generator)
 
 
 def _restore(saved: dict, model: GPT, optimiser: torch.optim.Optimizer, generator: torch.Generator) -> int:

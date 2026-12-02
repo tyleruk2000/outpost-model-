@@ -1,3 +1,4 @@
+import { isEncoderRun } from "../embeddings/minilmApi";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { RunInfo, RunPhaseRow, TrainingPhase } from "../../api/types";
@@ -162,7 +163,7 @@ export function WhereTimeGoes({ run, compact = false, selectedMarkers }: {
 }) {
   return <>
     {!compact && <TimingHeading title="Where the time goes" />}
-    {run.kind === "embedding" ? <Empty title="No phase breakdown for this encoder"
+    {isEncoderRun(run) ? <Empty title="No phase breakdown for this encoder"
       hint="Hardware shows the processor, memory and speed readings the lab recorded." />
       : run.config.measure_phases === true ? <PhaseData run={run} compact={compact} selectedMarkers={selectedMarkers} />
       : <Empty title="Phase timing was off or unavailable for this run" hint="For a new GPT run, select Measure training phases under Where it runs on Train." />}

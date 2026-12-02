@@ -22,6 +22,8 @@ import { kindsQuery } from "../train/queries";
 import { LineChart } from "../../components/LineChart";
 import { microscopeSearch, readMicroscopeRoute } from "../microscope/paths";
 import { inputEvidence } from "../embeddings/scratchApi";
+import { isEncoderRun, miniLMInput } from "../embeddings/minilmApi";
+import { MiniLMPreparation } from "../embeddings/MiniLMPreparation";
 import { prepareEvidencePath } from "../embeddings/evidenceLinks";
 import { FitSummary } from "../embeddings/FitSummary";
 import { CheckpointList } from "./CheckpointList";
@@ -139,12 +141,13 @@ export function RunView() {
 
   const info = run.data;
   const config = info.config;
-  const encoder = info.kind === "embedding";
-  const evidence = encoder ? inputEvidence(info) : undefined;
+  const encoder = isEncoderRun(info);
+  const evidence = info.kind === "embedding" ? inputEvidence(info) : undefined;
+  const minilm = miniLMInput(info);
   const shape = describeShape(config);
   const lede = (
     <>
-      <span className="run-lede__id">{info.id}</span> · {encoder ? "Scratch encoder · " : shape ? `${shape} · ` : ""}started {formatDate(info.created_at)}
+      <span className="run-lede__id">{info.id}</span> · {encoder ? (info.kind === "minilm" ? "MiniLM encoder · " : "Scratch encoder · ") : shape ? `${shape} · ` : ""}started {formatDate(info.created_at)}
     </>
   );
 
@@ -231,11 +234,16 @@ export function RunView() {
 
   return (
     <Page title={title} lede={lede}>
-      <RunHeader run={info} latest={metrics.data?.steps[metrics.data.steps.length - 1]} />
+      <RunHeader key={`header-${info.id}`} run={info} latest={metrics.data?.steps[metrics.data.steps.length - 1]} />
       {evidence && <section className="section corpus corpus-stack" aria-label="Encoder training evidence">
         <h2 className="section__title">Saved training corpus</h2>
         <Link to={prepareEvidencePath(evidence.bundle_id)}>{evidence.corpus_label}</Link>
         <FitSummary evidence={evidence} />
+      </section>}
+      {minilm && <section className="section corpus corpus-stack" aria-label="MiniLM training evidence">
+        <h2 className="section__title">Saved MiniLM training corpus</h2>
+        {typeof config.pair_bundle_id === "string" && <Link to={prepareEvidencePath(config.pair_bundle_id)}>{minilm.corpus_label}</Link>}
+        <MiniLMPreparation prepared={minilm} />
       </section>}
       {lesson && <TrainingLessonResult key={info.id} run={info} metrics={metrics} />}
       {info.kind === "gpt" && <RunTrainingByHand key={`terminal-${info.id}`} stage={lesson ? "comparison" : "training"} />}

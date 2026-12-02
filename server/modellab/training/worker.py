@@ -47,6 +47,7 @@ from modellab.datasets.input_evidence import capture_evidence, mismatch
 from modellab.datasets.provenance import trained_on
 from modellab.datasets.shards import TokenSource, check_sampling
 from modellab.datasets.store import using_dataset
+from modellab import retention_host
 from modellab.errors import LabError
 from modellab.events import EventBus
 from modellab.kinds import registry
@@ -63,6 +64,15 @@ from modellab.training.embedding_input import (
 from modellab.training.embedding_saved import checkpoint_changed, entry_version, read_embedding_step, unreadable
 from modellab.training.lesson import LESSON_MARKER, LESSON_VERSION, has_training_lesson_marker, is_training_lesson
 from modellab.training.loop import GPTTrainingState, prepare_gpt_state, read_checkpoint, step_file_version, verify_step_inputs
+from modellab.training.minilm_input import (
+    CHECKPOINT_LIMIT as MINILM_CHECKPOINT_LIMIT,
+    INPUT_EVIDENCE as MINILM_INPUT_EVIDENCE,
+    AdmissionEvidence as MiniLMAdmission,
+    MiniLMInputs, minilm_settings, prepare_minilm_inputs, recorded_evidence as recorded_minilm,
+    require_private_confirmation as require_minilm_confirmation,
+)
+from modellab.training.minilm_loop import MiniLMTraining, open_minilm_training
+from modellab.training.minilm_saved import ensure_checkpoint_space, latest_committed_step
 from modellab.training.runs import RunInfo, RunStatus, RunStore, require_full_checkpoint
 from modellab.training.weight_updates import weight_update_budget
 
@@ -93,6 +103,7 @@ class TrainInputs:
     tokeniser_bytes: bytes | None = None
     evidence: dict | None = None
     embedding: EmbeddingInputs | None = None
+    minilm: MiniLMInputs | MiniLMAdmission | None = None
 
     def close(self) -> None:
         """Release the opened shard readers, including after a refused admission."""
@@ -162,6 +173,13 @@ def prepare_training_inputs(data_dir: Path, kind_id: str, config: dict,
                            "Choose Automatic or Read token windows from disk.")
         if read_mode == "mapped":
             return prepare_inputs(data_dir, config, should_stop, map_above=0)
+    if kind_id == "minilm":
+        def check_stop():
+            if should_stop is not None and should_stop():
+                raise EncodeStopped
+
+        minilm = recorded_minilm(config)[1] if recorded else prepare_minilm_inputs(data_dir, minilm_settings(config), check_stop)
+        return TrainInputs(None, None, None, minilm=minilm)
     if kind_id != "embedding":
         return prepare_inputs(data_dir, config, should_stop)
     settings = recorded_settings(config) if recorded else encoder_settings(config)
@@ -170,8 +188,9 @@ def prepare_training_inputs(data_dir: Path, kind_id: str, config: dict,
 
 
 def _check_input_kind(kind_id: str, inputs: TrainInputs) -> None:
-    compatible = (kind_id == "embedding") == (inputs.embedding is not None)
-    if not compatible or (inputs.embedding is not None and any(value is not None for value in
+    compatible = ((kind_id == "embedding") == (inputs.embedding is not None)
+                  and (kind_id == "minilm") == (inputs.minilm is not None))
+    if not compatible or (kind_id in {"embedding", "minilm"} and any(value is not None for value in
             (inputs.tokeniser, inputs.train_ids, inputs.val_ids, inputs.tokeniser_bytes, inputs.evidence))):
         raise LabError("bad_config", "The prepared inputs do not belong to this model kind.",
                        "Use only the settings and inputs of the selected model kind.", status=422)
@@ -184,6 +203,14 @@ def _recorded(data_dir: Path, new) -> dict:
     if "tiny_laboratory" in new.config and not new.tiny:
         raise LabError("bad_config", "The tiny laboratory supplies its own worker operation.",
                        "Initialise a model in Tiny model laboratory.", status=422)
+    if new.kind == "minilm":
+        settings = minilm_settings(new.config)
+        prepared = new.inputs.minilm
+        if not isinstance(prepared, MiniLMInputs) or prepared.settings != settings:
+            raise LabError("minilm_inputs", "The MiniLM preparation does not belong to these settings.",
+                           "Prepare the selected pair bundle again.", status=409)
+        return {**settings.recorded(), **checkpoint_destination(data_dir, settings.checkpoint_location_id),
+                MINILM_INPUT_EVIDENCE: prepared.evidence.model_dump()}
     if new.kind == "embedding":
         settings = encoder_settings(new.config)
         if new.inputs.embedding.evidence["bundle_id"] != settings.pair_bundle_id:
@@ -254,6 +281,8 @@ def resolve_device(config: dict, parameters: int | None = None) -> str:
 
 
 def _training_device(kind: ModelKind, config: dict, inputs: TrainInputs) -> str:
+    if kind.id == "minilm":
+        return "cpu"
     parameters = model_parameters(kind, config, inputs)
     device = resolve_device(config, parameters)
     if kind.id == "gpt" and config.get("measure_weight_updates") is True and parameters is not None:
@@ -290,6 +319,9 @@ def check_can_train(data_dir: Path, kind_id: str, config: dict, inputs: TrainInp
         _training_device(kind, config, inputs)
         if isinstance(kind, GPTKind) and config.get("save_initial") is True:
             _check_initial_room(data_dir, kind, config, inputs)
+        if kind.id == "minilm":
+            with locations.location_root(data_dir, minilm_settings(config).checkpoint_location_id) as folder:
+                ensure_checkpoint_space(data_dir, folder.path)
         opened.pop_all()
     return inputs
 
@@ -444,7 +476,7 @@ def _interrupted_summary(store: RunStore, run: RunInfo, active: str | None, devi
 
 @dataclass
 class _PreparedCheckpoint:
-    state: GPTTrainingState | EmbeddingTrainingState | None
+    state: GPTTrainingState | EmbeddingTrainingState | MiniLMTraining | None
     run_config: dict
     version: tuple[int, ...] | None
 
@@ -475,6 +507,7 @@ class TrainingWorker:
         # One condition guards the state below and wakes a paused run when it changes.
         # Its lock is re-entrant, so a method holding it can call another that takes it.
         self._changed = threading.Condition(threading.RLock())
+        self._host = retention_host.current()
         self._thread: threading.Thread | None = None
         self._run_id: str | None = None
         self._paused = False
@@ -483,6 +516,8 @@ class TrainingWorker:
         self._stop_seen = False
         # Set by `shutdown`: a run ending then must not start the next one.
         self._closing = False
+        self._minilm_force_stop = threading.Event()
+        self._minilm_in_progress = False
         # The queued run whose inputs are loading to start it next (see `_hand_over`),
         # or None. It holds the worker's one place as `_run_id` does, so nothing else
         # starts meanwhile, but without the lock held while it loads.
@@ -649,7 +684,12 @@ class TrainingWorker:
     def _latest_continue_step(self, run: RunInfo) -> int | None:
         """Guard committed history when a run's saved weights disappear."""
         latest = run.checkpoints[-1] if run.checkpoints else None
-        if run.kind == "embedding":
+        if run.kind == "minilm":
+            recorded = latest_committed_step(self.store.root / run.id)
+            if recorded is not None and latest != recorded:
+                raise LabError("minilm_checkpoint", "The latest committed MiniLM checkpoint is missing.",
+                               "Restore that exact saved step before continuing.", status=409)
+        elif run.kind == "embedding":
             recorded = self.store.latest_recorded_embedding_checkpoint(run.id)
             if recorded is not None and (latest is None or latest < recorded):
                 raise LabError("embedding_checkpoint_missing", f"The encoder's latest committed step {recorded} is missing.",
@@ -694,6 +734,21 @@ class TrainingWorker:
 
     def _prepare_continuation(self, run, step, inputs, device, should_stop=None):
         """Verify immutable inputs and restore the selected full step before rewinding."""
+        if run.kind == "minilm":
+            _check_input_kind(run.kind, inputs)
+            if recorded_minilm(run.config)[1] != inputs.minilm:
+                raise LabError("minilm_inputs", "The recorded MiniLM preparation changed.", status=409)
+            if step is not None and step >= run.total_steps:
+                raise LabError("run_not_resumable", "This encoder completed all its scheduled updates.",
+                               "Start a new encoder run to try different settings.", status=409)
+
+            def stop():
+                if self._closing or (should_stop is not None and should_stop()):
+                    raise EncodeStopped
+
+            state = (None if step is None else
+                     open_minilm_training(self.data_dir, self.store, run, resume_step=step, check_stop=stop))
+            return _PreparedCheckpoint(state, run.config, None)
         if run.kind == "embedding":
             _check_input_kind(run.kind, inputs)
             if inputs.embedding.evidence != run.config.get(INPUT_EVIDENCE):
@@ -723,6 +778,20 @@ class TrainingWorker:
         return _PreparedCheckpoint(state, run.config, version)
 
     def _rewind_verified(self, run, step, inputs, checkpoint):
+        if run.kind == "minilm":
+            _check_input_kind(run.kind, inputs)
+            if (checkpoint is None or checkpoint.run_config != run.config
+                    or recorded_minilm(run.config)[1] != inputs.minilm):
+                raise LabError("minilm_inputs", "The queued MiniLM preparation changed before launch.", status=409)
+            state = checkpoint.state
+            if step is not None:
+                if not isinstance(state, MiniLMTraining) or state.step != step:
+                    raise LabError("minilm_checkpoint_changed", "The selected MiniLM checkpoint changed.", status=409)
+                state.recheck(self.store, run)
+            elif state is not None:
+                raise LabError("minilm_checkpoint_changed", "The selected MiniLM checkpoint changed.", status=409)
+            self.store.rewind(run.id, step or 0)
+            return
         if run.kind == "embedding" or inputs.embedding is not None:
             _check_input_kind(run.kind, inputs)
             if (checkpoint is None or checkpoint.run_config != run.config
@@ -774,7 +843,7 @@ class TrainingWorker:
 
     def start(
         self, run_id: str, resume: bool = False, *, step: int | None = None, inputs: TrainInputs | None = None,
-        tiny_request: str | None = None,
+        tiny_request: str | None = None, confirm_private: bool = False,
     ) -> None:
         """Begin training `run_id` on the background thread.
 
@@ -793,6 +862,8 @@ class TrainingWorker:
         # queue) does not wait for the inputs to load.
         with self._changed:
             run, selected = self._startable(run_id, resume, step)
+            if run.kind == "minilm":
+                require_minilm_confirmation(recorded_minilm(run.config)[1].private, confirm_private)
             if run.config.get("tiny_laboratory") == 1:
                 from modellab.tiny import journal
                 if tiny_request is None:
@@ -815,11 +886,13 @@ class TrainingWorker:
             return
         kind = registry.get(run.kind)
         with ExitStack() as readers:
-            if inputs is None or run.kind == "embedding":
+            if inputs is None or run.kind in {"embedding", "minilm"}:
                 inputs = prepare_training_inputs(self.data_dir, run.kind, run.config, recorded=True)
                 readers.callback(inputs.close)
             device = _training_device(kind, run.config, inputs)
             checkpoint = self._prepare_continuation(run, selected, inputs, device)
+            if checkpoint is not None and isinstance(checkpoint.state, MiniLMTraining):
+                readers.callback(checkpoint.state.close)
 
             with self._changed:
                 # A competing request may have taken the worker during the scan.
@@ -963,10 +1036,12 @@ class TrainingWorker:
 
                     inputs = prepare_training_inputs(self.data_dir, run.kind, run.config, abandoned, recorded=True)
                     readers.callback(inputs.close)
-                    if run.kind != "embedding":
+                    if run.kind not in {"embedding", "minilm"}:
                         kind.validate(run.config, *inputs.sizes())
                     device = _training_device(kind, run.config, inputs)
                     checkpoint = self._prepare_continuation(run, resume_step, inputs, device, abandoned)
+                    if checkpoint is not None and isinstance(checkpoint.state, MiniLMTraining):
+                        readers.callback(checkpoint.state.close)
                 except Exception as caught:  # whatever stops this run, the next may still start
                     with self._changed:
                         self._release_claim()
@@ -1031,7 +1106,8 @@ class TrainingWorker:
                 return
             if not self.store.queue():
                 return
-        threading.Thread(target=self._hand_over_safely, name="queue-hand-over", daemon=True).start()
+        thread = threading.Thread(target=self._hand_over_safely, name="queue-hand-over", daemon=True)
+        retention_host.start_thread(thread, host=self._host)
 
     def start_queued(self) -> None:
         """Start the first queued run, if nothing is training, on a background thread:
@@ -1040,7 +1116,7 @@ class TrainingWorker:
 
     def _launch(
         self, kind: ModelKind, run: RunInfo, device: str, inputs: TrainInputs, resume_step: int | None,
-        *, restored: GPTTrainingState | EmbeddingTrainingState | None = None,
+        *, restored: GPTTrainingState | EmbeddingTrainingState | MiniLMTraining | None = None,
     ) -> None:
         """Mark `run` running and start its thread. Call with `_changed` held, with no run active.
 
@@ -1078,15 +1154,19 @@ class TrainingWorker:
             _restored_gpt=restored if isinstance(restored, GPTTrainingState) else None,
             embedding_inputs=inputs.embedding,
             _restored_embedding=restored if isinstance(restored, EmbeddingTrainingState) else None,
+            minilm_inputs=inputs.minilm if isinstance(inputs.minilm, MiniLMInputs) else None,
+            _restored_minilm=restored if isinstance(restored, MiniLMTraining) else None,
+            _minilm_force_stop=self._minilm_force_stop,
         )
         # Claimed before the thread starts, so the thread never runs as a run the
         # worker does not know about. The thread cannot finish (and clear it) before
         # this returns, because recording the end takes `_changed`, which is held here.
         self._run_id = run_id
+        self._minilm_in_progress = kind.id == "minilm"
         dropout = run.config.get("dropout")
         # Both built-ins fence their CPU dropout draws. Plugins may use the shared
         # generator while One step is borrowing it.
-        self._run_uses_cpu_dropout = (kind.id not in {"gpt", "embedding"} and device == "cpu"
+        self._run_uses_cpu_dropout = (kind.id not in {"gpt", "embedding", "minilm"} and device == "cpu"
                                       and isinstance(dropout, int | float) and dropout > 0)
         self._paused = False
         self._stop_requested = False
@@ -1107,9 +1187,10 @@ class TrainingWorker:
             self._thread = threading.Thread(
                 target=self._train, args=(kind, ctx), name=f"run-{run_id}", daemon=True
             )
-            self._thread.start()
+            retention_host.start_thread(self._thread, host=self._host)
         except BaseException as caught:
             self._run_id = None
+            self._minilm_in_progress = False
             self._thread = None
             logger.exception("Run %s could not start", run_id)
             self._record_failure_quietly(run_id, caught)
@@ -1280,6 +1361,7 @@ class TrainingWorker:
             finally:
                 # Whatever happened above, the worker is free for the next run.
                 self._run_id = None
+                self._minilm_in_progress = False
                 self._paused = False
                 self._stop_requested = False
                 self._sampler = None
@@ -1460,11 +1542,16 @@ class TrainingWorker:
         with self._changed:
             self._closing = True
             thread = self._thread
+            minilm = self._minilm_in_progress
             if self._run_id is not None:
                 self._stop_requested = True
                 self._changed.notify_all()
         if thread is not None:
-            thread.join(timeout)
+            reap_window = min(2.0, timeout / 4) if minilm else 0.0
+            thread.join(timeout - reap_window)
+            if minilm and thread.is_alive():
+                self._minilm_force_stop.set()
+                thread.join(reap_window)
         # A run that did not stop in time is marked interrupted at the next start; its
         # sampler must not outlive the app meanwhile.
         with self._changed:

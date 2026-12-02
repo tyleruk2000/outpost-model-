@@ -7,6 +7,7 @@
  * each with the run as it now is; a refusal is shown here, beside the controls.
  */
 
+import { miniLMInput } from "../embeddings/minilmApi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -62,11 +63,13 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   const retry = typeof run.config.learning_rate === "number" ? retryRate(run.config.learning_rate, rateMinimum) : null;
   // Set when Stop is accepted: the run saves a checkpoint before it stops.
   const [stopAsked, setStopAsked] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const privateContinue = miniLMInput(run)?.private === true;
   const recent = useRecentUpdates(run.id, run.status === "running" && !stopAsked);
   const speed = recent.at(-1)?.tokens_per_s;
   const action = useMutation({
     mutationKey: runActionKey(run.id),
-    mutationFn: (name: RunAction) => runAction(run.id, name),
+    mutationFn: (name: RunAction) => runAction(run.id, name, confirmed),
     onSuccess: (updated, name) => {
       client.setQueryData(["runs", run.id], updated);
       void client.invalidateQueries({ queryKey: ["runs"], exact: true });
@@ -74,6 +77,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
       // Carrying on drops the rows after the checkpoint it starts from.
       if (name === "continue") {
         setStopAsked(false);
+        setConfirmed(false);
         void client.invalidateQueries({ queryKey: metricsKey(run.id) });
       }
     },
@@ -87,9 +91,10 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   const step = active ? Math.max(run.step, latest?.step ?? 0) : run.step;
   const fraction = run.total_steps > 0 ? Math.min(1, step / run.total_steps) : 0;
   const busy = action.isPending;
+  const canContinue = resumable && !run.archived && run.checkpoint_location_connected !== false && run.token_location_connected !== false;
 
   const button = (name: RunAction, label: string, primary = false) => (
-    <button type="button" className={`button${primary ? " button--primary" : ""}`} disabled={busy} onClick={() => action.mutate(name)}>
+    <button type="button" className={`button${primary ? " button--primary" : ""}`} disabled={busy || (name === "continue" && privateContinue && !confirmed)} onClick={() => action.mutate(name)}>
       {label}
     </button>
   );
@@ -124,7 +129,9 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
         {run.status === "running" && !stopAsked ? button("pause", "Pause") : null}
         {run.status === "paused" ? button("resume", "Resume", true) : null}
         {run.status === "running" || run.status === "paused" ? button("stop", "Stop") : null}
-        {resumable && !run.archived && run.checkpoint_location_connected !== false && run.token_location_connected !== false ? button("continue", lastCheckpoint !== undefined ? `Continue from step ${lastCheckpoint}` : "Start again from step 0", true) : null}
+        {canContinue && privateContinue && <label className="choice"><input type="checkbox" checked={confirmed}
+          onChange={event => setConfirmed(event.target.checked)} />Confirm local continuation with the private pair bundle</label>}
+        {canContinue ? button("continue", lastCheckpoint !== undefined ? `Continue from step ${lastCheckpoint}` : "Start again from step 0", true) : null}
       </div>
       {action.isError ? (
         <div className="run-header__refusal">

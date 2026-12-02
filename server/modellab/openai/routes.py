@@ -57,7 +57,6 @@ nothing a request does stays with the model: each writes with its own key-value
 cache and its own random generator, so no state passes from one request to the next.
 """
 
-import asyncio
 import json
 import logging
 import re
@@ -76,6 +75,7 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException
 
+from modellab import retention_host
 from modellab.chat.routes import (
     MAX_NEW_TOKENS,
     MAX_SEED,
@@ -529,7 +529,7 @@ def _sse(payload: dict) -> str:
 async def chat_completions(body: CompletionRequest, request: Request) -> Response:
     """The model's reply to `messages`, whole or (with `stream`) as it is written."""
     # Loading a model reads files and can take a moment: off the event loop.
-    adapter, ids, options, prompt_tokens = await asyncio.to_thread(_prepare_completion, request, body)
+    adapter, ids, options, prompt_tokens = await retention_host.to_thread(_prepare_completion, request, body)
     stops = _stops(body.stop)
     completion_id = f"chatcmpl-{secrets.token_hex(12)}"
     created = int(time.time())
@@ -546,7 +546,7 @@ async def chat_completions(body: CompletionRequest, request: Request) -> Respons
     while True:
         # One step at a time on a worker thread, checking between steps whether the
         # client is still there: a client that leaves stops the model, as a stream does.
-        piece = await asyncio.to_thread(next, pieces, None)
+        piece = await retention_host.to_thread(next, pieces, None)
         if piece is None:
             break
         if isinstance(piece, Finished):

@@ -42,6 +42,7 @@ class CarryOn(BaseModel):
     """Where to carry a run on from: its latest full checkpoint, the only step allowed."""
 
     step: int | None = None  # None: the latest full checkpoint
+    confirm_private: bool = Field(default=False, strict=True)
 
 
 class Weight(BaseModel):
@@ -158,7 +159,7 @@ def metrics(run_id: str, request: Request) -> dict:
         "steps": [row for row in rows if row.get("type") == "run.step"],
         "evals": [row for row in rows if row.get("type") == "run.eval"],
     }
-    if run.kind == "embedding":
+    if run.kind in {"embedding", "minilm"}:
         result["embedding_evals"] = [row for row in rows if row.get("type") == "run.embedding_eval"]
     return result
 
@@ -171,8 +172,8 @@ def losses(run_id: str, request: Request) -> dict:
     them), to put runs on a tokens-seen axis."""
     store = _store(request)
     run = store.get(run_id, measure=False)
-    if run.kind == "embedding":
-        raise LabError("ability_unavailable", "A scratch encoder cannot supply next-token loss or samples.",
+    if run.kind in {"embedding", "minilm"}:
+        raise LabError("ability_unavailable", "An encoder cannot supply next-token loss or samples.",
                        f"Open Evaluate in Embeddings for run {run_id}.")
     config = run.config
     rows = store.read_metrics(run_id)
@@ -238,7 +239,8 @@ def carry_on(run_id: str, request: Request, body: CarryOn | None = None) -> dict
 
     A snapshot step is refused with `needs_full_checkpoint`: it has no optimiser state.
     """
-    _worker(request).start(run_id, resume=True, step=body.step if body else None)
+    _worker(request).start(run_id, resume=True, step=body.step if body else None,
+                           confirm_private=body.confirm_private if body else False)
     return _run(request, run_id)
 
 
@@ -266,8 +268,8 @@ def take_one_step(run_id: str, body: OneStep, request: Request) -> dict:
 def run_trained_on(run_id: str, request: Request) -> dict:
     """What a run trained on, and whether its dataset and tokeniser are still exactly that."""
     run = _store(request).get(run_id, measure=False)
-    if run.kind == "embedding":
-        raise LabError("ability_unavailable", "A scratch encoder trains on its saved passage and question bundle.",
+    if run.kind in {"embedding", "minilm"}:
+        raise LabError("ability_unavailable", "An encoder trains on its saved passage and question bundle.",
                        f"Open the corpus for run {run_id} in Embeddings.")
     return {"run_id": run.id, **provenance.check_trained_on(request.app.state.data_dir, run.config, run.step)}
 

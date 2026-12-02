@@ -62,7 +62,9 @@ export function runActionKey(id: string) {
 }
 
 /** Ask the server to pause, resume, stop or carry on a run; answers with the run as it now is. */
-export function runAction(id: string, action: RunAction): Promise<RunInfo> {
+export function runAction(id: string, action: RunAction, confirmPrivate = false): Promise<RunInfo> {
+  if (action === "continue" && confirmPrivate)
+    return api.post<RunInfo>(runPath(id) + "/continue", { confirm_private: true });
   return api.post<RunInfo>(`${runPath(id)}/${action}`);
 }
 

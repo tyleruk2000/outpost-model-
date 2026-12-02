@@ -480,7 +480,7 @@ def walkthrough(
     `bad_prompt`, `bad_token`, `empty_prompt`, `bad_position` or `bad_layer` (for the
     head), besides the errors of `load_adapter`.
     """
-    adapter = load_adapter(data_dir, run_id, step, device=DEVICE)
+    adapter = load_adapter(data_dir, run_id, step, device=DEVICE, host_owned=True)
     require_ability(adapter, "walkthrough")
     ids, truncated, position = resolve_prompt(adapter, text, ids, position)
     check_head(adapter, head)

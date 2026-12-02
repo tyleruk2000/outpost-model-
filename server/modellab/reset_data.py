@@ -33,6 +33,8 @@ COLLECTIONS = {
     "runs": "Runs, local checkpoints, snapshots and neuron indexes",
     "experiments": "Saved experiment records",
     "embedding_corpora": "Embedding corpora, copied source text, questions and grades",
+    "minilm-work": "Interrupted MiniLM working files",
+    "minilm-exports": "Local MiniLM inference exports",
     "knowledge_bases": "Knowledge-base snapshots, source text, questions and saved answers",
     "uploads": "Uploaded copies",
     "downloads": "Downloads, partial files, history and download settings",
@@ -145,7 +147,9 @@ def _inventory(data_dir: Path):
 
 
 def _assert_idle(state):
-    if (state.ngram.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
+    from modellab.embeddings.optional import active_session_count
+
+    if (active_session_count(state.data_dir) or state.ngram.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
             or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied):
         raise busy()
     # Covers cancelled builds and a failed tokeniser's watcher after deregistration.
@@ -180,6 +184,9 @@ class ResetRequest(BaseModel):
 @router.post("/api/settings/reset")
 def reset(body: ResetRequest, request: Request):
     """Delete a freshly previewed, idle lab's allowlisted state, never its sources."""
+    from contextlib import nullcontext
+
+    from modellab import retention_host
     from modellab.downloads import service as downloads
     from modellab.kinds import registry
     from modellab.storage import StorageService, transfer_lock
@@ -191,45 +198,65 @@ def reset(body: ResetRequest, request: Request):
         plan, gate.preview = gate.preview, None  # an attempt reaching this handler consumes the preview
     if plan is None or not secrets.compare_digest(plan[0], body.token) or time.monotonic() > plan[2]:
         raise LabError("reset_preview_expired", "The deletion preview is no longer current.", "Preview deletion again and confirm the listed data.", status=409)
-    with transfer_lock:
-        _assert_idle(state)
+    host = retention_host.current(state.data_dir)
+    service = state.downloads
+    scheduler_stopped = False
+    deletion_started = False
+
+    def selected():
         root, entries, fingerprint = _inventory(state.data_dir)
         if fingerprint != plan[1]:
-            raise LabError("reset_preview_changed", "The lab data changed after the preview.", "Preview deletion again before confirming.", status=409)
-        state.recorder.protect_paths(root / entry["path"] for entry in entries)
-        service = state.downloads
-        if service is not None:
-            # Check and close admission under the scheduler's own lock. No queued
-            # record can start between the idle check and stopping the scheduler.
-            with service._lock:
-                if service._workers or any(r.get("state") in {"queued", "running", "verifying"} for r in service._records.values()):
-                    raise busy()
-                service._closed = True
-                service._wake.notify_all()
-            service.close()
-            if service._thread is not None and service._thread.is_alive():
-                gate.failed = True
-                raise LabError("reset_failed", "The download scheduler did not stop; no data was deleted.", "Restart the lab before trying again.", status=503)
-        try:
-            # Nothing else can enter a route; no background writer remains.
+            raise LabError("reset_preview_changed", "The lab data changed after the preview.",
+                           "Preview deletion again before confirming.", status=409)
+        return root, entries
+
+    def reopen_downloads():
+        state.downloads = downloads.open_service(state.data_dir, state.bus,
+                                                 checkpoint_bytes=state.worker.checkpoint_bytes_ahead)
+        state.downloads_failure = None
+
+    try:
+        with host.quiesce() if host is not None else transfer_lock:
             _assert_idle(state)
-            if not state.debugger_jobs.revoke_all():
-                raise busy()
-            if not state.projection_jobs.revoke_all():
-                raise busy()
-            if not state.token_frequency_jobs.revoke_all():
+            root, entries = selected()
+            state.recorder.protect_paths(root / entry["path"] for entry in entries)
+            if service is not None:
+                # Close scheduling outside the storage lock. A worker may need
+                # that lock before releasing its last reservation.
+                with service._lock:
+                    if service._workers or any(r.get("state") in {"queued", "running", "verifying"}
+                                               for r in service._records.values()):
+                        raise busy()
+                    service._closed = True
+                    service._wake.notify_all()
+                service.close()
+                if service._thread is not None and service._thread.is_alive():
+                    gate.failed = True
+                    raise LabError("reset_failed", "The download scheduler did not stop; no data was deleted.",
+                                   "Restart the lab before trying again.", status=503)
+                scheduler_stopped = True
+            _assert_idle(state)
+            if not (state.debugger_jobs.revoke_all() and state.projection_jobs.revoke_all()
+                    and state.token_frequency_jobs.revoke_all()):
                 raise busy()
             run_root = root / "runs"
             if run_root.is_dir():
                 for run in run_root.iterdir():
                     registry.forget_adapters(run.name)
             one_step.forget_session()
-            for entry in entries:
-                path = root / entry["path"]
-                if path.is_symlink() or not path.is_dir():
-                    path.unlink()
-                else:
-                    shutil.rmtree(path)  # never follows nested symbolic links
+            # The legacy reset already holds the transfer lock. Managed reset
+            # takes it here, after quiescing the scheduler and real work.
+            with transfer_lock if host is not None else nullcontext():
+                if host is not None:
+                    host.verify()
+                root, entries = selected()
+                deletion_started = True
+                for entry in entries:
+                    path = root / entry["path"]
+                    if path.is_symlink() or not path.is_dir():
+                        path.unlink()
+                    else:
+                        shutil.rmtree(path)  # never follows nested symbolic links
             state.ngram.reset()
             state.knowledge.reset()
             state.recorder.reset()
@@ -237,13 +264,19 @@ def reset(body: ResetRequest, request: Request):
             with state.tasks._lock:
                 state.tasks._seen.clear()
                 state.tasks._queue = None
-            state.downloads = downloads.open_service(state.data_dir, state.bus, checkpoint_bytes=state.worker.checkpoint_bytes_ahead)
-            state.downloads_failure = None
-            state.downloads.start_scheduler()
-            state.bus.publish({"type": "lab.reset"})
-        except Exception as error:
-            # Once deletion begins, a disk failure may leave a partial reset. Never
-            # let stale services carry on writing or claim everything was removed.
-            gate.failed = True
-            raise LabError("reset_failed", "The reset could not finish; some local data may already be deleted.", "Restart the lab, inspect the remaining data and preview deletion again.", status=503) from error
+            reopen_downloads()
+        state.downloads.start_scheduler()
+        state.bus.publish({"type": "lab.reset"})
+    except Exception as error:
+        if not deletion_started:
+            if scheduler_stopped:
+                if host is not None:
+                    host.verify()
+                reopen_downloads()
+                state.downloads.start_scheduler()
+            raise
+        # Once deletion begins, never let a stale service resume after failure.
+        gate.failed = True
+        raise LabError("reset_failed", "The reset could not finish; some local data may already be deleted.",
+                       "Restart the lab, inspect the remaining data and preview deletion again.", status=503) from error
     return {"deleted": True}

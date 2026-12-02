@@ -43,7 +43,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from queue import Empty
@@ -51,6 +51,8 @@ from typing import Literal
 
 from torch import Tensor
 
+from modellab import retention_runtime
+from modellab import retention_host
 from modellab.datasets import shards as sh
 from modellab.datasets import token_location
 from modellab.datasets.store import CheckedText, DatasetInfo, dataset_dir, get_dataset, iter_source, split_source, split_text_sha256, using_dataset
@@ -162,7 +164,7 @@ def clear_temporary_files(data_dir: Path) -> list[Path]:
     return removed
 
 
-def _made_from(data_dir: Path, info: DatasetInfo, source: dict, split: Split, *, text_sha256=None) -> dict:
+def _made_from(data_dir: Path, info: DatasetInfo, source: dict, split: Split, *, text_sha256=None, held_dataset=None) -> dict:
     """What a split's text is, as it is now: the SHA-256 of its text (from the manifest,
     or of the text file an older dataset keeps) and each file it is read from, with its
     size and modification time."""
@@ -174,16 +176,26 @@ def _made_from(data_dir: Path, info: DatasetInfo, source: dict, split: Split, *,
     paths = [Path(path) for path in source["files"]] if source["kind"] == "records" else [Path(source["path"])]
     files = []
     for path in paths:
-        stat = path.stat()
-        files.append([path.relative_to(directory).as_posix(), stat.st_size, stat.st_mtime_ns])
+        relative = path.relative_to(directory)
+        if held_dataset is None:
+            node = path.stat()
+        else:
+            with ExitStack() as children:
+                folder = held_dataset
+                for part in relative.parts[:-1]:
+                    folder = children.enter_context(folder.folder(part))
+                node = folder.lstat(relative.name)
+                if node is None:
+                    raise FileNotFoundError(relative.name)
+        files.append([relative.as_posix(), node.st_size, node.st_mtime_ns])
     return {"text_sha256": text_sha256, "files": files}
 
 
-def _same_text(job: _Job, entry: dict) -> bool:
+def _same_text(job: _Job, entry: dict, *, refresh: bool) -> bool:
     """Whether shards recorded as made from other files were made from this same text:
     the files differ (a dataset converted to records, say) but the text's hash is the
     one recorded, and the text read now really has that hash (so a file edited by hand
-    is not mistaken for the text it was). Then the record is brought up to date."""
+    is not mistaken for the text it was). A writer can also refresh the record."""
     recorded = entry.get("made_from")
     if not isinstance(recorded, dict) or recorded.get("text_sha256") != job.made_from["text_sha256"]:
         return False
@@ -194,18 +206,24 @@ def _same_text(job: _Job, entry: dict) -> bool:
         digest.update(piece.encode("utf-8"))
     if digest.hexdigest() != job.made_from["text_sha256"]:
         return False
-    with _manifest_lock:
-        manifest = sh.read_manifest(job.folder)
-        if manifest is not None and job.split_name in manifest.get("splits", {}):
-            manifest["splits"][job.split_name]["made_from"] = job.made_from
-            _write_manifest(job.folder, manifest, external=bool(job.placement))
+    if refresh:
+        with _manifest_lock:
+            manifest = sh.read_manifest(job.folder)
+            if manifest is not None and job.split_name in manifest.get("splits", {}):
+                manifest["splits"][job.split_name]["made_from"] = job.made_from
+                _write_manifest(job.folder, manifest, external=bool(job.placement))
     return True
 
 
-def _kept(job: _Job, map_above: int | None) -> sh.TokenSource | None:
+def _kept(job: _Job, map_above: int | None, *, refresh=True, held_folder=None) -> sh.TokenSource | None:
     """The split's shards, if the manifest says they are complete and were made from
     this text by this tokeniser, and every shard is there at its size; else None."""
-    if job.placement:
+    if held_folder is not None:
+        try:
+            manifest = retention_runtime.read_record(held_folder, sh.MANIFEST, 4 * 1024**2)
+        except FileNotFoundError:
+            return None
+    elif job.placement:
         from modellab.downloads.safefs import Folder
         with Folder.registered(job.folder) as local:
             raw = local.read(sh.MANIFEST)
@@ -228,7 +246,7 @@ def _kept(job: _Job, map_above: int | None) -> sh.TokenSource | None:
     entry = manifest.get("splits", {}).get(job.split_name)
     if not isinstance(entry, dict):
         return None
-    if entry.get("made_from") != job.made_from and not _same_text(job, entry):
+    if entry.get("made_from") != job.made_from and not _same_text(job, entry, refresh=refresh):
         if job.placement:
             raise token_location.unavailable()
         return None
@@ -238,6 +256,9 @@ def _kept(job: _Job, map_above: int | None) -> sh.TokenSource | None:
             return sh.TokenSource.open(folder, entry["shards"], job.tokeniser["dtype"], map_above=map_above)
     try:
         token_location.check_split(job.split_name, entry, job.tokeniser["dtype"])
+        if held_folder is not None:
+            return sh.TokenSource.open(held_folder, entry["shards"], job.tokeniser["dtype"],
+                                       map_above=map_above, require_identity=False)
         size = encode_process.ITEM_BYTES[job.tokeniser["dtype"]]
         for shard in entry["shards"]:
             if (job.folder / shard["file"]).stat().st_size != shard["tokens"] * size:
@@ -385,7 +406,7 @@ def token_source(
     should_stop: Callable[[], bool] | None = None,
     on_progress: Callable[[int, int], None] | None = None,
     *, location_id: str = "local", frozen: ReadyTokeniser | None = None, checked_text: CheckedText | None = None,
-    map_above: int | None = None,
+    map_above: int | None = None, prepared_only: bool = False,
 ) -> sh.TokenSource:
     """The token ids of a dataset's `split` under a tokeniser, from its shards, kept or made now.
 
@@ -400,7 +421,9 @@ def token_source(
     `tokeniser_not_found`, `tokeniser_not_ready`, or `encoding_failed`.
     """
     data_dir = Path(data_dir)
-    with using_dataset(data_dir, dataset_id) as dataset:
+    catalogue = retention_runtime.reader_identity(data_dir) if prepared_only else None
+    selected = retention_runtime.reader_folder(data_dir, "datasets", dataset_id) if catalogue else nullcontext()
+    with selected as held_dataset, using_dataset(data_dir, dataset_id) as dataset:
         ready = frozen or read_ready_tokeniser(data_dir, tokeniser_id)
         if ready.id != tokeniser_id:
             raise LabError("input_evidence_mismatch", "The opened tokeniser has a different ID.", status=409)
@@ -413,12 +436,15 @@ def token_source(
             raise LabError("input_evidence_mismatch", f"The {split} text differs from its recorded hash.", status=409)
         identity = (ready.sha256, digest)
         with _opening_split(key, identity):
-            return _open_or_encode(data_dir, dataset, ready, split, should_stop, on_progress, location_id, checked_text,
-                                   map_above=map_above)
+            source = _open_or_encode(data_dir, dataset, ready, split, should_stop, on_progress, location_id, checked_text,
+                                     map_above=map_above, prepared_only=prepared_only, held_dataset=held_dataset)
+            source.catalogue_identity = catalogue
+            return source
 
 
 def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser, split: Split, should_stop, on_progress, location_id: str,
-                    checked_text: CheckedText | None = None, *, map_above: int | None = None) -> sh.TokenSource:
+                    checked_text: CheckedText | None = None, *, map_above: int | None = None,
+                    prepared_only: bool = False, held_dataset=None) -> sh.TokenSource:
     from modellab.datasets.builds import _builds_lock
 
     dataset_id = dataset.id
@@ -427,6 +453,8 @@ def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser,
                 "dtype": sh.dtype_for(tokeniser.vocab_size)}
     backing = split_source(data_dir, dataset, split)
     source = checked_text.source() if checked_text else backing
+    if held_dataset is not None and not checked_text and backing["kind"] != "linked":
+        source = {**split_source(data_dir, dataset, split, stored=True), "opened_folder": held_dataset}
     key = (data_dir, dataset_id, tokeniser_id, split, location_id)
     folder = shard_folder(data_dir, dataset_id, tokeniser_id)
     placement = None
@@ -436,18 +464,34 @@ def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser,
         location_name(data_dir, location_id)
         with _builds_lock:
             dataset_dir(data_dir, dataset_id)
-            folder, placement = token_location.prepare(data_dir, dataset_id, tokeniser_id, location_id)
+            folder, placement = token_location.prepare(data_dir, dataset_id, tokeniser_id, location_id,
+                                                        existing_only=prepared_only, held_dataset=held_dataset)
     while True:
         probe = _Job(
             key,
             folder,
             identity,
-            _made_from(data_dir, dataset, backing, split, text_sha256=checked_text.sha256 if checked_text else None),
+            _made_from(data_dir, dataset, backing, split, text_sha256=checked_text.sha256 if checked_text else None,
+                       held_dataset=held_dataset),
             source=source, placement=placement,
         )
-        found = _kept(probe, map_above)
+        if held_dataset is None:
+            found = _kept(probe, map_above, refresh=not prepared_only)
+        else:
+            parts = ("encoded", tokeniser_id) if not placement else ("token-locations", location_id, tokeniser_id)
+            try:
+                with ExitStack() as directories:
+                    held_folder = held_dataset
+                    for part in parts:
+                        held_folder = directories.enter_context(held_folder.folder(part))
+                    found = _kept(probe, map_above, refresh=False, held_folder=held_folder)
+            except FileNotFoundError:
+                found = None
         if found is not None:
             return probe.identify(found)
+        if prepared_only:
+            raise LabError("retention_read_only", "The saved token files are unavailable for this read.",
+                           "Prepare the split in the running lab before opening it externally.", status=409)
         with _builds_lock, _jobs_lock:
             # Dataset deletion shares the build lock and refuses a registered writer.
             dataset_dir(data_dir, dataset_id)
@@ -461,7 +505,9 @@ def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser,
             if job is None:
                 job = probe
                 try:
-                    threading.Thread(target=_make, args=(job, tokeniser, tokeniser.type, source), name="encode", daemon=True).start()
+                    thread = threading.Thread(target=_make, args=(job, tokeniser, tokeniser.type, source),
+                                              name="encode", daemon=True)
+                    retention_host.start_thread(thread, host=retention_host.current(data_dir))
                 except Exception as error:
                     raise LabError("encoding_failed", "The lab could not start the token encoder.",
                                    "Check that the machine can start another thread, then try again.", status=503) from error
@@ -626,6 +672,7 @@ def _encode_in_child(job: _Job, tokeniser, source: dict) -> list[dict]:
         if process.is_alive():
             process.terminate()
         process.join(5)
+        retention_host.retain_child(process)
         queue.close()
 
 

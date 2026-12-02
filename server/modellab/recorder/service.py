@@ -16,6 +16,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
+from modellab import retention_host
 from modellab.errors import LabError
 from .capture import CaptureStore, FREE_RESERVE_BYTES, ID, MAX_MANIFEST_BYTES, read_metadata
 from . import model_assets
@@ -124,6 +125,7 @@ class _ExportWriter:
 class RecorderService:
     def __init__(self, data_dir, bus):
         self.data_dir, self.bus = Path(data_dir), bus
+        self._host = retention_host.current()
         self.runtime = DockerRuntime(self.data_dir / "recorder", capture_root=self.data_dir / "captures")
         self._lock = threading.RLock()
         self._owner = None
@@ -443,8 +445,8 @@ class RecorderService:
             result = dict(op)
             self._publish()
             try:
-                self._thread.start()
-            except RuntimeError as error:
+                retention_host.start_thread(self._thread, host=self._host or retention_host.current())
+            except (RuntimeError, LabError) as error:
                 op.update(state="failed", finished_at=_now(), error=str(error))
                 self._publish()
                 raise _problem("The recorder worker could not start.", "recorder_worker", 503) from error
@@ -830,5 +832,5 @@ class RecorderService:
             cleanup = threading.Thread(target=self._shutdown_owned, args=(worker,),
                                        name="recorder-shutdown", daemon=False)
             self._thread = cleanup
-            cleanup.start()
+            retention_host.start_thread(cleanup, host=self._host or retention_host.current())
         cleanup.join(SHUTDOWN_SECONDS)

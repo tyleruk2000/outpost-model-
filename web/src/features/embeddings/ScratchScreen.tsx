@@ -10,6 +10,8 @@ import { prepareEvidencePath } from "./evidenceLinks";
 import { BundleHeading } from "./Bundle";
 import { EncoderStudy } from "./EncoderStudy";
 import { EncoderRanks } from "./EncoderRanks";
+import { MiniLMBase, MiniLMRun } from "./MiniLMViews";
+import { isEncoderRun, miniLMInput } from "./minilmApi";
 import { inputEvidence } from "./scratchApi";
 import { evaluateEncoderPath, inspectEncoderPath } from "./scratchLinks";
 import { StepSelect } from "./ScratchControls";
@@ -24,42 +26,54 @@ function ScratchScreen({ mode }: { mode: "inspect" | "evaluate" }) {
   const [search, setSearch] = useSearchParams();
   const runs = useQuery(runsQuery);
   const requested = search.get("run");
-  const encoders = runs.data?.filter(run => run.kind === "embedding") ?? [];
-  const run = requested === null
+  const base = search.get("base") === "minilm";
+  const encoders = runs.data?.filter(isEncoderRun) ?? [];
+  const run = base ? undefined : requested === null
     ? encoders.find(candidate => candidate.checkpoints.length && !archiveOffline(candidate)) ?? encoders[0]
     : runs.data?.find(candidate => candidate.id === requested);
   const title = mode === "inspect" ? "Inspect encoder" : "Evaluate encoder";
   const full = search.get("step");
   const linkRun = requested ?? run?.id;
-  const change = (runId: string, exact?: string) => setSearch({ run: runId, ...(exact !== undefined ? { step: exact } : {}) });
+  const change = (runId: string, exact?: string) => setSearch(runId === "base" ? { base: "minilm" }
+    : { run: runId, ...(exact !== undefined ? { step: exact } : {}) });
+  const bundles = run?.config.pair_bundle_id;
+  const inspectPath = base ? "/embeddings/inspect?base=minilm" : inspectEncoderPath(linkRun, full);
+  const evaluatePath = base ? "/embeddings/evaluate?base=minilm" : evaluateEncoderPath(linkRun, full);
   return <Page title={title} lede={mode === "inspect"
     ? "See how one saved encoder turns a question and a passage into numbers the search can compare."
     : "Check whether the same document search returns more useful passages after training."}
     actions={<Link className="button" to="/guides/embedding-training">Encoder training guide</Link>}>
     <div className="corpus corpus-stack">
       <nav className="corpus-view-switch" aria-label="Embeddings stages">
-        <Link className="button" to={run && inputEvidence(run) ? prepareEvidencePath(inputEvidence(run)!.bundle_id) : "/embeddings"}>Prepare</Link>
+        <Link className="button" to={typeof bundles === "string" ? prepareEvidencePath(bundles) : "/embeddings"}>Prepare</Link>
         <Link className="button" aria-current={mode === "inspect" ? "page" : undefined}
-          to={inspectEncoderPath(linkRun, full)}>Inspect</Link>
+          to={inspectPath}>Inspect</Link>
         <Link className="button" aria-current={mode === "evaluate" ? "page" : undefined}
-          to={evaluateEncoderPath(linkRun, full)}>Evaluate</Link>
+          to={evaluatePath}>Evaluate</Link>
       </nav>
-      {runs.isPending && <Loading label="Loading scratch encoder runs" />}
+      {runs.isPending && <Loading label="Loading encoder runs" />}
       {runs.isError && <ErrorState error={runs.error} retry={() => void runs.refetch()} />}
-      {runs.isSuccess && <label className="scratch-run-choice">Scratch encoder run
-        <select value={run?.id ?? requested ?? ""} onChange={event => change(event.target.value)}>
+      {(runs.isSuccess || base) && <label className="scratch-run-choice">{base || encoders.some(item => item.kind === "minilm") ? "Encoder run or base" : "Scratch encoder run"}
+        <select value={base ? "base" : run?.id ?? requested ?? ""} onChange={event => change(event.target.value)}>
           <option value="" disabled>Choose a run</option>
-          {(requested && (!run || run.kind !== "embedding")) && <option value={requested} disabled>Requested run · {requested}</option>}
-          {encoders.map(item => <option key={item.id} value={item.id}>{inputEvidence(item)?.corpus_label ?? "Scratch encoder"} · {item.id.slice(0, 8)} · {item.status}</option>)}
+          <option value="base">Untouched MiniLM</option>
+          {(requested && (!run || !isEncoderRun(run))) && <option value={requested} disabled>Requested run · {requested}</option>}
+          {encoders.map(item => <option key={item.id} value={item.id}>
+            {item.kind === "minilm" ? "MiniLM · " + (miniLMInput(item)?.corpus_label ?? "Saved encoder")
+              : inputEvidence(item)?.corpus_label ?? "Scratch encoder"} · {item.id.slice(0, 8)} · {item.status}
+          </option>)}
         </select>
       </label>}
-      {runs.isSuccess && !run && <Empty title={requested === null ? "No scratch encoder yet" : "Requested run unavailable"}
+      {base && <MiniLMBase mode={mode} />}
+      {runs.isSuccess && !base && !run && <Empty title={requested === null ? "No scratch encoder yet" : "Requested run unavailable"}
         hint={requested === null ? "Train an encoder on prepared questions and passages, then open its saved updates." : "Choose another run or return to Runs."}
         action={<Link to={requested === null ? "/train?kind=embedding" : "/runs"}>{requested === null ? "Train an encoder" : "Back to Runs"}</Link>} />}
-      {run && run.kind !== "embedding" && <Empty title="This run is a different model kind"
-        hint="Encoder inspection needs saved weights from a scratch encoder. Open this run to see the views it supports."
+      {run && !isEncoderRun(run) && <Empty title="This run is a different model kind"
+        hint="Choose a saved encoder to inspect. Open this run to see the views it supports."
         action={<Link to={`/runs/${encodeURIComponent(run.id)}`}>Open the requested run</Link>} />}
       {run?.kind === "embedding" && <ScratchRun key={run.id} run={run} mode={mode} requested={full}
+        setStep={step => change(run.id, step)} />}
+      {run?.kind === "minilm" && <MiniLMRun key={run.id} run={run} mode={mode} requested={full}
         setStep={step => change(run.id, step)} />}
       <Link to="/guides/embedding-training#follow-the-same-calculation-outside-the-app">Repeat a measured calculation in the terminal</Link>
     </div>

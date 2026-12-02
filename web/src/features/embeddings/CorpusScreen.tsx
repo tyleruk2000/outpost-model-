@@ -15,6 +15,7 @@ export function CorpusScreen() {
         <Link className="button" to="/embeddings/evaluate">Evaluate</Link>
       </nav>
       {bundleId ? <Bundle key={bundleId} id={bundleId} /> : <Catalogue />}
+      <p><Link to="/embeddings/inspect?base=minilm">Open the untouched MiniLM encoder</Link> to see how it turns text into a vector.</p>
     </div>
   </Page>;
 }

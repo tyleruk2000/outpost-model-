@@ -31,6 +31,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+from modellab import retention_host
 from modellab.datasets import records
 from modellab.downloads.safefs import Folder, UnsafeFile
 from modellab.errors import LabError
@@ -246,6 +247,20 @@ def _read_bounded_metadata(data_dir: Path, dataset_id: str, max_bytes: int) -> b
 
 def read_dataset(data_dir: Path, dataset_id: str, *, max_metadata_bytes: int | None = None) -> DatasetInfo:
     """Read the catalogue record, optionally capping bytes on a regular descriptor before JSON parsing."""
+    from modellab import retention_runtime
+
+    if retention_runtime.reading(data_dir):
+        if not _ID_PATTERN.fullmatch(dataset_id):
+            raise _dataset_not_found(dataset_id)
+        try:
+            with retention_runtime.reader_folder(data_dir, "datasets", dataset_id) as folder:
+                raw = retention_runtime.read_bytes(folder, "info.json", max_metadata_bytes)
+            return DatasetInfo(**json.loads(raw.decode("utf-8")))
+        except FileNotFoundError as error:
+            raise _dataset_not_found(dataset_id) from error
+        except (OSError, ValueError, TypeError, RecursionError) as error:
+            raise LabError("dataset_unreadable", "The saved dataset catalogue could not be read safely.",
+                           "Restore the saved dataset catalogue or choose another run.", status=409) from error
     if max_metadata_bytes is not None:
         try:
             raw = _read_bounded_metadata(data_dir, dataset_id, max_metadata_bytes)
@@ -390,7 +405,11 @@ def _stored_pieces(source: dict, piece_chars: int):
     """Read checked local files a passage at a time, preserving document separators."""
     from modellab.datasets.export_read import record_groups
 
-    with _dataset_folder(Path(source["directory"])) as folder:
+    from contextlib import nullcontext
+
+    opened = source.get("opened_folder")
+    context = nullcontext(opened) if opened is not None else _dataset_folder(Path(source["directory"]))
+    with context as folder:
         if source["files"] is None:
             # newline="" preserves the exact CR/LF characters of a legacy split.
             with folder.open(f"{source['split']}.txt", "rb") as raw, io.TextIOWrapper(raw, encoding="utf-8", newline="") as text:
@@ -506,6 +525,12 @@ def split_text_sha256(data_dir: Path, info: DatasetInfo, split: Literal["train",
     """The SHA-256 of a ready dataset's split text, from its manifest (records) or its text file."""
     if info.format_version >= 2:
         return info.splits[records.FILE_SPLITS[split]]["text_sha256"]
+    from modellab.retention_runtime import reader_folder
+
+    with reader_folder(data_dir, "datasets", info.id) as folder:
+        if folder is not None:
+            with folder.open(f"{split}.txt", "rb") as file:
+                return hashlib.file_digest(file, "sha256").hexdigest()
     return text_file_sha256(dataset_dir(data_dir, info.id) / f"{split}.txt")
 
 
@@ -708,8 +733,14 @@ def convert_dataset(data_dir: Path, dataset_id: str, bus=None) -> tuple[DatasetI
         finally:
             with _converting_lock:
                 _converting.discard(key)
-    threading.Thread(target=_convert_in_background, args=(data_dir, info, directory, bus, key),
-                     name=f"convert-{dataset_id}", daemon=True).start()  # fmt: skip
+    thread = threading.Thread(target=_convert_in_background, args=(data_dir, info, directory, bus, key),
+                              name=f"convert-{dataset_id}", daemon=True)
+    try:
+        retention_host.start_thread(thread, host=retention_host.current(data_dir))
+    except BaseException:
+        with _converting_lock:
+            _converting.discard(key)
+        raise
     return info, True
 
 

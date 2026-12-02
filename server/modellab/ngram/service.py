@@ -6,6 +6,7 @@ import uuid
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
+from modellab import retention_host
 from modellab.datasets import encoded, input_evidence, store as datasets
 from modellab.errors import LabError
 from modellab.locations import location_root, reserve_locations
@@ -67,6 +68,7 @@ class Job:
 class NgramService:
     def __init__(self, data_dir):
         self.data_dir = Path(data_dir)
+        self._host = retention_host.current()
         self.lock = threading.Lock()
         self.job = None
         self.worker = None
@@ -120,7 +122,7 @@ class NgramService:
             thread = threading.Thread(target=self._run, args=(job, work), name="ngram-" + stage, daemon=True)
             self.job, self.worker = job, thread
             try:
-                thread.start()
+                retention_host.start_thread(thread, host=self._host or retention_host.current())
             except BaseException:
                 self.job = self.worker = None
                 raise

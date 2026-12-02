@@ -9,6 +9,7 @@
  * figures above say the rest.
  */
 
+import { isEncoderRun } from "../embeddings/minilmApi";
 import { memo, useMemo } from "react";
 import type { HardwareSummary, RunHardwareRow, RunInfo, RunStepRow } from "../../api/types";
 import type { Point } from "../../components/chart";
@@ -329,7 +330,7 @@ function HardwareReadings({ rows, marker }: { rows: RunHardwareRow[]; marker: Ch
 
 export function Hardware({ run, steps, selectedMarkers, includeSpeed = true }: HardwareProps) {
   const hardware = useRunHardware(run.id);
-  const encoder = run.kind === "embedding";
+  const encoder = isEncoderRun(run);
   const live = isActive(run);
   const placed = typeof run.config.checkpoint_location_id === "string" && run.config.checkpoint_location_id !== "local";
   const externalWeights = placed ? String(run.config.checkpoint_location_name || run.config.checkpoint_location_id) : null;

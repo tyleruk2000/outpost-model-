@@ -59,6 +59,7 @@ from pathlib import Path
 import torch
 from torch import Tensor
 
+from modellab import retention_host
 from modellab.datasets.encoded import EncodeStopped, token_source
 from modellab.datasets.shards import TokenSource
 from modellab.datasets.store import get_dataset
@@ -459,7 +460,7 @@ def build(data_dir: Path, bus: Publisher, run_id: str, step: int | None) -> dict
     dataset_id = _check_training_text(data_dir, run)
     # Before the model is loaded: if the file changes after this, the build notices.
     identity = _file_identity(store, run_id, step)
-    adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE), "neurons")
+    adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE, host_owned=True), "neurons")
     _check_finite(adapter)
     with _lock:
         # Checked again: another request may have started a build while this one
@@ -477,7 +478,7 @@ def build(data_dir: Path, bus: Publisher, run_id: str, step: int | None) -> dict
                 daemon=True,
             )
             try:
-                job.thread.start()
+                retention_host.start_thread(job.thread, host=retention_host.current(data_dir))
             except Exception as error:
                 raise LabError("neurons_start_failed", "The lab could not start the neuron index worker.",
                                "Check that the machine can start another thread, then try building again.", status=503) from error
@@ -769,7 +770,7 @@ def layer_rates(data_dir: Path, run_id: str, step: int | None, layer: int) -> di
     """All measured counts in one layer of the saved index, in neuron-number order."""
     store = RunStore(data_dir)
     _, step = _resolve(store, run_id, step)
-    adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE), "neurons")
+    adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE, host_owned=True), "neurons")
     _check_layer(adapter, layer)
     index = _read_index(store, run_id, step)
     if index is None:
@@ -801,7 +802,7 @@ def neuron(data_dir: Path, run_id: str, step: int | None, layer: int, neuron: in
     """
     store = RunStore(data_dir)
     _, step = _resolve(store, run_id, step)
-    adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE), "neurons")
+    adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE, host_owned=True), "neurons")
     _check_layer(adapter, layer)
     readout = adapter.neuron_readout(layer)
     width = readout["output_weights"].shape[1]
@@ -885,7 +886,7 @@ def active(
         raise LabError("empty_prompt", "The prompt is empty.", "Type some text to run through the model.")
     store = RunStore(data_dir)
     _, step = _resolve(store, run_id, step)
-    adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE), "neurons")
+    adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE, host_owned=True), "neurons")
     _check_layer(adapter, layer)
     ids, _, position = resolve_prompt(adapter, text, ids, position)
     acts = adapter.mlp_activations(ids)[layer, position]  # (M,)

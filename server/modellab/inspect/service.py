@@ -247,7 +247,7 @@ def inspect(
     """
     if text == "" and ids is None:
         raise LabError("empty_prompt", "The prompt is empty.", "Type some text to run through the model.")
-    adapter = load_adapter(data_dir, run_id, step, device=DEVICE)
+    adapter = load_adapter(data_dir, run_id, step, device=DEVICE, host_owned=True)
     arch = adapter.describe()
     tokeniser = adapter.tokeniser
 
@@ -357,7 +357,7 @@ def encode(data_dir: Path, run_id: str, step: int | None, text: str) -> dict:
     """`text` cut into tokens by the tokeniser of `run_id`'s model (whoever made it):
     `{"tokens", "unknown"}`, `unknown` being the indexes of the unknown token. Whole,
     not cut to the model's context."""
-    tokeniser = load_adapter(data_dir, run_id, step, device=DEVICE).tokeniser
+    tokeniser = load_adapter(data_dir, run_id, step, device=DEVICE, host_owned=True).tokeniser
     ids = tokeniser.encode(text)
     return {
         "tokens": [Token(id=id, text=tokeniser.token_text(id)) for id in ids],
@@ -367,7 +367,7 @@ def encode(data_dir: Path, run_id: str, step: int | None, text: str) -> dict:
 
 def vocab(data_dir: Path, run_id: str, step: int | None) -> list[Token]:
     """Every token of `run_id`'s model, in id order."""
-    adapter = load_adapter(data_dir, run_id, step, device=DEVICE)
+    adapter = load_adapter(data_dir, run_id, step, device=DEVICE, host_owned=True)
     tokeniser = adapter.tokeniser
     return [Token(id=id, text=tokeniser.token_text(id)) for id in range(adapter.describe()["vocab_size"])]
 
@@ -380,7 +380,7 @@ def vocab_map(data_dir: Path, run_id: str, step: int | None) -> list[dict]:
     its singular value decomposition; each token's point is how far its row lies
     along each of them. Tokens the model treats alike land close together.
     """
-    adapter = load_adapter(data_dir, run_id, step, device=DEVICE)
+    adapter = load_adapter(data_dir, run_id, step, device=DEVICE, host_owned=True)
     points = _rounded(pca_points(adapter.embedding_table())[0])  # (V, 2)
     tokeniser = adapter.tokeniser
     return [{"id": id, "text": tokeniser.token_text(id), "x": x, "y": y} for id, (x, y) in enumerate(points)]
@@ -418,7 +418,7 @@ def neighbours(data_dir: Path, run_id: str, step: int | None, token_id: int, k: 
     Similarity is the cosine of the angle between two rows of the embedding table: 1
     for the same direction, 0 for unrelated, -1 for opposite. Raises `bad_token`.
     """
-    adapter = load_adapter(data_dir, run_id, step, device=DEVICE)
+    adapter = load_adapter(data_dir, run_id, step, device=DEVICE, host_owned=True)
     table = adapter.embedding_table().float()  # (V, C)
     V = table.shape[0]
     if not 0 <= token_id < V:

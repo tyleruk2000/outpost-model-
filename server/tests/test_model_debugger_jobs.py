@@ -75,7 +75,7 @@ def assert_public_debugger_activity(lab, occupied):
     activity = lab.client.get("/api/system").json()["activity"]
     assert activity == {
         "active_run": None, "queued": 0, "tasks": 0, "downloads": 0, "busy": occupied,
-        "inspections": {"debugger": int(occupied), "projections": 0, "token_frequencies": 0, "prompt": 0},
+        "inspections": {"debugger": int(occupied), "projections": 0, "token_frequencies": 0, "prompt": 0, "minilm": 0},
     }
 
 

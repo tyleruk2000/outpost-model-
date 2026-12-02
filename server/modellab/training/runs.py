@@ -35,8 +35,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal, get_args
 
-from modellab import locations, storage
-from modellab.downloads.safefs import Folder
+from modellab import locations, retention_runtime, storage
+from modellab.downloads.safefs import BY_DESCRIPTOR, Folder
 from modellab.training import placed_weights
 from modellab.errors import LabError
 from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
@@ -50,6 +50,28 @@ _RUN_METADATA_LIMITS = {"config.json": 4 * 1024**2, "status.json": 256 * 1024}
 # `set_status` and `append_metric` both rewrite status.json, possibly from different
 # threads; one lock for the whole process keeps either from losing the other's change.
 _status_lock = threading.Lock()
+
+
+def _save_new_local_step(folder: Folder, name: str, writer) -> None:
+    temporary = f".save-{uuid.uuid4().hex}.tmp"
+    with folder.open(temporary, "xb", permissions=0o600) as stream:
+        created = os.fstat(stream.fileno())
+        try:
+            writer(stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+            written = _plain_metadata_version(os.fstat(stream.fileno()))
+            if _plain_metadata_version(folder.lstat(temporary)) != written:
+                raise OSError("The staged checkpoint changed before publication.")
+            folder.rename_exclusive(temporary, folder, name)
+            folder.fsync(strict=True)
+            published = _plain_metadata_version(os.fstat(stream.fileno()))
+            if published[:4] != written[:4] or _plain_metadata_version(folder.lstat(name)) != published:
+                raise OSError("The published checkpoint changed before verification.")
+        finally:
+            remaining = folder.lstat(temporary)
+            if remaining is not None and remaining.st_nlink == 1 and os.path.samestat(created, remaining):
+                folder.unlink(temporary)
 
 
 @dataclass
@@ -259,6 +281,21 @@ def _list_steps(directory: Path) -> tuple[list[int], list[int]]:
     return found["checkpoints"], found["snapshots"]
 
 
+def _descriptor_steps(directory: Folder) -> tuple[list[int], list[int]]:
+    found = []
+    for name in ("checkpoints", "snapshots"):
+        steps = []
+        try:
+            with directory.folder(name) as folder, folder.scan() as entries:
+                for entry in entries:
+                    if (match := _STEP_FILE_PATTERN.fullmatch(entry.name)) and entry.is_file(follow_symlinks=False):
+                        steps.append(int(match.group(1)))
+        except FileNotFoundError:
+            pass
+        found.append(sorted(steps))
+    return tuple(found)
+
+
 # The last time given out, so two runs created (or queued) within the same microsecond
 # still get times in the order it happened (the queue is ordered by them).
 _last_created: datetime | None = None
@@ -371,6 +408,8 @@ class RunStore:
         so inspecting an interrupted weight operation cannot finish it.
         A queued run's place in the queue is found either way.
         """
+        if retention_runtime.reading(self.root.parent):
+            return self._managed_run(run_id)
         directory = self._run_dir(run_id)
         try:
             stored = _read_json(directory / "config.json")
@@ -396,6 +435,55 @@ class RunStore:
             info.queue_position = queue.index(run_id) + 1 if run_id in queue else None
         return info
 
+    def _managed_metadata(self, folder):
+        def reopen():
+            return retention_runtime.reader_folder(self.root.parent, "runs", folder.path.name)
+
+        with _status_lock:
+            return _inspect_metadata(folder, reopen)
+
+    def _managed_run(self, run_id):
+        if not _ID_PATTERN.fullmatch(run_id):
+            raise LabError("run_not_found", "There is no run with this id.", status=404)
+        try:
+            with retention_runtime.reader_folder(self.root.parent, "runs", run_id) as folder:
+                stored, status = self._managed_metadata(folder)
+                run = self._info(folder.path, stored, status, False, placement="require_settled", opened=folder)
+        except FileNotFoundError as error:
+            raise LabError("run_not_found", "There is no run with this id.", status=404) from error
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise self._unreadable(run_id, error) from error
+        if run.status == "queued":
+            return next((other for other in self._managed_runs() if other.id == run.id), run)
+        return run
+
+    def _managed_runs(self):
+        found = []
+        queued = []
+        try:
+            with retention_runtime.reader_folder(self.root.parent, "runs") as runs:
+                for run_id in runs.names():
+                    if not _ID_PATTERN.fullmatch(run_id):
+                        continue
+                    try:
+                        with runs.folder(run_id) as folder:
+                            stored, status = self._managed_metadata(folder)
+                            run = self._info(folder.path, stored, status, False, placement="catalogue", opened=folder)
+                    except LabError as error:
+                        if error.code == "retention_unavailable":
+                            raise
+                        continue
+                    except (OSError, ValueError, KeyError, TypeError):
+                        continue
+                    found.append(run)
+                    if run.status == "queued":
+                        queued.append((status.get("queued_at") or run.created_at, run.id, run))
+        except FileNotFoundError:
+            return []
+        for place, (_, _, run) in enumerate(sorted(queued), start=1):
+            run.queue_position = place
+        return sorted(found, key=lambda run: (run.created_at, run.id), reverse=True)
+
     def _unreadable(self, run_id: str, error: BaseException) -> LabError:
         """The error for a run damaged by hand or by a disk problem: which run, and what can be done."""
         return LabError(
@@ -410,22 +498,26 @@ class RunStore:
         def not_found():
             return LabError("run_not_found", "There is no run with this id.", "Choose a run from the list.", status=404)
 
+        external = retention_runtime.reading(self.root.parent)
+
         def reopen():
+            if external:
+                return retention_runtime.reader_folder(self.root.parent, "runs", run_id)
             # The configured data folder may be an operator-selected alias.
             # Its managed children must be plain directories.
             return Folder.anchored(self.root.parent.resolve() / "runs" / run_id)
 
         if not _ID_PATTERN.fullmatch(run_id):
             raise not_found()
-        with storage.transfer_lock:
+        with storage.transfer_lock, ExitStack() as opened:
             try:
-                directory = reopen()
+                directory = opened.enter_context(reopen())
             except FileNotFoundError as error:
                 raise not_found() from error
             except (OSError, RuntimeError, ValueError) as error:
                 raise _inspection_unreadable() from error
             try:
-                with directory, _status_lock:
+                with _status_lock:
                     # Normal status publication takes the same lock. Verify descriptor and
                     # pathname versions as well, since other processes can still edit them.
                     stored, status = _inspect_metadata(directory, reopen)
@@ -439,7 +531,8 @@ class RunStore:
                     location_id = stored["config"].get(key, "local")
                     if not isinstance(location_id, str) or not re.fullmatch(r"local|[0-9a-f]{32}", location_id):
                         raise ValueError("Malformed saved run location ID.")
-                return self._info(self.root / run_id, stored, status, False, placement="inspection")
+                return self._info(self.root / run_id, stored, status, False, placement="inspection",
+                                  opened=directory if external or stored["kind"] == "minilm" else None)
             except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
                 raise _inspection_unreadable() from error
 
@@ -534,19 +627,20 @@ class RunStore:
         return [path.name for path in self.root.iterdir() if _ID_PATTERN.fullmatch(path.name)]
 
     def _info(self, directory: Path, stored: dict, status: dict, measure: bool, *,
-              placement: Literal["recover", "require_settled", "catalogue", "inspection"]) -> RunInfo:
+              placement: Literal["recover", "require_settled", "catalogue", "inspection"],
+              opened: Folder | None = None) -> RunInfo:
         """A RunInfo from a run's two JSON files (without its queue position)."""
         if stored["id"] != directory.name:
             raise ValueError("The run id does not match its folder.")
         # The local record names every saved step even while the archive is offline.
         # Read it and the local folders on the same side of a transfer's final switch.
         with storage.transfer_lock:
-            archive = storage.archive_record(directory)
+            archive = storage.archive_record(directory if opened is None else opened)
             disk_bytes = None
             if measure:
                 checkpoints, snapshots, disk_bytes = _scan(directory)
             elif archive is None:
-                checkpoints, snapshots = _list_steps(directory)
+                checkpoints, snapshots = _list_steps(directory) if opened is None else _descriptor_steps(opened)
             if archive is not None:
                 checkpoints, snapshots = archive.checkpoints, archive.snapshots
                 if measure:
@@ -561,7 +655,8 @@ class RunStore:
             placement_connected = None
             operation_pending = False
             if (location_id := stored["config"].get("checkpoint_location_id", "local")) != "local":
-                placed = self._placed(directory, location_id=location_id if placement == "inspection" else None)
+                checked_location = location_id if opened is not None or placement == "inspection" else None
+                placed = self._placed(directory, location_id=checked_location, opened=opened)
                 try:
                     placement_connected = placed_weights.available(directory, placed, recover=placement == "recover")
                 except LabError as error:
@@ -573,6 +668,11 @@ class RunStore:
                 checkpoints, snapshots = (placed_weights.steps(placed, k) for k in ("checkpoints", "snapshots"))
                 if measure:
                     disk_bytes += sum(version[2] for files in placed["files"].values() for version in files.values())
+            if stored["kind"] == "minilm":
+                from modellab.training.minilm_saved import committed_steps
+
+                checkpoints = committed_steps(directory, checkpoints, opened=opened)
+                snapshots = []
         return RunInfo(
             checkpoint_operation_pending=operation_pending,
             checkpoint_location_connected=placement_connected,
@@ -677,14 +777,22 @@ class RunStore:
 
     def read_metrics(self, run_id: str) -> list[dict]:
         """Every row reported so far, in the order it was reported."""
-        path = self._run_dir(run_id) / "metrics.jsonl"
-        if not path.is_file():
-            return []
-        return [row for _, row in _parse_metrics(run_id, path.read_text(encoding="utf-8"))]
+        if retention_runtime.reading(self.root.parent):
+            with retention_runtime.reader_folder(self.root.parent, "runs", run_id) as folder:
+                raw = folder.read("metrics.jsonl")
+            source = raw.decode("utf-8") if raw is not None else ""
+        else:
+            path = self._run_dir(run_id) / "metrics.jsonl"
+            source = path.read_text(encoding="utf-8") if path.is_file() else ""
+        return [row for _, row in _parse_metrics(run_id, source)]
 
     def latest_recorded_embedding_checkpoint(self, run_id: str) -> int | None:
         """Read the published checkpoint receipt independently of files still on disk."""
-        status = _read_json(self._run_dir(run_id) / "status.json")
+        if retention_runtime.reading(self.root.parent):
+            with retention_runtime.reader_folder(self.root.parent, "runs", run_id) as folder:
+                status = retention_runtime.read_record(folder, "status.json", 256 * 1024)
+        else:
+            status = _read_json(self._run_dir(run_id) / "status.json")
         if "embedding_latest_checkpoint" in status:
             step = status["embedding_latest_checkpoint"]
             if type(step) is int and step >= 0:
@@ -769,8 +877,8 @@ class RunStore:
                     removed.append(path)
         return removed
 
-    def _placed(self, directory, *, location_id=None):
-        record = placed_weights.load(directory)
+    def _placed(self, directory, *, location_id=None, opened=None):
+        record = placed_weights.load(directory, opened=opened)
         if location_id is None and record is not None:
             location_id = _read_json(directory / "config.json")["config"].get("checkpoint_location_id")
         if record is None or record["location_id"] != location_id:
@@ -783,8 +891,8 @@ class RunStore:
         config = _read_json(directory / "config.json")["config"]
         return self._placed(directory) if config.get("checkpoint_location_id", "local") != "local" else None
 
-    def save_step(self, run_id: str, kind: str, step: int, writer):
-        """Publish the complete checkpoint or snapshot, directly on the run's chosen disk."""
+    def save_step(self, run_id: str, kind: str, step: int, writer, *, exclusive: bool = False):
+        """Publish complete bytes to the chosen disk, durably and without replacing when exclusive."""
         if kind not in ("checkpoints", "snapshots"):
             raise ValueError("Unknown saved-step type")
         directory = self._run_dir(run_id)
@@ -792,10 +900,85 @@ class RunStore:
             placed_weights.save(directory, placed, kind, step, writer)
             return
         path = self.checkpoint_path(run_id, step) if kind == "checkpoints" else self.snapshot_path(run_id, step)
+        if exclusive:
+            with Folder.anchored(self.root.parent.resolve() / "runs" / directory.name) as run_folder:
+                with run_folder.folder(kind) as folder:
+                    _save_new_local_step(folder, path.name, writer)
+            return
         path.parent.mkdir(exist_ok=True)
         temporary = path.with_name(f".{path.name}.tmp")
         writer(temporary)
         temporary.replace(path)
+
+    def publish_gpt_step(self, run: RunInfo, format: str, step: int, writer, *, retrain_finished=False):
+        """Issue local ownership only for a new ordinary native GPT publication."""
+        from modellab.training import retention_publication as publication
+        from modellab.training.lesson import is_training_lesson
+
+        directory = self._run_dir(run.id)
+
+        def reopen():
+            return Folder.anchored(self.root.parent.resolve() / "runs" / run.id)
+
+        with storage.transfer_lock:
+            storage.require_local(directory)
+            if BY_DESCRIPTOR:
+                with reopen() as local, _status_lock:
+                    stored, status = _inspect_metadata(local, reopen)
+            else:
+                stored, status = self._stored(run.id)
+            config = stored["config"]
+            if (stored["id"] != run.id or stored["kind"] != run.kind
+                    or config.get("checkpoint_location_id", "local") != run.config.get("checkpoint_location_id", "local")):
+                raise LabError("placed_weights_changed", "The saved step's configured destination changed.", status=409)
+            if "tiny_laboratory" in config:
+                from modellab.tiny import journal
+
+                raise journal.problem("A Tiny model laboratory save needs its recorded operation.")
+            ordinary_local = (run.kind == "gpt" and not is_training_lesson(config)
+                              and config.get("checkpoint_location_id", "local") == "local")
+            if ordinary_local:
+                capable = publication.supported(directory)
+                if not capable and publication.managed(directory):
+                    raise LabError("retention_unavailable", "This managed destination cannot safely publish a checkpoint.",
+                                   "Reconnect the original supported storage.", status=409)
+                expected = None
+                if capable and retrain_finished and run.status == status.get("status") == "finished":
+                    expected = publication.registered_local(directory, format, step)
+        if ordinary_local and BY_DESCRIPTOR:
+            return publication.publish_local(directory, format, step, writer, expected=expected, register=capable)
+        return self.save_step(run.id, format + "s", step, writer)
+
+    def raw_minilm_checkpoint_present(self, run_id: str, step: int) -> bool:
+        """Check for a bare completed file during an explicit MiniLM publication recovery."""
+        directory = self._run_dir(run_id)
+        with storage.transfer_lock:
+            if placed := self._placement(run_id):
+                return step in placed_weights.steps(placed, "checkpoints")
+            with Folder.anchored(directory.parent.parent.resolve() / "runs" / directory.name) as run_folder:
+                with run_folder.folder("checkpoints") as folder:
+                    return folder.lstat(f"step_{step}.pt") is not None
+
+    def discard_uncommitted_minilm_checkpoint(self, run: RunInfo, step: int, version: tuple[int, ...]) -> None:
+        """Remove exactly the verified uncommitted file, leaving ordinary full steps alone."""
+        directory = self._run_dir(run.id)
+        with storage.transfer_lock:
+            if run.kind != "minilm" or step in self.get(run.id, measure=False).checkpoints:
+                raise LabError("minilm_checkpoint", "Cannot discard a committed MiniLM checkpoint.", status=409)
+            if placed := self._placement(run.id):
+                with self.open_step(run, step, full_checkpoint=True, require_settled=True) as saved:
+                    node = saved.stat()
+                    if (node.st_dev, node.st_ino, node.st_size, node.st_mtime_ns, node.st_ctime_ns) != version:
+                        raise LabError("minilm_checkpoint_changed", "The unfinished MiniLM save changed.", status=409)
+                placed_weights.discard(directory, placed, "checkpoints", step)
+            else:
+                with Folder.anchored(directory.parent.parent.resolve() / "runs" / directory.name) as run_folder:
+                    with run_folder.folder("checkpoints") as folder:
+                        name = f"step_{step}.pt"
+                        if _plain_metadata_version(folder.lstat(name)) != version:
+                            raise LabError("minilm_checkpoint_changed", "The unfinished MiniLM save changed.", status=409)
+                        folder.unlink(name)
+                        folder.fsync(strict=True)
 
     def discard_snapshot(self, run_id: str, step: int):
         """Remove only this run's snapshot for the given step."""
@@ -815,36 +998,61 @@ class RunStore:
     def require_local(self, run_id: str) -> None:
         """Refuse work that needs the run here while it is archived or being transferred."""
         with storage.transfer_lock:
-            storage.require_local(self._run_dir(run_id))
-            self.checkpoint_disk(run_id)
+            if retention_runtime.reading(self.root.parent):
+                with retention_runtime.reader_folder(self.root.parent, "runs", run_id) as folder:
+                    storage.require_local(folder)
+                    stored, _ = self._managed_metadata(folder)
+                    if (location_id := stored["config"].get("checkpoint_location_id", "local")) != "local":
+                        record = self._placed(folder.path, location_id=location_id, opened=folder)
+                        with placed_weights.root(folder.path, record):
+                            pass
+            else:
+                storage.require_local(self._run_dir(run_id))
+                self.checkpoint_disk(run_id)
 
     def open_step(self, run: RunInfo, step: int, *, full_checkpoint: bool = False, require_settled: bool = False):
         """Pin the selected file. A comparison also needs a settled placement journal."""
         folder = "checkpoints" if full_checkpoint or step in run.checkpoints else "snapshots"
-        if run.config.get("checkpoint_location_id", "local") != "local":
-            directory = self._run_dir(run.id)
+        location_id = run.config.get("checkpoint_location_id", "local")
+        if retention_runtime.reading(self.root.parent):
+            return self._open_for_reader(run.id, folder, step, location_id)
+        directory = self._run_dir(run.id)
+        if location_id != "local":
             if require_settled:
                 return self._open_settled_placement(directory, folder, step)
             return placed_weights.open_step(directory, self._placed(directory), folder, step)
-        return storage.open_step(self._run_dir(run.id), folder, step)
+        return storage.open_step(directory, folder, step)
+
+    @contextmanager
+    def _open_for_reader(self, run_id, folder, step, location_id):
+        """A managed external load reads the descriptor checked at selection."""
+        with retention_runtime.reader_folder(self.root.parent, "runs", run_id) as local:
+            if location_id == "local":
+                with storage.open_step(local.path, folder, step, local_folder=local) as saved:
+                    yield saved
+            else:
+                with self._open_settled_placement(local.path, folder, step, location_id=location_id, opened=local) as saved:
+                    yield saved
 
     def open_inspection_step(self, run: RunInfo, step: int):
         """Open the exact save chosen from `get_for_inspection`, without rereading config."""
         directory = self.root / run.id
         folder = "checkpoints" if step in run.checkpoints else "snapshots"
         location_id = run.config.get("checkpoint_location_id", "local")
+        if retention_runtime.reading(self.root.parent):
+            return self._open_for_reader(run.id, folder, step, location_id)
         if location_id != "local":
             return self._open_settled_placement(directory, folder, step, location_id=location_id)
         return storage.open_step(directory, folder, step)
 
     @contextmanager
-    def _open_settled_placement(self, directory, folder, step, *, location_id=None):
+    def _open_settled_placement(self, directory, folder, step, *, location_id=None, opened=None):
         with ExitStack() as stack:
             # Inspect the current journal and pin the exact version under the
             # same lock used to begin a publication or deletion. Release the
             # lock before the caller decodes a potentially large checkpoint.
             with storage.transfer_lock:
-                record = self._placed(directory, location_id=location_id)
+                record = self._placed(directory, location_id=location_id, opened=opened)
                 placed_weights.require_settled(record)
                 saved = stack.enter_context(placed_weights.open_step(directory, record, folder, step))
             yield saved
@@ -930,6 +1138,8 @@ class RunStore:
     # the annotations of any method defined after it.
     def list(self, *, read_only: bool = False) -> list[RunInfo]:
         """List runs newest first, optionally reading metadata without placement recovery."""
+        if retention_runtime.reading(self.root.parent):
+            return self._managed_runs()
         found = []
         for run_id in self._ids():
             # One damaged run must not hide every other run.

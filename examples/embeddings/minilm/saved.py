@@ -493,6 +493,13 @@ def open_checkpoint_encoder(path, *, expected=None, expected_sha256=None):
 
 
 def save_adaptation(path, state):
+    """Publish the complete checkpoint and return its receipt."""
+    receipt, _ = save_adaptation_observed(path, state)
+    return receipt
+
+
+def save_adaptation_observed(path, state):
+    """Return the exact compact evaluation measured and saved with this checkpoint."""
     with adapt._CPU_RNG_LOCK:
         if state.poisoned:
             raise ArchiveError("Recover from the last complete checkpoint before saving.")
@@ -547,7 +554,7 @@ def save_adaptation(path, state):
         require(len(raw) <= MAX_ARCHIVE, "checkpoint file size")
         receipt = CheckpointReceipt(identity, len(raw), _sha(raw), _sha(_canonical(evaluation)))
         publish_file(path, raw)
-        return receipt
+        return receipt, evaluation
 
 
 def _file_info(raw):
@@ -642,7 +649,12 @@ def _write_member(directory, name, raw):
 
 
 def export_tuned(checkpoint, store, *, confirm_private=False, expected_sha256=None):
+    """Publish and reopen an FP32 inference directory from an exact saved file."""
     encoder, inputs, assets, rec = _open(checkpoint, expected_sha256=expected_sha256)
+    return _export_opened(store, encoder, inputs, assets, rec, confirm_private=confirm_private)
+
+
+def _export_opened(store, encoder, inputs, assets, rec, *, confirm_private):
     identity = rec["identity"]
     require(identity["step"] > 0, "tuned export before a completed update")
     require(not inputs.private or confirm_private is True, "private export confirmation")

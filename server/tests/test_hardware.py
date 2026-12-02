@@ -932,13 +932,18 @@ def test_local_checkpoint_save_preserves_a_system_quota_error(lab, monkeypatch):
         def write(self, data):
             raise OSError(errno.EDQUOT, "Disk quota exceeded")
 
-    original = Path.open
-    def quota_at_checkpoint(path, mode="r", *args, **kwargs):
-        if path.name == ".step_1.pt.tmp" and "w" in mode:
-            return QuotaFile()
-        return original(path, mode, *args, **kwargs)
+    from modellab.training import loop
 
-    monkeypatch.setattr(Path, "open", quota_at_checkpoint)
+    save_tensors = loop._save_tensors
+
+    def quota_at_checkpoint(checkpoint, target):
+        if checkpoint["step"] == 1:
+            with QuotaFile() as quota:
+                save_tensors(checkpoint, quota)
+        else:
+            save_tensors(checkpoint, target)
+
+    monkeypatch.setattr(loop, "_save_tensors", quota_at_checkpoint)
     run = start(lab, sample_config(lab, steps=1, checkpoint_interval=1))
     ended = wait_for_status(lab.client, run["id"], "stopped", "failed", "finished")
     assert ended["status"] == "stopped" and "quota" in ended["error"]["message"]

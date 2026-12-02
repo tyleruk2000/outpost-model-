@@ -1,6 +1,7 @@
 """A GPT's true starting weights can be inspected and continued before any update."""
 
 import errno
+from pathlib import Path
 import threading
 from dataclasses import replace
 
@@ -239,10 +240,10 @@ def test_initial_disk_full_leaves_no_file_or_metric(lab, tmp_path, monkeypatch, 
 
     def fail_partial(checkpoint, target):
         assert checkpoint["step"] == 0
-        if placed:
-            target.write(b"unfinished weights")
-        else:
+        if isinstance(target, Path):
             target.write_bytes(b"unfinished weights")
+        else:
+            target.write(b"unfinished weights")
         raise OSError(errno.ENOSPC, "No space left on device")
 
     monkeypatch.setattr(loop, "_save_tensors", fail_partial)

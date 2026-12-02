@@ -20,6 +20,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+from modellab import retention_host
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.events import EventBus
@@ -227,13 +228,19 @@ def _check_run(run: Path) -> None:
     _directory(run)
 
 
-def _state(run: Path) -> dict | None:
+def _state(run: Path | Folder) -> dict | None:
     # Most runs have no record, including all runs made before archiving existed.
-    if run.parent.is_symlink() or run.is_symlink() or _mode(run / _STATE) is None:
-        return None
+    path = run.path if isinstance(run, Folder) else run
     try:
-        with Folder.anchored(run) as folder:
-            record = _read_object(folder, _STATE)
+        if isinstance(run, Folder):
+            record = _read_object(run, _STATE)
+        elif path.parent.is_symlink() or path.is_symlink() or _mode(path / _STATE) is None:
+            return None
+        else:
+            with Folder.anchored(path) as folder:
+                record = _read_object(folder, _STATE)
+        if record is None:
+            return None
         if (not isinstance(record, dict) or not _TOKEN.fullmatch(record["archive_id"])
                 or not _TOKEN.fullmatch(record["owner"]) or not _TOKEN.fullmatch(record["token"])
                 or type(record["archived"]) is not bool
@@ -257,7 +264,7 @@ def _state(run: Path) -> dict | None:
                 raise ValueError
         return record
     except (OSError, KeyError, TypeError, ValueError) as exc:
-        raise _problem(f"The archive record in {run} cannot be read.") from exc
+        raise _problem(f"The archive record in {path} cannot be read.") from exc
 
 
 def _write_state(run: Path | Folder, state: dict | None) -> None:
@@ -289,7 +296,7 @@ class ArchiveRecord:
     bytes: int
 
 
-def archive_record(local_run: Path) -> ArchiveRecord | None:
+def archive_record(local_run: Path | Folder) -> ArchiveRecord | None:
     """The committed location and saved steps, read solely from the local run."""
     state = _state(local_run)
     if not state or not state["archived"]:
@@ -303,14 +310,15 @@ def archive_record(local_run: Path) -> ArchiveRecord | None:
                          sum(size for size in state["files"].values() if size >= 0))
 
 
-def require_idle(local_run: Path) -> None:
+def require_idle(local_run: Path | Folder) -> None:
     """Refuse a mutation during a transfer, including an interrupted transfer awaiting recovery."""
     state = _state(local_run)
-    if local_run in _live or state and state["action"]:
+    path = local_run.path if isinstance(local_run, Folder) else local_run
+    if path in _live or state and state["action"]:
         raise _busy()
 
 
-def require_local(local_run: Path) -> None:
+def require_local(local_run: Path | Folder) -> None:
     """Refuse training and local weight changes until the run is fully restored."""
     require_idle(local_run)
     if archive_record(local_run):
@@ -413,16 +421,25 @@ def require_regular_step(path: Path, mode: int) -> None:
 
 
 @contextmanager
-def open_step(local_run: Path, folder: str, step: int):
+def open_step(local_run: Path, folder: str, step: int, *, local_folder: Folder | None = None):
     """Pin the archived file while its consumer reads it, including a delayed kind.load."""
     if folder not in _PAYLOAD:
         raise ValueError("Unknown saved-step folder.")
     name = f"step_{int(step)}.pt"
     with ExitStack() as stack:
         with transfer_lock:
-            _check_run(local_run)
-            state = _state(local_run)
-            if not state or not state["archived"]:
+            if local_folder is None:
+                _check_run(local_run)
+            state = _state(local_run if local_folder is None else local_folder)
+            if (not state or not state["archived"]) and local_folder is not None:
+                try:
+                    directory = stack.enter_context(local_folder.folder(folder))
+                    stream = stack.enter_context(directory.open(name, "rb"))
+                except FileNotFoundError as error:
+                    raise LabError("checkpoint_not_found", f"The saved file for step {step} is missing.",
+                                   "Choose one of the run's saved checkpoints.", status=404) from error
+                saved = SavedStep(directory.path / name, stream)
+            elif not state or not state["archived"]:
                 path = local_run / folder / name
                 mode = local_step_mode(path)
                 if mode is None:
@@ -724,6 +741,7 @@ class StorageService:
 
     def __init__(self, data_dir: Path, bus: EventBus):
         self.data_dir = Path(data_dir).resolve()
+        self._host = retention_host.current()
         self.bus = bus
         self._events: dict[str, dict] = {}
         self._threads: set[threading.Thread] = set()
@@ -816,8 +834,8 @@ class StorageService:
                 thread = threading.Thread(target=self._worker, args=(run, state),
                                           name=f"storage-{run.name}", daemon=True)
                 self._threads.add(thread)
-                thread.start()
-            except (OSError, RuntimeError) as exc:
+                retention_host.start_thread(thread, host=self._host or retention_host.current())
+            except (OSError, RuntimeError, LabError) as exc:
                 _live.discard(run)
                 if "thread" in locals():
                     self._threads.discard(thread)

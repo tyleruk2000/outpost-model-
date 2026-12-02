@@ -6,7 +6,7 @@ from contextlib import AbstractContextManager, ExitStack
 from threading import Event, Lock
 from time import monotonic
 
-from starlette.concurrency import run_in_threadpool
+from modellab.retention_host import run_in_threadpool
 
 from modellab.errors import LabError
 from modellab.inspect.model_prompt_forward import PromptCalculation

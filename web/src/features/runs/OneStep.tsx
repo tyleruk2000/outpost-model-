@@ -18,6 +18,7 @@
  * (see `oneStep.ts`), so a reload or a shared link shows the same step.
  */
 
+import { isEncoderRun } from "../embeddings/minilmApi";
 import { ArchiveNotice } from "../storage/ArchiveNotice";
 import { type QueryKey, useQuery } from "@tanstack/react-query";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";
@@ -100,7 +101,7 @@ export function OneStep() {
 
   const info = run.data;
   const kind = info ? kinds.data?.find((one) => one.id === info.kind) : undefined;
-  const offered = info?.kind !== "embedding" && (kind?.abilities?.includes("one_step") ?? false);
+  const offered = (!info || !isEncoderRun(info)) && (kind?.abilities?.includes("one_step") ?? false);
   const snapshot = info !== undefined && request.step !== null && !info.checkpoints.includes(request.step) && (info.snapshots ?? []).includes(request.step);
   const missing = info !== undefined && request.step !== null && !info.checkpoints.includes(request.step) && !snapshot;
   const ready = info !== undefined && !info.archived && kinds.isSuccess && offered && !snapshot && !missing;
@@ -165,7 +166,7 @@ export function OneStep() {
   }
 
   const runInfo = run.data;
-  if (runInfo.kind === "embedding") {
+  if (isEncoderRun(runInfo)) {
     return <Page title={title}>
       <ArchiveNotice run={runInfo} />
       <Empty title="Replay an encoder update in Embeddings"

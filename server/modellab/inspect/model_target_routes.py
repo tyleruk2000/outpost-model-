@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
-from starlette.concurrency import run_in_threadpool
+from modellab.retention_host import run_in_threadpool
 
 from modellab.inspect.checkpoint import Source, StateRequest, input_admission
 from modellab.inspect.model_state_routes import ModelStateRoute

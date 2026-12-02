@@ -41,10 +41,16 @@ def read_settings(data_dir: Path) -> dict:
     any value in it of the wrong type: every default is the cautious choice (the API
     stays off), so falling back to it is safe.
     """
-    try:
-        stored = json.loads((Path(data_dir) / SETTINGS_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        stored = {}
+    from modellab.retention_runtime import read_record, reader_folder
+
+    with reader_folder(data_dir) as held:
+        try:
+            if held is not None:
+                stored = read_record(held, SETTINGS_FILE, 4 * 1024**2)
+            else:
+                stored = json.loads((Path(data_dir) / SETTINGS_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            stored = {}
     if not isinstance(stored, dict):
         stored = {}
     settings = {

@@ -202,7 +202,7 @@ export interface SystemInfo {
     queued: number;
     tasks?: number;
     downloads?: number;
-    inspections?: { debugger: number; projections: number; token_frequencies: number; prompt: number };
+    inspections?: { debugger: number; projections: number; token_frequencies: number; prompt: number; minilm?: number };
     busy?: boolean;
   };
   device: Device;

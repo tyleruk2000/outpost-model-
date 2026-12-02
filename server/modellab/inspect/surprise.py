@@ -213,7 +213,7 @@ def _rounded(scored: list[dict]) -> list[dict]:
 def _loaded(data_dir: Path, run_id: str, step: int | None) -> tuple[ModelAdapter, dict, int]:
     """The adapter for `run_id` at `step`, if it offers surprise, its run's config, and
     the step it is (the latest, for `step` None)."""
-    adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE), "surprise")
+    adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE, host_owned=True), "surprise")
     run = RunStore(data_dir).get(run_id, measure=False)
     # `load_adapter` has refused a run with nothing saved, so there is a latest step.
     return adapter, run.config, run.steps_available[-1] if step is None else step

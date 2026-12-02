@@ -146,7 +146,7 @@ def attribute(
     """
     if text == "" and ids is None:
         raise LabError("empty_prompt", "The prompt is empty.", "Type some text to run through the model.")
-    adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE), "components")
+    adapter = require_ability(load_adapter(data_dir, run_id, step, device=DEVICE, host_owned=True), "components")
     tokeniser = adapter.tokeniser
     ids, truncated, position = resolve_prompt(adapter, text, ids, position)
     V = adapter.describe()["vocab_size"]

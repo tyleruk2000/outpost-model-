@@ -9,7 +9,7 @@ import { runQuery, RUN_STATUS_LABELS } from "../runs/queries";
 import { startRun } from "./queries";
 import { ordinal } from "./queue";
 
-interface Selection { id: string; label: string; config: RunConfig }
+interface Selection { kind?: "embedding" | "minilm"; id: string; label: string; config: RunConfig }
 interface Attempt extends Selection { previous: Set<string> }
 type Admission =
   | { status: "idle" }
@@ -20,10 +20,11 @@ type Admission =
   | { status: "refused"; error: unknown };
 
 function matches(run: RunInfo, selection: Selection) {
-  return typeof run?.id === "string" && !!run.id && run.kind === "embedding" &&
+  return typeof run?.id === "string" && !!run.id && run.kind === (selection.kind ?? "embedding") &&
     Array.isArray(run.checkpoints) && typeof run.status === "string" && run.status in RUN_STATUS_LABELS &&
     run.config?.pair_bundle_id === selection.id &&
-    Object.entries(selection.config).every(([name, value]) => run.config[name] === value);
+    Object.entries(selection.config).every(([name, value]) =>
+      (selection.kind === "minilm" && name === "confirm_private") || run.config[name] === value);
 }
 
 /** Keep the outstanding write with Train, even while either form or corpus changes. */
@@ -54,13 +55,13 @@ export function useEncoderAdmission() {
       if (operation.current !== controller) return;
       attempt = { ...selection, previous: new Set(previous.map(run => run.id)) };
       // A server write can complete after leaving Train. The signal is for the catalogue read.
-      const run = await startRun({ kind: "embedding", config: selection.config });
+      const run = await startRun({ kind: selection.kind ?? "embedding", config: selection.config });
       if (operation.current !== controller) return;
       if (!matches(run, selection)) throw new Error("The admission receipt did not match the chosen settings.");
       client.setQueryData(runQuery(run.id).queryKey, run);
       const view = currentView.current;
       const params = new URLSearchParams(view.search);
-      if (view.pathname.replace(/\/$/, "") === "/train" && params.get("kind") === "embedding" && params.get("bundle") === selection.id) {
+      if (view.pathname.replace(/\/$/, "") === "/train" && params.get("kind") === (selection.kind ?? "embedding") && params.get("bundle") === selection.id) {
         void navigate(runAddress(run));
       } else {
         setState({ status: "found", runs: [run], recovered: false });

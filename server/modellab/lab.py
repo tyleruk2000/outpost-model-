@@ -29,7 +29,7 @@ the data directory is read only when runs are listed or loaded.
 import threading
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING
 import torch
 from torch import Tensor
 
+from modellab import retention_host, retention_runtime
 from modellab.config import default_data_dir
 from modellab.datasets.shards import TokenSource
 from modellab.errors import LabError
@@ -175,7 +176,7 @@ class EmbeddingRunError(LabError):
 
 
 def _reject_embedding_for_gpt(run: RunInfo) -> None:
-    if run.kind == "embedding":
+    if run.kind in {"embedding", "minilm"}:
         raise LabError("not_a_gpt", f"The run {run.id} is a {registry.get(run.kind).name} model.",
                        "Load a run of the GPT kind.")
 
@@ -187,12 +188,15 @@ class Lab:
         """Open `data_dir`, optionally using the worker owned by this app."""
         self.data_dir = Path(data_dir)
         self._worker = worker
+        self._host = retention_host.current(self.data_dir) if worker is not None else None
         self._explicit_data_dir = explicit_data_dir
 
+    @retention_runtime.lab_read
     def runs(self) -> list[RunInfo]:
         """Every run, newest first."""
-        return RunStore(self.data_dir).list()
+        return RunStore(self.data_dir).list(read_only=retention_runtime.reading(self.data_dir))
 
+    @retention_runtime.lab_read
     def load(self, run_id: str, step: int | None = None) -> Loaded:
         """The checkpoint or snapshot of `run_id` at `step` (the latest if None), on the CPU.
 
@@ -206,7 +210,7 @@ class Lab:
         # if a training run saves another meanwhile.
         if step is None and run.steps_available:
             step = run.steps_available[-1]
-        adapter = registry.load_adapter(self.data_dir, run_id, step, device=DEVICE)
+        adapter = registry.load_adapter(self.data_dir, run_id, step, device=DEVICE, host_owned=self._host is not None)
         if not isinstance(adapter, GPTAdapter):
             raise LabError(
                 "not_a_gpt",
@@ -218,7 +222,8 @@ class Lab:
     @contextmanager
     def _training_worker(self):
         if self._worker is not None:
-            yield self._worker
+            with self._host.active() if self._host is not None else nullcontext():
+                yield self._worker
             return
         if not self._explicit_data_dir:
             raise LabError("embedding_offline_root_required", "Choose an explicit offline working data folder.",
@@ -240,16 +245,23 @@ class Lab:
                                "Wait for the current call to finish before using the same folder.", status=409)
             _OFFLINE_ROOTS.add(identity)
         try:
-            apply_torch_threads(torch_threads())
-            store = RunStore(root)
-            bus = EventBus()
-            worker = TrainingWorker(root, bus, store)
+            host = retention_host.elect(self.data_dir)
             try:
-                mark_interrupted_runs(store)
-                yield worker
+                with retention_host.constructing(host):
+                    apply_torch_threads(torch_threads())
+                    store = RunStore(root)
+                    bus = EventBus()
+                    worker = TrainingWorker(root, bus, store)
+                    mark_interrupted_runs(store)
+                with host.active() if host is not None else nullcontext():
+                    try:
+                        yield worker
+                    finally:
+                        worker.shutdown()
+                        bus.close()
             finally:
-                worker.shutdown()
-                bus.close()
+                if host is not None:
+                    host.close()
         finally:
             with _OFFLINE_ROOT_LOCK:
                 _OFFLINE_ROOTS.remove(identity)
@@ -299,6 +311,7 @@ class Lab:
                 raise EmbeddingRunError(run_id, error) from error
             return self._settle_embedding(worker, run_id)
 
+    @retention_runtime.lab_read
     def load_embedding(self, run_id: str, step: int | None = None, *, confirm_private: bool = False) -> EmbeddingAdapter:
         """Load one exact saved encoder on CPU for embedding manual text."""
         from modellab.kinds.embedding_kind import ScratchEmbeddingAdapter
@@ -322,6 +335,7 @@ class Lab:
         recheck_versions(store, run, steps, versions)
         return ScratchEmbeddingAdapter(verified.state.model, verified.inputs.data.tokeniser)
 
+    @retention_runtime.lab_read
     def evaluation(self, run_id: str, step: int | None = None) -> dict:
         """Read a saved evaluation row. Without a step, read the latest evaluation."""
         store = RunStore(self.data_dir)
@@ -332,6 +346,7 @@ class Lab:
         raise LabError("evaluation_not_found", "The run has no saved evaluation at the requested step.",
                        "Choose a step at which the run recorded a sample.", status=404)
 
+    @retention_runtime.lab_read
     def text(self, run_id: str, split: str = "train") -> TokenSource:
         """The text `run_id` trained on (`split` "train") or was measured on ("val"), as
         a source of token ids. Read a contiguous slice with source[start:stop]. For
@@ -347,8 +362,16 @@ class Lab:
         config = run.config
         location = config.get("token_location_id", "local")
         placement = {"location_id": location} if location != "local" else {}
-        return token_source(self.data_dir, config["dataset_id"], config["tokeniser_id"], split, **placement)
+        source = token_source(self.data_dir, config["dataset_id"], config["tokeniser_id"], split,
+                              prepared_only=retention_runtime.reading(self.data_dir), **placement)
+        try:
+            retention_runtime.hold_mappings(self.data_dir, source)
+        except BaseException:
+            source.close()
+            raise
+        return source
 
+    @retention_runtime.lab_read
     def trainer(self, run_id: str, step: int | None = None) -> "Trainer":
         """`run_id`'s model and optimiser from its full checkpoint at `step`, with the
         batches it would draw next. Pass None to reconstruct fresh weights from the seed.
@@ -365,6 +388,7 @@ class Lab:
             make_optimiser,
             model_config,
             restore_checkpoint,
+            step_file_version,
         )
 
         store = RunStore(self.data_dir)
@@ -375,21 +399,36 @@ class Lab:
         checkpoint = trainer_checkpoint(run, step)
         tokeniser = load_tokeniser(self.data_dir, config["tokeniser_id"])
         train_ids = self.text(run_id, "train")
-        # Seeded as the training loop seeds a run, so the fresh weights are the run's own
-        # first weights, and dropout (if any) draws the numbers One step's draws.
-        torch.manual_seed(config["seed"])
-        model = GPT(model_config(config, tokeniser.vocab_size))
-        optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
-        batches = torch.Generator().manual_seed(config["seed"])
-        if checkpoint is not None:
-            with store.open_step(run, checkpoint, full_checkpoint=True) as saved, saved.for_kind() as path:
-                restore_checkpoint(path, model, optimiser, batches)
-        model.train()  # dropout on, as in the loop
-        epochs = None
-        if config.get("sampling") == "epochs":
-            epochs = EpochOrder(len(train_ids), config["block_size"], config["batch_size"], config["seed"])
-        return Trainer(run=run, step=0 if checkpoint is None else checkpoint, model=model, optimiser=optimiser,
-                       tokeniser=tokeniser, train_ids=train_ids, _batches=batches, _epochs=epochs)
+        try:
+            # Seeded as the training loop seeds a run, so the fresh weights are the run's own
+            # first weights, and dropout (if any) draws the numbers One step's draws.
+            torch.manual_seed(config["seed"])
+            model = GPT(model_config(config, tokeniser.vocab_size))
+            optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
+            batches = torch.Generator().manual_seed(config["seed"])
+            if checkpoint is not None:
+                managed = retention_runtime.reading(self.data_dir)
+                with store.open_step(run, checkpoint, full_checkpoint=True) as saved, saved.for_kind() as path:
+                    if managed:
+                        version = step_file_version(saved.stat())
+                        restore_checkpoint(path, model, optimiser, batches, expected_version=version)
+                        with store.open_step(run, checkpoint, full_checkpoint=True) as current:
+                            if (step_file_version(current.stat()) != version
+                                    or step_file_version(saved.stat()) != version
+                                    or current.path != saved.path):
+                                raise LabError("checkpoint_changed", "The selected saved step changed while it was being read.",
+                                               "Choose its current saved version and try again.", status=409)
+                    else:
+                        restore_checkpoint(path, model, optimiser, batches)
+            model.train()  # dropout on, as in the loop
+            epochs = None
+            if config.get("sampling") == "epochs":
+                epochs = EpochOrder(len(train_ids), config["block_size"], config["batch_size"], config["seed"])
+            return Trainer(run=run, step=0 if checkpoint is None else checkpoint, model=model, optimiser=optimiser,
+                           tokeniser=tokeniser, train_ids=train_ids, _batches=batches, _epochs=epochs)
+        except BaseException:
+            train_ids.close()
+            raise
 
 
 @dataclass

@@ -2,7 +2,7 @@
 import json
 import re
 import stat
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 
 from modellab.downloads.safefs import Folder
@@ -17,17 +17,25 @@ def unavailable():
                     "Reconnect the original location or choose another token location for a new run.", 409)
 
 
-def prepare(data_dir, dataset_id, tokeniser_id, location_id):
+def prepare(data_dir, dataset_id, tokeniser_id, location_id, *, existing_only=False, held_dataset=None):
     """Create a placement only once. The local record pins the exact external directory."""
     from modellab.locations import location_root, owned_folder, transfer_lock
 
     with transfer_lock, location_root(data_dir, location_id), ExitStack() as stack:
-        dataset = stack.enter_context(Folder.registered(Path(data_dir).resolve() / "datasets" / dataset_id))
+        context = nullcontext(held_dataset) if held_dataset is not None else Folder.registered(Path(data_dir).resolve() / "datasets" / dataset_id)
+        dataset = stack.enter_context(context)
         parts = ("token-locations", location_id, tokeniser_id)
         spec = {"data_dir": str(data_dir), "dataset_id": dataset_id, "tokeniser_id": tokeniser_id, "location_id": location_id}
         try:
-            root = stack.enter_context(Folder.registered(dataset.path.joinpath(*parts)))
+            if held_dataset is None:
+                root = stack.enter_context(Folder.registered(dataset.path.joinpath(*parts)))
+            else:
+                root = dataset
+                for part in parts:
+                    root = stack.enter_context(root.folder(part))
         except FileNotFoundError:
+            if existing_only:
+                raise unavailable() from None
             # A refusal on a new drive must not leave an apparent local placement.
             parent = stack.enter_context(owned_folder(data_dir, location_id, "tokens", dataset_id, create=True))
             try:

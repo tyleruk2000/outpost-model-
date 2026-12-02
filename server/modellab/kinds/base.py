@@ -32,6 +32,9 @@ if TYPE_CHECKING:
     from modellab.training.embedding import EmbeddingTrainingState
     from modellab.training.embedding_input import EmbeddingInputs
     from modellab.training.loop import GPTTrainingState
+    from modellab.training.minilm_input import MiniLMInputs
+    from modellab.training.minilm_loop import MiniLMTraining
+    from threading import Event
     from modellab.tiny.journal import Operation
 
 # The optional views a kind may offer, and what each is, as a refusal names it.
@@ -79,6 +82,9 @@ class TrainContext:
     _restored_gpt: "GPTTrainingState | None" = None
     embedding_inputs: "EmbeddingInputs | None" = None
     _restored_embedding: "EmbeddingTrainingState | None" = None
+    minilm_inputs: "MiniLMInputs | None" = None
+    _restored_minilm: "MiniLMTraining | None" = None
+    _minilm_force_stop: "Event | None" = None
     tiny_operation: "Operation | None" = None
     tiny_boundary_reached: bool = False
 

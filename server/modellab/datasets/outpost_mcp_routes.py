@@ -2,7 +2,7 @@
 import asyncio
 
 from fastapi import APIRouter, Request
-from fastapi.concurrency import run_in_threadpool
+from modellab.retention_host import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 

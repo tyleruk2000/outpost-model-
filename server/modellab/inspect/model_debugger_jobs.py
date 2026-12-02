@@ -7,6 +7,7 @@ from secrets import compare_digest, token_urlsafe
 from threading import Event, Lock, Thread, Timer
 from time import monotonic
 
+from modellab import retention_host
 from modellab.errors import LabError
 from modellab.inspect.model_debugger_frames import MAX_RECORD_BYTES, CapturedStep, checksum
 from modellab.inspect.model_debugger_job_types import (
@@ -96,6 +97,7 @@ class CaptureJobs:
     def __init__(self, admit: Admission, *, ttl: float = READY_TTL_SECONDS,
                  deadline: float = CAPTURE_DEADLINE_SECONDS):
         self._admit = admit
+        self._host = retention_host.current()
         self._ttl = ttl
         self._deadline = deadline
         self._closed = False
@@ -122,8 +124,8 @@ class CaptureJobs:
                 self._job = job
                 job.worker = worker
                 try:
-                    worker.start()
-                except RuntimeError as error:
+                    retention_host.start_thread(worker, host=self._host or retention_host.current())
+                except (RuntimeError, LabError) as error:
                     self._job = prior
                     lease.close()
                     raise failure("debugger_failed") from error

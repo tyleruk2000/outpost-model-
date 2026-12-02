@@ -598,8 +598,31 @@ rank at both saved steps, then open the source passage. Follow the link to
 Read [the encoder lesson](docs/embedding-training.md) for the reason behind each
 calculation, worked diagrams and complete terminal and NumPy walkthroughs.
 The [pretrained encoder chapter](docs/pretrained-encoders.md) explains how this
-differs from starting with an existing model. Pretrained adaptation and the
-later Outpost export workflow are still in progress.
+differs from starting with an existing model.
+
+### Adapt an existing search encoder
+
+On **Train**, choose **MiniLM encoder**. Verify the pinned local model, choose
+a saved question-and-passage bundle, and check which examples fit before
+starting. This uses a separate Python environment on the CPU. Opening the page
+does not download packages or model files.
+
+Training adjusts MiniLM's existing weights. It still turns text into a search
+vector; it does not write a chat reply. Each full checkpoint keeps the weights,
+optimiser, random states and frozen input evidence needed to continue. Starting
+weights are saved at step zero. **Inspect** follows actual token pieces,
+attention and layer values into the passage vector. **Evaluate** compares the
+same judged passages against step zero and lets you read the source text beside
+its rank. A changed score does not by itself establish better search.
+
+**Save FP32 inference export** writes a separate local copy of the tuned model
+and its file identities. Keep the full checkpoint if you want to continue
+training. The unchanged Outpost worker's ONNX/q8 export and compatibility checks
+remain in progress; an FP32 export is not yet that deployment package.
+Read the [adaptation guide](docs/embedding-training.md#adapt-the-pinned-minilm-encoder)
+and [offline setup and terminal commands](examples/embeddings/minilm/README.md).
+
+![MiniLM's inspection guide connects word pieces, six layers, averaging and search, explaining why each stage exists](docs/screenshots/minilm-search-vector.png)
 
 ### Compare search and answers from the same notes
 
@@ -672,8 +695,12 @@ small scratch encoder, not invented topic clusters.
 Screenshots use authored test notes and a real saved encoder; the app header is
 hidden in these component captures so it does not cover the chart.
 
-This first lab uses manual imports, word search and your saved scratch encoder.
-Pretrained search-model comparisons and 3D maps are later work in **lab-djc.2.1**.
+The lab uses manual imports and supports word search, a saved scratch encoder,
+or the verified local MiniLM reader. Compare their actual rankings on the same
+notes and question. MiniLM's 384-dimensional vectors also have an interactive
+3D projection, with the original vectors and score calculations available.
+Each projection describes its own encoder space; coordinates from different
+encoders are not directly comparable.
 See the [release handoff](docs/superpowers/handoff/2026-12-01-knowledge-base/RESUME.md)
 for verification and deployment status.
 
@@ -1042,13 +1069,13 @@ See the [reference guide](docs/resources.md#visual-learning-library).
 3. **A fleet of machines.** Planned. Run jobs on several lab machines and compare
    training and resource measurements.
 4. **Embedding model lab.** Corpus preparation, exact lookup, scratch encoder
-   training, inspection and comparison of saved passage rankings are built.
-   Pretrained adaptation, export in Outpost’s expected ONNX format and broader
-   retrieval comparison remain in progress.
+   training, pinned MiniLM adaptation, exact saved inspection and comparison of
+   passage rankings are built. Export in Outpost’s expected ONNX format and
+   broader retrieval comparison remain in progress.
 5. **Tuning lab.** Planned. Compare full fine-tuning, low-rank adaptation, merges,
    quantisation and export for serving.
-6. **Knowledge-base lab.** Compare word and scratch-encoder retrieval and
-   native or local Ollama answers on manually imported documents. Hybrid search,
+6. **Knowledge-base lab.** Compare word, scratch-encoder and verified local
+   MiniLM retrieval, plus native or local Ollama answers on manually imported documents. Hybrid search,
    reranking and adaptation comparisons remain future work.
 7. **Agents lab.** Planned. Inspect operations a model can request, how tools
    respond and how a complete task is evaluated.

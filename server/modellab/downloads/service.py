@@ -61,6 +61,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from modellab import hardware
+from modellab import retention_host
 from modellab.datasets import fetch as fe
 from modellab.datasets.sources import max_dataset_bytes, safe_file_name
 from modellab.downloads import fetcher
@@ -192,6 +193,7 @@ class DownloadService(DownloadRecords):
             free_bytes or hardware._disk_free,
         )
         self._claims: dict[str, int] = {}
+        self._host = retention_host.current(data_dir)
         self._closed = False
         self._thread: threading.Thread | None = None
         self.limiter = RateLimiter(self.settings["rate_limit_bytes_per_second"])
@@ -675,14 +677,25 @@ class DownloadService(DownloadRecords):
             if self._thread is not None or self._closed:
                 return
             self._thread = threading.Thread(target=self._schedule, name="downloads", daemon=True)
-            self._thread.start()
+            try:
+                self._thread.start()
+            except BaseException:
+                self._thread = None
+                raise
 
     def _schedule(self) -> None:
         with self._lock:
             while not self._closed:
                 waits = [1.0]
                 try:
-                    self._admit(waits)
+                    if self._host is None:
+                        self._admit(waits)
+                    else:
+                        with self._host.active():
+                            self._admit(waits)
+                except LabError as error:
+                    if error.code not in {"retention_closed", "retention_unavailable"}:
+                        logger.exception("The download queue met an unexpected error; it carries on")
                 except Exception:  # whatever went wrong, the queue carries on for the others
                     logger.exception("The download queue met an unexpected error; it carries on")
                 self._wake.wait(min(waits))
@@ -720,7 +733,11 @@ class DownloadService(DownloadRecords):
         worker = _Worker()
         worker.thread = threading.Thread(target=self._work, args=(record["id"], worker), name=f"download-{record['id']}", daemon=True)
         self._workers[record["id"]] = worker
-        worker.thread.start()
+        try:
+            retention_host.start_thread(worker.thread, host=self._host)
+        except BaseException:
+            self._workers.pop(record["id"], None)
+            raise
 
     def _progress(self, record: dict, received: int, total: int | None) -> None:
         with self._lock:

@@ -16,6 +16,7 @@
  * arrive. A run with fewer than three saved steps says how to save more.
  */
 
+import { isEncoderRun } from "../embeddings/minilmApi";
 import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useCallback, useId, useMemo, useState } from "react";
@@ -513,7 +514,7 @@ export function Timeline() {
   const run = useQuery(runQuery(id));
   const kinds = useQuery(kindsQuery);
   const info = run.data;
-  const datasetId = info?.kind !== "embedding" && typeof info?.config.dataset_id === "string" ? info.config.dataset_id : null;
+  const datasetId = (!info || !isEncoderRun(info)) && typeof info?.config.dataset_id === "string" ? info.config.dataset_id : null;
   const dataset = useQuery({ ...datasetQuery(datasetId ?? ""), enabled: datasetId !== null, retry: false });
 
   const title = `Timeline · run ${shortId(id)}`;
@@ -535,7 +536,7 @@ export function Timeline() {
   }
 
   const runInfo = run.data;
-  if (runInfo.kind === "embedding") {
+  if (isEncoderRun(runInfo)) {
     return <Page title={title}>
       <ArchiveNotice run={runInfo} />
       <Empty title="Compare encoder checkpoints in Embeddings"

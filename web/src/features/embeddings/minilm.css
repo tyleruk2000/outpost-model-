@@ -1,0 +1,67 @@
+.minilm-evidence {
+  min-inline-size: 0;
+}
+
+.minilm-revision,
+.minilm-vector {
+  overflow-wrap: anywhere;
+}
+
+.minilm-controls {
+  border: 0;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.minilm-attention {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.minilm-attention meter {
+  inline-size: 5rem;
+  accent-color: var(--accent-ink);
+}
+
+.minilm-attention meter::-webkit-meter-bar {
+  background: var(--surface-sunken);
+  border-color: var(--line-control);
+}
+
+.minilm-attention meter::-webkit-meter-optimum-value {
+  background: var(--accent);
+}
+
+.minilm-data-table :is(th, td) {
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+}
+
+.minilm-selected-label {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.minilm-coordinate-chart {
+  min-inline-size: 0;
+}
+
+.minilm-coordinate-chart .chart__legend-item .num {
+  white-space: nowrap;
+}
+
+.corpus .minilm-compare-choice {
+  display: flex;
+}
+
+.minilm-passage-text p {
+  margin-block: var(--space-3) 0;
+  white-space: pre-wrap;
+}
+
+.minilm-passage-text label {
+  margin-block-start: var(--space-3);
+}

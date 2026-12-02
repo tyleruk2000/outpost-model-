@@ -467,3 +467,52 @@ when the model file is unchanged. See [search systems](real-world/search.md)
 and [working with standard tools](standard-tools.md) for the surrounding
 workflow. The standard-tools examples train language models; this chapter's
 terminal example trains a passage encoder. Their objectives are different.
+
+## Adapt the pinned MiniLM encoder
+
+MiniLM starts with weights learned elsewhere and uses its original WordPiece
+tokeniser. This lab adapts the full FP32 encoder on the CPU with labelled
+questions and passages. It adjusts the score of known useful passages against
+explicitly unrelated passages. The lab checks held-back questions separately.
+
+On **Train**, choose **MiniLM encoder** and verify the local setup. The lab
+uses a separate Python 3.13 environment and revision
+1110a243fdf4706b3f48f1d95db1a4f5529b4d41 of
+sentence-transformers/all-MiniLM-L6-v2. Give the lab a prepared local copy,
+using the [offline setup instructions](../examples/embeddings/minilm/README.md).
+The app displays any missing prerequisite. The pinned model card is included
+in the imported files.
+
+1. Choose a saved pair bundle and check the training input. Each question and
+   passage used for an update must fit within 254 content pieces plus the two
+   markers. Read the measured retained counts and exclusion reasons.
+2. Start or queue the run. The full step-zero checkpoint supplies the starting
+   weights. Each saved step includes the actual weights, the optimiser state,
+   the sampler and its random states, and the exact corpus evidence. Progress
+   and saved checkpoints appear in Runs.
+3. Open Inspect from an exact saved step. Pick a stretch, layer, attention head,
+   position and coordinate. Read which earlier and later pieces contribute in
+   the selected head, then follow one measured coordinate through the layers,
+   masked mean and unit vector. The untouched pinned base is also available
+   in the same workspace.
+4. Open Evaluate and compare the saved update with step zero. Read how many
+   questions had a known useful answer and how many candidates were judged.
+   Compare the position of the first known useful answer on the same inventory.
+   Open the saved question and passage text beside their scores and grades.
+5. To reuse the inference files, choose **Save FP32 inference export** from a
+   step after an update. The lab writes a separate local folder with its
+   revision, file digests and unchanged tokeniser. Keep the full checkpoint
+   for continuing training. Recompute stored passage vectors whenever the
+   encoder weights change.
+
+MiniLM uses both beginning and ending markers in each stretch. Inspect lets you
+follow real values through six layers, twelve attention heads and 384 vector
+coordinates. An input longer than one stretch is split for inference. Its
+stretch vectors are normalised, weighted by their content lengths, combined
+and normalised again. The short-input restriction applies to this training
+recipe.
+
+The local [MiniLM commands](../examples/embeddings/minilm/README.md) show how to
+prepare an exact bundle, verify the base, adapt the encoder, reopen a saved
+checkpoint in a fresh process, evaluate both FP32 versions and save the tuned
+inference files. The standalone commands and the app run the same calculations.

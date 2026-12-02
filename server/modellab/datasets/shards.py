@@ -102,6 +102,8 @@ class TokenSource:
 
     def __init__(self, arrays: list[numpy.ndarray], *, shards: list[dict] | None = None) -> None:
         self.identity: SourceIdentity | None = None
+        self.catalogue_identity: tuple[int, int] | None = None
+        self._check_mapped_read = None
         self._shards = None if shards is None else tuple((row["tokens"], row.get("sha256")) for row in shards)
         self._arrays = [array for array in arrays if len(array)]
         self._offsets = [0]  # where each array starts in the sequence, and where the last ends
@@ -109,22 +111,25 @@ class TokenSource:
             self._offsets.append(self._offsets[-1] + len(array))
 
     @classmethod
-    def open(cls, folder: Path, shards: list[dict], dtype: str, map_above: int | None = None) -> "TokenSource":
+    def open(cls, folder: Path | Folder, shards: list[dict], dtype: str, map_above: int | None = None,
+             *, require_identity: bool | None = None) -> "TokenSource":
         """The ids of `shards` (manifest entries: `file`, `tokens`) in `folder`, read
         into memory if they come to at most `map_above` bytes (`MAP_ABOVE_BYTES`), else mapped."""
         kind = _NUMPY_TYPES[dtype]
         limit = MAP_ABOVE_BYTES if map_above is None else map_above
         whole = sum(shard["tokens"] for shard in shards) * kind.itemsize <= limit
         arrays = []
-        placed = isinstance(folder, Folder)
+        opened = isinstance(folder, Folder)
+        if require_identity is None:
+            require_identity = opened
         for shard in shards:
             if shard["tokens"] == 0:
                 continue  # an empty file cannot be mapped; it holds nothing anyway
-            file = folder.open(shard["file"], "rb") if placed else (Path(folder) / shard["file"]).open("rb")
+            file = folder.open(shard["file"], "rb") if opened else (Path(folder) / shard["file"]).open("rb")
             with file as stream:
                 node = os.fstat(stream.fileno())
                 if (node.st_size != shard["tokens"] * kind.itemsize
-                        or placed and shard.get("identity") != token_location.version(node)):
+                        or require_identity and shard.get("identity") != token_location.version(node)):
                     raise token_location.unavailable()
                 array = (numpy.fromfile(stream, dtype=kind, count=shard["tokens"]) if whole else
                          numpy.memmap(stream, dtype=kind, mode="r", shape=(shard["tokens"],)))
@@ -148,6 +153,7 @@ class TokenSource:
         `encoded.token_source` gets a source of its own, so closing one (the worker, when
         a run ends) never touches another reader's; only the source's owner closes it."""
         self._arrays, self._offsets = [], [0]
+        self._check_mapped_read = None
 
     @property
     def itemsize(self) -> int:
@@ -159,8 +165,37 @@ class TokenSource:
         """Whether any of the ids are read from a mapped file rather than held in memory."""
         return any(isinstance(array, numpy.memmap) for array in self._arrays)
 
+    def protect_mapped_reads(self, check, close) -> None:
+        """Guard mapped reads, detach returned arrays and release once every map dies."""
+        import threading
+        import weakref
+
+        mappings = {id(array._mmap): array._mmap for array in self._arrays if isinstance(array, numpy.memmap)}
+        remaining = len(mappings)
+        lock = threading.Lock()
+        process = os.getpid()
+
+        def release():
+            nonlocal remaining
+            if os.getpid() != process:
+                return
+            with lock:
+                remaining -= 1
+                if remaining == 0:
+                    close()
+
+        if remaining == 0:
+            close()
+        else:
+            self._check_mapped_read = check
+            for mapping in mappings.values():
+                weakref.finalize(mapping, release)
+
     def read(self, start: int, stop: int) -> numpy.ndarray:
         """The ids from `start` up to `stop` (0 <= start <= stop <= len), in their stored type."""
+        check = self._check_mapped_read
+        if check is not None:
+            check()
         if start >= stop:
             return numpy.zeros(0, dtype=self._arrays[0].dtype if self._arrays else numpy.uint16)
         first = bisect.bisect_right(self._offsets, start) - 1  # the array `start` falls in
@@ -170,7 +205,11 @@ class TokenSource:
             parts.append(self._arrays[first][start - begin : min(stop, end) - begin])
             start = min(stop, end)
             first += 1
-        return parts[0] if len(parts) == 1 else numpy.concatenate(parts)
+        values = parts[0] if len(parts) == 1 else numpy.concatenate(parts)
+        if check is not None:
+            # Immutable bytes detach this slice without pulling in the rest of the split.
+            return numpy.frombuffer(values.tobytes(), dtype=values.dtype)
+        return values
 
     def verified_chunks(self, split_name, chunk_ids, check_stop):
         """On exhaustion, every stored shard has matched its encoder checksum on this reader's bytes."""

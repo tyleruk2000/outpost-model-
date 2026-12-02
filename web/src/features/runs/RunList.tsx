@@ -23,6 +23,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { inputEvidence } from "../embeddings/scratchApi";
+import { isEncoderRun, miniLMInput } from "../embeddings/minilmApi";
 import { evaluateEncoderPath } from "../embeddings/scratchLinks";
 import { archiveOffline } from "../storage/ArchiveNotice";
 import { switchesOn } from "../train/form";
@@ -69,7 +70,7 @@ interface RowProps {
 }
 
 function ChooseBox({ run, chosen, onChoose }: Pick<RowProps, "run" | "chosen" | "onChoose">) {
-  if (run.kind === "embedding") return null;
+  if (isEncoderRun(run)) return null;
   return <input type="checkbox" data-run-focus={`choose-${run.id}`} aria-label={`Compare run ${run.id}`} checked={chosen} onChange={(event) => onChoose(event.target.checked)} />;
 }
 
@@ -94,7 +95,7 @@ function Status({ run }: { run: RunInfo }) {
 }
 
 function LastLoss({ run }: { run: RunInfo }) {
-  if (run.kind === "embedding") {
+  if (isEncoderRun(run)) {
     const step = run.checkpoints.at(-1);
     return step === undefined || archiveOffline(run) ? <span className="data-table__meta">Evaluation unavailable</span> :
       <Link data-run-focus={`eval-${run.id}`} to={evaluateEncoderPath(run.id, step)}>Open evaluation</Link>;
@@ -103,7 +104,10 @@ function LastLoss({ run }: { run: RunInfo }) {
 }
 
 function Model({ run, removed }: Pick<RowProps, "run" | "removed">) {
-  if (run.kind === "embedding") return <>Scratch encoder{inputEvidence(run) && <span className="data-table__meta">{inputEvidence(run)?.corpus_label}</span>}</>;
+  if (isEncoderRun(run)) {
+    const label = inputEvidence(run)?.corpus_label ?? miniLMInput(run)?.corpus_label;
+    return <>{run.kind === "minilm" ? "MiniLM encoder" : "Scratch encoder"}{label && <span className="data-table__meta">{label}</span>}</>;
+  }
   return (
     <>
       {describeShape(run.config)}
@@ -161,13 +165,13 @@ function RunItem({ run, removed, chosen, onChoose }: RowProps) {
       <Experiment run={run} />
       <dl className="run-item__facts">
         <div>
-          <dt>{run.kind === "embedding" ? "Updates" : "Steps"}</dt>
+          <dt>{isEncoderRun(run) ? "Updates" : "Steps"}</dt>
           <dd>
             <Progress run={run} />
           </dd>
         </div>
         <div>
-          <dt>{run.kind === "embedding" ? "Search evaluation" : "Last validation loss"}</dt>
+          <dt>{isEncoderRun(run) ? "Search evaluation" : "Last validation loss"}</dt>
           <dd className="num">
             <LastLoss run={run} />
           </dd>
@@ -219,7 +223,7 @@ export function RunList() {
   }, [deletedRun]);
   const [chosen, setChosen] = useState<string[]>([]);
   // Only runs still listed count: one deleted elsewhere drops out of the choice.
-  const selected = chosen.filter((id) => runs.data?.some((run) => run.id === id && run.kind !== "embedding"));
+  const selected = chosen.filter((id) => runs.data?.some((run) => run.id === id && !isEncoderRun(run)));
   const choose = (id: string) => (on: boolean) => setChosen((ids) => (on ? [...ids.filter((one) => one !== id), id] : ids.filter((one) => one !== id)));
   // The kinds' forms say which settings are break-it switches, to mark a run built with parts removed.
   const kinds = useQuery(kindsQuery);
@@ -271,7 +275,7 @@ export function RunList() {
                     <th scope="col">Status</th>
                     <th scope="col">Steps</th>
                     <th scope="col" className="data-table__num">
-                      {runs.data.some(run => run.kind === "embedding") ? "Validation loss or evaluation" : "Last validation loss"}
+                      {runs.data.some(run => isEncoderRun(run)) ? "Validation loss or evaluation" : "Last validation loss"}
                     </th>
                     <th scope="col">Model</th>
                     <th scope="col" className="data-table__num">

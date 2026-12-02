@@ -9,6 +9,7 @@
  * two runs.
  */
 
+import { isEncoderRun } from "../embeddings/minilmApi";
 import { ComparePhases } from "./WhereTimeGoes";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId, useMemo, useState } from "react";
@@ -304,7 +305,7 @@ export function CompareView({ ids, offerTerminalLesson = false }: CompareViewPro
   if (failedRun) return <ErrorState error={failedRun.error} retry={() => void failedRun.refetch()} />;
   if (runQueries.some((query) => query.data === undefined)) return <Loading label="Loading the runs" />;
   const runs = runQueries.map((query) => query.data as RunInfo);
-  const encoders = runs.filter((run) => run.kind === "embedding");
+  const encoders = runs.filter((run) => isEncoderRun(run));
   if (encoders.length) {
     return <Empty
       title="Evaluate an encoder using its own checkpoints"

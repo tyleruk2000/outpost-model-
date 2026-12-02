@@ -14,6 +14,7 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from modellab import retention_host
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.path_policy import check_allowed, configure_policy, confined_path
@@ -416,7 +417,7 @@ def start_benchmark(request: Request, location_id: str):
         _failures.pop(key, None)
         _active[key] = (stop, thread)
         try:
-            thread.start()
+            retention_host.start_thread(thread, host=retention_host.current(data))
         except BaseException:
             _active.pop(key)
             opened.close()

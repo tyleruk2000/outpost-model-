@@ -149,7 +149,7 @@ def snippet(name: str, body: SnippetRequest, request: Request) -> dict:
 
 
 def _gpt(data_dir: Path, run: RunInfo, step: int) -> GPTAdapter:
-    adapter = registry.load_adapter(data_dir, run.id, step, device="cpu")
+    adapter = registry.load_adapter(data_dir, run.id, step, device="cpu", host_owned=True)
     if not isinstance(adapter, GPTAdapter):
         raise _refuse(
             "not_a_gpt",
