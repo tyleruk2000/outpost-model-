@@ -3,6 +3,8 @@ import { ApiError, uploadFile } from "../../api/client";
 import { ErrorState } from "../../components/StateViews";
 import { type AddSource, ColumnField, columnFrom } from "./SourceFields";
 
+import { TemporaryUploads } from "./TemporaryUploads";
+
 import { ArchiveUpload } from "./ArchiveUpload";
 
 interface Transfer {
@@ -49,6 +51,7 @@ export function UploadSources({ onAdd, onImportPending }: { onAdd: AddSource; on
     setFiles(current => current.filter(file => /\.zip$/i.test(file.name)));
   }
   return <div className="form-panel__form">
+    <TemporaryUploads diagram />
     <div className="source-drop" onDragOver={event => event.preventDefault()}
       onDrop={event => { event.preventDefault(); choose(event.dataTransfer.files); }}>
       <p>Drop files here to send them to the lab on this machine. Each file can be up to 50 MB. ZIP exports open a file-selection preview.</p>

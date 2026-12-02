@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatCount, formatDate } from "../../components/format";
@@ -14,11 +14,14 @@ import { TableScroll } from "../../components/TableScroll";
 
 export function DatasetList() {
   const datasets = useQuery(datasetsQuery);
-  const [creating, setCreating] = useState(false);
+  const [params] = useSearchParams();
+  const [initialUpload, setInitialUpload] = useState(params.get("new") === "upload");
+  const [creating, setCreating] = useState(initialUpload);
+  const [startWithSample, setStartWithSample] = useState(false);
   const [madeId, setMadeId] = useState<string | null>(null);
 
   const newButton = (
-    <button type="button" className="button button--primary" onClick={() => setCreating(true)}>
+    <button type="button" className="button button--primary" onClick={() => { setInitialUpload(false); setStartWithSample(false); setCreating(true); }}>
       New dataset
     </button>
   );
@@ -76,10 +79,15 @@ export function DatasetList() {
     );
 
   return (
-    <Page title="Datasets" guide="datasets" lede="Collect examples before teaching a model to predict text." actions={creating ? null : newButton}>
+    <Page title="Datasets" guide="datasets" lede="Collect examples before teaching a model to predict text." actions={creating ? null : <div className="form-panel__actions">{newButton}
+      <button className="button" type="button" onClick={() => { setInitialUpload(false); setStartWithSample(true); setCreating(true); }}>Try the built-in sample</button>
+    </div>}>
+      <p><Link to="/tiny-laboratory">Start with a tiny model</Link> · Try a complete built-in training experiment without preparing a dataset first.</p>
       <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
+      {!creating && <p className="section__note">First time? Try the built-in sample to prepare a small text dataset without choosing files or downloading anything.
+        You can inspect the selected source before pressing Make dataset. Training comes later.</p>}
       {creating ? (
-        <NewDatasetForm
+        <NewDatasetForm initialUpload={initialUpload && !startWithSample} startWithSample={startWithSample}
           onCreated={(dataset) => {
             setCreating(false);
             setMadeId(dataset.id);

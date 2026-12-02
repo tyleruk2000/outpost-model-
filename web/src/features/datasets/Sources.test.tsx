@@ -613,3 +613,70 @@ it("keeps ordinary CSV options separate and waits for a selected ZIP import befo
     { type: "upload", id: "database", text_column: "notes" },
   ] }]));
 });
+
+it("recovers a missing upload without losing other draft sources or retrying the build", async () => {
+  class Transfer {
+    upload = {}; open = vi.fn(); setRequestHeader = vi.fn(); abort = vi.fn(); onload = () => {};
+    status = 200; responseText = JSON.stringify({ id: "old-upload", name: "notes.txt", bytes: 5 });
+    send() { queueMicrotask(() => this.onload()); }
+  }
+  vi.stubGlobal("XMLHttpRequest", Transfer);
+  const { fetch } = open({ "POST /api/datasets": { status: 400, body: { error: {
+    code: "upload_not_found", message: "The temporary upload is missing.", hint: "Upload the file again.",
+  } } } });
+  await choose("sample"); await add();
+  await choose("upload");
+  expect(screen.getByText(/more than 24 hours since their last use/i)).toBeVisible();
+  await userEvent.upload(screen.getByLabelText("Choose files"), new File(["notes"], "notes.txt"));
+  await waitFor(() => expect(button("Add source")).toBeEnabled());
+  await add();
+  await choose("text");
+  await make();
+  await userEvent.click(await screen.findByRole("button", { name: "Choose replacement files" }));
+  expect(screen.getByLabelText("Choose files")).toHaveFocus();
+  expect(screen.getByLabelText("Name")).toHaveValue("Collected");
+  expect(screen.getByRole("list", { name: "Sources in reading order" })).toHaveTextContent("Built-in sample");
+  expect(screen.getByRole("list", { name: "Sources in reading order" })).toHaveTextContent("notes.txt");
+  expect(fetch.mock.calls.filter(([url, init]) => url === "/api/datasets" && init?.method === "POST")).toHaveLength(1);
+});
+
+it("identifies missing upload rows and retains recovery until a replacement is added", async () => {
+  let uploadNumber = 0;
+  class Transfer {
+    upload = {}; open = vi.fn(); setRequestHeader = vi.fn(); abort = vi.fn(); onload = () => {};
+    status = 200; responseText = "";
+    send(body: FormData) {
+      this.responseText = JSON.stringify({ id: `upload-${++uploadNumber}`, name: (body.get("file") as File).name, bytes: 5 });
+      queueMicrotask(() => this.onload());
+    }
+  }
+  vi.stubGlobal("XMLHttpRequest", Transfer);
+  const submitted: unknown[] = [];
+  open({ "POST /api/datasets": init => {
+    submitted.push(JSON.parse(String(init?.body)));
+    return submitted.length === 1 ? { status: 400, body: { error: {
+      code: "upload_not_found", message: "There is no upload with the id 'upload-1'.",
+    } } } : { body: { id: "made" } };
+  } });
+  await choose("upload");
+  await userEvent.upload(screen.getByLabelText("Choose files"), [new File(["x"], "old.txt"), new File(["y"], "keep.txt")]);
+  await waitFor(() => expect(button("Add source")).toBeEnabled()); await add();
+  await make();
+  const rows = screen.getByRole("list", { name: "Sources in reading order" });
+  await waitFor(() => expect(rows).toHaveTextContent("upload-1"));
+  expect(rows).toHaveTextContent("upload-2");
+  await userEvent.click(button("Remove old.txt"));
+  await userEvent.click(button("Choose replacement files"));
+  expect(screen.getByLabelText("Choose files")).toHaveFocus();
+  await userEvent.upload(screen.getByLabelText("Choose files"), new File(["x"], "replacement.txt"));
+  await waitFor(() => expect(button("Add source")).toBeEnabled()); await add();
+  await choose("text");
+  const sourceType = screen.getByLabelText("Source type"); sourceType.focus();
+  await choose("upload");
+  expect(sourceType).toHaveFocus();
+  await userEvent.click(button("Make dataset"));
+  await waitFor(() => expect(submitted).toHaveLength(2));
+  expect(submitted[1]).toEqual({ name: "Collected", sources: [
+    { type: "upload", id: "upload-2" }, { type: "upload", id: "upload-3" },
+  ] });
+});

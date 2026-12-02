@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { api } from "../../api/client";
+import { api, ApiError } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { DatasetInfo, DatasetWorkEvent } from "../../api/types";
 import { formatCount } from "../../components/format";
@@ -88,5 +88,9 @@ export function DatasetActions({ dataset }: { dataset: DatasetInfo }) {
         }}>Delete dataset</button>}
       </>}
     {change.isError && <ErrorState error={change.error} />}
+    {change.error instanceof ApiError && change.error.code === "upload_not_found" && <p>
+      Retrying cannot restore a missing temporary file. Keep this build record for reference and
+      start a new dataset with the original files. <Link to="/datasets?new=upload">Re-import source files</Link>
+    </p>}
   </div>;
 }

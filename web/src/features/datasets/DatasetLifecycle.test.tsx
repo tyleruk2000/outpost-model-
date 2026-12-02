@@ -244,3 +244,27 @@ it("retains a disconnected dataset’s saved details and explains how to use it 
   expect(screen.queryByRole("link", { name: "Make a tokeniser from it" })).toBeNull();
   expect(screen.queryByText("Ready")).toBeNull();
 });
+
+it("offers a fresh upload form when a background build lost its temporary source", async () => {
+  const user = userEvent.setup();
+  fakeFetch({ [path]: { body: { ...dataset, status: "failed", error: {
+    code: "upload_not_found", message: "The source upload is no longer available.", hint: "Upload again.",
+  } } }, "/api/datasets": { body: [] } });
+  renderDataset();
+  await user.click(await screen.findByRole("link", { name: "Re-import source files" }));
+  expect(await screen.findByLabelText("Choose files")).toBeVisible();
+  expect(screen.getByLabelText("Source type")).toHaveValue("upload");
+});
+
+it("offers re-import when retrying an interrupted build discovers an expired upload", async () => {
+  const user = userEvent.setup();
+  fakeFetch({ [path]: { body: { ...dataset, status: "failed", error: {
+    code: "dataset_interrupted", message: "The build was interrupted.",
+  } } }, ["POST " + path + "/retry"]: { status: 400, body: { error: {
+    code: "upload_not_found", message: "There is no upload with the id 'old'.", hint: "Upload again.",
+  } } }, "/api/datasets": { body: [] } });
+  renderDataset();
+  await user.click(await screen.findByRole("button", { name: "Retry build" }));
+  await user.click(await screen.findByRole("link", { name: "Re-import source files" }));
+  expect(await screen.findByLabelText("Choose files")).toBeVisible();
+});

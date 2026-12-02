@@ -78,7 +78,7 @@ export const introductions: Partial<Record<LearningTopic, string>> = {
 };
 
 export const firstActions = {
-  datasets: "Choose New dataset to start with the built-in sample.",
+  datasets: "Choose Try the built-in sample to start with text already on this machine.",
   tokenisers: "Choose New tokeniser and select your dataset.",
   train: "Select your dataset and tokeniser, then try the Tiny preset.",
   runs: "Open a run and compare two points on its loss chart.",

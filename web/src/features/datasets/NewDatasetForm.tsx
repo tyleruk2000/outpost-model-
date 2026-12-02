@@ -13,15 +13,19 @@ import { Sources } from "./Sources";
 import "./sources.css";
 
 export interface NewDatasetFormProps {
+  initialUpload?: boolean;
+  startWithSample?: boolean;
   onCreated: (dataset: DatasetInfo) => void;
   onCancel: () => void;
 }
 
-export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
+export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, startWithSample = false }: NewDatasetFormProps) {
   const client = useQueryClient();
-  const [name, setName] = useState("");
+  const [uploadRecovery, setUploadRecovery] = useState(false);
+  const [showUploads, setShowUploads] = useState(initialUpload ? 1 : 0);
+  const [name, setName] = useState(startWithSample ? "My first dataset" : "");
   const [importPending, setImportPending] = useState(false);
-  const [entries, setEntries] = useState<{ key: number; source: DatasetSource; label: string; passage?: OutpostPassage }[]>([]);
+  const [entries, setEntries] = useState<{ key: number; source: DatasetSource; label: string; passage?: OutpostPassage }[]>(startWithSample ? [{ key: 0, source: { type: "sample" }, label: "Built-in sample" }] : []);
   const [privacyChoice, setPrivacyChoice] = useState<boolean | null>(null);
   const [processor, setProcessor] = useState<Processor>("python");
   const [requestedSparkRecheck, setRequestedSparkRecheck] = useState(false);
@@ -32,7 +36,7 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
   const sparkIssue = setupIssue ?? sparkSourceIssue(spark, { sources });
   const blockedSpark = processor === "spark" && sparkIssue !== null;
   const privateByDefault = entries.some(entry => entry.source.type === "outpost_mcp");
-  const sequence = useRef(0);
+  const sequence = useRef(startWithSample ? 1 : 0);
   const titleId = useId();
   const nameId = useId();
   const missingId = useId();
@@ -53,6 +57,7 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
       for (const source of request.sources ?? []) if (source.type === "hub") await validateHubSource(source);
       return createDataset(request);
     },
+    onError: error => { if (error instanceof ApiError && error.code === "upload_not_found") setUploadRecovery(true); },
     onSuccess: dataset => {
       client.setQueryData<DatasetInfo[]>(datasetsQuery.queryKey, list => [dataset, ...(list ?? [])]);
       void client.invalidateQueries({ queryKey: datasetsQuery.queryKey, exact: true });
@@ -79,7 +84,7 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
   return <section className="dataset-builder" aria-labelledby={titleId}>
     <h2 className="form-panel__title" id={titleId}>New dataset</h2>
     <fieldset className="dataset-builder__body" disabled={create.isPending}><legend className="visually-hidden">Dataset settings</legend>
-      <Sources onImportPending={setImportPending} addedPassages={entries.flatMap(entry => entry.passage ? [entry.passage] : [])} onAdd={(source, label, passage) => {
+      <Sources startWithSample={startWithSample} showUploads={showUploads} onImportPending={setImportPending} addedPassages={entries.flatMap(entry => entry.passage ? [entry.passage] : [])} onAdd={(source, label, passage) => {
         const key = sequence.current++;
         setEntries(current => [...current, { key, source, label, passage }]);
         setLastAction(`Added ${label}.`);
@@ -92,6 +97,7 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
         <h3>Sources in reading order</h3>
         {entries.length === 0 ? <p className="field__help">Add a source to start your dataset.</p> :
           <ol className="source-list" aria-label="Sources in reading order">{entries.map(entry => <li key={entry.key}><span>{entry.label}</span>{" "}
+            {uploadRecovery && entry.source.type === "upload" && <span className="field__help">Temporary upload ID: <code>{entry.source.id}</code> </span>}
             <button className="button button--small" type="button" aria-label={`Remove ${entry.label}`}
               onClick={() => {
                 setEntries(current => current.filter(item => item.key !== entry.key));
@@ -99,6 +105,7 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
                 create.reset();
               }}>Remove</button></li>)}</ol>}
         <span className="visually-hidden" role="status">{lastAction}</span>
+        {sources.some(source => source.type === "upload" || source.type === "outpost_mcp") && <p className="field__help">Uploaded sources remain temporary until the dataset is saved. An unfinished draft may need its sources imported again after a restart.</p>}
         <DatasetCleaning />
         <DatasetProcessor processor={processor} onChange={setProcessor} limits={spark?.limits}
           issue={sparkIssue} issueId={processorIssueId}
@@ -118,6 +125,17 @@ export function NewDatasetForm({ onCreated, onCancel }: NewDatasetFormProps) {
           <button className="button" type="button" onClick={onCancel}>Cancel</button>
         </div>
         {create.isError && <ErrorState error={create.error} />}
+        {create.error instanceof ApiError && create.error.code === "outpost_receipt_unavailable" && <p className="note">
+          Choose Outpost library, connect to the same Outpost and select the passage again.
+          Remove the old passage row before adding its replacement. This refreshes its local preview;
+          it does not change Outpost.
+        </p>}
+        {uploadRecovery && <div className="note">
+          <p>An earlier build attempt could not find a temporary file. Match the ID in the error to the temporary upload ID beside a source row.
+            Remove that old row, then upload and add the file again. If the error gives no ID, keep your rows until you can identify the missing file.
+            Your other source choices and dataset name stay here. Choosing a file sends a new copy; it does not train a model.</p>
+          <button className="button" type="button" onClick={() => setShowUploads(value => value + 1)}>Choose replacement files</button>
+        </div>}
       </form>
     </fieldset>
     <ExplainPanel topic="datasets_sources" />

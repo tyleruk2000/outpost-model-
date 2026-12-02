@@ -99,6 +99,10 @@ function DetailBody({ info }: { info: DatasetInfo }) {
           <p>{info.error.message}</p>
           {info.error.hint && <p>{info.error.hint}</p>}
           <code>{info.error.code}</code>
+          {info.error.code === "upload_not_found" && <p>
+            Retrying cannot restore a missing temporary file. Keep this build record for reference and
+            start a new dataset with the original files. <Link to="/datasets?new=upload">Re-import source files</Link>
+          </p>}
         </>}
       </div>}
     <DatasetActions dataset={info} />

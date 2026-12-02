@@ -170,3 +170,47 @@ to connect these results to memory and processor work.
 - [`server/modellab/locations.py`](../server/modellab/locations.py), excerpt `storage_speed`, reads the temporary benchmark file.
 - [`server/modellab/storage.py`](../server/modellab/storage.py), excerpt `archive_run`, moves saved steps with progress and verification.
 - [`PhaseTiming`](../server/modellab/training/timing.py) records phase clocks and the logical byte count.
+
+## Temporary uploads and restarting the lab
+
+Uploading sends a copy from your browser's device to the lab computer. It does
+not yet make a dataset or train a model.
+
+```mermaid
+flowchart LR
+  accTitle: Temporary files and saved dataset records
+  A[Original file on your device] --> B[Temporary upload on lab computer]
+  B -->|Make dataset: read, clean and split| C[Saved dataset records and copies]
+  B -->|More than 24 hours since last use, then restart| D[Temporary copy removed]
+  C --> E[Tokeniser and training can still read the saved dataset]
+```
+
+| State | What is kept | What to do next |
+| --- | --- | --- |
+| Uploaded, not added to a finished dataset | A temporary copy, including selected files extracted from a ZIP | Add the source and make the dataset. Keep your original export. |
+| Finished dataset | Its own saved text and copies | Open **View data** to check what was prepared. Upload expiry does not delete this dataset. |
+| Unfinished draft after a restart | Its temporary source may have expired | Remove the missing source row, upload and add the original file again. Other draft choices remain until you leave the page. |
+| Failed background build with a missing upload | The failed build record | Use **Re-import source files** to start a fresh dataset. Retrying cannot recover the deleted upload. |
+
+At startup, completed uploads are eligible for removal when **more than 24
+hours** have passed since their recorded `last_used_at`. Using an upload as a
+source or opening its ZIP preview refreshes that timestamp. Looking at saved
+dataset records, checking storage or reading status does not. Interrupted upload folders are removed at startup too. This is
+a temporary staging policy, separate from deleting datasets in Settings.
+
+### Before deploying or restarting with existing data
+
+1. Wait for training, downloads, dataset builds, recorder sessions and coding
+   execution to finish, or agree how to stop them before replacing the server.
+2. Back up the lab's whole data folder, including `uploads/` and unfinished
+   staging, to a private location. Also account for registered external storage;
+   a copy of the catalogue does not copy externally stored weights.
+3. Record relative paths, sizes and hashes separately for saved records and
+   temporary uploads. Do not print document text or credentials in deployment
+   logs. Do not follow unowned symlinks while backing up or checking files.
+4. Restart, then compare both inventories. Report any expired temporary sources
+   separately from saved datasets and models. A matching catalogue count alone
+   does not prove that all files survived.
+5. If an unfinished import needs an expired source, re-import the original or its
+   backed-up file through the uploader. Do not silently recreate an old upload ID
+   or change its timestamp to make a stale draft appear current.

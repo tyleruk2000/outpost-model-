@@ -12,6 +12,7 @@ import { LocationsPanel } from "./LocationsPanel";
 import { ArchiveSetting } from "./ArchiveSetting";
 import { useStorage } from "./queries";
 import { StorageItemRow } from "./StorageItemRow";
+import { TemporaryUploads } from "../datasets/TemporaryUploads";
 import "./storage.css";
 
 export function StorageScreen() {
@@ -50,6 +51,7 @@ export function StorageScreen() {
       <ArchiveSetting archive={data.archive} />
       <section className="section storage-card" aria-labelledby="storage-items">
         <h2 className="section__title" id="storage-items">Stored items</h2>
+        <TemporaryUploads />
         {data.items.length > 0 && <p className="section__note">Each row names a saved item and its recorded size. Stored item sizes can include weights on another drive. Use the location and archive notes to see where those bytes belong.</p>}
         {runs.isError && <ErrorState error={runs.error} retry={() => void runs.refetch()} />}
         {hasRuns && runs.isPending && <Loading label="Checking which runs are in use" />}

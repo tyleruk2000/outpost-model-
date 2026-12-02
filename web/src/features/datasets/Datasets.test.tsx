@@ -261,3 +261,19 @@ describe("Dataset detail", () => {
     expect(await screen.findByText("No files were skipped.")).toBeInTheDocument();
   });
 });
+
+it("offers the built-in sample directly without creating data until the learner confirms", async () => {
+  const user = userEvent.setup();
+  const requests = fakeFetch({ "/api/datasets": { body: [] } });
+  renderAt("/datasets");
+  await user.click(await screen.findByRole("button", { name: "Try the built-in sample" }));
+  expect(screen.getByLabelText("Name")).toHaveValue("My first dataset");
+  expect(screen.getByLabelText("Source type")).toHaveValue("sample");
+  expect(screen.getByRole("list", { name: "Sources in reading order" })).toHaveTextContent("Built-in sample");
+  expect(screen.getByRole("button", { name: "Make dataset" })).toBeEnabled();
+  expect(requests.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await user.click(screen.getByRole("button", { name: "New dataset" }));
+  expect(screen.getByLabelText("Name")).toHaveValue("");
+  expect(screen.queryByRole("list", { name: "Sources in reading order" })).toBeNull();
+});

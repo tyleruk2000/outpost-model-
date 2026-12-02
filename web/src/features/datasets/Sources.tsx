@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { systemQuery } from "../../api/queries";
 import { ContextHelp } from "../../components/ContextHelp";
@@ -196,11 +196,24 @@ function OutpostSource({ onAdd, addedPassages }: SourcePickerProps) {
   </>;
 }
 
-export function Sources({ onAdd, addedPassages, onImportPending }: SourcePickerProps) {
+export function Sources({ onAdd, addedPassages, onImportPending, showUploads = 0, startWithSample = false }: SourcePickerProps) {
   const [hub, setHub] = useState(false);
-  const [kind, setKind] = useState<Kind>("folder");
+  const [kind, setKind] = useState<Kind>(showUploads ? "upload" : startWithSample ? "sample" : "folder");
   const group = useId();
-  return <div className="form-panel__form">
+  const picker = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!showUploads) return;
+    setHub(false);
+    setKind("upload");
+  }, [showUploads]);
+  const focusedRequest = useRef(0);
+  useEffect(() => {
+    if (showUploads > focusedRequest.current && !hub && kind === "upload") {
+      focusedRequest.current = showUploads;
+      picker.current?.querySelector<HTMLInputElement>('input[type="file"]')?.focus();
+    }
+  }, [showUploads, hub, kind]);
+  return <div className="form-panel__form" ref={picker}>
     <div className="source-chips" role="tablist" aria-label="Add text from">
       {["Files, text and websites", "From Hugging Face"].map((label, index) => {
         const selected = hub === Boolean(index);

@@ -817,3 +817,40 @@ def test_a_stop_during_a_stalled_tls_handshake_ends_promptly(allow_web):
         for sock in held:
             sock.close()
         listener.close()
+
+
+def test_upload_expiry_boundary_and_passive_reads_preserve_saved_data(lab, tmp_path):
+    """Expiry is a startup action, not a side effect of viewing saved records."""
+    text = b"A radio note for practice. " * 30
+    uploaded = upload(lab.client, "boundary.txt", text).json()["id"]
+    made = lab.client.post("/api/datasets", json={"name": "Kept notes", "sources": [
+        {"type": "upload", "id": uploaded},
+    ]})
+    assert made.status_code == 200, made.text
+    dataset_id = made.json()["id"]
+    directory = lab.data_dir / "datasets" / dataset_id
+    before = {str(p.relative_to(directory)): p.read_bytes() for p in directory.rglob("*") if p.is_file()}
+    assert before
+    now = datetime.now(UTC).replace(microsecond=0)
+    set_last_used(lab.data_dir, uploaded, now - timedelta(hours=24))
+    assert uploads.clear_stale_uploads(lab.data_dir, now=now) == []
+    # Make this item expired, then prove passive reads do not clean or refresh it.
+    set_last_used(lab.data_dir, uploaded, now - timedelta(hours=25))
+    original_info = (lab.data_dir / "uploads" / uploaded / ".upload.json").read_bytes()
+    for route in ["/api/storage", "/api/system", f"/api/datasets/{dataset_id}"]:
+        assert lab.client.get(route).status_code == 200
+    uploads.get_upload(lab.data_dir, uploaded)
+    assert (lab.data_dir / "uploads" / uploaded / ".upload.json").read_bytes() == original_info
+    outside = tmp_path / "unowned"
+    outside.mkdir()
+    marker = outside / "keep.txt"
+    marker.write_text("keep")
+    (lab.data_dir / "uploads" / "abcdef012345").symlink_to(outside, target_is_directory=True)
+    foreign = lab.data_dir / "uploads" / "foreign-files"
+    foreign.mkdir()
+    (foreign / "keep.txt").write_text("keep")
+    assert uploads.clear_stale_uploads(lab.data_dir, now=now) == [uploaded]
+    assert marker.read_text() == "keep"
+    assert (foreign / "keep.txt").read_text() == "keep"
+    assert {str(p.relative_to(directory)): p.read_bytes() for p in directory.rglob("*") if p.is_file()} == before
+    assert lab.client.get(f"/api/datasets/{dataset_id}").status_code == 200
