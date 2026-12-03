@@ -293,3 +293,32 @@ The separate lightweight device helper is now implementing against this
 accepted supervisor. The worker's locked numerical source remains unchanged
 unless a new source-bound proof is deliberately produced. This integration
 does not wire app routes or advertise inference/training readiness in Setup.
+
+Device contract amendment: independent review requires three corrections before
+integration. A historical DeviceCheck object can pass the Python live verifier
+when given its own completed session IDs; whole Setup permits readiness despite
+missing assets/unavailable tools; inventory checks permit physically impossible
+counts and alias ranges. Original implementer owns fix round 1/5. Real CPU/MPS
+mapping and byte-identical preparation passed review.
+
+Ruling: permit the narrow `verify_admission` source change needed to require an
+actual DeviceAdmission instance. Keeping that function byte-identical would
+allow the new similarly shaped historical object to cross the live boundary.
+Live receipt fields, fresh session/profile comparisons, Preparation bytes and
+native checkpoint format remain unchanged. The cost is a small reviewed type
+check and regression, not a broader admission redesign.
+
+Full-size GPT-2 structural candidate is with the input reviewer. Its final v3
+locally authored dictionary checks all 50,000 merged pieces encode to their own
+IDs; earlier fixture versions remain historical. The final candidate bundle is
+500,914,762 bytes, including 497,774,176 bytes of weights. Fourteen focused
+implementer tests passed. No heavy model execution or full-size admission is
+claimed; existing limits still refuse this fixture.
+
+GPT-2 structural candidate independently accepted. The reviewer regenerated
+every payload byte in bounded chunks and checked all merged dictionary IDs.
+Root integrated the three exact files and passed 51 structural/input tests in
+3.13 seconds. Report, review and fixture provenance are retained under
+`../2026-12-03-local-gpt2/`. A separately source-bound GPT-2 supervisor and actual
+full-size continuation proof are now implementing; Qwen's sole-asset guard is
+not being relabelled or bypassed. App support remains unfinished.

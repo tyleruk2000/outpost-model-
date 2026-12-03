@@ -1,0 +1,86 @@
+{
+  "provenance": "locally authored random fixture; not pretrained; no external source or acquisition",
+  "generator": "PCG64 seed 42; float32 standard_normal in 262144-element chunks; sorted tensor names; zero biases; unit layer norms; weight std .02, c_proj std .02/sqrt(24)",
+  "dictionary": "original sorted ByteLevel alphabet, all 2704 ASCII-letter pairs, first 47296 rank-reachable ASCII-letter triples, EOS 50256; every merged piece encodes to its own ID; not the pretrained GPT-2 dictionary",
+  "config": {
+    "vocab_size": 50257,
+    "n_positions": 1024,
+    "n_embd": 768,
+    "n_layer": 12,
+    "n_head": 12,
+    "n_inner": 3072,
+    "bos_token_id": 50256,
+    "eos_token_id": 50256,
+    "pad_token_id": 50256,
+    "attn_pdrop": 0.1,
+    "embd_pdrop": 0.1,
+    "resid_pdrop": 0.1,
+    "tie_word_embeddings": true
+  },
+  "unique_parameters": 124439808,
+  "tensor_bytes": 497759232,
+  "header_bytes": 14936,
+  "weights_file_bytes": 497774176,
+  "bundle_bytes": 500914762,
+  "files": [
+    {
+      "name": "config.json",
+      "bytes": 805,
+      "sha256": "8e35c7f380cd63bc294f78297cae466273fbe3b7aa94ff1510db4f899b7f11d0"
+    },
+    {
+      "name": "model.safetensors",
+      "bytes": 497774176,
+      "sha256": "e448a9f22479d59a62e1dab7c1f60e57b49a84f2050a89051f5e7f3637875235"
+    },
+    {
+      "name": "special_tokens_map.json",
+      "bytes": 131,
+      "sha256": "8bcf4e58d0970bbcb3b111a4c1e297c082fbf61253b14b3c0c8f2972ccb61ba4"
+    },
+    {
+      "name": "tokenizer.json",
+      "bytes": 3139134,
+      "sha256": "f4d257d65a0e13f7d84efb95f98a33ee0283b5ea8852673513ab59a881dfff7c"
+    },
+    {
+      "name": "tokenizer_config.json",
+      "bytes": 516,
+      "sha256": "b14c191cff1238c36cf417110432151f46a620c1527b1ffafcaa0dcb33ceeec0"
+    }
+  ],
+  "finite_payload_bytes_checked": 497759232,
+  "current_policy_refusal": "Expected bounded plain single-link file",
+  "proposal": {
+    "version": "gpt2-standard-f32-proposal-v1",
+    "available": false,
+    "config": {
+      "vocab_size": 50257,
+      "n_positions": 1024,
+      "n_embd": 768,
+      "n_layer": 12,
+      "n_head": 12,
+      "n_inner": 3072,
+      "bos_token_id": 50256,
+      "eos_token_id": 50256,
+      "pad_token_id": 50256,
+      "attn_pdrop": 0.1,
+      "embd_pdrop": 0.1,
+      "resid_pdrop": 0.1,
+      "tie_word_embeddings": true
+    },
+    "unique_parameters": 124439808,
+    "parameter_limit": 124439808,
+    "tensor_bytes": 497759232,
+    "weights_limit": 497824776,
+    "header_limit": 65536,
+    "metadata_limits": "unchanged development limits proposed",
+    "resource_measurement": "pending_accepted_supervisor",
+    "quality_claim": "none_random_authored_fixture",
+    "broader_architectures": "unavailable"
+  },
+  "authoring_wall_seconds": 1.2780462079681456,
+  "authoring_process_cpu_seconds": 1.190449,
+  "resource_note": "Authoring/streaming metadata only; no training/load RSS or supervised execution measurement",
+  "preservation": "original fixture hashes frozen here; later execution must use a separate owned copy"
+}
