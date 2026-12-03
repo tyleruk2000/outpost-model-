@@ -39,7 +39,9 @@ human position numbers with the loss table. RAG review found a real distinction
 between prepared inputs and confirmed generation, then an older Changed Note
 attempt being eligible to confirm a new preview. Both corrections have passed
 independent re-review, including exact preview identity. All three bounded
-patches are approved. Joined gates and deployment remain root's responsibility.
+patches are approved. Root completed the joined gates, pushed the release and
+verified the deployed screens and exact preservation of all 405 owner files.
+See [release evidence](release.md) and [deployment](deployment.md).
 
 ## Documentation and follow-up
 
