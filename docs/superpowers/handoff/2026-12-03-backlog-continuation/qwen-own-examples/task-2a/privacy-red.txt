@@ -1,0 +1,202 @@
+FFFFFF                                                                   [100%]
+=================================== FAILURES ===================================
+__ test_invalid_rows_have_private_safe_errors_and_tracebacks[extra-partition] __
+
+entry = 'partition', malformed = 'extra'
+
+    @pytest.mark.parametrize('entry', ['partition', 'build', 'start'])
+    @pytest.mark.parametrize('malformed', ['extra', 'surrogate'])
+    def test_invalid_rows_have_private_safe_errors_and_tracebacks(entry, malformed):
+        import traceback
+        secret = 'PRIVATE_REVIEW_SENTINEL_9b95'
+        rows = [r.model_dump(mode='json') for r in inputs()]
+        if malformed == 'extra':
+            rows[0]['unexpected_private_text'] = secret
+        else:
+            rows[0]['system'] = secret + '\ud800'
+        store = p.build_preparation(inputs(), prepared(inputs()), identity())
+        with pytest.raises(ValueError) as caught:
+            if entry == 'partition':
+                p.partition_inputs(rows)
+            elif entry == 'build':
+                p.build_preparation(rows, [], identity())
+            else:
+                p.require_start_data(store, rows, identity())
+>       assert str(caught.value) == 'invalid_row'
+E       AssertionError: assert '1 validation...tra_forbidden' == 'invalid_row'
+E         
+E         - invalid_row
+E         + 1 validation error for ExampleRow
+E         + unexpected_private_text
+E         +   Extra inputs are not permitted [type=extra_forbidden, input_value='PRIVATE_REVIEW_SENTINEL_9b95', input_type=str]
+E         +     For further information visit https://errors.pydantic.dev/2.14/v/extra_forbidden
+
+server/tests/test_qwen_examples_preparation.py:127: AssertionError
+____ test_invalid_rows_have_private_safe_errors_and_tracebacks[extra-build] ____
+
+entry = 'build', malformed = 'extra'
+
+    @pytest.mark.parametrize('entry', ['partition', 'build', 'start'])
+    @pytest.mark.parametrize('malformed', ['extra', 'surrogate'])
+    def test_invalid_rows_have_private_safe_errors_and_tracebacks(entry, malformed):
+        import traceback
+        secret = 'PRIVATE_REVIEW_SENTINEL_9b95'
+        rows = [r.model_dump(mode='json') for r in inputs()]
+        if malformed == 'extra':
+            rows[0]['unexpected_private_text'] = secret
+        else:
+            rows[0]['system'] = secret + '\ud800'
+        store = p.build_preparation(inputs(), prepared(inputs()), identity())
+        with pytest.raises(ValueError) as caught:
+            if entry == 'partition':
+                p.partition_inputs(rows)
+            elif entry == 'build':
+                p.build_preparation(rows, [], identity())
+            else:
+                p.require_start_data(store, rows, identity())
+>       assert str(caught.value) == 'invalid_row'
+E       AssertionError: assert '1 validation...tra_forbidden' == 'invalid_row'
+E         
+E         - invalid_row
+E         + 1 validation error for ExampleRow
+E         + unexpected_private_text
+E         +   Extra inputs are not permitted [type=extra_forbidden, input_value='PRIVATE_REVIEW_SENTINEL_9b95', input_type=str]
+E         +     For further information visit https://errors.pydantic.dev/2.14/v/extra_forbidden
+
+server/tests/test_qwen_examples_preparation.py:127: AssertionError
+____ test_invalid_rows_have_private_safe_errors_and_tracebacks[extra-start] ____
+
+entry = 'start', malformed = 'extra'
+
+    @pytest.mark.parametrize('entry', ['partition', 'build', 'start'])
+    @pytest.mark.parametrize('malformed', ['extra', 'surrogate'])
+    def test_invalid_rows_have_private_safe_errors_and_tracebacks(entry, malformed):
+        import traceback
+        secret = 'PRIVATE_REVIEW_SENTINEL_9b95'
+        rows = [r.model_dump(mode='json') for r in inputs()]
+        if malformed == 'extra':
+            rows[0]['unexpected_private_text'] = secret
+        else:
+            rows[0]['system'] = secret + '\ud800'
+        store = p.build_preparation(inputs(), prepared(inputs()), identity())
+        with pytest.raises(ValueError) as caught:
+            if entry == 'partition':
+                p.partition_inputs(rows)
+            elif entry == 'build':
+                p.build_preparation(rows, [], identity())
+            else:
+                p.require_start_data(store, rows, identity())
+>       assert str(caught.value) == 'invalid_row'
+E       AssertionError: assert '1 validation...tra_forbidden' == 'invalid_row'
+E         
+E         - invalid_row
+E         + 1 validation error for ExampleRow
+E         + unexpected_private_text
+E         +   Extra inputs are not permitted [type=extra_forbidden, input_value='PRIVATE_REVIEW_SENTINEL_9b95', input_type=str]
+E         +     For further information visit https://errors.pydantic.dev/2.14/v/extra_forbidden
+
+server/tests/test_qwen_examples_preparation.py:127: AssertionError
+_ test_invalid_rows_have_private_safe_errors_and_tracebacks[surrogate-partition] _
+
+entry = 'partition', malformed = 'surrogate'
+
+    @pytest.mark.parametrize('entry', ['partition', 'build', 'start'])
+    @pytest.mark.parametrize('malformed', ['extra', 'surrogate'])
+    def test_invalid_rows_have_private_safe_errors_and_tracebacks(entry, malformed):
+        import traceback
+        secret = 'PRIVATE_REVIEW_SENTINEL_9b95'
+        rows = [r.model_dump(mode='json') for r in inputs()]
+        if malformed == 'extra':
+            rows[0]['unexpected_private_text'] = secret
+        else:
+            rows[0]['system'] = secret + '\ud800'
+        store = p.build_preparation(inputs(), prepared(inputs()), identity())
+        with pytest.raises(ValueError) as caught:
+            if entry == 'partition':
+                p.partition_inputs(rows)
+            elif entry == 'build':
+                p.build_preparation(rows, [], identity())
+            else:
+                p.require_start_data(store, rows, identity())
+>       assert str(caught.value) == 'invalid_row'
+E       AssertionError: assert '1 validation...tring_unicode' == 'invalid_row'
+E         
+E         - invalid_row
+E         + 1 validation error for ExampleRow
+E         + system
+E         +   Input should be a valid string, unable to parse raw data as a unicode string [type=string_unicode, input_value='PRIVATE_REVIEW_SENTINEL_9b95\ud800', input_type=str]
+E         +     For further information visit https://errors.pydantic.dev/2.14/v/string_unicode
+
+server/tests/test_qwen_examples_preparation.py:127: AssertionError
+__ test_invalid_rows_have_private_safe_errors_and_tracebacks[surrogate-build] __
+
+entry = 'build', malformed = 'surrogate'
+
+    @pytest.mark.parametrize('entry', ['partition', 'build', 'start'])
+    @pytest.mark.parametrize('malformed', ['extra', 'surrogate'])
+    def test_invalid_rows_have_private_safe_errors_and_tracebacks(entry, malformed):
+        import traceback
+        secret = 'PRIVATE_REVIEW_SENTINEL_9b95'
+        rows = [r.model_dump(mode='json') for r in inputs()]
+        if malformed == 'extra':
+            rows[0]['unexpected_private_text'] = secret
+        else:
+            rows[0]['system'] = secret + '\ud800'
+        store = p.build_preparation(inputs(), prepared(inputs()), identity())
+        with pytest.raises(ValueError) as caught:
+            if entry == 'partition':
+                p.partition_inputs(rows)
+            elif entry == 'build':
+                p.build_preparation(rows, [], identity())
+            else:
+                p.require_start_data(store, rows, identity())
+>       assert str(caught.value) == 'invalid_row'
+E       AssertionError: assert '1 validation...tring_unicode' == 'invalid_row'
+E         
+E         - invalid_row
+E         + 1 validation error for ExampleRow
+E         + system
+E         +   Input should be a valid string, unable to parse raw data as a unicode string [type=string_unicode, input_value='PRIVATE_REVIEW_SENTINEL_9b95\ud800', input_type=str]
+E         +     For further information visit https://errors.pydantic.dev/2.14/v/string_unicode
+
+server/tests/test_qwen_examples_preparation.py:127: AssertionError
+__ test_invalid_rows_have_private_safe_errors_and_tracebacks[surrogate-start] __
+
+entry = 'start', malformed = 'surrogate'
+
+    @pytest.mark.parametrize('entry', ['partition', 'build', 'start'])
+    @pytest.mark.parametrize('malformed', ['extra', 'surrogate'])
+    def test_invalid_rows_have_private_safe_errors_and_tracebacks(entry, malformed):
+        import traceback
+        secret = 'PRIVATE_REVIEW_SENTINEL_9b95'
+        rows = [r.model_dump(mode='json') for r in inputs()]
+        if malformed == 'extra':
+            rows[0]['unexpected_private_text'] = secret
+        else:
+            rows[0]['system'] = secret + '\ud800'
+        store = p.build_preparation(inputs(), prepared(inputs()), identity())
+        with pytest.raises(ValueError) as caught:
+            if entry == 'partition':
+                p.partition_inputs(rows)
+            elif entry == 'build':
+                p.build_preparation(rows, [], identity())
+            else:
+                p.require_start_data(store, rows, identity())
+>       assert str(caught.value) == 'invalid_row'
+E       AssertionError: assert '1 validation...tring_unicode' == 'invalid_row'
+E         
+E         - invalid_row
+E         + 1 validation error for ExampleRow
+E         + system
+E         +   Input should be a valid string, unable to parse raw data as a unicode string [type=string_unicode, input_value='PRIVATE_REVIEW_SENTINEL_9b95\ud800', input_type=str]
+E         +     For further information visit https://errors.pydantic.dev/2.14/v/string_unicode
+
+server/tests/test_qwen_examples_preparation.py:127: AssertionError
+=========================== short test summary info ============================
+FAILED server/tests/test_qwen_examples_preparation.py::test_invalid_rows_have_private_safe_errors_and_tracebacks[extra-partition]
+FAILED server/tests/test_qwen_examples_preparation.py::test_invalid_rows_have_private_safe_errors_and_tracebacks[extra-build]
+FAILED server/tests/test_qwen_examples_preparation.py::test_invalid_rows_have_private_safe_errors_and_tracebacks[extra-start]
+FAILED server/tests/test_qwen_examples_preparation.py::test_invalid_rows_have_private_safe_errors_and_tracebacks[surrogate-partition]
+FAILED server/tests/test_qwen_examples_preparation.py::test_invalid_rows_have_private_safe_errors_and_tracebacks[surrogate-build]
+FAILED server/tests/test_qwen_examples_preparation.py::test_invalid_rows_have_private_safe_errors_and_tracebacks[surrogate-start]
+6 failed, 19 deselected in 0.44s

@@ -1,0 +1,134 @@
+{
+  "examples/standard_tools/chat_tuning/__init__.py": {
+    "baseline_sha256": "4545304294041d8cf08bb5b617f31c4410e0f0e27bf1282735b75ef977a5f90a",
+    "after_sha256": "4545304294041d8cf08bb5b617f31c4410e0f0e27bf1282735b75ef977a5f90a"
+  },
+  "examples/standard_tools/chat_tuning/checkpoint.py": {
+    "baseline_sha256": "cdc02b986a0b3ae7e18ae20e450450b46040b35188c16ecc84558fd73f8ebeec",
+    "after_sha256": "cdc02b986a0b3ae7e18ae20e450450b46040b35188c16ecc84558fd73f8ebeec"
+  },
+  "examples/standard_tools/chat_tuning/common.py": {
+    "baseline_sha256": "8c4260683b8ccdf81cae281933c9e72b90848ca58c09a559270a668b36b7aafd",
+    "after_sha256": "8c4260683b8ccdf81cae281933c9e72b90848ca58c09a559270a668b36b7aafd"
+  },
+  "examples/standard_tools/chat_tuning/evaluate.py": {
+    "baseline_sha256": "6c80e63efc57597e572336b086f0ebf02f3a4f965fe5a54f306f5d2fe672db0b",
+    "after_sha256": "6c80e63efc57597e572336b086f0ebf02f3a4f965fe5a54f306f5d2fe672db0b"
+  },
+  "examples/standard_tools/chat_tuning/maths.py": {
+    "baseline_sha256": "4c782dcac934d4af03189deaa50034a19f028b27076d98fe97c2c3bfb3c7cd86",
+    "after_sha256": "4c782dcac934d4af03189deaa50034a19f028b27076d98fe97c2c3bfb3c7cd86"
+  },
+  "examples/standard_tools/chat_tuning/prepare.py": {
+    "baseline_sha256": "53775ee9252b3d5396bd363ca31fa886b54076cc0723b47859fb42568b6004b9",
+    "after_sha256": "53775ee9252b3d5396bd363ca31fa886b54076cc0723b47859fb42568b6004b9"
+  },
+  "examples/standard_tools/chat_tuning/protocol.py": {
+    "baseline_sha256": "7beadc76449506d0ac1dc99bc8c933f12685694db800ef6d97f188d856e4f0da",
+    "after_sha256": "7beadc76449506d0ac1dc99bc8c933f12685694db800ef6d97f188d856e4f0da"
+  },
+  "examples/standard_tools/chat_tuning/recipe.py": {
+    "baseline_sha256": "c7657ddc1475b4fb363c1821c8b9d192ef94804ddb53609c113dc9913a594936",
+    "after_sha256": "c7657ddc1475b4fb363c1821c8b9d192ef94804ddb53609c113dc9913a594936"
+  },
+  "examples/standard_tools/chat_tuning/resources.py": {
+    "baseline_sha256": "ed0ce638e21837dd5ac25041a85baf64ab884f9b84eb42d784d064700d531d7e",
+    "after_sha256": "ed0ce638e21837dd5ac25041a85baf64ab884f9b84eb42d784d064700d531d7e"
+  },
+  "examples/standard_tools/chat_tuning/targets.py": {
+    "baseline_sha256": "2d3a7fba819a3f80af4a79f4f145a2e6f44f561f8d8ebe90f9a8af5dc8c1e778",
+    "after_sha256": "2d3a7fba819a3f80af4a79f4f145a2e6f44f561f8d8ebe90f9a8af5dc8c1e778"
+  },
+  "examples/standard_tools/chat_tuning/worker.py": {
+    "baseline_sha256": "38cfa37187b2c5598a3d6969aaf1d31ad1cac39ed02f6c6b45c93f98254ac23e",
+    "after_sha256": "38cfa37187b2c5598a3d6969aaf1d31ad1cac39ed02f6c6b45c93f98254ac23e"
+  },
+  "runtime/chat_tuning/README.md": {
+    "baseline_sha256": "abe52e74d8b26597d65d99c7620185f0977baa89396ce03df4cb642b1255bed9",
+    "after_sha256": "abe52e74d8b26597d65d99c7620185f0977baa89396ce03df4cb642b1255bed9"
+  },
+  "runtime/chat_tuning/numerical-history.json": {
+    "baseline_sha256": "05698ee7ffbb88a8cc1988e3071ad29cddbc32d8daa422366295f4d6820d2635",
+    "after_sha256": "05698ee7ffbb88a8cc1988e3071ad29cddbc32d8daa422366295f4d6820d2635"
+  },
+  "runtime/chat_tuning/policy.json": {
+    "baseline_sha256": "fec46308fac217351d632a79672139827bd9bf3fea6293b54ad43e66fc19d71e",
+    "after_sha256": "fec46308fac217351d632a79672139827bd9bf3fea6293b54ad43e66fc19d71e"
+  },
+  "runtime/chat_tuning/source-hashes.json": {
+    "baseline_sha256": "26ec2a92c9c2f1a2f8e7c4e6ee736287db0e474ea19441a978f8da9503f3e768",
+    "after_sha256": "26ec2a92c9c2f1a2f8e7c4e6ee736287db0e474ea19441a978f8da9503f3e768"
+  },
+  "server/modellab/tuning/chat_admission.py": {
+    "baseline_sha256": "f158c9d0ca5c18b0f78f1d2ddb5a2d8f65df9d628c5f5a70d57f31a70b2cd744",
+    "after_sha256": "f158c9d0ca5c18b0f78f1d2ddb5a2d8f65df9d628c5f5a70d57f31a70b2cd744"
+  },
+  "server/modellab/tuning/chat_asset_manifest.json": {
+    "baseline_sha256": "a9db7db2a2a90a8b70f8acc7ad747184156ceea17c172cd6160c29f477fd1e67",
+    "after_sha256": "a9db7db2a2a90a8b70f8acc7ad747184156ceea17c172cd6160c29f477fd1e67"
+  },
+  "server/modellab/tuning/chat_assets.py": {
+    "baseline_sha256": "fab54801d4dab2ee48a5650807e89071eac83129f578e63ecaf2f2dd0412c0ee",
+    "after_sha256": "fab54801d4dab2ee48a5650807e89071eac83129f578e63ecaf2f2dd0412c0ee"
+  },
+  "server/modellab/tuning/chat_assets_routes.py": {
+    "baseline_sha256": "87fceeb664ff474eea1f59932faa1e3d8ea587366ea5ef471aea2c99a2144821",
+    "after_sha256": "87fceeb664ff474eea1f59932faa1e3d8ea587366ea5ef471aea2c99a2144821"
+  },
+  "server/modellab/tuning/chat_comparison.py": {
+    "baseline_sha256": "b1cb534528e69c59ef57d22efd984787bd7d33da56be65f305ce920e824b653e",
+    "after_sha256": "b1cb534528e69c59ef57d22efd984787bd7d33da56be65f305ce920e824b653e"
+  },
+  "server/modellab/tuning/chat_comparison_status.py": {
+    "baseline_sha256": "ecb6abf5990f93bfb78def47c17d13147906f13e814c363c495e786918fce169",
+    "after_sha256": "ecb6abf5990f93bfb78def47c17d13147906f13e814c363c495e786918fce169"
+  },
+  "server/modellab/tuning/chat_custody.py": {
+    "baseline_sha256": "a7bd40f3c6115c0c04419e48978d65e13416e1b9c68a7cd581ecf2050ca2ccf4",
+    "after_sha256": "a7bd40f3c6115c0c04419e48978d65e13416e1b9c68a7cd581ecf2050ca2ccf4"
+  },
+  "server/modellab/tuning/chat_device_probe.py": {
+    "baseline_sha256": "b50b0e4fd7a0a12f16f5de3b9f8ef09882e6f1dce1e8d36667e36d9095791d9c",
+    "after_sha256": "b50b0e4fd7a0a12f16f5de3b9f8ef09882e6f1dce1e8d36667e36d9095791d9c"
+  },
+  "server/modellab/tuning/chat_evaluation.py": {
+    "baseline_sha256": "47252fe595806939201926af56e1a1b87601cc649357ce0fac2cc368b6e5d1be",
+    "after_sha256": "47252fe595806939201926af56e1a1b87601cc649357ce0fac2cc368b6e5d1be"
+  },
+  "server/modellab/tuning/chat_lesson_contract.py": {
+    "baseline_sha256": "ebdd8ddfc2fe19c9c14e2c65c36e2ca81db6701056d56728023b14925f3baf83",
+    "after_sha256": "ebdd8ddfc2fe19c9c14e2c65c36e2ca81db6701056d56728023b14925f3baf83"
+  },
+  "server/modellab/tuning/chat_ownership.py": {
+    "baseline_sha256": "572081503c1505b1440c02c996538daae0fb761b12175bc5abdd6657327cd76e",
+    "after_sha256": "572081503c1505b1440c02c996538daae0fb761b12175bc5abdd6657327cd76e"
+  },
+  "server/modellab/tuning/chat_process.py": {
+    "baseline_sha256": "fdbff3b121a837fabf4f24697e0f6d6b8354cf2be6d234fbdb217990f06fca0a",
+    "after_sha256": "fdbff3b121a837fabf4f24697e0f6d6b8354cf2be6d234fbdb217990f06fca0a"
+  },
+  "server/modellab/tuning/chat_protocol.py": {
+    "baseline_sha256": "7beadc76449506d0ac1dc99bc8c933f12685694db800ef6d97f188d856e4f0da",
+    "after_sha256": "7beadc76449506d0ac1dc99bc8c933f12685694db800ef6d97f188d856e4f0da"
+  },
+  "server/modellab/tuning/chat_results.py": {
+    "baseline_sha256": "14094c9b95a0364028de82b00dc38c559b7fa0a7f5a8826139e021debecc8e13",
+    "after_sha256": "14094c9b95a0364028de82b00dc38c559b7fa0a7f5a8826139e021debecc8e13"
+  },
+  "server/modellab/tuning/chat_run.py": {
+    "baseline_sha256": "0a1957a9e2fe7217657b631eb999a393b33e9847627e847a65801028388a83fd",
+    "after_sha256": "0a1957a9e2fe7217657b631eb999a393b33e9847627e847a65801028388a83fd"
+  },
+  "server/modellab/tuning/chat_run_routes.py": {
+    "baseline_sha256": "c28bd80457626e9b1c4f43ed02b73b0568dda3901e9573a5f3c0e151d7a92691",
+    "after_sha256": "c28bd80457626e9b1c4f43ed02b73b0568dda3901e9573a5f3c0e151d7a92691"
+  },
+  "server/modellab/tuning/chat_saved.py": {
+    "baseline_sha256": "3db50ab67f34e383df1f0542fcb6a3beac11a9120a9d7d4a652fda4bc55165d9",
+    "after_sha256": "3db50ab67f34e383df1f0542fcb6a3beac11a9120a9d7d4a652fda4bc55165d9"
+  },
+  "server/modellab/tuning/chat_services.py": {
+    "baseline_sha256": "34bd0aa79a94adb54e1802523870ff461cda72db7a53c4d70c253f48a41971e0",
+    "after_sha256": "34bd0aa79a94adb54e1802523870ff461cda72db7a53c4d70c253f48a41971e0"
+  }
+}
