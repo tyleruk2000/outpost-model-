@@ -11,7 +11,7 @@ from modellab.tuning import chat_evaluation as e, chat_device_probe as d, chat_p
 
 @pytest.fixture
 def injected_lifecycle(tmp_path,monkeypatch):
-    children=[];fds=[];attempts=[];original_popen=subprocess.Popen
+    children=[];workers=[];attempts=[];original_popen=subprocess.Popen
     identity=c.RunIdentity.model_validate(c.contract_examples()['comparison']['identity'])
     saved=SimpleNamespace(revision=hashlib.sha256(b'x').hexdigest(),handle=SimpleNamespace(open=lambda:io.BytesIO(b'x')),recheck=lambda:None)
     receipt=SimpleNamespace(asset_revision=c.ASSET_REVISION,recheck=lambda *a:None)
@@ -19,7 +19,7 @@ def injected_lifecycle(tmp_path,monkeypatch):
         attempts.append(self.arm);fd=os.open(tmp_path/'isolated-slot',os.O_CREAT|os.O_RDWR,0o600)
         try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BaseException:os.close(fd);raise
-        self.lock_fd=fd;fds.append(fd)
+        self.lock_fd=fd;workers.append(self)
     def spawn(*args,**kwargs):
         child=original_popen([sys.executable,'-c','import time; time.sleep(30)'],**kwargs)
         wait=child.wait
@@ -43,9 +43,12 @@ def injected_lifecycle(tmp_path,monkeypatch):
             child.wait=wait
             if child.poll() is None:child.kill()
             child.wait(timeout=3)
-        for fd in fds:
-            try:os.close(fd)
-            except OSError:pass
+        # Finish through the owner: raw close(fd) leaves a stale descriptor on
+        # the worker and can race its watchdog after that number is reused.
+        for worker in workers:
+            worker.abort()
+        assert all(worker.lock_fd is None for worker in workers), 'Fixture left stale descriptor custody'
+        assert all(worker._watchdog_thread is None or not worker._watchdog_thread.is_alive() for worker in workers)
 
 
 def assert_recoverable(error,children):
