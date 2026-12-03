@@ -14,6 +14,15 @@ from . import gpt2_contracts as c
 from .gpt2_assets import HeldDirectory, bounded_names, digest, read_metadata, strict_json, write_metadata, CleanupUnconfirmed, cleanup_owned, worker_unsettled, refusal_reason
 
 
+def _refuse_run_operation(folder):
+    try:
+        os.stat('run.json', dir_fd=folder.fd, follow_symlinks=False)
+    except FileNotFoundError:
+        folder.recheck()
+        return
+    raise ValueError('Conflicting run operation record')
+
+
 @dataclass
 class Job:
     info: c.JobInfo
@@ -41,6 +50,7 @@ class JobService:
         self._lock = threading.RLock()
         self._jobs = {}
         self._operations = {}
+        self._run_operations = set()
         self._closed = False
         self._unreconciled = False
         if self.root.exists():
@@ -50,6 +60,20 @@ class JobService:
                     if not re.fullmatch(r'[0-9a-f-]{36}', name):
                         continue
                     with HeldDirectory(self.root / name) as owned:
+                        entries = bounded_names(owned.fd, 4096)
+                        if 'run.json' in entries:
+                            if 'job.json' in entries:
+                                raise ValueError('Ambiguous product operation records')
+                            from modellab.tuning.chat_ownership import validate_gpt2_run_record
+                            value = strict_json(read_metadata(owned, 'run.json', 65536))
+                            validate_gpt2_run_record(value, name)
+                            owned.recheck()
+                            if bounded_names(owned.fd, 4096) != entries:
+                                raise ValueError('Operation entries changed during recovery')
+                            # Classification is not child reconciliation. Every launch
+                            # and reset still uses the shared nested ownership guard.
+                            self._run_operations.add(name)
+                            continue
                         value = strict_json(read_metadata(owned, 'job.json', 65536))
                     if set(value) != {'info','request','source_id','effective_private'}:
                         raise ValueError('Job record differs')
@@ -89,10 +113,12 @@ class JobService:
                 pass
             root.recheck()
         with HeldDirectory(self.root / job.info.operation_id) as folder:
+            _refuse_run_operation(folder)
             name = '.job_' + uuid4().hex
             write_metadata(folder, name, dict(info=job.info.model_dump(), request=job.request.model_dump(),
                            source_id=job.source_id, effective_private=job.effective_private))
             folder.recheck()
+            _refuse_run_operation(folder)
             os.replace(name, 'job.json', src_dir_fd=folder.fd, dst_dir_fd=folder.fd)
             os.fsync(folder.fd)
         self.notify({'type':'gpt2.job', 'job_id':job.info.job_id, 'status':job.info.status})
@@ -119,6 +145,13 @@ class JobService:
         with self._lock:
             if self._closed or self._unreconciled or self.lease_factory is None or any(j.custody is not None for j in self._jobs.values()):
                 raise ValueError('Shared scheduler ownership is unavailable')
+            if request.operation_id in self._run_operations:
+                raise ValueError('Conflicting run operation retry')
+            try:
+                with HeldDirectory(self.root / request.operation_id) as folder:
+                    _refuse_run_operation(folder)
+            except FileNotFoundError:
+                pass
             previous = self._operations.get(request.operation_id)
             if previous:
                 job = self._jobs[previous]

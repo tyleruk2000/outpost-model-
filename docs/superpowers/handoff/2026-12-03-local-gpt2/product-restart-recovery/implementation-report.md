@@ -1,0 +1,13 @@
+# Restart records fix1 — same-session collision
+
+Frozen candidate `/private/tmp/gpt2-restart-records-fix1/tree`. Original candidate/package preserved. Full baseline remains root `fbf17109c5612517415438e5fdc3e1fcad5214c9` at `/private/tmp/gpt2-restart-records/baseline`.
+
+Full patch `34829ef5f85a015a63064b1760a295d3decd497dc7880d5326e8239442ee4465`; incremental patch `1cc0286a6a8c973f5a81189de2a13de1397ae12f987068617afb1d7388174437`. Four full-patch files; incremental changes only jobs, its new restart tests, and source manifest. Shared strict guard validator unchanged from original candidate.
+
+The review correctly found that the recovered UUID set does not cover a training attempt created after service construction. Submit now checks the actual held operation directory before registering a job or pending custody. Every _save also checks the held directory before temporary metadata creation and immediately before job.json replacement, including error-status publication. Any run.json entry (including untrusted types) refuses; ordinary existing job retries retain their path. Real training attempts create their operation directory exclusively before writing run.json, so they cannot claim a directory already created by a job. This is not a promise of atomicity against arbitrary external filesystem mutation after the final check; the existing shared guard still refuses ambiguous ownership.
+
+Two new regressions RED before correction: same-session run UUID refuses before custody/job registration; run.json appearing during metadata write preserves the previous job.json. Additional coverage verifies late collision also prevents the exception-handler _save from writing a job record, retains _unreconciled plus cleanup_error, and starts no thread. Temporary evidence is retained in that uncertain path; no unrelated data or run record is deleted.
+
+Final focused joined parent/docs suite **183 passed in 2.83s** (`green-final.log`). Original independent collision probe **1 passed in 0.90s** against fix1. Actual normal checked_sources source-lock test **1 passed in 1.88s**. Command list is the original report's scoped suite with candidate path changed to fix1; the original probe used PYTHONPATH pointing to fix1 server and server/tests. No real app network listener, native/model jobs, root edits, or prior-proof relabelling.
+
+Source revision now `28454383ed4525ffee94a8616daccc160547dda69996254dac6bc5a36ada3b67`, unchanged 38-member inventory and policy. New source needs fresh root actual proof after independent review/integration. Original restart fix report still documents the full change and initial actual create_app RED.

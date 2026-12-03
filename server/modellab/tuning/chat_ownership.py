@@ -127,16 +127,24 @@ _GPT2_JOB = re.compile(r'gpt2-worker-[0-9a-f]{32}\Z')
 _GPT2_AUXILIARY = re.compile(r'(?:\.(?:job|run)_[0-9a-f]{32}|outside-sentinel-gpt2-worker-[0-9a-f]{32})\Z')
 
 
+def validate_gpt2_run_record(value, name):
+    """Validate a run attempt identity without claiming its child has settled."""
+    from uuid import UUID
+    if str(UUID(name)) != name:
+        raise ValueError('Unexpected operation directory')
+    if (not isinstance(value, dict)
+            or set(value) != {'version','kind','run_id','lineage_revision','operation_id','phase'}
+            or type(value['version']) is not int or value['version'] != 1 or value['kind'] != 'train'
+            or value['operation_id'] != name or not isinstance(value['phase'], str) or value['phase'] not in {'queued','running','settled','interrupted'}
+            or not isinstance(value['run_id'],str) or not re.fullmatch('[0-9a-f]{12}',value['run_id'])
+            or not isinstance(value['lineage_revision'],str) or not re.fullmatch('[0-9a-f]{64}',value['lineage_revision'])):
+        raise ValueError('Invalid run-owned operation identity')
+
+
 def _gpt2_run_operation(operation, name, budget):
     with _opened(operation, 'run.json', directory=False), ExitStack() as proofs:
         value = _read_json(operation, 'run.json', MAX_JOB_METADATA_BYTES, budget)
-        if (not isinstance(value, dict)
-                or set(value) != {'version','kind','run_id','lineage_revision','operation_id','phase'}
-                or type(value['version']) is not int or value['version'] != 1 or value['kind'] != 'train'
-                or value['operation_id'] != name or value['phase'] not in {'queued','running','settled','interrupted'}
-                or not isinstance(value['run_id'],str) or not re.fullmatch('[0-9a-f]{12}',value['run_id'])
-                or not isinstance(value['lineage_revision'],str) or not re.fullmatch('[0-9a-f]{64}',value['lineage_revision'])):
-            raise ValueError('Invalid run-owned operation identity')
+        validate_gpt2_run_record(value, name)
         from modellab.fine_tuning.gpt2_run_no_native import NAME,MAX_BYTES,validate_run
         no_native=None
         children = 0
