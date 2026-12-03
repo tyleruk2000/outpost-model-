@@ -1,0 +1,5 @@
+{
+  "examples/standard_tools/gpt2_product/supervision.py": "8704f3573c6446113db3ae91662fb63ecacaa5bfe1cf9a4988e9d024e312b463",
+  "examples/standard_tools/tests/test_gpt2_product_admission.py": "b7757dde21db99a997e1c920406c5f7b95004038f25f7b1875073cfd4cf537f2",
+  "runtime/gpt2_product/source-hashes.json": "df2431e77d486451f251ed23cc26e0ad557ac7be647a2261b897b7fb9cba249e"
+}

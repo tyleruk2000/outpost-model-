@@ -1,0 +1,53 @@
+"""Passive product composition with current operator authority and shared custody.
+
+Configuration authorises only its named sources; it never opens their contents.
+An approval file is operator supplied and must match the frozen production policy.
+Neither configuration nor this factory activates a model or approves a fixture.
+"""
+import os
+
+from modellab.errors import LabError
+from modellab import retention_host
+from modellab.tuning.chat_ownership import assert_jobs_settled
+
+from .gpt2_assets import AssetService, GuardedExecutor, Permission, digest
+from .gpt2_jobs import JobService
+
+
+def open_services(data_dir, worker, bus, *, host=None):
+    """Bind passive assets and explicit jobs to this app's concrete scheduler."""
+    executor = GuardedExecutor(approval_file=os.environ.get('MODELLAB_GPT2_APPROVAL_FILE'),
+                               production_lease_verifier=worker.verifies_auxiliary_lease)
+    assets = AssetService(data_dir, policy_revision=executor.trusted_policy_revision(), executor=executor)
+
+    def permission(source_id):
+        sources, revision = assets._config()
+        source = sources.get(source_id)
+        return Permission(source is not None,
+                          digest({'configuration': revision, 'source_id': source_id}),
+                          source.private if source is not None else False)
+
+    def reconciled(_info):
+        try:
+            assert_jobs_settled(data_dir)
+            return True
+        except (LabError, OSError, ValueError, RuntimeError):
+            return False
+
+    def lease_factory(*, operation_id, kind, check_stop):
+        # Before every kind, including scans; never exclude the current operation.
+        # A queued, checked no-child record is accepted by the shared guard.
+        assert_jobs_settled(data_dir)
+        return worker.auxiliary_job(operation_id=operation_id, kind=kind, check_stop=check_stop)
+
+    assets.permission = permission
+    jobs = JobService(assets, lease_factory=lease_factory, ownership_reconciled=reconciled,
+                      notify=bus.publish,
+                      start_thread=lambda thread: retention_host.start_thread(thread, host=host))
+    return assets, jobs
+
+
+def close_services(assets, jobs):
+    """Keep asset handles owned if job teardown cannot be confirmed."""
+    jobs.close()
+    assets.close()

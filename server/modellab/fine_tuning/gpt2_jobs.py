@@ -28,11 +28,12 @@ class Job:
 
 
 class JobService:
-    def __init__(self, assets, *, lease_factory=None, ownership_reconciled=None, notify=None):
+    def __init__(self, assets, *, lease_factory=None, ownership_reconciled=None, notify=None, start_thread=None):
         self.assets = assets
         self.root = assets.data_dir / 'gpt2-work'
         self.lease_factory = lease_factory
         self.notify = notify or (lambda _: None)
+        self.start_thread = start_thread or (lambda thread: thread.start())
         self._lock = threading.RLock()
         self._jobs = {}
         self._operations = {}
@@ -113,7 +114,15 @@ class JobService:
             self._operations[request.operation_id] = info.job_id
             self._save(job)
             job.thread = threading.Thread(target=self._run, args=(job,), name='gpt2-'+info.job_id, daemon=True)
-            job.thread.start()
+            try:
+                self.start_thread(job.thread)
+            except BaseException:
+                if job.thread.ident is None:
+                    job.thread = None
+                    job.info = job.info.model_copy(update={'status':'failed', 'result':None,
+                        'error':c.Reason(code='work_refused', message='Background ownership could not be registered. Retry after the lab is idle.')})
+                    self._save(job)
+                raise
             return info
 
     def _run(self, job):

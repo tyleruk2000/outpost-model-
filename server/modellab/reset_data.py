@@ -35,6 +35,9 @@ COLLECTIONS = {
     "embedding_corpora": "Embedding corpora, copied source text, questions and grades",
     "chat-tuning-assets": "Copied chat training model and prepared lesson inputs",
     "chat-tuning-jobs": "Chat training worker and device check records",
+    "gpt2-work": "GPT-2 product job and worker records",
+    "gpt2-assets": "Owned GPT-2 model copies and admission evidence",
+    "gpt2-preparations": "Owned GPT-2 prepared lesson inputs",
     "minilm-work": "Interrupted MiniLM working files",
     "minilm-exports": "Local MiniLM inference exports",
     "knowledge_bases": "Knowledge-base snapshots, source text, questions and saved answers",
@@ -44,7 +47,7 @@ COLLECTIONS = {
 }
 # Some workers remove their task-register entry before their last write. Keep this
 # list alongside the actual thread names whenever adding a new background writer.
-WRITER_PREFIXES = ("chat-tuning-assets-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-")
+WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-")
 WRITER_NAMES = {"encode", "queue-hand-over"}
 
 
@@ -154,7 +157,7 @@ def _assert_idle(state):
 
     assert_jobs_settled(state.data_dir)
 
-    if (state.worker.work_status()[2] or state.chat_assets.busy() or state.chat_runs.busy
+    if (state.worker.work_status()[2] or (getattr(state, "gpt2_jobs", None) is not None and state.gpt2_jobs.active()) or state.chat_assets.busy() or state.chat_runs.busy
             or active_session_count(state.data_dir) or state.ngram.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
             or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied):
         raise busy()
@@ -259,7 +262,10 @@ def reset(body: ResetRequest, request: Request):
                 root, entries = selected()
                 from modellab.tuning.chat_ownership import assert_jobs_settled
                 assert_jobs_settled(state.data_dir)
+                _assert_idle(state)
                 deletion_started = True
+                from modellab.fine_tuning import gpt2_services
+                gpt2_services.close_services(state.gpt2_assets, state.gpt2_jobs)
                 for entry in entries:
                     path = root / entry["path"]
                     if path.is_symlink() or not path.is_dir():
@@ -280,6 +286,9 @@ def reset(body: ResetRequest, request: Request):
             reopen_downloads()
             state.chat_assets, state.chat_runs = chat_services.open_services(
                 state.data_dir, state.worker, state.downloads)
+            state.gpt2_assets, state.gpt2_jobs = gpt2_services.open_services(
+                state.data_dir, state.worker, state.bus, host=host)
+            state.tasks.gpt2_jobs = state.gpt2_jobs
         state.downloads.start_scheduler()
         state.bus.publish({"type": "lab.reset"})
     except Exception as error:

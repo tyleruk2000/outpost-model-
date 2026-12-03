@@ -232,7 +232,13 @@ def test_source_lock_and_metadata_bounds_match_frozen_dependencies():
         'examples/standard_tools/gpt2_product/supervision.py','examples/standard_tools/gpt2_product/worker.py',
         'server/modellab/fine_tuning/gpt2_contracts.py','server/modellab/fine_tuning/gpt2_assets.py',
         'server/modellab/fine_tuning/gpt2_jobs.py','server/modellab/fine_tuning/gpt2_routes.py'})
+    required.update({'server/modellab/fine_tuning/gpt2_services.py',
+        'server/modellab/fine_tuning/gpt2_preparation.py',
+        'examples/standard_tools/gpt2_product/preparation.py',
+        'server/modellab/training/auxiliary.py','server/modellab/training/worker.py'})
     assert set(lock)==required
+    from gpt2_product.supervision import checked_sources
+    assert checked_sources() == hashlib.sha256(json.dumps(lock, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
     assert all(hashlib.sha256((root/name).read_bytes()).hexdigest()==digest for name,digest in lock.items())
     assert a.product_policy()['file_limits']==a.FILE_LIMITS
     assert a.product_policy()['max_bundle_bytes']==a.MAX_BUNDLE_BYTES

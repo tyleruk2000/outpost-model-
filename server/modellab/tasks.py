@@ -88,7 +88,8 @@ class TaskBoard:
     the list. `worker` is the training worker (its run and the queue's store).
     """
 
-    def __init__(self, data_dir: Path, worker, recorder=None, knowledge=None) -> None:
+    def __init__(self, data_dir: Path, worker, recorder=None, knowledge=None, gpt2_jobs=None) -> None:
+        self.gpt2_jobs = gpt2_jobs
         self.recorder = recorder
         self.knowledge = knowledge
         self.data_dir = Path(data_dir)
@@ -176,6 +177,10 @@ class TaskBoard:
             found.append(recorder_task)
         if self.knowledge is not None and (knowledge_task := self.knowledge.task()):
             found.append(knowledge_task)
+        if self.gpt2_jobs is not None:
+            found.extend(self._task("gpt2", info.job_id, "Local GPT-2 " + info.kind,
+                                    info.status, {"job_id": info.job_id})
+                         for info in self.gpt2_jobs.active())
         order = {"running": 0, "waiting": 1, "queued": 2}
         return sorted(found, key=lambda task: (order.get(task["state"], 3), task["started_at"] or ""))
 
@@ -185,7 +190,8 @@ class TaskBoard:
         return (len(self._build_ids()) + len(self._conversion_ids()) + len(tokens) + len(characters)
                 + len(self._encode_jobs()) + int(self._neuron_job() is not None) + training
                 + int(self.recorder is not None and self.recorder.task_running)
-                + int(self.knowledge is not None and self.knowledge.busy()))
+                + int(self.knowledge is not None and self.knowledge.busy())
+                + (len(self.gpt2_jobs.active()) if self.gpt2_jobs is not None else 0))
 
     def _dataset_name(self, dataset_id: str) -> str:
         from modellab.datasets.store import read_dataset

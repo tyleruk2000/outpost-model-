@@ -1,0 +1,57 @@
+{
+  "files": {
+    "server/modellab/app.py": {
+      "before": "c040a4ad3fb07d5547ac14572185ea6362d15e935e93dad2047dd1995f836eda",
+      "after": "a4b95cb1cee0791da6471f79510c4dcee76b1b875315590a3110515cef3795c6"
+    },
+    "server/modellab/reset_data.py": {
+      "before": "29e3cb0b7ca1e94ebefe38130aadbda0cb3fe038b4c95c17acc9cfec1fb71f12",
+      "after": "eac40df864b3c90087b9839884dd50f6001560d373f5d4feab2f42af03cc74a8"
+    },
+    "server/modellab/tasks.py": {
+      "before": "698478ee913f780bc5d446faf8cd5ba67a848adb710e010859877c6e73be53c0",
+      "after": "b8fd3d43228b347431cc2a8c68336058c92ca4d4d38cd62347ac30cfdbc457d3"
+    },
+    "server/modellab/fine_tuning/gpt2_services.py": {
+      "before": null,
+      "after": "e096905d419157683146498359a34c743222078e22410e5d7338c8a165048c5a"
+    },
+    "server/modellab/fine_tuning/gpt2_jobs.py": {
+      "before": "9845d7732aa5f3dfba05ef794532859ad2cafbcfbac21f22494fbd436792be6c",
+      "after": "19b068fb9442ee2b34de2c2e2015c4ad48ff58166ed1f076ab86991b5996e66e"
+    },
+    "runtime/gpt2_product/source-hashes.json": {
+      "before": "ba19b2e9b9540d3c1722fa04a05add64f73bf1e82db0effa95c2c5dc90edf69d",
+      "after": "94e2038739ee459fce5daeb05f9fea855ced10721361bac8f7a7392080966db3"
+    },
+    "server/tests/test_gpt2_services.py": {
+      "before": null,
+      "after": "d1419d1c85870a1e157c297976216af109ec8f759b94c5d92e7f042a42ac414b"
+    },
+    "examples/standard_tools/tests/test_gpt2_product_admission.py": {
+      "before": "0a55f4173e2af1d7e100d5ac8ed49272776cb4f12b66e3d49ac18c54d14da0c8",
+      "after": "a168fd2cf09b3afd9f4ebaf6d4d71be81c65f3cfa1603ec29785bc5d53ccfa5b"
+    }
+  },
+  "patch_sha256": "8dfbff221775969b6e20d411b102b03d15bd8a4268c10adb7776c91ef28606c6",
+  "source_revisions": {
+    "before": "5d9f8e185451728f26fcb6d535921750f0541c68e8b873bc314dd914c47c2a99",
+    "after": "4f74ff037ad572a463c9519015a864b42271251b44845205493a92b2ba584262"
+  },
+  "preserved": {
+    "examples/standard_tools/gpt2_tuning/__init__.py": "88d69af94ebf5f255286a4c8e284d7f41faf1ed2654c121c230bb4cd0f12d59c",
+    "examples/standard_tools/gpt2_tuning/checkpoint.py": "d76e91480834308001552462ea75d3812c83a3518b31c9b8e19e83ac19af0a6e",
+    "examples/standard_tools/gpt2_tuning/fullsize.py": "b8cdb9d5b96e82f00d0b0c5ba33ce10409f8eb9d70ea6657ce072cb91409946a",
+    "examples/standard_tools/gpt2_tuning/inputs.py": "5aea5c0c0a5dc97e76a7c4c65addf36856cfefe26dda490708d0028b99c231db",
+    "examples/standard_tools/gpt2_tuning/probe.py": "a60c3a7eadedc486dca265390738eb9f291fc62064f8505429f5de59f5ba49e6",
+    "examples/standard_tools/gpt2_tuning/protocol.py": "4ee0f4ee89f8d17a45b8ec298be1ae4f51228b77e8c12be23c918cbcd98dc2e8",
+    "examples/standard_tools/gpt2_tuning/publication.py": "56171aa23ec853a2f895fc91165aedde9a1b792488d6195d1076178ac10fd476",
+    "examples/standard_tools/gpt2_tuning/recipe.py": "3946b86ad0494e1e6291ab09735a016b12064ee398e3dd21d89a086507f4cb9b",
+    "examples/standard_tools/gpt2_tuning/supervision.py": "a3934a54b3135238bd79c54c64f501d9215793cbc78922c2b4ea168fbe5c2f29",
+    "examples/standard_tools/gpt2_tuning/worker.py": "c260881a05d3bfc96fa2ecea07ec4dc3f68c282153f9c497990f62f7353bba8e",
+    "runtime/gpt2_product/policy.json": "630f9100b647de084c1af70ceb086f9ea29cc89401e35f97aeac7cc593f9d9fe",
+    "server/modellab/fine_tuning/gpt2_contracts.py": "1d11bd62b6fa3efdeb7e3edbff8d43211ac1c2a6b79a43739f5a2a5497e1cd8f",
+    "server/modellab/training/worker.py": "407ea959e0e3e773cd193a0adcc3e4cbc4a6e2c92df9ca528259c622a7e77094",
+    "server/modellab/training/auxiliary.py": "643e85f3636594b50cb834a2100cee60a61eaaced8f3c5ee7c7c3f8da7c582e4"
+  }
+}

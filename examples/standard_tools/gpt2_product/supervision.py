@@ -91,6 +91,11 @@ SOURCE_FILES=(
     'server/modellab/fine_tuning/gpt2_assets.py',
     'server/modellab/fine_tuning/gpt2_jobs.py',
     'server/modellab/fine_tuning/gpt2_routes.py',
+    'server/modellab/fine_tuning/gpt2_services.py',
+    'server/modellab/fine_tuning/gpt2_preparation.py',
+    'examples/standard_tools/gpt2_product/preparation.py',
+    'server/modellab/training/auxiliary.py',
+    'server/modellab/training/worker.py',
 )
 
 

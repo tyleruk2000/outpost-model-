@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 
 from modellab.recorder import routes as recorder_routes
 from modellab.recorder.service import RecorderService
+from modellab.fine_tuning import gpt2_routes, gpt2_services
 from modellab import access, events, reset_data, retention_host, settings, storage_routes, tasks
 from modellab.chat import routes as chat_routes
 from modellab.config import REPO_ROOT, WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
@@ -267,6 +268,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         await stop_owned(neurons.stop_building, data_dir, bus=app.state.bus)
         # A dataset still downloading stops at its next chunk and is marked interrupted.
         await stop_owned(store.stop_building, data_dir)
+        await stop_owned(gpt2_services.close_services, app.state.gpt2_assets, app.state.gpt2_jobs)
         await stop_owned(_close_chat_assets, app.state.chat_assets)
         # A download stops where it is and carries on from its partial file next time.
         await stop_owned(downloads.close_service, data_dir)
@@ -333,6 +335,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     storage_routes.clear_interrupted_deletes(data_dir)
     runs = RunStore(data_dir)
     app.state.worker = TrainingWorker(data_dir, app.state.bus, runs)
+    app.state.gpt2_assets, app.state.gpt2_jobs = gpt2_services.open_services(
+        data_dir, app.state.worker, app.state.bus, host=host)
     app.state.lab = Lab(data_dir, worker=app.state.worker)
     install_error_handler(app)
     app.state.reset_gate = reset_data.ResetGate()
@@ -364,7 +368,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         data_dir, app.state.worker, app.state.downloads)
     store.fail_interrupted_builds(data_dir, app.state.downloads)
     # The tasks list keeps up with the progress events of the lab's background work.
-    app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker, app.state.recorder, app.state.knowledge)
+    app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker, app.state.recorder, app.state.knowledge, app.state.gpt2_jobs)
     app.state.bus.listen(app.state.tasks.listen)
     registry.register_builtin()
     # Read the code excerpts now, so a broken region fails here, not on a request.
@@ -386,6 +390,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(tokenisers_routes.router)
     app.include_router(kinds_routes.router)
     app.include_router(runs_routes.router)
+    app.include_router(gpt2_routes.router)
     app.include_router(native_fine_tuning_router)
     app.include_router(chat_assets_routes.router)
     app.include_router(chat_run_routes.router)

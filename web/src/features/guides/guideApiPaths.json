@@ -34,6 +34,8 @@
   "/api/experiments",
   "/api/experiments/catalogue",
   "/api/experiments/{experiment_id}",
+  "/api/fine-tuning/gpt2/jobs/{job_id}",
+  "/api/fine-tuning/gpt2/sources",
   "/api/hardware",
   "/api/hub/datasets",
   "/api/hub/datasets/{dataset_id}",
