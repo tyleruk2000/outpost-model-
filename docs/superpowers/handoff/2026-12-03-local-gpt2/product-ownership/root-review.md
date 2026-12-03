@@ -1,0 +1,7 @@
+# Independent root review of GPT-2 prior-job guard
+
+Accepted the exact two-file patch `8d966396a2c751896fc6e3ded1a19b09b2f160f093fcb6a1d4969ff5e5d848df`. Root inspected the extended walker and its tests independently of its author, including no-follow descriptor lifetimes, operation identity, held job metadata across child inspection, aggregate entry/byte budgets, strict terminal receipt fields and the queued/no-child exception. No material finding remains.
+
+The queued exception relies on the explicit JobService ordering: persist queued metadata, acquire the real shared lease, persist running, then construct a native worker. Actual child directories require terminal evidence regardless of operation status. Scan-only records use the strict existing request/job contracts. Interrupted or failed no-child admission deliberately remains unresolved; there is no guessed process recovery or deletion of lock files. Future prepare/compare schemas require a reviewed extension.
+
+Root joined verification: **149 passed in 3.45 seconds**, covering new GPT-2 ownership tests, original Qwen ownership/app tests and the initial auxiliary checks. This includes the authored harmless child lifecycle; no model was loaded. Numerical/source-locked workers are unchanged. Root auxiliary scheduling changes are a separate unreviewed component and were not accepted by this guard review. Full product activation and release remain later gates.

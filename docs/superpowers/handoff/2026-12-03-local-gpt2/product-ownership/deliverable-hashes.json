@@ -1,0 +1,14 @@
+{
+  "base": "ee74d6ecd2c947ea9f90052d5afc48f690afa4d7",
+  "patch_sha256": "8d966396a2c751896fc6e3ded1a19b09b2f160f093fcb6a1d4969ff5e5d848df",
+  "files": {
+    "server/modellab/tuning/chat_ownership.py": {
+      "before": "8ddeccdc117ceb71c462c2775eb3835200576543917ad2923b914dc19bae0388",
+      "after": "fc5f10e89e74ddc88df42f15015d23a112b03258844e6ac096dc5fdf876a3f08"
+    },
+    "server/tests/test_gpt2_ownership.py": {
+      "before": null,
+      "after": "fcbf9c9126bc465fcacc80bac6d250dee9dd5f3387766ca524cd9bddcafa7d60"
+    }
+  }
+}

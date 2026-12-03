@@ -53,11 +53,26 @@ def _unique_object(pairs):
     return result
 
 
-def _receipt(job, remaining):
-    with _opened(job, 'supervisor.json', directory=False) as fd:
+class _Budget:
+    def __init__(self):
+        self.entries = 0
+        self.bytes = 0
+
+    def entry(self):
+        self.entries += 1
+        if self.entries > MAX_ENTRIES:
+            raise ValueError('Too many managed entries')
+
+    def consume(self, size, limit):
+        if size < 0 or size > limit or self.bytes + size > MAX_TOTAL_BYTES:
+            raise ValueError('Managed metadata exceeds inspection bound')
+        self.bytes += size
+
+
+def _read_json(parent, name, limit, budget):
+    with _opened(parent, name, directory=False) as fd:
         size = os.fstat(fd).st_size
-        if size > min(MAX_RECEIPT_BYTES, remaining):
-            raise ValueError('Receipt exceeds inspection bound')
+        budget.consume(size, limit)
         data = bytearray()
         while len(data) <= size:
             block = os.read(fd, min(65536, size + 1 - len(data)))
@@ -66,46 +81,117 @@ def _receipt(job, remaining):
             data.extend(block)
         if len(data) != size:
             raise ValueError('Receipt size changed')
-        value = json.loads(data, object_pairs_hook=_unique_object)
-        if (not isinstance(value, dict) or value.get('child_exit_confirmed') is not True
-                or type(value.get('return_code')) is not int):
-            raise ValueError('No confirmed child exit')
-        return size
+        return json.loads(data, object_pairs_hook=_unique_object,
+                          parse_constant=lambda _: (_ for _ in ()).throw(ValueError('Nonfinite metadata')))
+
+
+def _receipt(job, budget):
+    value = _read_json(job, 'supervisor.json', MAX_RECEIPT_BYTES, budget)
+    if (not isinstance(value, dict) or value.get('child_exit_confirmed') is not True
+            or type(value.get('return_code')) is not int):
+        raise ValueError('No confirmed child exit')
+
+
+def _entries(folder, budget):
+    with os.scandir(folder) as entries:
+        for entry in entries:
+            budget.entry()
+            yield entry.name
+
+
+def _present(data, name):
+    try:
+        os.stat(name, dir_fd=data, follow_symlinks=False)
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def _chat_jobs(data, budget):
+    if not _present(data, 'chat-tuning-jobs'):
+        return
+    with _opened(data, 'chat-tuning-jobs', directory=True) as root:
+        for name in _entries(root, budget):
+            if name == 'outside-sentinel':
+                with _opened(root, name, directory=False):
+                    pass
+            elif _JOB.fullmatch(name):
+                with _opened(root, name, directory=True) as job:
+                    _receipt(job, budget)
+            else:
+                raise ValueError('Unexpected managed entry')
+
+
+MAX_JOB_METADATA_BYTES = 65536
+_GPT2_JOB = re.compile(r'gpt2-worker-[0-9a-f]{32}\Z')
+_GPT2_AUXILIARY = re.compile(r'(?:\.job_[0-9a-f]{32}|outside-sentinel-gpt2-worker-[0-9a-f]{32})\Z')
+
+
+def _gpt2_operation(root, name, budget):
+    from uuid import UUID
+    from modellab.fine_tuning import gpt2_contracts as c
+
+    if str(UUID(name)) != name:
+        raise ValueError('Unexpected operation directory')
+    with (_opened(root, name, directory=True) as operation,
+          _opened(operation, 'job.json', directory=False)):
+        # Keep the operation record anchored until all nested children are checked.
+        value = _read_json(operation, 'job.json', MAX_JOB_METADATA_BYTES, budget)
+        if not isinstance(value, dict) or set(value) != {'info', 'request', 'source_id', 'effective_private'}:
+            raise ValueError('Unexpected operation metadata')
+        info = c.JobInfo.model_validate(value['info'])
+        request_type = {'scan': c.ScanRequest, 'admit': c.AdmissionRequest}.get(info.kind)
+        if request_type is None:
+            raise ValueError('Unsupported operation kind')
+        request = request_type.model_validate(value['request'])
+        if (info.operation_id != name or request.operation_id != name
+                or request.source_id != value['source_id'] or type(value['effective_private']) is not bool):
+            raise ValueError('Operation identity differs')
+        children = 0
+        for entry in _entries(operation, budget):
+            if entry == 'job.json':
+                continue
+            if _GPT2_JOB.fullmatch(entry):
+                with _opened(operation, entry, directory=True) as job:
+                    _receipt(job, budget)
+                children += 1
+            elif _GPT2_AUXILIARY.fullmatch(entry):
+                with _opened(operation, entry, directory=False) as fd:
+                    budget.consume(os.fstat(fd).st_size, MAX_JOB_METADATA_BYTES)
+            else:
+                raise ValueError('Unexpected operation entry')
+        # Scans never spawn. A queued operation has not acquired its scheduler
+        # lease or entered running; every actual child still requires a receipt.
+        # Other no-child states lack affirmative evidence of native teardown.
+        if not children and info.kind != 'scan' and info.status != 'queued':
+            raise ValueError('No confirmed native operation teardown')
+
+
+def _gpt2_jobs(data, budget):
+    if not _present(data, 'gpt2-work'):
+        return
+    with _opened(data, 'gpt2-work', directory=True) as root:
+        for name in _entries(root, budget):
+            _gpt2_operation(root, name, budget)
 
 
 def assert_jobs_settled(data_dir):
-    """Refuse unresolved child ownership without starting or signalling processes.
+    """Check both managed layouts, under caller-held launch/reset exclusion.
 
-    Missing jobs roots and checked terminal receipts (including failed exits) are
-    settled. This is evidence for managed jobs only, not global process absence.
+    This proves recorded child exit, not global process absence or recovery.
+    A checked queued GPT-2 record precedes launch; a checked scan has no native
+    work. Neither exemption can hide an actual child without a terminal receipt.
     """
     try:
         # The caller owns the physical data root; allow OS /tmp and /var aliases.
         with _opened(None, os.fspath(data_dir), directory=True) as data:
-            try:
-                os.stat('chat-tuning-jobs', dir_fd=data, follow_symlinks=False)
-            except FileNotFoundError:
-                return
-            with _opened(data, 'chat-tuning-jobs', directory=True) as root:
-                total = 0
-                count = 0
-                with os.scandir(root) as entries:
-                    for entry in entries:
-                        count += 1
-                        if count > MAX_ENTRIES:
-                            raise ValueError('Too many managed entries')
-                        if entry.name == 'outside-sentinel':
-                            with _opened(root, entry.name, directory=False):
-                                pass
-                        elif _JOB.fullmatch(entry.name):
-                            with _opened(root, entry.name, directory=True) as job:
-                                total += _receipt(job, MAX_TOTAL_BYTES - total)
-                        else:
-                            raise ValueError('Unexpected managed entry')
+            budget = _Budget()
+            _chat_jobs(data, budget)
+            _gpt2_jobs(data, budget)
     except (OSError, ValueError, TypeError, RecursionError) as error:
         raise LabError(
             'chat_ownership_unresolved',
-            'A chat training job has no verified record that its child process ended.',
+            'A managed model job has no verified record that its child process ended.',
             'No files were deleted. Let active work finish. An interrupted app may leave '
             'ownership unresolved even after its child exits; this check cannot recover it '
             'automatically. Keep the job files for inspection.',
