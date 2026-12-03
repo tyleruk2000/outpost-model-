@@ -1,5 +1,12 @@
 # Teach a model to compare a question and a passage
 
+This guide trains an **embedding model** for document search. Its job is to turn
+text into comparable lists of numbers so a question can find useful passages.
+The model is also called an **encoder**. Training it **from scratch** means
+starting with fresh weights, rather than adapting a pretrained model. It does
+not generate a written answer; a separate language model can use the passages
+it finds to do that.
+
 A field-station technician asks how to fill the brine pump before powering it.
 The manual calls this priming. Document search is useful when it can return
 that instruction even if the technician remembers different words.
@@ -35,8 +42,8 @@ or text preparation, rebuild the index with that same new calculation.
 
 1. Open **Embeddings → Open the field-station example**. Read the pump question,
    passages and grades in [Prepare](embedding-lab.md).
-2. Open **Train a scratch encoder** and look at the eligible Train questions.
-   Start the CPU run and open **Inspect encoder** at update 0. Replay its next
+2. Open **Train an embedding model from scratch** and look at the eligible Train questions.
+   Start the CPU run and open embedding inspection at update 0. Replay its next
    update to see the actual grades, loss and change to one weight.
 3. In **Evaluate**, compare update 0 with update 24. Choose **Final · held back**,
    then **How do I mark arrivals when the deck was wet?**. Compare the same
@@ -555,7 +562,7 @@ retrieval need their own evidence.
 
 ## Compare retrieval on fixed development questions
 
-Open **Evaluate encoder** and find **Compare retrieval on fixed development
+Open **Evaluate an embedding model** and find **Compare retrieval on fixed development
 questions**. Choose **Open recorded example** to inspect the recorded
 public results without setting up local models. Choose a corpus to see how many judgements are
 known before reading the scores. Select a question and an arm to examine its

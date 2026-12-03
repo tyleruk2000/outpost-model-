@@ -1,5 +1,23 @@
 # Build a library you can test search against
 
+An **embedding model** turns text into a list of numbers, called a vector.
+Search compares a question's vector with passage vectors to rank possible
+matches. The word **encoder** names the model doing that conversion. A
+**scratch encoder** is an embedding model trained from randomly initialised
+weights. It learns to help find passages; it does not write chat replies.
+
+| What you want to try | Existing route | What you supply |
+| --- | --- | --- |
+| Learn with prepared material | Embeddings: field-station example | Nothing to import; the example includes passages, questions and grades. |
+| Use your documents | Embeddings: prepare or import your own corpus | A folder of Markdown/plain-text files on the lab machine, or the supported JSONL corpus format. |
+| Train your own embedding model | Train: embedding model from scratch | A prepared corpus with eligible question–passage training relationships. |
+| Adapt a pretrained embedding model | Train: MiniLM | The required local model assets and a prepared training corpus. Setup explains availability. |
+
+Your own text is supported. Preparing documents and supplying useful training
+relationships are separate steps: simply collecting notes does not tell a
+search model which passage should answer a particular question. The sections
+below explain the current preparation rules, labels and held-back checks.
+
 Start with something you can read: a few passages and questions about them.
 Before judging a search model, decide which passages actually help answer each
 question. The **Prepare** stage keeps that text, its source locations and those

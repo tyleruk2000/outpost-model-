@@ -50,6 +50,18 @@ the newly saved checkpoint and the numerical capture. The lesson opens when
 the capture is ready. Replay does not run the update again. Follow the input/target pair, embedding lookup, forward arrays, loss,
 gradients, AdamW arithmetic and changed weights.
 
+The first reading shows what the selected position practised: its expected next
+piece, the model's guesses before and after this update, and an actual changed
+weight. A starting or checkpoint-only save instead shows a stored weight and
+**Read the saved weight table**. Without a capture, that save cannot show the
+temporary calculations from the historical update.
+
+The network's connections stay in the same places during training. Open
+**Learn → 10. Feed-forward networks** or **Explore → GELU** to examine that
+layout. The graph explains which calculations are connected; its accompanying
+values come from the selected save or captured input. An unchanged drawing does
+not mean that the model's weights stayed unchanged.
+
 | Value | What it is | What changes it? |
 | --- | --- | --- |
 | Token ID | Address of a saved vocabulary entry | Choosing a different piece; not model training |
@@ -200,7 +212,7 @@ the text position selected above; it does not update weights.
 [Brendan Bycroft’s LLM visualisation](https://bbycroft.net/llm) offers a spatial
 walkthrough: start with the embedding stage and locate the IDs, the embedding-table
 lookup and the resulting vector. It is a separate demonstration, not this Tiny
-model. Come back to [Tiny → Learn](http://127.0.0.1:8321/tiny-laboratory) and **View network connections** to inspect
+model. Come back to [Tiny → Learn](http://127.0.0.1:8321/tiny-laboratory) and choose **10. Feed-forward networks**, or **Explore → GELU**, to inspect
 the saved weights in your own example. For another pretrained model's attention
 and probability views, try [Transformer Explainer](https://poloclub.github.io/transformer-explainer/).
 The [Dentro collection](https://dentro.de/ai/visualizations/) gathers additional

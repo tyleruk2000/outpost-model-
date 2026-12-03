@@ -615,3 +615,63 @@ tuning plan are pushed. Read-only owner browser checks passed at desktop/narrow
 widths in both themes with zero writes/external requests/errors. All 316 owner
 file hashes and their exact inventory remain unchanged. See
 `../2026-12-03-entry-context/deployment.md`.
+
+## After-training memory visibility
+
+The owner could not see how much memory the trained model will need to run.
+`lab-sf8.13.6` follows the existing approved memory teaching scope: the native
+estimator already calculates weight/cache payloads, but the runtime section has
+no total and is far below the start controls. Private browser review measured
+that gap; expose the current accounted inference subtotal near the first action,
+with the extra process/temporary memory limit visible and disk separate. Reuse
+the backend; do not present selected array bytes as a guaranteed process peak.
+Root owns the parameter guide and joined integration; `/root/context_entry_review`
+owns the bounded UI/test patch. Owner data remains unchanged.
+
+## Eleventh teaching clarity increment
+
+Owner feedback supplements the approved learning-first scope:
+
+- `lab-sf8.13.6`: accounted inference memory before Start, with process overhead
+  and disk clearly separate. Private implementation independently accepted;
+  integrated into root, not yet deployed.
+- `lab-sf8.13.7`: Tiny leads with real captured outcomes or actual saved weights.
+  Static connection structure remains in Learn lesson 10 and Explore → GELU.
+  Independently accepted after 31 tests and actual three-state browser review;
+  integrated, README and Tiny guide corrected, not yet deployed.
+- `lab-sf8.13.8`: all training controls explain purpose, reasons to change and
+  meaningful higher/lower or alternative-choice effects. Private work underway.
+- `lab-sf8.13.9`: own documents and embedding training must be discoverable;
+  scratch encoder is explicitly an embedding model from scratch. Private work
+  underway; actual supported corpus inputs remain unchanged.
+- `lab-sf8.13.10`: all-page teaching-quality review. Root opened 25 live entry
+  views read-only. The [route ledger](../2026-12-03-training-clarity/page-review.md)
+  records findings and limits; `.10.1` covers support-page repetition and `.10.2`
+  covers deep saved/empty/error/lesson states. These remain open, rather than
+  claiming all states were tested from entry screenshots.
+
+Hugging Face and local text already share the ordinary dataset source list.
+The current increment explains that in the form and data guide. This adds no
+automatic balancing or new import capability. The tokeniser introduction now
+includes the existing whole-word option.
+
+The isolated Qwen eligibility pilot required corrections to control-token
+masking, invalid native RNG restore and normal process-exit handling. Corrected
+CPU/MPS jobs and exact continuation are being independently reviewed. Preserve
+the original failed-review evidence; no fine-tuning product UI is claimed yet.
+
+Qwen Gate 1 is now independently accepted and `lab-036.2` closed. See
+[eligibility review](../2026-12-03-chat-tuning/eligibility-review.md). The product
+plan is [chat-model fine-tuning](../../plans/2026-12-03-chat-model-fine-tuning.md);
+its proposed contracts still need Task 0 freeze/review before building. Detailed
+dependent Beads `.3`–`.7` cover fixture/contracts, assets/native worker, shared
+queue, teaching/comparison integration, and separately verified Ollama export.
+No product training or export capability is claimed by the pilot.
+
+Eleventh teaching product `4c50fa4` is committed after independent reviews and
+joined checks: 1,698 web tests, types, docs21, 12 native Chromium passes plus one
+optional staged-Outpost skip, then four final native passes for updated support
+and training controls. Production build passed. `.13.6`–`.13.9` and `.13.10.1`
+are closed. README/screenshots match; guarded deployment follows. The broad
+review `.13.10` and its deep-state child `.13.10.2` remain open. See
+[release evidence](../2026-12-03-training-clarity/release.md).

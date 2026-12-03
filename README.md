@@ -3,8 +3,8 @@
 A local web app for learning how language models work by making one. Gather some text,
 cut it into tokens, train a small GPT from nothing and measure its predictions, then open
 the trained model and follow a prompt through every layer, token by token, and chat
-with it. Every screen explains what it shows, down to the arithmetic, and shows the
-code that does it.
+with it. Guided lessons connect diagrams and saved numerical values to the
+calculations and source code behind them.
 
 ![Explore: one checkpoint opened up, a prompt followed through the model](docs/screenshots/explore.png)
 
@@ -145,11 +145,14 @@ explanations; replaying does not repeat the update. Token-labelled attention tab
 contributes to whom. Feed-forward nodes expose their recorded values; projection
 tables show input × pre-update weight, products, bias and the saved result.
 Choose **Set up starting weights**, then **Initialise**. The saved result comes
-into view. Use **Begin with starting weights** before training: the connection graph is
-already visible, with real saved coefficients and no invented input values.
+into view. Use **Begin with starting weights** before training to see an actual
+saved weight and open its numerical table.
 Every checkpoint opens in **Learn** and keeps all twenty lessons available.
-**Run one update and capture** opens its matching recording when it finishes;
-**View network connections** jumps directly to the feed-forward graph.
+**Run one update and capture** opens its matching recording when it finishes,
+showing what the model practised, its guesses and an observed weight change.
+The connection graph lives in **Learn → 10. Feed-forward networks** and
+**Explore → GELU**. Its layout stays fixed during training; the selected saved
+weights change, and a capture also supplies input-dependent values.
 Use **Open captured lesson** to revisit an earlier capture without applying
 another update. In Follow, select an embedding feature to read its actual table
 cell and carry that column into the token-plus-position calculation.
@@ -191,9 +194,15 @@ is labelled separately.
 [Narrow light](docs/screenshots/coding-lab-390-light.png) ·
 [Narrow dark](docs/screenshots/coding-lab-390-dark.png).
 
-In **Embeddings → Prepare**, **Open the field-station example** saves bundled
-passages and questions locally so you can inspect a real search collection.
-It does not train a model. [First-action view](docs/screenshots/first-action-embeddings-390.png).
+**Embeddings** offers **Use my own documents**, **Train an embedding model from
+scratch** and **Adapt a pretrained embedding model**, alongside the field-station
+example. An encoder is an embedding model: it turns text into numbers for search,
+rather than writing chat replies. Your own Markdown/text folder or supported
+JSONL corpus can supply passages; training also needs eligible questions and
+relevance grades. The example already includes those relationships. Opening it
+prepares local data; it does not train a model.
+
+![Embedding preparation offers your own documents and both model-training paths alongside the optional example](docs/screenshots/embedding-entry-actions.png)
 
 The **Knowledge-base lab** can compare saved word-search, scratch-encoder and
 verified local MiniLM results on the same notes and question. Inspect the actual
@@ -613,14 +622,14 @@ usefulness is unknown. The colours label recorded grades, not model predictions.
 These screenshots use the authored field-station example. Its invented device
 codes make the distinctions easy to inspect. Read [the corpus lesson](docs/embedding-lab.md) for
 why those distinctions matter, family splits, changed boundaries and repeating
-the preparation outside the browser. Next, choose **Train a scratch encoder**
+the preparation outside the browser. Next, choose **Train an embedding model from scratch**
 to follow a technician who needs to find the pump priming instructions.
 
 ### Follow a search model from text to a ranked passage
 
-In **Train**, choose the scratch passage encoder and a prepared corpus. The
+In **Train**, choose **Embedding model from scratch** and a prepared corpus. The
 form shows which questions have usable answers and reviewed alternatives.
-Start a run, then open **Inspect encoder** at a saved update. Step 0 holds its
+Start a run, then open embedding inspection at a saved update. Step 0 holds its
 actual starting weights; later updates hold the weights after training.
 
 ```mermaid
@@ -893,10 +902,22 @@ of features to next-piece scores. Change the context length to see how many
 positions the model will read. **Start training** creates a run and opens its
 progress in Runs. [See the practice batch diagram](docs/screenshots/train-practice-batch.png).
 
-**Train → Memory and saved files** separates FP32 weight bytes, the named
-training arrays, runtime weights and cache, and saved files on disk. These
-figures are scoped payloads, not a promise that the whole process will fit.
-Expand the explanation for exact bytes and the additional temporary memory.
+Each control explains what it changes and why you might change it. Numeric
+controls describe higher and lower values; model switches explain keeping and
+removing a part. Seeds and source choices use meaningful alternatives instead
+of suggesting that a larger number is always better.
+
+![Width explains what the numbers mean, higher and lower trade-offs, and deeper technical detail](docs/screenshots/train-width-guidance.png)
+
+**Train → Before you start training → Memory to run after training** shows
+the accounted model-array subtotal before you start: saved weights plus the
+reported inference cache where available. The card states which extra working
+memory is outside that subtotal. **Memory and saved files** separates training
+arrays, runtime arrays and disk files. These figures are scoped payloads, not a
+promise that the whole process will fit. Expand the explanation for exact bytes.
+
+![The accounted memory for running a configured model, with extra process memory explicitly outside the subtotal](docs/screenshots/train-runtime-memory.png)
+
 [See the expanded memory breakdown](docs/screenshots/train-memory-expanded.png).
 
 **Training data loading → Read token windows from disk** uses the existing

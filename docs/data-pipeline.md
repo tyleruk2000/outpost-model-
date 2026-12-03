@@ -35,6 +35,17 @@ can change the pieces at its edges. The count covers the displayed text.
 
 ## 1. Sources
 
+**You can combine Hugging Face text and your own files in one dataset.** In
+**New dataset**, add a source under **From Hugging Face**, then switch to
+**Files, text and websites** and add your files or pasted notes. Both tabs add
+to the same **Sources in reading order** list. Check that list, name the dataset
+and choose **Make dataset**. The lab reads the remote selection; it does not
+upload your local notes to Hugging Face.
+
+This combines the selected text; it does not automatically balance how much
+comes from each source. A much larger public source can supply far more training
+positions than your notes. Inspect the saved text and counts before training.
+
 What a dataset is made from: folders, uploads, pasted text, the built-in sample, web
 pages, public texts and Hugging Face Hub datasets (`server/modellab/datasets/sources.py`);
 a file over 50 MB comes through a download ([large datasets](#large-datasets)).
