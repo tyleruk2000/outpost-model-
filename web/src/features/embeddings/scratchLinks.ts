@@ -1,3 +1,15 @@
+import type { Split } from "./api";
+
+export interface RankInspection {
+  run: string;
+  bundle: string;
+  step: number;
+  revision: string;
+  split: Split;
+  question: string;
+  passage: string;
+}
+
 function encoderPath(view: "inspect" | "evaluate", runId: string | null | undefined, step?: number | string | null): string {
   const params = new URLSearchParams();
   if (runId != null) params.set("run", runId);

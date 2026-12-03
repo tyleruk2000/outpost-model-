@@ -12,6 +12,7 @@ import { GradeLabel } from "./Grades";
 import { SavedPassage, splitNames } from "./Passages";
 import { SavedQuestionPicker, StepSelect } from "./ScratchControls";
 import { numberReading, scratchApi, type RankArm, type RankReceipt, type RankRow } from "./scratchApi";
+import { inspectEncoderPath, type RankInspection } from "./scratchLinks";
 import { fullStep, settledEncoder, useSavedEvidence } from "./scratchState";
 
 export function EncoderRanks({ run, bundle, requested, steps, confirmed, permission }: {
@@ -131,7 +132,20 @@ function RankResults({ result }: { result: RankReceipt }) {
       <Link to={prepareEvidencePath(result.bundle_id, { question: query.id })}>Open question and saved grades</Link>
     </div>
     <RankTable result={result} selected={passage} onSelect={setPassage} />
-    {passage && <SavedPassage key={passage} bundleId={result.bundle_id} selected={passage} />}
+    {passage && <>
+      <SavedPassage key={passage} bundleId={result.bundle_id} selected={passage} />
+      <div className="corpus-actions">
+        {[result.earlier, result.later].map(arm => {
+          const row = arm.rows.find(candidate => candidate.passage_id === passage);
+          if (!row || row.cosine === null) return null;
+          const rankInspection: RankInspection = { run: result.run_id, bundle: result.bundle_id, step: arm.step,
+            revision: arm.revision, split: query.split, question: query.id, passage };
+          return <Link className="button" key={arm.step} to={inspectEncoderPath(result.run_id, arm.step)} state={{ rankInspection }}>
+            Inspect this score at update {arm.step}
+          </Link>;
+        })}
+      </div>
+    </>}
     <section className="scratch-inset corpus-stack" aria-label="Use the saved encoder in document search">
       <h3>Try this encoder on documents</h3>
       <p>In Knowledge, prepare a document snapshot from a ready dataset. Under Find passages, choose Saved scratch encoder, select run <strong>{result.run_id.slice(0, 8)}</strong> at saved step <strong>{result.later.step}</strong>, then pin it. Enter the question above to search those documents.</p>

@@ -7,3 +7,9 @@ export function prepareEvidencePath(bundleId: string, evidence?: { question?: st
   if (evidence?.passage) search.set("passage", evidence.passage);
   return search.size ? `${path}?${search}` : path;
 }
+
+export type LabelImportBase = { bundle_id: string; corpus_id: string };
+
+export function labelImportState({ bundle_id, corpus_id }: LabelImportBase) {
+  return { labelImportBase: { bundle_id, corpus_id } };
+}

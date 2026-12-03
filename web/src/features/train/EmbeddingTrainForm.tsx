@@ -45,26 +45,6 @@ export function EmbeddingTrainForm({ kind, bundleId, selectBundle, admission }: 
   return <section className="corpus corpus-panel scratch-train" aria-labelledby="scratch-train-title">
     <h2 id="scratch-train-title" className="corpus-heading">Train an embedding model from scratch</h2>
     <p>This embedding model is a scratch encoder. It turns each question or passage into a list of numbers. Search compares those lists to rank passages for a question.</p>
-    <p><strong>Field-station example.</strong> A technician asks how to fill the brine pump before powering it. The manual calls this “priming”. A useful search should find the instruction even when the words differ.</p>
-    <LearningFlow label="How the technician finds a passage" steps={[
-      { visual: "save", label: "Prepare the manuals", detail: "Split the documents into passages. Run each passage through the encoder and save the numbers as stored passage vectors.", why: "The search can look up those numbers for each new question." },
-      { visual: "text", label: "Ask a question", detail: "Use the same saved encoder to turn the whole question into a vector, a list of numbers.", why: "The two sets of numbers need to come from the same calculation." },
-      { visual: "scores", label: "Rank the passages", detail: "Compare the question vector with every stored passage vector. Put the closest matches first.", why: "The technician can read the original passages, including their sources." },
-      { visual: "chat", label: "Read or build an answer", detail: "The retrieved passages can become evidence for an optional answer-writing model.", why: "The encoder supplies numbers for search. A separate model writes a reply." },
-    ]} />
-    <p>A search service can reuse an index of stored passage vectors. In the lab, Knowledge calculates the passage vectors for the snapshot you search.</p>
-    <LearningFlow label="What training does" steps={[
-      { visual: "save", label: "Start with new weights", detail: "Choose the small model and starting seed. Fit a fixed character table to Train text.", why: "You can inspect the same starting point again." },
-      { visual: "compare", label: "Score one labelled question", detail: "Use saved grades to compare its useful passages and permitted unrelated alternatives.", why: "Unjudged passages give no reliable example of an unrelated answer." },
-      { visual: "adjust", label: "Change the weights", detail: "Turn scores for permitted passages into shares that total 100%. A larger combined share on known useful passages lowers the loss.", why: "A gradient guides the weight change. These shares describe the training comparison." },
-      { visual: "record", label: "Check a held-back question", detail: "Rank the same candidates at two saved updates and read the passages with known grades.", why: "Practice can improve one question and still leave a new one unchanged or worse." },
-    ]} />
-    <details>
-      <summary>Why start this encoder from scratch?</summary>
-      <p>This small CPU example lets you see the starting weights, exact text and every part of an update. Its short inputs and few labelled questions limit what it can learn.</p>
-      <p>A pretrained encoder starts with weights learned elsewhere. Try one as a baseline for real document search. Adapting it takes task examples, compute and another check on held-back questions. Keep its matching tokeniser and rebuild stored passage vectors when you switch weights.</p>
-      <Link to="/guides/embedding-training#follow-the-same-calculation-outside-the-app">Run the same encoder in the terminal</Link>
-    </details>
     <div className="corpus-fields">
       <label>Saved corpus
         <select value={bundleId} aria-describedby={bundleHelp} onChange={event => selectBundle(event.target.value)}>
@@ -90,7 +70,36 @@ export function EmbeddingTrainForm({ kind, bundleId, selectBundle, admission }: 
       <Link to="/embeddings">Choose a saved corpus in Prepare</Link></>}
     {detail.data && <ScratchAdmission key={detail.data.bundle_id} kind={kind} bundle={detail.data}
       changingCorpus={detail.isError || detail.isFetching} admission={admission} />}
+    {bundleId ? <details>
+      <summary>See the field-station example and how training works</summary>
+      <EmbeddingTrainingLesson />
+    </details> : <EmbeddingTrainingLesson />}
   </section>;
+}
+
+function EmbeddingTrainingLesson() {
+  return <div className="corpus-stack">
+    <p><strong>Field-station example.</strong> A technician asks how to fill the brine pump before powering it. The manual calls this “priming”. A useful search should find the instruction even when the words differ.</p>
+    <LearningFlow label="How the technician finds a passage" steps={[
+      { visual: "save", label: "Prepare the manuals", detail: "Split the documents into passages. Run each passage through the encoder and save the numbers as stored passage vectors.", why: "The search can look up those numbers for each new question." },
+      { visual: "text", label: "Ask a question", detail: "Use the same saved encoder to turn the whole question into a vector, a list of numbers.", why: "The two sets of numbers need to come from the same calculation." },
+      { visual: "scores", label: "Rank the passages", detail: "Compare the question vector with every stored passage vector. Put the closest matches first.", why: "The technician can read the original passages, including their sources." },
+      { visual: "chat", label: "Read or build an answer", detail: "The retrieved passages can become evidence for an optional answer-writing model.", why: "The encoder supplies numbers for search. A separate model writes a reply." },
+    ]} />
+    <p>A search service can reuse an index of stored passage vectors. In the lab, Knowledge calculates the passage vectors for the snapshot you search.</p>
+    <LearningFlow label="What training does" steps={[
+      { visual: "save", label: "Start with new weights", detail: "Choose the small model and starting seed. Fit a fixed character table to Train text.", why: "You can inspect the same starting point again." },
+      { visual: "compare", label: "Score one labelled question", detail: "Use saved grades to compare its useful passages and permitted unrelated alternatives.", why: "Unjudged passages give no reliable example of an unrelated answer." },
+      { visual: "adjust", label: "Change the weights", detail: "Turn scores for permitted passages into shares that total 100%. A larger combined share on known useful passages lowers the loss.", why: "A gradient guides the weight change. These shares describe the training comparison." },
+      { visual: "record", label: "Check a held-back question", detail: "Rank the same candidates at two saved updates and read the passages with known grades.", why: "Practice can improve one question and still leave a new one unchanged or worse." },
+    ]} />
+    <details>
+      <summary>Why start this encoder from scratch?</summary>
+      <p>This small CPU example lets you see the starting weights, exact text and every part of an update. Its short inputs and few labelled questions limit what it can learn.</p>
+      <p>A pretrained encoder starts with weights learned elsewhere. Try one as a baseline for real document search. Adapting it takes task examples, compute and another check on held-back questions. Keep its matching tokeniser and rebuild stored passage vectors when you switch weights.</p>
+      <Link to="/guides/embedding-training#follow-the-same-calculation-outside-the-app">Run the same encoder in the terminal</Link>
+    </details>
+  </div>;
 }
 
 function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
@@ -215,7 +224,7 @@ function TrainingPrediction({ bundleId }: { bundleId: string }) {
   const candidates = negative ? [...answers, negative] : answers;
   return <section className="corpus-stack scratch-inset" aria-label="Make a prediction">
     <h3>Make a prediction</h3>
-    <p>Which passage would you send back to the searcher? The field-station grades were written for the example. Open the saved records to see where the selected corpus’s grades came from.</p>
+    <p>Read the saved question and choose which passage you would return. The grades show which passages can guide this model’s weight updates.</p>
     {list.isPending && <Loading label="Finding a graded training question" />}
     {list.isError && <ErrorState error={list.error} retry={() => void list.refetch()} />}
     {list.isSuccess && !examples.length && <p>Open the saved questions to see the evidence available for this corpus.</p>}
@@ -228,13 +237,15 @@ function TrainingPrediction({ bundleId }: { bundleId: string }) {
     {!!candidates.length && <TableScroll label="Passages and grades for this training question">
       <table className="data-table scratch-training-examples">
         <caption>Passages and grades for this training question</caption>
-        <thead><tr><th scope="col">Source passage</th><th scope="col">Saved grade and evidence</th></tr></thead>
+        <thead><tr><th scope="col">Source passage</th><th scope="col">Training role and saved grade</th></tr></thead>
         <tbody>{candidates.map(item => {
           const judgement = query.data?.judgements.find(row => row.passage_id === item.id);
           return <tr key={item.id}><th scope="row">
             <Link to={prepareEvidencePath(bundleId, { question: selected, passage: item.id })}>{passageTitle(item)}</Link>
             <p>{item.preview}</p>
-          </th><td><GradeLabel grade={judgement?.grade} />
+          </th><td>
+            <p><strong>{item.id === negative?.id ? "Reviewed unrelated passage" : "Useful answer"}</strong></p>
+            <GradeLabel grade={judgement?.grade} />
             {judgement && <p><EvidenceText evidence={judgement.source} /></p>}
           </td></tr>;
         })}</tbody>

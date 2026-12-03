@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { runsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
 import { Page } from "../../components/Page";
@@ -14,9 +14,9 @@ import { DevelopmentEvaluation } from "./DevelopmentEvaluation";
 import { MiniLMBase, MiniLMRun } from "./MiniLMViews";
 import { isEncoderRun, miniLMInput } from "./minilmApi";
 import { inputEvidence } from "./scratchApi";
-import { evaluateEncoderPath, inspectEncoderPath } from "./scratchLinks";
+import { evaluateEncoderPath, inspectEncoderPath, type RankInspection } from "./scratchLinks";
 import { StepSelect } from "./ScratchControls";
-import { fullStep } from "./scratchState";
+import { fullStep, settledEncoder } from "./scratchState";
 import "./corpus.css";
 import "./scratch.css";
 
@@ -85,6 +85,7 @@ function ScratchScreen({ mode }: { mode: "inspect" | "evaluate" }) {
 function ScratchRun({ run, mode, requested, setStep }: {
   run: RunInfo; mode: "inspect" | "evaluate"; requested: string | null; setStep: (step: string) => void;
 }) {
+  const { state } = useLocation();
   const evidence = inputEvidence(run);
   const consent = usePrivateModelConsent(run.id, evidence?.private ? {
     code: "private_training_data", dataset_id: evidence.bundle_id, dataset_name: evidence.corpus_label,
@@ -96,6 +97,9 @@ function ScratchRun({ run, mode, requested, setStep }: {
   const valid = step !== null && steps.includes(step);
   const permission = JSON.stringify([consent.scope, consent.confirmed, evidence?.bundle_id, evidence?.private]);
   const bundleId = evidence?.bundle_id;
+  const link: RankInspection | undefined = state?.rankInspection;
+  const rankInspection = mode === "inspect" && link?.run === run.id && link.bundle === bundleId && link.step === step &&
+    (link.split !== "final" || settledEncoder(run)) ? link : undefined;
   const actionBlocked = consent.blocked || archiveOffline(run) || !steps.length || !bundleId;
   return <section className="corpus-panel scratch-workspace" aria-label={mode === "inspect" ? "Saved embedding model inspection" : "Saved embedding model evaluation"}>
     <BundleHeading>{mode === "inspect" ? "Follow one saved model" : "Compare two saved updates"}</BundleHeading>
@@ -114,7 +118,7 @@ function ScratchRun({ run, mode, requested, setStep }: {
     {!actionBlocked && bundleId && (mode === "evaluate"
       ? <EncoderRanks key={JSON.stringify(requested)} run={run} bundle={bundleId} requested={requested} steps={steps}
         confirmed={consent.confirmed} permission={permission} />
-      : valid && step !== null && <EncoderStudy key={step} run={run} bundle={bundleId} step={step}
-        confirmed={consent.confirmed} permission={permission} />)}
+      : valid && step !== null && <EncoderStudy key={JSON.stringify([step, rankInspection])} run={run} bundle={bundleId} step={step}
+        confirmed={consent.confirmed} permission={permission} rankInspection={rankInspection} />)}
   </section>;
 }

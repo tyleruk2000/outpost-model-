@@ -84,6 +84,8 @@ test("trains the real field-station encoder and follows one real vector, update 
   await expect(page.getByLabel("Model kind")).toHaveValue("embedding");
   await expect(page.getByLabel("Saved corpus")).toHaveValue(bundle.bundle_id);
   await expect(page.getByRole("heading", { name: "Train an embedding model from scratch" })).toBeVisible();
+  const lesson = page.getByText("See the field-station example and how training works", { exact: true });
+  await lesson.press("Enter");
   const searchFlow = page.getByRole("figure", { name: "How the technician finds a passage" });
   await expect(searchFlow).toContainText("The encoder supplies numbers for search. A separate model writes a reply.");
   await screenshot(searchFlow, info, "encoder-document-search-flow");

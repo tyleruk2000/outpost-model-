@@ -251,7 +251,9 @@ test("previews a local source, imports sparse labels, refuses a stale save and r
     const local = await publishFrom(page, page.getByRole("button", { name: "Save corpus" }), "prepare");
     expect(local.private).toBe(true);
     await expect(page.getByText(/No saved questions or grades/)).toBeVisible();
-    await expect(page.getByRole("link", { name: "adding questions and grades" })).toBeVisible();
+    const readiness = page.getByRole("region", { name: "What these saved passages can do" });
+    await expect(readiness).toContainText("1 Train family");
+    await expect(readiness.getByRole("link", { name: "Set up separate Train families" })).toBeVisible();
     const sources = page.getByRole("region", { name: "Sources and passages" });
     await sources.getByRole("button", { name: "Café compass", exact: true }).press("Enter");
     const inspector = sources.getByRole("region", { name: "Passage inspector" });

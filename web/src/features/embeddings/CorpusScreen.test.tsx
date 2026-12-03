@@ -76,6 +76,28 @@ describe("embedding corpus preparation", () => {
     expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   });
 
+  it("explains the missing Train family and opens a version-linked import without uploading", async () => {
+    const user = userEvent.setup();
+    const localCounts = { ...counts, families: 1, queries: 0, judgements: 0 };
+    const fetch = renderCorpus({
+      [corpus]: { body: { ...detail, source_kind: "local", label: "My notes", private: true, counts: localCounts,
+        splits: { ...detail.splits, train: localCounts } } },
+      [`${corpus}/passages?limit=12`]: { body: { items: [], next_after: null } },
+    });
+    const readiness = await screen.findByRole("region", { name: "What these saved passages can do" });
+    expect(readiness).toHaveTextContent("1 Train family");
+    expect(within(readiness).getByRole("link", { name: "Set up separate Train families" }))
+      .toHaveAttribute("href", "/guides/embedding-lab#keep-related-examples-together-before-splitting");
+    const importLink = within(readiness).getByRole("link", { name: "Import questions and grades" });
+    importLink.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByLabelText("JSONL file")).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Back to this saved corpus" })).toHaveAttribute("href", `/embeddings/${id}`);
+    await user.click(screen.getByText("Header for this saved version", { exact: true }));
+    expect(screen.getByText(JSON.stringify({ type: "labels", version: 1, base_bundle_id: id, corpus_id: summary.corpus_id }))).toBeVisible();
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  });
+
   it("carries the exact eligible corpus version to training", async () => {
     renderCorpus({ [corpus]: { body: { ...detail, counts: { ...counts, eligible_training_queries: 1 } } } });
     expect(await screen.findByRole("link", { name: "Train an embedding model from scratch" }))

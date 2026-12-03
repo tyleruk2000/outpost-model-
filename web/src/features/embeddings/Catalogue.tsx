@@ -7,6 +7,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { guideHref } from "../guides/guideSlugs";
 import { catalogueKey, corpusApi, IMPORT_MAX_BYTES, type ChunkBytes, type Preview, type Selection, type Summary, volatileReads } from "./api";
 import { BundleHeading } from "./Bundle";
+import { prepareEvidencePath, type LabelImportBase } from "./evidenceLinks";
 import { ExclusionRows, HeadingLabels, PassageCard, PassageInspector, sourceNames, SplitChart, splitNames } from "./Passages";
 import { useCorpusAction } from "./useCorpusAction";
 
@@ -31,8 +32,10 @@ export function Catalogue() {
   const client = useQueryClient();
   const { state } = useLocation();
   const previous: string = typeof state?.previousBundleId === "string" ? state.previousBundleId : "";
-  const [advanced, setAdvanced] = useState(Boolean(previous));
-  const [mode, setMode] = useState<Mode | null>(previous ? "local" : null);
+  const base: LabelImportBase | undefined = state?.labelImportBase;
+  const labelBase = typeof base?.bundle_id === "string" && typeof base?.corpus_id === "string" ? base : undefined;
+  const [advanced, setAdvanced] = useState(Boolean(previous || labelBase));
+  const [mode, setMode] = useState<Mode | null>(labelBase ? "jsonl" : previous ? "local" : null);
   const sourceId = useId();
   const sourceChoices = useRef<HTMLDivElement>(null);
   const [sourceFocusRequest, requestSourceFocus] = useState(0);
@@ -111,7 +114,7 @@ export function Catalogue() {
       <p>Preparation copies the selected text into lab storage. Choose Markdown or plain text in a folder on the lab machine, use reviewed Outpost documentation, or import the lab’s JSONL format for corpora and grades.</p>
       {(mode === "local" || mode === "outpost_docs") && <PrepareForm key={mode} mode={mode} bundles={bundles}
         previous={previous} publication={publish("prepare")} />}
-      {mode === "jsonl" && <ImportForm publication={publish("import")} refreshCatalogue={refresh} />}
+      {mode === "jsonl" && <ImportForm publication={publish("import")} refreshCatalogue={refresh} labelBase={labelBase} />}
       <p><Link to="/guides/embedding-lab#repeat-preparation-outside-the-browser">Prepare a corpus in the terminal</Link></p>
     </details>
 
@@ -265,13 +268,16 @@ function PreparedPreview({ preview }: { preview: Preview }) {
   </section>;
 }
 
-function ImportForm({ publication, refreshCatalogue }: { publication: Publication; refreshCatalogue: () => void }) {
+function ImportForm({ publication, refreshCatalogue, labelBase }: {
+  publication: Publication; refreshCatalogue: () => void; labelBase: LabelImportBase | undefined;
+}) {
   const [file, setFile] = useState<File | null>(null);
   const [cancelled, setCancelled] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const linked = !!labelBase;
   useEffect(() => {
-    if (cancelled) fileInput.current?.focus();
-  }, [cancelled]);
+    if (linked || cancelled) fileInput.current?.focus();
+  }, [linked, cancelled]);
   const tooLarge = !!file && file.size > IMPORT_MAX_BYTES;
   const empty = !!file && file.size === 0;
   function choose(next: File | null) {
@@ -287,8 +293,17 @@ function ImportForm({ publication, refreshCatalogue }: { publication: Publicatio
 
   return <div className="corpus-stack corpus-prepare">
     <h3>Import JSONL</h3>
-      <p>Choose one file in the lab’s versioned JSONL format, up to 8 MiB (8,388,608 bytes). A label-only file names its base bundle and exact corpus ID. It adds questions or judgements to a new private bundle.</p>
-    <p><b>Why use JSONL?</b> This text format can carry a saved corpus and its grades between labs, one record per line.</p>
+    {labelBase && <div className="corpus-stack">
+      <p>To add grades to the saved version you opened, start the file with the header shown below. Add the questions and passage grades as separate lines. The file determines which version receives the labels.</p>
+      <div className="corpus-actions">
+        <Link to={prepareEvidencePath(labelBase.bundle_id)}>Back to this saved corpus</Link>
+        <Link to="/guides/embedding-lab#from-your-notes-to-an-embedding-training-example">Read how to write a question and its grades</Link>
+      </div>
+      <details><summary>Header for this saved version</summary>
+        <pre className="corpus-stored">{JSON.stringify({ type: "labels", version: 1, base_bundle_id: labelBase.bundle_id, corpus_id: labelBase.corpus_id })}</pre>
+      </details>
+    </div>}
+    <p>Choose a file in the lab’s JSONL format, with one record per line and a limit of 8 MiB. A label-only import saves a new private version of the named corpus.</p>
     <form className="corpus-stack" onSubmit={event => { event.preventDefault(); submit(); }}>
       <label>JSONL file
         <input type="file" accept=".jsonl,.ndjson,application/x-ndjson" ref={fileInput} disabled={publication.busy}

@@ -126,6 +126,39 @@ describe("scratch checkpoint evidence", () => {
     expect(screen.getByRole("button", { name: "Compare saved ranks" })).toBeDisabled();
   });
 
+  it("opens the selected ranked pair only on request and refuses a different checkpoint revision", async () => {
+    const user = userEvent.setup();
+    const passage = { id: "guide", heading_path: ["Pump guide"], source_path: "guide.md", split: "train", family_id: "pump" };
+    const rank = { passage_id: passage.id, cosine: 0.25, rank: 1, grade: 3, seen_in_update: true,
+      invalid_reason: null, omitted_count: 0, unknown_count: 0, source_id: "guide-source", ...passage };
+    const arm = { step: 0, revision: "initial", observation: null, first_known_answer_rank: 1,
+      invalid_query_reason: null, unranked_count: 0, rows: [rank] };
+    const fetch = show(`/embeddings/evaluate?run=${runId}&step=12`, {
+      [`${corpus}/passages?limit=12`]: { body: { items: [passage], next_after: null } },
+      [`${corpus}/passages/${passage.id}`]: { body: { ...passage, text: "Guide", ranges: [[0, 5]],
+        excerpt: { text: "Guide", byte_start: 0, byte_end: 5 } } },
+      [`POST ${base}/evaluate`]: { body: { run_id: runId, bundle_id: bundleId, held_back: false, query: { ...question, coverage: "complete" },
+        inventory_count: 1, judged_count: 1, known_answer_count: 1, earlier: arm, later: { ...arm, step: 12, revision: "ranked" } } },
+      [`POST ${base}/inspect`]: { body: { run_id: runId, bundle_id: bundleId, step: 12, revision: "republished" } },
+    });
+    await user.click(await screen.findByRole("checkbox", { name: "Use this private model" }));
+    await user.selectOptions(await screen.findByLabelText("Saved evaluation question"), question.id);
+    await user.click(screen.getByRole("button", { name: "Compare saved ranks" }));
+    await user.click(await screen.findByRole("button", { name: "Read passage: Pump guide" }));
+    await user.click(await screen.findByRole("link", { name: "Inspect this score at update 12" }));
+    const consent = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Use this private model" });
+    if (!consent.checked) await user.click(consent);
+    expect(await screen.findByLabelText("Question to inspect")).toHaveValue(question.id);
+    expect(await screen.findByLabelText("Comparison passage")).toHaveValue(passage.id);
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/embedding/inspect"))).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Inspect saved weights" }));
+    const submitted = fetch.mock.calls.find(([url]) => String(url).endsWith("/embedding/inspect"));
+    expect(JSON.parse(String(submitted?.[1]?.body))).toMatchObject({ step: 12, confirm_private: true,
+      input: { kind: "query", id: question.id }, against: { kind: "passage", id: passage.id } });
+    expect(await screen.findByText(/The saved weights changed since this rank comparison/)).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Measured encoder calculation" })).not.toBeInTheDocument();
+  });
+
   it("asks again when a selected checkpoint is republished during evaluation", async () => {
     const user = userEvent.setup();
     let release!: () => void;

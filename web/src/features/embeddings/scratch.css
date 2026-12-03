@@ -6,7 +6,7 @@
 }
 
 .scratch-workspace > .corpus-heading { margin: 0; }
-.scratch-train > .learning-flow,
+.scratch-train .learning-flow,
 .scratch-workspace .learning-flow {
   padding: var(--space-4);
   border: var(--line-width) solid var(--line-1);
@@ -25,7 +25,8 @@
 .scratch-rank-table { min-inline-size: 32rem; }
 .scratch-rank-table th, .scratch-rank-table td { white-space: normal; }
 .scratch-rank-table th button { text-align: start; white-space: normal; }
-.scratch-training-examples tbody th { inline-size: 65%; }
+.scratch-training-examples thead th { white-space: normal; }
+.scratch-training-examples tbody th { inline-size: 52%; }
 .scratch-training-examples tbody th p { margin-block-end: 0; font-weight: var(--weight-regular); }
 
 .scratch-facts {

@@ -12,17 +12,18 @@ import { ObservationDetails, RequestFeedback } from "./EncoderMeasurements";
 import { EncoderReplay } from "./EncoderReplay";
 import { EncoderInputPicker } from "./ScratchControls";
 import { numberReading, scratchApi, verifyStep, type EncodedInput, type EncoderInput, type InspectReceipt } from "./scratchApi";
+import type { RankInspection } from "./scratchLinks";
 import { settledEncoder, useSavedEvidence } from "./scratchState";
 
 const bytes = (value: string) => new TextEncoder().encode(value).byteLength;
 const fits = (value: EncoderInput) => value.kind === "text" ? bytes(value.text) <= 1024 : !!value.id;
 const coordinateNames = Array.from({ length: 32 }, (_, index) => String(index));
 
-export function EncoderStudy({ run, bundle, step, confirmed, permission }: {
-  run: RunInfo; bundle: string; step: number; confirmed: boolean; permission: string;
+export function EncoderStudy({ run, bundle, step, confirmed, permission, rankInspection }: {
+  run: RunInfo; bundle: string; step: number; confirmed: boolean; permission: string; rankInspection: RankInspection | undefined;
 }) {
-  const [primary, setPrimary] = useState<EncoderInput>({ kind: "query", id: "" });
-  const [against, setAgainst] = useState<EncoderInput | null>(null);
+  const [primary, setPrimary] = useState<EncoderInput>({ kind: "query", id: rankInspection?.question ?? "" });
+  const [against, setAgainst] = useState<EncoderInput | null>(rankInspection ? { kind: "passage", id: rankInspection.passage } : null);
   const [head, setHead] = useState(0);
   const [coordinate, setCoordinate] = useState(0);
   const [pad, setPad] = useState(false);
@@ -43,6 +44,9 @@ export function EncoderStudy({ run, bundle, step, confirmed, permission }: {
         ...(pad ? { pad_to: 64 } : {}), ...(confirmed ? { confirm_private: true as const } : {}),
       }, signal);
       verifyStep(reply, run, bundle, step);
+      if (rankInspection && reply.revision !== rankInspection.revision) {
+        throw new Error("The saved weights changed since this rank comparison. Compare the ranks again to inspect the new score.");
+      }
       if (!matchesInput(reply.input, primary) || (against ? !reply.against || !matchesInput(reply.against, against) : reply.against !== null) ||
         reply.input.coordinate.index !== index || !reply.input.trace.head_indices.includes(head) ||
         (pad ? reply.padding?.width !== 64 : reply.padding !== null)) {
@@ -62,6 +66,9 @@ export function EncoderStudy({ run, bundle, step, confirmed, permission }: {
       { visual: "scores", label: "Set the length to one", detail: "A vector with 32 coordinates.", why: "The score can compare direction." },
     ]} />
     <form className="corpus-stack" onSubmit={submit}>
+      {rankInspection && primary.kind === "query" && primary.id === rankInspection.question &&
+        against?.kind === "passage" && against.id === rankInspection.passage &&
+        <p>The question and passage from Evaluate are selected. Inspect the saved weights to see which numbers produced their score.</p>}
       <div className="scratch-inputs">
         <EncoderInputPicker bundle={bundle} input={primary} allowFinal={settledEncoder(run)}
           change={input => { if (input) setPrimary(input); evidence.clear(); }} />

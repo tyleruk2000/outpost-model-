@@ -7,7 +7,7 @@ import { corpusApi, downloadAttachment, volatileReads, type Detail, type Lookup 
 import { Grades } from "./Grades";
 import { ExclusionRows, PassageCard, SavedPassage, Sources, sourceNames } from "./Passages";
 import { useCorpusAction } from "./useCorpusAction";
-import { trainEncoderPath } from "./evidenceLinks";
+import { labelImportState, trainEncoderPath } from "./evidenceLinks";
 
 export function Bundle({ id }: { id: string }) {
   const [params] = useSearchParams();
@@ -36,6 +36,7 @@ export function BundleHeading({ children }: { children: string }) {
 
 function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detail; initialQuestion: string; initialPassage: string }) {
   const authored = bundle.source_kind === "authored" && bundle.origin.revision === "authored-1";
+  const local = bundle.source_kind === "local";
   const [view, setView] = useState<"sources" | "grades">(initialQuestion ? "grades" :
     initialPassage || authored || !bundle.counts.queries ? "sources" : "grades");
   const [text, setText] = useState("");
@@ -60,24 +61,14 @@ function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detai
     }
   }
 
-  return <div className="corpus-stack">
-    <header className="corpus-bundle-heading corpus-stack">
-      <Link to="/embeddings">All saved corpora</Link>
-      <BundleHeading>{bundle.label}</BundleHeading>
-      <p className="corpus-muted">{sourceNames[bundle.source_kind]} · {bundle.counts.passages} {bundle.counts.passages === 1 ? "passage" : "passages"} · {bundle.counts.queries
-        ? `${bundle.counts.queries} saved ${bundle.counts.queries === 1 ? "question" : "questions"}` : "No saved questions or grades"}{bundle.private && " · Private"}</p>
-      {bundle.counts.eligible_training_queries > 0 ? <div className="corpus-actions">
-        <Link to={trainEncoderPath(bundle.bundle_id)} className="button button--primary">Train an embedding model from scratch</Link>
-      </div> : <p>Train an embedding model by <Link to="/guides/embedding-lab#repeat-preparation-outside-the-browser">adding questions and grades</Link> through a JSONL import linked to this corpus version.</p>}
-    </header>
-
+  const exactLookup =
     <section className="corpus-panel corpus-lookup" aria-labelledby="corpus-lookup-heading">
       <div className="corpus-stack">
         <h2 id="corpus-lookup-heading">Exact code lookup</h2>
         {authored
           ? <p><strong>Make a prediction.</strong> Which entries will an exact lookup for <code>BRINE-410</code> return?</p>
           : <p>Find passages that contain a saved exact code, or open a passage by its exact ID.</p>}
-        <p><b>Why try an exact lookup?</b> A single digit can point to a different item. Semantic search, which tries to match meaning, comes after training.</p>
+        <p><b>Why try an exact lookup?</b> A single digit can point to a different item. Embedding search compares question and passage vectors.</p>
         <Link to="/guides/embedding-lab#first-find-an-exact-code">Try the exact-code exercise</Link>
       </div>
       {authored && <div className="corpus-actions" role="group" aria-label="Example codes">
@@ -107,7 +98,20 @@ function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detai
             {selected && <SavedPassage bundleId={bundle.bundle_id} selected={selected} />}
           </div>}
         </div>}
-    </section>
+    </section>;
+
+  return <div className="corpus-stack">
+    <header className="corpus-bundle-heading corpus-stack">
+      <Link to="/embeddings">All saved corpora</Link>
+      <BundleHeading>{bundle.label}</BundleHeading>
+      <p className="corpus-muted">{sourceNames[bundle.source_kind]} · {bundle.counts.passages} {bundle.counts.passages === 1 ? "passage" : "passages"} · {bundle.counts.queries
+        ? `${bundle.counts.queries} saved ${bundle.counts.queries === 1 ? "question" : "questions"}` : "No saved questions or grades"}{bundle.private && " · Private"}</p>
+      {!local && (bundle.counts.eligible_training_queries > 0 ? <div className="corpus-actions">
+        <Link to={trainEncoderPath(bundle.bundle_id)} className="button button--primary">Train an embedding model from scratch</Link>
+      </div> : <p>Train an embedding model by <Link to="/guides/embedding-lab#repeat-preparation-outside-the-browser">adding questions and grades</Link> through a JSONL import linked to this corpus version.</p>)}
+    </header>
+
+    {local ? <CorpusReadiness bundle={bundle} /> : exactLookup}
 
     <div className="corpus-view-switch" role="group" aria-label="Inspect the saved corpus">
       <button type="button" className="button" aria-pressed={view === "sources"} onClick={() => setView("sources")}>Sources and passages</button>
@@ -116,8 +120,33 @@ function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detai
     {view === "sources"
       ? <Sources bundle={bundle} initialPassage={initialPassage} />
       : <Grades bundle={bundle} compare={value => enterLookup(value, true)} initialQuestion={initialQuestion} initialPassage={initialPassage} />}
+    {local && exactLookup}
     <BundleFiles bundle={bundle} />
   </div>;
+}
+
+function CorpusReadiness({ bundle }: { bundle: Detail }) {
+  const eligible = bundle.counts.eligible_training_queries;
+  const families = bundle.splits.train.families;
+  return <section className="corpus-panel" aria-labelledby="own-corpus-readiness">
+    <h2 id="own-corpus-readiness">What these saved passages can do</h2>
+    <p><strong>Train for search.</strong> {eligible > 0
+      ? `${eligible} saved ${eligible === 1 ? "question is" : "questions are"} ready to guide weight changes. Search then uses those weights to score passages.`
+      : "This version has no eligible training questions. A training question needs a useful passage from its own Train family and a reviewed unrelated passage from another Train family."}</p>
+    {eligible === 0 && families < 2 && <p>
+      This version has {families} {families === 1 ? "Train family" : "Train families"}. A flat folder puts all its files in one Train family.
+      {" "}<Link to="/guides/embedding-lab#keep-related-examples-together-before-splitting">Set up separate Train families</Link> and prepare the folder again.
+    </p>}
+    <div className="corpus-actions">
+      {eligible > 0 && <Link to={trainEncoderPath(bundle.bundle_id)} className="button button--primary">Train an embedding model from scratch</Link>}
+      <Link to="/embeddings" state={labelImportState(bundle)} className="button">Import questions and grades</Link>
+    </div>
+    <details>
+      <summary>Search with an existing model or train a GPT</summary>
+      <p><strong>Search with existing weights.</strong> Bring the same notes into Datasets and prepare a snapshot in Knowledge. If verified local MiniLM assets are ready, Knowledge can use them to search the snapshot without training. <Link to="/knowledge">Open Knowledge</Link></p>
+      <p><strong>Practise writing text.</strong> A GPT learns to predict the next piece of text from a separate text dataset and tokeniser. <Link to="/train?kind=gpt">Open GPT training</Link></p>
+    </details>
+  </section>;
 }
 
 function BundleFiles({ bundle }: { bundle: Detail }) {
