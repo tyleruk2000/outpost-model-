@@ -1,0 +1,32 @@
+{
+  "server/modellab/tuning/chat_assets.py": {
+    "before": null,
+    "round0_sha256": "bc9e977687ee58734603ce6b8078d64facf2cffacbd661f062f0ddde13fc9006",
+    "after_sha256": "fab54801d4dab2ee48a5650807e89071eac83129f578e63ecaf2f2dd0412c0ee",
+    "bytes": 19241
+  },
+  "server/modellab/tuning/chat_asset_manifest.json": {
+    "before": null,
+    "round0_sha256": "a9db7db2a2a90a8b70f8acc7ad747184156ceea17c172cd6160c29f477fd1e67",
+    "after_sha256": "a9db7db2a2a90a8b70f8acc7ad747184156ceea17c172cd6160c29f477fd1e67",
+    "bytes": 2537
+  },
+  "server/modellab/tuning/chat_assets_routes.py": {
+    "before": null,
+    "round0_sha256": "7f702115363f2b4e3964bc95a86bdf9a2f4e10675d2e7da02c77be1ef04ac352",
+    "after_sha256": "7f702115363f2b4e3964bc95a86bdf9a2f4e10675d2e7da02c77be1ef04ac352",
+    "bytes": 885
+  },
+  "server/tests/test_chat_tuning_assets.py": {
+    "before": null,
+    "round0_sha256": "41050aa74ae1d289e4d08e2afbc3dac66de0e1187c5e79ff1f6996e34b95ffb1",
+    "after_sha256": "3e9f0438cccc7e7092a02e13064b6155d1f14422acd39ef0c16bc680fb8869d6",
+    "bytes": 19381
+  },
+  "task-1.patch": {
+    "sha256": "61c61c126cb982be59a729a90690bb2a81a62ebbd4f2a34ff10ffd5fc53d94c6"
+  },
+  "fix1.patch": {
+    "sha256": "91693788b68303467ff14b196df8436c3f3c9ce15ce58744b9d0df0442e8c69a"
+  }
+}

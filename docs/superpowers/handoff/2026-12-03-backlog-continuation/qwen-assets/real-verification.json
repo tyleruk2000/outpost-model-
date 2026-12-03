@@ -1,0 +1,206 @@
+{
+  "asset_revision": "78c18f2779924e2f9427fd085d00022d91d7865a660777f35a047de7069cfd8f",
+  "upstream_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "licence": "Apache-2.0",
+  "bytes": 1519207673,
+  "elapsed_seconds": 4.045340375043452,
+  "files": {
+    "LICENSE": {
+      "bytes": 11343,
+      "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+      "identity": [
+        16777231,
+        229981619,
+        11343,
+        1796291848496702787,
+        1796291848496747830
+      ]
+    },
+    "README.md": {
+      "bytes": 13965,
+      "sha256": "1ab64a26fcb3b461423b89a433a8c858f1bf8d4086f979cbb3ff878d47cf20e9",
+      "identity": [
+        16777231,
+        229981620,
+        13965,
+        1796291848497246130,
+        1796291848497289672
+      ]
+    },
+    "config.json": {
+      "bytes": 726,
+      "sha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+      "identity": [
+        16777231,
+        229981622,
+        726,
+        1796291848497968558,
+        1796291848498014517
+      ]
+    },
+    "generation_config.json": {
+      "bytes": 239,
+      "sha256": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2",
+      "identity": [
+        16777231,
+        229981623,
+        239,
+        1796291848498430940,
+        1796291848498463774
+      ]
+    },
+    "merges.txt": {
+      "bytes": 1671853,
+      "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+      "identity": [
+        16777231,
+        229981624,
+        1671853,
+        1796291848499642168,
+        1796291848501739410
+      ]
+    },
+    "model.safetensors": {
+      "bytes": 1503300328,
+      "sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+      "identity": [
+        16777231,
+        229981626,
+        1503300328,
+        1796291850119754689,
+        1796291850121731387
+      ]
+    },
+    "tokenizer.json": {
+      "bytes": 11422654,
+      "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+      "identity": [
+        16777231,
+        229981851,
+        11422654,
+        1796291850131623130,
+        1796291850132957818
+      ]
+    },
+    "tokenizer_config.json": {
+      "bytes": 9732,
+      "sha256": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101",
+      "identity": [
+        16777231,
+        229981852,
+        9732,
+        1796291850133716747,
+        1796291850133757748
+      ]
+    },
+    "vocab.json": {
+      "bytes": 2776833,
+      "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+      "identity": [
+        16777231,
+        229981853,
+        2776833,
+        1796291850136209704,
+        1796291850136945091
+      ]
+    }
+  },
+  "passive_setup": {
+    "fixture": {
+      "version": "authored-qwen-v1",
+      "revision": "f19d85d4196ee07840a9e4568ab7a1f492aaab77c3254391ce0c25be0185c812",
+      "rows": [
+        {
+          "id": "cedar-sensor",
+          "family": "cedar",
+          "split": "train",
+          "passages": [
+            {
+              "marker": "1",
+              "text": "Cedar hut has three spare sensors."
+            }
+          ],
+          "system": "Answer in one sentence using the passage. Cite its marker or say the fact is missing.",
+          "question": "How many spare sensors does Cedar hut have?",
+          "reference": "Cedar hut has three spare sensors [1].",
+          "rubric_case": "grounded"
+        },
+        {
+          "id": "birch-shelf",
+          "family": "birch",
+          "split": "train",
+          "passages": [
+            {
+              "marker": "1",
+              "text": "The \u00c9lan shelf is in Birch room."
+            }
+          ],
+          "system": "Answer in one sentence using the passage. Cite its marker or say the fact is missing.",
+          "question": "Where is the \u00c9lan shelf?",
+          "reference": "The \u00c9lan shelf is in Birch room [1].",
+          "rubric_case": "grounded"
+        },
+        {
+          "id": "willow-label",
+          "family": "willow",
+          "split": "train",
+          "passages": [
+            {
+              "marker": "1",
+              "text": "Willow cabinet is beside the south door."
+            }
+          ],
+          "system": "Answer in one sentence using the passage. Cite its marker or say the fact is missing.",
+          "question": "What colour is the cabinet?",
+          "reference": "The passage does not give the cabinet colour.",
+          "rubric_case": "absent"
+        },
+        {
+          "id": "juniper-tag",
+          "family": "juniper",
+          "split": "train",
+          "passages": [
+            {
+              "marker": "1",
+              "text": "The tag for the Juniper valve is V-17."
+            }
+          ],
+          "system": "Answer in one sentence using the passage. Cite its marker or say the fact is missing.",
+          "question": "What is the tag?",
+          "reference": "V-17 is the Juniper valve tag [1].",
+          "rubric_case": "grounded"
+        }
+      ]
+    },
+    "assets": {
+      "status": "ready",
+      "upstream_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+      "bytes": 1519207673,
+      "licence": "Apache-2.0",
+      "asset_revision": "78c18f2779924e2f9427fd085d00022d91d7865a660777f35a047de7069cfd8f"
+    },
+    "training_tools": "unavailable",
+    "devices": [
+      {
+        "device": "cpu",
+        "status": "unavailable",
+        "reason": "Current local admission has not been verified.",
+        "evidence_revision": null,
+        "runtime_revision": null,
+        "guard_revision": null,
+        "resource_scope": "Sampled child RSS and MPS driver bytes are separate observations, not hard allocation bounds.",
+        "admission": null
+      },
+      {
+        "device": "mps",
+        "status": "unavailable",
+        "reason": "Current local admission has not been verified.",
+        "evidence_revision": null,
+        "runtime_revision": null,
+        "guard_revision": null,
+        "resource_scope": "Sampled child RSS and MPS driver bytes are separate observations, not hard allocation bounds.",
+        "admission": null
+      }
+    ]
+  }
+}
