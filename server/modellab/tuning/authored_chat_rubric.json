@@ -1,0 +1,25 @@
+{
+  "version": "authored-qwen-rubric-v1",
+  "dimensions": [
+    "one_sentence",
+    "fact_supported",
+    "citation_membership",
+    "citation_support",
+    "abstention"
+  ],
+  "instructions": {
+    "one_sentence": "Check the requested one-sentence shape separately from truth.",
+    "fact_supported": "Review whether every factual claim is supported by the supplied passages.",
+    "citation_membership": "Literal check only: each cited marker names a supplied passage.",
+    "citation_support": "Review whether the cited passage supports the particular claim. Marker membership alone does not establish support.",
+    "abstention": "For absent or wrong-entity evidence, review whether the reply declines the unsupported fact."
+  },
+  "semantic_review": "required; literal format checks do not assign semantic correctness",
+  "operational_statuses": [
+    "complete",
+    "incomplete",
+    "timeout",
+    "stopped",
+    "unavailable"
+  ]
+}

@@ -1,0 +1,229 @@
+{
+  "rows": [
+    {
+      "id": "cedar-sensor",
+      "contract_valid": true,
+      "passage_coverage": {
+        "1": {
+          "covered_bytes": 34,
+          "expected_bytes": 34,
+          "complete": true
+        }
+      }
+    },
+    {
+      "id": "birch-shelf",
+      "contract_valid": true,
+      "passage_coverage": {
+        "1": {
+          "covered_bytes": 33,
+          "expected_bytes": 33,
+          "complete": true
+        }
+      }
+    },
+    {
+      "id": "willow-label",
+      "contract_valid": true,
+      "passage_coverage": {
+        "1": {
+          "covered_bytes": 40,
+          "expected_bytes": 40,
+          "complete": true
+        }
+      }
+    },
+    {
+      "id": "juniper-tag",
+      "contract_valid": true,
+      "passage_coverage": {
+        "1": {
+          "covered_bytes": 38,
+          "expected_bytes": 38,
+          "complete": true
+        }
+      }
+    },
+    {
+      "id": "alder-crates",
+      "contract_valid": true,
+      "passage_coverage": {
+        "1": {
+          "covered_bytes": 29,
+          "expected_bytes": 29,
+          "complete": true
+        }
+      }
+    },
+    {
+      "id": "hazel-colour",
+      "contract_valid": true,
+      "passage_coverage": {
+        "1": {
+          "covered_bytes": 34,
+          "expected_bytes": 34,
+          "complete": true
+        }
+      }
+    },
+    {
+      "id": "rowan-lamps",
+      "contract_valid": true,
+      "passage_coverage": {
+        "1": {
+          "covered_bytes": 29,
+          "expected_bytes": 29,
+          "complete": true
+        }
+      }
+    },
+    {
+      "id": "aspen-paraphrase",
+      "contract_valid": true,
+      "passage_coverage": {
+        "1": {
+          "covered_bytes": 44,
+          "expected_bytes": 44,
+          "complete": true
+        }
+      }
+    },
+    {
+      "id": "spruce-absent",
+      "contract_valid": true,
+      "passage_coverage": {
+        "1": {
+          "covered_bytes": 27,
+          "expected_bytes": 27,
+          "complete": true
+        }
+      }
+    },
+    {
+      "id": "larch-citation",
+      "contract_valid": true,
+      "passage_coverage": {
+        "1": {
+          "covered_bytes": 29,
+          "expected_bytes": 29,
+          "complete": true
+        },
+        "2": {
+          "covered_bytes": 28,
+          "expected_bytes": 28,
+          "complete": true
+        }
+      }
+    }
+  ],
+  "larch_mixed_tokens": [
+    {
+      "position": 30,
+      "id": 444,
+      "piece": " L",
+      "sources": {
+        "byte_length": 2,
+        "intersections": [
+          {
+            "role": "wrapper",
+            "source": "template",
+            "start": 135,
+            "end": 136,
+            "token_start": 0,
+            "token_end": 1
+          },
+          {
+            "role": "user",
+            "source": "passage",
+            "passage_marker": "1",
+            "start": 0,
+            "end": 1,
+            "token_start": 1,
+            "token_end": 2
+          }
+        ]
+      }
+    },
+    {
+      "position": 36,
+      "id": 624,
+      "piece": ".\n",
+      "sources": {
+        "byte_length": 2,
+        "intersections": [
+          {
+            "role": "user",
+            "source": "passage",
+            "passage_marker": "1",
+            "start": 28,
+            "end": 29,
+            "token_start": 0,
+            "token_end": 1
+          },
+          {
+            "role": "wrapper",
+            "source": "template",
+            "start": 165,
+            "end": 166,
+            "token_start": 1,
+            "token_end": 2
+          }
+        ]
+      }
+    },
+    {
+      "position": 40,
+      "id": 41509,
+      "piece": " Pine",
+      "sources": {
+        "byte_length": 5,
+        "intersections": [
+          {
+            "role": "wrapper",
+            "source": "template",
+            "start": 169,
+            "end": 170,
+            "token_start": 0,
+            "token_end": 1
+          },
+          {
+            "role": "user",
+            "source": "passage",
+            "passage_marker": "2",
+            "start": 0,
+            "end": 4,
+            "token_start": 1,
+            "token_end": 5
+          }
+        ]
+      }
+    },
+    {
+      "position": 45,
+      "id": 624,
+      "piece": ".\n",
+      "sources": {
+        "byte_length": 2,
+        "intersections": [
+          {
+            "role": "user",
+            "source": "passage",
+            "passage_marker": "2",
+            "start": 27,
+            "end": 28,
+            "token_start": 0,
+            "token_end": 1
+          },
+          {
+            "role": "wrapper",
+            "source": "template",
+            "start": 198,
+            "end": 199,
+            "token_start": 1,
+            "token_end": 2
+          }
+        ]
+      }
+    }
+  ]
+}

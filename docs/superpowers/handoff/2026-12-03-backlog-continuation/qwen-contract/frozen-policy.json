@@ -1,0 +1,135 @@
+{
+  "fixture": "f19d85d4196ee07840a9e4568ab7a1f492aaab77c3254391ce0c25be0185c812",
+  "case_inputs": "af030f8d1ea77bce97831da6748f8038d8b088a495c0899da7be085b1ccb6cb2",
+  "rubric": "f3931f1b9f56814065afc96c0aa44bab2f741c57be021925ca95fe8ff385b87d",
+  "tokeniser_revision": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+  "template_revision": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+  "recipe": {
+    "version": "qwen-answer-lora-v1",
+    "updates": 12,
+    "save_steps": [
+      0,
+      1,
+      4,
+      8,
+      12
+    ],
+    "seed": 0,
+    "dtype": "float32",
+    "attention": "eager",
+    "use_cache": false,
+    "mps_fallback": false,
+    "cpu_threads": 4,
+    "cpu_interop_threads": 1,
+    "batch_size": 1,
+    "max_positions": 128,
+    "clip_norm": 1.0,
+    "scheduler": null,
+    "adapter": {
+      "r": 8,
+      "lora_alpha": 16,
+      "lora_dropout": 0.0,
+      "bias": "none",
+      "target_modules": [
+        "q_proj",
+        "v_proj"
+      ]
+    },
+    "adamw": {
+      "lr": 0.0002,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "eps": 1e-08,
+      "weight_decay": 0.01,
+      "amsgrad": false,
+      "maximize": false,
+      "foreach": false,
+      "capturable": false,
+      "differentiable": false,
+      "fused": false
+    }
+  },
+  "recipe_revision": "6af2f4c832c36bfa9f17b4c02b5730395264f00b73f2664a7bf9731d8a0d0a39",
+  "runtime": {
+    "python": "3.13",
+    "torch": "2.15.0",
+    "transformers": "4.57.6",
+    "tokenizers": "0.22.2",
+    "peft": "0.18.1",
+    "safetensors": "0.8.0"
+  },
+  "stage_limits": {
+    "verify_seconds": 600,
+    "prepare_seconds": 600,
+    "load_restore_seconds": 600,
+    "training_seconds": 1800,
+    "inference_seconds": 120,
+    "sampled_child_rss_bytes": 8589934592,
+    "sampled_mps_driver_bytes": 12884901888,
+    "sample_interval_ms": 125,
+    "checkpoint_bytes": 16777216,
+    "comparison_receipt_bytes": 262144,
+    "cleanup_reserve_bytes": 536870912
+  },
+  "resource_policy": {
+    "minimum_parent_available_bytes_before_open": 8589934592,
+    "parent_available_stop_below_bytes": 2147483648,
+    "native_hard_allocator_quota_required": false,
+    "in_child_mps_driver_checks_required": true,
+    "external_deadline_required": true,
+    "inference_evidence": "unavailable_until_separate_measured_rehearsal"
+  },
+  "guard_policy": {
+    "version": "qwen-macos-seatbelt-v1",
+    "network": "deny-all",
+    "outside_user_reads": "deny",
+    "writes": "owned-job-only",
+    "owned_process_group": true,
+    "resource_policy": {
+      "minimum_parent_available_bytes_before_open": 8589934592,
+      "parent_available_stop_below_bytes": 2147483648,
+      "native_hard_allocator_quota_required": false,
+      "in_child_mps_driver_checks_required": true,
+      "external_deadline_required": true,
+      "inference_evidence": "unavailable_until_separate_measured_rehearsal"
+    },
+    "limits": {
+      "verify_seconds": 600,
+      "prepare_seconds": 600,
+      "load_restore_seconds": 600,
+      "training_seconds": 1800,
+      "inference_seconds": 120,
+      "sampled_child_rss_bytes": 8589934592,
+      "sampled_mps_driver_bytes": 12884901888,
+      "sample_interval_ms": 125,
+      "checkpoint_bytes": 16777216,
+      "comparison_receipt_bytes": 262144,
+      "cleanup_reserve_bytes": 536870912
+    }
+  },
+  "guard_policy_revision": "ebb0c9bc9d481f147274c4f5cb6904a38bf63fd852becc4711b02b8d5c2fabe5",
+  "decoding": {
+    "version": "qwen-greedy-no-thinking-v1",
+    "do_sample": false,
+    "enable_thinking": false,
+    "max_new_tokens": 64,
+    "seed": 0,
+    "eos_token_ids": [
+      151645,
+      151643
+    ],
+    "pad_token_id": 151643,
+    "max_input_positions": 128
+  },
+  "decoding_revision": "26ba8d9dd5e39f439356eaea56fc4dba1ccbc38fb99369a4697d7d3d6d80c494",
+  "disk_budget": {
+    "asset_slots_bytes": 3038415346,
+    "checkpoint_slots_bytes": 100663296,
+    "receipt_slots_bytes": 2097152,
+    "cleanup_reserve_bytes": 536870912,
+    "admission_required_bytes": 3678046706,
+    "scope": "gate2_lab_destination_peak_excludes_preexisting_source"
+  }
+}

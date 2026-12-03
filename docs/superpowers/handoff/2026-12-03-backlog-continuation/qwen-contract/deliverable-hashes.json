@@ -1,0 +1,15 @@
+{
+  "server/modellab/tuning/__init__.py": "e7c3f5c50bdc8850cb8fff5c5d48161130a6b4cb7a89721baddb471235ef8807",
+  "server/modellab/tuning/chat_lesson_contract.py": "7a3581e2a6a5034effabaf666bc9fae9d5a21b4d45bbbb4ca42c37546fd9a33e",
+  "server/modellab/tuning/authored_chat.json": "f19d85d4196ee07840a9e4568ab7a1f492aaab77c3254391ce0c25be0185c812",
+  "server/modellab/tuning/authored_chat_rubric.json": "f3931f1b9f56814065afc96c0aa44bab2f741c57be021925ca95fe8ff385b87d",
+  "server/modellab/tuning/authored_chat_inputs.json": "af030f8d1ea77bce97831da6748f8038d8b088a495c0899da7be085b1ccb6cb2",
+  "server/tests/test_chat_tuning_contract.py": "20cae61976ee8b24172c920c0f1f89be4ec4f680301d666819f0c4c3db5f2c41",
+  "task-0.patch": "3426a4fab89cb861839735b6ae61dea5e236b1ea195e4521191d34ca1e5b9cdc",
+  "fix2.patch": "33ecf915cec51c2a85664624e303a40083acab97bdb9d12e4abf279cda88cce5",
+  "measured-summary.json": "9aeccc5569f23a0407d08e30491751f5aa3996efcd23156f1f0c6fb3471384aa",
+  "contract-schemas.json": "d769868c10b40c6bb86a7209400b937f509c132231ac2c0c11b5bfa06b7ffe94",
+  "contract-examples.json": "841d2df2dd5cd9eb8d2bd16bab928107af15f91cd7436d421e829ee8b53cac66",
+  "frozen-policy.json": "b0585ab9050d180327a2757c7f089f5ef3d671047be3e49976493230067db24d",
+  "fix2-native-parity.json": "22b26777b7cfc0fe8a7bd4bc6089d632055a474c6cd6fb344d4beee21e9bc87d"
+}
