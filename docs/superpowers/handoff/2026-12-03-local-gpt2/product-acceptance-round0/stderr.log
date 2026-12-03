@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/worker.py", line 258, in <module>
+    main(Path(sys.argv[1]))
+    ~~~~^^^^^^^^^^^^^^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/worker.py", line 140, in main
+    launch = read_json(job / 'launch.json',limit=MAX_LAUNCH)
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/execution.py", line 149, in read_json
+    return strict_json(InputFile.capture(Path(path),limit=limit).read())
+                       ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/execution.py", line 127, in capture
+    with checked_file(path) as (stream,identity):
+         ~~~~~~~~~~~~^^^^^^
+  File "/opt/homebrew/Cellar/python@3.13/3.13.5/Frameworks/Python.framework/Versions/3.13/lib/python3.13/contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/execution.py", line 94, in checked_file
+    fd=os.open(name,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=fd);held.append(fd)
+PermissionError: [Errno 1] Operation not permitted: 'folders'

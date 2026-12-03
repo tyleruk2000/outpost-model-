@@ -87,11 +87,14 @@ def stamp(node):return (node.st_dev,node.st_ino,node.st_size,node.st_mtime_ns,no
 def checked_file(path):
     path=Path(path)
     if not path.is_absolute() or '..' in path.parts:raise ValueError('Canonical absolute file required')
+    # Search-only directory capabilities avoid requiring ancestor listing access.
+    # Non-Darwin hosts retain their existing read-directory behaviour.
+    directory_flags=getattr(os,'O_SEARCH',os.O_RDONLY)|os.O_DIRECTORY|os.O_NOFOLLOW
     held=[]
     try:
-        fd=os.open('/',os.O_RDONLY|os.O_DIRECTORY);held.append(fd)
+        fd=os.open('/',directory_flags);held.append(fd)
         for name in path.parts[1:-1]:
-            fd=os.open(name,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=fd);held.append(fd)
+            fd=os.open(name,directory_flags,dir_fd=fd);held.append(fd)
         leaf=os.open(path.name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=fd)
         with os.fdopen(leaf,'rb') as stream:
             node=os.fstat(stream.fileno())
@@ -102,10 +105,10 @@ def checked_file(path):
                 raise ValueError('Input file changed')
             # Reopen all canonical ancestors while the original descriptors are
             # held; a renamed/rebound directory must not silently become input.
-            current=os.open('/',os.O_RDONLY|os.O_DIRECTORY)
+            current=os.open('/',directory_flags)
             try:
                 for name,original in zip(path.parts[1:-1],held[1:]):
-                    child=os.open(name,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=current)
+                    child=os.open(name,directory_flags,dir_fd=current)
                     os.close(current);current=child
                     if (os.fstat(current).st_dev,os.fstat(current).st_ino)!=(os.fstat(original).st_dev,os.fstat(original).st_ino):
                         raise ValueError('Input directory changed')

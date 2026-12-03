@@ -1,0 +1,23 @@
+INFO:     Started server process [37190]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8397 (Press CTRL+C to quit)
+INFO:     127.0.0.1:59796 - "GET /api/system HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59797 - "GET /api/system HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59798 - "POST /api/datasets HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59799 - "GET /api/system HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59800 - "GET /api/fine-tuning/gpt2/sources HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59801 - "GET /api/system HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59802 - "POST /api/fine-tuning/gpt2/scan HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59803 - "GET /api/system HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59804 - "GET /api/fine-tuning/gpt2/jobs/job_c99ce48af64248a4a4d5e8baed7a9e7d?confirm_private=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59805 - "GET /api/system HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59806 - "POST /api/fine-tuning/gpt2/admit HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59807 - "GET /api/system HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59808 - "GET /api/fine-tuning/gpt2/jobs/job_7cda254aaa344ed8b5401edd0b2fd6f4?confirm_private=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59809 - "GET /api/system HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59810 - "GET /api/fine-tuning/gpt2/jobs/job_7cda254aaa344ed8b5401edd0b2fd6f4?confirm_private=true HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [37190]

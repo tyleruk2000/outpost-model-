@@ -87,3 +87,63 @@ def test_launch_input_staging_retains_identity_and_bounds(tmp_path):
         source.write_bytes(b'[]')
         with pytest.raises(ValueError):owned.recheck()
     finally:job.close()
+
+
+def test_checked_file_uses_search_descriptors_for_both_ancestor_walks(tmp_path,monkeypatch):
+    import os
+    if not hasattr(os,'O_SEARCH'):pytest.skip('Search descriptors are Darwin-specific')
+    m=api();path=tmp_path/'input';path.write_bytes(b'authored')
+    calls=[];original=os.open
+    def tracked(name,flags,*args,**kwargs):
+        if flags&os.O_DIRECTORY:calls.append(flags)
+        return original(name,flags,*args,**kwargs)
+    monkeypatch.setattr(m.os,'open',tracked)
+    with m.checked_file(path) as (stream,_):assert stream.read()==b'authored'
+    assert len(calls)==2*(len(path.parts)-1)
+    assert all(flags&os.O_SEARCH==os.O_SEARCH for flags in calls)
+
+
+def test_search_walk_refuses_rebound_and_symlink_ancestors(tmp_path):
+    m=api();parent=tmp_path/'parent';parent.mkdir();leaf=parent/'input';leaf.write_bytes(b'owned')
+    alias=tmp_path/'alias';alias.symlink_to(parent,target_is_directory=True)
+    with pytest.raises((OSError,ValueError)):m.InputFile.capture(alias/'input',limit=10)
+    with pytest.raises(ValueError,match='directory changed'):
+        with m.checked_file(leaf) as (stream,_):
+            assert stream.read()==b'owned'
+            parent.rename(tmp_path/'original');parent.mkdir();(parent/'input').write_bytes(b'owned')
+
+
+def test_checked_file_search_walk_under_unchanged_seatbelt_profile(tmp_path):
+    import os,subprocess
+    if sys.platform!='darwin' or not hasattr(os,'O_SEARCH'):pytest.skip('Pinned Darwin guard regression')
+    from gpt2_product.supervision import seatbelt_profile
+    helper=Path(api().__file__).resolve();inside=tmp_path/'inside';inside.mkdir()
+    allowed=inside/'allowed';allowed.write_bytes(b'authored allowed');outside=tmp_path/'outside';outside.write_bytes(b'authored denied')
+    job=tmp_path/'job';job.mkdir();(job/'output').mkdir();(job/'cache').mkdir()
+    python=Path(sys.executable)
+    profile=tmp_path/'profile.sb';profile.write_text(seatbelt_profile(
+        [helper,allowed,python.parent.parent.resolve(),python.resolve().parent.parent],job))
+    code=r'''
+import os,runpy,sys,json
+m=runpy.run_path(sys.argv[1]);checked=m['checked_file'];original=os.open;directory=[]
+def opened(path,flags,*args,**kwargs):
+ fd=original(path,flags,*args,**kwargs)
+ if flags&os.O_DIRECTORY:directory.append(fd)
+ return fd
+os.open=opened;result={}
+try:
+ with checked(sys.argv[2]) as (stream,_):
+  result['allowed']=stream.read().decode()
+  try:os.listdir(directory[-1]);result['listing']='unexpectedly allowed'
+  except OSError as error:result['listing']=type(error).__name__
+except OSError as error:result['allowed']=type(error).__name__
+try:
+ with checked(sys.argv[3]) as (stream,_):stream.read();result['outside']='unexpectedly allowed'
+except OSError as error:result['outside']=type(error).__name__
+print(json.dumps(result))
+'''
+    child=subprocess.run(['/usr/bin/sandbox-exec','-f',str(profile),str(python),'-I','-B','-c',code,str(helper),str(allowed),str(outside)],
+                         capture_output=True,text=True,timeout=15)
+    assert child.returncode==0,child.stderr
+    result=json.loads(child.stdout)
+    assert result=={'allowed':'authored allowed','listing':'OSError','outside':'PermissionError'}
