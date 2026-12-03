@@ -1,0 +1,5 @@
+{
+  "baseline": "a905aae",
+  "generated_types_sha256": "ef11cb2f081986c0cb774c6b41d907528bc0873de7aa30e2b63e5a8fc97f30ec",
+  "generated_types": "Root-owned SavedState contract addition; copied byte-exact, excluded from patch"
+}

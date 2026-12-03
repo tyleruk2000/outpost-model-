@@ -1,0 +1,10 @@
+.gpt2-fine-tuning, .gpt2-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
+.gpt2-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); }
+.gpt2-fields .field, .gpt2-fields input, .gpt2-fields select { min-width: 0; width: 100%; }
+.gpt2-fine-tuning code, .gpt2-stack code, .gpt2-stack li { overflow-wrap: anywhere; }
+.gpt2-fine-tuning .button, .gpt2-stack .button { justify-self: start; }
+.gpt2-flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-2) var(--space-5); padding-inline-start: var(--space-5); }
+.gpt2-stack pre { overflow: auto; max-width: 100%; }
+.gpt2-origin { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.gpt2-origin [aria-pressed="true"] { font-weight: var(--weight-bold); text-decoration: underline; text-underline-offset: .2em; }
+.gpt2-fine-tuning textarea { width: 100%; min-width: 0; resize: vertical; }

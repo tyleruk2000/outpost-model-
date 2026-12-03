@@ -1,0 +1,77 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { renderWithApp } from '../../test/render';
+import { fakeFetch, type Routes } from '../../test/fakes';
+import { requireAccess } from '../access/session';
+import { gpt2ContractFixtures as f } from './gpt2Types';
+import { Gpt2FineTuning } from './Gpt2FineTuning';
+const source={...f.SourceInfo,source_id:'local',display_name:'My local model'};
+const dataset={id:'0123456789ab',name:'My notes',status:'ready',private:false,fingerprint:'a'.repeat(64)};
+const done=(kind:'scan'|'admit'|'prepare',result:unknown)=>({...f.JobInfo,kind,status:'complete',result});
+function setup(extra:Routes={}) {
+ const fetch=fakeFetch({'/api/fine-tuning/gpt2/sources':{body:[source]},'/api/datasets':{body:[dataset,{...dataset,id:'bbbbbbbbbbbb',name:'Other notes'}]},
+ 'POST /api/fine-tuning/gpt2/scan':{body:done('scan',{...f.ScanReceipt,source_id:'local',expires_at:'2099-01-01T00:00:00Z'})},
+ 'POST /api/fine-tuning/gpt2/admit':{body:done('admit',{...f.AssetInfo,source_id:'local',available:true})},
+ 'POST /api/fine-tuning/gpt2/prepare':{body:done('prepare',{...f.PreparationInfo,available:true})},...extra});
+ renderWithApp(<Gpt2FineTuning/>);return fetch;
+}
+async function select(){const u=userEvent.setup();await u.selectOptions(await screen.findByLabelText('Local model source'),'local');await u.selectOptions(screen.getByLabelText('Prose dataset'),dataset.id);return u;}
+beforeEach(()=>{vi.restoreAllMocks();requireAccess(false);});
+it('page and selectors are passive; explicit actions advance scan, admit and preparation',async()=>{
+ const fetch=setup();const u=await select();expect(fetch.mock.calls.filter(([,i])=>i?.method==='POST')).toHaveLength(0);
+ await u.click(screen.getByRole('button',{name:'Scan local model'}));await u.click(await screen.findByRole('button',{name:'Admit this model'}));
+ expect(await screen.findByText(/3016 parameters/)).toBeVisible();await u.click(screen.getByRole('button',{name:'Prepare prose targets'}));
+ expect(await screen.findByRole('table',{name:'Actual prepared IDs and labels'})).toBeVisible();
+ const request=fetch.mock.calls.find(([url])=>url==='/api/fine-tuning/gpt2/prepare');expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({asset_id:'asset_1',asset_revision:'a'.repeat(64),expected_dataset_revision:dataset.fingerprint,confirm_private:false});
+});
+it('ready-source revisit uses opaque identities without inventing model statistics',async()=>{
+ const fetch=setup({'/api/fine-tuning/gpt2/sources':{body:[{...source,status:'ready',asset_id:'asset_1',revision:'a'.repeat(64)}]}});await select();
+ expect(screen.getByText('Model details are not loaded in this visit.')).toBeVisible();expect(screen.queryByText(/3016 parameters/)).not.toBeInTheDocument();
+ expect(screen.getByRole('button',{name:'Prepare prose targets'})).toBeEnabled();expect(fetch.mock.calls.filter(([,i])=>i?.method==='POST')).toHaveLength(0);
+});
+it('private scan, admission, preparation and Start each require their own acknowledgement',async()=>{
+ setup({'/api/fine-tuning/gpt2/sources':{body:[{...source,effective_private:true}]},'POST /api/fine-tuning/gpt2/admit':{body:done('admit',{...f.AssetInfo,source_id:'local',available:true,effective_private:true})}});const u=await select();
+ expect(screen.getByRole('button',{name:'Scan local model'})).toBeDisabled();await u.click(screen.getByLabelText('Allow private files for this scan'));await u.click(screen.getByRole('button',{name:'Scan local model'}));
+ expect(await screen.findByRole('button',{name:'Admit this model'})).toBeDisabled();await u.click(screen.getByLabelText('Allow private files for this admission'));await u.click(screen.getByRole('button',{name:'Admit this model'}));
+ expect(await screen.findByRole('button',{name:'Prepare prose targets'})).toBeDisabled();await u.click(screen.getByLabelText('Allow private files for this preparation'));await u.click(screen.getByRole('button',{name:'Prepare prose targets'}));
+ expect(await screen.findByRole('button',{name:'Start new GPT-2 run'})).toBeDisabled();
+});
+it('synchronously blocks duplicate actions and discards a late result after selection changes',async()=>{
+ let release!:(value:{body:unknown})=>void;const fetch=setup({'POST /api/fine-tuning/gpt2/scan':()=>new Promise(resolve=>{release=resolve;})});await select();const scan=screen.getByRole('button',{name:'Scan local model'});fireEvent.click(scan);fireEvent.click(scan);
+ await waitFor(()=>expect(release).toBeDefined());expect(fetch.mock.calls.filter(([url])=>url==='/api/fine-tuning/gpt2/scan')).toHaveLength(1);
+ fireEvent.change(screen.getByLabelText('Prose dataset'),{target:{value:'bbbbbbbbbbbb'}});release({body:done('scan',f.ScanReceipt)});
+ await waitFor(()=>expect(screen.queryByRole('button',{name:'Admit this model'})).not.toBeInTheDocument());
+});
+it('shows empty catalogues without permitting work',async()=>{
+ setup({'/api/fine-tuning/gpt2/sources':{body:[]},'/api/datasets':{body:[]}});
+ expect(await screen.findByText('No configured local model sources')).toBeVisible();
+ expect(screen.getByText('No prose dataset yet')).toBeVisible();
+ expect(screen.queryByRole('button',{name:'Scan local model'})).not.toBeInTheDocument();
+});
+it('reports a failed action and retains its operation ID for an identical retry',async()=>{
+ let calls=0;const fetch=setup({'POST /api/fine-tuning/gpt2/scan':()=>{calls++;return calls===1?{status:503,body:{detail:'Unavailable now'}}:{body:done('scan',{...f.ScanReceipt,source_id:'local',expires_at:'2099-01-01T00:00:00Z'})};}});const u=await select();
+ await u.click(screen.getByRole('button',{name:'Scan local model'}));expect(await screen.findByRole('alert')).toHaveTextContent('status 503');
+ await u.click(screen.getByRole('button',{name:'Scan local model'}));await screen.findByRole('button',{name:'Admit this model'});
+ const requests=fetch.mock.calls.filter(([url])=>url==='/api/fine-tuning/gpt2/scan').map(([,init])=>JSON.parse(String(init?.body)));
+ expect(requests).toHaveLength(2);expect(requests[0].operation_id).toBe(requests[1].operation_id);
+});
+it('Stop uses the active action consent, not the unrelated selected dataset',async()=>{
+ const job={...f.JobInfo,job_id:'scan_job',kind:'scan',status:'running',result:null};
+ const fetch=setup({'/api/datasets':{body:[{...dataset,private:true}]},'POST /api/fine-tuning/gpt2/scan':{body:job},'POST /api/fine-tuning/gpt2/jobs/scan_job/stop?confirm_private=false':{body:{...job,status:'cancelled'}},'/api/fine-tuning/gpt2/jobs/scan_job?confirm_private=false':{body:{...job,status:'cancelled'}}});const u=await select();
+ await u.click(screen.getByRole('button',{name:'Scan local model'}));await u.click(await screen.findByRole('button',{name:'Stop job'}));
+ expect(fetch.mock.calls.some(([url])=>url==='/api/fine-tuning/gpt2/jobs/scan_job/stop?confirm_private=false')).toBe(true);
+});
+it('starts only the prepared identity and returns keyboard focus to the new child link',async()=>{
+ const fetch=setup({'POST /api/fine-tuning/gpt2/runs':{body:{id:'cccccccccccc'}},'/api/runs?read_only=true':{body:[]}});const u=await select();
+ await u.click(screen.getByRole('button',{name:'Scan local model'}));await u.click(await screen.findByRole('button',{name:'Admit this model'}));await u.click(await screen.findByRole('button',{name:'Prepare prose targets'}));
+ await u.click(await screen.findByRole('button',{name:'Start new GPT-2 run'}));const link=await screen.findByRole('link',{name:'cccccccccccc'});expect(link).toHaveFocus();
+ const request=fetch.mock.calls.find(([url])=>url==='/api/fine-tuning/gpt2/runs')!;expect(JSON.parse(String(request[1]?.body))).toMatchObject({preparation_id:f.PreparationInfo.preparation_id,preparation_revision:f.PreparationInfo.revision,steps:3,seed:42,learning_rate:.005});
+});
+it.each(['scan','admit','prepare'] as const)('retires confirmed terminal operation IDs for %s while keeping the selected inputs',async action=>{
+ const ids:string[]=[];const title={scan:'Scan local model',admit:'Admit this model',prepare:'Prepare prose targets'}[action];
+ setup({[`POST /api/fine-tuning/gpt2/${action}`]:init=>{const id=JSON.parse(String(init?.body)).operation_id;ids.push(id);return {body:{...f.JobInfo,kind:action,operation_id:id,status:['failed','cancelled','interrupted'][ids.length-1]??'failed',result:null,error:{code:'cancelled',message:'Known terminal result'}}};}});
+ const u=await select();if(action!=='scan')await u.click(screen.getByRole('button',{name:'Scan local model'}));if(action==='prepare')await u.click(await screen.findByRole('button',{name:'Admit this model'}));
+ for(let i=0;i<3;i++){await u.click(await screen.findByRole('button',{name:title}));await screen.findByRole('alert');}
+ expect(ids).toHaveLength(3);expect(new Set(ids).size).toBe(3);
+});

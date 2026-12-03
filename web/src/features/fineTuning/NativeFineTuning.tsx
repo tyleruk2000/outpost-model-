@@ -31,7 +31,7 @@ export function NativeFineTuning() {
  return <Page title="Fine-tune a saved model" lede="Keep the model you have. Teach a separate copy with new text, then compare its saved steps.">
  <div className="native-fine-tuning">
  <p><Link to="/train">Train from new starting weights</Link> · <Link to="/runs">Saved runs and Continue</Link></p>
- <p>This flow supports saved lab GPT models. Fine-tuning your downloaded GPT-2 model or your own Qwen examples is still pending.</p>
+ <p>This flow supports saved lab GPT models. The supported local pretrained branch uses GPT-2 prose training; own Qwen chat examples remain pending.</p>
  <ol className="native-flow"><li>Exact parent save</li><li>New text, original dictionary</li><li>Fresh learning run</li><li>Child saved steps</li></ol>
  <p>Fine-tuning starts a separate run with the selected weights and a fresh AdamW optimiser. Continue resumes an existing run with its own training state.</p>
  {runs.isPending||datasets.isPending ? <Loading label="Loading saved models and datasets"/> : runs.isError||datasets.isError ? <ErrorState error={runs.error??datasets.error} retry={()=>{void runs.refetch();void datasets.refetch();}}/> : <>
