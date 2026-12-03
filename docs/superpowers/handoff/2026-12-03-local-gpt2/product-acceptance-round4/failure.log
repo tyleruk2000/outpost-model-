@@ -1,0 +1,21 @@
+/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-1dckr4m_
+Traceback (most recent call last):
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 588, in <module>
+    if __name__=='__main__':raise SystemExit(main())
+                                             ~~~~^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 585, in main
+    return execute(args)
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 546, in execute
+    result[source['source_id']]=scenario(api,server,prepared,source['source_id'],40 if source['source_id']=='standard' else 3)
+                                ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 491, in scenario
+    comparison=compare(api,resumed)
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 471, in compare
+    return api.job('compare',{'run_id':run['id'],'zero_revision':states[0]['revision'],'step':states[-1]['step'],
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        'expected_revision':states[-1]['revision'],'prompt':'A quiet harbour café\n'})
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 259, in job
+    if job['status']!='complete':raise ValueError('Product job refused: '+json.dumps(job))
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: Product job refused: {"job_id": "job_80f7a29fe7d447d8a6dcbccd83b8da3b", "operation_id": "dce2e56d-6ffa-4647-9f65-1361eacd40d6", "kind": "compare", "status": "failed", "result": null, "error": {"code": "work_refused", "message": "Local work was refused. Check source access, revisions and product readiness, then try explicitly."}}
