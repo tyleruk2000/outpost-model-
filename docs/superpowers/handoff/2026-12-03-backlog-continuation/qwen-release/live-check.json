@@ -1,0 +1,34 @@
+{
+  "checks": [
+    {
+      "width": 1440,
+      "theme": "Light",
+      "passiveEntry": true,
+      "guide": true,
+      "widthUsed": 1440
+    },
+    {
+      "width": 1440,
+      "theme": "Dark",
+      "passiveEntry": true,
+      "guide": true,
+      "widthUsed": 1440
+    },
+    {
+      "width": 390,
+      "theme": "Light",
+      "passiveEntry": true,
+      "guide": true,
+      "widthUsed": 390
+    },
+    {
+      "width": 390,
+      "theme": "Dark",
+      "passiveEntry": true,
+      "guide": true,
+      "widthUsed": 390
+    }
+  ],
+  "violations": [],
+  "errors": []
+}

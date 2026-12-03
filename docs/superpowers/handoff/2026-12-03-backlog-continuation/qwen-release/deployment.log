@@ -1,0 +1,4 @@
+{"verified_files": 405, "backup": "/private/tmp/modellab-owner-rollback-20261203-133525"}
+Relocated training runtime and lightweight guards verified; no model opened.
+{"pid": 98042, "commit": "aff0b2dc0b4a2d8316a8203e5fc7b541b013a65d", "url": "http://192.168.1.232:8321"}
+{"preserved_files": 405, "commit": "aff0b2dc0b4a2d8316a8203e5fc7b541b013a65d", "url": "http://192.168.1.232:8321", "viewing_token_required": false}
