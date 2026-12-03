@@ -1,0 +1,45 @@
+{
+  "verified_all_file_bytes": 500914762,
+  "files": [
+    {
+      "name": "config.json",
+      "bytes": 805,
+      "source_sha256": "8e35c7f380cd63bc294f78297cae466273fbe3b7aa94ff1510db4f899b7f11d0",
+      "copy_sha256": "8e35c7f380cd63bc294f78297cae466273fbe3b7aa94ff1510db4f899b7f11d0"
+    },
+    {
+      "name": "model.safetensors",
+      "bytes": 497774176,
+      "source_sha256": "e448a9f22479d59a62e1dab7c1f60e57b49a84f2050a89051f5e7f3637875235",
+      "copy_sha256": "e448a9f22479d59a62e1dab7c1f60e57b49a84f2050a89051f5e7f3637875235"
+    },
+    {
+      "name": "special_tokens_map.json",
+      "bytes": 131,
+      "source_sha256": "8bcf4e58d0970bbcb3b111a4c1e297c082fbf61253b14b3c0c8f2972ccb61ba4",
+      "copy_sha256": "8bcf4e58d0970bbcb3b111a4c1e297c082fbf61253b14b3c0c8f2972ccb61ba4"
+    },
+    {
+      "name": "tokenizer.json",
+      "bytes": 3139134,
+      "source_sha256": "f4d257d65a0e13f7d84efb95f98a33ee0283b5ea8852673513ab59a881dfff7c",
+      "copy_sha256": "f4d257d65a0e13f7d84efb95f98a33ee0283b5ea8852673513ab59a881dfff7c"
+    },
+    {
+      "name": "tokenizer_config.json",
+      "bytes": 516,
+      "source_sha256": "b14c191cff1238c36cf417110432151f46a620c1527b1ffafcaa0dcb33ceeec0",
+      "copy_sha256": "b14c191cff1238c36cf417110432151f46a620c1527b1ffafcaa0dcb33ceeec0"
+    }
+  ],
+  "stop_type": "BoundedStop",
+  "stop_message": "Complete verified copy; no native constructor",
+  "elapsed_seconds": 13.644040332874283,
+  "weight_bytes": 497774176,
+  "control_error": "BoundedStop('Complete verified copy; no native constructor')",
+  "total_seconds": 14.26461908291094,
+  "job_status": "failed",
+  "lease_released": true,
+  "pending_custody": 0,
+  "native_constructors": 0
+}

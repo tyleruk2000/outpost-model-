@@ -5,6 +5,7 @@ import struct
 from . import gpt2_contracts as c
 from .gpt2_training import recorded_inputs
 from .gpt2_runtime import checked_runtime
+from .gpt2_comparison_authority import CheckedComparisonAccess
 
 MAX_PROBABILITY_BYTES=262144
 
@@ -46,7 +47,7 @@ class ComparisonJobs:
         _,_,asset,_,private=self._selected(request)
         return asset.source_id,private
 
-    def execute(self,request,*,lease,check_stop,publish):
+    def execute(self,request,*,lease,check_stop,publish,check_cancel=None):
         """Measure sequential arms and publish while every checked input stays held."""
         import hashlib
         import os
@@ -59,18 +60,27 @@ class ComparisonJobs:
         if not callable(publish):raise ValueError('A trusted publication callback is required')
         run,inputs,selected,access,private=self._selected(request)
         identity=inputs.identity
-        def authority():
-            check_stop();lease.assert_active()
+        cancel=check_stop if check_cancel is None else check_cancel
+        budget=None
+        def health():
+            cancel();lease.assert_active()
+            if budget is not None:budget.check()
             custody=getattr(lease,'custody',None)
             if (self.lease_verifier(lease) is not True or getattr(lease,'operation_id',None)!=request.operation_id
                     or type(custody) is not PendingCustody or custody.operation_id!=request.operation_id
                     or custody.kind!='compare' or custody.matches_lease(lease) is not True):
                 raise ValueError('Exact comparison ownership required')
+        def authority():
+            check_stop();health()
+            current,current_inputs,current_asset,current_access,current_private=self._selected(request)
+            if (current.config!=run.config or current_inputs!=inputs or current_asset!=selected
+                    or current_access!=access or current_private!=private):raise ValueError('Comparison selection changed')
             self.assets._authorise(access,request.confirm_private,'compare');self.runs.recheck_run(run)
         authority()
         with ExitStack() as held:
             asset,receipt,preparation_path,_=held.enter_context(self.runs.open_owned(run,confirm_private=request.confirm_private))
-            runtime=checked_runtime(self.assets.executor,asset,lease,lease_verifier=self.lease_verifier,check_stop=authority)
+            current_access=held.enter_context(CheckedComparisonAccess(self.runs,run,selected,access,private,request.confirm_private,health))
+            runtime=checked_runtime(self.assets.executor,asset,lease,lease_verifier=self.lease_verifier,check_stop=health)
             if any(identity[k]!=v for k,v in runtime.execution_identity.items()):raise ValueError('Comparison execution identity changed')
             started=time.monotonic();budget=runtime.SessionBudget(request.operation_id.replace('-',''),started,started+900)
             preparation=runtime.InputFile.capture(preparation_path,limit=128*1024**2)
@@ -90,17 +100,17 @@ class ComparisonJobs:
             def poll():
                 # Copy/health callbacks must not repeatedly hash both saved
                 # states. Keep current source, permission and descriptor checks.
-                authority();budget.check();runtime_poll();receipt.recheck(authority)
+                health();current_access();runtime_poll();receipt.recheck(health)
                 preparation.recheck()
                 for source in sources:source.check_identity()
                 for output in outputs:output.recheck()
             def recheck():
-                poll();runtime.recheck();preparation.recheck()
+                authority();poll();runtime.recheck();preparation.recheck()
                 for source in sources:source.recheck()
                 for output in outputs:output.recheck()
-            zero=held.enter_context(open_checkpoint(self.runs.worker.store,run,0,request.zero_revision,identity=identity,check_stop=authority))
+            zero=held.enter_context(open_checkpoint(self.runs.worker.store,run,0,request.zero_revision,identity=identity,check_stop=health))
             sources.append(zero)
-            chosen=held.enter_context(open_checkpoint(self.runs.worker.store,run,request.step,request.expected_revision,identity=identity,check_stop=authority))
+            chosen=held.enter_context(open_checkpoint(self.runs.worker.store,run,request.step,request.expected_revision,identity=identity,check_stop=health))
             sources.append(chosen)
             arms=[];prompt_ids=None
             for source in (zero,chosen):

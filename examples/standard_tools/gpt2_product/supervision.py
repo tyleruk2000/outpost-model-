@@ -78,6 +78,7 @@ def checked_sources():
     return hashlib.sha256(json.dumps(manifest,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
 SOURCE_FILES=(
+    'server/modellab/fine_tuning/gpt2_comparison_authority.py',
     'server/modellab/fine_tuning/gpt2_constructor.py',
     'examples/standard_tools/gpt2_product/__init__.py',
     'examples/standard_tools/gpt2_product/admission.py',

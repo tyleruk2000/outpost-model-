@@ -160,6 +160,15 @@ def comparison_runtime(structural_runtime,monkeypatch,request):
         return value
     from modellab.fine_tuning import gpt2_assets
     segments.structural_constructor(monkeypatch,gpt2_assets,comparison_runtimes)
+    from contextlib import contextmanager
+    @contextmanager
+    def structural_access(runs,run,asset,access,private,confirm,health):
+        # This fixture has synthetic assets. Concrete metadata pins have their
+        # own file-backed tests and the actual-dispatch copy regression.
+        def check():
+            health();runs.assets._authorise(access,confirm,'compare');runs.recheck_run(run)
+        yield check
+    monkeypatch.setattr(comparison,'CheckedComparisonAccess',structural_access)
     monkeypatch.setattr(comparison,'checked_runtime',checked,raising=False)
     provider=comparison.ComparisonJobs(runs,lease_verifier=runs.worker.verifies_auxiliary_lease)
     try:
@@ -467,3 +476,40 @@ def test_copy_polling_refuses_saved_file_mutation_before_launch(comparison_runti
     with pytest.raises((ValueError,OSError)):
         provider.execute(request,lease=lease,check_stop=lambda:None,publish=lambda value,check:value)
     assert not owners
+
+
+def test_actual_dispatch_copy_polls_do_not_reconstruct_run_catalogue(comparison_runtime,monkeypatch,tmp_path):
+    import threading
+    from contextlib import contextmanager
+    from modellab.fine_tuning.gpt2_jobs import JobService,Job
+    from modellab.fine_tuning.gpt2_assets import ProductAssetReceipt
+    from modellab.fine_tuning import gpt2_contracts as c
+    provider,request,lease,owners,*_=comparison_runtime
+    jobs=JobService.__new__(JobService)
+    jobs.assets=provider.assets;jobs.comparisons=provider;jobs._lock=threading.RLock();jobs._closed=False;jobs._unreconciled=False
+    jobs._save=lambda job:None
+    @contextmanager
+    def existing_owned_lease(**kwargs):
+        kwargs['check_stop']()
+        yield lease
+    jobs.lease_factory=existing_owned_lease
+    def finish(job,current=None,context=None):
+        if current is not None:current.confirm_teardown();context.__exit__(None,None,None)
+    jobs._finish_custody=finish
+    source_id,private=provider.metadata(request)
+    job=Job(c.JobInfo(job_id='job_'+'e'*32,operation_id=request.operation_id,kind='compare',status='queued',result=None,error=None),request,source_id,private,threading.Event())
+    source=tmp_path/'bounded-copy-input';source.mkdir()
+    for name in ('config.json','tokenizer.json','tokenizer_config.json'):(source/name).write_bytes(b'{}')
+    (source/'model.safetensors').write_bytes(bytes(2*1024**2))
+    target=tmp_path/'bounded-copy-output';target.mkdir();completed=[]
+    class CopyComplete(Exception):pass
+    def copy(runtime,receipt,lease,budget,operation,inputs,check,*args):
+        with monkeypatch.context() as patch:
+            patch.setattr(provider.runs.worker.store,'_info',lambda *a,**k:pytest.fail('poll reconstructed RunInfo'))
+            with ProductAssetReceipt(source,lambda:None) as real_receipt:real_receipt.copy_to(target,check)
+        completed.append(True)
+        raise CopyComplete()
+    monkeypatch.setattr(provider,'_arm',copy)
+    jobs._run(job)
+    assert completed==[True] and not owners
+    assert (target/'model.safetensors').stat().st_size==2*1024**2

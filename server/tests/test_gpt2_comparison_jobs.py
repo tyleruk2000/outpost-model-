@@ -20,7 +20,7 @@ class Provider:
         self.checking=None;self.proceed=None
     def metadata(self,request):return 'local',False
     def view(self,request,result,confirm_private):return result
-    def execute(self,request,*,lease,check_stop,publish):
+    def execute(self,request,*,lease,check_stop,publish,check_cancel):
         self.calls+=1;self.held=True
         try:
             result=c.ComparisonInfo.model_validate(c.contract_examples()['ComparisonInfo'])
@@ -92,11 +92,11 @@ def test_final_metadata_check_does_not_block_stop(tmp_path):
     _,provider,jobs,request=setup(tmp_path)
     after=threading.Event();checking=threading.Event();proceed=threading.Event();stopped=threading.Event()
     execute=provider.execute;metadata=provider.metadata
-    def wrapped(request,*,lease,check_stop,publish):
+    def wrapped(request,*,lease,check_stop,publish,check_cancel):
         def wrapped_publish(result,recheck):
             def last():recheck();after.set()
             return publish(result,last)
-        return execute(request,lease=lease,check_stop=check_stop,publish=wrapped_publish)
+        return execute(request,lease=lease,check_stop=check_stop,publish=wrapped_publish,check_cancel=check_cancel)
     def slow_metadata(req):
         if after.is_set() and threading.current_thread().name.startswith('gpt2-'):
             checking.set();assert proceed.wait(3)

@@ -192,9 +192,11 @@ class JobService:
         return self.get(previous, request.confirm_private)
 
     def _run(self, job):
-        def check_stop():
+        def check_cancel():
             if job.stop.is_set() or (job.pending_custody is not None and job.pending_custody.cancelled.is_set()):
                 raise InterruptedError('Explicit cancellation')
+        def check_stop():
+            check_cancel()
             source,private=self._request_source(job.info.kind,job.request)
             if source!=job.source_id or (job.info.kind in {'prepare','compare'} and private!=job.effective_private):
                 raise PermissionError('Job source or privacy changed')
@@ -226,7 +228,7 @@ class JobService:
                     if invoked:raise ValueError('Comparison can publish only once')
                     invoked=True
                     return self._publish_comparison(job,result,recheck,lease,check_stop)
-                result=self.comparisons.execute(job.request,lease=lease,check_stop=check_stop,publish=publish)
+                result=self.comparisons.execute(job.request,lease=lease,check_stop=check_stop,check_cancel=check_cancel,publish=publish)
                 if not invoked or job.info.status!='complete' or job.info.result is not result:
                     raise ValueError('Comparison did not publish while inputs were held')
                 return

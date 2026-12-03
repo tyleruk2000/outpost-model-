@@ -1,0 +1,12 @@
+{
+  "stop_type": "BoundedStop",
+  "stop_message": "8MiB diagnostic bound",
+  "elapsed_seconds": 0.2539259579498321,
+  "weight_bytes": 8388608,
+  "control_error": "BoundedStop('8MiB diagnostic bound')",
+  "total_seconds": 0.9835807089693844,
+  "job_status": "failed",
+  "lease_released": true,
+  "pending_custody": 0,
+  "native_constructors": 0
+}

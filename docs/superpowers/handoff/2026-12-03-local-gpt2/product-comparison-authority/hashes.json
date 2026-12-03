@@ -1,0 +1,38 @@
+{
+  "base": "7389560eeb56a0753ddcd98bbc9e530348b442b8",
+  "files": {
+    "server/modellab/fine_tuning/gpt2_comparison_authority.py": {
+      "before": null,
+      "after": "9b1652427fc109e179c69be3e9eddee5e72433ff9b5290b3fc7d6dbc8525165f"
+    },
+    "server/modellab/fine_tuning/gpt2_comparison.py": {
+      "before": "1f42c2b5735158f48bcf52d0d46385c6e045c21977283488359d49179ac5e505",
+      "after": "63c6502ba42b64a0294b1fd981fc5ad7fd23579121f5aee48a09343de5cc49b2"
+    },
+    "server/modellab/fine_tuning/gpt2_jobs.py": {
+      "before": "d88ffa3fd946625cc753da9f7b1e92897d28f20e22e1636b6ee85c7291b58181",
+      "after": "9092b01fb54863301a3bde597c2bb717dfa75c3ecd488778bed9f0efef081f76"
+    },
+    "examples/standard_tools/gpt2_product/supervision.py": {
+      "before": "a79a536928a00b6d78094bf2631f413b86f2396bb28bfab8fb6d9d0142c63f09",
+      "after": "e0fe5349b117888edc0fea52776c7743176d534599b14874ee08c0e2b80b3ef3"
+    },
+    "runtime/gpt2_product/source-hashes.json": {
+      "before": "4ce59b44f9843e6f219d7373841e5bfd52f8f0f83b15d2a4737caffff5f231f5",
+      "after": "c5af7cdeb8958d59b1c59369001dcddecce4c8e1100c0a9fad82b4d6719be888"
+    },
+    "server/tests/test_gpt2_comparison_authority.py": {
+      "before": null,
+      "after": "ac92cdb6f260f3d492ad5401111d3398a1a3d7823934d1d1107935314442848f"
+    },
+    "server/tests/test_gpt2_comparison.py": {
+      "before": "5964125765512bf22753298667d2f483524cea1e5848ffa4a59bc851d9701510",
+      "after": "3ad1856747be52d06b58fb556e06a15c73c41f280c27fdb1e088ef988589d701"
+    },
+    "server/tests/test_gpt2_comparison_jobs.py": {
+      "before": "16facbc503e28c6ba98da2da446aea6b9dbdf94fa789578d59e99f9fa7dd4f22",
+      "after": "3150af57a12800554817accc38bf25205ef3627d9c21ee3005b1de3622526f8f"
+    }
+  },
+  "patch_sha256": "fab526c9b4c4f3a9a9f22d9064ed57078db8f2645de416e85a9718db4c33fc81"
+}
