@@ -258,3 +258,136 @@ def test_execute_configures_development_before_standard(tmp_path,monkeypatch):
     monkeypatch.setattr(a,'Server',server)
     args=SimpleNamespace(installation=str(tmp_path),python='/python',standard=str(fixtures),development=str(fixtures),port=8397)
     with pytest.raises(Done):a.execute(args)
+
+
+def test_sampled_identity_is_creation_bound_and_live_process_refuses(tmp_path):
+    from types import SimpleNamespace
+    import subprocess
+    import sys
+    import psutil
+    a=module();root=a.new_workspace(tmp_path)
+    process=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'])
+    sampler=a.Sampler(root,SimpleNamespace(process=process))
+    try:
+        with sampler:
+            sampler.sample_once()
+            rows=[json.loads(line) for line in (root/'evidence/resources.jsonl').read_bytes().splitlines()]
+            expected={'pid':process.pid,'created_at':psutil.Process(process.pid).create_time(),'role':'server'}
+            assert expected in rows[-1]['process_identities']
+            with pytest.raises(ValueError,match='live'):sampler.require_sampled_exits()
+    finally:process.terminate();process.wait(5)
+    assert sampler.require_sampled_exits()['sampled_process_identities_exited'] is True
+
+
+def test_native_flock_probe_refuses_holder_without_creating_or_replacing(tmp_path):
+    import os
+    import fcntl
+    a=module();path=tmp_path/'native.lock';path.write_bytes(b'preserve');inode=path.stat().st_ino
+    fd=os.open(path,os.O_RDWR);fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    try:
+        with pytest.raises(BlockingIOError):a.probe_native_lock(path)
+    finally:os.close(fd)
+    assert a.probe_native_lock(path)['acquired_nonblocking'] is True
+    assert path.read_bytes()==b'preserve' and path.stat().st_ino==inode
+    with pytest.raises(FileNotFoundError):a.probe_native_lock(tmp_path/'missing')
+    assert not (tmp_path/'missing').exists()
+
+
+def test_pid_reuse_is_distinguished_from_the_original_sample(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    import psutil
+    a=module();sampler=a.Sampler(a.new_workspace(tmp_path),SimpleNamespace(process=None))
+    sampler.identities[(12345,1.)]='child'
+    monkeypatch.setattr(psutil,'Process',lambda pid:SimpleNamespace(create_time=lambda:2.,is_running=lambda:True))
+    assert sampler.require_sampled_exits()['sampled_process_identities_exited'] is True
+
+
+def test_server_close_records_sampled_exits_then_real_flock_probe(tmp_path,monkeypatch):
+    import subprocess
+    import sys
+    a=module();root=a.new_workspace(tmp_path);lock=tmp_path/'native.lock';lock.write_bytes(b'')
+    actual_probe=a.probe_native_lock;monkeypatch.setattr(a,'probe_native_lock',lambda path=None:actual_probe(lock))
+    process=subprocess.Popen([sys.executable,'-u','-c','import signal,time,sys; signal.signal(signal.SIGTERM,lambda *args:sys.exit(0)); print("ready"); time.sleep(30)'],stdout=subprocess.PIPE,text=True)
+    assert process.stdout.readline().strip()=='ready'
+    server=object.__new__(a.Server);server.process=process;server.root=root;server.starts=1;server._custody_unconfirmed=False
+    try:
+        with a.Sampler(root,server) as sampler:
+            sampler.sample_once();server.close()
+        proof=json.loads((root/'evidence/server-1-custody.json').read_bytes())
+        assert proof['sampled_process_identities_exited'] is True and proof['native_lock']['acquired_nonblocking'] is True
+        assert any(item['pid']==process.pid for item in proof['identities'])
+        assert process.returncode==0
+    finally:
+        if process.poll() is None:process.terminate();process.wait(5)
+        process.stdout.close()
+
+
+def test_sampler_retains_old_and_new_server_creation_identities(tmp_path,monkeypatch):
+    import subprocess
+    import sys
+    a=module();root=a.new_workspace(tmp_path);lock=tmp_path/'native.lock';lock.write_bytes(b'')
+    actual_probe=a.probe_native_lock;monkeypatch.setattr(a,'probe_native_lock',lambda path=None:actual_probe(lock))
+    children=[]
+    def child():
+        process=subprocess.Popen([sys.executable,'-u','-c','import signal,time,sys; signal.signal(signal.SIGTERM,lambda *args:sys.exit(0)); print("ready"); time.sleep(30)'],stdout=subprocess.PIPE,text=True)
+        assert process.stdout.readline().strip()=='ready';children.append(process);return process
+    server=object.__new__(a.Server);server.process=child();server.root=root;server.starts=1;server._custody_unconfirmed=False
+    try:
+        with a.Sampler(root,server) as sampler:
+            sampler.sample_once();server.close()
+            server.process=child();server.starts=2;sampler.sample_once();server.close()
+        proof=json.loads((root/'evidence/server-2-custody.json').read_bytes())
+        assert {item['pid'] for item in proof['identities']}=={item.pid for item in children}
+        assert all(item['created_at']>0 for item in proof['identities'])
+    finally:
+        for process in children:
+            if process.poll() is None:process.terminate();process.wait(5)
+            process.stdout.close()
+
+
+def test_execution_failure_is_preserved_when_cleanup_also_refuses(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    from contextlib import nullcontext
+    a=module();root=a.new_workspace(tmp_path);fixtures=tmp_path/'fixture';fixtures.mkdir()
+    monkeypatch.setattr(a,'new_workspace',lambda:root);monkeypatch.setattr(a,'frozen_sources',lambda path:{})
+    def fail():raise ValueError('cleanup refused')
+    monkeypatch.setattr(a,'Server',lambda *args:SimpleNamespace(start=lambda:None,close=fail))
+    def primary(*args,**kwargs):raise RuntimeError('original API failure')
+    monkeypatch.setattr(a,'API',lambda *args,**kwargs:SimpleNamespace(call=primary))
+    monkeypatch.setattr(a,'Sampler',lambda *args:nullcontext())
+    args=SimpleNamespace(installation=str(tmp_path),python='/python',standard=str(fixtures),development=str(fixtures),port=8397)
+    with pytest.raises(ValueError,match='cleanup refused'):a.execute(args)
+    result=json.loads((root/'evidence/result.json').read_bytes())
+    assert result['execution_error']=={'type':'RuntimeError','message':'original API failure'}
+    assert result['custody_error']=={'type':'ValueError','message':'cleanup refused'}
+    assert result['acceptance_complete'] is False
+
+
+def test_abnormal_server_exit_blocks_restart(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    a=module();root=a.new_workspace(tmp_path);server=a.Server(tmp_path,Path('/python'),root,8397)
+    server.process=SimpleNamespace(pid=123,poll=lambda:7,wait=lambda timeout:7);server.starts=1
+    with pytest.raises(RuntimeError,match='abnormally'):server.close()
+    assert server._custody_unconfirmed is True
+    monkeypatch.setattr(a.subprocess,'Popen',lambda *args,**kwargs:pytest.fail('Restart after abnormal exit'))
+    with pytest.raises(ValueError,match='unresolved'):server.start()
+    assert json.loads((root/'evidence/server-1-exit.json').read_bytes())['returncode']==7
+
+
+def test_sampler_cleanup_preserves_primary_api_error_separately(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    a=module();root=a.new_workspace(tmp_path);fixtures=tmp_path/'fixture';fixtures.mkdir()
+    monkeypatch.setattr(a,'new_workspace',lambda:root);monkeypatch.setattr(a,'frozen_sources',lambda path:{})
+    monkeypatch.setattr(a,'Server',lambda *args:SimpleNamespace(start=lambda:None,close=lambda:None,process=None))
+    def primary(*args,**kwargs):raise ValueError('actual API failure')
+    monkeypatch.setattr(a,'API',lambda *args,**kwargs:SimpleNamespace(call=primary))
+    original_exit=a.Sampler.__exit__
+    def exit_with_failure(self,*args):
+        self.error=OSError('sampler write failure');return original_exit(self,*args)
+    monkeypatch.setattr(a.Sampler,'__exit__',exit_with_failure)
+    args=SimpleNamespace(installation=str(tmp_path),python='/python',standard=str(fixtures),development=str(fixtures),port=8397)
+    with pytest.raises(ValueError,match='actual API failure'):a.execute(args)
+    result=json.loads((root/'evidence/result.json').read_bytes())
+    assert result['execution_error']=={'type':'ValueError','message':'actual API failure'}
+    assert result['sampler_cleanup_error']=={'type':'OSError','message':'sampler write failure'}
+    assert result['acceptance_complete'] is False

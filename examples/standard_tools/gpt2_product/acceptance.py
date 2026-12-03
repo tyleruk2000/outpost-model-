@@ -6,6 +6,7 @@ runner are orchestration evidence only, not model/guard/resource acceptance.
 """
 from contextlib import contextmanager
 import argparse
+import fcntl
 import hashlib
 import json
 import math
@@ -266,7 +267,7 @@ class Server:
     """A fresh real application process, with inherited operator settings removed."""
     def __init__(self,installation,python,root,port):
         self.installation,self.python,self.root,self.port=installation,python,root,port
-        self.process=None;self.starts=0
+        self.process=None;self.starts=0;self._custody_unconfirmed=False
         self.root_identity=self._root_identity();self.marker=None
 
     def _root_identity(self):
@@ -301,6 +302,7 @@ class Server:
         self.marker=marker
 
     def start(self):
+        if self._custody_unconfirmed:raise ValueError('Recorded process or native lock custody is unresolved')
         if self.process is not None:raise ValueError('Server already held')
         self._check_root()
         self.starts+=1
@@ -323,6 +325,7 @@ class Server:
         raise TimeoutError('Real app startup timeout')
 
     def close(self):
+        if self._custody_unconfirmed:raise ValueError('Recorded process or native lock custody is unresolved')
         if self.process is None:return
         process=self.process
         if process.poll() is None:process.send_signal(signal.SIGTERM)
@@ -331,37 +334,99 @@ class Server:
             # Retain PID/group and evidence: do not infer child settlement or restart.
             write(self.root/'evidence'/'shutdown-unconfirmed.json',{'pid':process.pid,'confirmed':False})
             raise RuntimeError('Server cleanup unconfirmed; retained ownership needs review')
+        if code!=0:self._custody_unconfirmed=True
         write(self.root/'evidence'/f'server-{self.starts}-exit.json',{'pid':process.pid,'returncode':code})
         self.process=None
         if code!=0:raise RuntimeError('Server exited abnormally; do not restart blindly')
+        sampler=getattr(self,'_proof_sampler',None)
+        if sampler is not None:
+            try:sampler.confirm_server_exit(self.starts)
+            except BaseException as error:
+                self._custody_unconfirmed=True
+                write(self.root/'evidence'/f'server-{self.starts}-custody-unconfirmed.json',{'exception_type':type(error).__name__,'confirmed':False})
+                raise
+
+
+def probe_native_lock(path=None):
+    """Probe only the existing inherited-flock inode, without creating or replacing it."""
+    if path is None:path=Path(tempfile.gettempdir())/f'modellab-chat-native-{os.getuid()}.lock'
+    fd=os.open(path,os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK)
+    try:
+        node=os.fstat(fd)
+        if not stat.S_ISREG(node.st_mode) or node.st_nlink!=1 or node.st_uid!=os.getuid():raise ValueError('Native lock identity differs')
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        current=Path(path).lstat()
+        if (current.st_dev,current.st_ino)!=(node.st_dev,node.st_ino):raise ValueError('Native lock was replaced')
+        value={'device':node.st_dev,'inode':node.st_ino,'acquired_nonblocking':True}
+        fcntl.flock(fd,fcntl.LOCK_UN);return value
+    finally:os.close(fd)
 
 
 class Sampler:
-    """Sample aggregate disposable bytes and simultaneous server/child RSS, not per-child maxima."""
-    def __init__(self,root,server):self.root,self.server=root,server;self.stop=threading.Event();self.error=None
-    def __enter__(self):
+    """Sample aggregate bytes/RSS and exact process identities, never watchdog joins."""
+    def __init__(self,root,server):
+        self.root,self.server=root,server;self.stop=threading.Event();self.error=None
+        self.lock=threading.RLock();self.identities={};self.cleanup_error=None
+    def sample_once(self):
         import psutil
+        with self.lock:
+            record={'monotonic':time.monotonic(),'requested_sample_interval_ms':250,**storage_sample(self.root/'data'),
+                    'process_identities':[]}
+            process=self.server.process
+            if process is not None:
+                try:
+                    parent=psutil.Process(process.pid);children=parent.children(recursive=True)
+                    record['parent_rss_bytes']=0;record['children_rss_bytes']=0;record['child_pids']=[]
+                    for item,role in [(parent,'server'),*((child,'child') for child in children)]:
+                        try:
+                            created=item.create_time();rss=item.memory_info().rss
+                            identity={'pid':item.pid,'created_at':created,'role':role}
+                            self.identities[(item.pid,created)]=role;record['process_identities'].append(identity)
+                            record['parent_rss_bytes' if role=='server' else 'children_rss_bytes']+=rss
+                            if role=='child':record['child_pids'].append(item.pid)
+                        except (psutil.NoSuchProcess,psutil.AccessDenied):record['process_sample_unavailable']=True
+                except (psutil.NoSuchProcess,psutil.AccessDenied):record['process_sample_unavailable']=True
+            record['available_memory_bytes']=psutil.virtual_memory().available
+            self.output.write(canonical(record)+b'\n');self.output.flush()
+    def require_sampled_exits(self):
+        import psutil
+        with self.lock:
+            if not self.identities:raise ValueError('No sampled process identities to confirm')
+            for pid,created in self.identities:
+                try:
+                    process=psutil.Process(pid)
+                    if process.create_time()==created and process.is_running():raise ValueError('Sampled process identity is still live')
+                except psutil.NoSuchProcess:pass
+            return {'sampled_process_identities_exited':True,
+                    'identities':[{'pid':pid,'created_at':created,'role':role} for (pid,created),role in self.identities.items()],
+                    'scope':'Only sampled PID/creation identities; unobserved short-lived processes and Python watchdog joins are not established.'}
+    def confirm_server_exit(self,sequence):
+        with self.lock:
+            if self.server.process is not None:raise ValueError('Server must be reaped before custody evidence')
+            if self.error is not None:raise RuntimeError('Evidence sampling failed') from self.error
+            if self.cleanup_error is not None:raise RuntimeError('Evidence sampler cleanup failed') from self.cleanup_error
+            value=self.require_sampled_exits();value['native_lock']=probe_native_lock();value['server_sequence']=sequence
+            with (self.root/'evidence'/f'server-{sequence}-custody.json').open('xb') as output:
+                output.write(canonical(value));output.flush();os.fsync(output.fileno())
+            return value
+    def __enter__(self):
+        self.output=(self.root/'evidence'/'resources.jsonl').open('xb');self.server._proof_sampler=self
         def sample():
             try:
-                with (self.root/'evidence'/'resources.jsonl').open('xb') as out:
-                    while not self.stop.is_set():
-                        record={'monotonic':time.monotonic(),'requested_sample_interval_ms':250,**storage_sample(self.root/'data')}
-                        process=self.server.process
-                        if process is not None:
-                            try:
-                                parent=psutil.Process(process.pid);children=parent.children(recursive=True)
-                                record['parent_rss_bytes']=parent.memory_info().rss
-                                record['children_rss_bytes']=sum(p.memory_info().rss for p in children if p.is_running())
-                                record['child_pids']=[p.pid for p in children]
-                            except (psutil.NoSuchProcess,psutil.AccessDenied):record['process_sample_unavailable']=True
-                        record['available_memory_bytes']=psutil.virtual_memory().available
-                        out.write(canonical(record)+b'\n');out.flush();self.stop.wait(.25)
+                while not self.stop.is_set():self.sample_once();self.stop.wait(.25)
             except BaseException as error:self.error=error
         self.thread=threading.Thread(target=sample,name='acceptance-evidence',daemon=False);self.thread.start();return self
-    def __exit__(self,*args):
-        self.stop.set();self.thread.join(5)
-        if self.thread.is_alive():raise RuntimeError('Evidence sampler did not settle')
-        if self.error is not None:raise RuntimeError('Evidence sampling failed') from self.error
+    def __exit__(self,exc_type,exc,traceback):
+        try:
+            self.stop.set();self.thread.join(5)
+            if self.thread.is_alive():raise RuntimeError('Evidence sampler did not settle')
+            self.output.close()
+            if self.error is not None:raise RuntimeError('Evidence sampling failed') from self.error
+        except BaseException as cleanup:
+            self.cleanup_error=cleanup.__cause__ or cleanup
+            if exc is None:raise
+            # Preserve the body's original failure; execute records cleanup separately.
+        return False
 
 
 def wait_run(api,run_id,timeout=1100):
@@ -443,9 +508,10 @@ def execute(args):
     server=Server(installation,Path(args.python).absolute(),root,args.port);api=API(args.port,root/'evidence',server=server)
     result={'activation_mode':'isolated_acceptance','acceptance_complete':False,'outstanding':REQUIRED_FOLLOWUP,'workspace':str(root)}
     print(str(root),flush=True)
+    sampler=None
     try:
         server.start()
-        with Sampler(root,server):
+        with Sampler(root,server) as sampler:
             # Authored independent documents, with Unicode, whitespace and literal EOS.
             dataset=api.call('POST','/api/datasets',{'name':'Authored GPT-2 acceptance','private':True,'sources':[
                 {'type':'text','title':f'Authored document {n}','text':f'Harbour note {n}. A quiet café holds blue lanterns.\n  Boats cross still water. <|endoftext|>\n'+('A different tale of bright boats and calm water. '*4)} for n in range(12)]})
@@ -463,8 +529,16 @@ def execute(args):
                 result[source['source_id']]=scenario(api,server,prepared,source['source_id'],40 if source['source_id']=='standard' else 3)
                 if inventory(root/'data/gpt2-assets'/asset['asset_id']/'base')!=owned_base:raise ValueError('Owned frozen base changed')
                 result[source['source_id']]['owned_base_before_after']=owned_base
+    except BaseException as error:
+        result['execution_error']={'type':type(error).__name__,'message':str(error)[:1024]}
+        raise
     finally:
+        cleanup=getattr(sampler,'cleanup_error',None)
+        if cleanup is not None:result['sampler_cleanup_error']={'type':type(cleanup).__name__,'message':str(cleanup)[:1024]}
         try:server.close()
+        except BaseException as error:
+            result['custody_error']={'type':type(error).__name__,'message':str(error)[:1024]}
+            raise
         finally:
             after=frozen_sources(installation);write(root/'evidence'/'frozen-after.json',after)
             result['recorded_receipts']=collect_receipts(root/'data',root/'evidence')
