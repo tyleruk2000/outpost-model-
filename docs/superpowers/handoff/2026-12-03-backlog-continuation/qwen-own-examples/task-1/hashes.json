@@ -1,0 +1,28 @@
+{
+  "original_patch": "f405b0b05c88be75b671c3fcb677a53e4855712e9b0699c45bc2edbf100ba8bc",
+  "before": {
+    "server/modellab/fine_tuning/qwen_contracts.py": "3bee1f616d0521c9206777034c9a2c8cb8f01a74b19d12d76fcd1f0873e658e1",
+    "server/modellab/fine_tuning/qwen_data.py": "0396c0619f0e76eb8ddb5025bc829baa2b47cc20d5202467b74c50b6a12fd68f",
+    "server/modellab/fine_tuning/qwen_routes.py": "53457d904977007190c431265a2aa080ef270c7cba130562b73b226b335d31f1",
+    "server/tests/test_qwen_examples_contract.py": "b61d50380762468ac5315df50724d215fae795c375528799370330975b714c4f",
+    "server/tests/test_qwen_examples_data.py": "d3e7215da3809d9d4a6ab15fb1b08c1de3479465efc39723b8626fafc6c6d196",
+    "web/src/features/fineTuning/qwenTypes.ts": "b92f7093f963de21abb78e99f1906c366f541a5452cee35095276fae9d003583"
+  },
+  "after": {
+    "server/modellab/fine_tuning/qwen_contracts.py": "3bee1f616d0521c9206777034c9a2c8cb8f01a74b19d12d76fcd1f0873e658e1",
+    "server/modellab/fine_tuning/qwen_data.py": "44359f439208b67396bfe80d5de3cfe96b148fdfcc58f584eda56ef851c758cd",
+    "server/modellab/fine_tuning/qwen_routes.py": "53457d904977007190c431265a2aa080ef270c7cba130562b73b226b335d31f1",
+    "server/tests/test_qwen_examples_contract.py": "b61d50380762468ac5315df50724d215fae795c375528799370330975b714c4f",
+    "server/tests/test_qwen_examples_data.py": "8e4d61911dbd79774279149e1e9952b1f4fe0f04dab9e9d9b5f429416647de92",
+    "web/src/features/fineTuning/qwenTypes.ts": "b92f7093f963de21abb78e99f1906c366f541a5452cee35095276fae9d003583"
+  },
+  "patches": {
+    "fix.patch": "3cd0aa69dadf0ebf87c6f522541b5006d0dd12b13a34c9cdad358be151734c72",
+    "full.patch": "7797155b21452c1dfb0880c3e225a661c3c59ca98dc33f40791f44d853691f88"
+  },
+  "evidence": {
+    "red.log": "15fed2c66d35270a8d191015914b6fcbe08338e4b7755987c1cd1f21c4bad987",
+    "green.log": "ff308ea95b571a8d3fe577af7faec1759da9f7c618c32ff33ef65c88c19e3adb"
+  },
+  "unchanged_shared_auxiliary": "2c7b150d9be7bae6e296a7763cf0d1515a30b2c22ac0fce837881e63e9775d7b"
+}
