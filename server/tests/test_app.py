@@ -20,6 +20,7 @@ def test_system_reports_a_device(lab):
 def test_system_reports_only_public_inspection_activity(lab):
     expected = {
         "active_run": None, "queued": 0, "tasks": 0, "downloads": 0, "busy": False,
+        "unsettled_chat_jobs": False,
         "inspections": {"debugger": 0, "projections": 0, "token_frequencies": 0, "prompt": 0, "minilm": 0},
     }
 

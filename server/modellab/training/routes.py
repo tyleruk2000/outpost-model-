@@ -172,6 +172,9 @@ def losses(run_id: str, request: Request) -> dict:
     them), to put runs on a tokens-seen axis."""
     store = _store(request)
     run = store.get(run_id, measure=False)
+    if run.kind == "chat_tuning":
+        from modellab.kinds.chat_tuning_kind import dedicated_reader_required
+        raise dedicated_reader_required()
     if run.kind in {"embedding", "minilm"}:
         raise LabError("ability_unavailable", "An encoder cannot supply next-token loss or samples.",
                        f"Open Evaluate in Embeddings for run {run_id}.")
@@ -268,6 +271,9 @@ def take_one_step(run_id: str, body: OneStep, request: Request) -> dict:
 def run_trained_on(run_id: str, request: Request) -> dict:
     """What a run trained on, and whether its dataset and tokeniser are still exactly that."""
     run = _store(request).get(run_id, measure=False)
+    if run.kind == "chat_tuning":
+        from modellab.kinds.chat_tuning_kind import dedicated_reader_required
+        raise dedicated_reader_required()
     if run.kind in {"embedding", "minilm"}:
         raise LabError("ability_unavailable", "An encoder trains on its saved passage and question bundle.",
                        f"Open the corpus for run {run_id} in Embeddings.")

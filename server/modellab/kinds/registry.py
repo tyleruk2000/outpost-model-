@@ -69,6 +69,8 @@ def register_builtin() -> None:
     register(GPTKind())
     register(EmbeddingKind())
     register(MiniLMKind())
+    from modellab.kinds.chat_tuning_kind import ChatTuningKind
+    register(ChatTuningKind())
 
 
 # Others that keep something in memory from a run's checkpoints (One step's stepped

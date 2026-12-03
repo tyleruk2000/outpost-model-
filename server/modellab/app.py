@@ -36,6 +36,8 @@ from modellab.knowledge.ollama import OllamaProvider
 from modellab.knowledge.recovery import recover_attempts
 from modellab.knowledge.generation_types import Comparison
 from modellab.knowledge.retrieval_types import SearchReceipt
+from modellab.tuning import chat_assets_routes, chat_run_routes, chat_services
+from modellab.tuning.chat_services import close_assets as _close_chat_assets
 from modellab.tiny.routes import router as tiny_router
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
@@ -97,10 +99,17 @@ def system(request: Request, response: Response) -> dict:
     }
     task_count = state.tasks.count(training=int(active_run is not None) + queued)
     download_count = state.downloads.active_count if state.downloads is not None else 0
+    from modellab.tuning.chat_ownership import assert_jobs_settled
+    unsettled_chat_jobs = False
+    try:
+        assert_jobs_settled(state.data_dir)
+    except LabError:
+        unsettled_chat_jobs = True
     # These registers have separate locks. This describes observed activity and
     # does not acquire any lease or issue permission to stop a changing system.
     busy = bool(training_busy or task_count or download_count or any(inspections.values())
-                or state.ngram.busy() or state.recorder.activity_busy)
+                or state.ngram.busy() or state.recorder.activity_busy
+                or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs)
     response.headers["Cache-Control"] = "no-store"
     return {
         "network": state.network.enabled,
@@ -113,7 +122,7 @@ def system(request: Request, response: Response) -> dict:
         "memory_bytes": psutil.virtual_memory().total,
         "free_disk_bytes": shutil.disk_usage(state.data_dir).free,
         "activity": {"active_run": active_run, "queued": queued, "tasks": task_count, "downloads": download_count,
-                     "inspections": inspections, "busy": busy},
+                     "inspections": inspections, "busy": busy, "unsettled_chat_jobs": unsettled_chat_jobs},
         "device": pick_device(),
         "devices": available_devices(),
         "torch_version": torch.__version__,
@@ -230,35 +239,49 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
             app.state.downloads.start_scheduler()
 
     async def stop_services(app):
-        await retention_host.to_thread(stop_local_sessions, data_dir, include_training=False)
-        await retention_host.to_thread(app.state.debugger_jobs.shutdown)
-        await retention_host.to_thread(app.state.projection_jobs.shutdown)
-        await retention_host.to_thread(app.state.token_frequency_jobs.shutdown)
+        errors = []
+
+        async def stop_owned(function, *args, **kwargs):
+            try:
+                await retention_host.to_thread(function, *args, **kwargs)
+            except Exception as error:
+                # Every owner still gets its ordered cleanup attempt. Refusal is
+                # reported afterwards; it must never mean a falsely clean exit.
+                errors.append(error)
+
+        await stop_owned(stop_local_sessions, data_dir, include_training=False)
+        await stop_owned(app.state.debugger_jobs.shutdown)
+        await stop_owned(app.state.projection_jobs.shutdown)
+        await stop_owned(app.state.token_frequency_jobs.shutdown)
         # Let a transfer finish or leave a recoverable copy before closing its event bus.
-        await retention_host.to_thread(app.state.ngram.shutdown)
-        await retention_host.to_thread(app.state.knowledge.shutdown)
-        await retention_host.to_thread(app.state.recorder.shutdown)
-        await retention_host.to_thread(locations.stop_benchmarks, data_dir)
-        await retention_host.to_thread(app.state.storage.shutdown)
+        await stop_owned(app.state.ngram.shutdown)
+        await stop_owned(app.state.knowledge.shutdown)
+        await stop_owned(app.state.recorder.shutdown)
+        await stop_owned(locations.stop_benchmarks, data_dir)
+        await stop_owned(app.state.storage.shutdown)
         # Open event streams end, so nothing waits on them.
         encoded.release_publisher(data_dir, app.state.bus)
         app.state.bus.close()
         # A neuron index being built stops at the end of its batch, unwritten; it can be
         # built again. Leftover temporary files are cleared at the next start.
-        await retention_host.to_thread(neurons.stop_building, data_dir, bus=app.state.bus)
+        await stop_owned(neurons.stop_building, data_dir, bus=app.state.bus)
         # A dataset still downloading stops at its next chunk and is marked interrupted.
-        await retention_host.to_thread(store.stop_building, data_dir)
+        await stop_owned(store.stop_building, data_dir)
+        await stop_owned(_close_chat_assets, app.state.chat_assets)
         # A download stops where it is and carries on from its partial file next time.
-        await retention_host.to_thread(downloads.close_service, data_dir)
+        await stop_owned(downloads.close_service, data_dir)
         # Shutting down stops the run cleanly: it saves a checkpoint, is "stopped",
         # and can carry on next time. Waited for off the event loop, which keeps
         # serving, and for at most STOP_RUN_SECONDS.
-        await retention_host.to_thread(app.state.worker.shutdown, STOP_RUN_SECONDS)
-        await retention_host.to_thread(stop_local_sessions, data_dir)
+        await stop_owned(app.state.worker.shutdown, STOP_RUN_SECONDS)
+        await stop_owned(app.state.chat_runs.close)
+        await stop_owned(stop_local_sessions, data_dir)
         # A byte-pair tokeniser still training is ended; it can be made again.
-        await retention_host.to_thread(stop_training, data_dir)
+        await stop_owned(stop_training, data_dir)
         # The model One step keeps in memory goes; it was never saved anywhere.
         one_step.forget_session()
+        if errors:
+            raise ExceptionGroup("The lab could not finish every shutdown operation.", errors)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -337,6 +360,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         app.state.downloads = downloads.open_service(data_dir, app.state.bus, checkpoint_bytes=app.state.worker.checkpoint_bytes_ahead)
     except LabError as error:
         app.state.downloads_failure = error
+    app.state.chat_assets, app.state.chat_runs = chat_services.open_services(
+        data_dir, app.state.worker, app.state.downloads)
     store.fail_interrupted_builds(data_dir, app.state.downloads)
     # The tasks list keeps up with the progress events of the lab's background work.
     app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker, app.state.recorder, app.state.knowledge)
@@ -362,6 +387,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(kinds_routes.router)
     app.include_router(runs_routes.router)
     app.include_router(native_fine_tuning_router)
+    app.include_router(chat_assets_routes.router)
+    app.include_router(chat_run_routes.router)
     app.include_router(inspect_routes.router)
     app.include_router(model_state_routes.router)
     app.include_router(model_target_routes.router)

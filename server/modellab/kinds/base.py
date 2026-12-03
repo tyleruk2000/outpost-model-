@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from modellab.training.loop import GPTTrainingState
     from modellab.training.minilm_input import MiniLMInputs
     from modellab.training.minilm_loop import MiniLMTraining
+    from modellab.tuning.chat_run import ChatInputs, ChatRunService
     from threading import Event
     from modellab.tiny.journal import Operation
 
@@ -85,6 +86,10 @@ class TrainContext:
     minilm_inputs: "MiniLMInputs | None" = None
     _restored_minilm: "MiniLMTraining | None" = None
     _minilm_force_stop: "Event | None" = None
+    pause_health: Callable[[], None] | None = None
+    chat_inputs: "ChatInputs | None" = None
+    chat_service: "ChatRunService | None" = None
+    _chat_force_stop: "Event | None" = None
     tiny_operation: "Operation | None" = None
     tiny_boundary_reached: bool = False
 

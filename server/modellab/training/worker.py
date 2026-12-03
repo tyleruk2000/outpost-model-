@@ -81,6 +81,7 @@ from modellab.training.weight_updates import weight_update_budget
 
 if TYPE_CHECKING:
     from modellab.fine_tuning.native import NativeAdmission
+    from modellab.tuning.chat_run import ChatInputs
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +111,7 @@ class TrainInputs:
     evidence: dict | None = None
     embedding: EmbeddingInputs | None = None
     minilm: MiniLMInputs | MiniLMAdmission | None = None
+    chat: "ChatInputs | None" = None
 
     def close(self) -> None:
         """Release the opened shard readers, including after a refused admission."""
@@ -172,6 +174,12 @@ def prepare_inputs(data_dir: Path, config: dict, should_stop: Callable[[], bool]
 def prepare_training_inputs(data_dir: Path, kind_id: str, config: dict,
                             should_stop: Callable[[], bool] | None = None, *, recorded=False) -> TrainInputs:
     """Choose checked corpus inputs before the legacy tokeniser/dataset path."""
+    if kind_id == "chat_tuning":
+        if not recorded:
+            from modellab.kinds.chat_tuning_kind import dedicated_reader_required
+            raise dedicated_reader_required()
+        from modellab.tuning.chat_run import recorded_inputs
+        return TrainInputs(None, None, None, chat=recorded_inputs(config))
     if kind_id == "gpt":
         if recorded and NATIVE_MARKER in config:
             from modellab.fine_tuning.native import open_recorded_inputs
@@ -198,9 +206,13 @@ def prepare_training_inputs(data_dir: Path, kind_id: str, config: dict,
 
 
 def _check_input_kind(kind_id: str, inputs: TrainInputs) -> None:
+    from modellab.tuning.chat_run import ChatInputs
+    if inputs.chat is not None and not isinstance(inputs.chat, ChatInputs):
+        raise LabError("bad_config", "Typed chat inputs are required.", status=422)
     compatible = ((kind_id == "embedding") == (inputs.embedding is not None)
-                  and (kind_id == "minilm") == (inputs.minilm is not None))
-    if not compatible or (kind_id in {"embedding", "minilm"} and any(value is not None for value in
+                  and (kind_id == "minilm") == (inputs.minilm is not None)
+                  and (kind_id == "chat_tuning") == (inputs.chat is not None))
+    if not compatible or (kind_id in {"embedding", "minilm", "chat_tuning"} and any(value is not None for value in
             (inputs.tokeniser, inputs.train_ids, inputs.val_ids, inputs.tokeniser_bytes, inputs.evidence))):
         raise LabError("bad_config", "The prepared inputs do not belong to this model kind.",
                        "Use only the settings and inputs of the selected model kind.", status=422)
@@ -216,6 +228,11 @@ def _recorded(data_dir: Path, new) -> dict:
     if "tiny_laboratory" in new.config and not new.tiny:
         raise LabError("bad_config", "The tiny laboratory supplies its own worker operation.",
                        "Initialise a model in Tiny model laboratory.", status=422)
+    if new.kind == "chat_tuning":
+        from modellab.tuning.chat_run import recorded_inputs
+        if recorded_inputs(new.config) != new.inputs.chat:
+            raise LabError("chat_inputs", "The typed preparation changed.", status=409)
+        return new.config
     if new.kind == "minilm":
         settings = minilm_settings(new.config)
         prepared = new.inputs.minilm
@@ -296,6 +313,8 @@ def resolve_device(config: dict, parameters: int | None = None) -> str:
 
 
 def _training_device(kind: ModelKind, config: dict, inputs: TrainInputs) -> str:
+    if kind.id == "chat_tuning":
+        return inputs.chat.identity.device
     if kind.id == "minilm":
         return "cpu"
     parameters = model_parameters(kind, config, inputs)
@@ -673,6 +692,9 @@ class TrainingWorker:
     def storage_operation[T](self, run_id: str, start: Callable[[], T]) -> T:
         """Reserve a transfer while a competing Continue or queue start is excluded."""
         with self._changed:
+            if self.store.get(run_id, measure=False).kind == "chat_tuning":
+                from modellab.kinds.chat_tuning_kind import dedicated_reader_required
+                raise dedicated_reader_required()
             self.check_can_delete(run_id, action="move")
             return start()
 
@@ -701,11 +723,17 @@ class TrainingWorker:
         """Delete the run's snapshots, keeping its checkpoints; refused while it trains."""
         with self._changed:
             self.check_can_delete(run_id)
+            if self.store.get(run_id, measure=False).kind == "chat_tuning":
+                from modellab.kinds.chat_tuning_kind import dedicated_reader_required
+                raise dedicated_reader_required()
             self.store.delete_snapshots(run_id)
             registry.forget_adapters(run_id)
 
     def _latest_continue_step(self, run: RunInfo) -> int | None:
         """Guard committed history when a run's saved weights disappear."""
+        if run.kind == "chat_tuning":
+            from modellab.tuning.chat_saved import latest
+            return latest(self.store, run)
         latest = run.checkpoints[-1] if run.checkpoints else None
         if run.kind == "minilm":
             recorded = latest_committed_step(self.store.root / run.id)
@@ -742,6 +770,8 @@ class TrainingWorker:
                 status=409,
             )
         latest = self._latest_continue_step(run)
+        if run.kind == "chat_tuning" and latest == 12:
+            raise LabError("run_not_resumable", "This run completed all twelve updates. Evaluation is a separate operation.", status=409)
         if step is None or step == latest:
             return run, latest
         # A snapshot has no optimiser state to carry on with.
@@ -757,6 +787,11 @@ class TrainingWorker:
 
     def _prepare_continuation(self, run, step, inputs, device, should_stop=None):
         """Verify immutable inputs and restore the selected full step before rewinding."""
+        from modellab.tuning.chat_ownership import assert_jobs_settled
+        assert_jobs_settled(self.data_dir)
+        if run.kind == "chat_tuning":
+            _check_input_kind(run.kind, inputs)
+            return None
         if run.kind == "minilm":
             _check_input_kind(run.kind, inputs)
             if recorded_minilm(run.config)[1] != inputs.minilm:
@@ -804,6 +839,9 @@ class TrainingWorker:
         return _PreparedCheckpoint(state, run.config, version)
 
     def _rewind_verified(self, run, step, inputs, checkpoint):
+        if run.kind == "chat_tuning":
+            # The native restore and rewind occur only after _launch claims the slot.
+            return
         if run.kind == "minilm":
             _check_input_kind(run.kind, inputs)
             if (checkpoint is None or checkpoint.run_config != run.config
@@ -1157,6 +1195,8 @@ class TrainingWorker:
         If either fails, the worker is left free (so later starts are not refused for a
         run that never began) and the run is marked failed with the reason.
         """
+        from modellab.tuning.chat_ownership import assert_jobs_settled
+        assert_jobs_settled(self.data_dir)
         run_id = run.id
         def report_phases(row):
             self.store.append_hardware(run_id, row)
@@ -1179,7 +1219,8 @@ class TrainingWorker:
             report=lambda row: self._report(run_id, row),
             report_phases=report_phases,
             token_location_name=run.config.get("token_location_name", "Lab data folder"),
-            wait_if_paused=self._wait_if_paused,
+            wait_if_paused=lambda: (self._wait_if_paused() if ctx.pause_health is None
+                                    else self._wait_if_paused(ctx.pause_health)),
             should_stop=self._should_stop,
             resume_step=resume_step,
             tokeniser_bytes=inputs.tokeniser_bytes,
@@ -1191,12 +1232,15 @@ class TrainingWorker:
             minilm_inputs=inputs.minilm if isinstance(inputs.minilm, MiniLMInputs) else None,
             _restored_minilm=restored if isinstance(restored, MiniLMTraining) else None,
             _minilm_force_stop=self._minilm_force_stop,
+            chat_inputs=inputs.chat,
+            chat_service=getattr(self, "chat_runs", None),
+            _chat_force_stop=self._minilm_force_stop,
         )
         # Claimed before the thread starts, so the thread never runs as a run the
         # worker does not know about. The thread cannot finish (and clear it) before
         # this returns, because recording the end takes `_changed`, which is held here.
         self._run_id = run_id
-        self._minilm_in_progress = kind.id == "minilm"
+        self._minilm_in_progress = kind.id in {"minilm", "chat_tuning"}
         dropout = run.config.get("dropout")
         # Both built-ins fence their CPU dropout draws. Plugins may use the shared
         # generator while One step is borrowing it.
@@ -1501,11 +1545,13 @@ class TrainingWorker:
         reading = hardware.sample("cpu", self.store.root.parent)
         return {"run_id": run_id, "device": device if run_id is not None else None, "step": None, **reading}
 
-    def _wait_if_paused(self) -> None:
+    def _wait_if_paused(self, health=None) -> None:
         """Block the training thread while the run is paused, until it is resumed or stopped."""
         with self._changed:
             while self._paused and not self._stop_requested:
-                self._changed.wait()
+                if health is not None:
+                    health()
+                self._changed.wait(0.125 if health is not None else None)
 
     def _should_stop(self) -> bool:
         """Whether a stop has been asked for; the training loop checks it between steps.

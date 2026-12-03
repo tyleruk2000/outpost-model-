@@ -8,7 +8,8 @@ router = APIRouter(prefix='/api/chat-tuning', tags=['chat-tuning'])
 
 @router.get('/setup', response_model=c.Setup)
 def setup(request: Request):
-    return request.app.state.chat_assets.setup()
+    runs = getattr(request.app.state, "chat_runs", None)
+    return runs.setup() if runs is not None else request.app.state.chat_assets.setup()
 
 
 @router.post('/assets/use-local', response_model=c.AssetStatus)

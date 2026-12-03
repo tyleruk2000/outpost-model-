@@ -33,6 +33,8 @@ COLLECTIONS = {
     "runs": "Runs, local checkpoints, snapshots and neuron indexes",
     "experiments": "Saved experiment records",
     "embedding_corpora": "Embedding corpora, copied source text, questions and grades",
+    "chat-tuning-assets": "Copied chat training model and prepared lesson inputs",
+    "chat-tuning-jobs": "Chat training worker and device check records",
     "minilm-work": "Interrupted MiniLM working files",
     "minilm-exports": "Local MiniLM inference exports",
     "knowledge_bases": "Knowledge-base snapshots, source text, questions and saved answers",
@@ -42,7 +44,7 @@ COLLECTIONS = {
 }
 # Some workers remove their task-register entry before their last write. Keep this
 # list alongside the actual thread names whenever adding a new background writer.
-WRITER_PREFIXES = ("dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-")
+WRITER_PREFIXES = ("chat-tuning-assets-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-")
 WRITER_NAMES = {"encode", "queue-hand-over"}
 
 
@@ -148,8 +150,12 @@ def _inventory(data_dir: Path):
 
 def _assert_idle(state):
     from modellab.embeddings.optional import active_session_count
+    from modellab.tuning.chat_ownership import assert_jobs_settled
 
-    if (active_session_count(state.data_dir) or state.ngram.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
+    assert_jobs_settled(state.data_dir)
+
+    if (state.chat_assets.busy() or state.chat_runs.busy
+            or active_session_count(state.data_dir) or state.ngram.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
             or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied):
         raise busy()
     # Covers cancelled builds and a failed tokeniser's watcher after deregistration.
@@ -214,6 +220,7 @@ def reset(body: ResetRequest, request: Request):
         state.downloads = downloads.open_service(state.data_dir, state.bus,
                                                  checkpoint_bytes=state.worker.checkpoint_bytes_ahead)
         state.downloads_failure = None
+        state.chat_runs.rebind_downloads(state.downloads)
 
     try:
         with host.quiesce() if host is not None else transfer_lock:
@@ -250,6 +257,8 @@ def reset(body: ResetRequest, request: Request):
                 if host is not None:
                     host.verify()
                 root, entries = selected()
+                from modellab.tuning.chat_ownership import assert_jobs_settled
+                assert_jobs_settled(state.data_dir)
                 deletion_started = True
                 for entry in entries:
                     path = root / entry["path"]
@@ -265,7 +274,12 @@ def reset(body: ResetRequest, request: Request):
             with state.tasks._lock:
                 state.tasks._seen.clear()
                 state.tasks._queue = None
+            from modellab.tuning import chat_services
+            chat_services.close_assets(state.chat_assets)
+            state.chat_runs.close()
             reopen_downloads()
+            state.chat_assets, state.chat_runs = chat_services.open_services(
+                state.data_dir, state.worker, state.downloads)
         state.downloads.start_scheduler()
         state.bus.publish({"type": "lab.reset"})
     except Exception as error:

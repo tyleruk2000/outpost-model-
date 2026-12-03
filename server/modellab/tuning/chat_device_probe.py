@@ -23,6 +23,7 @@ import uuid
 import psutil
 from . import chat_lesson_contract as c
 from . import chat_process as process
+from .chat_custody import construct_owned,cleanup_owned
 
 ROOT=Path(__file__).resolve().parents[3]
 HISTORY_SHA256='05698ee7ffbb88a8cc1988e3071ad29cddbc32d8daa422366295f4d6820d2635'
@@ -30,7 +31,8 @@ HISTORY_PATH='runtime/chat_tuning/numerical-history.json'
 PROBE_PATH='examples/standard_tools/chat_tuning_device/probe.py'
 LOCK_PATH='runtime/chat_tuning_device/source-hashes.json'
 LOCK_MEMBERS=frozenset((PROBE_PATH,HISTORY_PATH,'server/modellab/tuning/chat_device_probe.py',
-    'server/modellab/tuning/chat_process.py','server/modellab/tuning/chat_protocol.py'))
+    'server/modellab/tuning/chat_process.py','server/modellab/tuning/chat_protocol.py',
+    'server/modellab/tuning/chat_custody.py'))
 
 
 def _bounded_file(path,limit):
@@ -206,13 +208,15 @@ class DeviceProbe(process.NativeWorker):
         if time.monotonic()>=self._probe_deadline:raise TimeoutError('device verification lifetime deadline')
 
 
-def check_training_device(receipt,device,app_instance_revision,check_stop=lambda:None,*,job_parent=None):
+def check_training_device(receipt,device,app_instance_revision,check_stop=lambda:None,*,job_parent=None,worker_factory=None):
     """Return reaped historical evidence; registry publication remains Task 3's job."""
     if not isinstance(app_instance_revision,str) or re.fullmatch('[0-9a-f]{64}',app_instance_revision) is None:
         raise ValueError('server app-instance identity required')
     check_stop()
     dependencies=dependency_fingerprint(receipt,device)
-    with DeviceProbe(receipt,device,check_stop,job_parent=job_parent) as worker:
+    worker=(construct_owned(DeviceProbe,receipt,device,check_stop,job_parent=job_parent)
+            if worker_factory is None else worker_factory(receipt,device,check_stop,job_parent=job_parent))
+    try:
         observation=worker.observation
         close_observation=worker.close()
         validate_probe_observation({**observation,'mps':close_observation['mps']},device)
@@ -246,3 +250,5 @@ def check_training_device(receipt,device,app_instance_revision,check_stop=lambda
         with (worker.job/'completed-evidence.json').open('xb') as out:
             out.write(raw);out.flush();os.fsync(out.fileno())
         return result
+    finally:
+        cleanup_owned(worker)
