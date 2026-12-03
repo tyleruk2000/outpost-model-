@@ -1,0 +1,22 @@
+{
+  "base_preview_patch": "0eb3fe6405da589e8207c06b4dd091328162c5d89d30cdbd3d8fb3a879a69b6b",
+  "files": {
+    "server/modellab/inspect/model_debugger_process.py": {
+      "after_sha256": "ddaf40fc4c644e68df841a0a933d9b9f9c65c2ecc419a00658e526c542658963",
+      "before_sha256": "05ab45a9904ede320411439f4f03d3f67c7fb89288d91d212ff94dcf8e307cc5"
+    },
+    "server/modellab/training/retention_continue.py": {
+      "after_sha256": "0af5edbb2940dd1d89186a2fdd176c01330173bafd842faabaeb15b2e97ce57e",
+      "before_sha256": null
+    },
+    "server/modellab/training/retention_continue_worker.py": {
+      "after_sha256": "dd02eeef34ae5b3221f660e0a0ddd73d9db0207a6257135a2cd30203a981617d",
+      "before_sha256": null
+    },
+    "server/tests/test_retention_continue.py": {
+      "after_sha256": "a2d142ab3e87f0249dcf83318abc1a2676b2193aaaf459b6aeff5641001aa0dc",
+      "before_sha256": null
+    }
+  },
+  "patch_sha256": "27deb7843daef1b7240299fe21d5251d1af6dd79e6325c75feed71984faa456f"
+}

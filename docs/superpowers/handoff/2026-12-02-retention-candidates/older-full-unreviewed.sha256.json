@@ -1,0 +1,13 @@
+{
+  "files": {
+    "server/modellab/training/retention_retire.py": {
+      "after_sha256": "494ca6a56d34431d19a3b4b2cba5ed4cb37c6f8bb40a1fbed78597d6cfb2d3c1",
+      "before_sha256": "3a49b626da327c99854e8d78d8d130168ba1a3a535e5fbf41523a782ac568703"
+    },
+    "server/tests/test_retention_full.py": {
+      "after_sha256": "a8d69a28f9f73ab9580a2230ca91568e4c24d48fc2368b9f6ad29fb6891c5b0b",
+      "before_sha256": null
+    }
+  },
+  "patch_sha256": "6f39eecd75bfe5b42dab7aaa64fd8c5d2c0cecf7539636da7428768d5fa244ea"
+}

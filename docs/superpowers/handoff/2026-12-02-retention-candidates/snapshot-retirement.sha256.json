@@ -1,0 +1,26 @@
+{
+  "base_preview_patch": "0eb3fe6405da589e8207c06b4dd091328162c5d89d30cdbd3d8fb3a879a69b6b",
+  "files": {
+    "docs/superpowers/handoff/2026-12-02-retirement-protocol.md": {
+      "after_sha256": "84f9b86f8fc3ce9d61c135be5b073b46b179437eb9ce6b12da4ba888f9187c74",
+      "before_sha256": null
+    },
+    "server/modellab/training/retention_retire.py": {
+      "after_sha256": "3a49b626da327c99854e8d78d8d130168ba1a3a535e5fbf41523a782ac568703",
+      "before_sha256": null
+    },
+    "server/modellab/training/retention_staging.py": {
+      "after_sha256": "58d63ab3378437b5abce4995eca0cc3971f375fe47c64977925c235315638a24",
+      "before_sha256": null
+    },
+    "server/tests/test_retention_retire.py": {
+      "after_sha256": "2b94da54b54bd892cd606d20439108d947dd898a14ed7bc22695e9182ab14d41",
+      "before_sha256": null
+    },
+    "server/tests/test_retention_staging.py": {
+      "after_sha256": "a836644e869a06852af8ff6711425f966499c3f8bed1c1f174adea5e841839f0",
+      "before_sha256": null
+    }
+  },
+  "patch_sha256": "9c1d490f22240122b4105fb72a786ae492005614a67ad0c826df6de78fc708ca"
+}

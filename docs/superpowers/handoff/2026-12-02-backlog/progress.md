@@ -525,3 +525,19 @@ owner files and the complete inventory were preserved. Live Chromium checked
 the actual passage diagram and keyboard source selection in four width/theme
 combinations with no write requests, outside requests or browser errors.
 See `../2026-12-02-seventh-batch/deployment.md`.
+
+## Eighth first-action increment
+
+Committed `ffe9a5f`: Tiny, Coding and Embeddings expose their first safe action;
+missing Run and Experiment IDs return to their chooser; invalid Knowledge Work
+returns to Downloads. Independent 1,674 web checks, TypeScript/build, 21 docs and
+ten actual browser cases passed. The server is unchanged from the seventh full
+gate. The narrow Tiny check caught and fixed a genuinely hidden post-save action.
+See `../2026-12-02-eighth-batch/review.md`.
+
+The separate older-full retirement extension is not approved. Its independent
+review tool stopped before completing the additional probes; final questions
+remain unconfirmed. Exact inactive candidates and accepted predecessor reviews
+are preserved in `../2026-12-02-retention-candidates/` so temporary-directory
+loss cannot erase the work. No policy or deletion has been activated. Ready
+dataset/tokeniser and Run/Follow/Chat learning audits continue in private copies.

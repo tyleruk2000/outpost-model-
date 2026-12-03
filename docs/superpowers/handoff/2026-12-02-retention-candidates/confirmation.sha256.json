@@ -1,0 +1,18 @@
+{
+  "base_preview_patch": "0eb3fe6405da589e8207c06b4dd091328162c5d89d30cdbd3d8fb3a879a69b6b",
+  "files": {
+    "server/modellab/training/retention_confirmation.py": {
+      "after_sha256": "f6141e5ad27265bd80cc741bf2756067741a5dbcf3e368f6682a0d156344f422",
+      "before_sha256": null
+    },
+    "server/modellab/training/retention_preview.py": {
+      "after_sha256": "59e7f1fc8094f694ede351fbd97919c9d02b60c1cda465ad52f11bfac70e6b18",
+      "before_sha256": "294f2144b232b2c87bd87cd00fcf067acdf76b9bf1b1f249f55ff3c64cf13e3a"
+    },
+    "server/tests/test_retention_confirmation.py": {
+      "after_sha256": "697643acc75e3b87c3867ff9e045f601ca61cd5dacef55e55da0c3ca96e62b02",
+      "before_sha256": null
+    }
+  },
+  "patch_sha256": "729f4f906f7fa1a10c8ffd204150d3a01c345c63591de7d24045124cac16d4c8"
+}
