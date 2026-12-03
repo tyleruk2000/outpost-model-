@@ -154,7 +154,7 @@ def _assert_idle(state):
 
     assert_jobs_settled(state.data_dir)
 
-    if (state.chat_assets.busy() or state.chat_runs.busy
+    if (state.worker.work_status()[2] or state.chat_assets.busy() or state.chat_runs.busy
             or active_session_count(state.data_dir) or state.ngram.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
             or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied):
         raise busy()

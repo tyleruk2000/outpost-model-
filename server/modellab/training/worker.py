@@ -567,6 +567,10 @@ class TrainingWorker:
         # The thread that made that claim, so only it gives the claim up (see
         # `_hand_over_safely`).
         self._starting_thread: int | None = None
+        self._starting_token = None
+        self._starting_cancel = None
+        self._auxiliary = None
+        self._auxiliary_scans = {}
         # Whether the active run draws dropout from PyTorch's shared CPU generator (see
         # `shares_cpu_generator`).
         self._run_uses_cpu_dropout = False
@@ -592,7 +596,22 @@ class TrainingWorker:
         """Snapshot the active run, waiting count and whether training owns work."""
         with self._changed:
             queued = len(self.store.queue())
-            return self._run_id, queued, self._run_id is not None or self._starting is not None or queued > 0
+            return self._run_id, queued, self._busy() or bool(self._auxiliary_scans)
+
+    def auxiliary_operation(self, operation_id, cancelled):
+        """Reserve the one model slot for an explicitly admitted auxiliary job."""
+        from .auxiliary import operation
+        return operation(self, operation_id, cancelled)
+
+    def auxiliary_job(self, *, operation_id, kind, check_stop):
+        """Give scans reset ownership and native jobs the shared model slot."""
+        from .auxiliary import job
+        return job(self, operation_id=operation_id, kind=kind, check_stop=check_stop)
+
+    def verifies_auxiliary_lease(self, lease):
+        """Check concrete current model ownership without blocking native callbacks."""
+        from .auxiliary import verifies
+        return verifies(self, lease)
 
     def shares_cpu_generator(self) -> bool:
         """Whether this kind may use the CPU dropout generator without the GPT's lock."""
@@ -602,7 +621,8 @@ class TrainingWorker:
     def _busy(self) -> bool:
         """Whether a new run must wait its turn: one is training or about to, or others
         are already waiting (they go first). Call with `_changed` held."""
-        return self._run_id is not None or self._starting is not None or bool(self.store.queue())
+        return (self._run_id is not None or self._starting is not None
+                or self._auxiliary is not None or bool(self.store.queue()))
 
     def checkpoint_bytes_ahead(self) -> int | None:
         """Per-checkpoint disk allowance for downloads, or None with no run ahead.
@@ -674,11 +694,12 @@ class TrainingWorker:
             if action != "delete" or error.code == "run_not_found":
                 raise
             status = None
-        if self._run_id == run_id or status in ("running", "paused"):
+        if (self._run_id == run_id or (self._starting == run_id and status != 'queued')
+                or status in ("running", "paused")):
             raise LabError(
                 "run_in_progress",
-                f"The run {run_id} is still training, so its files are in use.",
-                f"Stop it first, then {action} it.",
+                f"The run {run_id} is still preparing or training, so its files are in use.",
+                f"Stop it and wait for its work to finish, then {action} it.",
                 status=409,
             )
         if status == "queued":
@@ -930,6 +951,8 @@ class TrainingWorker:
         # The quick checks come first, so a refusal (or a run that only joins the
         # queue) does not wait for the inputs to load.
         with self._changed:
+            if self._closing:
+                raise LabError('training_busy', 'The training worker is closing.', status=409)
             run, selected = self._startable(run_id, resume, step)
             if NATIVE_MARKER in run.config and not confirm_private:
                 require_private_training_confirmation(run.config)
@@ -950,40 +973,43 @@ class TrainingWorker:
                 queued = True
             else:
                 queued = False
+                claim = object()
+                cancelled = threading.Event()
+                self._starting = run_id
+                self._starting_thread = threading.get_ident()
+                self._starting_token = claim
+                self._starting_cancel = cancelled
         if queued:
             # Nothing may be training while others wait (between one run and the next,
             # say); then the queue moves on now rather than at the next run's end.
             self._hand_over_in_background()
             return
-        kind = registry.get(run.kind)
-        with ExitStack() as readers:
-            if inputs is None or run.kind in {"embedding", "minilm"}:
-                inputs = prepare_training_inputs(self.data_dir, run.kind, run.config, recorded=True)
-                readers.callback(inputs.close)
-            device = _training_device(kind, run.config, inputs)
-            checkpoint = self._prepare_continuation(run, selected, inputs, device)
-            if checkpoint is not None and isinstance(checkpoint.state, MiniLMTraining):
-                readers.callback(checkpoint.state.close)
-
-            with self._changed:
-                # A competing request may have taken the worker during the scan.
-                run, resume_step = self._startable(run_id, resume, step)
-                queued = self._busy()
-                if queued:
-                    self.check_queue_room()
-                    self._queue(run)
-                else:
+        def abandoned():
+            return self._closing or cancelled.is_set() or self._starting_token is not claim
+        try:
+            kind = registry.get(run.kind)
+            with ExitStack() as readers:
+                if inputs is None or run.kind in {"embedding", "minilm"}:
+                    inputs = prepare_training_inputs(self.data_dir, run.kind, run.config, abandoned, recorded=True)
+                    readers.callback(inputs.close)
+                device = _training_device(kind, run.config, inputs)
+                checkpoint = self._prepare_continuation(run, selected, inputs, device, abandoned)
+                if checkpoint is not None and isinstance(checkpoint.state, MiniLMTraining):
+                    readers.callback(checkpoint.state.close)
+                with self._changed:
+                    if abandoned():
+                        return
+                    run, resume_step = self._startable(run_id, resume, step)
                     if resume:
                         self._rewind_verified(run, resume_step, inputs, checkpoint)
                         registry.forget_adapters(run_id)
                         run = self.store.get(run_id, measure=False)
-                    try:
-                        self._launch(kind, run, device, inputs, resume_step, restored=checkpoint.state if checkpoint else None)
-                        readers.pop_all()  # the training thread now owns the readers
-                    except Exception:
-                        self._hand_over_in_background()
-                        raise
-        if queued:
+                    self._launch(kind, run, device, inputs, resume_step, restored=checkpoint.state if checkpoint else None)
+                    readers.pop_all()  # the training thread now owns the readers
+        finally:
+            with self._changed:
+                if self._starting_token is claim:
+                    self._release_claim()
             self._hand_over_in_background()
 
     def create_runs(self, runs: list[NewRun]) -> list[RunInfo]:
@@ -1056,7 +1082,7 @@ class TrainingWorker:
         it joined the queue, or None if a run is training or starting, the lab is
         closing or nothing waits."""
         with self._changed:
-            if self._run_id is not None or self._starting is not None or self._closing:
+            if self._run_id is not None or self._starting is not None or self._auxiliary is not None or self._closing:
                 return None
             for run_id in self.store.queue():
                 try:
@@ -1067,6 +1093,7 @@ class TrainingWorker:
                     continue  # it left the queue since the queue was read
                 self._starting = run_id
                 self._starting_thread = threading.get_ident()
+                self._starting_token = object()
                 return run_id, queued_at
             return None
 
@@ -1074,6 +1101,9 @@ class TrainingWorker:
         """Give up the place `_claim_next` took. Call with `_changed` held."""
         self._starting = None
         self._starting_thread = None
+        self._starting_token = None
+        self._starting_cancel = None
+        self._changed.notify_all()
 
     def _hand_over(self) -> None:
         """Start the first queued run that can start, if nothing is training or starting.
@@ -1174,7 +1204,7 @@ class TrainingWorker:
         """Run `_hand_over_safely` on its own thread if there may be work for it, so the
         caller (a request, or the lab starting) does not wait for inputs to load."""
         with self._changed:
-            if self._run_id is not None or self._starting is not None or self._closing:
+            if self._run_id is not None or self._starting is not None or self._auxiliary is not None or self._closing:
                 return
             if not self.store.queue():
                 return
@@ -1196,6 +1226,8 @@ class TrainingWorker:
         run that never began) and the run is marked failed with the reason.
         """
         from modellab.tuning.chat_ownership import assert_jobs_settled
+        if self._auxiliary is not None:
+            raise LabError('training_busy', 'An auxiliary operation owns the shared training slot.', status=409)
         assert_jobs_settled(self.data_dir)
         run_id = run.id
         def report_phases(row):
@@ -1604,6 +1636,11 @@ class TrainingWorker:
         on (or started afresh, if it had not begun) later.
         """
         with self._changed:
+            if self._starting == run_id and self._starting_cancel is not None:
+                self._starting_cancel.set()
+                self._set_status(run_id, 'stopped')
+                self._changed.notify_all()
+                return
             if self._run_id != run_id:
                 run = self.store.get(run_id, measure=False)
                 if run.status == "queued":
@@ -1619,8 +1656,16 @@ class TrainingWorker:
     def shutdown(self, timeout: float = SHUTDOWN_SECONDS) -> None:
         """Stop the active run, if any, and wait up to `timeout` seconds for it to save.
         Queued runs stay queued, for the next start."""
+        deadline = time.monotonic() + timeout
         with self._changed:
             self._closing = True
+            auxiliary = list(self._auxiliary_scans.values())
+            if self._auxiliary is not None:
+                auxiliary.append(self._auxiliary)
+            for lease in auxiliary:
+                lease.cancelled.set()
+            if self._starting_cancel is not None:
+                self._starting_cancel.set()
             thread = self._thread
             minilm = self._minilm_in_progress
             if self._run_id is not None:
@@ -1638,3 +1683,15 @@ class TrainingWorker:
             sampler = self._sampler
         if sampler is not None:
             sampler.stop()
+        for lease in auxiliary:
+            lease.finished.wait(max(0, deadline - time.monotonic()))
+        if any(not lease.finished.is_set() for lease in auxiliary):
+            raise RuntimeError('Training auxiliary custody is still stopping')
+        with self._changed:
+            # Existing queued-input shutdown retains its deferred queue semantics.
+            # A direct preparation reservation is newly owned by this request.
+            while self._starting_cancel is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise RuntimeError('Training preparation is still stopping')
+                self._changed.wait(remaining)
