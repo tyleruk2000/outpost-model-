@@ -182,6 +182,75 @@ admitted, its saved owned inputs support reopen without rereading the original
 folder. Current configured permission and private acknowledgement remain required.
 Deleting or replacing the lab-owned base is not a way to select another model.
 
+### Supported environment and limits
+
+The initial product policy is pinned to macOS 15.6.1 on an Apple M2 Max,
+using one CPU thread. Its separate model interpreter uses Python 3.13.5,
+PyTorch 2.15.0, Transformers 4.57.6, tokenizers 0.22.2, PEFT 0.18.1,
+safetensors 0.8.0, NumPy 2.5.5 and psutil 7.2.2. These identify the measured
+installation; another Mac, operating system, package version or GPU is not
+implicitly approved. The full installed contract is in
+[`runtime/gpt2_product/policy.json`](../runtime/gpt2_product/policy.json).
+
+| Check | Initial policy |
+| --- | --- |
+| Model bundle | At most 512 MiB; each file also has its own limit. |
+| Available memory before opening | At least 8 GiB. |
+| Available memory while running | Stop below 4 GiB. |
+| Model child memory | 4 GiB sampled resident-memory limit. |
+| Free disk before work | At least 6 GiB. |
+| Job and temporary files | At most 2 GiB per job and 1 GiB of temporary files. |
+| One saved checkpoint | At most 16 MiB. |
+| One attempt | At most 900 seconds, including pauses; individual stages have shorter limits. |
+
+Memory is sampled every 125 ms. A sample is an observation, not a guarantee that
+an allocation cannot briefly exceed it. Passing admission does not reserve
+memory or disk space for later work. The lab rechecks availability and can refuse
+or stop an operation while preserving already committed saves.
+
+### Keep a child's dependencies together
+
+A GPT-2 adapter is not a standalone model file. Back up the lab data together,
+including its admitted base copies, prepared inputs, child runs and job records.
+The lab stores these under `gpt2-assets`, `gpt2-preparations`, `runs` and
+`gpt2-work`. Different children can refer to the same admitted base. Manually
+removing or replacing these folders can make their saved evidence unavailable;
+it does not switch a child to a different model.
+
+Use the app's run and storage actions. Queued or active runs cannot be deleted
+or moved, and unresolved checkpoint publication blocks those actions too.
+Restore an archived child or reconnect its storage before trying to read its
+saved weights. Moving a child's checkpoints is not a self-contained model export:
+its exact base and recorded inputs are still required.
+
+**Settings → Delete lab data → Preview deletion** is a separate whole-lab action.
+Its preview lists the owned GPT-2 copies, prepared inputs and work records.
+Deletion requires settled work and confirmed cleanup; an unknown process outcome
+must be resolved before reset. This action does not delete the original model
+folder outside the lab's data root.
+
+### Read a recorded GPT-2 comparison
+
+In the isolated acceptance lab, an authored 124-million-parameter model completed
+40 updates and saved its starting state plus all 40 updates. Its recorded mean
+held-back loss changed from 10.9130009309 at step 0 to 5.6635230264 at step 40.
+The original files stayed unchanged. These weights started randomly: this checks
+the learning and saving machinery, not the quality of a pretrained model or its
+ability to answer questions.
+
+The browser example below uses a separate, much smaller authored model with
+3,480 parameters and three updates. Its two loss values are close; the screen
+shows the actual measurements without presenting them as a general improvement
+in writing. The probability rows describe the next piece after the fixed prompt,
+not a generated answer.
+
+![Actual saved-state comparison in the isolated local GPT-2 lab](screenshots/local-gpt2-comparison-light.png)
+
+[The same comparison on a narrow screen in Dark](screenshots/local-gpt2-comparison-390-dark.png)
+keeps long IDs inside the page. Wide numerical tables scroll within their own
+labelled boxes. These screenshots show acceptance evidence; production execution
+still requires the matching reviewed approval described above.
+
 ### Configure an existing local source
 
 This is an operator step on the server machine. Create a JSON file owned by the

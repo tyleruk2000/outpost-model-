@@ -2130,6 +2130,11 @@ more than one worker's reading, so the sum is not exclusive physical RAM.
 1,048,576 bytes (1,024 × 1,024). The dataset report uses MiB for memory charts.
 A decimal megabyte (MB) is 1,000,000 bytes; check the unit when comparing values.
 
+## Gibibyte (GiB)
+
+1,073,741,824 bytes (1,024 MiB). The local GPT-2 policy uses GiB for memory
+and file-size limits. A decimal gigabyte (GB) is 1,000,000,000 bytes.
+
 ## Thread CPU time
 
 Time spent executing on CPUs by one thread, rather than the entire server
