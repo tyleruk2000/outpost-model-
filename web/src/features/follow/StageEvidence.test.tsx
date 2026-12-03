@@ -184,3 +184,12 @@ it("puts both captures on one chance scale and names the change in calculation m
   expect(target).toBeInTheDocument();
   expect(screen.getByText(/dropout also changed/i)).toBeInTheDocument();
 });
+
+it("connects the captured target chance to the selected and batch losses", () => {
+  render(evidence({ ...lesson, stage: 12, position: 1, capture: lastPositionCapture(2, true) }));
+  const table = within(screen.getByRole("table", { name: "From one answer to the batch loss" }));
+  expect(table.getByRole("row", { name: /Chance.*1\.5%/ })).toBeInTheDocument();
+  expect(table.getByRole("row", { name: /Position 2 loss.*4\.2/ })).toBeInTheDocument();
+  expect(table.getByRole("row", { name: /Batch mean.*2 target positions.*3\.71/ })).toBeInTheDocument();
+  expect(screen.getByText(/This batch was used for the update/)).toBeInTheDocument();
+});

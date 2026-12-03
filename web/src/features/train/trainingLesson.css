@@ -213,6 +213,15 @@
   text-align: start;
 }
 
+.training-lesson__table caption {
+  padding: var(--space-2) var(--space-3);
+  text-align: start;
+  font-weight: var(--weight-bold);
+}
+
+.training-lesson__scope th { inline-size: 26%; }
+.training-lesson__table code { overflow-wrap: anywhere; }
+
 .training-lesson__table th,
 .training-lesson__table td {
   padding: var(--space-2) var(--space-3);

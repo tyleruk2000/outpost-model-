@@ -75,6 +75,8 @@ test("whole-word Tiny leads with each step's evidence and keeps the model diagra
   const before=update.forward!.probabilities!.values[target]!;
   const after=update.after_probabilities!.values[target]!;
   await expect(story.getByRole("listitem").nth(2)).toContainText(format.format(before));
+  await expect(story.getByRole("listitem").nth(3)).toContainText(`Position 1 loss ${update.position_loss![0]} nats`);
+  await expect(story.getByRole("listitem").nth(3)).toContainText(`Batch mean ${update.loss} nats over all ${update.targets!.length} input positions`);
   await expect(story.getByRole("listitem").nth(5)).toContainText(format.format(after));
   const token=update.inputs![0]!;
   const table=update.parameters["tok_emb.weight"]!;

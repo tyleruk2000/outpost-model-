@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 import { TokenStrip, exactText } from "../../components/TokenStrip";
+import { pieceName } from "../learning/TrainingExample";
 import type { LessonComparison, LessonEvaluation } from "./trainingLessonModel";
 
 function percentage(probability: number): string {
@@ -16,17 +17,54 @@ function Chance({ value, rank, maximum, side }: { value: number; rank: number | 
   </div>;
 }
 
+function ComparisonSummary({ result }: { result: LessonComparison }) {
+  const { candidates, earlier, later, prompt } = result;
+  const leaders = [
+    { step: earlier.step, piece: candidates.find(candidate => candidate.earlier_rank === 1), side: "earlier_prob" },
+    { step: later.step, piece: candidates.find(candidate => candidate.later_rank === 1), side: "later_prob" },
+  ] as const;
+  const [before, after] = leaders.map(leader => leader.piece);
+  const savedSamples = [earlier, later].some(({ evaluation }) => evaluation.sample !== null && evaluation.sample_settings);
+  return <div className="training-lesson__measurements">
+    <div className="training-lesson__card">
+      {before && after && <p>{before.id === after.id
+        ? "The same piece ranked first at both steps." : "A different piece ranked first after training."}</p>}
+      <table className="training-lesson__table">
+        <caption>Most likely next piece at each step</caption>
+        <thead><tr><th scope="col">Save</th><th scope="col">Piece</th><th scope="col">Chance</th></tr></thead>
+        <tbody>{leaders.map(({ step, piece, side }) => <tr key={step}>
+          <th scope="row">Step {step}</th>
+          <td>{piece ? <><code>{pieceName(piece)}</code><small>ID {piece.id}</small></> : "Unavailable"}</td>
+          <td>{piece ? percentage(piece[side]) : "Unavailable"}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <div className="training-lesson__card">
+      <table className="training-lesson__table training-lesson__scope">
+        <caption>What stayed fixed and what was measured</caption>
+        <tbody>
+          <tr><th scope="row">Input</th><td>Both checkpoints read the same {prompt.retained_length} {prompt.retained_length === 1 ? "piece" : "pieces"}.</td></tr>
+          <tr><th scope="row">Model</th><td>The model layout and tokeniser stayed fixed. Step {later.step} includes {later.step - earlier.step} more weight updates.</td></tr>
+          <tr><th scope="row">Prediction</th><td>Calculated now from your text using each set of saved weights.</td></tr>
+          <tr><th scope="row">Loss</th><td>{result.loss_windows.matched
+            ? "Recorded during training using matching windows from training and held-back text."
+            : "Saved measurements where available. Matching windows could not be verified."}</td></tr>
+          <tr><th scope="row">Samples</th><td>{savedSamples ? "Saved during evaluation with the starting text shown below." : "No samples with saved draw settings are available."}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>;
+}
+
 function Candidates({ candidates, earlier, later }: Pick<LessonComparison, "candidates"> & { earlier: number; later: number }) {
   const largest = Math.max(0, ...candidates.flatMap(candidate => [candidate.earlier_prob, candidate.later_prob]));
   const tick = 10 ** Math.floor(Math.log10(largest || 0.01)) / 2;
   const maximum = Math.min(1, Math.max(tick, Math.ceil(largest / tick) * tick));
-  const unchangedLeader = candidates.some(candidate => candidate.earlier_rank === 1 && candidate.later_rank === 1);
   const unchangedChances = candidates.every(candidate => candidate.earlier_prob === candidate.later_prob);
 
   return <section className="training-lesson__card" aria-label="Next-piece chances">
     <h4>Which piece could come next?</h4>
-    <p>{unchangedLeader ? "The most likely piece stayed the same." : "The most likely piece changed."}{" "}
-      {unchangedChances ? "The chances shown here stayed the same." : "Each row follows the same piece in both checkpoints."}</p>
+    <p>{unchangedChances ? "The chances shown here stayed the same." : "Each row follows the same piece in both checkpoints."}</p>
     <figure className="training-lesson__odds">
       <figcaption>Next-piece chance · both columns use the same 0–{percentage(maximum)} scale</figcaption>
       <table className="training-lesson__table">
@@ -141,6 +179,7 @@ export function TrainingLessonEvidence({ result, heading }: { result: LessonComp
         </dl>
       </details>
     </section>
+    <ComparisonSummary result={result} />
     <Candidates candidates={candidates} earlier={earlier.step} later={later.step} />
     <div className="training-lesson__measurements">
       <Weight weight={weight} earlier={earlier.step} later={later.step} />

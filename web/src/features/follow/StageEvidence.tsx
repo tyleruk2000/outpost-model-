@@ -100,7 +100,7 @@ export function StageEvidence({ lesson }: { lesson: Lesson }) {
   const model = observation.manifest; const row = targets.rows[lesson.row]!;
   const record = capture?.record;
   const technical = lesson.depth !== "beginner";
-  const capturedStages: Record<number, number> = { 8: 2, 12: 4, 13: 5, 14: 6, 15: 7 };
+  const capturedStages: Record<number, number> = { 8: 2, 13: 5, 14: 6, 15: 7 };
   if (record && stage === 9) return <ArithmeticReadout key={capture.checksum} record={record} technical={technical} />;
   if (record && stage === 14 && record.optimiser.arithmetic) {
     const update = record.optimiser.arithmetic;
@@ -116,16 +116,39 @@ export function StageEvidence({ lesson }: { lesson: Lesson }) {
       <details open={technical}><summary>Exact optimiser values and moment table</summary><CaptureStageData record={record} index={6} /></details>
     </>;
   }
+  if (record && stage === 12) {
+    const { loss, prediction, probe } = record;
+    const positionLoss = loss.per_position[probe.batch_row]?.[probe.position];
+    const answer = row.pieces[lesson.position + 1];
+    const title = "From one answer to the batch loss";
+    return <>
+      <TableScroll label={title}><table className="data-table follow-loss">
+        <caption>{title}</caption>
+        <thead><tr><th scope="col">Measurement</th><th scope="col">Value</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Chance of {answer ? pieceName(answer) : `ID ${prediction.target}`}
+            <small>The next piece came from the training text.</small></th>
+            <td>{formatProbability(prediction.target_probability)}</td></tr>
+          <tr><th scope="row">Position {probe.position + 1} loss
+            <small>A smaller chance for this answer gives a larger penalty.</small></th>
+            <td>{positionLoss === undefined ? "Unavailable" : `${formatValue(positionLoss)} nats`}</td></tr>
+          <tr><th scope="row">Batch mean
+            <small>Average of {formatCount(loss.positions)} target {loss.positions === 1 ? "position" : "positions"}.</small></th>
+            <td>{formatValue(loss.mean_nats)} nats per token</td></tr>
+        </tbody>
+      </table></TableScroll>
+      <p>This batch was used for the update on the temporary copy. Held-back text is measured separately.</p>
+      <PredictionInputs lesson={lesson} batchAverage />
+      <details open={technical}><summary>Loss by training row and position</summary><CaptureStageData record={record} index={4} /></details>
+    </>;
+  }
   if (record && stage === 16) return <>
     <p>Evaluation after the update averaged <strong>{formatValue(record.evaluation.mean_nats)} nats per token</strong>.</p>
     <PredictionInputs lesson={lesson} batchAverage />
     <PredictionChange before={record.prediction} after={record.evaluation.prediction} dropout={record.build.dropout}
       pieces={row.pieces} technical={technical} />
   </>;
-  if (record && capturedStages[stage] !== undefined) return <>
-    {stage === 12 && <PredictionInputs lesson={lesson} batchAverage />}
-    <CaptureStageData record={record} index={capturedStages[stage]!} />
-  </>;
+  if (record && capturedStages[stage] !== undefined) return <CaptureStageData record={record} index={capturedStages[stage]!} />;
   if (stage === 0 || stage === 1) return <>
     <h3>The saved example we can verify</h3><pre>{row.decoded_text}</pre>
     <p>This decodes the displayed stored IDs, including the final target. It is a window in prepared training text, not necessarily a complete sentence.</p>

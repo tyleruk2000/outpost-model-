@@ -13,6 +13,7 @@ export function LearningStory({ trace, position }: { trace: Trace; position: num
     <p>Open a captured update to see a real piece of training text and the numbers from its update.</p>
   </section>;
   const target = trace.targets[position]!;
+  const positionLoss = trace.position_loss?.[position];
   const width = trace.forward.probabilities?.shape.at(-1) ?? 0;
   const before = trace.forward.probabilities?.values[position * width + target];
   const after = trace.after_probabilities?.values[position * (trace.after_probabilities.shape.at(-1) ?? 0) + target];
@@ -29,7 +30,11 @@ export function LearningStory({ trace, position }: { trace: Trace; position: num
       <li><strong>1 · Read the text so far</strong><span>{trace.inputs.slice(0, position + 1).map((id, i) => <code key={i}>{tokenText(trace.vocabulary ?? [], id)} </code>)}</span><small>Later pieces are hidden from this prediction.</small></li>
       <li><strong>2 · Expected next piece</strong><span>{tokenText(trace.vocabulary ?? [], target)}</span><small>Token ID {target}. This is the answer supplied by the dataset.</small></li>
       <li><strong>3 · Guess before learning</strong><span>{before === undefined ? "Not recorded" : percentage(before)}</span><small>Probability assigned to that correct next piece. {highest !== undefined && <>Highest-scored piece: {tokenText(trace.vocabulary ?? [], highest)} ({percentage(choices[highest]!)}). This is a prediction ranking, not a sampled reply.</>}</small></li>
-      <li><strong>4 · Measure the error</strong><span>{number(trace.position_loss?.[position])}</span><small>Loss: −ln(probability of the correct answer). Lower is better. The update uses all input positions.</small></li>
+      <li><strong>4 · Measure the error</strong>
+        <span>Position {position + 1} loss {positionLoss === undefined ? "unavailable" : `${positionLoss} nats`}</span>
+        {trace.loss !== undefined && <span>Batch mean {trace.loss} nats over all {trace.targets.length} input {trace.targets.length === 1 ? "position" : "positions"}</span>}
+        <small>The loss grows when the model gives the expected piece a smaller chance. The update uses the average over all input positions.</small>
+      </li>
       <li><strong>5 · Adjust stored numbers</strong><span>{changed >= 0 ? <>{number(parameter?.before?.[changed])} → {number(parameter?.after[changed])}</> : "Inspect Weights below"}</span><small>{changed >= 0 ? `Token-table row ${tokenRow}, column ${changed % embeddingWidth}: one weight for the selected input piece. This cell is not the only reason predictions change.` : "No change was recorded in this input piece’s embedding row. Other weights can still change."}</small></li>
       <li><strong>6 · Try the same text again</strong><span>{after === undefined ? "Not recorded" : percentage(after)}</span><small>Probability of the same correct answer after this update. A single answer can get worse even when the average improves.</small></li>
     </ol>

@@ -1,5 +1,9 @@
 .follow-setup, .follow-controls, .follow-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; }
-.follow-setup .field { flex: 1 1 12rem; }
+.follow-setup { align-items: start; }
+.follow-setup .field { flex: 1 1 12rem; min-inline-size: 0; }
+.follow-setup .follow-example-choice { flex-basis: 16rem; }
+.follow-setup select { max-inline-size: 100%; }
+.follow-setup > button { margin-block-start: var(--space-6); }
 .follow-workspace { display: grid; grid-template-columns: minmax(12rem, 0.8fr) minmax(0, 3fr); gap: var(--space-5); align-items: start; }
 .follow-stations { list-style: none; padding: 0; display: grid; gap: var(--space-1); }
 .follow-stations button { width: 100%; text-align: left; padding: var(--space-2); border: 1px solid var(--line-2); border-radius: var(--radius-md); color: var(--ink-1); background: var(--surface-panel); }
@@ -92,6 +96,9 @@
 .follow-piece-table code, .follow-prediction-piece code { overflow-wrap: anywhere; }
 .follow-piece-table [data-target="true"], .follow-probabilities [data-target="true"] { background: var(--section-wash); }
 .follow-prediction, .follow-arithmetic { display: grid; min-inline-size: 0; gap: var(--space-4); }
+.follow-loss th small { display: block; color: var(--ink-2); font-size: var(--text-sm); font-weight: var(--weight-regular); }
+.follow-loss td { min-inline-size: 7rem; vertical-align: top; }
+
 .follow-prediction details > :not(summary), .follow-arithmetic details > :not(summary) { margin-block-start: var(--space-3); }
 .follow-probabilities td, .follow-probabilities th { padding-inline: var(--space-3); }
 .follow-prediction-piece { display: flex; min-inline-size: 3.25rem; gap: var(--space-2); flex-wrap: wrap; align-items: baseline; }
@@ -132,6 +139,8 @@
   .follow-stations button { block-size: 100%; overflow-wrap: anywhere; }
 }
 @media (max-width: 450px) {
+  .follow-setup .field, .follow-setup .follow-example-choice { flex-basis: 100%; }
+  .follow-setup > button { margin-block-start: 0; }
   .follow-facts { gap: var(--space-2); }
   .follow-facts strong { font-size: var(--text-lg); }
   .follow-facts span { font-size: var(--text-sm); }

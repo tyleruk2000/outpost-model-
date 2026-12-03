@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { readOnlyRunsQuery } from "../../api/queries";
 import { ApiError } from "../../api/client";
@@ -8,6 +8,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { LearningFlow } from "../../components/LearningFlow";
+import { formatCount } from "../../components/format";
 import { datasetQuery } from "../datasets/queries";
 import { savedSteps } from "../explore/state";
 import { observeStep } from "../microscope/modelState";
@@ -24,6 +25,7 @@ import { ReadingModes } from "../learning/ReadingModes";
 import { ReadingPlayback } from "../learning/ReadingPlayback";
 import { TrainingExample } from "../learning/TrainingExample";
 import { ArchitectureEvidence } from "./ArchitectureEvidence";
+import type { TargetData } from "../microscope/targets/targetsApi";
 import { stages } from "./stages";
 import "../microscope/targets/targets.css";
 import "../microscope/debugger/debugger.css";
@@ -39,6 +41,13 @@ function pause(signal: AbortSignal) {
   });
 }
 type LinkedSave = { run: string; step: number; format?: SavedModelFormat; revision?: string };
+
+const batchUnavailable: Record<NonNullable<TargetData["next_batch"]["reason"]>, string> = {
+  weights_only: "This file saved only the weights. Recreating the next batch needs a training checkpoint.",
+  no_scheduled_update: "This save is at the end of the training schedule. There is no next batch.",
+  invalid_batch_state: "The saved state cannot recreate its next batch.",
+  invalid_sampling: "The lab could not choose the next batch from this saved training split.",
+};
 
 export function FollowScreen() {
   const [search] = useSearchParams(), location = useLocation();
@@ -74,6 +83,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
   }, [linkedRun, linkedStep, linkedFormat, linkedRevision]);
   const [mode, setMode] = useState<"next_batch" | "stream_window">("stream_window");
   const [offset, setOffset] = useState("0");
+  const help = useId();
   const [busy, setBusy] = useState(""); const [error, setError] = useState<unknown>();
   const pending = useRef<AbortController | null>(null);
   const [privateRefusal, setPrivateRefusal] = useState(false);
@@ -126,7 +136,10 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
         : { mode, split: "train" as const, start: Number(offset), width: Math.min(24, observation.manifest.architecture.block_size) };
       const targets = await readLessonInputs(observation.selection, selection, signal, confirmed);
       signal.throwIfAborted();
-      if (targets.next_batch.status === "unavailable") throw new Error("This saved state cannot supply a next scheduled batch. Choose a saved training window to inspect it, or initialise a new Tiny laboratory model.");
+      if (targets.next_batch.status === "unavailable") {
+        const reason = targets.next_batch.reason;
+        throw new Error(`${reason ? batchUnavailable[reason] : "The lab could not recreate the next batch."} Choose a short passage from training text to inspect this save.`);
+      }
       createLesson(observation, targets, Date.now(), consent.scope);
     });
   }
@@ -196,6 +209,16 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
   const current = stages[lesson?.stage ?? 0]!;
   const row = lesson?.targets.rows[lesson.row];
   const readingMode = lesson?.readingMode ?? "Learn";
+  const scheduled = lesson?.targets.next_batch;
+  const reproduced = scheduled?.status === "reproduced";
+  const sourceDescription = reproduced
+    ? `Reproduced batch for update ${scheduled.update} from saved step ${manifest?.step}`
+    : `Chosen passage from the training split · saved step ${manifest?.step}`;
+  const sourceFormat = manifest?.format === "snapshot" ? " · weights-only snapshot" : "";
+  const sourcePosition = row?.stream_start != null ? ` · starts at token ${formatCount(row.stream_start)}` : "";
+  const sourceRow = row?.batch_row != null ? ` · batch row ${row.batch_row + 1}` : "";
+  const predictionAvailable = !!lesson && lesson.stage >= 6 && lesson.stage <= 11 && !lesson.capture;
+  const captureAvailable = !!lesson && lesson.stage >= 6 && lesson.stage <= 16 && !captureUnavailable;
   return <Page title="Follow one example" lede="Keep the same real training example in view: where its numbers came from, what each operation does, and what learning changes.">
     {!lesson && <>
       <p>Pick a saved model. The lab checks its exact saved file and training inputs. This temporary lesson lasts 15 minutes; reload ends it without deleting your saved models.</p>
@@ -208,9 +231,21 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
             <option key={value.id} value={value.id}>{value.id.slice(0, 6)} · {value.status}</option>)}</select></label>
           <label className="field"><span>Saved step</span><select value={step} disabled={!run || !!busy} onChange={event => setStep(Number(event.target.value))}>
             {(run ? savedSteps(run) : [0]).map(value => <option key={value} value={value}>{value === 0 ? "0 · before updates" : value}</option>)}</select></label>
-          <label className="field"><span>Example</span><select disabled={!!busy} value={mode} onChange={event => setMode(event.target.value as typeof mode)}>
-            <option value="next_batch">Next recorded training batch</option><option value="stream_window">Choose a saved training window</option></select></label>
-          {mode === "stream_window" && <label className="field"><span>First token offset</span><input disabled={!!busy} type="number" min={0} max={8388608} step={1} required value={offset} onChange={event => setOffset(event.target.value)} /></label>}
+          <div className="field follow-example-choice"><label htmlFor={`${help}-example`}>Example</label>
+            <select id={`${help}-example`} aria-describedby={`${help}-example-hint`} disabled={!!busy} value={mode}
+              onChange={event => setMode(event.target.value as typeof mode)}>
+              <option value="stream_window">Choose a short passage from training text</option>
+              <option value="next_batch">Recreate the next training batch</option>
+            </select>
+            <p id={`${help}-example-hint`} className="field__help">{mode === "stream_window"
+              ? "Read one stretch of the text used for practice, up to 24 input pieces."
+              : "The lab recreates the next batch from the checkpoint’s saved position in training. A batch is a group of passages used for one update. No training starts here."}</p>
+          </div>
+          {mode === "stream_window" && <div className="field"><label htmlFor={`${help}-start`}>Start at token</label>
+            <input id={`${help}-start`} aria-describedby={`${help}-start-hint`} disabled={!!busy} type="number"
+              min={0} max={8388608} step={1} required value={offset} onChange={event => setOffset(event.target.value)} />
+            <p id={`${help}-start-hint`} className="field__help">0 starts at the first piece. 1 skips one piece. Each piece can be a letter, word, space or other token.</p>
+          </div>}
           {consent.notice}<button className="button button--primary" disabled={!permitted || !!busy}>Follow this example</button>
         </form>}
     </>}
@@ -222,7 +257,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
       {row && <TrainingExample key={`${lesson.row}-${lesson.position}`} inputs={row.inputs} targets={row.targets} pieces={row.pieces}
         decoded={row.decoded_text} position={lesson.position} select={position => selectLessonInput({position})} disabled={!!busy}
         exercise={readingMode === "Learn" && lesson.stage === 0}
-        source={`Saved step ${lesson.observation.selection.step} · ${manifest?.format === "snapshot" ? "weights-only snapshot" : "checkpoint"} · training split · token offset ${row.stream_start ?? "unavailable"} · row ${lesson.row + 1}`} />}
+        source={`${sourceDescription}${sourceFormat}${sourcePosition}${sourceRow}`} />}
       <div className="follow-actions">
         <button type="button" className="button" onClick={clear}>Clear lesson</button>
         {row && <button type="button" className="button" onClick={() => changeLesson({pinned: {row: lesson.row, position: lesson.position,
@@ -252,7 +287,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           ]} />
           <details open={lesson.depth !== "beginner"}><summary>How this operation works</summary><p>{current.how}</p></details>
           <p><strong>What changes? </strong>{current.change}</p>
-          {lesson.capture && <p><strong>Displayed recording:</strong> layer {lesson.capture.record.probe.layer + 1}, head {lesson.capture.record.probe.head + 1}, position {lesson.capture.record.probe.position}, weight <code>{lesson.capture.record.probe.name}</code>, row {lesson.capture.record.probe.row}, column {lesson.capture.record.probe.column}. Draft controls below affect only the next capture.</p>}
+          {lesson.capture && <p><strong>Displayed recording:</strong> layer {lesson.capture.record.probe.layer + 1}, head {lesson.capture.record.probe.head + 1}, position {lesson.capture.record.probe.position + 1} (stored index {lesson.capture.record.probe.position}), weight <code>{lesson.capture.record.probe.name}</code>, row {lesson.capture.record.probe.row}, column {lesson.capture.record.probe.column}. Draft controls below affect only the next capture.</p>}
           {readingMode === "Explore" && lesson.stage !== 5 && <ArchitectureEvidence manifest={lesson.observation.manifest} inputIds={row!.inputs} technical={false} />}
           {lesson.stage===0 && readingMode==="Learn" && <button className="button" type="button" onClick={()=>visit(6)}>Follow this piece into its embedding</button>}
           <StageEvidence lesson={readingMode === "Inspect" ? {...lesson, depth:"technical"} : lesson} />
@@ -262,15 +297,18 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           {lesson.previousCapture && <details><summary>Previous recording · its original selection</summary>
             <p>This retained recording uses its own labelled input position, layer and head. It does not describe the newly selected token.</p>
             <CapturedReplay capture={lesson.previousCapture} /></details>}
+          {predictionAvailable && <p id={`${help}-prediction`} className="field__help">This uses the saved weights in evaluation mode to make a fresh prediction for the displayed input. The weights stay fixed.</p>}
+          {captureAvailable && <p id={`${help}-capture`} className="field__help">This runs one update on a temporary copy using {reproduced
+            ? `the reproduced batch for update ${scheduled.update}` : "just this chosen passage and the run’s next learning rate"}. This action leaves the original run and its checkpoints alone.</p>}
           <div className="follow-actions">
-            {lesson.stage >= 6 && lesson.stage <= 11 && !lesson.capture && <button className="button" disabled={!!busy} onClick={() => void calculate(lesson)}>Calculate this prediction</button>}
-            {lesson.stage >= 6 && lesson.stage <= 16 && !captureUnavailable && <button className="button" disabled={!!busy}
+            {predictionAvailable && <button className="button" disabled={!!busy} aria-describedby={`${help}-prediction`}
+              onClick={() => void calculate(lesson)}>Calculate this prediction</button>}
+            {captureAvailable && <button className="button" disabled={!!busy} aria-describedby={`${help}-capture`}
               onClick={() => void capture(lesson)}>{lesson.capture ? "Replace recording with selected probe" : "Capture one isolated update"}</button>}
             {lesson.stage === 17 && <button className="button" disabled={!!busy} onClick={() => void generate(lesson)}>Generate three pieces</button>}
           </div>
-          {lesson.targets.mode === "stream_window" && <p>A capture here is a deliberate single-row experiment on your chosen window, not the run’s scheduled next batch. It uses the saved next learning rate and leaves the run unchanged.</p>}
           {(readingMode === "Inspect" || lesson.depth !== "beginner") && <details open><summary>Exact evidence and identity</summary>
-            <p>The following is recorded data, not an additional execution. Reconstructed predictions use evaluation mode on the displayed window.</p>
+            <p>This shows the verified input and any results you have deliberately run. A prediction uses fixed saved weights in evaluation mode. An isolated capture records a new update on a temporary copy.</p>
             <pre className="follow-raw" tabIndex={0}>{JSON.stringify({ source: lesson.observation.selection, tokeniser: lesson.targets.tokeniser,
               input: lesson.targets.rows[lesson.row], capture: lesson.capture, prediction: lesson.prompt }, null, 2)}</pre></details>}
           {lesson.depth === "developer" && <div><h3>Run this yourself</h3><p>The server runs Python in the project’s server environment. The guide includes terminal commands, input files and output checks.</p>

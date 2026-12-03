@@ -173,6 +173,16 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
     expect(result.run_id).toEqual(run.id);
     expect(result.inputs).toMatchObject({ dataset_id: dataset.id, tokeniser_id: tokeniser.id });
     expect(result.loss_windows).toMatchObject({ matched: true });
+    const scope = comparison.getByRole("table", { name: "What stayed fixed and what was measured" });
+    await expect(scope.getByRole("row", { name: /Both checkpoints read the same.*pieces/ })).toBeVisible();
+    await expect(scope.getByRole("row", { name: /Prediction.*Calculated now/ })).toBeVisible();
+    await expect(scope.getByRole("row", { name: /Loss.*Recorded during training.*held-back/ })).toBeVisible();
+    await expect(scope.getByRole("row", { name: /Samples.*Saved during evaluation/ })).toBeVisible();
+    const leaders = comparison.getByRole("table", { name: "Most likely next piece at each step" });
+    const firstLeader = result.candidates.find(candidate => candidate.earlier_rank === 1)!;
+    const lastLeader = result.candidates.find(candidate => candidate.later_rank === 1)!;
+    await expect(leaders.getByRole("row", { name: /Step 0/ })).toContainText(`ID ${firstLeader.id}`);
+    await expect(leaders.getByRole("row", { name: /Step 24/ })).toContainText(`ID ${lastLeader.id}`);
     const shared = comparison.getByRole("region", { name: "Shared input pieces" });
     const pieces = shared.getByRole("list", { name: "Retained input pieces and IDs" });
     const renderedIds = await pieces.locator(".token__id").allTextContents();
@@ -251,6 +261,10 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
       await capture(panel.getByRole("list", { name: "Planned checkpoints" }), info, `training-steps-desktop-${theme.toLowerCase()}`);
       await page.setViewportSize({ width: 390, height: 844 });
       await noPageOverflow(page);
+      for (const [caption, file] of [
+        ["Most likely next piece at each step", "training-leading-pieces"],
+        ["What stayed fixed and what was measured", "training-measurement-scope"],
+      ]) await capture(comparison.getByRole("table", { name: caption }), info, `${file}-390-${theme.toLowerCase()}`);
       await capture(comparison.getByRole("region", { name: "Next-piece chances" }), info, `training-chances-phone-${theme.toLowerCase()}`);
       await capture(comparison.getByRole("region", { name: "One weight before and after" }), info, `training-weight-phone-${theme.toLowerCase()}`);
     }

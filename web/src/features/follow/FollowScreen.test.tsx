@@ -229,3 +229,21 @@ it.each(["?format=snapshot", "?run=invalid&step=0&format=checkpoint", `?run=${ru
     expect(await screen.findByRole("heading", { name: "Requested save unavailable" })).toBeVisible();
     expect(fetch).not.toHaveBeenCalled();
   });
+
+it("explains where a chosen window starts and identifies the reproduced next batch", async () => {
+  const fetch = setup();
+  const user = userEvent.setup();
+  await user.selectOptions(await screen.findByLabelText("Training run"), run.id);
+  expect(screen.getByLabelText("Start at token")).toHaveAccessibleDescription(/0 starts at the first piece/);
+  const example = screen.getByLabelText("Example");
+  await user.selectOptions(example, "next_batch");
+  expect(example).toHaveAccessibleDescription(/recreates the next batch from the checkpoint.*No training starts/);
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  await user.click(screen.getByRole("button", { name: "Follow this example" }));
+  expect(await screen.findByRole("region", { name: "Training example" })).toHaveTextContent(
+    "Reproduced batch for update 1 from saved step 0",
+  );
+  await user.click(screen.getByRole("button", { name: "7. Look up a token vector" }));
+  expect(screen.getByRole("button", { name: "Capture one isolated update" })).toHaveAccessibleDescription(/one update on a temporary copy/);
+  expect(screen.getByRole("button", { name: "Calculate this prediction" })).toHaveAccessibleDescription(/uses the saved weights in evaluation mode/);
+});
