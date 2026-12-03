@@ -160,3 +160,30 @@ def test_checked_runtime_refuses_executor_root_rebinding(tmp_path):
     runtime=checked_runtime(executor,asset,lease,lease_verifier=lambda value:value is lease,check_stop=lambda:None)
     copied_executor(executor,tmp_path)
     with pytest.raises(ValueError,match='installation'):runtime.recheck()
+
+
+def test_admission_uses_same_checked_loader_without_a_preadmitted_asset(tmp_path):
+    from modellab.fine_tuning.gpt2_runtime import checked_admission_runtime
+    executor,_,identity,path=installation(tmp_path);lease=Lease()
+    executor.production_lease_verifier=lambda value:value is lease
+    value=json.loads(path.read_text());value['accepted_shape_classes']=['development'];path.write_text(json.dumps(value))
+    runtime=checked_admission_runtime(executor,lease,check_stop=lambda:None)
+    assert runtime.execution_identity==identity
+    assert runtime.approval_revision==hashlib.sha256(path.read_bytes()).hexdigest()
+    assert runtime.approves_shape('development')
+    assert not runtime.approves_shape('standard124m')
+    path.write_text('{}')
+    with pytest.raises(ValueError):runtime.approves_shape('development')
+
+
+def test_actual_admission_executor_enters_shared_checked_loader(tmp_path,monkeypatch):
+    from modellab.fine_tuning import gpt2_runtime
+    executor,_,_,_=installation(tmp_path);lease=Lease()
+    executor.production_lease_verifier=lambda value:value is lease
+    class Reached(RuntimeError):pass
+    def checked(actual,held,*,check_stop):
+        assert actual is executor and held is lease
+        check_stop()
+        raise Reached('shared checked loader')
+    monkeypatch.setattr(gpt2_runtime,'checked_admission_runtime',checked)
+    with pytest.raises(Reached):executor(None,job_parent=tmp_path,lease=lease,check_stop=lambda:None)

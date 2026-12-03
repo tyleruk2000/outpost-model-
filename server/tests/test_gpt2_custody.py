@@ -93,7 +93,13 @@ def test_job_retains_actual_worker_and_lease_until_confirmed_settlement(tmp_path
 
     supervisor = SimpleNamespace(POLICY_PATH=policy_file, POLICY=policy,
                                  checked_sources=lambda:source_revision, ProductWorker=InjectedWorker)
-    monkeypatch.setitem(sys.modules, '_modellab_gpt2_product.supervision', supervisor)
+    from modellab.fine_tuning import gpt2_runtime
+    checked = SimpleNamespace(ProductWorker=InjectedWorker,
+        execution_identity={'source_revision':source_revision,'policy_revision':policy_revision,
+                            'runtime_revision':runtime_revision,'guard_revision':guard_revision},
+        approval_revision=hashlib.sha256(approval.model_dump_json().encode()).hexdigest(),
+        approves_shape=lambda shape:shape=='development', recheck=lambda:None)
+    monkeypatch.setattr(gpt2_runtime, 'checked_admission_runtime', lambda *args, **kwargs:checked)
     executor = a.GuardedExecutor(production_lease_verifier=lambda lease: lease in held)
     monkeypatch.setattr(executor, '_approval', lambda:(approval.model_dump_json().encode(), approval))
     assets.executor = executor

@@ -796,42 +796,23 @@ class GuardedExecutor:
             caller_check_stop()
             if not self.production_lease(lease):
                 raise ValueError('Production scheduler lease is no longer held')
-        # Loading this parent-only module imports psutil, never a model library.
-        import importlib.util
-        import types
-        package = '_modellab_gpt2_product'
-        if package not in sys.modules:
-            module = types.ModuleType(package)
-            module.__path__ = [str(self.root / 'examples/standard_tools/gpt2_product')]
-            sys.modules[package] = module
-        name = package + '.supervision'
-        if name not in sys.modules:
-            spec = importlib.util.spec_from_file_location(name, self.root / 'examples/standard_tools/gpt2_product/supervision.py')
-            module = importlib.util.module_from_spec(spec)
-            sys.modules[name] = module
-            try:
-                spec.loader.exec_module(module)
-            except BaseException:
-                del sys.modules[name]
-                raise
-        supervisor = sys.modules[name]
-        source_revision = supervisor.checked_sources()
-        policy_revision = hashlib.sha256(supervisor.POLICY_PATH.read_bytes()).hexdigest()
-        runtime_revision = digest(supervisor.POLICY['runtime'])
-        guard_revision = digest({'platform':supervisor.POLICY['platform'], 'source_revision':source_revision,
-                                 'policy_revision':policy_revision})
-        identities = dict(policy_sha256=policy_revision, worker_source_revision=source_revision,
-                          runtime_revision=runtime_revision, guard_policy_revision=guard_revision)
-        if not any(c.approval_matches(raw, shape_class=shape, **identities) for shape in approval.accepted_shape_classes):
-            raise ProductRefusal('activation_unavailable')
-        worker = construct_owned(supervisor.ProductWorker, receipt, job_parent=job_parent, lease=lease, check_stop=check_stop)
+        from .gpt2_runtime import checked_admission_runtime
+        runtime = checked_admission_runtime(self, lease, check_stop=check_stop)
+        identities = runtime.execution_identity
+        source_revision = identities['source_revision']
+        policy_revision = identities['policy_revision']
+        runtime_revision = identities['runtime_revision']
+        guard_revision = identities['guard_revision']
+        if runtime.approval_revision != hashlib.sha256(raw).hexdigest():
+            raise ValueError('Execution approval changed')
+        worker = construct_owned(runtime.ProductWorker, receipt, job_parent=job_parent, lease=lease, check_stop=check_stop)
         try:
             if worker.probe.get('guard') != {'outside_read_refused':True, 'outside_write_refused':True, 'network_refused':True}:
                 raise ValueError('Guard probe did not confirm every fence')
             structure = worker.command('inspect', {})
             if structure.get('error') == {'code':'unsupported_bundle'}:
                 raise ProductRefusal('unsupported_bundle')
-            if not c.approval_matches(raw, shape_class=structure['shape_class'], **identities):
+            if not runtime.approves_shape(structure['shape_class']):
                 raise ProductRefusal('activation_unavailable')
             measured = worker.command('preflight', {})
             if measured.get('error') == {'code':'preflight_failed'}:
@@ -846,8 +827,7 @@ class GuardedExecutor:
             if worker_unsettled(worker) or not worker.closed or worker.process.returncode != 0 or worker._failure is not None:
                 raise ValueError('Clean child exit is unconfirmed')
             check_stop(); lease.assert_active(); receipt.recheck(check_stop)
-            if self._approval()[0] != raw or supervisor.checked_sources() != source_revision:
-                raise ValueError('Execution approval or source changed')
+            runtime.recheck()
             return {'shape_class':structure['shape_class'], 'parameter_count':structure['parameter_count'],
                     'tokeniser_revision':structure['tokeniser_revision'], 'context_limit':structure['context_limit'],
                     'runtime_revision':runtime_revision, 'guard_revision':guard_revision,
