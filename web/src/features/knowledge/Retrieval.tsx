@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { Link } from "react-router";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { formatBytes } from "../../components/format";
@@ -12,6 +12,7 @@ import type { JobStatus, Level, PinnedEncoder, Retrieval as SearchMethod, Search
 export type SearchSetup = { question: string; retrieval: SearchMethod | null; topK: string; encoderPrivate: boolean };
 type Props = { snapshot?: Snapshot | undefined; evidenceSnapshot?: Snapshot | undefined; search?: SearchReceipt | undefined; setup: SearchSetup; level: Level;
   chosen: string[]; inspected: string; current: boolean; busy: boolean; waiting: boolean;
+  passageHeading?: Ref<HTMLHeadingElement>;
   onSetup: (setup: SearchSetup) => void; onJob: (job: JobStatus) => void;
   onChoose: (ids: string[]) => void; onInspect: (id: string) => void; onInput: () => void };
 
@@ -37,7 +38,7 @@ function LocalMiniLM() {
   </div>;
 }
 
-export function Retrieval({ snapshot, evidenceSnapshot, search, setup, level, chosen, inspected, current, busy, waiting, onSetup, onJob,
+export function Retrieval({ snapshot, evidenceSnapshot, search, setup, level, chosen, inspected, passageHeading, current, busy, waiting, onSetup, onJob,
   onChoose, onInspect, onInput }: Props) {
   const [method, setMethod] = useState(setup.retrieval?.kind ?? "bm25");
   const [consent, setConsent] = useState(false);
@@ -69,8 +70,9 @@ export function Retrieval({ snapshot, evidenceSnapshot, search, setup, level, ch
           <label>Top passages<input type="number" min={1} max={10} value={setup.topK} disabled={busy || submit.isPending}
             onChange={event => onSetup({ ...setup, topK: event.target.value })} /></label>
         </div>
+        {method === "bm25" && <p className="section__note">Word search ranks passages by shared words and how rare those words are. Try it for names or exact terms. It can miss the same idea expressed in different words.</p>}
         {method === "scratch_encoder" && <>
-          <p className="section__note">The encoder uses at most 64 characters from each question or passage. Try the short preset if your chunks are much longer.</p>
+          <p className="section__note">The saved embedding model compares a list of numbers for the question with one for each passage. It uses the first 64 characters of each. For longer notes, try the shorter passage preset in Prepare documents.</p>
           <ModelPicker purpose="search" disabled={busy || submit.isPending}
             initial={setup.retrieval?.kind === "scratch_encoder" ? setup.retrieval : undefined}
             onChange={() => onSetup({ ...setup, retrieval: null, encoderPrivate: false })}
@@ -79,6 +81,7 @@ export function Retrieval({ snapshot, evidenceSnapshot, search, setup, level, ch
           {setup.retrieval?.kind === "scratch_encoder" && <p role="status">Pinned search encoder · Saved step {setup.retrieval.step} · Revision <code>{short(setup.retrieval.expected_revision)}</code></p>}
         </>}
         {method === "base_minilm" && <LocalMiniLM />}
+        <p className="section__note">Top passages sets how many ranked results the lab chooses initially. You can change that selection after searching.</p>
         {needsConsent && <label className="kb-check"><input type="checkbox" checked={confirmed}
           disabled={busy || submit.isPending} onChange={event => { setConsent(event.target.checked); setConsentKey(key); }} />
           I agree to use the private material in this local search.
@@ -94,7 +97,7 @@ export function Retrieval({ snapshot, evidenceSnapshot, search, setup, level, ch
     {search && <>
       {!current && <p className="note" role="status">This search is from an earlier setup. Its saved question and ranks stay here. Run a new search to use your edited setup.</p>}
       <RetrievalEvidence key={search.id} search={search} snapshot={evidenceSnapshot} level={level}
-        chosen={chosen} inspected={inspected} onInspect={onInspect} onChoose={current ? onChoose : undefined} disabled={busy} />
+        chosen={chosen} inspected={inspected} passageHeading={passageHeading} onInspect={onInspect} onChoose={current ? onChoose : undefined} disabled={busy} />
     </>}
   </div>;
 }

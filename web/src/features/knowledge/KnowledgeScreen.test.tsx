@@ -53,7 +53,9 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   await user.click(await screen.findByRole("button", { name: /Find passages stage/ }));
   await user.type(screen.getByLabelText("Question"), search.question);
   await user.click(button("Find passages"));
-  expect(within(await screen.findByRole("region", { name: "Search only" })).getByText("Falcon 🪶 uses three servers.")).toBeVisible();
+  const ranked = within(await screen.findByRole("region", { name: "Search only" }));
+  expect(ranked.getByText("Falcon 🪶 uses three servers.")).toBeVisible();
+  expect(ranked.getByText("The search matched “servers” in this passage.")).toBeVisible();
   await user.click(button(/Prepare documents stage/));
   expect(within(snapshotEvidence).getByText("Preparation wall time").parentElement).toHaveTextContent("1.25 s");
   await user.click(button(/Build model input stage/));
@@ -68,7 +70,7 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   await user.click(screen.getByText("Sampling settings", { exact: true }));
   expect(screen.getByLabelText("Sampling top-k")).toHaveAttribute("placeholder", "All candidates");
   await user.click(await screen.findByRole("button", { name: "Preview model input" }));
-  expect(await screen.findByText(/Exact model input/)).toBeVisible();
+  expect(await screen.findByText(/Model input preview · Model with RAG/)).toBeVisible();
   expect(within(actions).getByText("Input checked. Compare answers when ready.")).toBeVisible();
   expect(net.mock.calls.some(([url]) => url === base + "/compare")).toBe(false);
   await user.click(button("Compare answers"));
@@ -83,6 +85,109 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   expect(requestBody(posts[3]?.[1])).toMatchObject({ kind: "native", step: 0 });
   expect(requestBody(posts[4]?.[1])).toMatchObject({ model: { kind: "native" }, generation: { top_k: null } });
   expect(requestBody(posts[5]?.[1])).toEqual({ ...requestBody(posts[4]?.[1]), expected_prompt_digest: preview.digest });
+});
+
+it("explains the small embedding model preset in characters before preparing anything", async () => {
+  const user = userEvent.setup();
+  const net = mount();
+  await screen.findByLabelText("Ready dataset");
+  const preset = button("Use shorter passages for the scratch embedding model");
+  expect(preset).toHaveAccessibleDescription(/48 characters.*8.*up to 64/);
+  await user.click(preset);
+  expect(screen.getByLabelText("Chunk size (characters)")).toHaveValue(48);
+  expect(screen.getByLabelText("Overlap (characters)")).toHaveValue(8);
+  expect(screen.getByText(/512 KiB.*128 records.*512 passages/)).toBeVisible();
+  expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+});
+
+it("follows original ranks into the saved input and opens the exact arm that produced each answer", async () => {
+  const user = userEvent.setup();
+  const topId = "1".repeat(32);
+  const secondId = "2".repeat(32);
+  const leftOut = { ...search.candidates[0], chunk_id: topId, rank: 1 };
+  const chosen = { ...search.candidates[0], rank: 3 };
+  const outside = { ...search.candidates[0], chunk_id: secondId, rank: 4 };
+  const baseline = { ...search, candidates: [leftOut, chosen, outside], selected_chunk_ids: [topId] };
+  const withPassages = { ...preview.arms[0], omitted_chunks: [{ chunk_id: secondId, reason: "context_budget" }] };
+  const withoutPassages = { ...withPassages, name: "without_passages", text: "How many servers?", decoded_input: "How many servers?",
+    ids: [2], pieces: [{ id: 2, text: "How many servers?", byte_start: 0, byte_end: 17, kind: "text" }],
+    segments: [{ kind: "question", chunk_id: null, start: 0, end: 17 }], included_chunk_ids: [], omitted_chunks: [], passage_windows: [] };
+  const repeated = { ...comparison.arms[0], name: "without_passages", markers: undefined };
+  const net = mount({
+    [saved("searches", ids.search)]: { body: baseline },
+    [saved("comparisons", ids.comparison)]: { body: { ...comparison, arms: [repeated, ...comparison.arms],
+      preview: { ...preview, selected_chunk_ids: [ids.chunk, secondId], arms: [withoutPassages, withPassages] } } },
+  }, "/knowledge/comparisons/" + ids.comparison);
+  const result = await screen.findByRole("region", { name: "Answer comparison" });
+  const route = within(result).getByRole("table", { name: "Passages from search to model input" });
+  const first = within(within(route).getByRole("row", { name: /^Rank 1/ })).getAllByRole("cell");
+  expect(first[0]).toHaveTextContent("Top search result");
+  expect(first[1]).toHaveTextContent("Not chosen");
+  const third = within(within(route).getByRole("row", { name: /^Rank 3/ })).getAllByRole("cell");
+  expect(third[0]).toHaveTextContent("Outside top search results");
+  expect(third[1]).toHaveTextContent("Reference [1]");
+  expect(third[1]).toHaveTextContent("Fully visible in first input");
+  expect(within(route).getByRole("row", { name: /^Rank 4/ })).toHaveTextContent("Left out to fit the context limit");
+  expect(within(result).getByText(/Both requests returned exactly the same text/)).toBeVisible();
+  expect(within(result).getByLabelText("Original output for Model only")).toHaveTextContent("Three servers [1].");
+  const showWithout = within(result).getByRole("button", { name: "Read exact input for Model only" });
+  showWithout.focus();
+  await user.keyboard("{Enter}");
+  expect(within(result).getByText("Reopen the exact saved model input")).toHaveFocus();
+  expect(within(result).getByRole("heading", { name: "Exact model input · Model only" })).toBeVisible();
+  expect(within(result).getByLabelText("Decoded first input window")).toHaveTextContent("How many servers?");
+  await user.click(within(result).getByRole("button", { name: "Read exact input for Model with RAG" }));
+  expect(within(result).getByRole("heading", { name: "Exact model input · Model with RAG" })).toBeVisible();
+  const reference = within(result).getByRole("button", { name: "Reference [1]" });
+  reference.focus();
+  await user.keyboard("{Enter}");
+  const selected = within(result).getByRole("region", { name: "Selected input segment" });
+  expect(selected).toHaveTextContent(/Rank 3 in the saved search/);
+  expect(selected).toHaveTextContent(ids.chunk.slice(0, 8));
+  await user.click(within(selected).getByRole("button", { name: "Inspect this passage in search" }));
+  expect(await screen.findByRole("heading", { name: "Passage at rank 3" })).toHaveFocus();
+  expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+});
+
+it("leaves ranks unavailable when the search digest and saved input disagree", async () => {
+  const net = mount({ [saved("searches", ids.search)]: { body: { ...search, digest: "1".repeat(64) } } },
+    "/knowledge/comparisons/" + ids.comparison);
+  const result = await screen.findByRole("region", { name: "Answer comparison" });
+  expect(within(result).getByText(/Saved ranks could not be verified for this input/)).toBeVisible();
+  expect(within(result).queryByRole("table", { name: "Passages from search to model input" })).not.toBeInTheDocument();
+  expect(within(result).getByLabelText("Original output for Model with RAG")).toHaveTextContent("Three servers [1].");
+  expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+});
+
+it("reopens a saved native input plan when generation never recorded either arm", async () => {
+  const user = userEvent.setup();
+  const net = mount({ [saved("comparisons", ids.comparison)]: { body: { ...comparison, state: "failed", arms: [] } } },
+    "/knowledge/comparisons/" + ids.comparison);
+  const result = await screen.findByRole("region", { name: "Answer comparison" });
+  await user.click(within(result).getByRole("button", { name: "Read input preview for Model with RAG" }));
+  expect(within(result).getByRole("heading", { name: "Model input preview · Model with RAG" })).toBeVisible();
+  expect(within(result).getByText(/The saved attempt does not confirm that this input reached the model/)).toBeVisible();
+  expect(within(result).getByRole("heading", { name: "Prepared first input window" })).toBeVisible();
+  expect(within(result).getByLabelText("Decoded first input window")).toHaveTextContent("uses three servers");
+  expect(within(result).getByRole("table", { name: "Passages from search to model input" })).toHaveTextContent("Fully visible in prepared first input");
+  expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+});
+
+it("keeps exact planned Ollama roles without claiming an empty cancelled arm was submitted", async () => {
+  const user = userEvent.setup();
+  const prompt = { ...preview.arms[0], messages: [{ role: "user", content: "Planned local message" }],
+    context: { ...preview.arms[0]!.context, input_tokens: null, effective_first_tokens: undefined,
+      tokenisation: "provider_internal_unknown" }, passage_windows: undefined };
+  const terminal = { ...comparison, state: "cancelled", preview: { ...preview, model: ollama, arms: [prompt] },
+    arms: [{ name: "with_passages", state: "cancelled", output: "", thinking: "", identity_verified_after: false }] };
+  const net = mount({ [saved("comparisons", ids.comparison)]: { body: terminal } }, "/knowledge/comparisons/" + ids.comparison);
+  const result = await screen.findByRole("region", { name: "Answer comparison" });
+  await user.click(within(result).getByRole("button", { name: "Read input preview for Model with RAG" }));
+  expect(within(result).getByRole("heading", { name: "Model input preview · Model with RAG" })).toBeVisible();
+  expect(within(result).getByLabelText("Messages prepared for Ollama")).toHaveTextContent("Planned local message");
+  expect(within(result).queryByLabelText("Messages submitted to Ollama")).not.toBeInTheDocument();
+  expect(within(result).getByRole("table", { name: "Passages from search to model input" })).toHaveTextContent("Prepared to send · submission unconfirmed");
+  expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
 });
 
 it("opens history read-only and retains the search after an experimental question changes", async () => {
@@ -189,6 +294,8 @@ it("uses saved PCA points to select a real negative-ranked passage and reveal it
   await user.keyboard("{Enter}");
   expect(point).toHaveAttribute("aria-pressed", "true");
   expect(button("Inspect rank 2")).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText("The search model read 3 of 7 passage characters. 1 character became an unknown piece.")).toBeVisible();
+  expect(screen.getByLabelText("Exact passage prefix used by the search model")).toHaveTextContent("How");
   await user.click(button("Technical"));
   expect(await screen.findByRole("table", { name: "Saved vector coordinates" })).toBeVisible();
   expect(await screen.findByText(/Dot product -0.8.+cosine -0.8/)).toBeVisible();

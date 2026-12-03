@@ -84,6 +84,8 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
   const [chosen, setChosen] = useState<{ search: string; ids: string[] } | null>(initialComparison?.preview.mode === "with_without" && initialSearch
     ? { search: initialSearch.id, ids: initialComparison.preview.selected_chunk_ids } : null);
   const [inspected, setInspected] = useState("");
+  const passageHeading = useRef<HTMLHeadingElement>(null);
+  const [focusPassage, setFocusPassage] = useState(false);
   const [revision, setRevision] = useState(0);
   const [answerRevision, setAnswerRevision] = useState(0);
   const submittedRevision = useRef(0);
@@ -105,7 +107,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     selectStage(next);
     setVisited(old => old.includes(next) ? old : [...old, next]);
   };
-  const inspect = (id: string) => { setInspected(id); goTo(1); };
+  const inspect = (id: string) => { setInspected(id); setFocusPassage(true); goTo(1); };
   const onSetup = (next: SearchSetup) => { writeSetup(next); invalidate(); };
   const onJob = (job: JobStatus) => {
     client.setQueryData(workQuery(job.id).queryKey, job);
@@ -135,6 +137,13 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     void client.invalidateQueries({ queryKey: catalogueKey });
     void client.invalidateQueries({ queryKey: ["storage"] });
   }, [client, work.query.data]);
+
+  useEffect(() => {
+    if (stage === 1 && focusPassage && passageHeading.current) {
+      passageHeading.current.focus();
+      setFocusPassage(false);
+    }
+  }, [stage, focusPassage, searchSnapshot.data]);
 
   const onDeleted = (collection: Collection, id: string) => {
     if (collection === "snapshots") { setSnapshot(""); setPreparationJob(undefined); setSearch(""); setComparison(""); }
@@ -176,7 +185,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
       {searchSnapshot.isError && <ErrorState error={searchSnapshot.error} retry={() => void searchSnapshot.refetch()} />}
       <Retrieval snapshot={snapshot.data} evidenceSnapshot={searchSnapshot.data} search={search.data} setup={setup}
         current={current} busy={busy} waiting={search.isLoading || searchSnapshot.isLoading} level={level}
-        onSetup={onSetup} chosen={confirmed} inspected={inspected} onInspect={setInspected}
+        onSetup={onSetup} chosen={confirmed} inspected={inspected} passageHeading={passageHeading} onInspect={setInspected}
         onChoose={ids => { setChosen({ search: searchId, ids }); invalidate(); }} onJob={onJob} onInput={() => goTo(2)} />
       {search.data && <div className="kb-panel">{actions("searches", search.data)}
         <Link to={knowledgePath("searches", search.data.id)}>Link to this saved search</Link></div>}

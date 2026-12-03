@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { catalogueKey, knowledge, knowledgePath } from "../api";
 import { PromptEvidence } from "../PromptEvidence";
 import { armTitle, short, Table } from "../Teaching";
-import type { Comparison, Model, PromptPreview, SearchReceipt, Snapshot } from "../types";
+import type { AnswerArm, Comparison, Model, PromptPreview, SearchReceipt, Snapshot } from "../types";
 import { digitEvidence, generation, promptRequest, topK, verifiedSearch } from "./evidence";
 import { ActionStatus, finished, useLessonAction } from "./work";
 
@@ -24,14 +24,14 @@ export function SearchEvidence({ search, snapshot }: Reading) {
   </div>;
 }
 
-export function InputEvidence({ preview }: { preview: PromptPreview }) {
+export function InputEvidence({ preview, results }: { preview: PromptPreview; results?: AnswerArm[] | undefined }) {
   const arm = preview.arms.find(part => part.name === "with_passages");
   return <div className="kb-stack">
     {arm && preview.source_map.map(source => {
       const statement = digitEvidence(arm, source);
       return statement && <p key={source.id}><strong>Falcon’s source digit</strong> · {statement}</p>;
     })}
-    <PromptEvidence key={preview.digest} preview={preview} level="Beginner" />
+    <PromptEvidence key={preview.digest} preview={preview} level="Beginner" results={results} />
   </div>;
 }
 
@@ -96,7 +96,7 @@ export function Trial({ label, snapshot, model, asked, onFinish }: {
       {preview && <>
         <p>{model.kind === "native" ? "Compare the decoded first window with the selected source. An unknown piece can hide a digit, even if the passage fits." :
           "Inspect the messages prepared for Ollama. Its internal token IDs and retained window are unavailable."}</p>
-        <InputEvidence preview={preview} />
+        <InputEvidence preview={preview} results={attempt?.preview.digest === preview.digest ? attempt.arms : undefined} />
         <button className="button button--primary" disabled={locked || !consent} onClick={() => void action.run("Generating and saving actual replies", async a => {
           const job = await knowledge.compare({ ...request, expected_prompt_digest: preview.digest });
           const { item } = await finished(job, "comparisons", a);

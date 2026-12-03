@@ -6,6 +6,7 @@ import { ChangedNoteLesson } from "./ChangedNoteLesson";
 import { comparison, digest, job, model, preview, search, snapshot } from "../testEvidence";
 import { generation, question } from "./evidence";
 import { EditionPanel } from "./EditionPanel";
+import { Trial } from "./Trial";
 import { vi } from "vitest";
 import type { Snapshot } from "../types";
 
@@ -136,4 +137,40 @@ it("keeps private confirmation tied to the chosen edition and rejects the alread
   expect(await screen.findByRole("alert")).toHaveTextContent("already the active snapshot");
   expect(screen.queryByRole("button",{name:"Publish edited edition"})).toBeNull();
   expect(next).not.toHaveBeenCalled();
+});
+
+it("does not credit an interrupted Ollama reply to a fresh preview", async () => {
+  const localModel = { kind: "ollama", model: "local:test", digest } as const;
+  const receipt = { ...search, question, top_k: 2 };
+  const input = {
+    ...preview, model: localModel, question, generation,
+    arms: [{ ...preview.arms[0]!, messages: [{ role: "user", content: "Original prepared message" }],
+      context: { ...preview.arms[0]!.context, input_tokens: null, tokenisation: "provider_internal_unknown" } }],
+  };
+  const freshInput = { ...input, digest: "1".repeat(64), identity: { version: "changed" },
+    arms: [{ ...input.arms[0]!, messages: [{ role: "user", content: "Fresh prepared message" }] }] };
+  const partial = { ...comparison, preview: input, state: "cancelled", arms: [{ ...comparison.arms[0]!, state: "cancelled",
+    output: "Earlier partial output", identity_verified_after: false, markers: undefined }] };
+  let previews = 0;
+  fakeFetch({
+    ["POST " + base + "/search"]: { body: job("search", "complete", receipt.id) },
+    [base + "/searches/" + receipt.id]: { body: receipt },
+    ["POST " + base + "/prompt-preview"]: () => ({ body: previews++ === 0 ? input : freshInput }),
+    ["POST " + base + "/compare"]: { body: job("compare", "cancelled", partial.id) },
+    [base + "/comparisons/" + partial.id]: { body: partial },
+  });
+  renderWithApp(<Trial label="Original index" snapshot={snapshot as unknown as Snapshot} model={localModel} asked={question} onFinish={vi.fn()} />);
+  const consent = screen.getByRole("checkbox");
+  fireEvent.click(consent);
+  await click("Search this snapshot");
+  await click("Preview the two model inputs");
+  await click("Generate both replies");
+  expect(await screen.findByLabelText("Messages submitted to Ollama")).toHaveTextContent("Original prepared message");
+  expect(await screen.findByText("Earlier partial output")).toBeVisible();
+  fireEvent.click(consent);
+  fireEvent.click(consent);
+  await click("Preview the two model inputs");
+  expect(await screen.findByLabelText("Messages prepared for Ollama")).toHaveTextContent("Fresh prepared message");
+  expect(screen.queryByLabelText("Messages submitted to Ollama")).not.toBeInTheDocument();
+  expect(screen.getByText("Earlier partial output")).toBeVisible();
 });

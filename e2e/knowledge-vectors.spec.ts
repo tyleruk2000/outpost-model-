@@ -7,7 +7,7 @@ type Candidate = {
   chunk_id: string;
   rank: number;
   score: number;
-  dense: { encoding: { encoded_prefix: string; coordinates: number[] }; coordinate_products: number[] };
+  dense: { encoding: { encoded_prefix: string; coordinates: number[]; original_count: number; omitted_count: number }; coordinate_products: number[] };
 };
 type Search = {
   id: string;
@@ -141,6 +141,12 @@ test("reopens real dense search coordinates and navigates the linked passage evi
   const ranked = page.getByRole("table", { name: "Ranked passage scores" });
   const inspectRank = (rank: number) => ranked.getByRole("button", { name: `Inspect rank ${rank}`, exact: true });
   await expect(plot).toBeVisible();
+  const trimmed = search.candidates.find(row => row.dense.encoding.omitted_count > 0)!;
+  expect(trimmed).toBeDefined();
+  await inspectRank(trimmed.rank).press("Enter");
+  await expect(page.getByText(`The search model read 64 of ${trimmed.dense.encoding.original_count} passage characters.`, { exact: false })).toBeVisible();
+  await expect(page.getByLabel("Exact passage prefix used by the search model")).toHaveText(trimmed.dense.encoding.encoded_prefix);
+  expect(await ranked.evaluate(table => table.getBoundingClientRect().top)).toBeLessThan(await plot.evaluate(map => map.getBoundingClientRect().top));
   await expect(plot.getByRole("button")).toHaveCount(search.projection.points.length);
   await expect(plot.locator("..")).toContainText("cosine similarity across all 32 coordinates");
 

@@ -162,7 +162,7 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
     </section>
     {reviewed && <section className="kb-panel" aria-label="Reviewed model input">
       <div className="kb-head"><h2>Reviewed model input</h2><span>{reviewed.generation.max_new_tokens} new tokens per answer</span></div>
-      <PromptEvidence key={reviewed.digest} preview={reviewed} level={level} inspected={inspected} onInspect={onInspect} />
+      <PromptEvidence key={reviewed.digest} preview={reviewed} level={level} inspected={inspected} search={search} onInspect={onInspect} />
     </section>}
   </div>;
 }

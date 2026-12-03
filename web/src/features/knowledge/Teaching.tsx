@@ -1,17 +1,17 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { TableScroll } from "../../components/TableScroll";
-import type { ArmName, Level, Model, Retrieval, Split } from "./types";
+import type { AnswerArm, ArmName, Level, Model, PromptPreview, Retrieval, SearchReceipt, Split } from "./types";
 
 export const stages = [
   { name: "Prepare documents", input: "Saved text", operation: "Cut into passages", output: "Saved snapshot",
-    purpose: "Give search a small piece of text to return. The lab copies prepared text from both saved splits, tracks each record separately and counts words to make an index." },
+    purpose: "Save the passages that future searches can return. Each snapshot keeps the version of your notes used by its searches." },
   { name: "Find passages", input: "Question + snapshot", operation: "Score the passages", output: "Saved ranks",
-    purpose: "Find the places worth reading. Word search scores words in common and needs no embedding model. Two local encoders compare the directions of their question and passage vectors. A separate answer model can use the chosen passages to generate text." },
+    purpose: "Find passages worth reading or passing to the answer model." },
   { name: "Build model input", input: "Question + chosen passages", operation: "Assemble both inputs", output: "Reviewed input",
     purpose: "The lab puts the same question into both inputs and adds selected evidence to one. Check what fits before asking the model to answer." },
   { name: "Answer and check", input: "Reviewed input", operation: "Generate and check", output: "Saved comparison",
-    purpose: "Search-only already shows the source. A model can turn passages into a summary or combine them, but it can also ignore evidence or invent claims. Read the source beside the answer." },
+    purpose: "Check the original text and the saved replies for the same question." },
 ] as const;
 
 export type Stage = 0 | 1 | 2 | 3;
@@ -34,6 +34,13 @@ export function wallDuration(ms: number | null | undefined) {
   return `${(seconds ? ms / 1000 : ms).toLocaleString("en-GB", { maximumFractionDigits: 3 })} ${seconds ? "s" : "ms"}`;
 }
 export const codePoints = (text: string, start: number, end?: number) => Array.from(text).slice(start, end).join("");
+export function inputReachedRuntime(arm?: AnswerArm): boolean {
+  return arm?.state === "complete" || Boolean(arm?.events?.length || arm?.output_ids?.length || arm?.output || arm?.thinking);
+}
+export function searchForInput(preview: PromptPreview, search?: SearchReceipt) {
+  return search?.id === preview.search_id && search.digest === preview.search_digest &&
+    search.snapshot_id === preview.snapshot_id && search.snapshot_digest === preview.snapshot_digest ? search : undefined;
+}
 export const guide = "/guides/knowledge-base-lab";
 
 export function Teaching({ stage, level, onLevel }: { stage: Stage; level: Level; onLevel: (level: Level) => void }) {

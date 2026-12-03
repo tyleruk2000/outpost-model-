@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { evidenceId, evidenceQuery, knowledgePath } from "../api";
-import { modelTitle, short, Table } from "../Teaching";
+import { inputReachedRuntime, modelTitle, short, Table } from "../Teaching";
 import { firstInputChange, sameSearchPolicy, verifiedSearch } from "./evidence";
 import { AnswerEvidence, InputEvidence, checkPreview, matchesModel, SearchEvidence, type Reading } from "./Trial";
 import { ActionStatus, useLessonAction } from "./work";
@@ -13,7 +13,7 @@ export function ReadingPanel({ reading, label }: { reading: Reading; label: stri
     {reading.prediction && <p><strong>My prediction</strong> · {reading.prediction}</p>}
     <SearchEvidence {...reading} />
     {answer ? <><AnswerEvidence answer={answer} />
-      <details className="kb-details"><summary>Exact inputs for these replies</summary><InputEvidence preview={answer.preview} /></details>
+      <details className="kb-details"><summary>Prepared and recorded model inputs</summary><InputEvidence preview={answer.preview} results={answer.arms} /></details>
     </> : <p>This arm has a search receipt. No answer was selected for the comparison.</p>}
   </details>;
 }
@@ -33,7 +33,9 @@ export function Results({ readings }: { readings: { label: string; reading: Read
           <td><Link to={knowledgePath("snapshots",reading.snapshot.id)}>{short(reading.snapshot.id)}</Link></td>
           <td>{a.identity_verified_after ? "Fixed · verified" : "Final identity unverified"}<br/>{modelTitle(reading.answer!.preview.model)}</td>
           <td>{prompt?.first_window_decoded_input ?? prompt?.text ?? "Unavailable"}
-            {prompt?.context.tokenisation === "provider_internal_unknown" && <p>Submitted text · provider tokens unavailable</p>}</td>
+            {prompt?.context.tokenisation === "provider_internal_unknown" && <p>{inputReachedRuntime(a) ? "Submitted text" : "Prepared text · submission unconfirmed"}
+              {" · provider tokens unavailable"}</p>}
+            {prompt?.context.tokenisation === "exact_saved_tokeniser" && !inputReachedRuntime(a) && <p>Prepared input · model execution unconfirmed</p>}</td>
           <td>{a.output || "(empty output)"} · {a.state}</td></tr>;
       }) : [<tr key={label}><th scope="row">{label} · search only</th><td>{short(reading.snapshot.id)}</td><td colSpan={3}>No completed model reply for this search.</td></tr>])}
     </Table>

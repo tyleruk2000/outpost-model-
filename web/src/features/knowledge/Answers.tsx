@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { evidenceQuery, knowledgePath } from "./api";
 import { PromptEvidence } from "./PromptEvidence";
-import { armTitle, Developer, modelTitle, number, samplingTopKDefault, short, splitTitle, stateTitle, Table, Text, wallDuration } from "./Teaching";
-import type { AnswerArm, Comparison, Level, SearchReceipt, Snapshot } from "./types";
+import { armTitle, Developer, inputReachedRuntime, modelTitle, number, samplingTopKDefault, searchForInput, short, splitTitle, stateTitle, Table, Text, wallDuration } from "./Teaching";
+import type { AnswerArm, ArmName, Comparison, Level, PromptArm, SearchReceipt, Snapshot } from "./types";
 
 function Baseline({ search, snapshot, onInspect }: {
   search: SearchReceipt; snapshot?: Snapshot | undefined; onInspect?: ((id: string) => void) | undefined;
@@ -18,7 +18,7 @@ function Baseline({ search, snapshot, onInspect }: {
   const record = chunk && snapshot?.records.find(item => item.id === chunk.record_id);
   return <div className="kb-answer">
     <h3>Search only</h3>
-    <p className="section__note">The original top passages from the same saved search. Read them directly to check a specific fact.</p>
+    <p className="section__note">The top passages from this search, returned as text. Search took {wallDuration(search.elapsed_ms)}.</p>
     {selected.length ? <>
       <div className="kb-actions" role="group" aria-label="Search-only passages">
         {selected.map(item => <button key={item.chunk_id} type="button" className="button button--small" aria-pressed={active === item.chunk_id}
@@ -34,20 +34,67 @@ function Baseline({ search, snapshot, onInspect }: {
   </div>;
 }
 
-function Reading({ comparison, arm, level, onInspect }: {
-  comparison: Comparison; arm: AnswerArm; level: Level; onInspect?: ((id: string) => void) | undefined;
+function PassageRoute({ search, selected, arm, confirmed, snapshot }: {
+  search: SearchReceipt; selected: string[]; arm: PromptArm; confirmed: boolean; snapshot?: Snapshot | undefined;
+}) {
+  const baseline = new Set(search.selected_chunk_ids);
+  const chosen = new Set(selected);
+  const ranks = new Map(search.candidates.map(item => [item.chunk_id, item.rank]));
+  const inputs = new Map(arm.included_chunk_ids.map((id, i) => [id, i + 1]));
+  const omissions = new Map(arm.omitted_chunks.map(item => [item.chunk_id, item.reason]));
+  const windows = new Map(arm.passage_windows?.map(item => [item.chunk_id, item.first_window]));
+  const chunks = new Map(snapshot?.chunks.map(chunk => [chunk.id, chunk]));
+  const documents = new Map(snapshot?.records.map(record => [record.id, record.document]));
+  const windowTitle = confirmed ? "first input" : "prepared first input";
+  const rankOrLast = (id: string) => ranks.get(id) ?? Number.MAX_SAFE_INTEGER;
+  const rows = [...new Set([...baseline, ...chosen])].sort((a, b) => rankOrLast(a) - rankOrLast(b));
+  return <section className="kb-panel">
+    <Table label="Passages from search to model input" headings={["Search rank", "Search only", "Model with RAG"]}>
+      {rows.map(id => {
+        const rank = ranks.get(id);
+        const reference = inputs.get(id);
+        const omitted = omissions.get(id);
+        const window = windows.get(id);
+        const recordId = chunks.get(id)?.record_id;
+        const document = recordId && documents.get(recordId);
+        return <tr key={id}>
+          <th scope="row">{rank == null ? "Rank unavailable" : `Rank ${rank}`}<small>{document && `${document} · `}<code>{short(id)}</code></small></th>
+          <td>{baseline.has(id) ? "Top search result" : "Outside top search results"}</td>
+          <td>{reference !== undefined ? <><strong>Reference [{reference}]</strong><small>{window === "full" ? `Fully visible in ${windowTitle}` :
+            window === "partial" ? `Partly visible in ${windowTitle}` : window === "omitted" ? `Outside ${windowTitle}` :
+              arm.context.input_tokens === null ? confirmed ? "Submitted · first input unverified" : "Prepared to send · submission unconfirmed" :
+                "First input visibility unavailable"}</small></> :
+            omitted === "context_budget" ? "Left out to fit the context limit" :
+              chosen.has(id) ? "Selected · input placement unavailable" : "Not chosen"}</td>
+        </tr>;
+      })}
+    </Table>
+    <p className="section__note">Search rank is where a passage was found. The reference number labels it in the prepared RAG input.
+      {confirmed ? " Later predictions may lose more of the beginning if the window fills." : " This attempt did not confirm that the RAG input reached the model."}</p>
+  </section>;
+}
+
+function Reading({ comparison, arm, input, level, onInspect, onInput }: {
+  comparison: Comparison; arm: AnswerArm; input?: PromptArm | undefined; level: Level;
+  onInspect?: ((id: string) => void) | undefined; onInput: (name: ArmName) => void;
 }) {
   const [sourceId, setSource] = useState("");
   const source = comparison.preview.source_map.find(item => item.id === sourceId);
   const chosenMarker = arm.markers?.valid.find(item => item.chunk_id === sourceId) ??
     arm.markers?.omitted?.find(item => item.chunk_id === sourceId);
   const native = comparison.preview.model.kind === "native";
+  const confirmed = inputReachedRuntime(arm);
   return <article className="kb-answer">
     <div className="kb-head"><h3>{armTitle[arm.name]}</h3><span>{stateTitle[arm.state]}</span></div>
-    <p className="section__note">{arm.name === "without_passages" ? "Same question, no supplied passages." : "Same question, plus the passages shown in the reviewed input."}</p>
+    <p className="section__note">{arm.name === "without_passages" ? "Same question, no supplied passages." :
+      input ? `${input.included_chunk_ids.length} ${input.included_chunk_ids.length === 1 ? "passage" : "passages"} assembled with the question.` : "Passage input unavailable."}
+      {input?.context.effective_first_tokens != null && ` The ${confirmed ? "first model input" : "prepared first input"} had ${input.context.effective_first_tokens} tokens.`}</p>
     {arm.state !== "complete" && <p className="note">This attempt ended early. Any text shown below is partial.</p>}
     {arm.output !== "" ? <Text label={`Original output for ${armTitle[arm.name]}`}>{arm.output}</Text> :
-      <p className="section__note">No answer text was returned.</p>}
+      <p className="section__note">No answer text was saved.</p>}
+    {input && <button type="button" className="button button--small" onClick={() => onInput(arm.name)}>
+      {confirmed ? "Read exact input for" : "Read input preview for"} {armTitle[arm.name]}
+    </button>}
     <p className="section__note">Stop reason {arm.done_reason === "length" ? "Output token limit" : arm.done_reason ?? "Unavailable"}.
       {arm.identity_verified_after ? " The saved model identity matched after generation." : " The model identity could not be verified after this attempt."}</p>
     {arm.thinking && <details className="kb-details"><summary>Separate Ollama thinking output</summary>
@@ -64,7 +111,7 @@ function Reading({ comparison, arm, level, onInspect }: {
           aria-pressed={item.chunk_id === sourceId} onClick={() => setSource(item.chunk_id)}>Read omitted passage [{item.marker}]</button>)}</div>
       </div>}
       {!arm.markers.valid.length && !arm.markers.unknown.length && !arm.markers.omitted?.length && <p className="section__note">No numbered source markers.</p>}
-      <p className="section__note">{arm.markers.meaning} Read each linked passage and decide whether it supports the answer.</p>
+      {(arm.markers.valid.length > 0 || (arm.markers.omitted?.length ?? 0) > 0) && <p className="section__note">{arm.markers.meaning} Read each linked passage and decide whether it supports the answer.</p>}
       {source && <div className="kb-cited kb-stack"><strong>Passage [{chosenMarker?.marker}]</strong>
         {chosenMarker?.first_window === "partial" && <p>Only part of this passage was in the first model window.</p>}
         {chosenMarker?.first_window === "omitted" && <p>This passage fell outside the first model window.</p>}
@@ -141,41 +188,66 @@ export function Answers({ comparison, level, waiting, currentSearch, onInspect, 
   const search = useQuery(evidenceQuery("searches", comparison?.search_id ?? ""));
   const snapshot = useQuery(evidenceQuery("snapshots", comparison?.snapshot_id ?? ""));
   const heading = useId();
+  const inputPanel = useRef<HTMLDetailsElement>(null);
+  const [inputSelection, setInputSelection] = useState<{ digest: string; arm: ArmName }>();
   if (!comparison) return waiting ? <Loading label="Loading the saved comparison" /> :
     <Empty title="No answer attempt yet" hint="Preview the reviewed model input, then start a comparison. Saved answers can be opened without contacting a model." />;
   const { preview } = comparison;
-  const inspect = currentSearch === comparison.search_id ? onInspect : undefined;
+  const originalSearch = searchForInput(preview, search.data);
+  const originalSnapshot = snapshot.data?.id === preview.snapshot_id && snapshot.data.digest === preview.snapshot_digest ? snapshot.data : undefined;
+  const inspect = originalSearch && currentSearch === originalSearch.id ? onInspect : undefined;
+  const [modelOnly, rag] = (["without_passages", "with_passages"] as const).map(name => comparison.arms.find(item => item.name === name));
+  const sameOutput = modelOnly?.state === "complete" && rag?.state === "complete" && modelOnly.output !== "" && modelOnly.output === rag.output;
+  const ragInput = preview.arms.find(item => item.name === "with_passages");
+  const selectInput = (arm: ArmName) => setInputSelection({ digest: preview.digest, arm });
+  const showInput = (arm: ArmName) => {
+    selectInput(arm);
+    if (!inputPanel.current) return;
+    inputPanel.current.open = true;
+    inputPanel.current.querySelector("summary")?.focus();
+  };
   return <section className="kb-stack" aria-labelledby={heading}>
     <header className="kb-panel">
       <div className="kb-head"><h2 id={heading}>Answer comparison</h2><span className="kb-state" data-state={comparison.state}>{stateTitle[comparison.state]}</span></div>
       <p className="kb-wrap"><strong>Question</strong> {preview.question}</p>
       <p className="kb-wrap">{modelTitle(preview.model)} · Saved snapshot <code>{short(comparison.snapshot_id)}</code> · {new Date(comparison.created_at).toLocaleString("en-GB")}</p>
-      <p className="section__note">These are the original results from this attempt. The model’s weights stayed fixed.</p>
+      <p className="section__note">{preview.mode === "with_without" ? "Both inputs use the same question, saved model and reply settings. " : "This model-only input was prepared without passages. "}The model’s weights stayed fixed.</p>
+      <p>Read search results directly to check a fact. Use RAG to ask the model to summarise passages or combine details. Generating adds work and the answer can introduce errors.</p>
+      {sameOutput && <p className="note">Both requests returned exactly the same text in this attempt.</p>}
       <dl className="kb-stats">
         <div><dt>Input preview wall time</dt><dd>{wallDuration(comparison.measurements?.input_preview_wall_ms)}</dd></div>
       </dl>
       <p className="section__note">Elapsed time spent reading the saved search and documents, checking the model and assembling the input before generation.</p>
       {comparison.error && <ErrorState error={new ApiError({ status: 0, ...comparison.error })} />}
-      {actions}
     </header>
     <div className="kb-answer-grid">
-      {search.data ? <Baseline key={search.data.id} search={search.data} snapshot={snapshot.data} onInspect={inspect} /> :
+      {originalSearch ? <Baseline key={originalSearch.id} search={originalSearch} snapshot={originalSnapshot} onInspect={inspect} /> :
         <section className="kb-answer"><h3>Search only</h3>
-          {search.isError ? <ErrorState error={search.error} retry={() => void search.refetch()} /> : <Loading label="Loading saved search" />}
+          {search.isError ? <ErrorState error={search.error} retry={() => void search.refetch()} /> :
+            search.isPending ? <Loading label="Loading saved search" /> : <p>Saved ranks could not be verified for this input.</p>}
         </section>}
       {snapshot.isError && <ErrorState error={snapshot.error} retry={() => void snapshot.refetch()} />}
       {snapshot.isPending && <Loading label="Loading saved source text" />}
+      {snapshot.data && !originalSnapshot && <p className="note">Saved source text could not be verified for this input.</p>}
       {(["without_passages", "with_passages"] as const).map(name => {
         const arm = comparison.arms.find(item => item.name === name);
-        return arm ? <Reading key={`${comparison.id}/${name}`} comparison={comparison} arm={arm} level={level} onInspect={inspect} /> :
+        const input = preview.arms.find(item => item.name === name);
+        return arm ? <Reading key={`${comparison.id}/${name}`} comparison={comparison} arm={arm} input={input}
+          level={level} onInspect={inspect} onInput={showInput} /> :
           <div key={name} className="kb-answer"><h3>{armTitle[name]}</h3>
             <p>{name === "with_passages" && preview.mode === "model_only" ?
-              "This experiment used the model-only mode." : "This attempt saved no answer for this arm."}</p></div>;
+              "This experiment used the model-only mode." : "This attempt saved no answer for this arm."}</p>
+            {input && <button type="button" className="button button--small" onClick={() => showInput(name)}>Read input preview for {armTitle[name]}</button>}
+          </div>;
       })}
     </div>
-    <details className="kb-panel kb-details"><summary>Reopen the exact saved model input</summary>
-      <PromptEvidence key={preview.digest} preview={preview} level={level} />
+    {originalSearch && ragInput && <PassageRoute search={originalSearch} selected={preview.selected_chunk_ids} arm={ragInput} confirmed={inputReachedRuntime(rag)} snapshot={originalSnapshot} />}
+    <details ref={inputPanel} className="kb-panel kb-details"><summary>{preview.arms.every(input => inputReachedRuntime(comparison.arms.find(arm => arm.name === input.name))) ?
+      "Reopen the exact saved model input" : "Read the prepared model inputs"}</summary>
+      <PromptEvidence key={preview.digest} preview={preview} level={level} search={originalSearch} results={comparison.arms} onInspect={inspect}
+        selectedArm={inputSelection?.digest === preview.digest ? inputSelection.arm : undefined} onArmChange={selectInput} />
     </details>
+    {actions && <div className="kb-panel">{actions}</div>}
     {level === "Developer" && <Developer label="Comparison identity and measurements" source="server/modellab/knowledge/workflow.py"
       value={{ id: comparison.id, digest: comparison.digest, state: comparison.state, preview_digest: preview.digest, measurements: comparison.measurements,
         arms: comparison.arms.map(({ name, state, output_ids, metrics, context }) => ({ name, state, output_ids, metrics, context })) }} />}

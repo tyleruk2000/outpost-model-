@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { formatBytes } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -19,6 +19,7 @@ type Props = {
 
 export function Preparation({ snapshot, preparationJob, waiting, level, busy, onJob }: Props) {
   const query = useQuery(datasetsQuery);
+  const shortPresetHelp = useId();
   const [datasetId, setDatasetId] = useState(snapshot?.dataset.id ?? "");
   const [size, setSize] = useState(String(snapshot?.recipe.size ?? 600));
   const [overlap, setOverlap] = useState(String(snapshot?.recipe.overlap ?? 80));
@@ -39,7 +40,7 @@ export function Preparation({ snapshot, preparationJob, waiting, level, busy, on
   return <div className="kb-stack">
     <section className="kb-panel">
       <div className="kb-head"><h2>Prepare documents</h2><Link to="/datasets">Import documents in Datasets</Link></div>
-      <p>Start with a ready dataset, such as files from a manual Notion Markdown &amp; CSV export. The lab copies its saved training and validation text into separate records for search. A changed note needs a fresh import and snapshot.</p>
+      <p>Import your own notes first, for example a manual Notion Markdown &amp; CSV export. Choose the resulting dataset here. The lab copies saved text from its training and validation splits into records for search. Preparing these records leaves model weights unchanged.</p>
       {query.isPending && <Loading label="Loading ready datasets" />}
       {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
       {query.isSuccess && !datasets.length && <Empty title="No ready datasets" hint="Import local documents or prepare a dataset first." />}
@@ -56,15 +57,16 @@ export function Preparation({ snapshot, preparationJob, waiting, level, busy, on
             onChange={event => { setSize(event.target.value); preview.reset(); }} /></label>
           <label>Overlap (characters)<input type="number" min={0} max={Math.floor(Number(size) / 2)} value={overlap} required
             onChange={event => { setOverlap(event.target.value); preview.reset(); }} /></label>
-          <button className="button button--small kb-field-action" type="button" onClick={() => {
+          <button className="button button--small kb-field-action" type="button" aria-describedby={shortPresetHelp} onClick={() => {
             setSize("48"); setOverlap("8"); preview.reset(); save.reset();
-          }}>Short encoder preset (48 / 8)</button>
+          }}>Use shorter passages for the scratch embedding model</button>
         </fieldset>
         {dataset?.private && <label className="kb-check"><input type="checkbox" checked={consent}
           disabled={busy || preview.isPending || save.isPending} onChange={event => setConsent(event.target.checked)} />
           I agree to copy this private text into the local knowledge snapshot.
         </label>}
-        <p className="section__note">The lab prefers nearby paragraph or word breaks. The overlap repeats a few characters so a chunk boundary removes less context. It can be at most half the chunk size.</p>
+        <p className="section__note">A chunk is a passage search can return. The lab cuts near paragraph or word breaks and repeats some characters across a cut so nearby words stay together. Overlap can be up to half the chunk size.</p>
+        <p id={shortPresetHelp} className="section__note">The shorter preset uses 48 characters per chunk with 8 characters repeated across cuts. The scratch embedding model reads up to 64 characters from each passage.</p>
         <div className="kb-actions"><button className="button" disabled={!valid || busy || preview.isPending || save.isPending}>
           Preview document snapshot</button>
           {reviewed && <button className="button button--primary" type="button"
@@ -76,7 +78,7 @@ export function Preparation({ snapshot, preparationJob, waiting, level, busy, on
       {preview.isError && <ErrorState error={preview.error} />}
       {save.isError && <ErrorState error={save.error} />}
       {reviewed && !snapshot?.id && <p role="status">{reviewed.totals.records} prepared {reviewed.totals.records === 1 ? "record" : "records"} · {reviewed.totals.chunks} chunks · {formatBytes(reviewed.totals.utf8_bytes)} of saved text</p>}
-      {level !== "Beginner" && <p className="section__note">The teaching lab limits source text to 512 KiB, 128 records and 512 chunks. It refuses larger material before saving.</p>}
+      <p className="section__note">One snapshot can hold up to 512 KiB of text, 128 records and 512 passages. For a larger collection, choose fewer notes and import them as a separate dataset.</p>
       {level === "Developer" && <Developer label="Preview request (POST /api/knowledge/preview)" value={request}
         source="server/modellab/knowledge/source.py" />}
     </section>

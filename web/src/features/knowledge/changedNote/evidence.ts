@@ -71,9 +71,9 @@ export function firstInputChange(before?: PromptArm, after?: PromptArm) {
   const left = before.ids.slice(before.context.omitted_input_tokens ?? 0);
   const right = after.ids.slice(after.context.omitted_input_tokens ?? 0);
   if (left.length === right.length && left.every((id, i) => id === right[i])) {
-    return "The first model inputs have identical token IDs. These two inputs give the model exactly the same starting pieces.";
+    return "The prepared first inputs have identical token IDs and the same starting pieces.";
   }
-  return "The first model inputs have different token IDs. Read the decoded windows to see which words and digits reached the model.";
+  return "The prepared first inputs have different token IDs. Read the decoded windows to see which words and digits fit.";
 }
 
 /** Read the source digit's UTF-8 span in this recorded passage, including unknown pieces. */
@@ -93,7 +93,7 @@ export function digitEvidence(arm: PromptArm, source: SourceCopy): string | null
   const index = arm.pieces.findIndex(piece => piece.byte_start <= byte && byte < piece.byte_end);
   const piece = arm.pieces[index];
   if (!piece || arm.ids[index] !== piece.id) return "The saved digit-to-token mapping is unavailable.";
-  if (index < (arm.context.omitted_input_tokens ?? 0)) return `The digit ${digit} was outside the model’s first window.`;
-  return piece.kind === "unknown" ? `The digit ${digit} became an unknown token (ID ${piece.id}) in the model’s first window.` :
-    `The digit ${digit} is represented by token ID ${piece.id} in the model’s first window.`;
+  if (index < (arm.context.omitted_input_tokens ?? 0)) return `The digit ${digit} was outside the prepared first window.`;
+  return piece.kind === "unknown" ? `The digit ${digit} became an unknown token (ID ${piece.id}) in the prepared first window.` :
+    `The digit ${digit} is represented by token ID ${piece.id} in the prepared first window.`;
 }

@@ -162,7 +162,7 @@
 .kb-workspace textarea { resize: vertical; }
 .kb-workspace input[type="checkbox"] { accent-color: var(--accent); }
 .kb-check { display: flex; align-items: baseline; gap: var(--space-2); }
-.kb-field-action { align-self: end; }
+.kb-field-action { align-self: end; max-inline-size: 100%; white-space: normal; text-align: start; }
 
 .kb-table {
   inline-size: 100%;
@@ -186,7 +186,7 @@
 }
 
 .kb-table thead th { color: var(--ink-2); background: var(--surface-panel); white-space: nowrap; }
-.kb-table td small { display: block; color: var(--ink-2); margin-block-start: var(--space-2); }
+.kb-table :is(th, td) small { display: block; color: var(--ink-2); margin-block-start: var(--space-2); }
 .kb-table tr[data-selected="true"] { background: var(--accent-wash); }
 .kb-table code { overflow-wrap: anywhere; }
 .kb-table button { white-space: normal; }

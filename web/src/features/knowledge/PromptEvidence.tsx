@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { armTitle, codePoints, Developer, number, short, Table, Text } from "./Teaching";
-import type { Level, PromptArm, PromptPreview } from "./types";
+import { knowledgePath } from "./api";
+import { armTitle, codePoints, Developer, inputReachedRuntime, number, searchForInput, short, Table, Text } from "./Teaching";
+import type { AnswerArm, ArmName, Level, PromptArm, PromptPreview, SearchReceipt } from "./types";
 
 const piecePageSize = 32;
 const segmentCopy: Record<string, string> = {
@@ -30,23 +31,29 @@ function SourceSpan({ text, start, cutoff }: { text: string; start: number; cuto
 }
 
 type PromptEvidenceProps = { preview: PromptPreview; level: Level; inspected?: string | undefined;
+  search?: SearchReceipt | undefined; results?: AnswerArm[] | undefined; selectedArm?: ArmName | undefined; onArmChange?: (arm: ArmName) => void;
   onInspect?: ((id: string) => void) | undefined };
 
-export function PromptEvidence({ preview, level, inspected, onInspect }: PromptEvidenceProps) {
-  const [armName, setArm] = useState(preview.arms.at(-1)?.name);
-  const arm = preview.arms.find(item => item.name === armName);
+export function PromptEvidence({ preview, level, inspected, search, results, selectedArm, onArmChange, onInspect }: PromptEvidenceProps) {
+  const [active, setArm] = useState<ArmName>();
+  const arm = preview.arms.find(item => item.name === (selectedArm ?? active)) ?? preview.arms.at(-1);
   if (!arm) return null;
   return <div className="kb-stack">
     <div className="kb-actions" role="group" aria-label="Input arm">
       {preview.arms.map(item => <button className="button button--small" key={item.name} type="button"
-        aria-pressed={item.name === armName} onClick={() => setArm(item.name)}>{armTitle[item.name]}</button>)}
+        aria-pressed={item.name === arm.name} onClick={() => (onArmChange ?? setArm)(item.name)}>{armTitle[item.name]}</button>)}
     </div>
-    <InputArm key={`${arm.name}/${inspected ?? ""}`} arm={arm} preview={preview} level={level} inspected={inspected} onInspect={onInspect} />
+    <InputArm key={`${arm.name}/${inspected ?? ""}`} arm={arm} preview={preview} level={level} inspected={inspected} search={searchForInput(preview, search)} results={results} onInspect={onInspect} />
   </div>;
 }
 
-function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceProps & { arm: PromptArm }) {
-  const [segment, setSegment] = useState(() => Math.max(0, arm.segments.findIndex(item => item.chunk_id === inspected)));
+function InputArm({ arm, preview, level, inspected, search, results, onInspect }: PromptEvidenceProps & { arm: PromptArm }) {
+  const [segment, setSegment] = useState(() => {
+    const passage = inspected || arm.first_window_chunk_ids?.[0] || arm.included_chunk_ids[0];
+    const index = passage ? arm.segments.findIndex(item => item.chunk_id === passage) :
+      arm.segments.findIndex(item => item.kind === "question");
+    return Math.max(0, index);
+  });
   const [piece, setPiece] = useState<number | null>(null);
   const length = useMemo(() => Array.from(arm.text).length, [arm.text]);
   const byteRanges = useMemo(() => {
@@ -66,6 +73,8 @@ function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceP
   });
   const range = byteRanges[segment];
   const sourceId = arm.segments[segment]?.chunk_id;
+  const sourceRank = sourceId && search?.candidates.find(item => item.chunk_id === sourceId)?.rank;
+  const confirmed = inputReachedRuntime(results?.find(result => result.name === arm.name));
   const { context } = arm;
   const known = context.input_tokens !== null;
   const visible = context.effective_first_tokens ?? 0;
@@ -96,9 +105,10 @@ function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceP
     if (first != null && first >= 0) setPage(Math.floor(first / piecePageSize));
   };
   return <div className="kb-stack">
-    <h3>Exact model input · {armTitle[arm.name]}</h3>
-    <p>This is the material the application supplies for one answer. The model reads it to predict its next token.
-      Reading this input does not update its learned weights; keeping a saved experiment does not train it either.</p>
+    <h3>{confirmed ? "Exact model input" : "Model input preview"} · {armTitle[arm.name]}</h3>
+    {confirmed ? <p>Choose a segment to see where its text came from and which parts fit in the model’s first input.</p> :
+      <p>{results === undefined ? "Previewing prepares the input without generating a reply." :
+        "The saved attempt does not confirm that this input reached the model."} Choose a segment to see its source.</p>}
     <div className="kb-actions" role="group" aria-label="Input segments">
       {arm.segments.map((item, index) => <button type="button" key={index} className="button button--small kb-segment-control" data-kind={item.kind}
         aria-pressed={index === segment} onClick={() => chooseSegment(index)}>{label(item)}</button>)}
@@ -114,6 +124,7 @@ function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceP
     {arm.segments[segment] && <section className="kb-budget" aria-label="Selected input segment">
       <h4>{label(arm.segments[segment])}</h4>
       <p><strong>Where it came from.</strong> {segmentMeaning[arm.segments[segment].kind]?.source ?? "Source description unavailable in this reader"}.</p>
+      {sourceId && <p>{sourceRank == null ? "Saved search rank unavailable" : `Rank ${sourceRank} in the saved search`} · Passage <code>{short(sourceId)}</code></p>}
       <p><strong>Why it is here.</strong> {segmentMeaning[arm.segments[segment].kind]?.why ?? "Inspect the saved segment and submitted input below."}</p>
       <dl className="kb-stats" aria-label="Selected segment counts">
         <div><dt>Characters</dt><dd>{arm.segments[segment].end - arm.segments[segment].start}</dd></div>
@@ -121,9 +132,12 @@ function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceP
         <div><dt>In first window</dt><dd>{segmentReadings[segment]?.retained ?? "Unavailable"}</dd></div>
       </dl>
       <Text label="Selected segment text">{codePoints(arm.text, arm.segments[segment].start, arm.segments[segment].end)}</Text>
+      {sourceId && <div>{onInspect ? <button type="button" className="button button--small" onClick={() => onInspect(sourceId)}>
+        Inspect this passage in search
+      </button> : <Link to={knowledgePath("searches", preview.search_id)}>Open the original saved search</Link>}</div>}
     </section>}
     {!known && <p className="section__note">This character table describes the text before it is arranged into Ollama message roles.
-      For example, the system message omits the instructions’ trailing newline. The exact submitted messages below are authoritative;
+      For example, the system message omits the instructions’ trailing newline. The exact messages below use those roles;
       Ollama’s later template and token counts are unavailable here.</p>}
     <div className="kb-input-origins"><Table label="Where this model input comes from" headings={["Segment", "Source", "Characters", "Tokens touching it", "In first window"]}>
       {arm.segments.map((item, index) => <tr key={index} data-selected={index === segment}>
@@ -140,7 +154,7 @@ function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceP
         application instructions and, for RAG, selected passages. Other applications may also supply conversation history,
         tool descriptions and tool results; those would consume context space too.</p>
       <p>The submitted text occupies temporary context, not permanent learned weights. Retaining more tokens takes more window space
-        and can require more model work; the exact time depends on the model and runtime. Passages dropped below cannot help this answer.</p>
+        and can require more model work; the exact time depends on the model and runtime. A prediction can only use passage tokens that fit in its window.</p>
       <p>An application can save notes or conversation on disk and choose to send them again. That stored history only reaches the model
         when included in its input. A key-value cache is different: it reuses attention calculations while generating, without teaching new weights.</p>
       <p>Generation runs on your local machine or its configured local Ollama service. Electricity use and a monetary cost are not measured.
@@ -156,27 +170,26 @@ function InputArm({ arm, preview, level, inspected, onInspect }: PromptEvidenceP
         <SourceSpan text={codePoints(arm.text, item.start, item.end)} start={byteRanges[index]?.start ?? 0} cutoff={cutoff} /></span>)}
     </Text>
     <section className="kb-budget" aria-label="First input window">
-      <h4>What the model receives first</h4>
-      <p>{omitted} tokens from the beginning are outside the first window. The remaining {visible} token IDs enter the model to predict the first new token.</p>
+      <h4>{confirmed ? "What the model receives first" : "Prepared first input window"}</h4>
+      <p>{omitted} tokens from the beginning are outside the first window. {confirmed ?
+        `The remaining ${visible} token IDs enter the model to predict the first new token.` :
+        `The remaining ${visible} token IDs would be used for the first prediction.`}</p>
       {firstWindow !== undefined ? <Text label="Decoded first input window">{firstWindow}</Text> :
         <p>This older receipt did not save the decoded first window. Inspect its saved token IDs below.</p>}
       <p className="section__note">The text above decodes those IDs for you to read. An unknown character becomes an unknown token;
         a byte sequence cut through a character can decode as �. The original source text is kept above, but it is not all necessarily represented in these IDs.</p>
       <details className="kb-details"><summary>Exact first-window token IDs</summary><Text label="First-window token IDs">{arm.ids?.slice(omitted).join(", ")}</Text></details>
     </section>
-    </> : <><p className="section__note">The lab assembles these text segments into roles for Ollama. Read the exact submitted roles below.</p>
+    </> : <><p className="section__note">{confirmed ? "These are the exact messages sent to Ollama." : "These are the exact messages prepared for Ollama."}</p>
       <Text label={`Assembled text for ${armTitle[arm.name]}`}>
         {arm.segments.map((item, index) => <span key={index} className="kb-segment-text" data-kind={item.kind} data-selected={index === segment}>
           {codePoints(arm.text, item.start, item.end)}</span>)}
       </Text>
-      <div className="kb-stack" aria-label="Messages submitted to Ollama">
+      <div className="kb-stack" aria-label={confirmed ? "Messages submitted to Ollama" : "Messages prepared for Ollama"}>
         {arm.messages.map((message, index) => <div key={index}><h4>{message.role} message</h4><Text>{message.content}</Text></div>)}
       </div>
       {arm.payload && <details className="kb-details"><summary>Exact Ollama messages and options</summary><Text>{JSON.stringify(arm.payload, null, 2)}</Text></details>}
     </>}
-    {sourceId && onInspect && <div><button type="button" className="button button--small" onClick={() => onInspect(sourceId)}>
-      Inspect this passage in search
-    </button></div>}
     <div className="kb-budget">
       <h4>{known ? "Saved model context capacity" : "Configured Ollama context"}</h4>
       {known ? <>

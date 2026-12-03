@@ -1,5 +1,5 @@
 import { VisualReading } from "../../components/VisualReading";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, type Ref } from "react";
 import { Empty } from "../../components/StateViews";
 import { MiniLMEvidenceView } from "./MiniLMEvidence";
 import { PassageSpan } from "./Preparation";
@@ -17,7 +17,7 @@ const reasonLabel = { no_matching_terms: "No matching words", invalid_query: "In
 const pageSize = 15;
 type Props = { search: SearchReceipt; snapshot?: Snapshot | undefined; level: Level;
   chosen: string[]; onChoose?: ((ids: string[]) => void) | undefined;
-  inspected: string; onInspect: (id: string) => void; disabled?: boolean };
+  inspected: string; passageHeading?: Ref<HTMLHeadingElement> | undefined; onInspect: (id: string) => void; disabled?: boolean };
 
 function SignedBar({ value, scale }: { value: number; scale: number }) {
   const percent = Math.min(50, 50 * Math.abs(value) / (scale || 1));
@@ -115,6 +115,20 @@ function Dense({ search, candidate, text }: { search: SearchReceipt; candidate: 
   </div>;
 }
 
+function RankReading({ search, candidate }: { search: SearchReceipt; candidate: Candidate }) {
+  const matches = candidate.bm25?.term_counts.flatMap(([index]) => search.query_terms[index]?.term ?? []);
+  if (matches?.length) return <p className="section__note">The search matched {matches.map(term => `“${term}”`).join(", ")} in this passage.</p>;
+  const encoding = candidate.dense?.encoding;
+  if (encoding) return <div className="kb-stack">
+    <p className="section__note">The search model read {encoding.original_count - encoding.omitted_count} of {encoding.original_count} passage characters.
+      {encoding.unknown_positions.length > 0 && ` ${encoding.unknown_positions.length} ${encoding.unknown_positions.length === 1 ? "character became an unknown piece" : "characters became unknown pieces"}.`}</p>
+    {encoding.omitted_count > 0 && <Text label="Exact passage prefix used by the search model">{encoding.encoded_prefix}</Text>}
+  </div>;
+  const minilm = candidate.minilm?.encoding;
+  return minilm ? <p className="section__note">MiniLM recorded {minilm.content_count} text pieces in {minilm.stretches.length} input groups for this passage.
+    {minilm.omitted_utf16_units > 0 && ` It left out ${minilm.omitted_utf16_units} UTF-16 text units before encoding.`}</p> : null;
+}
+
 const timingSteps: [keyof SearchTimings, string][] = [
   ["source_load_ms", "Open verified snapshot"], ["asset_verification_ms", "Verify MiniLM files"],
   ["encoder_input_ms", "Prepare MiniLM input"], ["model_load_ms", "Load encoder"],
@@ -135,7 +149,7 @@ function Measurements({ search }: { search: SearchReceipt }) {
   </details>;
 }
 
-export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, inspected, onInspect, disabled }: Props) {
+export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, inspected, passageHeading, onInspect, disabled }: Props) {
   const [page, setPage] = useState(0);
   const [all, setAll] = useState(false);
   const heading = useId();
@@ -143,7 +157,8 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
   const chunks = useMemo(() => new Map(snapshot?.chunks.map(item => [item.id, item])), [snapshot]);
   const candidate = search.candidates.find(item => item.chunk_id === inspected) ?? ranked[0];
   const chunk = candidate && chunks.get(candidate.chunk_id);
-  const record = chunk && snapshot?.records.find(item => item.id === chunk.record_id);
+  const records = useMemo(() => new Map(snapshot?.records.map(item => [item.id, item])), [snapshot]);
+  const record = chunk && records.get(chunk.record_id);
   const current = level === "Beginner" ? ranked : all ? search.candidates : ranked;
   const activePage = Math.min(page, Math.max(0, Math.ceil(current.length / pageSize) - 1));
   const ties = new Map<number, number>();
@@ -153,24 +168,7 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
     <div className="kb-head"><h2 id={heading}>Search only</h2><span>{retrievalTitle[search.retrieval.kind]}</span></div>
     <p className="kb-wrap"><strong>Question</strong> {search.question}</p>
     <p>{search.candidate_count} candidates · {ranked.length} ranked · {chosen.length} selected · {search.elapsed_ms.toLocaleString("en-GB", {maximumFractionDigits: 3})} ms to search</p>
-    <p className="section__note">Read the ranked passages directly when you just need to find a fact. Search makes no language-model answer. A score orders passages for this question. It gives no probability that a passage is true.</p>
-    <VisualReading
-      what="Saved passages ranked for the question above. Retrieval finds text to read; a separate answer model can then use the selected passages in its input."
-      how={search.retrieval.kind === "bm25"
-        ? "The word-match score adds contributions from matching words, adjusted for their rarity and passage length. Bars share a scale relative to the largest score in this result. A long bar is not 100% certainty."
-        : "The encoder turns the question and each passage into lists of numbers. Cosine compares their direction, from −1 to 1. The score orders passages; it is not an answer probability."}
-      why="Search can be enough when you want to read a source. Adding retrieved text to a model’s input lets it compose an answer using those sources without updating its learned weights."
-      notice={candidate ? <>Inspected passage <code>{short(candidate.chunk_id)}</code>: rank {candidate.rank ?? "unavailable"}, score {number(candidate.score)}. {chosen.includes(candidate.chunk_id) ? "It is selected for the answer input." : "It is not selected for the answer input."}</> : "There are no usable ranked passages in this saved result."}
-      source={<>Search <code>{search.id}</code> against snapshot <code>{short(search.snapshot_id)}</code>, with {search.candidate_count} candidate passages. The shown question and saved scoring settings belong to that search.</>}
-      limits="Different retrieval methods use different score scales. Higher rank does not establish truth or support; read the source. Editing a note does not change this saved snapshot or previously saved answer."
-    />
-    <Measurements search={search} />
-    {search.retrieval.kind !== "bm25" && <Projection projection={search.projection} space={search.projection_space} candidates={search.candidates}
-      inspected={candidate?.chunk_id} chosen={chosen} level={level} onInspect={id => {
-        const position = current.findIndex(item => item.chunk_id === id);
-        if (position >= 0) setPage(Math.floor(position / pageSize));
-        onInspect(id);
-      }} />}
+    <p className="section__note">Read a ranked passage, then tick the passages you want to put into the answer model’s input. A score orders passages for this question.</p>
     {search.no_match_reason && <Empty title="No ranked passages" hint={`${noMatches[search.no_match_reason]} You can still ask a model without passages.`} />}
     {candidate && level !== "Beginner" && <label className="kb-check">
       <input type="checkbox" checked={all} onChange={event => { setAll(event.target.checked); setPage(0); }} /> Show unranked candidates
@@ -178,11 +176,13 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
     {!!current.length && <Table label="Ranked passage scores" headings={["Rank", "Passage", "Score", onChoose ? "Include" : "Selection"]}>
       {current.slice(activePage * pageSize, (activePage + 1) * pageSize).map(item => {
         const itemChunk = chunks.get(item.chunk_id);
+        const itemRecord = itemChunk && records.get(itemChunk.record_id);
         const selected = chosen.includes(item.chunk_id);
         return <tr key={item.chunk_id} data-selected={item.chunk_id === candidate?.chunk_id}>
           <th scope="row">{item.rank ?? "Unranked"}</th>
           <td><button type="button" className="button button--small" aria-pressed={item.chunk_id === candidate?.chunk_id}
             onClick={() => onInspect(item.chunk_id)}>Inspect {item.rank !== null ? `rank ${item.rank}` : short(item.chunk_id)}</button>
+            <small>{itemRecord?.document}</small>
             <small>{itemChunk && `${splitTitle[itemChunk.split]} · characters ${itemChunk.start}–${itemChunk.end}`}</small></td>
           <td>{item.score !== null && <SignedBar value={item.score} scale={scale} />}{number(item.score)}
             {item.score !== null && (ties.get(item.score) ?? 0) > 1 && <small>Exact tie · passage ID order</small>}
@@ -200,10 +200,28 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
       <button className="button button--small" type="button" disabled={(activePage + 1) * pageSize >= current.length} onClick={() => setPage(activePage + 1)}>Next ranks</button>
     </div>}
     {chunk && (candidate?.rank !== null || all || inspected === candidate?.chunk_id) && <div className="kb-stack">
-      <h3>{candidate?.rank === null ? "Unranked passage" : `Passage at rank ${candidate?.rank}`}</h3>
+      <h3 ref={passageHeading} tabIndex={-1}>{candidate?.rank === null ? "Unranked passage" : `Passage at rank ${candidate?.rank}`}</h3>
+      {candidate && <RankReading search={search} candidate={candidate} />}
       <p className="section__note">Stable passage ID <code>{chunk.id}</code> · {chosen.includes(chunk.id) ? "Selected for model input review" : "Outside the current passage selection"}</p>
       {record ? <><p>{record.document} · {splitTitle[chunk.split]}</p><PassageSpan record={record} chunk={chunk} overlap={0} /></> : <Text>{chunk.text}</Text>}
     </div>}
+    <VisualReading
+      what="Saved passages ranked for the question above. Retrieval finds text to read; a separate answer model can then use the selected passages in its input."
+      how={search.retrieval.kind === "bm25"
+        ? "The word-match score adds contributions from matching words, adjusted for their rarity and passage length. Bars share a scale relative to the largest score in this result."
+        : "The encoder turns the question and each passage into lists of numbers. Cosine compares their direction, from −1 to 1. The score orders passages; it is not an answer probability."}
+      why="Check why the passage ranked here before handing its text to the answer model."
+      notice={candidate ? <>Inspected passage <code>{short(candidate.chunk_id)}</code>: rank {candidate.rank ?? "unavailable"}, score {number(candidate.score)}. {chosen.includes(candidate.chunk_id) ? "It is selected for the answer input." : "It is not selected for the answer input."}</> : "There are no usable ranked passages in this saved result."}
+      source={<>Search <code>{search.id}</code> against snapshot <code>{short(search.snapshot_id)}</code>, with {search.candidate_count} candidate passages. The shown question and saved scoring settings belong to that search.</>}
+      limits="Different retrieval methods use different score scales. Higher rank does not establish truth or support; read the source. Editing a note does not change this saved snapshot or previously saved answer."
+    />
+    <Measurements search={search} />
+    {search.retrieval.kind !== "bm25" && <Projection projection={search.projection} space={search.projection_space} candidates={search.candidates}
+      inspected={candidate?.chunk_id} chosen={chosen} level={level} onInspect={id => {
+        const position = current.findIndex(item => item.chunk_id === id);
+        if (position >= 0) setPage(Math.floor(position / pageSize));
+        onInspect(id);
+      }} />}
     {level !== "Beginner" && candidate && (candidate.rank !== null || all || inspected === candidate.chunk_id) &&
       (search.retrieval.kind === "bm25" ? <BM25 search={search} candidate={candidate} /> :
         search.retrieval.kind === "base_minilm" && search.minilm_query
