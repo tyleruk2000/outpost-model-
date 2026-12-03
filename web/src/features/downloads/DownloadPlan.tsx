@@ -1,44 +1,69 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import type { DownloadPlan } from "../../api/types";
 import { formatBytes, formatCount } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { TableScroll } from "../../components/TableScroll";
 import { speedLabel, stateLabel, timeLeft } from "./format";
 import { usePlan } from "./queries";
 
 type QueueItem = DownloadPlan["queue"][number];
 
-function forecast(item: QueueItem) {
-  if (item.phase === "paused" || item.phase === "attention") return "Outside the forecast";
-  if (item.state === "verifying") return "Transfer finished";
-  const parts = [];
-  if (item.phase === "waiting" && item.starts_in_seconds !== null) {
-    parts.push(item.starts_in_seconds > 0 ? `Starts in about ${timeLeft(item.starts_in_seconds)}` : "Next available slot");
-  }
-  parts.push(item.finishes_in_seconds === null ? "Finish time unknown" : `Transfer ends in about ${timeLeft(item.finishes_in_seconds)}`);
-  return parts.join(" · ");
+const forecastLabel = "Transfer forecast by file";
+
+function secondsFromNow(seconds: number | null) {
+  return seconds === null ? "Unknown" : `${formatCount(seconds)} s`;
 }
 
 function QueueTimeline({ queue }: { queue: QueueItem[] }) {
+  const [selectedId, select] = useState<string>();
+  const selected = queue.find(item => item.id === selectedId) ?? queue[0];
   const horizon = queue.reduce((last, item) => Math.max(last, item.finishes_in_seconds ?? 0), 0);
   return <>
-    {horizon > 0 && <p className="dl-meta">Each row is one file. Across is estimated time from now to {timeLeft(horizon)}. A bar starts where the transfer is expected to begin, and its length shows how long it may run. A row with unknown dates has no bar.</p>}
-    <ul className="dl-rows">
-    {queue.map((item) => (
-      <li className="dl-forecast" key={item.id}>
-        <Link to={`/downloads/${encodeURIComponent(item.id)}`}>{item.title || item.id}</Link>
-        <span>{stateLabel(item.state)}</span>
-        <span className="num">{forecast(item)}</span>
-        {horizon > 0 && item.starts_in_seconds !== null && item.finishes_in_seconds !== null && (
-          <span className="dl-timeline" aria-hidden="true">
-            <span style={{
-              marginInlineStart: `${100 * item.starts_in_seconds / horizon}%`,
-              inlineSize: `${100 * (item.finishes_in_seconds - item.starts_in_seconds) / horizon}%`,
-            }} />
-          </span>
-        )}
-      </li>
-    ))}
+    <ul className="dl-meta dl-forecast-key">
+      <li>Choose a file to highlight its row. Times are estimated seconds from now.</li>
+      {horizon > 0 && <li>From now to {secondsFromNow(horizon)}, each bar starts at the expected start. Its length shows the expected duration.</li>}
+      <li>Unknown times have no bar. File checks and dataset preparation are separate.</li>
     </ul>
+    <TableScroll label={forecastLabel}>
+      <table className="data-table dl-forecast-table">
+        <caption>{forecastLabel}</caption>
+        <thead><tr>
+          <th scope="col">File and timeline</th><th scope="col">Status</th>
+          <th scope="col">Expected start</th><th scope="col">Expected transfer end</th>
+          <th scope="col">Bytes left</th><th scope="col">File details</th>
+        </tr></thead>
+        <tbody>{queue.map(item => {
+          const title = item.title || item.id;
+          const outside = item.phase === "paused" || item.phase === "attention";
+          const verifying = item.state === "verifying";
+          const starts = item.starts_in_seconds;
+          const finishes = item.finishes_in_seconds;
+          const current = item.id === selected?.id;
+          const expectedStart = outside ? "Outside forecast" : verifying ? "Already started" : secondsFromNow(starts);
+          const expectedEnd = outside ? "Outside forecast" : verifying ? "Transfer finished" : secondsFromNow(finishes);
+          return <tr key={item.id} aria-current={current ? "true" : undefined}>
+            <th scope="row">
+              <button type="button" className="button button--small dl-forecast-pick" aria-label={`Select ${title}`}
+                aria-pressed={current} onClick={() => select(item.id)}>
+                <span>{title}{current && <small className="dl-forecast-selected">Selected
+                  {!outside && !verifying && ` · ${expectedStart} → ${expectedEnd}`}</small>}</span>
+                {horizon > 0 && !outside && !verifying && starts !== null && finishes !== null &&
+                  <span className="dl-timeline" aria-hidden="true"><span style={{
+                    marginInlineStart: `${100 * starts / horizon}%`,
+                    inlineSize: `${100 * (finishes - starts) / horizon}%`,
+                  }} /></span>}
+              </button>
+            </th>
+            <td className="dl-forecast-state">{stateLabel(item.state)}</td>
+            <td className="num">{expectedStart}</td>
+            <td className="num">{expectedEnd}</td>
+            <td className="num">{item.remaining_bytes === null ? "Unknown" : formatCount(item.remaining_bytes)}</td>
+            <td><Link to={`/downloads/${encodeURIComponent(item.id)}`} aria-label={`Open details for ${title}`}>Open details</Link></td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </TableScroll>
   </>;
 }
 
@@ -75,7 +100,8 @@ export function DownloadPlanPanel() {
               <dd>{formatBytes(plan.remaining_bytes)}{plan.unknown_sizes > 0 && ` + ${formatCount(plan.unknown_sizes)} of unknown size`}</dd>
             </div>
             <div>
-              <dt>{plan.basis === "limit" ? "Speed limit used for estimate" : "Measured speed"}</dt>
+              <dt>{plan.basis === "measured" ? "Measured total speed used for estimates" :
+                plan.basis === "limit" ? "Configured speed limit used for estimates" : "Speed used for estimates"}</dt>
               <dd>{plan.assumed_bytes_per_second === null ? "Unknown" : speedLabel(plan.assumed_bytes_per_second)}</dd>
             </div>
             <div>
@@ -83,7 +109,7 @@ export function DownloadPlanPanel() {
               <dd>{plan.finishes_in_seconds === null ? "Unknown" : timeLeft(plan.finishes_in_seconds)}</dd>
             </div>
           </dl>
-          <p className="dl-meta">The plan divides its assumed total speed equally among active transfers. It shows when known transfers might fit in the queue. Changes in speed, unknown sizes and later file checks can change when a file is ready.</p>
+          <p className="dl-meta">Active transfers share the speed used for the forecast. New readings can change the estimate.</p>
           <QueueTimeline queue={plan.queue} />
         </>}
         <div><h3>Local download drive</h3><DiskSpace disk={plan.disk} /></div>

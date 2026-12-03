@@ -33,8 +33,11 @@ describe("Downloads and tasks", () => {
     expect(within(queue).getByText(/1.0 MB of 2.0 MB/)).toBeVisible();
     const forecast = screen.getByRole("region", { name: "Download plan" });
     expect(await within(forecast).findByText(/20 kB\/s/)).toBeVisible();
-    expect(within(forecast).getByText(/50 s/, { selector: "span" })).toBeVisible();
-    expect(within(forecast).getByText(/Each row is one file.*bar starts.*its length/i)).toBeVisible();
+    const table = within(forecast).getByRole("table", { name: "Transfer forecast by file" });
+    const file = within(table).getByRole("row", { name: /A public text/ });
+    expect(within(file).getByRole("cell", { name: "50 s" })).toBeVisible();
+    expect(within(file).getByRole("cell", { name: "1,000,000" })).toBeVisible();
+    expect(within(forecast).getByText(/From now to 50 s.*bar starts.*its length/i)).toBeVisible();
     expect(await screen.findByRole("link", { name: "Training run x" })).toHaveAttribute("href", "/runs/x");
     expect(screen.getByText(/50 of 100 steps/)).toBeVisible();
     expect(screen.getByRole("progressbar", { name: "Progress of Training run x" })).toHaveAccessibleDescription(/steps completed in this stage/i);
@@ -42,6 +45,47 @@ describe("Downloads and tasks", () => {
     expect(await within(queue).findByText(/1.5 MB of 2.0 MB/)).toBeVisible();
     expect(requests.mock.calls.filter(([url]) => url === "/api/downloads")).toHaveLength(1);
   });
+  it("selects a forecast row from the keyboard and keeps excluded and unknown times distinct from zero", async () => {
+    const wait = { ...plan.queue[0]!, id: "wait", title: "Waiting file", state: "queued", phase: "waiting",
+      remaining_bytes: 126_101, starts_in_seconds: 50, finishes_in_seconds: 113 };
+    const blind = { ...wait, id: "blind", title: "Unknown size", remaining_bytes: null,
+      starts_in_seconds: 113, finishes_in_seconds: null };
+    const paused = { ...wait, id: "pause", title: "Paused file", state: "paused", phase: "paused",
+      starts_in_seconds: null, finishes_in_seconds: null };
+    const verifying = { ...wait, id: "check", title: "Checking file", state: "verifying", phase: "active",
+      starts_in_seconds: 0, finishes_in_seconds: 0, remaining_bytes: 0 };
+    const requests = open({ "/api/downloads/plan": { body: { ...plan, basis: "limit", assumed_bytes_per_second: 2000,
+      queue: [...plan.queue, wait, blind, paused, verifying] } } });
+    const panel = await screen.findByRole("region", { name: "Download plan" });
+    expect(await within(panel).findByText("Configured speed limit used for estimates")).toBeVisible();
+    const table = within(panel).getByRole("table", { name: "Transfer forecast by file" });
+    const waiting = within(table).getByRole("row", { name: /Waiting file/ });
+    const select = within(waiting).getByRole("button", { name: "Select Waiting file" });
+    expect(select).toHaveAttribute("aria-pressed", "false");
+    select.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(select).toHaveFocus();
+    expect(select).toHaveAttribute("aria-pressed", "true");
+    expect(waiting).toHaveAttribute("aria-current", "true");
+    expect(within(waiting).getByRole("cell", { name: "50 s" })).toBeVisible();
+    expect(within(waiting).getByRole("cell", { name: "113 s" })).toBeVisible();
+    expect(within(waiting).getByRole("cell", { name: "126,101" })).toBeVisible();
+    expect(within(waiting).getByRole("link", { name: "Open details for Waiting file" })).toHaveAttribute("href", "/downloads/wait");
+    expect(waiting.querySelector(".dl-timeline")).not.toBeNull();
+
+    const unknown = within(table).getByRole("row", { name: /Unknown size/ });
+    expect(within(unknown).getAllByRole("cell", { name: "Unknown" })).toHaveLength(2);
+    expect(unknown.querySelector(".dl-timeline")).toBeNull();
+    const outside = within(table).getByRole("row", { name: /Paused file/ });
+    expect(within(outside).getAllByRole("cell", { name: "Outside forecast" })).toHaveLength(2);
+    expect(outside.querySelector(".dl-timeline")).toBeNull();
+    const checking = within(table).getByRole("row", { name: /Checking file/ });
+    expect(within(checking).getByRole("cell", { name: "Transfer finished" })).toBeVisible();
+    expect(within(checking).getByRole("cell", { name: "0" })).toBeVisible();
+    expect(checking.querySelector(".dl-timeline")).toBeNull();
+    expect(requests.mock.calls.every(([, options]) => !options?.method || options.method === "GET")).toBe(true);
+  });
+
   it("shows pending, error and empty states independently when downloads are unavailable", async () => {
     open({ "/api/downloads": { status: 503, body: { error: { code: "downloads_unavailable", message: "Cannot read the downloads folder", hint: "Check its permissions." } } },
       "/api/tasks": { body: { tasks: [] } } });
@@ -124,11 +168,14 @@ describe("Downloads and tasks", () => {
       "/api/downloads": { body: { ...lists, in_progress: [{ ...measured, total_bytes: null, bytes_per_second: null, eta_seconds: null }] } },
       "/api/downloads/plan": { body: { ...plan, basis: "limit", bytes_per_second: null, assumed_bytes_per_second: 16000,
         unknown_sizes: 1, remaining_bytes: 0, finishes_in_seconds: null,
-        queue: [{ ...plan.queue[0], starts_in_seconds: null, finishes_in_seconds: null }], disk: { ...plan.disk, free_bytes: null, free_after_bytes: null } } },
+        queue: [{ ...plan.queue[0], remaining_bytes: null, starts_in_seconds: null, finishes_in_seconds: null }], disk: { ...plan.disk, free_bytes: null, free_after_bytes: null } } },
     });
-    expect(await screen.findByText("Speed limit used for estimate")).toBeVisible();
+    expect(await screen.findByText("Configured speed limit used for estimates")).toBeVisible();
     expect(screen.getByText("0 bytes + 1 of unknown size")).toBeVisible();
-    expect(screen.getByText("Finish time unknown")).toBeVisible();
+    const table = screen.getByRole("table", { name: "Transfer forecast by file" });
+    const row = within(table).getByRole("row", { name: /A public text/ });
+    expect(within(row).getAllByRole("cell", { name: "Unknown" })).toHaveLength(3);
+    expect(row.querySelector(".dl-timeline")).toBeNull();
     expect(screen.getByText(/Free disk space is unknown/)).toBeVisible();
     expect(screen.getByText(/1.0 MB received · total unknown/)).toBeVisible();
   });

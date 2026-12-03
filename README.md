@@ -1019,6 +1019,10 @@ and portable dataset export.
 | ![Explore: attention](docs/screenshots/explore-attention.png) | ![Explore: step through](docs/screenshots/explore-step-through.png) |
 | ![Chat](docs/screenshots/chat.png) | ![Runs, in the light theme](docs/screenshots/run-light.png) |
 
+In **Downloads → Download plan**, choose a file to highlight its time bar and
+read the matching start, transfer end and remaining bytes. Times are estimates;
+unknown values remain unknown. [See the forecast table](docs/screenshots/download-plan-estimates.png).
+
 ## Experiments and practice
 
 Open **Train → Guided experiments** to choose a question and run a baseline
@@ -1035,6 +1039,9 @@ GPT-2 on a small local corpus with Tokenizers, Transformers and PEFT, follow
 To call a saved model from another program, enable **Local chat API** in
 Settings and use the shown base URL and exact model name. The same page describes
 how to configure Outpost on a compatible local setup. [Chat and generation](docs/chat-and-generation.md)
+The **Send test message** button requests up to 32 new tokens for a short
+connection check. **Open Chat** starts an ordinary conversation view without
+sending a message. [See the connection test](docs/screenshots/settings-connection-test.png).
 
 ## Reading the code
 

@@ -64,13 +64,16 @@ it("posts exactly one chosen model and message with Send test message and shows 
   await user.type(message, "Rain on");
   expect(completion).not.toHaveBeenCalled();
   const send = screen.getByRole("button", { name: "Send test message" });
-  expect(send).toHaveAccessibleDescription(/Send one message to .*the lab’s chat API.*weights stay fixed/i);
+  expect(send).toHaveAccessibleDescription(/Send one message to .*the lab’s chat API.*connection test.*up to 32 new tokens.*stop sooner.*weights stay fixed/i);
+  expect(screen.getByRole("link", { name: "Open Chat" })).toHaveAttribute("href", "/chat");
   await user.click(send);
   expect(await screen.findByText("the wet leaves")).toBeInTheDocument();
   expect(completion).toHaveBeenCalledTimes(1);
   const request = completion.mock.calls[0]?.[0];
   expect(JSON.parse(String(request?.body))).not.toHaveProperty("confirm_private");
-  expect(JSON.parse(String(request?.body))).toMatchObject({ model: secondModel, stream: false, messages: [{ role: "user", content: "Rain on" }] });
+  expect(JSON.parse(String(request?.body))).toMatchObject({
+    model: secondModel, stream: false, max_tokens: 32, messages: [{ role: "user", content: "Rain on" }],
+  });
   await user.selectOptions(screen.getByRole("combobox", { name: "Model" }), model);
   expect(screen.getByRole("heading", { name: `Reply from ${secondModel}` })).toBeVisible();
   expect(screen.getByText("the wet leaves")).toBeVisible();

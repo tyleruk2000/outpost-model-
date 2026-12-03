@@ -14,7 +14,7 @@
 .dl-section h3 { font-size: var(--text-md); }
 .dl-meta { color: var(--ink-2); }
 .dl-problem { color: var(--status-warn-ink); }
-.dl-actions, .dl-settings, .dl-row-top, .dl-values, .dl-facts, .dl-forecast {
+.dl-actions, .dl-settings, .dl-row-top, .dl-values, .dl-facts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -31,14 +31,28 @@
 .dl-confirm .dl-actions { margin-block-start: var(--space-3); }
 .dl-row-top { justify-content: space-between; }
 .dl-row-top > * { min-inline-size: 0; }
-.dl-forecast > a { flex: 1 1 var(--nav-width); }
+.dl-forecast-table { min-inline-size: 44rem; }
+.dl-forecast-table caption { text-align: start; padding-inline: var(--space-3); }
+.dl-forecast-table tr[aria-current="true"] > * { background: var(--surface-selected); }
+.dl-forecast-table :is(.num, .dl-forecast-state) { white-space: nowrap; }
+.dl-forecast-key { margin: 0; padding-inline-start: var(--space-5); }
+.dl-forecast-pick.button {
+  display: grid;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-inline-size: 9rem;
+  white-space: normal;
+  text-align: start;
+}
+.dl-forecast-pick[aria-pressed="true"] { border-color: var(--line-control); }
+.dl-forecast-selected { display: block; color: var(--ink-2); font-size: var(--text-xs); }
 .dl-values { font-family: var(--font-mono); }
 .dl-values progress { inline-size: min(100%, var(--nav-width)); height: var(--space-3); accent-color: var(--status-info); }
 
-/* The left edge is now; the right edge is the last estimated transfer end. The
-   text beside each bar gives the same start and finish without relying on colour. */
+/* The left edge is now; the right edge is the last estimated transfer end.
+   The same row gives the exact start and finish. */
 .dl-timeline {
-  flex: 1 0 100%;
+  display: block;
   block-size: var(--space-3);
   border-radius: var(--radius-round);
   background: var(--surface-sunken);

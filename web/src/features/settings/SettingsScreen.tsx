@@ -14,6 +14,7 @@ import { ResetData } from "./ResetData";
 import "./settings.css";
 
 const settingsKey = ["settings"] as const;
+const testTokenLimit = 32;
 
 function TryMessage({ model, warning, completionPath }: { model?: string; warning?: PrivateModelWarning; completionPath: string }) {
   const consent = usePrivateModelConsent(model, warning);
@@ -29,7 +30,7 @@ function TryMessage({ model, warning, completionPath }: { model?: string; warnin
       ...(sent.confirmed ? { confirm_private: true } : {}),
       messages: [{ role: "user", content: sent.message }],
       stream: false,
-      max_tokens: 32,
+      max_tokens: testTokenLimit,
     }),
     onSettled: () => { sending.current = false; },
   });
@@ -47,11 +48,12 @@ function TryMessage({ model, warning, completionPath }: { model?: string; warnin
         </label>
         <ul id={testEffect} className="section__note">
           <li>Send one message to <code>{model}</code> through the lab’s chat API.</li>
-          <li>Read its generated continuation below. The model’s weights stay fixed.</li>
+          <li>This short connection test requests up to {testTokenLimit} new tokens. The reply may stop sooner. The model’s weights stay fixed.</li>
         </ul>
         {consent.notice}
         <div><button type="submit" className="button button--primary" aria-describedby={testEffect}
           disabled={consent.blocked || !message.trim()} aria-disabled={reply.isPending || undefined}>Send test message</button></div>
+        <p className="section__note"><Link to="/chat">Open Chat</Link> for a normal conversation.</p>
       </form>}
       {reply.isPending && <Loading label={`Waiting for the reply from ${reply.variables.model}`} />}
       {reply.isError && <>
