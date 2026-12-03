@@ -1,0 +1,9 @@
+# Saved text to tokeniser: independent review
+
+Ticket: lab-sf8.13.1. Accepted frozen patch `4c7f7192a5fca2cdae3ad927c6d753cc40894a4422468438efd4b61502233bc4`.
+
+Root read every changed production component and verified the patch checksum and strict application. The source count comes from prepared file records; human source ordinals are one-based while raw indices remain zero-based. A fitting record does not assert current text matches: verification remains explicit and private consent stays enforced. Changing a cleaning selection changes the associated recorded example without changing source data. The vocabulary scroll region is keyboard reachable and does not widen the page.
+
+Independent integrated verification: 1,674 web tests passed, TypeScript passed, 21 documentation checks passed. The seven existing dataset/source/compare browser cases passed. The new native journey passed separately in 25.5 seconds after correcting its test locator from an inappropriate label lookup to the accessible combobox role. The first attempt failed only at that locator; it is not counted as a successful run. The successful run uses the same source through actual Character, Whole-word and Byte-pair fits, checks private/stale/legacy cases in the focused component tests, and verifies exact current bytes, learned merges, unknown pieces, focus and internal scrolling. It visits 1440/390 in light/dark. Its application build passed; no server source changed from the seventh full gate.
+
+Root inspected the actual desktop cleaning screenshot, now in README. The attached observation file contains authored text only. All mutation requests used the disposable server; no owner data or Outpost was changed. This closes the scoped child after integration; the broader learning audit remains open. Full joined-release checks follow separately.

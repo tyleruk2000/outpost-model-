@@ -541,3 +541,19 @@ remain unconfirmed. Exact inactive candidates and accepted predecessor reviews
 are preserved in `../2026-12-02-retention-candidates/` so temporary-directory
 loss cannot erase the work. No policy or deletion has been activated. Ready
 dataset/tokeniser and Run/Follow/Chat learning audits continue in private copies.
+
+## Ninth learning-journey increment
+
+Dataset/tokeniser child `lab-sf8.13.1` is complete in `b797c01`. The actual source
+name and selected cleaning example now accompany the existing diagrams, the
+viewer leads directly to saved text, fitting provenance is honest, and the BPE
+vocabulary remains inside a keyboard-scrollable region. Root independently
+verified 1,674 interface tests, types, documentation and eight real browser cases.
+The first native journey run exposed a test locator error; its corrected final
+run passed and is documented without counting the failure as a pass. See
+`../2026-12-03-learning-journeys/dataset-token-review.md`.
+
+Exact saved-step navigation (`lab-sf8.13.2`) and the bounded Settings/Downloads
+reading fixes (`lab-sf8.13.3`) are still being reviewed. They are not closed or
+reported deployed. No server source has changed since the seventh full gate.
+The joined deployment will preserve owner data and the existing access settings.

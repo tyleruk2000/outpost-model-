@@ -1,0 +1,67 @@
+{
+  "ticket": "lab-sf8.13.1",
+  "base": "faf84d2",
+  "status": "candidate for independent review",
+  "scope": "Ready dataset through actually fitted Character, Whole-word and Byte-pair tokenisers",
+  "patch": "/private/tmp/lab-dataset-token.1naVSU/evidence/dataset-token-journey.patch",
+  "sha256": "4c7f7192a5fca2cdae3ad927c6d753cc40894a4422468438efd4b61502233bc4",
+  "paths": [
+    "e2e/backlog-learning.spec.ts",
+    "e2e/dataset-token-journey.spec.ts",
+    "web/src/features/datasets/BuildReport.tsx",
+    "web/src/features/datasets/DataViewer.tsx",
+    "web/src/features/datasets/DatasetStory.test.tsx",
+    "web/src/features/datasets/DatasetStory.tsx",
+    "web/src/features/datasets/Pipeline.test.tsx",
+    "web/src/features/datasets/Pipeline.tsx",
+    "web/src/features/datasets/PipelineCleaning.tsx",
+    "web/src/features/datasets/PipelineRecords.tsx",
+    "web/src/features/tokenisers/TokeniserOrigin.test.tsx",
+    "web/src/features/tokenisers/VocabTable.tsx",
+    "web/src/features/tokenisers/tokeniserOrigin.css"
+  ],
+  "handoff": "/private/tmp/lab-dataset-token.1naVSU/evidence/2026-12-03-dataset-tokeniser-journey.md",
+  "audit": {
+    "direct_browser": "/private/tmp/lab-dataset-token.1naVSU/evidence/before-three",
+    "overflow_diagnostic": "/private/tmp/lab-dataset-token.1naVSU/evidence/before-overflow"
+  },
+  "browser": {
+    "runner": "Playwright bundled Chromium; Browser plugin unavailable; localhost only and a disposable native server",
+    "authored_journey": "/private/tmp/lab-dataset-token.1naVSU/evidence/confirmed",
+    "authored_log": "/private/tmp/lab-dataset-token.1naVSU/evidence/confirmed-browser.log",
+    "authored_command": "PYTHONPATH=\"$PWD/server\" MODELLAB_LEARNING_SCREENSHOTS=1 pnpm --dir e2e exec playwright test dataset-token-journey.spec.ts --trace off --output \"$PWD/evidence/confirmed\"",
+    "seven_companion_cases": "/private/tmp/lab-dataset-token.1naVSU/evidence/candidate",
+    "companion_log": "/private/tmp/lab-dataset-token.1naVSU/evidence/candidate-browser.log",
+    "companion_command": "PYTHONPATH=\"$PWD/server\" MODELLAB_LEARNING_SCREENSHOTS=1 pnpm --dir e2e exec playwright test dataset-token-journey.spec.ts dataset-all-text.spec.ts dataset-build-report.spec.ts dataset-viewer.spec.ts saved-tokeniser-origin.spec.ts saved-tokeniser-compare.spec.ts backlog-learning.spec.ts --trace off --output \"$PWD/evidence/candidate\"",
+    "authored_cases_passed": 1,
+    "companion_cases_passed": 7,
+    "companion_note": "All seven existing cases passed. The authored case was rerun with its Statistics selector fixed, without changing the application.",
+    "receipts": "/private/tmp/lab-dataset-token.1naVSU/evidence/confirmed/dataset-token-journey-read-bc243-ugh-three-fitted-tokenisers-chromium/journey-evidence.json",
+    "screenshots": {
+      "overview_desktop": "/private/tmp/lab-dataset-token.1naVSU/evidence/confirmed/dataset-token-journey-read-bc243-ugh-three-fitted-tokenisers-chromium/overview-1440-light.png",
+      "selected_cleaning_desktop": "/private/tmp/lab-dataset-token.1naVSU/evidence/confirmed/dataset-token-journey-read-bc243-ugh-three-fitted-tokenisers-chromium/pipeline-cleaning-1440-dark.png",
+      "bpe_source_byte_narrow": "/private/tmp/lab-dataset-token.1naVSU/evidence/confirmed/dataset-token-journey-read-bc243-ugh-three-fitted-tokenisers-chromium/source-piece-bpe-390-dark.png",
+      "bpe_table_narrow": "/private/tmp/lab-dataset-token.1naVSU/evidence/confirmed/dataset-token-journey-read-bc243-ugh-three-fitted-tokenisers-chromium/bpe-vocabulary-390-light.png"
+    }
+  },
+  "web": {
+    "tests": 1670,
+    "log": "/private/tmp/lab-dataset-token.1naVSU/evidence/web-test-rerun.log",
+    "typecheck_log": "/private/tmp/lab-dataset-token.1naVSU/evidence/typecheck-final.log",
+    "build_log": "/private/tmp/lab-dataset-token.1naVSU/evidence/build.log"
+  },
+  "server_targeted": {
+    "tests": 83,
+    "logs": [
+      "/private/tmp/lab-dataset-token.1naVSU/evidence/server-docs.log",
+      "/private/tmp/lab-dataset-token.1naVSU/evidence/server-fitting-probe.log",
+      "/private/tmp/lab-dataset-token.1naVSU/evidence/server-narrow.log"
+    ]
+  },
+  "server_full": {
+    "status": "restricted full run is not a pass",
+    "first_confirmed_failure": "PermissionError binding the loopback test server in test_chat_example.py",
+    "diagnostic": "/private/tmp/lab-dataset-token.1naVSU/evidence/server-first-failure.log",
+    "log": "/private/tmp/lab-dataset-token.1naVSU/evidence/server-test.log"
+  }
+}

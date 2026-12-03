@@ -1,0 +1,548 @@
+{
+  "timeline": [
+    [
+      "Read the build history",
+      "source and pipeline advice",
+      "View data"
+    ],
+    [
+      "Read the saved text → Show all saved text",
+      [
+        "café ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab lights.",
+        "🌙 Moon Z!"
+      ],
+      "Back to pages → Validation"
+    ],
+    [
+      "Statistics → Search text",
+      "99 prepared characters and one matching Moon in validation text",
+      "Pipeline"
+    ],
+    [
+      "Pipeline → Short passages dropped",
+      "one discarded short passage and saved character counts",
+      "Build report"
+    ],
+    [
+      "Build report",
+      "recorded timing and files",
+      "Make a tokeniser from it"
+    ],
+    [
+      "char",
+      "Current saved training text · Verify fitting text compares the recorded fitting input with the relevant part of this split.",
+      {
+        "status": "verified",
+        "scope": {
+          "split": "train",
+          "coverage": "full_split",
+          "code_points": 90,
+          "utf8_bytes": 91,
+          "code_point_cap": null
+        },
+        "origins": {
+          "status": "verified",
+          "source_count": 1,
+          "document_count": 1
+        }
+      },
+      {
+        "id": 13,
+        "text": "é"
+      },
+      null,
+      {
+        "id": 0,
+        "text": "�"
+      }
+    ],
+    [
+      "word",
+      "Current saved training text · Verify fitting text compares the recorded fitting input with the relevant part of this split.",
+      {
+        "status": "verified",
+        "scope": {
+          "split": "train",
+          "coverage": "full_split",
+          "code_points": 90,
+          "utf8_bytes": 91,
+          "code_point_cap": 1000000,
+          "last_complete_piece_end": 90,
+          "used_lookahead": false
+        },
+        "origins": {
+          "status": "verified",
+          "source_count": 1,
+          "document_count": 1
+        }
+      },
+      {
+        "id": 4,
+        "text": "café"
+      },
+      null,
+      {
+        "id": 0,
+        "text": "�"
+      }
+    ],
+    [
+      "bpe",
+      "Current saved training text · Verify fitting text compares the recorded fitting input with the relevant part of this split.",
+      {
+        "status": "verified",
+        "scope": {
+          "split": "train",
+          "coverage": "full_split",
+          "code_points": 90,
+          "utf8_bytes": 91,
+          "code_point_cap": 50000000
+        },
+        "origins": {
+          "status": "verified",
+          "source_count": 1,
+          "document_count": 1
+        }
+      },
+      {
+        "id": 99,
+        "text": "c"
+      },
+      "1–1",
+      {
+        "id": 240,
+        "text": "�"
+      }
+    ]
+  ],
+  "posts": [
+    {
+      "pathname": "/api/datasets/8968cad734c0/search",
+      "body": {
+        "query": "moon",
+        "split": "val"
+      }
+    },
+    {
+      "pathname": "/api/tokenisers/5cdfa4e4f78b/encode",
+      "body": {
+        "text": "café ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab lights.🌙 Moon Z!"
+      }
+    },
+    {
+      "pathname": "/api/tokenisers/5cdfa4e4f78b/fitting-input/verify",
+      "body": {
+        "expected_revision": "a24cdc10a628b0777a800f145812bba809e76643c2ca0b555befe762555391db",
+        "confirm_private": false
+      }
+    },
+    {
+      "pathname": "/api/tokenisers/5cdfa4e4f78b/encode",
+      "body": {
+        "text": "café ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab lights."
+      }
+    },
+    {
+      "pathname": "/api/tokenisers/5cdfa4e4f78b/encode",
+      "body": {
+        "text": "🌙 Moon Z!"
+      }
+    },
+    {
+      "pathname": "/api/tokenisers/03306439420d/encode",
+      "body": {
+        "text": "café ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab lights.🌙 Moon Z!"
+      }
+    },
+    {
+      "pathname": "/api/tokenisers/03306439420d/fitting-input/verify",
+      "body": {
+        "expected_revision": "4ca92ac97e66cdb54faaab45a27580ecc704253302100a33bc38331d9e8d7afd",
+        "confirm_private": false
+      }
+    },
+    {
+      "pathname": "/api/tokenisers/03306439420d/encode",
+      "body": {
+        "text": "café ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab lights."
+      }
+    },
+    {
+      "pathname": "/api/tokenisers/03306439420d/encode",
+      "body": {
+        "text": "🌙 Moon Z!"
+      }
+    },
+    {
+      "pathname": "/api/tokenisers/2acf437721ca/encode",
+      "body": {
+        "text": "café ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab lights.🌙 Moon Z!"
+      }
+    },
+    {
+      "pathname": "/api/tokenisers/2acf437721ca/fitting-input/verify",
+      "body": {
+        "expected_revision": "0d2c17a351d26ca91073ade84e8b96bf6580595108a0be7fb9c2d64a039abdc6",
+        "confirm_private": false
+      }
+    },
+    {
+      "pathname": "/api/tokenisers/2acf437721ca/encode",
+      "body": {
+        "text": "café ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab lights."
+      }
+    },
+    {
+      "pathname": "/api/tokenisers/2acf437721ca/encode",
+      "body": {
+        "text": "🌙 Moon Z!"
+      }
+    }
+  ],
+  "dataset": {
+    "id": "8968cad734c0",
+    "name": "Signal cards",
+    "source_dir": null,
+    "files": [
+      {
+        "path": "North station",
+        "chars": 99,
+        "source": 0,
+        "format": "text"
+      }
+    ],
+    "skipped": [],
+    "train_chars": 90,
+    "val_chars": 9,
+    "created_at": "2026-12-03T00:14:34+00:00",
+    "preview": "café ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab lights.🌙 Moon Z!",
+    "sources": [
+      {
+        "type": "text",
+        "label": "North station",
+        "files": 1,
+        "chars": 99
+      }
+    ],
+    "stats": {
+      "word_ranks": [
+        [
+          1,
+          26
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          5,
+          1
+        ]
+      ],
+      "line_lengths": {
+        "min": 99,
+        "max": 99,
+        "counts": [
+          1
+        ]
+      },
+      "chars": 99,
+      "words": 30,
+      "lines": 1,
+      "top_chars": [
+        [
+          " ",
+          29
+        ],
+        [
+          "a",
+          27
+        ],
+        [
+          "b",
+          26
+        ],
+        [
+          "o",
+          2
+        ],
+        [
+          "c",
+          1
+        ],
+        [
+          "f",
+          1
+        ],
+        [
+          "é",
+          1
+        ],
+        [
+          "l",
+          1
+        ],
+        [
+          "i",
+          1
+        ],
+        [
+          "g",
+          1
+        ],
+        [
+          "h",
+          1
+        ],
+        [
+          "t",
+          1
+        ],
+        [
+          "s",
+          1
+        ],
+        [
+          ".",
+          1
+        ],
+        [
+          "🌙",
+          1
+        ],
+        [
+          "M",
+          1
+        ],
+        [
+          "n",
+          1
+        ],
+        [
+          "Z",
+          1
+        ],
+        [
+          "!",
+          1
+        ]
+      ],
+      "top_words": [
+        [
+          "ab",
+          26
+        ],
+        [
+          "café",
+          1
+        ],
+        [
+          "lights",
+          1
+        ],
+        [
+          "moon",
+          1
+        ],
+        [
+          "z",
+          1
+        ]
+      ],
+      "distinct_chars": 19,
+      "word_fragments": false,
+      "by_format": [
+        {
+          "format": "text",
+          "chars": 99,
+          "share": 1
+        }
+      ],
+      "by_source": [
+        {
+          "source": 0,
+          "chars": 99,
+          "share": 1
+        }
+      ]
+    },
+    "status": "ready",
+    "error": null,
+    "format_version": 2,
+    "data_files": [
+      {
+        "path": "data/train-00000-of-00001.parquet",
+        "split": "train",
+        "rows": 1,
+        "bytes": 1709,
+        "sha256": "427b585e5110ffa6c0bd9aaaf440121b9405780e8856966d8e0bb88967e0e0ce"
+      },
+      {
+        "path": "data/validation-00000-of-00001.parquet",
+        "split": "validation",
+        "rows": 1,
+        "bytes": 1696,
+        "sha256": "07180a75b01f7e53df5a6a283d99870629a1f3fc135dca6645aca6a681b2e542"
+      }
+    ],
+    "splits": {
+      "train": {
+        "rows": 1,
+        "chars": 90,
+        "text_sha256": "c74e51da7ddd4b515c502b287e03d72b27eb47d907d66d4d5966a9c11386e518"
+      },
+      "validation": {
+        "rows": 1,
+        "chars": 9,
+        "text_sha256": "10e3826774e234eb8f02bf63d8f4e9ce3bf70b534d21650b33cc696b8f3f0043"
+      }
+    },
+    "split_rule": {
+      "rule": "The last 10% of each document, by characters, is held back for validation.",
+      "validation_fraction": 0.1,
+      "unit": "document",
+      "seed": null
+    },
+    "cleaning": {
+      "steps": [
+        {
+          "name": "min_length",
+          "label": "Short passages dropped",
+          "options": {
+            "min_chars": 20
+          },
+          "passages_in": 2,
+          "passages_out": 1,
+          "chars_in": 107,
+          "chars_out": 99,
+          "changed": 0,
+          "dropped": 1,
+          "examples": [
+            {
+              "removed": "Scrap.\n\n"
+            }
+          ]
+        }
+      ],
+      "passages_in": 2,
+      "passages_out": 1
+    },
+    "fingerprint": "f79b0e5f35c30e35dca88004ac630f607155a08e7ffdd7db130f80290a835310",
+    "converted": null,
+    "private": false,
+    "processor": "python",
+    "processor_receipt": null,
+    "build_report": {
+      "version": 1,
+      "attempt_id": "7374ce14cc034f97824c4e13ebaed3e5",
+      "processor": "python",
+      "outcome": "ready",
+      "started_at": "2026-12-03T00:14:34.361658+00:00",
+      "ended_at": "2026-12-03T00:14:35.255840+00:00",
+      "wall_ms": 894.199917,
+      "observed_ms": 894.151875,
+      "cpu_ms": 870.153461,
+      "orchestration_cpu_ms": 16.445709,
+      "child_cpu_ms": 853.707752,
+      "peak_sampled_rss_bytes": 261079040,
+      "gpu": "not_used",
+      "minimum_sample_interval_ms": 250,
+      "samples_dropped": 0,
+      "stages": [
+        {
+          "stage": "sources",
+          "start_ms": 0.013209,
+          "end_ms": 0.767917
+        },
+        {
+          "stage": "read",
+          "start_ms": 0.767917,
+          "end_ms": 894.025167
+        },
+        {
+          "stage": "publish",
+          "start_ms": 894.025167,
+          "end_ms": 894.151875
+        }
+      ],
+      "samples": [
+        {
+          "elapsed_ms": 0.013209,
+          "cpu_percent": 88.32614126731774,
+          "rss_bytes": null,
+          "process_count": 0
+        },
+        {
+          "elapsed_ms": 0.767917,
+          "cpu_percent": 98.8958643607859,
+          "rss_bytes": null,
+          "process_count": 0
+        },
+        {
+          "elapsed_ms": 13.626792,
+          "cpu_percent": 108.04048565679345,
+          "rss_bytes": 3063808,
+          "process_count": 1
+        },
+        {
+          "elapsed_ms": 320.002917,
+          "cpu_percent": 99.52131452801683,
+          "rss_bytes": 159498240,
+          "process_count": 1
+        },
+        {
+          "elapsed_ms": 626.510834,
+          "cpu_percent": 93.96166755457739,
+          "rss_bytes": 207060992,
+          "process_count": 1
+        },
+        {
+          "elapsed_ms": 889.378709,
+          "cpu_percent": 99.47335938254152,
+          "rss_bytes": 261079040,
+          "process_count": 1
+        },
+        {
+          "elapsed_ms": 889.879042,
+          "cpu_percent": 99.7501663891848,
+          "rss_bytes": 261079040,
+          "process_count": 1
+        },
+        {
+          "elapsed_ms": 894.025167,
+          "cpu_percent": 11.696656516626971,
+          "rss_bytes": null,
+          "process_count": 0
+        },
+        {
+          "elapsed_ms": 894.151875,
+          "cpu_percent": 99.11292104681631,
+          "rss_bytes": null,
+          "process_count": 0
+        }
+      ],
+      "coverage": {
+        "cpu": "complete",
+        "memory": "sampled",
+        "children_started": 1,
+        "children_observed": 1,
+        "children_completed": 1,
+        "descendants_observed": 0,
+        "descendants_may_be_unobserved": false,
+        "download_worker_excluded": false
+      },
+      "output": {
+        "record_files": 2,
+        "record_bytes": 3405
+      }
+    }
+  }
+}
