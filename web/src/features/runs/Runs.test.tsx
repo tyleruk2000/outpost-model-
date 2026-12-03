@@ -286,6 +286,22 @@ describe("Run view", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("There is no run with the id");
     expect(alert).toHaveTextContent("Choose a run from the list");
+    expect(screen.getByRole("link", { name: "Back to every run" })).toHaveAttribute("href", "/runs");
+    expect(within(alert).queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("retries a temporary run read failure and keeps the selected run", async () => {
+    let reads = 0;
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: () => ++reads === 1
+      ? { status: 500, body: { error: { code: "internal_error", message: "Could not read this run." } } }
+      : { body: run({ status: "finished" }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not read this run.");
+    expect(screen.queryByRole("link", { name: "Back to every run" })).toBeNull();
+    await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(reads).toBe(2));
+    await waitFor(() => expect(screen.queryByText("Could not read this run.")).toBeNull());
   });
 
   it("says when no step has been taken yet", async () => {

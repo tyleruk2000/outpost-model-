@@ -137,7 +137,8 @@ predictions, loss and weight updates. Choose a lesson directly or replay the
 explanations; replaying does not repeat the update. Token-labelled attention tables and connection diagrams show who
 contributes to whom. Feed-forward nodes expose their recorded values; projection
 tables show input × pre-update weight, products, bias and the saved result.
-Use **Begin with starting weights** before training: the connection graph is
+Choose **Set up starting weights**, then **Initialise**. The saved result comes
+into view. Use **Begin with starting weights** before training: the connection graph is
 already visible, with real saved coefficients and no invented input values.
 Every checkpoint opens in **Learn** and keeps all twenty lessons available.
 **Run one update and capture** opens its matching recording when it finishes;
@@ -170,7 +171,8 @@ container. The runner has its own key even when ordinary viewing needs no token;
 LAN execution requires an exact address and admitted devices. The editable copy is separate from app code and saved
 models. [Setup, limits and manual commands](docs/coding-laboratory.md).
 
-The page starts with the bundled program’s actual character IDs and shifted
+Choose **Open the Python editor** to jump to the editable source without running
+anything. The page also shows the bundled program’s actual character IDs and shifted
 targets, before the editor. At a breakpoint, its weight arrays explain which
 character each row belongs to and how to compare a weight before and after the
 update. Edited programs retain the generic debugger; the original walkthrough
@@ -181,6 +183,10 @@ is labelled separately.
 [Dark desktop](docs/screenshots/coding-lab-1440-dark.png) ·
 [Narrow light](docs/screenshots/coding-lab-390-light.png) ·
 [Narrow dark](docs/screenshots/coding-lab-390-dark.png).
+
+In **Embeddings → Prepare**, **Open the field-station example** saves bundled
+passages and questions locally so you can inspect a real search collection.
+It does not train a model. [First-action view](docs/screenshots/first-action-embeddings-390.png).
 
 The **Knowledge-base lab** can compare saved word-search, scratch-encoder and
 verified local MiniLM results on the same notes and question. Inspect the actual

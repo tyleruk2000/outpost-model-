@@ -12,6 +12,7 @@
 
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
+import { ApiError } from "../../api/client";
 import { runsQuery } from "../../api/queries";
 import type { ExperimentRecord, Measured, MeasuredCheck, RunInfo, RunLosses } from "../../api/types";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
@@ -259,9 +260,11 @@ export function ExperimentPage() {
     );
   }
   if (record.isError) {
+    const missing = record.error instanceof ApiError && record.error.status === 404 && record.error.code === "experiment_not_found";
     return (
       <Page title="Experiment">
-        <ErrorState error={record.error} retry={() => void record.refetch()} />
+        <ErrorState error={record.error} retry={missing ? undefined : () => void record.refetch()} />
+        {missing && <Link to="/train/experiments">Browse guided experiments</Link>}
       </Page>
     );
   }

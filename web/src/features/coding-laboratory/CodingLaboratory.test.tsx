@@ -21,6 +21,10 @@ it("opens the main editor with a read-only status check and preserves editing wh
   vi.stubGlobal("fetch", fetch);
   render(<CodingLaboratory />);
   expect(await screen.findByText(/Execution is disabled/)).toBeInTheDocument();
+  const jump = screen.getByRole("link", { name: "Open the Python editor" });
+  const editorHeading = screen.getByRole("heading", { name: "Experiment code" });
+  expect(jump).toHaveAttribute("href", "#" + editorHeading.id);
+  expect(editorHeading).toHaveAttribute("tabindex", "-1");
   const walkthrough = within(screen.getByRole("region", { name: "Follow one weight update" }));
   expect(walkthrough.getByText(/follows the bundled/)).toBeVisible();
   expect(walkthrough.getByText('"a cat "')).toBeVisible();

@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { RunInfo } from "../../api/types";
@@ -52,6 +53,23 @@ describe("Experiment page", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("There is no experiment");
     expect(alert).toHaveTextContent("Choose an experiment from the list");
+    expect(screen.getByRole("link", { name: "Browse guided experiments" })).toHaveAttribute("href", "/train/experiments");
+    expect(within(alert).queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("retries a temporary experiment read failure and keeps the selected record", async () => {
+    const runs = finished();
+    let reads = 0;
+    fakeFetch(routes(runs, { [`/api/experiments/${EXPERIMENT}`]: () => ++reads === 1
+      ? { status: 500, body: { error: { code: "internal_error", message: "Could not read this experiment." } } }
+      : { body: experimentRecord(runs) } }));
+    renderPage();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not read this experiment.");
+    expect(screen.queryByRole("link", { name: "Browse guided experiments" })).toBeNull();
+    await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(reads).toBe(2));
+    await waitFor(() => expect(screen.queryByText("Could not read this experiment.")).toBeNull());
   });
 
   it("says when both runs have been deleted", async () => {

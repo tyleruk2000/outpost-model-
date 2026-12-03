@@ -117,3 +117,38 @@ test("returns from missing downloads, local source links and unknown application
   writeFileSync(diagnostic, JSON.stringify(unknownTails, null, 2) + "\n");
   await info.attach("unknown nested addresses", { path: diagnostic, contentType: "application/json" });
 });
+
+test("offers real chooser links for missing Run, Experiment and invalid Knowledge work", async ({ page }, info) => {
+  const writes: string[] = [];
+  const reads: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "GET") reads.push(path);
+    else if (path.startsWith("/api/")) writes.push(path);
+  });
+  const id = "000000000000";
+  const main = page.getByRole("main");
+  for (const { path, label, next, title } of [
+    { path: "/runs/" + id, label: "Back to every run", next: "/runs", title: "Runs" },
+    { path: "/experiments/" + id, label: "Browse guided experiments", next: "/train/experiments", title: "Train" },
+  ]) {
+    const unavailable = page.waitForResponse(response => new URL(response.url()).pathname === "/api" + path);
+    await page.goto(path);
+    expect((await unavailable).status()).toBe(404);
+    await expect(main.getByRole("alert")).toContainText(id);
+    await expect(main.getByRole("button", { name: "Try again" })).toHaveCount(0);
+    await main.getByRole("link", { name: label, exact: true }).press("Enter");
+    await expect(page).toHaveURL(new RegExp(next + "$"));
+    await expect(main.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
+    expect(reads.filter(read => read === "/api" + path)).toHaveLength(1);
+  }
+
+  await page.goto("/knowledge/work/invalid-work");
+  await expect(main.getByRole("heading", { name: "Unknown work", exact: true })).toBeVisible();
+  await main.getByRole("link", { name: "Open Downloads and tasks", exact: true }).press("Enter");
+  await expect(page).toHaveURL(/\/downloads$/);
+  await expect(main.getByRole("heading", { name: "Downloads and tasks", exact: true, level: 1 })).toBeVisible();
+  expect(reads.filter(read => read.startsWith("/api/knowledge/work/"))).toEqual([]);
+  expect(writes).toEqual([]);
+  await info.attach("missing detail request paths", { body: JSON.stringify({ reads, writes }), contentType: "application/json" });
+});

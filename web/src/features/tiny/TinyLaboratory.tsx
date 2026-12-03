@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api/client";
 import type { TokeniserType } from "../../api/types";
@@ -51,8 +51,9 @@ const recipeLine = wordPieces.join("");
 const recipeSplits = [{ label: "Character", pieces: Array.from(recipeLine) }, { label: "Whole-word", pieces: wordPieces }];
 
 function RecipeTokenisation() {
-  return <figure className="tiny-example">
-    <figcaption><strong>Same recipe line, different pieces</strong></figcaption>
+  const caption = useId();
+  return <figure className="tiny-example" aria-labelledby={caption}>
+    <figcaption id={caption}><strong>Same recipe line, different pieces</strong></figcaption>
     <p>The recipe repeats <q>{recipeLine.trimEnd()}</q> and <q>the red cat sat on the mat.</q> on separate lines. The pieces below show the first line. ␣ marks a space and ↵ marks the line break.</p>
     {recipeSplits.map(({ label, pieces }) => <div key={label}>
       <p><strong>{label}</strong> · {pieces.length} tokens</p>
@@ -80,8 +81,8 @@ function NewModel({opened}: {opened: (id: string) => void}) {
   const body = {dataset_id: datasetId || null, tokeniser_id: tokeniserId || null, horizon: Number(horizon), confirm_private: confirmed,
     ...(datasetId ? {} : { recipe_tokeniser: recipeTokeniser })};
   return <section className="tiny-panel" aria-label="Initialise a tiny model">
-    <h2>Start before the first update</h2>
-    <p>Choose the text and how many updates the model may take. The worker prepares the text, creates the weights and saves step 0. The first training example waits until you ask for an update.</p>
+    <h2 id="tiny-model-setup" tabIndex={-1}>Start before the first update</h2>
+    <p>Choose the text and the number of updates you may want later. Initialise prepares the text and saves the starting weights at step 0. You choose when to start training.</p>
     <form onSubmit={e => { e.preventDefault(); void action.run(JSON.stringify(body), (key, signal) => api.post<Detail>(base, {...body, request_id: key}, {signal}), run => opened(run.id)); }}>
       <div className="tiny-fields">
         <label>Training text <select value={datasetId} disabled={action.pending} onChange={e => {setDataset(e.target.value); setTokeniser(""); setConfirmed(false);}}>
@@ -99,20 +100,22 @@ function NewModel({opened}: {opened: (id: string) => void}) {
         </select></label>}
         <label>Planned updates <input type="number" value={horizon} min={1} max={128} step={1} required onChange={e => setHorizon(e.target.value)} disabled={action.pending}/></label>
       </div>
-      {!datasetId && <RecipeTokenisation />}
       {dataset?.private && <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/> Use this private dataset</label>}
       {datasetId && !match.length && <p>No ready matching tokeniser. <Link to="/tokenisers">Open Tokenisers</Link></p>}
       {selected && selected.vocab_size > 128 && <p>This vocabulary exceeds the 128-entry lesson limit. <Link to="/train">Use ordinary Train</Link>.</p>}
-      <p>One layer, one attention head, eight numbers per token and sixteen input positions. The input table also scores the outputs. Training uses one window at a time, float32 on the CPU and zero dropout. The fixed horizon sets the learning-rate schedule.</p>
       <button className="button button--primary" disabled={action.pending || !!(datasetId && (!selected || selected.vocab_size > 128)) || (dataset?.private && !confirmed)}>Initialise</button>
     </form>
     {action.pending && <Loading label="Initialising the tiny run"/>}
     {action.error != null && <ErrorState error={action.error}/>}
     {(datasets.error || tokenisers.error) && <ErrorState error={datasets.error || tokenisers.error}/>}
+    {!datasetId && <RecipeTokenisation />}
+    <p>One layer, one attention head, eight numbers per token and sixteen input positions. The input table also scores the outputs. Training uses one window at a time, float32 on the CPU and zero dropout. The fixed horizon sets the learning-rate schedule.</p>
   </section>;
 }
 
-function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void}) {
+function SavedRun({id, depth, exit, focusStartingWeights}: {
+  id: string; depth: Depth; exit: () => void; focusStartingWeights: boolean;
+}) {
   const client = useQueryClient(), action = useAction();
   const url = `${base}/${id}`;
   const q = useQuery({queryKey: ["tiny-run", id], queryFn: ({signal}) => api.get<Detail>(url, {signal}),
@@ -126,9 +129,18 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
   const [predictionStep, setPredictionStep] = useState<number | null>(null);
   const [prediction, setPrediction] = useState<{step: number; trace_step: number; revision: string; probabilities: number[][]} | null>(null);
   const lessonPanel = useRef<HTMLElement>(null);
+  const runHeading = useRef<HTMLHeadingElement>(null);
+  const focusStarting = useRef(focusStartingWeights);
   const focusLesson = useRef(false);
   const pendingCapture = useRef<{request: string; step: number; sourceRevision: string; private: boolean} | null>(null);
   const run = q.data;
+  useEffect(() => {
+    if (focusStarting.current && run?.receipts.some(receipt => receipt.step === 0) && runHeading.current) {
+      focusStarting.current = false;
+      runHeading.current.focus();
+      runHeading.current.scrollIntoView?.({block:"start"});
+    }
+  }, [run]);
   const busy = active(run?.status);
   const remaining = run ? Math.max(0, run.horizon - Math.max(run.step, 0)) : undefined;
   const previousRemaining = useRef<number | undefined>(undefined);
@@ -222,7 +234,7 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
   };
   const evidence = hasView ? trace.data : undefined;
   return <section className="tiny-panel" aria-label="Saved tiny model">
-    <div className="tiny-heading"><h2>{run.dataset}</h2><button className="button" onClick={exit}>Choose another run</button></div>
+    <div className="tiny-heading"><h2 ref={runHeading} tabIndex={-1}>{run.dataset}</h2><button className="button" onClick={exit}>Choose another run</button></div>
     {run.tokeniser_type && <p>Tokeniser · {typeLabel(run.tokeniser_type)}</p>}
     <p className="tiny-status" role="status">{busy ? run.status : run.step === run.horizon ? "Experiment complete" : run.status === "stopped" ? "Stopped at a saved boundary" : run.status} ·
       {" "}{Math.max(0,run.step)} of {run.horizon} planned updates · {count(run.disk_bytes)} bytes on disk</p>
@@ -295,12 +307,19 @@ function SavedRun({id, depth, exit}: {id: string; depth: Depth; exit: () => void
 
 export default function TinyLaboratory() {
   const [id, setId] = useState(""), [depth, setDepth] = useState<Depth>("Beginner");
+  const [focusStartingWeights, setFocusStartingWeights] = useState(false);
   const required = useAccessRequired();
   const list = useQuery({queryKey: ["tiny-runs"], queryFn: ({signal}) => api.get<{runs: Run[]; total_bytes: number}>(base, {signal}), retry:false});
-  const open = (value: string) => {setId(value); void list.refetch();};
+  const open = (value: string, justCreated = false) => {
+    setId(value); setFocusStartingWeights(justCreated); void list.refetch();
+  };
   return <div className="tiny-lab">
     <header><h1>Tiny laboratory</h1>
       <p>Make a model small enough to see every weight. Save its starting state, train on one real example, then trace how that example changed its next prediction.</p>
+      {!id && !required && <div className="tiny-entry">
+        <a href="#tiny-model-setup" className="button button--primary">Set up starting weights</a>
+        <p>Choose text for your model. You can see its starting numbers before training.</p>
+      </div>}
       <Link to={guideForScreen.train}>Training guide</Link></header>
     {!id && <LearningFlow label="How text teaches this model" steps={[
       {label:"Writing supplies answers",detail:"The next piece in the saved text is the expected answer.",why:"The writing provides its own labels. The tokeniser supplies the pieces.",visual:"text"},
@@ -315,7 +334,8 @@ export default function TinyLaboratory() {
     {list.isPending && <Loading label="Loading saved tiny models"/>}
     {list.error && <ErrorState error={list.error} retry={() => void list.refetch()}/>}
     {list.data && !list.data.runs.length && !id && <Empty title="No saved tiny models yet" hint="Initialise the recipe below to save your first starting state."/>}
-    {!required && (id ? <SavedRun key={id} id={id} depth={depth} exit={() => open("")}/> : <NewModel opened={open}/>)}
+    {!required && (id ? <SavedRun key={id} id={id} depth={depth} exit={() => open("")} focusStartingWeights={focusStartingWeights}/> :
+      <NewModel opened={value => open(value, true)}/>)}
     <footer>Each tiny run has a 64 MiB storage limit, including temporary publication. Saved models remain available when you reopen the lab.
       {list.data && <> All tiny runs use {count(list.data.total_bytes)} bytes.</>} <Link to="/storage">Open Storage</Link></footer>
   </div>;

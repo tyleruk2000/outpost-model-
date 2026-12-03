@@ -9,6 +9,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { memo, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
+import { ApiError } from "../../api/client";
 import type { RunStepRow } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
@@ -133,9 +134,11 @@ export function RunView() {
     );
   }
   if (run.isError) {
+    const missing = run.error instanceof ApiError && run.error.status === 404 && run.error.code === "run_not_found";
     return (
       <Page title={title}>
-        <ErrorState error={run.error} retry={() => void run.refetch()} />
+        <ErrorState error={run.error} retry={missing ? undefined : () => void run.refetch()} />
+        {missing && <Link to="/runs">Back to every run</Link>}
       </Page>
     );
   }

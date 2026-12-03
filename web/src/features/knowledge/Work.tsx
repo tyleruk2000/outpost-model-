@@ -54,7 +54,8 @@ export function WorkStatus({ work, showDuration = true }: { work: ReturnType<typ
 
 export function WorkPage({ id }: { id: string }) {
   const work = useWork(id);
-  if (!evidenceId(id)) return <Empty title="Unknown work" hint="Open an active knowledge job from Downloads and tasks." />;
+  if (!evidenceId(id)) return <Empty title="Unknown work" hint="Choose an active Knowledge job from the task list."
+    action={<Link to="/downloads">Open Downloads and tasks</Link>} />;
   return <section className="kb-panel" aria-label="Knowledge-base work">
     <h2>Knowledge-base work</h2>
     <WorkStatus work={work} />

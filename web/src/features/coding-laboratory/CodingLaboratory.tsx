@@ -281,6 +281,8 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
   return <section className="coding-lab">
     <header><h1>Coding laboratory</h1>
       <p>Edit a small character language model, follow its Python and inspect the numbers it actually uses.</p>
+      <a href="#coding-experiment-code" className="button button--primary">Open the Python editor</a>
+      <p>This opens the current source so you can read or edit it. Running and downloading are separate actions.</p>
     </header>
     <ExerciseWalkthrough isBundledExample={isBundledExample} />
     {!localRunner && access !== "enabled" && <section className="section">
@@ -300,7 +302,7 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
       <label>Local session key <input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} /></label>
       <button className="button" disabled={!key.trim() || busy}>Unlock runner</button>
     </form>}
-    <section className="section"><h2>Experiment code</h2>
+    <section className="section"><h2 id="coding-experiment-code" tabIndex={-1}>Experiment code</h2>
       <div className="coding-controls"><button className="button" onClick={() => download(source)}>Download Python file</button>
         <label>Open Python file <input type="file" accept=".py,text/plain" disabled={sourceLocked} onChange={async event => {
           const file = event.target.files?.[0];

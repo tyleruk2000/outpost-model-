@@ -142,6 +142,13 @@ it.each([false, true])("a late encoder pin preserves the current question and se
   if (switchMethod) expect(screen.getByLabelText("Current experiment setup")).toHaveTextContent("Word search (BM25)");
 });
 
+it("offers Downloads for an invalid work address without looking up an invalid ID", async () => {
+  const net = mount({}, "/knowledge/work/invalid-work");
+  expect(await screen.findByRole("heading", { name: "Unknown work" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open Downloads and tasks" })).toHaveAttribute("href", "/downloads");
+  expect(net.mock.calls.some(([path]) => String(path).startsWith(base + "/work/"))).toBe(false);
+});
+
 it("stops an active comparison and reopens its saved partial result without polling a terminal job", async () => {
   const user = userEvent.setup();
   const workPath = saved("work", ids.work);

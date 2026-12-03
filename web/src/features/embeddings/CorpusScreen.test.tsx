@@ -48,6 +48,17 @@ function renderCorpus(routes: FakeRoutes, path = `/embeddings/${id}`) {
 }
 
 describe("embedding corpus preparation", () => {
+  it("offers the authored corpus before the preparation diagram and saves it only on request", async () => {
+    const user = userEvent.setup();
+    const fetch = renderCorpus({ [`POST ${api}/authored`]: { body: summary } }, "/embeddings");
+    const action = await screen.findByRole("button", { name: "Open the field-station example" });
+    const diagram = screen.getByRole("figure", { name: "What you’ll prepare" });
+    expect(action.compareDocumentPosition(diagram) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(fetch.mock.calls.filter(([path]) => path === api + "/authored")).toHaveLength(0);
+    await user.click(action);
+    expect(await screen.findByRole("heading", { name: "Field-station example" })).toHaveFocus();
+    expect(fetch.mock.calls.filter(([path]) => path === api + "/authored")).toHaveLength(1);
+  });
   it("links exact lookup and JSONL to their exercises without looking up or exporting", async () => {
     const user = userEvent.setup();
     const fetch = renderCorpus({});

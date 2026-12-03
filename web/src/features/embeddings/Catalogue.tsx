@@ -67,8 +67,6 @@ export function Catalogue() {
   return <div className="corpus-stack">
     <section className="corpus-panel corpus-start" aria-label="Prepare a corpus">
       <BundleHeading>Prepare a corpus</BundleHeading>
-      <p>A <strong>corpus</strong> is the collection a search looks through. Here you’ll prepare short extracts called <strong>passages</strong>, then see which passages help answer saved questions.</p>
-      <LearningFlow label="What you’ll prepare" steps={stages} />
       <div className="corpus-actions">
         <button type="button" className="button button--primary" disabled={publication.pending}
           onClick={() => authored.run(corpusApi.authored)}>
@@ -78,6 +76,9 @@ export function Catalogue() {
       </div>
       {lane === "authored" && authored.pending && <Loading label="Preparing the field-station example" />}
       {authored.error !== undefined && <ErrorState error={authored.error} retry={() => authored.run(corpusApi.authored)} />}
+      <p>The example saves bundled passages and graded questions in the lab. Open it to see what a search can look through.</p>
+      <LearningFlow label="What you’ll prepare" steps={stages} />
+      <p>A <strong>corpus</strong> is the collection a search looks through. Here you’ll prepare short extracts called <strong>passages</strong>, then see which passages help answer saved questions.</p>
     </section>
 
     <section className="corpus-panel" aria-labelledby="corpus-catalogue">

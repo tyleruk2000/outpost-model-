@@ -16,6 +16,12 @@ it("opens on a recipe and creates only on an explicit Initialise", async () => {
     } });
   renderWithApp(<TinyLaboratory />);
   const start = await screen.findByRole("button", { name: "Initialise" });
+  const jump = screen.getByRole("link", { name: "Set up starting weights" });
+  const setup = screen.getByRole("heading", { name: "Start before the first update" });
+  const recipe = screen.getByRole("figure", { name: "Same recipe line, different pieces" });
+  expect(jump).toHaveAttribute("href", "#" + setup.id);
+  expect(setup).toHaveAttribute("tabindex", "-1");
+  expect(start.compareDocumentPosition(recipe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(calls).toHaveLength(0);
   fireEvent.change(screen.getByLabelText("Planned updates"), { target: { value: "3" } });
   fireEvent.click(start);
