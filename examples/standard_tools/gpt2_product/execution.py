@@ -160,8 +160,10 @@ def read_reference(job,record,*,name,limit):
 
 
 def validate_operation(value):
-    exact(value,('version','mode','asset_id','asset_revision','base_digest','files','training','restore_step'))
-    if type(value['version']) is not int or value['version']!=1 or value['mode'] not in ('prepare','train'):
+    comparing=isinstance(value,dict) and value.get('mode')=='compare'
+    fields=('version','mode','asset_id','asset_revision','base_digest','files','training','restore_step')
+    exact(value,fields+('observation',) if comparing else fields)
+    if type(value['version']) is not int or value['version']!=1 or value['mode'] not in ('prepare','train','compare'):
         raise ValueError('Unsupported operation')
     opaque(value['asset_id']);sha(value['asset_revision']);sha(value['base_digest'])
     if value['mode']=='prepare':
@@ -182,8 +184,16 @@ def validate_operation(value):
         if type(rate) not in (int,float) or not math.isfinite(rate) or not 1e-6<=rate<=.01:raise ValueError('Invalid learning rate')
         wanted={'preparation':('preparation.json',MAX_JSON)}
         step=value['restore_step']
+        if comparing:
+            observation=value['observation'];exact(observation,('prompt','prompt_ids'))
+            prompt=observation['prompt'];ids=observation['prompt_ids']
+            if not isinstance(prompt,str) or not 1<=len(prompt.encode('utf-8'))<=256:raise ValueError('Invalid bounded prompt')
+            if ids is not None and (not isinstance(ids,list) or not 1<=len(ids)<=64
+                    or any(type(i) is not int or not 0<=i<65536 for i in ids)):
+                raise ValueError('Invalid pinned prompt IDs')
+            if step is None:raise ValueError('Exact observation state required')
         if step is not None:
-            if type(step) is not int or not 0<=step<controls['goal']:raise ValueError('Invalid restore cursor')
+            if type(step) is not int or not 0<=step<=(controls['goal'] if comparing else controls['goal']-1):raise ValueError('Invalid restore cursor')
             wanted['restore']=('restore.safetensors',MAX_CHECKPOINT)
     exact(value['files'],wanted)
     for key,(name,limit) in wanted.items():

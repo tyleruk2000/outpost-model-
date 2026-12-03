@@ -1,7 +1,7 @@
 """Fixed product child: exact supplied base, inert inspection and finite forward.
 
-No training data is opened by preflight and no optimiser is created. Later
-product commands are reserved by the protocol and fail closed until implemented.
+No training data is opened by preflight. Training and saved observation use
+separate strict launch modes; an observation cannot update or save a state.
 """
 import hashlib
 import importlib.metadata
@@ -115,7 +115,10 @@ def check_write_budget(job,extra):
 
 def write_output(job,name,raw,limit):
     import os
-    if name!='preparation.json' or len(raw)>limit:raise ValueError('Prepared output bound')
+    limits={'preparation.json':MAX_JSON,'probabilities.f32':262144}
+    if name not in limits or len(raw)>min(limit,limits[name]):raise ValueError('Fixed output byte bound')
+    from gpt2_tuning.inputs import _plain_ancestors
+    ancestors=_plain_ancestors(job/'output')
     check_write_budget(job,len(raw))
     # Only this fixed name, exclusive descriptor publication, no links followed.
     directory=os.open(job/'output',os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
@@ -124,7 +127,8 @@ def write_output(job,name,raw,limit):
         fd=os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=directory)
         with os.fdopen(fd,'wb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
         current=(job/'output').lstat()
-        if (current.st_dev,current.st_ino)!=(node.st_dev,node.st_ino):raise ValueError('Output directory changed')
+        if ((current.st_dev,current.st_ino)!=(node.st_dev,node.st_ino)
+                or _plain_ancestors(job/'output')!=ancestors):raise ValueError('Output directory changed')
     finally:os.close(directory)
     return {'name':name,'length':len(raw),'sha256':hashlib.sha256(raw).hexdigest()}
 
@@ -140,6 +144,7 @@ def main(job):
     budget=SessionBudget.from_dict(launch['session_budget']) if operation is not None else None
     training=None
     prepared_once=False
+    compared_once=False
     sequence = 0
     base = None
     for raw in iter(lambda: sys.stdin.buffer.readline(8193), b''):
@@ -177,6 +182,22 @@ def main(job):
                 result = preflight(base)
             except (ValueError, RuntimeError):
                 result = {'error':{'code':'preflight_failed'}}
+        elif command == 'compare':
+            if operation is None or operation['mode']!='compare' or base is None or compared_once:
+                raise ValueError('Compare one explicitly selected state per observation segment')
+            if base.digest!=operation['base_digest']:raise ValueError('Inspected base differs from launch')
+            body=strict_json(read_reference(job,operation['files']['preparation'],name='preparation.json',limit=MAX_JSON))
+            record=operation['files']['restore']
+            read_reference(job,record,name='restore.safetensors',limit=MAX_CHECKPOINT)
+            from gpt2_tuning.checkpoint import CheckpointReceipt
+            from gpt2_product.comparison import observe_saved,MAX_PROBABILITY_BYTES
+            saved=CheckpointReceipt(job/'restore.safetensors',record['sha256'],record['length'],operation['restore_step'])
+            observation=operation['observation']
+            result,probabilities=observe_saved(base,body,operation['training'],saved,prompt=observation['prompt'],
+                expected_prompt_ids=observation['prompt_ids'],source_revision=launch['source_revision'])
+            vector=write_output(job,'probabilities.f32',probabilities,MAX_PROBABILITY_BYTES)
+            result['probability_vector']={**vector,'vocab_size':len(probabilities)//4,'dtype':'float32-le'}
+            compared_once=True
         elif command in ('prepare','open','restore','update','save'):
             if operation is None or base is None:raise ValueError('Inspect an explicitly owned operation first')
             if base.digest!=operation['base_digest']:raise ValueError('Inspected base differs from launch')

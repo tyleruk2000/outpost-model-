@@ -83,6 +83,7 @@ SOURCE_FILES=(
     'examples/standard_tools/gpt2_product/preparation.py',
     'examples/standard_tools/gpt2_product/execution.py',
     'examples/standard_tools/gpt2_product/training.py',
+    'examples/standard_tools/gpt2_product/comparison.py',
     'examples/standard_tools/gpt2_product/protocol.py',
     'examples/standard_tools/gpt2_product/supervision.py',
     'examples/standard_tools/gpt2_product/worker.py',
@@ -348,7 +349,7 @@ class ProductWorker:
             self._start_watchdog()
             try:
                 self._check_health()
-                if command in ('inspect','preflight','prepare','open','restore'):self.receipt.recheck(self.check_stop)
+                if command in ('inspect','preflight','prepare','open','restore','compare'):self.receipt.recheck(self.check_stop)
                 if command in ('inspect','preflight','prepare','open','restore','update','save','compare') and psutil.virtual_memory().available<contract.RESOURCE_POLICY['minimum_parent_available_bytes_before_open']:
                     raise RuntimeError('insufficient parent available memory before model open')
                 frame=encode(command,payload,self.sequence)

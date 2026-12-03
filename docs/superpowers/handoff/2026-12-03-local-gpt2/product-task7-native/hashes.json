@@ -1,0 +1,9 @@
+{
+  "examples/standard_tools/gpt2_product/comparison.py": "145ffb7689e09a48ecad8aea8da6fc54a6089b5aa4cf00b0cfb3e9fda88d0198",
+  "examples/standard_tools/gpt2_product/execution.py": "586bc869bea19e553b254bb6f96f5b2025c9d05dbd7052af753bbed3277e08fd",
+  "examples/standard_tools/gpt2_product/worker.py": "3fef10bd2f1bd2fca53b2b4c7b4b9054efbb3f2f08e9ab5b4adfdb1be3efcac6",
+  "examples/standard_tools/gpt2_product/supervision.py": "2a9c757bf99f39117390e0cba944046afbdc04c86b2e3d787bb1a14a8612c8d2",
+  "examples/standard_tools/tests/test_gpt2_product_comparison.py": "c1e47de2caf6f473487650af465b76fdd64479fb129d2cad37f19c37dab9bcfd",
+  "examples/standard_tools/tests/test_gpt2_product_admission.py": "d12a714d081fc0b27d1eb8b682eda6837458a6b1f570f4e933c36b4b0ed61271",
+  "task7-native.patch": "76031a486145143e6abd45913ec41956a8ee5a265c2bf2f07ea4149a9ebe51be"
+}
