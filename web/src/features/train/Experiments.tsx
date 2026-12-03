@@ -278,6 +278,7 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
                 {external.map(item => <option key={item.id} value={item.id} disabled={!item.connected}>{item.name}{item.connected ? "" : " (disconnected)"}</option>)}
               </select>
             </label>
+            <p className="field__help">Choose a connected folder to compare reading the same tokens from that drive and from the lab data folder.</p>
             {!second && <p>Reconnect a registered folder or <Link to="/storage">add a location on Storage</Link> to run the pair.</p>}
           </>)}
         <button type="button" className="button button--primary" disabled={!ready || busy} onClick={run}>
@@ -386,6 +387,7 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
               id={`${pickerId}-dataset`}
               className="field__input"
               value={dataset?.id}
+              aria-describedby={`${pickerId}-dataset-help`}
               onChange={(event) => {
                 setChosenDataset(event.target.value);
                 setChosenTokeniser(undefined);
@@ -399,7 +401,7 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
           {ready.length > 0 ? (
             <label className="experiments__field" htmlFor={`${pickerId}-tokeniser`}>
               <span className="field__label">Tokeniser</span>
-              <select id={`${pickerId}-tokeniser`} className="field__input" value={tokeniser?.id} onChange={(event) => setChosenTokeniser(event.target.value)}>
+              <select id={`${pickerId}-tokeniser`} className="field__input" value={tokeniser?.id} aria-describedby={`${pickerId}-tokeniser-help`} onChange={(event) => setChosenTokeniser(event.target.value)}>
                 {ready.map((item) => (
                   <option key={item.id} value={item.id}>
                     {typeLabel(item.type)}, {formatCount(item.vocab_size)} tokens ({item.id})
@@ -413,7 +415,8 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
             </p>
           )}
         </div>
-        <p className="field__help">The pairs start from the Tiny preset. For the tokeniser comparison, choose a separate tokeniser for each run. Other pairs use the tokeniser chosen here.</p>
+        <p className="field__help" id={`${pickerId}-dataset-help`}>Both runs practise on this dataset and use its same held-back text for comparison. Use the built-in sample to match the reference setup.</p>
+        <p className="field__help" id={`${pickerId}-tokeniser-help`}>The pairs start from the Tiny preset and read the pieces from this tokeniser. In the tokeniser comparison, choose a separate tokeniser for each run.</p>
         <p className="field__help">
           {ready.some((item) => item.type === "char")
             ? "The reference baseline uses a character tokeniser, so the shared picker starts with one when available."

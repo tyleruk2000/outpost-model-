@@ -30,7 +30,10 @@
   background: var(--surface-panel);
 }
 .corpus-start { border-block-start: var(--focus-width) solid var(--section-accent); }
-.corpus-start > .learning-flow { max-inline-size: none; }
+.corpus-start > a { justify-self: start; }
+.corpus-source-choices > button {
+  scroll-margin-block-start: calc(var(--header-height) + var(--space-4));
+}
 .corpus-bundle-heading { gap: var(--space-2); }
 .corpus-bundle-heading > a { justify-self: start; }
 .corpus :is(.corpus-panel, .corpus-stack) > .button { justify-self: start; }

@@ -22,7 +22,9 @@ import { ErrorState } from "../../components/StateViews";
 import { typeLabel } from "../tokenisers/queries";
 import { useDebounced } from "../tokenisers/useDebounced";
 import { BreakIt } from "./BreakIt";
+import { ControlAdvice } from "./ControlAdvice";
 import { Estimate } from "./Estimate";
+import { RuntimeMemorySummary } from "./MemoryEstimate";
 import { TrainingDiagrams, TrainingShapeFlow } from "./TrainingDiagrams";
 import { autoReason, type TrainingShape } from "./estimateHelpers";
 import { buildConfig, type FormValues, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField, trainFieldId, twentySnapshots } from "./form";
@@ -178,6 +180,10 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
   const best: Device = system.data?.device ?? "cpu";
   const estimated = config === null || estimate.isError ? undefined : estimate.data;
   const currentEstimate = updatingEstimate ? undefined : estimated;
+  let runtimeStatus = "A runtime memory estimate is unavailable for these settings.";
+  if (!tokeniser) runtimeStatus = "Choose a fitted tokeniser to estimate how much memory the model will use.";
+  else if (hasProblems) runtimeStatus = "Correct the marked settings to estimate runtime memory.";
+  else if (updatingEstimate || estimate.isPending) runtimeStatus = "Estimating memory for these settings…";
   const parameters = currentEstimate?.parameters ?? null;
   const auto = !values.device || values.device === "auto";
   const device: Device | null = auto ? (currentEstimate?.device ?? null) : (values.device as Device);
@@ -375,15 +381,23 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
                 </button>
               ))}
             </div>
-            <p className="presets__help">A preset fills in the model’s size and learning rate. You can change individual settings below.</p>
+            <ControlAdvice guidance={{
+              what: "A preset fills in layers, heads, width, context and learning rate. You can still edit each setting.",
+              choices: [["Tiny", "Start here to train and inspect a small model quickly."],
+                ["Small", "Try more processing and a longer context, with more work and memory per update."],
+                ["Medium", "Try the largest preset if its memory and saved-file estimates fit your machine. Check held-back results."]],
+            }} />
           </div>
         </fieldset>}
       </div>
       <div className="train__aside">
         <section className="train__start" aria-labelledby={`${formId}-start`}>
           <h2 id={`${formId}-start`} className="section__title">Before you start training</h2>
-          {kind.id === "gpt" && <TrainingShapeFlow batch={shapeValues.batch_size} context={shapeValues.block_size}
-            width={number("n_head") === null ? null : shapeValues.n_embd} vocabulary={tokeniser?.vocab_size} />}
+          {kind.id === "gpt" && <>
+            <RuntimeMemorySummary inference={config === null ? undefined : currentEstimate?.memory?.inference} kind="gpt" status={runtimeStatus} />
+            <TrainingShapeFlow batch={shapeValues.batch_size} context={shapeValues.block_size}
+              width={number("n_head") === null ? null : shapeValues.n_embd} vocabulary={tokeniser?.vocab_size} />
+          </>}
           <ul className="train__start-facts">
             {dataset && <li><strong>Practice text.</strong> {dataset.name}</li>}
             <li>{ahead ? "This adds a run to the queue and opens Runs. The weights update when training starts."

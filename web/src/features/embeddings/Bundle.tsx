@@ -66,9 +66,9 @@ function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detai
       <BundleHeading>{bundle.label}</BundleHeading>
       <p className="corpus-muted">{sourceNames[bundle.source_kind]} · {bundle.counts.passages} {bundle.counts.passages === 1 ? "passage" : "passages"} · {bundle.counts.queries
         ? `${bundle.counts.queries} saved ${bundle.counts.queries === 1 ? "question" : "questions"}` : "No saved questions or grades"}{bundle.private && " · Private"}</p>
-      {!!bundle.counts.eligible_training_queries && <div className="corpus-actions">
-        <Link to={trainEncoderPath(bundle.bundle_id)} className="button button--primary">Train a scratch encoder</Link>
-      </div>}
+      {bundle.counts.eligible_training_queries > 0 ? <div className="corpus-actions">
+        <Link to={trainEncoderPath(bundle.bundle_id)} className="button button--primary">Train an embedding model from scratch</Link>
+      </div> : <p>Train an embedding model by <Link to="/guides/embedding-lab#repeat-preparation-outside-the-browser">adding questions and grades</Link> through a JSONL import linked to this corpus version.</p>}
     </header>
 
     <section className="corpus-panel corpus-lookup" aria-labelledby="corpus-lookup-heading">

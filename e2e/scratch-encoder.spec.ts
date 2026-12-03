@@ -80,10 +80,10 @@ test("trains the real field-station encoder and follows one real vector, update 
   await page.setViewportSize({ width: 1440, height: 1060 });
   await page.goto("/embeddings");
   const bundle = await posted<{ bundle_id: string }>(page, page.getByRole("button", { name: "Open the field-station example" }), corpusApi + "/authored");
-  await page.getByRole("link", { name: "Train a scratch encoder", exact: true }).press("Enter");
+  await page.getByRole("link", { name: "Train an embedding model from scratch", exact: true }).press("Enter");
   await expect(page.getByLabel("Model kind")).toHaveValue("embedding");
   await expect(page.getByLabel("Saved corpus")).toHaveValue(bundle.bundle_id);
-  await expect(page.getByRole("heading", { name: "Train a scratch encoder" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Train an embedding model from scratch" })).toBeVisible();
   const searchFlow = page.getByRole("figure", { name: "How the technician finds a passage" });
   await expect(searchFlow).toContainText("The encoder supplies numbers for search. A separate model writes a reply.");
   await screenshot(searchFlow, info, "encoder-document-search-flow");
@@ -271,8 +271,9 @@ test("trains the real field-station encoder and follows one real vector, update 
   await expect(measured.getByLabel("Omitted suffix")).toBeVisible();
   await fitsPhone(page);
   await page.goto(`/embeddings/inspect?run=${actual.id}&step=13`);
+  await expect(page.getByRole("heading", { name: "Inspect an embedding model", level: 1 })).toBeVisible();
   await expect(page.getByText(/Update 13 is unavailable/)).toBeVisible();
-  await page.getByRole("link", { name: "Encoder training guide" }).press("Enter");
+  await page.getByRole("link", { name: "Embedding training guide" }).press("Enter");
   await expect(page.getByRole("img", { name: "How the technician finds an instruction", exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "How this lab teaches its scratch encoder", exact: true })).toBeVisible();
   await page.getByText(/^sh code · \d+ lines$/).press("Enter");
@@ -402,7 +403,7 @@ test("trains the staged Outpost encoder and opens a real partial final ranking w
   await page.getByRole("button", { name: "Preview chunks" }).press("Enter");
   const bundle = await posted<{ bundle_id: string }>(page, page.getByRole("button", { name: "Save corpus", exact: true }), corpusApi + "/prepare");
   await expect(page.getByText("Weak labels from headings · 45 judgements")).toBeVisible();
-  await page.getByRole("link", { name: "Train a scratch encoder", exact: true }).press("Enter");
+  await page.getByRole("link", { name: "Train an embedding model from scratch", exact: true }).press("Enter");
   await expect(page.getByText(/Fitted on all 13 Train passages and 9 eligible Train questions/)).toBeVisible();
   const actual = await posted<RunReceipt>(page, page.getByRole("button", { name: /Start encoder training|Add encoder to the queue/ }), "/api/runs");
   expect(actual.config.pair_bundle_id).toBe(bundle.bundle_id);

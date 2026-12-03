@@ -48,6 +48,40 @@ function renderCorpus(routes: FakeRoutes, path = `/embeddings/${id}`) {
 }
 
 describe("embedding corpus preparation", () => {
+  it("shows both training routes and opens the own-data choices by keyboard without sending a write", async () => {
+    const user = userEvent.setup();
+    const fetch = renderCorpus({}, "/embeddings");
+    const start = await screen.findByRole("region", { name: "Prepare a corpus" });
+    expect(within(start).getByRole("link", { name: "Train an embedding model from scratch" }))
+      .toHaveAttribute("href", "/train?kind=embedding");
+    expect(within(start).getByRole("link", { name: "Adapt a pretrained embedding model" }))
+      .toHaveAttribute("href", "/train?kind=minilm");
+    const own = within(start).getByRole("button", { name: "Use my own documents" });
+    expect(own).toHaveAttribute("aria-expanded", "false");
+    own.focus();
+    await user.keyboard("{Enter}");
+    expect(own).toHaveAttribute("aria-expanded", "true");
+    const local = screen.getByRole("button", { name: "Prepare a local folder" });
+    expect(local).toHaveFocus();
+    expect(local).toHaveAttribute("aria-pressed", "false");
+    await user.keyboard("{Enter}");
+    await user.type(screen.getByLabelText("Folder on the lab machine"), "/fixtures/my-documents");
+    await user.click(screen.getByText("Prepare or import your own corpus", { exact: true }));
+    expect(own).toHaveAttribute("aria-expanded", "false");
+    own.focus();
+    await user.keyboard(" ");
+    expect(local).toHaveFocus();
+    expect(local).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Folder on the lab machine")).toHaveValue("/fixtures/my-documents");
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  });
+
+  it("carries the exact eligible corpus version to training", async () => {
+    renderCorpus({ [corpus]: { body: { ...detail, counts: { ...counts, eligible_training_queries: 1 } } } });
+    expect(await screen.findByRole("link", { name: "Train an embedding model from scratch" }))
+      .toHaveAttribute("href", `/train?kind=embedding&bundle=${id}`);
+  });
+
   it("offers the authored corpus before the preparation diagram and saves it only on request", async () => {
     const user = userEvent.setup();
     const fetch = renderCorpus({ [`POST ${api}/authored`]: { body: summary } }, "/embeddings");

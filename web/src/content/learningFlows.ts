@@ -12,7 +12,7 @@ export const learningFlows = {
   ],
   tokenisers: [
     step("text", "Text", "Include spaces and punctuation", "Spaces and punctuation change the sequence the model reads."),
-    step("pieces", "Pieces", "Characters or groups of bytes", "Pieces let a fixed vocabulary represent longer texts."),
+    step("pieces", "Pieces", "Characters, whole words or byte-pair pieces", "The chosen method determines which pieces have entries in the vocabulary."),
     step("lookup", "Token IDs", "Look up each piece’s number", "Each ID selects the matching row of numbers inside the model."),
     step("layers", "Model input", "Pass the sequence of IDs on", "Keeping the order lets the model use what came before each piece."),
   ],

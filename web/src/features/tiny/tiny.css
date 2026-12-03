@@ -2,7 +2,7 @@
 .tiny-lab h1,.tiny-lab h2,.tiny-lab h3 {margin:0; line-height:var(--leading-tight);}
 .tiny-lab p {max-width:var(--measure); line-height:var(--leading-normal);}
 .tiny-panel {background:var(--surface-panel); border:var(--line-width) solid var(--line-1); border-radius:var(--radius-lg); padding:var(--space-5); min-width:0;}
-.tiny-opened-lesson,.tiny-panel h2[tabindex] {min-width:0; scroll-margin-block-start:calc(var(--header-height) + var(--space-4));}
+.tiny-opened-lesson,.tiny-panel h2[tabindex],.tiny-inspector {min-width:0; scroll-margin-block-start:calc(var(--header-height) + var(--space-4));}
 .tiny-entry {margin-block:var(--space-3);}
 .tiny-actions,.tiny-fields,.tiny-heading,.tiny-strip {display:flex; flex-wrap:wrap; align-items:end; gap:var(--space-3); margin-block:var(--space-3);}
 .tiny-heading {justify-content:space-between; align-items:center;}

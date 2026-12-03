@@ -20,7 +20,7 @@ test("trains the pinned MiniLM and follows exact saved weights into Inspect and 
   const bundle = await imported.json();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/train?kind=minilm&bundle=" + bundle.bundle_id);
-  await expect(page.getByRole("heading", { name: "Adapt MiniLM on the CPU" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Adapt a pretrained embedding model" })).toBeVisible();
   await page.getByRole("button", { name: "Verify local MiniLM" }).press("Enter");
   await expect(page.getByText(/Pinned model verified/)).toBeVisible();
   await page.getByRole("spinbutton", { name: "Updates", exact: true }).fill("1");

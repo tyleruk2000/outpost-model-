@@ -28,8 +28,9 @@ async function capture(panel: Locator, info: TestInfo, name: string, style = "")
 
 async function beginFolder(page: Page, folder: string) {
   await page.goto("/embeddings");
-  await page.getByText("Prepare or import your own corpus", { exact: true }).click();
-  await page.getByRole("button", { name: "Prepare a local folder" }).click();
+  await page.getByRole("button", { name: "Use my own documents" }).press("Enter");
+  await expect(page.getByRole("button", { name: "Prepare a local folder" })).toBeFocused();
+  await page.keyboard.press("Enter");
   await page.getByRole("textbox", { name: "Folder on the lab machine" }).fill(folder);
 }
 
@@ -50,6 +51,67 @@ async function showGrades(page: Page, question: string) {
   await expect(selected).toBeVisible();
   return selected;
 }
+
+test("reaches own documents and both training routes from the first Embeddings view by keyboard", async ({ page, request, baseURL }, info) => {
+  await disposableLab(request);
+  const origin = new URL(baseURL!).origin;
+  const writes: string[] = [];
+  const outside: string[] = [];
+  const errors: string[] = [];
+  page.on("request", outgoing => {
+    const url = new URL(outgoing.url());
+    if (url.origin !== origin) outside.push(url.origin);
+    if (url.pathname.startsWith("/api/") && !["GET", "HEAD"].includes(outgoing.method())) writes.push(url.pathname);
+  });
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.fallback() : route.abort());
+  for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
+    const variant = `${width}-${theme.toLowerCase()}`;
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/embeddings");
+    await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).press("Enter");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const start = page.getByRole("region", { name: "Prepare a corpus" });
+    const own = start.getByRole("button", { name: "Use my own documents" });
+    const train = start.getByRole("link", { name: "Train an embedding model from scratch" });
+    const adapt = start.getByRole("link", { name: "Adapt a pretrained embedding model" });
+    for (const action of [start.getByRole("button", { name: "Open the field-station example" }), own, train, adapt]) {
+      await expect(action).toBeInViewport({ ratio: 0.99 });
+    }
+    if (width === 390) await fitsPhone(page);
+    if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
+      await page.screenshot({ path: info.outputPath(`embedding-entry-${variant}.png`), animations: "disabled" });
+    }
+    await capture(start, info, `embedding-actions-${variant}`);
+    await own.press("Enter");
+    await expect(own).toHaveAttribute("aria-expanded", "true");
+    const local = page.getByRole("button", { name: "Prepare a local folder" });
+    await expect(local).toBeFocused();
+    await expect(local).toBeInViewport({ ratio: 0.99 });
+    await expect(page.getByRole("button", { name: "Import JSONL" })).toBeVisible();
+    await capture(page.getByRole("group", { name: "Preparation source" }).locator(".."), info, `embedding-sources-${variant}`);
+    await page.keyboard.press("Enter");
+    const folder = page.getByRole("textbox", { name: "Folder on the lab machine" });
+    await folder.fill("/documents-draft");
+    await page.getByText("Prepare or import your own corpus", { exact: true }).press("Enter");
+    await expect(own).toHaveAttribute("aria-expanded", "false");
+    await own.press("Space");
+    await expect(local).toBeFocused();
+    await expect(folder).toHaveValue("/documents-draft");
+    if (width === 390) await fitsPhone(page);
+
+    await train.press("Enter");
+    await expect(page).toHaveURL("/train?kind=embedding");
+    await expect(page.getByLabel("Model kind")).toHaveValue("embedding");
+    await page.goBack();
+    await adapt.press("Enter");
+    await expect(page).toHaveURL("/train?kind=minilm");
+    await expect(page.getByLabel("Model kind")).toHaveValue("minilm");
+  }
+  expect(writes).toEqual([]);
+  expect(outside).toEqual([]);
+  expect(errors).toEqual([]);
+});
 
 test("follows the real field-station lookup, alternative answers and explicit no-answer", async ({ page, request, baseURL }, info) => {
   await disposableLab(request);
@@ -189,6 +251,7 @@ test("previews a local source, imports sparse labels, refuses a stale save and r
     const local = await publishFrom(page, page.getByRole("button", { name: "Save corpus" }), "prepare");
     expect(local.private).toBe(true);
     await expect(page.getByText(/No saved questions or grades/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "adding questions and grades" })).toBeVisible();
     const sources = page.getByRole("region", { name: "Sources and passages" });
     await sources.getByRole("button", { name: "Café compass", exact: true }).press("Enter");
     const inspector = sources.getByRole("region", { name: "Passage inspector" });

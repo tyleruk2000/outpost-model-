@@ -39,7 +39,8 @@ export function TinyCourse({trace, position, selectPosition, chapter, name, visi
     <label>Lesson <select value={chapter} onChange={event=>visit(Number(event.target.value))}>{chapters.map((c,i)=><option key={c.title} value={i}>{i+1}. {c.title}</option>)}</select></label>
     <h4>{entry.title}</h4><CheckpointLesson trace={trace} chapter={chapter}/>
     {chapter===5 && <TinyNetwork trace={trace} selected={null} onSelect={node=>{selectNode(node);explore();}}/>}
-    <div className="tiny-actions"><button type="button" className="button" onClick={inspect}>Inspect these numbers</button>
+    {chapter===9 && <FeedForwardRelationships trace={trace} position={position}/>}
+    <div className="tiny-actions">{chapter!==0 && <button type="button" className="button" onClick={inspect}>Inspect these numbers</button>}
       <button type="button" className="button" disabled={chapter===0} onClick={()=>visit(chapter-1)}>Previous lesson</button>
       <button type="button" className="button" disabled={chapter===chapters.length-1} onClick={()=>visit(chapter+1)}>Next lesson</button></div>
   </section>;

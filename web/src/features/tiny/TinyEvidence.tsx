@@ -7,6 +7,7 @@ import { ReadingModes, type ReadingMode } from "../learning/ReadingModes";
 import { TrainingExample } from "../learning/TrainingExample";
 import { TinyCourse, chapters } from "./TinyCourse";
 import { FeedForwardRelationships, type FeedForwardArray } from "./TinyRelationships";
+import { LearningStory } from "./TinyTeaching";
 import { PredictionVisuals } from "./TinyVisualsPrediction";
 
 const views = {
@@ -18,6 +19,7 @@ const views = {
 } as const;
 type View = keyof typeof views;
 const viewIds = Object.keys(views) as View[];
+const feedForwardNodes = new Set<NodeId>(["mlpNorm", "expand", "gelu", "mlpProjection"]);
 
 const parameterTitles: Record<string, string> = {
   "tok_emb.weight": "Shared token table",
@@ -60,7 +62,15 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
   const [feature, setFeature] = useState(0), [keyPosition, setKeyPosition] = useState(0);
   const [pin, setPin] = useState<{position:number; label:string; facts:string} | null>(null);
   const [position, changePosition] = useState(0);
+  const example = useRef<HTMLDivElement>(null);
+  const focusPosition = useRef(false);
   useEffect(() => { onPositionChange?.(position); }, [position, onPositionChange]);
+  useEffect(() => {
+    if (!focusPosition.current) return;
+    // The exercise starts fresh at each position. Restore its selected button after that remount.
+    focusPosition.current = false;
+    example.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus({preventScroll:true});
+  }, [position]);
   const [expanded, setExpanded] = useState(false);
   const [view, setView] = useState<View>("weights");
   const [node, setNode] = useState<NodeId | null>(initialParameter === "tok_emb.weight" ? "token" : initialParameter === "pos_emb.weight" ? "position" : null);
@@ -68,17 +78,16 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
   const [activation, setActivation] = useState(Object.keys(forward)[0] ?? "");
   const [cell, setCell] = useState(() => lookupCell(trace, initialParameter, 0, 0) ?? 0);
   const inspector = useRef<HTMLElement>(null);
-  const connections = useRef<HTMLElement>(null);
-  const focusConnections = useRef(false);
+  const focusInspector = useRef(false);
   const hasExample = !!(trace.inputs && trace.targets);
   const hasConnections = !!(trace.parameters["blocks.0.mlp.fc.weight"] && trace.parameters["blocks.0.mlp.proj.weight"]);
   useEffect(() => {
-    if (focusConnections.current && connections.current) {
-      focusConnections.current = false;
-      connections.current.focus();
-      connections.current.scrollIntoView?.({block:"start"});
+    if (mode === "Inspect" && focusInspector.current) {
+      focusInspector.current = false;
+      inspector.current?.focus();
+      inspector.current?.scrollIntoView?.({block:"start"});
     }
-  }, [mode, chapter]);
+  }, [mode]);
   const parameter = trace.parameters[parameterName];
   const initial = trace.step === 0;
   const checkpoint = trace.observation === "checkpoint";
@@ -86,6 +95,15 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
   const noCapture = initial ? "No training capture at step 0. Run one update and capture to inspect these calculations." :
     "This checkpoint has no saved training capture. Replay a captured step to inspect its calculations.";
   const stageMeaning = node ? arrayMeaning(network[node].array) : undefined;
+  const savedValue = parameter?.after[cell];
+  const showSavedConnections = mode === "Explore" && view === "weights" && !hasExample &&
+    node !== null && feedForwardNodes.has(node) && hasConnections;
+
+  function inspect() {
+    if (!hasExample) setView("weights");
+    focusInspector.current = true;
+    setMode("Inspect");
+  }
 
   const selectParameter = (name: string) => {
     setParameterName(name);
@@ -95,12 +113,19 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
     changePosition(next);
     setCell(current => lookupCell(trace, parameterName, next, current) ?? current);
   };
+  const selectExamplePosition = (next: number) => {
+    if (next !== position) focusPosition.current = true;
+    setPosition(next);
+  };
   const selectView = (value: View) => { setView(value); setNode(null); };
   const selectNode = (id: NodeId) => {
     const destination = network[id];
     if ("parameter" in destination && trace.parameters[destination.parameter]) selectParameter(destination.parameter);
     if ("array" in destination) setActivation(destination.array);
-    if ("view" in destination) setView(destination.view);
+    if (id === "gelu" && !forward.mlp_activation && hasConnections) {
+      selectParameter("blocks.0.mlp.fc.weight");
+      setView("weights");
+    } else if ("view" in destination) setView(destination.view);
     else if (("preferWeights" in destination || !forward[destination.array]) && "parameter" in destination && trace.parameters[destination.parameter]) setView("weights");
     else setView("activations");
     setNode(id);
@@ -153,32 +178,33 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
       <h3>{heading}</h3><span className="tiny-step-chip">Step {trace.step} · {initial ? "Initial weights" : checkpoint ? "Full checkpoint" : "Captured update"}</span>
     </header>
     <ReadingModes mode={mode} change={setMode} />
-    {(hasConnections || trace.forward?.mlp_activation) && <div className="tiny-actions">
-      <button type="button" className="button button--primary" onClick={()=>{
-        if (!hasExample || (mode === "Learn" && chapter===9)) {connections.current?.focus();connections.current?.scrollIntoView?.({block:"start"});}
-        else {focusConnections.current=true;visit(9);setMode("Learn");}
-      }}>View network connections</button>
-      <span>{hasExample ? "Open the feed-forward graph and this example’s recorded values." : "See the network now. No training update is needed."}</span>
-    </div>}
-    {!hasExample && hasConnections && <section className="tiny-opened-lesson" ref={connections} tabIndex={-1} aria-label="Saved network structure">
-      <FeedForwardRelationships trace={trace} position={0}/>
+    {mode === "Learn" && !hasExample && <section className="tiny-example" aria-label="Saved weight evidence">
+      <h4>{initial ? "A model exists before it has learned" : "Read the weights saved at this step"}</h4>
+      <p>{initial ? "These are the starting weights. The model has made zero learning updates." :
+        "This checkpoint contains saved weights without a recorded training example. Open a captured update to see its text, guesses and changes."}</p>
+      {savedValue !== undefined && <p><code>{parameterName}</code> · Cell {cell} in stored order · <strong>{Object.is(savedValue, -0) ? "-0" : String(savedValue)}</strong></p>}
+      {parameter && <button type="button" className="button" onClick={inspect}>Read the saved weight table</button>}
     </section>}
-    {trace.inputs && trace.targets && <TrainingExample key={position} inputs={trace.inputs} targets={trace.targets} pieces={pieces}
-      position={position} select={setPosition} decoded={trace.decoded_input_and_final_target} exercise={mode === "Learn" && chapter===0}
-      source={`Captured Tiny update ${trace.step} · training split · token offset ${trace.start ?? "unavailable"}`}/>}
+    {trace.inputs && trace.targets && <div ref={example}>
+      <TrainingExample key={position} inputs={trace.inputs} targets={trace.targets} pieces={pieces}
+        position={position} select={selectExamplePosition} decoded={trace.decoded_input_and_final_target} exercise={mode === "Learn" && chapter===0}
+        source={`Captured Tiny update ${trace.step} · training split · token offset ${trace.start ?? "unavailable"}`}/>
+    </div>}
+    {mode === "Learn" && chapter === 0 && hasExample && <LearningStory trace={trace} position={position}/>}
     {parameter && hasExample && <div className="tiny-actions"><button type="button" className="button" onClick={pinReading}>{pin ? "Replace pinned reading" : "Pin this reading"}</button></div>}
     {pin && <aside className="tiny-example" aria-label="Pinned Tiny reading"><strong>Saved step {trace.step}, position {pin.position+1} · {pin.label}</strong>
       <p>{pin.facts} Before revision <code>{trace.source_revision ?? "unavailable"}</code>. Saved revision <code>{trace.revision}</code>.</p>
       <button className="button" type="button" onClick={()=>setPin(null)}>Remove pin</button></aside>}
-    {mode === "Learn" && <section className="tiny-opened-lesson" ref={hasExample && chapter===9 ? connections : undefined} tabIndex={-1} aria-label="Current Tiny lesson"><TinyCourse trace={trace} position={position} selectPosition={setPosition}
-      chapter={chapter} name={lesson.array} visit={visit} inspect={()=>{if(!hasExample)setView("weights");setMode("Inspect");}} explore={()=>setMode("Explore")} selectNode={fromMap} column={feature}
+    {mode === "Learn" && <section className="tiny-opened-lesson" aria-label="Current Tiny lesson"><TinyCourse trace={trace} position={position} selectPosition={setPosition}
+      chapter={chapter} name={lesson.array} visit={visit} inspect={inspect} explore={()=>setMode("Explore")} selectNode={fromMap} column={feature}
       setColumn={setFeature} selectNeuron={selectNeuron} keyPosition={keyPosition} setKeyPosition={setKeyPosition} parameterName={parameterName} cell={cell}/></section>}
     {mode !== "Learn" && <div className={`tiny-workspace${expanded ? " tiny-workspace--expanded" : ""}`}>
       <TinyNetwork trace={trace} selected={node} onSelect={fromMap} />
       <section className="tiny-inspector" aria-label={mode==="Explore" ? "Explore the selected operation" : "Inspect complete arrays"} ref={inspector} tabIndex={-1}>
         {mode==="Explore" && node && <section className="tiny-example"><h4>{network[node].label}</h4><p>{arrayMeaning(network[node].array)}</p>
-          <p>Follow position {position+1}{trace.inputs && <> · {tokenText(trace.vocabulary ?? [],trace.inputs[position]!)}</>}. This diagram describes the one-block Tiny model.
+          <p>{trace.inputs && <>Follow position {position+1} · {tokenText(trace.vocabulary ?? [],trace.inputs[position]!)}. </>}
             Read the arrows in order. Each skip path carries the earlier row into an addition.</p></section>}
+        {showSavedConnections && <FeedForwardRelationships trace={trace} position={position}/>}
         <button type="button" className="button" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "Show the model map alongside" : "Expand the visual workspace"}</button>
         <nav aria-label="Tiny evidence views" className="tiny-view-picker">
           {viewIds.map(id => <button type="button" key={id} className="tiny-view-button" aria-pressed={view === id}

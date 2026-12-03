@@ -32,7 +32,7 @@ function ScratchScreen({ mode }: { mode: "inspect" | "evaluate" }) {
   const run = base ? undefined : requested === null
     ? encoders.find(candidate => candidate.checkpoints.length && !archiveOffline(candidate)) ?? encoders[0]
     : runs.data?.find(candidate => candidate.id === requested);
-  const title = mode === "inspect" ? "Inspect encoder" : "Evaluate encoder";
+  const title = mode === "inspect" ? "Inspect an embedding model" : "Evaluate an embedding model";
   const full = search.get("step");
   const linkRun = requested ?? run?.id;
   const change = (runId: string, exact?: string) => setSearch(runId === "base" ? { base: "minilm" }
@@ -41,9 +41,9 @@ function ScratchScreen({ mode }: { mode: "inspect" | "evaluate" }) {
   const inspectPath = base ? "/embeddings/inspect?base=minilm" : inspectEncoderPath(linkRun, full);
   const evaluatePath = base ? "/embeddings/evaluate?base=minilm" : evaluateEncoderPath(linkRun, full);
   return <Page title={title} lede={mode === "inspect"
-    ? "See how one saved encoder turns a question and a passage into numbers the search can compare."
+    ? "See how a model turns a question and a passage into numbers the search can compare."
     : "Check whether the same document search returns more useful passages after training."}
-    actions={<Link className="button" to="/guides/embedding-training">Encoder training guide</Link>}>
+    actions={<Link className="button" to="/guides/embedding-training">Embedding training guide</Link>}>
     <div className="corpus corpus-stack">
       <nav className="corpus-view-switch" aria-label="Embeddings stages">
         <Link className="button" to={typeof bundles === "string" ? prepareEvidencePath(bundles) : "/embeddings"}>Prepare</Link>
@@ -52,25 +52,25 @@ function ScratchScreen({ mode }: { mode: "inspect" | "evaluate" }) {
         <Link className="button" aria-current={mode === "evaluate" ? "page" : undefined}
           to={evaluatePath}>Evaluate</Link>
       </nav>
-      {runs.isPending && <Loading label="Loading encoder runs" />}
+      {runs.isPending && <Loading label="Loading embedding model runs" />}
       {runs.isError && <ErrorState error={runs.error} retry={() => void runs.refetch()} />}
-      {(runs.isSuccess || base) && <label className="scratch-run-choice">{base || encoders.some(item => item.kind === "minilm") ? "Encoder run or base" : "Scratch encoder run"}
+      {(runs.isSuccess || base) && <label className="scratch-run-choice">Embedding model
         <select value={base ? "base" : run?.id ?? requested ?? ""} onChange={event => change(event.target.value)}>
           <option value="" disabled>Choose a run</option>
           <option value="base">Untouched MiniLM</option>
           {(requested && (!run || !isEncoderRun(run))) && <option value={requested} disabled>Requested run · {requested}</option>}
           {encoders.map(item => <option key={item.id} value={item.id}>
-            {item.kind === "minilm" ? "MiniLM · " + (miniLMInput(item)?.corpus_label ?? "Saved encoder")
-              : inputEvidence(item)?.corpus_label ?? "Scratch encoder"} · {item.id.slice(0, 8)} · {item.status}
+            {item.kind === "minilm" ? "MiniLM · " + (miniLMInput(item)?.corpus_label ?? "Saved model")
+              : inputEvidence(item)?.corpus_label ?? "Embedding model from scratch"} · {item.id.slice(0, 8)} · {item.status}
           </option>)}
         </select>
       </label>}
       {base && <MiniLMBase mode={mode} />}
-      {runs.isSuccess && !base && !run && <Empty title={requested === null ? "No scratch encoder yet" : "Requested run unavailable"}
-        hint={requested === null ? "Train an encoder on prepared questions and passages, then open its saved updates." : "Choose another run or return to Runs."}
-        action={<Link to={requested === null ? "/train?kind=embedding" : "/runs"}>{requested === null ? "Train an encoder" : "Back to Runs"}</Link>} />}
+      {runs.isSuccess && !base && !run && <Empty title={requested === null ? "No trained embedding model runs yet" : "Requested run unavailable"}
+        hint={requested === null ? "Train on prepared questions and passages, then open the saved updates here." : "Choose another run or return to Runs."}
+        action={<Link to={requested === null ? "/train?kind=embedding" : "/runs"}>{requested === null ? "Train an embedding model from scratch" : "Back to Runs"}</Link>} />}
       {run && !isEncoderRun(run) && <Empty title="This run is a different model kind"
-        hint="Choose a saved encoder to inspect. Open this run to see the views it supports."
+        hint="Choose a saved embedding model or open this run to see the views it supports."
         action={<Link to={`/runs/${encodeURIComponent(run.id)}`}>Open the requested run</Link>} />}
       {run?.kind === "embedding" && <ScratchRun key={run.id} run={run} mode={mode} requested={full}
         setStep={step => change(run.id, step)} />}
@@ -97,14 +97,14 @@ function ScratchRun({ run, mode, requested, setStep }: {
   const permission = JSON.stringify([consent.scope, consent.confirmed, evidence?.bundle_id, evidence?.private]);
   const bundleId = evidence?.bundle_id;
   const actionBlocked = consent.blocked || archiveOffline(run) || !steps.length || !bundleId;
-  return <section className="corpus-panel scratch-workspace" aria-label={mode === "inspect" ? "Saved encoder inspection" : "Saved encoder evaluation"}>
-    <BundleHeading>{mode === "inspect" ? "Follow one saved encoder" : "Compare two saved updates"}</BundleHeading>
+  return <section className="corpus-panel scratch-workspace" aria-label={mode === "inspect" ? "Saved embedding model inspection" : "Saved embedding model evaluation"}>
+    <BundleHeading>{mode === "inspect" ? "Follow one saved model" : "Compare two saved updates"}</BundleHeading>
     <div className="corpus-actions">
       {evidence && <Link to={prepareEvidencePath(evidence.bundle_id)}>{evidence.corpus_label}</Link>}
       <Link to={`/runs/${encodeURIComponent(run.id)}`}>Open run and checkpoints</Link>
     </div>
     <ArchiveNotice run={run} />
-    {!bundleId && <Empty title="Saved corpus identity unavailable" hint="Open Runs to check this encoder’s recorded settings." />}
+    {!bundleId && <Empty title="Saved corpus identity unavailable" hint="Open Runs to check this model’s recorded settings." />}
     {mode === "inspect" && !!steps.length && <StepSelect label="Saved update" steps={steps} value={selected} select={setStep} />}
     {!steps.length && <Empty title="No full checkpoint yet" hint="Wait for the run to save its starting weights." />}
     {mode === "inspect" && !!steps.length && !valid && <p className="corpus-warning" role="status">

@@ -1,12 +1,64 @@
-import { VisualReading } from "../../components/VisualReading";
 /** Named working arrays and saved files for the proposed training configuration. */
 
+import { useId } from "react";
+import { Link } from "react-router";
+import { VisualReading } from "../../components/VisualReading";
 import type { Device, DiskEstimate, MemoryEstimate as MemoryEstimateData } from "../../api/types";
 import { formatBytes, formatCount } from "../../components/format";
 import "./MemoryEstimate.css";
 
 type Segment = { name: string; bytes: number; series: "weights" | "gradients" | "moments" | "cache" | "measurement" };
 const DEVICE_LABEL: Record<Device, string> = { cpu: "CPU", mps: "MPS", cuda: "CUDA" };
+
+type Inference = MemoryEstimateData["inference"];
+
+function inferenceArrayBytes({ weight_bytes, kv_cache }: Inference): number {
+  return weight_bytes + (kv_cache?.max_payload_bytes_per_sequence ?? 0);
+}
+
+export function RuntimeMemorySummary({ inference, kind, status }: {
+  inference: Inference | undefined;
+  kind: "gpt" | "embedding";
+  status?: string;
+}) {
+  const titleId = useId();
+  const Heading = kind === "gpt" ? "h3" : "h4";
+  const cache = inference?.kv_cache;
+  const bytes = inference ? inferenceArrayBytes(inference) : 0;
+
+  return (
+    <section className="memory-estimate__runtime-summary" aria-labelledby={titleId}>
+      <Heading id={titleId}>Memory to run after training</Heading>
+      {inference ? <>
+        <p><strong className="memory-estimate__runtime-amount num">{formatBytes(bytes)}</strong> in accounted model arrays on {DEVICE_LABEL[inference.device]}.</p>
+        {cache ? (
+          <p>This includes FP32 weights and the nominal key-value cache for one reply at {formatCount(cache.max_context_tokens)} context tokens.</p>
+        ) : kind === "embedding" ? (
+          <p>This counts FP32 weights for the embedding model trained from scratch. Encoding or ranking also uses temporary arrays that depend on the input.</p>
+        ) : (
+          <p>This estimate covers FP32 weights only. No cache estimate is included.</p>
+        )}
+        <p>Temporary calculations, opening a full checkpoint and other work in the lab can use more RAM.</p>
+        <details className="memory-estimate__details">
+          <summary>What this estimate includes</summary>
+          {cache ? <>
+            <p>The weights and nominal cache add up to <strong className="num">{formatCount(inference.weight_bytes)} + {formatCount(cache.max_payload_bytes_per_sequence)} = {formatCount(bytes)} bytes</strong>.</p>
+            <p>The fixed weights use four bytes per number. The cache grows with each retained token and each active reply keeps its own cache.</p>
+          </> : (
+            <p>The FP32 weights contain {formatCount(inference.weight_bytes / 4)} numbers at four bytes each, for {formatCount(inference.weight_bytes)} bytes.</p>
+          )}
+          {kind === "gpt" ? (
+            <p><Link to="/guides/follow-a-chat-decision#measure-a-native-reply">Measure a native reply in Chat</Link> to sample RAM used by the whole lab server during a real reply. Short peaks can fall between samples.</p>
+          ) : (
+            <p>Observe memory while encoding representative questions or passages to see how much working space that run uses.</p>
+          )}
+        </details>
+      </> : (
+        <p role="status">{status}</p>
+      )}
+    </section>
+  );
+}
 
 function MemoryStack({ segments, scale }: { segments: Segment[]; scale: number }) {
   const total = segments.reduce((sum, segment) => sum + segment.bytes, 0);
@@ -72,11 +124,12 @@ export function MemoryEstimate({ memory, disk, kind }: {
   }
   if (cache) runtimeSegments.push({ name: "Key-value cache", bytes: cache.max_payload_bytes_per_sequence, series: "cache" });
   // Compare both working-memory bars on the same scale. The saved files have their own total.
-  const scale = Math.max(trainingSubtotal, inference.weight_bytes + (cache?.max_payload_bytes_per_sequence ?? 0), 1);
+  const scale = Math.max(trainingSubtotal, inferenceArrayBytes(inference), 1);
 
   return (
     <section className="memory-estimate" aria-label="Memory and saved files">
       <h3>Memory and saved files</h3>
+      {kind === "embedding" && <RuntimeMemorySummary inference={inference} kind={kind} />}
       <VisualReading
         what="Estimated space for the model’s numerical arrays while learning and while using it. These bars describe working memory, not the files saved on disk."
         how="Both bars use the same byte scale. Each colour is a named group of arrays; longer segments need more memory. The legend gives the actual accounted byte amounts."
@@ -95,6 +148,7 @@ export function MemoryEstimate({ memory, disk, kind }: {
           <p>Input and target IDs in one batch <span className="num">{formatBytes(training.batch_ids_bytes)}</span></p>
         )}
         <p>Activations and working space add to this subtotal.</p>
+        {training.device === "mps" && <p>On Apple silicon, MPS and the CPU draw from the same system memory.</p>}
         {training.notes.includes("rollback_working_copies_excluded") && (
           <p>The encoder also keeps copies of weights and optimiser state so it can undo a failed update.</p>
         )}
@@ -105,14 +159,18 @@ export function MemoryEstimate({ memory, disk, kind }: {
         {cache ? (
           <p>The cache bar shows the nominal array payload for one sequence at full context ({formatCount(cache.max_context_tokens)} tokens). Each token adds <span className="num">{formatBytes(cache.bytes_per_context_token)}</span> of keys and values.</p>
         ) : kind === "gpt" ? (
-          <p>This model recomputes the whole context without a key-value cache.</p>
+          <p>No key-value cache payload is included in this estimate. When the model runs without a cache, it recomputes the whole context for each prediction.</p>
         ) : (
           <p>Encoding passages and questions also uses memory for temporary results and ranking.</p>
         )}
       </div>
       <div className="memory-estimate__stage memory-estimate__stage--disk">
         <h4>Saved model files</h4>
-        {disk ? <DiskEstimateLine disk={disk} kind={kind} /> : <p>Saved file sizes are unavailable for these settings.</p>}
+        {disk ? <>
+          <DiskEstimateLine disk={disk} kind={kind} />
+          <p>A full checkpoint also keeps optimiser state and other information needed to resume training.</p>
+          {kind === "gpt" && <p>A snapshot keeps weights and metadata for using or inspecting the model.</p>}
+        </> : <p>Saved file sizes are unavailable for these settings.</p>}
       </div>
       <details className="memory-estimate__details">
         <summary>Why working memory is needed</summary>

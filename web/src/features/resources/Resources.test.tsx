@@ -42,9 +42,17 @@ describe("Resources", () => {
     expect(within(row).getByText(/A small neural network learns/)).toBeVisible();
     const experiment = within(row).getByText(/Change the learning rate/);
     expect(experiment).not.toBeVisible();
-    await userEvent.click(within(row).getByText("What to try"));
+    const user = userEvent.setup();
+    await user.click(within(row).getByText("What to try"));
     expect(experiment).toBeVisible();
+    const background = screen.getByText("How to choose a tool for an experiment", { exact: true });
+    const guideLink = screen.getByText("Start from zero: the learning path");
+    expect(guideLink).not.toBeVisible();
+    await user.click(background);
     expect(screen.getByRole("link", { name: "Start from zero: the learning path" })).toHaveAttribute("href", "/learn");
+    expect(screen.getByText(/After you understand how this lab turns text into tokens/)).toBeVisible();
+    await user.click(background);
+    expect(guideLink).not.toBeVisible();
     await screen.findByRole("complementary", { name: "Where to look next" });
     expect(fetch).not.toHaveBeenCalled();
   });

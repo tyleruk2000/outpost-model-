@@ -8,7 +8,9 @@
  */
 
 import type { SettingField } from "../../api/types";
+import { ControlAdvice } from "./ControlAdvice";
 import { type FormValues, switchIsOn, switchValue, trainFieldId } from "./form";
+import { settingGuidance } from "./settingGuidance";
 
 export interface BreakItProps {
   /** The kind's "switch" fields, in the form's order. */
@@ -27,8 +29,7 @@ export function BreakIt({ fields, values, onChange, idPrefix }: BreakItProps) {
     <fieldset className="train__group break-it">
       <legend className="train__group-title">{title}</legend>
       <p className="break-it__intro">
-        Each switch builds the model without one of its parts, to see what the part is for. What to look for is what happened when each was measured:
-        Tiny size, the built-in sample, three seeds, unless the switch says otherwise. To train a model with every part beside it, use a guided experiment.
+        Leave the switches clear for the usual GPT. Check one to remove a part and see what changes. To compare against the same build with every part kept, use a guided experiment.
       </p>
       <p className="break-it__removed" role="status">
         {removed.length > 0
@@ -40,6 +41,7 @@ export function BreakIt({ fields, values, onChange, idPrefix }: BreakItProps) {
           const inputId = trainFieldId(field.name);
           const helpId = `${idPrefix}-${field.name}-help`;
           const on = switchIsOn(field, values[field.name] ?? "");
+          const guidance = settingGuidance("gpt", field.name);
           return (
             <li key={field.name} className={`switch${on ? " switch--on" : ""}`}>
               <div className="switch__control">
@@ -57,19 +59,13 @@ export function BreakIt({ fields, values, onChange, idPrefix }: BreakItProps) {
                 {on ? <span className="switch__state">removed</span> : null}
               </div>
               <div className="switch__about">
-                <p className="field__help" id={helpId}>
-                  {field.help}
-                </p>
-                {field.look_for ? (
-                  <dl className="switch__facts">
-                    <dt>What to look for</dt>
-                    <dd>{field.look_for}</dd>
-                  </dl>
-                ) : null}
-                {field.why ? (
+                {guidance ? <ControlAdvice guidance={guidance} helpId={helpId} /> :
+                  <p className="field__help" id={helpId}>{field.help}</p>}
+                {field.look_for || field.why ? (
                   <details className="switch__why">
-                    <summary>Why it happens</summary>
-                    <p>{field.why}</p>
+                    <summary>Measured result and why</summary>
+                    {field.look_for && <p><strong>On the built-in sample.</strong> {field.look_for}</p>}
+                    {field.why && <p>{field.why}</p>}
                   </details>
                 ) : null}
               </div>

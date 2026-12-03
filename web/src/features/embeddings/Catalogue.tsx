@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
@@ -11,9 +11,9 @@ import { ExclusionRows, HeadingLabels, PassageCard, PassageInspector, sourceName
 import { useCorpusAction } from "./useCorpusAction";
 
 const stages = [
-  { visual: "text", label: "Choose sources", detail: "Start with a few documents.", why: "Their text sets what you can find." },
-  { visual: "pieces", label: "Inspect passages", detail: "See the extracts kept for search.", why: "Where text is cut can separate an answer from an exception." },
-  { visual: "compare", label: "Check saved grades", detail: "See which passages help answer a question.", why: "Later you can measure whether search finds them." },
+  { visual: "pieces", label: "Prepare passages", detail: "Split your documents into extracts a search can return.", why: "" },
+  { visual: "compare", label: "Grade examples", detail: "For a training question, identify a helpful passage and a reviewed unrelated one.", why: "" },
+  { visual: "scores", label: "Check search", detail: "Keep some questions out of training to check what search finds afterwards.", why: "" },
 ] satisfies FlowStep[];
 
 type Mode = "local" | "outpost_docs" | "jsonl";
@@ -33,6 +33,16 @@ export function Catalogue() {
   const previous: string = typeof state?.previousBundleId === "string" ? state.previousBundleId : "";
   const [advanced, setAdvanced] = useState(Boolean(previous));
   const [mode, setMode] = useState<Mode | null>(previous ? "local" : null);
+  const sourceId = useId();
+  const sourceChoices = useRef<HTMLDivElement>(null);
+  const [sourceFocusRequest, requestSourceFocus] = useState(0);
+  useEffect(() => {
+    if (!sourceFocusRequest) return;
+    const choices = sourceChoices.current;
+    const source = choices?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ??
+      choices?.querySelector<HTMLButtonElement>("button");
+    source?.focus();
+  }, [sourceFocusRequest]);
   const [lane, setLane] = useState<Lane>("authored");
   const publication = useCorpusAction<Summary>();
   const list = useInfiniteQuery({
@@ -72,14 +82,38 @@ export function Catalogue() {
           onClick={() => authored.run(corpusApi.authored)}>
           {lane === "authored" && authored.pending ? "Opening the example…" : "Open the field-station example"}
         </button>
-        <Link to={guideHref("docs/embedding-lab.md")}>Read the preparation guide</Link>
+        <button type="button" className="button" disabled={publication.pending}
+          aria-controls={sourceId} aria-expanded={advanced} onClick={() => {
+            setAdvanced(true);
+            requestSourceFocus(count => count + 1);
+          }}>Use my own documents</button>
+        <Link className="button" to="/train?kind=embedding">Train an embedding model from scratch</Link>
+        <Link className="button" to="/train?kind=minilm">Adapt a pretrained embedding model</Link>
       </div>
       {lane === "authored" && authored.pending && <Loading label="Preparing the field-station example" />}
       {authored.error !== undefined && <ErrorState error={authored.error} retry={() => authored.run(corpusApi.authored)} />}
-      <p>The example saves bundled passages and graded questions in the lab. Open it to see what a search can look through.</p>
-      <LearningFlow label="What you’ll prepare" steps={stages} />
-      <p>A <strong>corpus</strong> is the collection a search looks through. Here you’ll prepare short extracts called <strong>passages</strong>, then see which passages help answer saved questions.</p>
+      <p>A <strong>corpus</strong> holds the passages search can return. The field-station example saves sample passages and graded questions.</p>
+      <p>Training from scratch starts with fresh weights. Adapting MiniLM uses pretrained weights and requires separate local setup.</p>
+      <Link to={guideHref("docs/embedding-lab.md")}>Read the preparation guide</Link>
     </section>
+
+    <details className="corpus-panel" id={sourceId} open={advanced} onToggle={event => setAdvanced(event.currentTarget.open)}>
+      <summary>Prepare or import your own corpus</summary>
+      <div className="corpus-view-switch corpus-source-choices" role="group" aria-label="Preparation source" ref={sourceChoices}>
+        {([
+          ["local", "Prepare a local folder"],
+          ["outpost_docs", "Prepare from Outpost documentation"],
+          ["jsonl", "Import JSONL"],
+        ] as const).map(([kind, label]) => <button type="button" key={kind} className="button"
+          aria-pressed={mode === kind} disabled={publication.pending}
+          onClick={() => { if (mode !== kind) { publication.clear(); setMode(kind); } }}>{label}</button>)}
+      </div>
+      <p>Preparation copies the selected text into lab storage. Choose Markdown or plain text in a folder on the lab machine, use reviewed Outpost documentation, or import the lab’s JSONL format for corpora and grades.</p>
+      {(mode === "local" || mode === "outpost_docs") && <PrepareForm key={mode} mode={mode} bundles={bundles}
+        previous={previous} publication={publish("prepare")} />}
+      {mode === "jsonl" && <ImportForm publication={publish("import")} refreshCatalogue={refresh} />}
+      <p><Link to="/guides/embedding-lab#repeat-preparation-outside-the-browser">Prepare a corpus in the terminal</Link></p>
+    </details>
 
     <section className="corpus-panel" aria-labelledby="corpus-catalogue">
       <h2 id="corpus-catalogue">Saved corpora</h2>
@@ -100,28 +134,15 @@ export function Catalogue() {
           </li>)}
         </ul>
       </div>}
-      {list.isSuccess && !bundles.length && !unavailable.length && <Empty title="No saved corpora yet" hint="Open the example or prepare your own corpus below." />}
+      {list.isSuccess && !bundles.length && !unavailable.length && <Empty title="No saved corpora yet" hint="Open the example or prepare your own corpus above." />}
       {list.hasNextPage && !list.isFetchNextPageError && <button type="button" className="button" disabled={list.isFetchingNextPage}
         onClick={() => void list.fetchNextPage()}>{list.isFetchingNextPage ? "Loading corpora…" : "Load more corpora"}</button>}
     </section>
 
-    <details className="corpus-panel" open={advanced} onToggle={event => setAdvanced(event.currentTarget.open)}>
-      <summary>Prepare or import your own corpus</summary>
-      <p>Preparation copies the selected source text into lab storage. Choose a folder on the lab machine, use the reviewed Outpost documents, or import a JSONL file.</p>
-      <div className="corpus-view-switch" role="group" aria-label="Preparation source">
-        {([
-          ["local", "Prepare a local folder"],
-          ["outpost_docs", "Prepare from Outpost documentation"],
-          ["jsonl", "Import JSONL"],
-        ] as const).map(([kind, label]) => <button type="button" key={kind} className="button"
-          aria-pressed={mode === kind} disabled={publication.pending}
-          onClick={() => { if (mode !== kind) { publication.clear(); setMode(kind); } }}>{label}</button>)}
-      </div>
-      {(mode === "local" || mode === "outpost_docs") && <PrepareForm key={mode} mode={mode} bundles={bundles}
-        previous={previous} publication={publish("prepare")} />}
-      {mode === "jsonl" && <ImportForm publication={publish("import")} refreshCatalogue={refresh} />}
-      <p><Link to="/guides/embedding-lab#repeat-preparation-outside-the-browser">Prepare a corpus in the terminal</Link></p>
-    </details>
+    <section className="corpus-panel" aria-label="What training needs">
+      <LearningFlow label="What you’ll prepare" steps={stages} />
+      <p>A GPT text dataset supplies text for next-token practice. To train for document search, add questions and passage grades in the lab’s JSONL format.</p>
+    </section>
   </div>;
 }
 
@@ -266,7 +287,7 @@ function ImportForm({ publication, refreshCatalogue }: { publication: Publicatio
 
   return <div className="corpus-stack corpus-prepare">
     <h3>Import JSONL</h3>
-    <p>Choose one file up to 8 MiB (8,388,608 bytes). A label-only file names its base bundle and exact corpus ID. It adds questions or judgements to a new private bundle.</p>
+      <p>Choose one file in the lab’s versioned JSONL format, up to 8 MiB (8,388,608 bytes). A label-only file names its base bundle and exact corpus ID. It adds questions or judgements to a new private bundle.</p>
     <p><b>Why use JSONL?</b> This text format can carry a saved corpus and its grades between labs, one record per line.</p>
     <form className="corpus-stack" onSubmit={event => { event.preventDefault(); submit(); }}>
       <label>JSONL file

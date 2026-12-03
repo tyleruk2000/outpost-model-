@@ -167,7 +167,7 @@ describe("Train", () => {
       }),
     }));
     renderTrain(`/train?kind=embedding&bundle=${id}`);
-    expect(await screen.findByRole("heading", { name: "Train a scratch encoder" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Train an embedding model from scratch" })).toBeVisible();
     expect(await screen.findByRole("option", { name: "Training fixture · 1 eligible" })).toBeVisible();
     expect(screen.getByLabelText("Saved corpus")).toHaveValue(id);
     expect(fetch.mock.calls.some(([path]) => path === "/api/datasets" || path === "/api/tokenisers")).toBe(false);
@@ -222,13 +222,13 @@ describe("Train", () => {
     expect(choice).toHaveValue("gpt");
     expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
     await user.selectOptions(choice, "embedding");
-    expect(await screen.findByRole("heading", { name: "Train a scratch encoder" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Train an embedding model from scratch" })).toBeVisible();
     expect(screen.getByRole("figure", { name: "How the technician finds a passage" })).toHaveTextContent(/stored passage vectors.*same saved encoder.*rank.*optional answer/i);
     expect(screen.getByRole("figure", { name: "What training does" })).toHaveTextContent(/saved grades.*change the weights.*held-back/i);
     expect(screen.getByRole("link", { name: "Open the field-station example" })).toHaveAttribute("href", "/embeddings");
     expect(screen.queryByText("Practise this workflow in Terminal")).not.toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Guided experiments" }));
-    expect(screen.queryByRole("heading", { name: "Train a scratch encoder" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Train an embedding model from scratch" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Model kind")).not.toBeInTheDocument();
   });
 
@@ -314,6 +314,80 @@ describe("Train", () => {
     expect(fetch.mock.calls.some(([url, init]) => url === "/api/runs" && init?.method === "POST")).toBe(false);
   });
 
+  it("keeps width, frequency and removal trade-offs visible without focusing their controls", async () => {
+    const user = userEvent.setup();
+    const fetch = fakeFetch(routes());
+    renderTrain();
+    const width = await screen.findByLabelText("Width");
+    const widthRow = within(width.closest(".setting") as HTMLElement);
+    expect(width).not.toHaveFocus();
+    expect(width).toHaveAccessibleDescription(/how many numbers describe each token/i);
+    expect(widthRow.getByText("Higher", { exact: true })).toBeVisible();
+    expect(widthRow.getByText(/more weights, more memory and more work/)).toBeVisible();
+    expect(widthRow.getByText("Lower", { exact: true })).toBeVisible();
+    expect(widthRow.getByText(/fewer features/i)).toBeVisible();
+    const save = within(screen.getByLabelText("Save every").closest(".setting") as HTMLElement);
+    expect(save.getByText(/fewer full saves/i)).toBeVisible();
+    const seed = within(screen.getByLabelText("Seed", { exact: true }).closest(".setting") as HTMLElement);
+    expect(seed.getByText(/no better seed number/i)).toBeVisible();
+    expect(seed.queryByText("Higher", { exact: true })).not.toBeInTheDocument();
+    const mask = screen.getByRole("checkbox", { name: "No causal mask" });
+    const switchRow = within(mask.closest(".switch") as HTMLElement);
+    expect(switchRow.getByText("Keep causal mask")).toBeVisible();
+    expect(switchRow.getByText("Remove causal mask")).toBeVisible();
+    await user.click(mask);
+    expect(mask).toBeChecked();
+    expect(widthRow.getByText("Higher", { exact: true })).toBeVisible();
+    expect(fetch.mock.calls.some(([url, init]) => url === "/api/runs" && init?.method === "POST")).toBe(false);
+  });
+
+  it("puts the current after-training memory estimate before Start training", async () => {
+    const user = userEvent.setup();
+    fakeFetch(routes({
+      "POST /api/kinds/gpt/estimate": init => {
+        const { config } = JSON.parse(String(init?.body)) as { config: RunConfig };
+        if (config.block_size !== 16) return never();
+        return { body: {
+          ...fakeEstimate(config),
+          parameters: 102528,
+          memory: {
+            weights: { dtype: "float32", bytes: 410112 },
+            training: { device: "cpu", gradient_bytes: 410112, adamw_moment_bytes: 820224, core_tensor_bytes: 1640448,
+              batch_ids_bytes: 512, notes: ["activations_and_workspace_excluded"] },
+            inference: { device: "cpu", weight_bytes: 410112,
+              kv_cache: { bytes_per_context_token: 1024, max_context_tokens: 16, max_payload_bytes_per_sequence: 16384 } },
+          },
+        } };
+      },
+    }));
+    renderTrain("/train?block_size=16");
+    const start = within(await screen.findByRole("region", { name: "Before you start training" }));
+    const summary = await start.findByRole("region", { name: "Memory to run after training" });
+    const amount = await within(summary).findByText("426 kB");
+    expect(amount).toBeVisible();
+    expect(summary).toHaveTextContent("in accounted model arrays on CPU");
+    expect(summary).toHaveTextContent(/one reply at 16 context tokens/);
+    expect(summary).toHaveTextContent(/Temporary calculations.*more RAM/);
+    expect(summary.compareDocumentPosition(start.getByRole("button", { name: "Start training" })))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await user.click(within(summary).getByText("What this estimate includes"));
+    expect(within(summary).getByText("410,112 + 16,384 = 426,496 bytes")).toBeVisible();
+    expect(within(summary).getByRole("link", { name: "Measure a native reply in Chat" })).toHaveAttribute(
+      "href", "/guides/follow-a-chat-decision#measure-a-native-reply",
+    );
+
+    fireEvent.change(screen.getByLabelText("Context length"), { target: { value: "32" } });
+    expect(within(summary).queryByText("426 kB")).not.toBeInTheDocument();
+    expect(within(summary).getByText("Estimating memory for these settings…")).toBeVisible();
+  });
+
+  it("explains that the runtime estimate needs a fitted tokeniser", async () => {
+    fakeFetch(routes({ "/api/tokenisers": { body: [] } }));
+    renderTrain();
+    const summary = await screen.findByRole("region", { name: "Memory to run after training" });
+    expect(within(summary).getByText(/Choose a fitted tokeniser to estimate/)).toBeVisible();
+  });
+
   it("uses the chosen fitted vocabulary for exact per-position scores even without a memory estimate", async () => {
     const user = userEvent.setup();
     fakeFetch(routes({ "POST /api/kinds/gpt/estimate": never }));
@@ -356,7 +430,9 @@ describe("Train", () => {
     for (const field of fields) {
       const input = screen.getByLabelText(field.label);
       expect(input).toBeInTheDocument();
-      expect(screen.getByText(field.help)).toBeInTheDocument();
+      expect(input).toHaveAccessibleDescription(/\S/);
+      const row = input.closest(field.removes ? ".switch" : ".setting") as HTMLElement;
+      expect(row.querySelectorAll(".setting__limits dt").length).toBeGreaterThanOrEqual(2);
     }
     expect(screen.getByLabelText("Layers")).toHaveValue("2");
     expect(screen.getByLabelText("Learning rate")).toHaveValue("0.003");
@@ -386,6 +462,8 @@ describe("Train", () => {
     const estimate = within(await screen.findByRole("region", { name: "What this will train" }));
     expect(await estimate.findByText(/adjustable numbers inside the model/)).toBeVisible();
     expect(estimate.getByRole("link", { name: "What are parameters?" })).toHaveAttribute("href", "/guides/concepts-parameters");
+    const runtime = within(screen.getByRole("region", { name: "Memory to run after training" }));
+    expect(runtime.getByText("A runtime memory estimate is unavailable for these settings.")).toBeVisible();
   });
 
   it("starts from the settings in the address, as a run's page links to it", async () => {
@@ -509,15 +587,18 @@ describe("Train", () => {
   });
 
   it("shows the break-it switches in their own group, each with what to look for and why", async () => {
+    const user = userEvent.setup();
     fakeFetch(routes());
     renderTrain();
     const group = await screen.findByRole("group", { name: "Break it" });
     for (const field of fields.filter((item) => item.type === "switch" && item.removes)) {
       const toggle = within(group).getByRole("checkbox", { name: field.label });
       expect(toggle).not.toBeChecked();
-      expect(within(group).getByText(field.help)).toBeInTheDocument();
-      expect(within(group).getByText(field.look_for ?? "")).toBeInTheDocument();
-      expect(within(group).getByText(field.why ?? "")).toBeInTheDocument();
+      const row = within(toggle.closest(".switch") as HTMLElement);
+      expect(toggle).toHaveAccessibleDescription(/\S/);
+      await user.click(row.getByText("Measured result and why"));
+      expect(row.getByText(field.look_for ?? "")).toBeVisible();
+      expect(row.getByText(field.why ?? "")).toBeVisible();
     }
   });
 
@@ -532,7 +613,8 @@ describe("Train", () => {
     const group = await screen.findByRole("group", { name: "Evaluations, checkpoints and snapshots" });
     const setting = within(group).getByRole("checkbox", { name: "Save starting weights" });
     expect(setting).toBeChecked();
-    expect(setting).toHaveAccessibleDescription(/before the first training update.*disk space/);
+    expect(setting).toHaveAccessibleDescription(/before the first training update/);
+    expect(within(setting.closest(".setting") as HTMLElement).getByText(/uses extra disk space/)).toBeVisible();
     expect(within(group).getByRole("link", { name: "Short training experiment" })).toHaveAttribute("href", "/train/lesson");
     expect(within(group).getByRole("link", { name: "What are parameters?" })).toHaveAttribute("href", "/guides/concepts-parameters");
     if (!saveInitial) await user.click(setting);
@@ -753,16 +835,19 @@ describe("Train", () => {
     expect(await screen.findByRole("heading", { name: "No dataset is ready yet" })).toBeInTheDocument();
   });
 
-  it("shows what goes wrong too low and too high while a field has focus", async () => {
+  it("opens the width calculation on demand and keeps it open when focus moves", async () => {
     const user = userEvent.setup();
     fakeFetch(routes());
     renderTrain();
     const width = await screen.findByLabelText("Width");
-    const field = fields.find((item) => item.name === "n_embd");
-    expect(screen.queryByText(field?.too_low ?? "")).not.toBeInTheDocument();
-    await user.click(width);
-    expect(screen.getByText(field?.too_low ?? "")).toBeInTheDocument();
-    expect(screen.getByText(field?.too_high ?? "")).toBeInTheDocument();
+    const row = within(width.closest(".setting") as HTMLElement);
+    const calculation = row.getByText(/weight tables grow with width squared/);
+    expect(calculation).not.toBeVisible();
+    const technical = row.getByText("Technical detail");
+    await user.click(technical);
+    expect(calculation).toBeVisible();
+    width.focus();
+    expect(calculation).toBeVisible();
   });
 
   it("starts the run with the settings as numbers, then opens it", async () => {

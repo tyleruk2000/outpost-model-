@@ -9,6 +9,17 @@
   background: var(--section-surface);
   overflow-wrap: anywhere;
 }
+.learning-guide--compact {
+  display: block;
+  padding: var(--space-3) var(--space-4);
+}
+.learning-guide--compact > summary { color: var(--accent-ink); }
+.learning-guide__expanded {
+  display: grid;
+  gap: var(--space-4);
+  margin-block-start: var(--space-4);
+}
+.learning-guide__expanded > .learning-guide__detail { margin-block-start: 0; }
 .learning-guide__overview {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);

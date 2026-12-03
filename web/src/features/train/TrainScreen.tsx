@@ -4,10 +4,12 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
+import { useId } from "react";
 import { Link, NavLink, Route, Routes, useSearchParams } from "react-router";
 import type { KindInfo } from "../../api/types";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
+import { LearningGuide } from "../../components/LearningGuide";
 import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -19,6 +21,8 @@ import { MiniLMTrainForm } from "./MiniLMTrainForm";
 import { EmbeddingTrainForm } from "./EmbeddingTrainForm";
 import { EncoderAdmissionNotice, useEncoderAdmission, type EncoderAdmission } from "./EncoderAdmission";
 import { kindsQuery } from "./queries";
+import { ControlAdvice } from "./ControlAdvice";
+import { modelKindGuidance, modelKindLabels } from "./settingGuidance";
 import { TrainForm } from "./TrainForm";
 import { TrainingDiagrams } from "./TrainingDiagrams";
 import { TrainingLesson } from "./TrainingLesson";
@@ -56,6 +60,7 @@ export function TrainScreen() {
 }
 
 function TrainSettings({ admission, experiments = false }: { admission: EncoderAdmission; experiments?: boolean }) {
+  const kindHelpId = useId();
   const kinds = useQuery(kindsQuery);
   const [params, setParams] = useSearchParams();
   const id = experiments ? "gpt" : (params.get("kind") ?? "gpt");
@@ -76,20 +81,30 @@ function TrainSettings({ admission, experiments = false }: { admission: EncoderA
   const lede = experiments
     ? "Choose a question. Train two models on the same text and compare what happens when you change one setting."
     : "Set up and start a new experiment. Follow its progress and saved results in Runs.";
-  return <Page title="Train" guide={!experiments && id === "gpt" ? "train" : undefined} lede={lede}>
-      <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
+  return <Page title="Train" lede={lede}>
+    {!experiments && !!available.length && <div className="train-kind">
+      <label className="field">
+        <span className="field__label">Model kind</span>
+        <select className="field__input" value={id} aria-describedby={kindHelpId} onChange={event => {
+          // Preserve GPT URLs used by retry links. Changing model kind starts that form afresh.
+          setParams(event.target.value === "gpt" ? {} : { kind: event.target.value });
+        }}>
+          {!kind && <option value={id} disabled>{id || "No model kind selected"} · unavailable</option>}
+          {available.map(item => <option value={item.id} key={item.id}>{modelKindLabels[item.id] ?? item.name}</option>)}
+        </select>
+      </label>
+      <ControlAdvice helpId={kindHelpId} guidance={{
+        what: "Choose what the model will learn to do.",
+        choices: available.flatMap(item => {
+          const guidance = modelKindGuidance[item.id];
+          return guidance ? [[modelKindLabels[item.id] ?? item.name, guidance] as const] : [];
+        }),
+      }} />
+    </div>}
+    {!experiments && id === "gpt" && <LearningGuide topic="train" />}
+    <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
     <Tabs />
     <EncoderAdmissionNotice admission={admission} />
-    {!experiments && !!available.length && <label className="field">
-      <span className="field__label">Model kind</span>
-      <select className="field__input" value={id} onChange={event => {
-        // Preserve GPT URLs used by retry links. Changing model kind starts that form afresh.
-        setParams(event.target.value === "gpt" ? {} : { kind: event.target.value });
-      }}>
-        {!kind && <option value={id} disabled>{id || "No model kind selected"} · unavailable</option>}
-        {available.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
-      </select>
-    </label>}
     {form}
     {!experiments && id === "gpt" && <p><Link to="/microscope">Open Model microscope</Link> to follow a saved model from text to updated weights.</p>}
     {!experiments && kind?.id === "gpt" && <RunTrainingByHand stage="training" />}

@@ -95,6 +95,7 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
           <input className="field__input" id={nameId} type="text" value={name} placeholder="Enter a dataset name" required
             onChange={event => setName(event.target.value)} /></div>
         <h3>Sources in reading order</h3>
+        <p className="field__help">You can mix your files, pasted text and Hugging Face sources in this list. Switching source tabs keeps what you have added. The lab combines the selected text; it does not balance the amount from each source.</p>
         {entries.length === 0 ? <p className="field__help">Add a source to start your dataset.</p> :
           <ol className="source-list" aria-label="Sources in reading order">{entries.map(entry => <li key={entry.key}><span>{entry.label}</span>{" "}
             {uploadRecovery && entry.source.type === "upload" && <span className="field__help">Temporary upload ID: <code>{entry.source.id}</code> </span>}

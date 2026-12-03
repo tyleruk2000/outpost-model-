@@ -55,10 +55,7 @@ export function RecorderSetup({ status, busy, submit }: { status: RecorderStatus
   const active = status.history.find(capture => capture.id === runtime.session_id);
   const missing = setup.missing_prepared_assets.map(asset => asset === "outpost" ? "Outpost" : asset);
   return <>
-    <section className="rec-intro"><div><h2>Follow a question through three programs</h2>
-      <p><strong>Outpost</strong> searches its copied documents and builds messages. <strong>Ollama</strong> runs the selected model. The <strong>recorder</strong> saves the requests and replies that pass between them. Model lab lets you inspect those files.</p>
-      <p>This setup creates a separate Outpost library. Its private connection goes through the recorder to Ollama. Both run offline during the experiment.</p>
-    </div><GuideDiagram text={diagram} /></section>
+    <p>This experiment uses a separate Outpost library. Outpost and Ollama run offline during the experiment.</p>
     {assets && <section className="rec-section" aria-labelledby="rec-model-assets"><h2 id="rec-model-assets">Get a local model</h2>
       <p>Ollama runs Qwen3 0.6B, an already-trained model. Its weights are learned numbers used to predict the next token. Outpost can later add passages from your documents to a question.</p>
       <Facts rows={[
@@ -113,6 +110,10 @@ export function RecorderSetup({ status, busy, submit }: { status: RecorderStatus
       </div>
       <p>Stop setup removes the temporary Outpost instance and its library. Saved captures remain available to inspect.</p>
       {runtime.error && <p role="alert">{runtime.error}</p>}
+    </section>
+    <section className="rec-section">
+      <h2>How the recorder works</h2>
+      <GuideDiagram text={diagram} />
     </section>
     <IsolationReadings evidence={runtime.isolation} />
   </>;

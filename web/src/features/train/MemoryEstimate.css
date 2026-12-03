@@ -88,3 +88,25 @@
 .memory-estimate__details p {
   margin-block-start: var(--space-2);
 }
+
+.memory-estimate__runtime-summary {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-control);
+  border-radius: var(--radius-md);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.memory-estimate__runtime-summary h3 {
+  color: var(--ink-1);
+  font-size: var(--text-md);
+}
+
+.memory-estimate__runtime-amount {
+  color: var(--ink-1);
+  font-size: var(--text-xl);
+}

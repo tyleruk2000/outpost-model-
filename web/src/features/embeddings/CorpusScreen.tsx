@@ -6,7 +6,7 @@ import "./corpus.css";
 
 export function CorpusScreen() {
   const { bundleId } = useParams();
-  return <Page title="Embeddings" lede="Prepare the text and questions you’ll use to check document search."
+  return <Page title="Embeddings" lede="An embedding model, also called an encoder, turns questions and passages into lists of numbers that search can compare."
     actions={bundleId ? <Link className="button" to="/guides/embedding-lab">Preparation guide</Link> : undefined}>
     <div className="corpus corpus-stack">
       <nav className="corpus-view-switch" aria-label="Embeddings stages">
@@ -15,7 +15,7 @@ export function CorpusScreen() {
         <Link className="button" to="/embeddings/evaluate">Evaluate</Link>
       </nav>
       {bundleId ? <Bundle key={bundleId} id={bundleId} /> : <Catalogue />}
-      <p><Link to="/embeddings/inspect?base=minilm">Open the untouched MiniLM encoder</Link> to see how it turns text into a vector.</p>
+      <p><Link to="/embeddings/inspect?base=minilm">Inspect the untouched MiniLM model</Link></p>
     </div>
   </Page>;
 }

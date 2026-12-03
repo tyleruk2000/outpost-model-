@@ -13,24 +13,38 @@ const initial: Trace = {
   },
 };
 
-it("shows real network dimensions immediately when opening starting weights", () => {
+it("leads with starting weights and opens the feed-forward structure from its lesson and Explore", () => {
   renderWithApp(<TinyEvidence trace={{...initial,parameters:{...initial.parameters,
     "blocks.0.mlp.fc.weight":{shape:[3,2],after:[1,2,3,4,5,6]},
     "blocks.0.mlp.proj.weight":{shape:[2,3],after:[6,5,4,3,2,1]},
   }}} depth="Beginner"/>);
-  expect(screen.getByRole("region",{name:"Feed-forward network connections"})).toBeVisible();
-  expect(screen.getByRole("heading",{name:/2 → 3 → 2/})).toBeVisible();
-  expect(screen.getByText(/No sentence is flowing through this diagram/)).toBeVisible();
+  const saved = screen.getByRole("region", {name:"Saved weight evidence"});
+  expect(saved).toHaveTextContent("tok_emb.weight");
+  expect(saved).toHaveTextContent("-2");
+  expect(screen.queryByRole("region",{name:"Feed-forward network connections"})).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"View network connections"})).not.toBeInTheDocument();
   expect(screen.getByRole("button",{name:"Learn"})).toHaveAttribute("aria-pressed","true");
   fireEvent.change(screen.getByLabelText("Lesson"),{target:{value:"9"}});
   expect(screen.getByRole("heading",{name:"Feed-forward networks"})).toBeVisible();
   expect(screen.getByText(/The lesson is available; the missing part/)).toBeVisible();
+  expect(screen.getByRole("heading",{name:/2 → 3 → 2/})).toBeVisible();
+  expect(screen.getByText(/No sentence is flowing through this diagram/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Explore"}));
+  const network = screen.getByRole("region", {name:"Network diagram"});
+  fireEvent.click(within(network).getByRole("button", {name:"GELU"}));
+  expect(screen.getByRole("table",{name:"Saved coefficients for the selected feature"})).toHaveTextContent("Saved weight");
+  expect(screen.getByRole("combobox",{name:"Parameter"})).toHaveValue("blocks.0.mlp.fc.weight");
 });
 
 it("keeps completed checkpoint lessons available and opens actual weights from a gradient lesson",()=>{
   renderWithApp(<TinyEvidence trace={{...initial,step:32,observation:"checkpoint"}} depth="Beginner"/>);
   expect(screen.queryByText(/without a recorded lesson/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button",{name:"Pin this reading"})).not.toBeInTheDocument();
+  expect(screen.getByRole("region",{name:"Saved weight evidence"})).toHaveTextContent(/saved weights.*without a recorded training example/i);
+  fireEvent.click(screen.getByRole("button",{name:"Read the saved weight table"}));
+  expect(screen.getByLabelText("Inspect complete arrays")).toHaveFocus();
+  expect(screen.getByRole("group",{name:/Saved weight heatmap/})).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Learn"}));
   fireEvent.change(screen.getByLabelText("Lesson"),{target:{value:"16"}});
   fireEvent.click(screen.getByRole("button",{name:"Inspect these numbers"}));
   expect(screen.getByRole("group",{name:/Saved weight heatmap/})).toBeVisible();
@@ -148,7 +162,16 @@ it("starts a captured update at the text and keeps the selected occurrence and p
   renderWithApp(<TinyEvidence trace={{...captured, decoded_input_and_final_target:"aba"}} depth="Beginner" />);
   expect(screen.getByRole("button",{name:"Learn"})).toHaveAttribute("aria-pressed","true");
   expect(screen.queryByLabelText("Inspect complete arrays")).not.toBeInTheDocument();
+  const summary = screen.getByRole("region",{name:"What happened in this learning step"});
+  expect(summary).toHaveTextContent(/Guess before learning.*10%/);
+  expect(summary).toHaveTextContent(/same text again.*30%/);
+  expect(summary).toHaveTextContent("-2 → -1.75");
+  expect(within(summary).queryByText("aba")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Decoded training window")).toHaveTextContent("aba");
+  expect(screen.queryByRole("region",{name:"Feed-forward network connections"})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"Position 2, token 1"}));
+  expect(screen.getByRole("button",{name:"Position 2, token 1"})).toHaveFocus();
+  expect(summary).toHaveTextContent(/same text again.*80%/);
   fireEvent.click(screen.getByRole("button",{name:"Pin this reading"}));
   fireEvent.click(screen.getByRole("button",{name:"Position 1, token 0"}));
   for (const name of ["Explore","Inspect","Learn"]) fireEvent.click(screen.getByRole("button",{name}));
@@ -177,8 +200,8 @@ it.each([
 it("pins the exact feed-forward neuron chosen by keyboard and opens that captured array in Inspect", () => {
   const trace = {...captured, forward:{...captured.forward, mlp_input:{shape:[1,2,1],values:[10,20]}, mlp_output:{shape:[1,2,1],values:[30,40]}}};
   renderWithApp(<TinyEvidence trace={trace} depth="Beginner"/>);
-  fireEvent.click(screen.getByRole("button",{name:"View network connections"}));
-  expect(screen.getByLabelText("Current Tiny lesson")).toHaveFocus();
+  fireEvent.change(screen.getByLabelText("Lesson"),{target:{value:"9"}});
+  expect(screen.getByRole("region",{name:"Feed-forward network connections"})).toBeVisible();
   fireEvent.keyDown(screen.getByRole("button",{name:"After GELU column 2: 1"}),{key:"Enter"});
   fireEvent.click(screen.getByRole("button",{name:"Pin this reading"}));
   const pinned = screen.getByLabelText("Pinned Tiny reading");

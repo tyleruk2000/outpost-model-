@@ -74,8 +74,13 @@ test("reaches actual starting weights, editable Python and the bundled corpus fr
     expect(receipt.inputs).toBeUndefined();
     const opened = page.getByRole("region", { name: "Opened saved lesson" });
     await expect(opened).toBeFocused();
-    await expect(opened.getByRole("region", { name: "Feed-forward network connections" })).toContainText("8 → 32 → 8");
-    await variantCapture("tiny-starting-weights", width, theme, opened.getByRole("region", { name: "Feed-forward network connections" }));
+    const startWeights = opened.getByRole("region", { name: "Saved weight evidence" });
+    await expect(startWeights).toContainText(String(tokenWeights.after[0]));
+    const network = opened.getByRole("region", { name: "Feed-forward network connections" });
+    await expect(network).toHaveCount(0);
+    await variantCapture("tiny-starting-weights", width, theme, startWeights);
+    await opened.getByRole("combobox", { name: "Lesson", exact: true }).selectOption("9");
+    await expect(network).toContainText("8 → 32 → 8");
     expect(writes.slice(after)).toEqual(["/api/tiny-laboratory/runs", initialRead]);
 
     const editorLink = link("Open the Python editor");

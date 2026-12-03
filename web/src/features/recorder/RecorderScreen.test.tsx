@@ -40,6 +40,15 @@ it("only reads on entry, explains missing images, and submits Prepare only when 
   await userEvent.click(screen.getByRole("button", { name: "Prepare" }));
   expect(requests.mock.calls.some(([url, init]) => url === root + "/prepare" && init?.method === "POST")).toBe(true);
 });
+it("puts setup before the visible architecture diagram and keeps the separate-library scope in view", async () => {
+  const requests = open({ [root]: { body: status } });
+  const prepare = await screen.findByRole("button", { name: "Prepare" });
+  const diagram = screen.getByText("Offline boundary diagram");
+  expect(prepare.compareDocumentPosition(diagram) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(diagram).toBeVisible();
+  expect(screen.getByText(/separate Outpost library.*Outpost and Ollama run offline/)).toBeVisible();
+  expect(requests.mock.calls.map(([, init]) => init?.method)).toEqual(["GET"]);
+});
 it("explains a failed status read and retries without performing an action", async () => {
   let available = false;
   open({ [root]: () => available ? { body: status } : { status: 503, body: { error: { code: "offline", message: "Fixture unavailable", hint: "Check the local service." } } } });

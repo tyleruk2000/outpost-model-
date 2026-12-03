@@ -35,10 +35,13 @@ describe("Train memory estimate", () => {
     expect(within(memory).getByText("Training on MPS")).toBeVisible();
     expect(within(memory).getByText("4.0 kB")).toBeVisible();
     expect(within(memory).getByText("384 bytes")).toBeVisible();
+    expect(within(memory).getByText(/MPS and the CPU draw from the same system memory/)).toBeVisible();
     expect(within(memory).getByText("Runtime on CPU")).toBeVisible();
     expect(within(memory).getByText("1.5 kB")).toBeVisible();
     expect(within(memory).getByText(/nominal array payload for one sequence at full context \(12 tokens\)/)).toBeVisible();
     expect(within(memory).getByText("3.4 kB")).toBeVisible();
+    expect(within(memory).getByText(/A full checkpoint also keeps optimiser state/)).toBeVisible();
+    expect(within(memory).getByText(/A snapshot keeps weights and metadata/)).toBeVisible();
     const disclosure = within(memory).getByText("Why working memory is needed");
     expect(disclosure.closest("details")).not.toHaveAttribute("open");
     await user.click(disclosure);
@@ -73,7 +76,8 @@ describe("Train memory estimate", () => {
   it("does not display a cache amount for noncausal GPT", () => {
     const memory = { ...estimate.memory, inference: { device: "cpu" as const, weight_bytes: 1000 } };
     renderWithApp(<Estimate {...props} estimate={{ ...estimate, memory }} />);
-    expect(screen.getByText("This model recomputes the whole context without a key-value cache.")).toBeVisible();
+    expect(screen.getByText(/No key-value cache payload is included in this estimate/)).toBeVisible();
+    expect(screen.getByText(/When the model runs without a cache, it recomputes the whole context/)).toBeVisible();
     expect(screen.queryByText("1.5 kB")).not.toBeInTheDocument();
   });
 
@@ -88,6 +92,9 @@ describe("Train memory estimate", () => {
     renderWithApp(<MemoryEstimate memory={memory} disk={estimate.disk} kind="embedding" />);
     expect(screen.getByText("Training on CPU")).toBeVisible();
     expect(screen.getByText(/undo a failed update/)).toBeVisible();
+    const runtime = within(screen.getByRole("region", { name: "Memory to run after training" }));
+    expect(runtime.getByText(/FP32 weights for the embedding model trained from scratch/)).toBeVisible();
+    expect(runtime.getByText(/temporary arrays that depend on the input/)).toBeVisible();
     expect(screen.getByTestId("estimate-disk")).toHaveTextContent("including update 0");
     expect(screen.queryByText(/key-value cache/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/target IDs/)).not.toBeInTheDocument();

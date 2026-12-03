@@ -93,7 +93,7 @@ function LessonInputs({ datasets, tokenisers, initial }: {
     <div className="training-lesson__fields">
       <label className="field">
         <span className="field__label">Saved dataset</span>
-        <select className="field__input" value={dataset?.id ?? ""} disabled={pending}
+        <select className="field__input" value={dataset?.id ?? ""} disabled={pending} aria-describedby={`${helpId}-dataset`}
           onChange={event => changeInputs({ dataset_id: event.target.value })}>
           <option value="">Choose a ready dataset</option>
           {datasets.map(item => <option key={item.id} value={item.id}>{item.name}{item.private ? " (private)" : ""}</option>)}
@@ -109,11 +109,12 @@ function LessonInputs({ datasets, tokenisers, initial }: {
         </select>
       </label>
     </div>
+    <p id={`${helpId}-dataset`} className="field__help">Choose the text to practise on. Start with the built-in sample for a short comparison between starting and trained weights.</p>
     {unavailable && <p className="field__help" role="status">The saved selection is unavailable. Choose a ready dataset and one of its own ready tokenisers.</p>}
     <p id={helpId} className="field__help">
       {dataset && matching.length === 0
         ? <>There is no ready tokeniser for this dataset. <Link to="/tokenisers">Open Tokenisers</Link> to fit one or check its progress.</>
-        : "The tokeniser must have been fitted on the chosen dataset."}
+        : "The tokeniser must have been fitted on the chosen dataset. Choose Character for individual characters, Whole-word for known words, or Byte-pair for learned pieces."}
     </p>
     <div className="training-lesson__actions">
       <button type="submit" className="button button--primary" disabled={!canStart}>Start short training run</button>

@@ -38,6 +38,13 @@ function show(path: string, fixtures: Fixtures) {
 }
 
 describe("scratch checkpoint evidence", () => {
+  it.each(["inspect", "evaluate"])("names embedding models and offers training when there is no saved run to %s", async mode => {
+    show(`/embeddings/${mode}`, { "/api/runs": { body: [] } });
+    expect(await screen.findByRole("heading", { level: 1, name: new RegExp(`${mode} an embedding model`, "i") })).toBeVisible();
+    expect(await screen.findByRole("combobox", { name: "Embedding model" })).toHaveValue("");
+    expect(screen.getByRole("link", { name: "Train an embedding model from scratch" })).toHaveAttribute("href", "/train?kind=embedding");
+  });
+
   it("requires run-local private consent and discards a pending request after its saved step changes", async () => {
     const user = userEvent.setup();
     let signal: AbortSignal | null | undefined;

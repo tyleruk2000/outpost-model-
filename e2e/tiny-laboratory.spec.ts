@@ -1,42 +1,146 @@
 import { expect, test } from "@playwright/test";
+import type { Trace } from "../web/src/features/tiny/types";
+import { writeFileSync } from "node:fs";
 
-test("whole-word Tiny teaches initial, captured and checkpoint-only states", async ({page})=>{
+test("whole-word Tiny leads with each step's evidence and keeps the model diagram in its lesson and Explore", async ({page,baseURL},info)=>{
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
+  const writes:string[]=[];
+  const origin=new URL(baseURL!).origin;
+  await page.route("**/*",route=>{
+    if(new URL(route.request().url()).origin===origin)return route.continue();
+    errors.push("Unexpected request outside the lab");return route.abort();
+  });
+  page.on("request",request=>{if(request.method()==="POST")writes.push(new URL(request.url()).pathname);});
   await page.setViewportSize({width:1440,height:900});
   await page.goto("/tiny-laboratory");
+  const opened=page.getByRole("region",{name:"Opened saved lesson"});
+  const graph=opened.getByRole("region",{name:"Feed-forward network connections"});
+  const shape=()=>graph.locator("svg line").evaluateAll(lines=>lines.map(line=>["x1","y1","x2","y2"].map(name=>line.getAttribute(name))));
+  const firstCoefficient=()=>graph.getByRole("table",{name:"Saved coefficients for the selected feature"}).locator("tbody tr").first().locator("td").last().innerText();
+  const expandedCase=opened.getByRole("combobox",{name:"Lesson",exact:true});
+  const saved=opened.getByRole("region",{name:"Saved weight evidence"});
+  const mode=(name:string)=>opened.getByRole("button",{name,exact:true});
+  async function exploreGelu(){
+    await mode("Explore").press("Enter");
+    await opened.getByRole("region",{name:"Network diagram"}).getByRole("button",{name:/^GELU/}).press("Enter");
+    await expect(graph).toBeVisible();
+  }
+  async function observeStep(path:string, action:()=>Promise<void>){
+    const result=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith(path) && response.request().method()==="POST");
+    await action();
+    const response=await result;
+    expect(response.ok(),await response.text()).toBe(true);
+    return await response.json() as Trace;
+  }
+  async function capture(name:string,width:number,theme:string){
+    if(process.env.MODELLAB_TINY_PRIORITY_SCREENSHOTS){
+      await opened.screenshot({path:info.outputPath(`${name}-${width}-${theme.toLowerCase()}.png`),
+        style:".shell__header{visibility:hidden!important}"});
+    }
+  }
   await page.getByLabel("Recipe tokeniser").selectOption("word");
   await expect(page.getByRole("list",{name:"Whole-word pieces",exact:true})).toContainText("hen");
   await page.getByLabel("Planned updates").fill("2");
   await page.getByRole("button",{name:"Initialise",exact:true}).click();
   await expect(page.getByText(/Stopped at a saved boundary · 0 of 2/)).toBeVisible();
-  await page.getByRole("button",{name:"Begin with starting weights"}).click();
-  await expect(page.getByRole("region",{name:"Feed-forward network connections"})).toBeVisible();
-  await expect(page.getByRole("button",{name:"Learn",exact:true})).toHaveAttribute("aria-pressed","true");
-  for(const width of [1440,390]) {
+  const initial=await observeStep("/steps/0",()=>page.getByRole("button",{name:"Begin with starting weights"}).press("Enter"));
+  await expect(saved).toContainText(String(initial.parameters["tok_emb.weight"]!.after[0]));
+  await expect(graph).toHaveCount(0);
+  await expect(mode("Learn")).toHaveAttribute("aria-pressed","true");
+  for(const width of [1440,390]) for(const theme of ["Light","Dark"]) {
     await page.setViewportSize({width,height:900});
+    await page.getByRole("button",{name:theme,exact:true}).press("Enter");
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await capture("tiny-starting-weights",width,theme);
   }
+  await expandedCase.selectOption("9");
+  await expect(graph).toContainText("8 → 32 → 8");
+  const topology=await shape();
+  const initialCoefficient=+(await firstCoefficient());
+  expect(initialCoefficient).toBe(initial.parameters["blocks.0.mlp.fc.weight"]!.after[0]);
+  await exploreGelu();
+  expect(await shape()).toEqual(topology);
   if(process.env.MODELLAB_SCREENSHOTS_DIR){
     await page.setViewportSize({width:1440,height:900});
     await page.addStyleTag({content:".tiny-relations{max-width:700px}"});
-    await page.getByRole("region",{name:"Feed-forward network connections"}).screenshot({path:`${process.env.MODELLAB_SCREENSHOTS_DIR}/tiny-starting-network.png`,style:".shell__header{visibility:hidden!important}"});
+    await graph.screenshot({path:`${process.env.MODELLAB_SCREENSHOTS_DIR}/tiny-starting-network.png`,style:".shell__header{visibility:hidden!important}"});
   }
-  await page.getByRole("button",{name:"Run one update and capture"}).click();
+  const update=await observeStep("/steps/1",()=>page.getByRole("button",{name:"Run one update and capture"}).press("Enter"));
   await expect(page.getByRole("heading",{name:"Follow the saved update"})).toBeVisible();
   await expect(page.getByRole("region",{name:"Training example",exact:true})).toBeVisible();
   await expect(page.getByLabel("Decoded training window")).toContainText(/the|red|hen|cat|sat|mat/);
-  await page.getByRole("button",{name:"View network connections",exact:true}).press("Enter");
-  await expect(page.getByRole("region",{name:"Current Tiny lesson"})).toBeFocused();
-  await expect(page.getByRole("region",{name:"Feed-forward network connections"})).toContainText("8 → 32 → 8");
+  const story=opened.getByRole("region",{name:"What happened in this learning step"});
+  const format=new Intl.NumberFormat("en-GB",{style:"percent",maximumFractionDigits:2});
+  const target=update.targets![0]!;
+  const before=update.forward!.probabilities!.values[target]!;
+  const after=update.after_probabilities!.values[target]!;
+  await expect(story.getByRole("listitem").nth(2)).toContainText(format.format(before));
+  await expect(story.getByRole("listitem").nth(5)).toContainText(format.format(after));
+  const token=update.inputs![0]!;
+  const table=update.parameters["tok_emb.weight"]!;
+  const stride=table.shape[1]!;
+  const changed=table.before!.findIndex((value,cell)=>Math.floor(cell/stride)===token && value!==table.after[cell]);
+  expect(changed).toBeGreaterThanOrEqual(0);
+  await expect(story.getByRole("listitem").nth(4)).toContainText(`${table.before![changed]} → ${table.after[changed]}`);
+  const secondPosition=opened.getByRole("button",{name:/^Position 2,/});
+  await secondPosition.press("Enter");
+  await expect(secondPosition).toBeFocused();
+  await expect(story).toContainText("We follow position 2.");
+  await opened.getByRole("button",{name:/^Position 1,/}).press("Enter");
+  await expect(graph).toHaveCount(0);
+  const beforeReading=writes.length;
+  for(const width of [1440,390]) for(const theme of ["Light","Dark"]){
+    await page.setViewportSize({width,height:900});
+    await page.getByRole("button",{name:theme,exact:true}).press("Enter");
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await capture("tiny-captured-update",width,theme);
+  }
+  await expandedCase.selectOption("9");
+  await expect(graph).toContainText("forward pass before update 1");
+  expect(await shape()).toEqual(topology);
+  await exploreGelu();
+  await mode("Inspect").press("Enter");
+  await expect(opened.getByLabel("Forward array")).toHaveValue("mlp_activation");
+  await expect(graph.getByRole("button",{name:`After GELU column 0: ${update.forward!.mlp_activation!.values[0]}`,exact:true})).toBeVisible();
+  expect(writes.length).toBe(beforeReading);
   await page.getByLabel("Steps to continue").fill("1");
   await page.getByRole("button",{name:"Continue",exact:true}).click();
   await expect(page.getByText(/Experiment complete · 2 of 2/)).toBeVisible();
-  await page.getByRole("button",{name:"Open these saved numbers"}).click();
-  await expect(page.getByRole("button",{name:"Learn",exact:true})).toHaveAttribute("aria-pressed","true");
-  await page.getByRole("combobox",{name:"Lesson",exact:true}).selectOption("9");
+  const checkpoint=await observeStep("/steps/2/weights",()=>page.getByRole("button",{name:"Open these saved numbers"}).press("Enter"));
+  await expect(mode("Learn")).toHaveAttribute("aria-pressed","true");
+  await expect(saved).toContainText("without a recorded training example");
+  await expect(story).toHaveCount(0);
+  await expect(graph).toHaveCount(0);
+  expect(checkpoint.inputs).toBeUndefined();
+  expect(checkpoint.forward).toBeUndefined();
+  await capture("tiny-checkpoint-only",390,"Dark");
+  await saved.getByRole("button",{name:"Read the saved weight table"}).press("Enter");
+  const inspector=opened.getByRole("region",{name:"Inspect complete arrays"});
+  await expect(inspector).toBeFocused();
+  await expect.poll(async()=>{
+    const panel=await inspector.boundingBox();
+    const header=await page.locator(".shell__header").boundingBox();
+    return !!panel && !!header && panel.y>=header.y+header.height;
+  }).toBe(true);
+  await expect(opened.getByRole("group",{name:/Saved weight heatmap/})).toBeVisible();
+  await mode("Learn").press("Enter");
+  await expandedCase.selectOption("9");
   await expect(page.getByRole("heading",{name:"Feed-forward networks",exact:true})).toBeVisible();
   await expect(page.getByText(/No sentence is flowing through this diagram/)).toBeVisible();
+  await exploreGelu();
+  expect(await shape()).toEqual(topology);
+  const finalCoefficient=+(await firstCoefficient());
+  expect(finalCoefficient).toBe(checkpoint.parameters["blocks.0.mlp.fc.weight"]!.after[0]);
+  expect(finalCoefficient).not.toBe(initialCoefficient);
   const runId=await page.getByRole("combobox",{name:"Lesson run",exact:true}).inputValue();
+  if(process.env.MODELLAB_TINY_PRIORITY_SCREENSHOTS){
+    writeFileSync(info.outputPath("native-evidence.json"),JSON.stringify({
+      runId, steps:[initial.step,update.step,checkpoint.step], unchangedConnections:topology.length,
+      initialCoefficient, finalCoefficient, target, before, after,
+      changedWeight:[table.before![changed],table.after[changed]],
+      activation:update.forward!.mlp_activation!.values[0],
+    },null,2));
+  }
   const runInfo=await (await page.request.get(`/api/tiny-laboratory/runs/${runId}`)).json();
   expect(runInfo.tokeniser_type).toBe("word");
   await page.goto(`/tokenisers/${runInfo.tokeniser_id}`);
@@ -58,9 +162,9 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
   await page.getByRole("button", {name: "Begin with starting weights"}).press("Enter");
   await expect(page.getByRole("heading", {name:"Where the numbers start"})).toBeVisible();
   await expect(page.getByRole("button",{name:"Learn",exact:true})).toHaveAttribute("aria-pressed","true");
+  await page.getByRole("combobox",{name:"Lesson",exact:true}).selectOption("9");
   await expect(page.getByRole("region",{name:"Feed-forward network connections"})).toContainText("8 → 32 → 8");
   await expect(page.getByText(/No sentence is flowing through this diagram/)).toBeVisible();
-  await page.getByRole("combobox",{name:"Lesson",exact:true}).selectOption("9");
   await expect(page.getByRole("heading",{name:"Feed-forward networks",exact:true})).toBeVisible();
   await page.getByRole("button", {name: "Run one update and capture"}).click();
   await expect(page.getByText(/Stopped at a saved boundary · 1 of 3/)).toBeVisible();
@@ -71,9 +175,8 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
     return !!lesson && !!header && lesson.y >= header.y + header.height;
   }).toBe(true);
   await expect(page.getByRole("heading", {name:"What follows this piece in the training text?"})).toBeVisible();
-  await page.getByRole("button",{name:"View network connections",exact:true}).press("Enter");
+  await page.getByRole("combobox",{name:"Lesson",exact:true}).selectOption("9");
   await expect(page.getByRole("region",{name:"Feed-forward network connections"})).toBeVisible();
-  await expect(page.getByRole("region",{name:"Current Tiny lesson"})).toBeFocused();
   await page.getByRole("combobox",{name:"Lesson",exact:true}).selectOption("0");
   await page.getByRole("button", {name:"Reveal the answer"}).click();
   await expect(page.getByLabel("Expected next piece")).toBeVisible();

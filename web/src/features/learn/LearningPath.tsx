@@ -124,7 +124,7 @@ export function LearningPath() {
   return <Page title="Learning path" lede="Start with no assumed knowledge. Follow a small model from examples to predictions, then connect those ideas to real applications.">
     <section className="section" aria-label="Choose your starting point">
       <h2>First time here?</h2>
-      <p>Start with the built-in text in Tiny laboratory. Initialise a real small model, see its starting network, then capture one update to follow how its numbers change. You do not need to prepare a dataset first.</p>
+      <p>Start with the built-in text in Tiny laboratory. Initialise a real small model, inspect its starting weights, then capture one update to follow how its numbers change. You do not need to prepare a dataset first.</p>
       <Link className="button button--primary" to="/tiny-laboratory">Start with a tiny model</Link>
       <p>Already have a saved model? Open its verified training example below.</p>
       <Link className="button" to="/learn/follow">Follow one real example through the model</Link>

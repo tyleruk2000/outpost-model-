@@ -10,7 +10,7 @@ export function LearningStory({ trace, position }: { trace: Trace; position: num
   if (!trace.inputs || !trace.targets || !trace.forward) return <section className="tiny-example" aria-label="What happened in this learning step">
     <h4>{trace.step === 0 ? "A model exists before it has learned" : "A saved model, without a recorded lesson"}</h4>
     <p>{trace.step === 0 ? "No learning update has happened. The model already has its tables of numbers: most weights are random, biases are zero and normalisation scales are one. Your text has not yet changed them." : "These saved weights can make predictions. This checkpoint did not record the temporary calculations that changed them."}</p>
-    <p>Choose “Run one update and capture” to watch a real piece of training text change the model’s numbers.</p>
+    <p>Open a captured update to see a real piece of training text and the numbers from its update.</p>
   </section>;
   const target = trace.targets[position]!;
   const width = trace.forward.probabilities?.shape.at(-1) ?? 0;
@@ -24,9 +24,7 @@ export function LearningStory({ trace, position }: { trace: Trace; position: num
   const highest = choices.length ? choices.indexOf(Math.max(...choices)) : undefined;
   return <section className="tiny-example tiny-story" aria-label="What happened in this learning step">
     <h4>What did the model practise, and what changed?</h4>
-    {trace.decoded_input_and_final_target && <blockquote>{trace.decoded_input_and_final_target}</blockquote>}
-    {!trace.decoded_input_and_final_target && <p className="tiny-note">This older capture retained token pieces, not a decoded excerpt. The pieces below are shown separately; joining them is not always faithful to the original text.</p>}
-    <p>We follow position {position + 1}. The answer comes from the next piece of the original text. Select another piece above to follow that prediction.</p>
+    <p>We follow position {position + 1}. The answer comes from the next piece of the original text. Choose a different input position in Training example to follow that prediction.</p>
     <ol className="tiny-story-steps">
       <li><strong>1 · Read the text so far</strong><span>{trace.inputs.slice(0, position + 1).map((id, i) => <code key={i}>{tokenText(trace.vocabulary ?? [], id)} </code>)}</span><small>Later pieces are hidden from this prediction.</small></li>
       <li><strong>2 · Expected next piece</strong><span>{tokenText(trace.vocabulary ?? [], target)}</span><small>Token ID {target}. This is the answer supplied by the dataset.</small></li>

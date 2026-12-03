@@ -104,6 +104,7 @@
 
 .setting__label-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: var(--space-3);
@@ -153,25 +154,45 @@
 
 .setting__limits {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-1);
   margin: 0;
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
 
 .setting__limits dt {
-  color: var(--ink-3);
-  font-weight: var(--weight-medium);
+  display: inline;
+  margin-inline-end: var(--space-2);
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
 }
 
 .setting__limits dd {
+  display: inline;
   margin: 0;
 }
 
-div.setting__limits {
-  display: flex;
-  flex-direction: column;
+.setting__technical {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.setting__technical p {
+  margin-block-start: var(--space-1);
+}
+
+.train-kind {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.train-kind .field {
+  max-inline-size: 23rem;
 }
 
 .presets {
@@ -190,11 +211,6 @@ div.setting__limits {
   background: var(--accent-wash);
   border-color: var(--accent);
   color: var(--accent-ink);
-}
-
-.presets__help {
-  color: var(--ink-3);
-  font-size: var(--text-sm);
 }
 
 .estimate {
@@ -345,20 +361,10 @@ div.setting__limits {
   font-size: var(--text-sm);
 }
 
-.switch__facts {
-  margin: 0;
-}
-
-.switch__facts dt,
 .experiment__label {
   color: var(--ink-3);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
-}
-
-.switch__facts dd {
-  margin: 0;
-  color: var(--ink-1);
 }
 
 .switch__why,

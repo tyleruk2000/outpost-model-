@@ -118,8 +118,10 @@ export function FeedForwardRelationships({ trace, position, array, column, onSel
   return <section className="tiny-relations" aria-label="Feed-forward network connections">
     <h4>Transform each position’s information: {widths.join(" → ")}</h4>
     <p>During a prediction, attention mixes information across text positions. This network then transforms each position separately, using the same current weights. Each circle is one numerical feature, not a word or a token. Select a circle to inspect {captured ? "its recorded value" : "its saved connections"}. Use arrow keys to move between dots.</p>
-    {!captured && <p><strong>The network exists before training.</strong> These dimensions come from the saved weight tables at step {trace.step}.
-      No sentence is flowing through this diagram: no input values were recorded in this save. The dots show where values will be calculated, not measured activations.</p>}
+    <p className="tiny-note"><strong>The connections stay in the same places as the model trains.</strong> Highlighted lines touch the selected feature.
+      {captured ? ` Its values come from position ${position + 1} in the forward pass before update ${trace.step}.` :
+        ` Its coefficients come from the weight tables saved at step ${trace.step}.`}</p>
+    {!captured && <p>No sentence is flowing through this diagram. This save contains the weights and has no recorded input values.</p>}
     <svg viewBox="0 0 600 490" className="tiny-mlp-diagram" aria-label="Actual feed-forward dimensions and connections" role="group">
       {[0, 1].flatMap(layer => Array.from({ length: widths[layer]! }, (_, i) => Array.from({ length: widths[layer + 1]! }, (_, j) => <line key={`${layer}-${i}-${j}`} x1={70 + layer * 230} y1={y(layer, i)} x2={70 + (layer + 1) * 230} y2={y(layer + 1, j)} className={(selected.layer === layer + 1 && selected.column === j) || (selected.layer === layer && selected.column === i) ? "is-selected" : undefined}/>)))}
       {widths.map((width, layer) => <g key={layer}><text x={70 + layer * 230} y="18">{labels[layer]}</text><text x={70 + layer * 230} y="478">{width} values</text>
@@ -139,7 +141,6 @@ export function FeedForwardRelationships({ trace, position, array, column, onSel
           className={selected.layer === layer && selected.column === column ? "is-selected" : undefined}/>)}
       </g>)}
     </svg>
-    <p className="tiny-note">Lines show actual matrix connections; their colour does not encode strength. Highlighted lines touch the selected feature. GELU acts after expansion and before the second projection.</p>
     <div className="tiny-cell-facts" aria-live="polite"><strong>{labels[selected.layer]} · column {selected.column}</strong>
       {captured ? <p>Position {position + 1}: {arrays[selected.layer]!.values[position * widths[selected.layer]! + selected.column]}</p>
         : <p>Each line uses one saved weight to multiply an incoming value. The results are added, with a bias where present. GELU smoothly transforms each expanded number before the second projection.</p>}

@@ -19,32 +19,56 @@ const guideLabels = {
   resources: "Read about the tools by topic",
 } satisfies Record<Exclude<LearningTopic, "settings">, string>;
 
-/** Orientation stays visible; optional depth does not bury the playground controls. */
+const compactLabels: Partial<Record<LearningTopic, string>> = {
+  downloads: "How downloads and preparation fit together",
+  storage: "How saved steps use disk space",
+  settings: "How other programs use the chat API",
+  resources: "How to choose a tool for an experiment",
+};
+
+/** Core lessons stay visible; support-page background opens beside the useful controls. */
 export function LearningGuide({ topic }: { topic: LearningTopic }) {
   const guide: LearningStep = learningSteps[topic];
   const title = useId();
-  return <section className="learning-guide" aria-labelledby={title}>
-    <div className="learning-guide__overview">
-      <div className="learning-guide__intro">
-        <h2 id={title}>{guide.title}</h2>
-        <p>{introductions[topic] ?? guide.what}</p>
-      </div>
-      <LearningFlow label="Follow the steps" steps={learningFlows[topic]} />
+  const overview = <div className="learning-guide__overview">
+    <div className="learning-guide__intro">
+      <h2 id={title}>{guide.title}</h2>
+      <p>{introductions[topic] ?? guide.what}</p>
     </div>
-    <p className="learning-guide__action"><strong>Try this first.</strong> {firstActions[topic]}</p>
+    <LearningFlow label="Follow the steps" steps={learningFlows[topic]} />
+  </div>;
+  const action = <p className="learning-guide__action"><strong>Try this first.</strong> {firstActions[topic]}</p>;
+  const example = <div className="learning-guide__detail">
+    {guide.why && <><p>{guide.what}</p><p><strong>Why this step matters.</strong> {guide.why}</p></>}
+    <p><strong>For example.</strong> {guide.example}</p>
+    <p><strong>Try the experiment.</strong> {guide.try}</p>
+    <p><strong>What the result means.</strong> {guide.notice}</p>
+    <p><strong>In a real project.</strong> {guide.real}</p>
+  </div>;
+  const links = <>
+    <Link to="/learn">Start from zero: the learning path</Link>
+    {topic !== "settings" && <Link to={guideForScreen[topic]}>{guideLabels[topic]}</Link>}
+  </>;
+  const compactLabel = compactLabels[topic];
+  if (compactLabel) return <details className="learning-guide learning-guide--compact">
+    <summary>{compactLabel}</summary>
+    <div className="learning-guide__expanded">
+      {overview}
+      {action}
+      {example}
+      <div className="learning-guide__footer">{links}</div>
+    </div>
+  </details>;
+
+  return <section className="learning-guide" aria-labelledby={title}>
+    {overview}
+    {action}
     <div className="learning-guide__footer">
       <details>
         <summary>Worked example and full explanation</summary>
-        <div className="learning-guide__detail">
-          {guide.why && <><p>{guide.what}</p><p><strong>Why this step matters.</strong> {guide.why}</p></>}
-          <p><strong>For example.</strong> {guide.example}</p>
-          <p><strong>Try the experiment.</strong> {guide.try}</p>
-          <p><strong>What the result means.</strong> {guide.notice}</p>
-          <p><strong>In a real project.</strong> {guide.real}</p>
-        </div>
+        {example}
       </details>
-      <Link to="/learn">Start from zero: the learning path</Link>
-      {topic !== "settings" && <Link to={guideForScreen[topic]}>{guideLabels[topic]}</Link>}
+      {links}
     </div>
   </section>;
 }

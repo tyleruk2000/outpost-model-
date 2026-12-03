@@ -1,5 +1,4 @@
 import { Link } from "react-router";
-import { LearningStory } from "./TinyTeaching";
 import type { Trace } from "./types";
 
 // These are explanations of operations, never substitute activations for a save.
@@ -30,9 +29,8 @@ export function CheckpointLesson({trace, chapter}: {trace:Trace; chapter:number}
   const [title, explanation] = readings[chapter]!;
   return <>
     <h5>{title}</h5><p>{explanation}</p>
-    <p><strong>The lesson is available; the missing part is the recorded example.</strong> This save contains weights at step {trace.step}.
-      No sentence-specific activations, attention or gradients are being invented. You can inspect the saved weights now; open a captured step to follow its actual input and calculations.</p>
-    {chapter===0 && trace.step===0 && <LearningStory trace={trace} position={0}/>}
+    {chapter!==0 && <p><strong>The lesson is available; the missing part is the recorded example.</strong> This save contains weights at step {trace.step}.
+      Open a captured step to see its recorded input, activations, attention and gradients.</p>}
     <p><Link to="/guides/tiny-laboratory">Read the Tiny laboratory guide</Link></p>
   </>;
 }

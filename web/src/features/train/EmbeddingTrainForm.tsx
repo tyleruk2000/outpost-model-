@@ -3,7 +3,6 @@ import { useId, useState } from "react";
 import { Link } from "react-router";
 import { runsQuery } from "../../api/queries";
 import type { KindInfo, SettingField } from "../../api/types";
-import { ContextHelp } from "../../components/ContextHelp";
 import { formatCount } from "../../components/format";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -16,6 +15,8 @@ import { EvidenceText, GradeLabel } from "../embeddings/Grades";
 import { locationsQuery } from "../storage/locations";
 import { useDebounced } from "../tokenisers/useDebounced";
 import { parseField } from "./form";
+import { ControlAdvice } from "./ControlAdvice";
+import { bundleGuidance } from "./settingGuidance";
 import { estimateQuery } from "./queries";
 import type { EncoderAdmission } from "./EncoderAdmission";
 import { DiskEstimateLine, MemoryEstimate } from "./MemoryEstimate";
@@ -34,6 +35,7 @@ const fieldType = (field: SettingField): SettingField["type"] => {
 export function EmbeddingTrainForm({ kind, bundleId, selectBundle, admission }: {
   kind: KindInfo; bundleId: string; selectBundle: (id: string) => void; admission: EncoderAdmission;
 }) {
+  const bundleHelp = useId();
   const catalogue = useInfiniteQuery({ ...volatileReads, queryKey: catalogueKey,
     queryFn: ({ pageParam, signal }) => corpusApi.list(pageParam, signal),
     initialPageParam: null as string | null, getNextPageParam: page => page.next_after });
@@ -41,7 +43,8 @@ export function EmbeddingTrainForm({ kind, bundleId, selectBundle, admission }: 
     queryFn: ({ signal }) => corpusApi.detail(bundleId, signal), enabled: !!bundleId });
   const bundles = catalogue.data?.pages.flatMap(page => page.items) ?? [];
   return <section className="corpus corpus-panel scratch-train" aria-labelledby="scratch-train-title">
-    <h2 id="scratch-train-title" className="corpus-heading">Train a scratch encoder</h2>
+    <h2 id="scratch-train-title" className="corpus-heading">Train an embedding model from scratch</h2>
+    <p>This embedding model is a scratch encoder. It turns each question or passage into a list of numbers. Search compares those lists to rank passages for a question.</p>
     <p><strong>Field-station example.</strong> A technician asks how to fill the brine pump before powering it. The manual calls this “priming”. A useful search should find the instruction even when the words differ.</p>
     <LearningFlow label="How the technician finds a passage" steps={[
       { visual: "save", label: "Prepare the manuals", detail: "Split the documents into passages. Run each passage through the encoder and save the numbers as stored passage vectors.", why: "The search can look up those numbers for each new question." },
@@ -64,7 +67,7 @@ export function EmbeddingTrainForm({ kind, bundleId, selectBundle, admission }: 
     </details>
     <div className="corpus-fields">
       <label>Saved corpus
-        <select value={bundleId} onChange={event => selectBundle(event.target.value)}>
+        <select value={bundleId} aria-describedby={bundleHelp} onChange={event => selectBundle(event.target.value)}>
           <option value="">Choose a prepared corpus</option>
           {bundleId && !bundles.some(bundle => bundle.bundle_id === bundleId) &&
             <option value={bundleId}>{detail.data?.label ?? bundleId}</option>}
@@ -74,6 +77,7 @@ export function EmbeddingTrainForm({ kind, bundleId, selectBundle, admission }: 
         </select>
       </label>
     </div>
+    <ControlAdvice guidance={bundleGuidance} helpId={bundleHelp} />
     {catalogue.isPending && <Loading label="Loading prepared corpora" />}
     {catalogue.isError && <ErrorState error={catalogue.error} retry={() => void (catalogue.isFetchNextPageError ? catalogue.fetchNextPage() : catalogue.refetch())} />}
     {catalogue.hasNextPage && !catalogue.isFetchNextPageError && <button type="button" className="button"
@@ -146,15 +150,7 @@ function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
       </div>
       <details>
         <summary>Training settings</summary>
-        <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
-          <p className="field__help">Training temperature changes how strongly score differences affect the loss for each question.</p>
-          <ContextHelp term="encoder training settings">
-            <p>The lab divides each allowed similarity score by the training temperature before giving the passages their shares. A lower temperature makes the highest scores take more of the total share. The loss falls as known answers receive more of that share.</p>
-            <p>Questions per update sets the maximum number of training questions in a batch. The seed sets the starting weights and the order in which the lab picks questions.</p>
-            <p>Context is the limit on pieces per question or passage. Coordinates are the numbers in its vector. The encoder compares the full lists of numbers when it ranks passages.</p>
-            <Link to="/guides/embedding-training#6-turn-scores-into-a-penalty-then-change-the-weights">Follow the exact loss calculation</Link>
-          </ContextHelp>
-        </div>
+        <p className="field__help">Start with the shown Tiny CPU settings. <Link to="/guides/embedding-training#6-turn-scores-into-a-penalty-then-change-the-weights">Follow the exact loss calculation</Link> to see how a setting changes an update.</p>
         {fields.map(field => {
           const inputId = `${prefix}-${field.name}`;
           const problem = problems[field.name];
@@ -165,7 +161,7 @@ function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
               setValues(current => ({ ...current, [field.name]: event.target.value }));
               if (admission.state.status === "refused") admission.clear();
             } };
-          return <SettingRow key={field.name} field={field} inputId={inputId} helpId={`${inputId}-help`} problemId={`${inputId}-problem`} problem={problem}>
+          return <SettingRow key={field.name} kind="embedding" field={field} inputId={inputId} helpId={`${inputId}-help`} problemId={`${inputId}-problem`} problem={problem}>
             {field.name === "checkpoint_location_id" ? <>
               <select {...control} value={locationId}>
                 <option value="local">Lab data folder</option>
@@ -205,6 +201,7 @@ function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
 }
 
 function TrainingPrediction({ bundleId }: { bundleId: string }) {
+  const questionHelp = useId();
   const list = useQuery({ ...volatileReads, queryKey: ["encoder-training-question-list", bundleId],
     queryFn: ({ signal }) => corpusApi.questions(bundleId, "train", null, signal) });
   const examples = list.data?.items.filter(item => item.use === "train_example") ?? [];
@@ -222,9 +219,10 @@ function TrainingPrediction({ bundleId }: { bundleId: string }) {
     {list.isPending && <Loading label="Finding a graded training question" />}
     {list.isError && <ErrorState error={list.error} retry={() => void list.refetch()} />}
     {list.isSuccess && !examples.length && <p>Open the saved questions to see the evidence available for this corpus.</p>}
-    {!!examples.length && <label>Training question<select value={selected} onChange={event => setSelection(event.target.value)}>
+    {!!examples.length && <><label>Training question<select value={selected} aria-describedby={questionHelp} onChange={event => setSelection(event.target.value)}>
       {examples.map(item => <option key={item.id} value={item.id}>{item.text}</option>)}
-    </select></label>}
+    </select></label>
+      <p className="field__help" id={questionHelp}>Choose a question to read its saved passage grades. The run uses the corpus’s eligible training questions.</p></>}
     {selected && query.isPending && <Loading label="Reading the saved grades" />}
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
     {!!candidates.length && <TableScroll label="Passages and grades for this training question">
