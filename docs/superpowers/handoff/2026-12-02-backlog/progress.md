@@ -675,3 +675,9 @@ and training controls. Production build passed. `.13.6`–`.13.9` and `.13.10.1`
 are closed. README/screenshots match; guarded deployment follows. The broad
 review `.13.10` and its deep-state child `.13.10.2` remain open. See
 [release evidence](../2026-12-03-training-clarity/release.md).
+
+Eleventh release is live from `2457a9d` at the unchanged home-network address.
+All 405 owner files and their exact inventory/hash map survived the guarded
+restart and read-only browser checks. Four desktop/narrow/light/dark combinations
+passed with no writes, outside calls or page errors. See
+[deployment evidence](../2026-12-03-training-clarity/deployment.md).
