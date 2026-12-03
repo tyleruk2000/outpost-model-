@@ -39,9 +39,15 @@ budget can stop a reply even if most of the context window is free. A longer
 reply can keep writing while the window slides. One limit controls work for a
 reply and the other controls how much goes into each prediction.
 
-Use **Show the exact text sent to the model** and **Show the tokens the model
-read** to see the script, its token count and which earlier tokens fell
-outside the first context window. A generated token is read only when another
+Open **Explore context** beside the conversation to inspect the selected reply.
+Its exact script shows what the app assembled before generation. Its token view
+shows the latest recorded prediction's input: which earlier tokens fitted and
+which fell outside the window. Selecting an earlier reply changes the reply being
+read; this overview still shows that reply's latest prediction, rather than an
+arbitrary selected token's decision. **Explain this reply** has the individual
+decision readings.
+
+A generated token is read only when another
 prediction uses it. The last generated token in one reply might be included in
 a later turn if it is carried into that turn's script and fits. The server
 carries finished reply IDs where available so it can use exactly the pieces

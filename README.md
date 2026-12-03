@@ -105,9 +105,16 @@ Start with **Learning path** for a visual introduction from tokens to a
 real saved checkpoint, or read [the learning path](docs/learning-path.md).
 Open **Guides** in the app to search the same documents and their source links.
 
-You can also use a Notion **Markdown & CSV** ZIP: choose **Datasets → New dataset → Upload files**, select the pages inside it, then make the dataset. [ZIP import steps and limits](docs/data-pipeline.md#import-a-notion-zip-or-another-local-text-archive). To clear lab-managed data, use **Settings → Delete lab data → Preview deletion**; the preview explains what is removed and kept.
+You can also use a Notion **Markdown & CSV** ZIP: choose **Datasets → Import ZIP**, select the pages inside it, then make the dataset. [ZIP import steps and limits](docs/data-pipeline.md#import-a-notion-zip-or-another-local-text-archive). To clear lab-managed data, use **Settings → Delete lab data → Preview deletion**; the preview explains what is removed and kept.
 
 ## Connected teaching laboratories
+
+**New tokeniser** compares Character, Whole-word and Byte-pair beside the actual
+choice. The same fixed lesson text shows how each cuts `hello heloo`, including
+the whole-word unknown piece. Your selected dataset produces its own vocabulary.
+A pretrained model must keep its matching tokeniser and ID assignments.
+
+![Three tokeniser choices and their measured cuts of the same example](docs/screenshots/tokeniser-choices.png)
 
 **Learning path → Follow one real example** keeps the same verified training
 window across eighteen stages. Follow its dictionary IDs into embedding rows,
@@ -195,6 +202,14 @@ encoder inputs, 32D or 384D vectors, scores, relevance judgements and separate
 different encoders are not comparable. No model or package downloads on page load.
 [Knowledge-base lab guide](docs/knowledge-base-lab.md). [Follow the Falcon question through Chat,
 Knowledge and an offline tool example](docs/concepts/context.md#follow-one-question-through-saved-inputs).
+
+In **Chat → Explore context**, inspect the selected reply's latest prediction.
+The window distinguishes earlier tokens that no longer fit, tokens available to
+the prediction and the new token it wrote. Open the full script, the actual token
+IDs or the parts table in place. Reading this evidence does not generate another
+reply or update the weights. [Try the context experiment](docs/concepts/context.md#try-it-in-the-lab).
+
+![A real Chat context window with kept, dropped and newly written tokens](docs/screenshots/chat-context.png)
 
 ![Real 384-dimensional vectors projected into an inspectable 3D map](docs/screenshots/knowledge-minilm-3d-1440-dark.png)
 

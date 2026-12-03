@@ -3,15 +3,23 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { TokeniserInfo, TokeniserType } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
+import { TokenStrip } from "../../components/TokenStrip";
 import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
-import { BPE_VOCAB, WORD_VOCAB, createTokeniser, tokenisersQuery } from "./queries";
+import { BPE_VOCAB, WORD_VOCAB, createTokeniser, tokenisersQuery, typeLabel } from "./queries";
+import { exampleNewText, exampleTokens } from "./methodExample";
 import { OtherTokenisers } from "./OtherTokenisers";
+
+const methods = [
+  { type: "char", why: "Use it to trace spelling in a small model. It reads each character in its own position. Unseen characters use the unknown ID." },
+  { type: "word", why: "Known words occupy one position each. Spaces and punctuation stay separate. The unfamiliar spelling heloo uses the unknown piece � here." },
+  { type: "bpe", why: "Many language models use pieces smaller than words. Byte-pair joins frequent neighbours to save positions and keeps the bytes it needs to spell new words." },
+] as const;
 
 export interface NewTokeniserFormProps {
   /** The dataset to choose first, if the person came from one. */
@@ -28,6 +36,11 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
   const [sizes, setSizes] = useState({ bpe: String(BPE_VOCAB.default), word: String(WORD_VOCAB.default) });
   const titleId = useId();
   const sizeHelpId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
 
   const create = useMutation({
     mutationFn: createTokeniser,
@@ -65,7 +78,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
     );
   else
     datasetField = (
-      <label className="field">
+      <label className="field tokeniser-builder__dataset">
         <span className="field__label">Dataset</span>
         <select
           className="field__input"
@@ -86,61 +99,35 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
   const limits = type === "bpe" ? BPE_VOCAB : WORD_VOCAB;
 
   return (
-    <section className="form-panel" aria-labelledby={titleId}>
+    <section className="form-panel tokeniser-builder" aria-labelledby={titleId}>
       <form className="form-panel__form" onSubmit={submit}>
-        <h2 className="form-panel__title" id={titleId}>
+        <h2 className="form-panel__title" id={titleId} ref={heading} tabIndex={-1}>
           New tokeniser
         </h2>
-        <p className="section__note">Character, Whole-word and Byte-pair fit their vocabularies using the training text. For an existing model, use its original tokeniser so each ID means the piece the model learned.</p>
         {datasetField}
         <UnavailableDatasets items={unavailable} hasReady={list.length > 0} />
         <fieldset className="field">
-          <legend className="field__label">Type</legend>
-          <div className="choices">
-            <label className="choice">
-              <input
-                type="radio"
-                name="type"
-                checked={type === "bpe"}
-                onChange={() => {
-                  setType("bpe");
-                  edited();
-                }}
-              />
-              <span>
-                Byte-pair <span className="choice__help">Starts with every byte, then joins frequent pairs. A common word can take fewer tokens as the vocabulary grows. Trains in the background.</span>
-              </span>
-            </label>
-            <label className="choice">
-              <input
-                type="radio"
-                name="type"
-                checked={type === "char"}
-                onChange={() => {
-                  setType("char");
-                  edited();
-                }}
-              />
-              <span>
-                Character <span className="choice__help">Each letter, space or punctuation mark takes one token. Characters missing from the training text share an unknown ID. Ready at once.</span>
-              </span>
-            </label>
-            <label className="choice">
-              <input
-                type="radio"
-                name="type"
-                checked={type === "word"}
-                onChange={() => {
-                  setType("word");
-                  edited();
-                }}
-              />
-              <span>
-                Whole-word <span className="choice__help">Keeps known words together. Spaces and punctuation are separate pieces. Pieces outside the saved vocabulary share an unknown ID.</span>
-              </span>
-            </label>
+          <legend className="field__label">Tokeniser type</legend>
+          <p className="section__note"><strong>How would it cut <code>{exampleNewText}</code>?</strong> Each box takes one position in the model’s input. <code>␣</code> marks a space.</p>
+          <div className="tokeniser-method-choices">
+            {methods.map(method => {
+              const label = typeLabel(method.type);
+              const pieces = exampleTokens[method.type];
+              return <div className="tokeniser-method-choice" key={method.type} data-chosen={type === method.type || undefined}>
+                <label className="choice">
+                  <input type="radio" name="type" checked={type === method.type} aria-describedby={`${titleId}-${method.type}-why`}
+                    onChange={() => { setType(method.type); edited(); }} />
+                  <strong>{label}</strong>
+                </label>
+                <TokenStrip tokens={pieces} label={`${label} example pieces`} showIds={false}
+                  marks={method.type === "word" ? { 2: "unknown" } : undefined} />
+                <p className="choice__help" id={`${titleId}-${method.type}-why`}><strong>{pieces.length} tokens.</strong> {method.why}</p>
+              </div>;
+            })}
           </div>
+          <p className="section__note">The example uses three lines of <code>hello</code> followed by <code>help help</code> from the guided lesson. Your tokeniser learns its own vocabulary from the selected dataset’s training split.</p>
         </fieldset>
+        <p className="section__note"><strong>Using a pretrained model?</strong> Keep the tokeniser supplied with it. Its splitting rules and the pieces assigned to its IDs must match the model’s weights.</p>
         <OtherTokenisers />
         {type !== "char" ? (
           <div className="field">
@@ -177,7 +164,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
           </button>
         </div>
       </form>
-      <div className="form-panel__aside">{create.isError ? <ErrorState error={create.error} /> : null}</div>
+      {create.isError && <div className="form-panel__aside"><ErrorState error={create.error} /></div>}
     </section>
   );
 }

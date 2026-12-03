@@ -134,7 +134,7 @@ flowchart TD
   D1 --> T
 ```
 
-Open **Datasets → New dataset → Upload files** in the browser. Upload one
+Open **Datasets → New dataset → Upload files or ZIP** in the browser. Upload one
 JSONL file and wait for **Uploaded**. Leave **CSV column or JSON-lines field
 (optional)** at its default, `text`, then choose **Add source**. Give the
 dataset a new name and choose **Make dataset**. Inspect **View data**. Import

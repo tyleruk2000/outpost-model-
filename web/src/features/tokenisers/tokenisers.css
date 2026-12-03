@@ -1,3 +1,35 @@
+.tokeniser-builder {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tokeniser-builder__dataset {
+  max-inline-size: 32rem;
+}
+
+.tokeniser-method-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-3);
+}
+
+.tokeniser-method-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.tokeniser-method-choice[data-chosen] {
+  border-color: var(--section-accent);
+  background: var(--section-wash);
+}
+
+.tokeniser-method-choice .token {
+  padding-inline: var(--space-1);
+}
+
 .tokeniser-status {
   display: flex;
   flex-wrap: wrap;

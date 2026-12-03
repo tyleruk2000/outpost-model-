@@ -1,7 +1,7 @@
 /** Every tokeniser with its status; "New tokeniser" opens the form above the list. */
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
@@ -50,16 +50,29 @@ export function TokeniserList() {
   const fromDataset = params.get("dataset");
   const [creating, setCreating] = useState(fromDataset !== null);
   const [madeId, setMadeId] = useState<string | null>(null);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const emptyButton = useRef<HTMLButtonElement>(null);
+  const openedFromEmpty = useRef(false);
+  const returnToOpener = useRef(false);
+  useEffect(() => {
+    if (creating || !returnToOpener.current) return;
+    returnToOpener.current = false;
+    (openedFromEmpty.current ? emptyButton.current ?? openButton.current : openButton.current)?.focus();
+  }, [creating]);
 
   const close = () => {
+    returnToOpener.current = true;
     setCreating(false);
     if (fromDataset !== null) setParams({}, { replace: true });
   };
 
   const datasetName = (id: string) => datasets.data?.find((dataset) => dataset.id === id)?.name;
 
-  const newButton = (
-    <button type="button" className="button button--primary" onClick={() => setCreating(true)}>
+  const newButton = (ref?: Ref<HTMLButtonElement>, fromEmpty = false) => (
+    <button type="button" className="button button--primary" ref={ref} onClick={() => {
+      openedFromEmpty.current = fromEmpty;
+      setCreating(true);
+    }}>
       New tokeniser
     </button>
   );
@@ -72,7 +85,7 @@ export function TokeniserList() {
       <Empty
         title="No tokenisers yet"
         hint="A tokeniser cuts a dataset's text into the tokens a model reads. Make a character tokeniser for a first model."
-        action={newButton}
+        action={newButton(emptyButton, true)}
       />
     );
   else
@@ -113,7 +126,7 @@ export function TokeniserList() {
     );
 
   return (
-    <Page title="Tokenisers" guide="tokenisers" lede="Turn writing into numbered pieces for the model." actions={creating ? null : newButton}>
+    <Page title="Tokenisers" guide="tokenisers" lede="Turn writing into numbered pieces for the model." actions={creating ? null : newButton(openButton)}>
       <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
       <p><Link to="/learn?lesson=text-and-tokenisation">Follow the guided tokeniser lesson</Link>
         {" · "}<Link to="/tokenisers/compare">Compare saved tokenisers</Link></p>
@@ -128,7 +141,7 @@ export function TokeniserList() {
         />
       ) : null}
       {content}
-      <TokeniserMethods />
+      {!creating && <TokeniserMethods />}
       {tokenisers.isSuccess && <RunTrainingByHand stage="tokens" />}
     </Page>
   );

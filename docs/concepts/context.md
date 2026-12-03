@@ -11,6 +11,42 @@ app does not by itself make it visible to the model. This is why a knowledge-bas
 app retrieves relevant passages and adds them to the context before asking for an
 answer.
 
+## Try it in the lab
+
+In [Chat](http://localhost:8321/chat), open **Explore context** beside the
+conversation. After you send a message, the reading uses the recorded input for
+that reply. Opening the reading does not send another message or train the model.
+
+```mermaid
+flowchart TD
+  A["Earlier messages + your new message"] --> B["The app builds a script"]
+  B --> C["The tokeniser produces IDs"]
+  C --> D["Older IDs outside the window: excluded"]
+  C --> E["IDs this prediction can read"]
+  E --> F["Model calculates scores and selects a token"]
+  W["Saved weights: unchanged by chatting"] --> F
+  F --> G["One new token"]
+  G --> H["Available to the following prediction"]
+```
+
+Read the window from left to right. Its segments belong to messages, not to
+different models. The dropped area is text excluded from the prediction. The
+separate new-token box is the result of that prediction; it was not part of its
+own input. The numbers and token table come from your actual reply. The diagram
+above explains the sequence of operations rather than measuring their sizes.
+
+| What you want to inspect | Where to look | What it tells you |
+| --- | --- | --- |
+| The conversation the app assembled | Exact script in Chat's context reading | Includes text that might be too old to fit. |
+| The text pieces available for the prediction | Context window and token IDs | Which earlier pieces were kept, which were dropped, and the new token written afterwards. |
+| Your notes supplied with a question | **Preview model input** in [Knowledge](http://localhost:8321/knowledge) | The selected passages included in a proposed request. Previewing does not generate an answer. |
+| What the model learned earlier | Saved weights in [Model microscope](http://localhost:8321/microscope) | A different kind of evidence: learned numbers, not a list of messages. |
+
+**Try a comparison.** Send a short message, inspect its input, then send a
+follow-up. See whether the earlier words still fit. A message can remain visible
+in the conversation while being absent from the model's current input. Changing
+that input can change a reply without changing a single model weight.
+
 ## The idea
 
 **In this lab's chat**, the context is a script. For each reply the app lays the whole

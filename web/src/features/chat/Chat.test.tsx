@@ -297,7 +297,7 @@ async function say(text: string) {
 async function openTeachingTools() {
   const inspect = await screen.findByRole("checkbox", { name: "Inspect reply tokens" });
   if (!(inspect as HTMLInputElement).checked) await userEvent.click(inspect);
-  const disclosure = screen.getByText("How replies work and what the model reads");
+  const disclosure = screen.getByText("Explore context", { exact: true });
   if (!disclosure.closest("details")?.open) await userEvent.click(disclosure);
 }
 
@@ -364,7 +364,7 @@ describe("Chat", () => {
     expect(document.querySelector(".chat-side")).not.toBeInTheDocument();
     await userEvent.click(inspect);
     expect(replyTokens(1)).toEqual(["␣ok", "↵"]);
-    await userEvent.click(screen.getByText("How replies work and what the model reads"));
+    await userEvent.click(screen.getByText("How replies work", { exact: true }));
     expect(screen.getByRole("region", { name: "What you are talking to" })).toBeVisible();
   });
 
@@ -526,7 +526,7 @@ describe("Chat", () => {
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
-  it("shows the exact text sent to the model, from the prompt event", async () => {
+  it("shows the full script from the prompt event", async () => {
     fakeFetch(
       routes({
         "POST /api/chat": () =>
@@ -537,8 +537,8 @@ describe("Chat", () => {
     await openTeachingTools();
     await say("hi  there");
     await waitFor(() => expect(replyTokens(1)).toEqual(["↵"]));
-    await userEvent.click(screen.getByRole("button", { name: "Show the exact text sent to the model" }));
-    const block = screen.getByLabelText("The exact text sent to the model for reply 1");
+    await userEvent.click(screen.getByRole("button", { name: "Show the full script" }));
+    const block = screen.getByLabelText("Full script for reply 1");
     expect(block.textContent).toBe("You:␣hi␣␣there↵\nModel:");
   });
 
@@ -700,12 +700,51 @@ describe("Chat's context", () => {
     vi.restoreAllMocks();
   });
 
+  it("offers context in the plain conversation without running a prediction or looking up tokens", async () => {
+    const fetch = fakeFetch(routes({ "POST /api/chat": chatWithContext(20) }));
+    renderAt(`/chat?run=${NEW}`);
+    const conversation = await screen.findByRole("region", { name: "Conversation" });
+    const disclosure = within(conversation).getByText("Explore context", { exact: true });
+    await userEvent.click(disclosure);
+    expect(within(conversation).getByRole("heading", { name: "What the model reads: its context" })).toBeVisible();
+    expect(within(conversation).getByText(/Send a message to see/)).toBeVisible();
+    expect(within(conversation).getByRole("checkbox", { name: "Inspect reply tokens" })).not.toBeChecked();
+    expect(within(conversation).getByRole("link", { name: "Follow one question through saved inputs" })).toHaveAttribute(
+      "href", "/guides/concepts-context#follow-one-question-through-saved-inputs",
+    );
+    expect(fetch.mock.calls.map(([input]) => String(input)).filter(url => /\/api\/chat|\/vocab/.test(url))).toEqual([]);
+
+    await say("hi");
+    expect(await within(conversation).findByText("Reply 1 · latest prediction")).toBeVisible();
+    expect(within(conversation).getByRole("figure", { name: /^What the model reads for reply 1/ })).toBeVisible();
+    expect(fetch.mock.calls.map(([input]) => String(input)).filter(url => /\/vocab/.test(url))).toEqual([]);
+  });
+
+  it("keeps the context on the latest prediction of an older selected reply", async () => {
+    fakeFetch(routes({ "POST /api/chat": chatWithContext(20) }));
+    renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
+    await say("hi");
+    await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
+    await say("more");
+    await waitFor(() => expect(replyTokens(2)).toHaveLength(2));
+    expect(screen.getByText("Reply 2 · latest prediction")).toBeVisible();
+
+    const firstReply = screen.getByRole("listbox", { name: "Reply 1, token by token" });
+    await userEvent.click(within(firstReply).getAllByRole("option")[0]!);
+    expect(screen.getByText("Reply 1 · latest prediction")).toBeVisible();
+    // The first token was selected, but the last prediction read 15 positions.
+    expect(contextBar()).toHaveTextContent("What the model reads for reply 1: 15 tokens of its 20");
+    await userEvent.click(screen.getByRole("button", { name: "Show the full script" }));
+    expect(screen.getByLabelText("Full script for reply 1")).toHaveTextContent("You:␣hi↵ Model:");
+  });
+
   it("says nothing has been sent before the first message, and waits for the first event", async () => {
     const stream = liveStream();
     fakeFetch(routes({ "POST /api/chat": () => stream.response }));
     renderAt(`/chat?run=${NEW}`);
-    expect(await screen.findByText(/Nothing has been sent yet. Send a message, and this shows everything the model reads/)).toBeInTheDocument();
     await openTeachingTools();
+    expect(screen.getByText(/Send a message to see which tokens fit/)).toBeVisible();
     await say("hi");
     expect(await screen.findByText("Waiting for the server to say what it sent the model…")).toBeInTheDocument();
     stream.send({ prompt: "You: hi\nModel:", ids: [1, 2], segments: [{ kind: "you", turn: 0, tokens: 8, start: 0 }, { kind: "cue", turn: 1, tokens: 6, start: 8 }], window: 64, total: 14, dropped: 0 });
@@ -794,7 +833,7 @@ describe("Chat's context", () => {
     await openTeachingTools();
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
-    await userEvent.click(screen.getByRole("button", { name: "Show the tokens the model read" }));
+    await userEvent.click(screen.getByRole("button", { name: "Show the tokens in the window" }));
     // "You: hi↵Model:" (14) and the reply's first token: the last step read 15, so the first 5 were dropped; the ↵ it wrote was written by that step.
     const gone = await screen.findByRole("list", { name: "Dropped tokens of reply 1" });
     expect(within(gone).getAllByRole("listitem").map((item) => item.querySelector(".token__text")?.textContent)).toEqual(["Y", "o", "u", ":", "␣"]);
@@ -807,13 +846,34 @@ describe("Chat's context", () => {
     expect(screen.getByText("Final token of this reply")).toBeInTheDocument();
   });
 
-  it("says so when the server does not send the parts", async () => {
-    fakeFetch(routes({ "POST /api/chat": cannedChat([]) }));
+  it("does not present unverified tokens as the model's window", async () => {
+    const vocab = Array.from({ length: 128 }, (_, id) => ({ id, text: String.fromCharCode(id) }));
+    fakeFetch(routes({ "POST /api/chat": cannedChat([]), [`/api/runs/${NEW}/vocab?step=200`]: { body: vocab } }));
     renderAt(`/chat?run=${NEW}`);
     await openTeachingTools();
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
-    expect(screen.getByText(/This server did not say how the script divides into parts/)).toBeInTheDocument();
+    expect(screen.getByText(/This server did not say how the script divides into parts/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Show the tokens in the window" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show the recorded tokens" }));
+    expect(await screen.findByRole("list", { name: "Recorded input tokens for reply 1" })).toBeVisible();
+    expect(screen.getByText(/did not report where the window starts/)).toBeVisible();
+  });
+
+  it("hides context evidence if private-model acknowledgement is withdrawn", async () => {
+    const privateRun = run(NEW, { config: { trained_on: { dataset_id: DATASET, dataset_name: "Travel diary", dataset_private: true } } });
+    fakeFetch(routes({ "/api/runs": { body: [privateRun] }, "POST /api/chat": chatWithContext(20) }));
+    renderAt(`/chat?run=${NEW}`);
+    const consent = await screen.findByRole("checkbox", { name: "Use this private model" });
+    await userEvent.click(screen.getByText("Explore context", { exact: true }));
+    expect(screen.getByText("Allow use of this private model to see its reply context.")).toBeVisible();
+    await userEvent.click(consent);
+    await say("private words");
+    await userEvent.click(await screen.findByRole("button", { name: "Show the full script" }));
+    expect(screen.getByLabelText("Full script for reply 1")).toBeVisible();
+    await userEvent.click(consent);
+    expect(screen.queryByLabelText("Full script for reply 1")).not.toBeInTheDocument();
+    expect(screen.getByText("Allow use of this private model to see its reply context.")).toBeVisible();
   });
 
   it("keeps generated marks when the window cuts through generated output", async () => {
@@ -837,7 +897,7 @@ describe("Chat's context", () => {
     stream.send({ done: true, text: "abcde", ids: [1, 2, 3, 4, 5], total_ms: 2 });
     stream.close();
     await waitFor(() => expect(replyTokens(1)).toHaveLength(5));
-    await userEvent.click(screen.getByRole("button", { name: "Show the tokens the model read" }));
+    await userEvent.click(screen.getByRole("button", { name: "Show the tokens in the window" }));
     const seen = await screen.findByRole("list", { name: "Tokens the model reads for reply 1" });
     const dropped = screen.getByRole("list", { name: "Dropped tokens of reply 1" });
     const unread = screen.getByRole("list", { name: "Written at the latest step of reply 1" });

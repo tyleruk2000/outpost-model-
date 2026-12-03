@@ -15,7 +15,7 @@ import { defaultSourceQuery } from "./queries";
 import { type AddSource, type SourcePickerProps, ColumnField, SourceField, columnFrom } from "./SourceFields";
 
 const sourceNames = {
-  folder: "Folder", sample: "Built-in sample", text: "Paste text", upload: "Upload files",
+  folder: "Folder", sample: "Built-in sample", text: "Paste text", upload: "Upload files or ZIP",
   url: "Web address", public: "Public text", site: "Website pages", outpost: "Outpost library",
   zim: "ZIM archive", export: "Exported dataset",
 };
@@ -245,7 +245,7 @@ export function Sources({ onAdd, addedPassages, onImportPending, showUploads = 0
       <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
         <p className="field__help">Choose by where the text is now and how the lab can read it.</p>
         <ContextHelp term="choosing a source">
-          <p>Use Folder for files the lab computer can read. Some folders stay linked, so keep the originals accessible. Use Upload files when you need to send files from this device, or Paste text for a short excerpt.</p>
+          <p>Use Folder for files the lab computer can read. Some folders stay linked, so keep the originals accessible. Use Upload files or ZIP to send files from this device, or Paste text for a short excerpt.</p>
           <p>Use Exported dataset to bring back prepared splits. Use web sources for material the lab needs to fetch.</p>
           <Link to="/guides/data-pipeline#1-sources">Read how the lab reads sources</Link>
         </ContextHelp>

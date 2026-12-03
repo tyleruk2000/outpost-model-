@@ -20,6 +20,7 @@ import { CandidatesPanel } from "./CandidatesPanel";
 import { Composer } from "./Composer";
 import { ContinuationNotice } from "./ContinuationNotice";
 import { replyCount, type TokenRef, type Turn } from "./conversation";
+import { ReplyContextPanel } from "./ReplyContextPanel";
 import { TemperatureExperiment } from "./TemperatureExperiment";
 import { Transcript } from "./Transcript";
 import { type ChatSettings, useConversation } from "./useConversation";
@@ -67,7 +68,8 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
   const key = `${run.id}\u0000${step}`;
   const titleId = useId();
   const [chosen, setChosen] = useState<{ key: string; token: TokenRef } | null>(null);
-  const selection = resolve(turns, chosen?.key === key ? chosen.token : null);
+  const chosenToken = chosen?.key === key ? chosen.token : null;
+  const selection = resolve(turns, chosenToken);
 
   const datasetId = typeof run.config.dataset_id === "string" ? run.config.dataset_id : null;
   const dataset = useQuery({ ...datasetQuery(datasetId ?? ""), enabled: datasetId !== null });
@@ -96,11 +98,11 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
     conversation.retry(settings);
   };
 
-  // The reply whose script is shown: the one holding the chosen token, else the latest that was sent.
   const selectedTurn = selection ? turns[selection.turn] : undefined;
-  const latestSent = [...turns].reverse().find((turn) => turn.role === "model" && turn.reply.prompt !== null);
-  const promptTurn = selectedTurn?.role === "model" && selectedTurn.reply.prompt !== null ? selectedTurn : latestSent;
-  const shown = promptTurn ? turns.indexOf(promptTurn) : null;
+  // Use the latest requested reply until the learner explicitly chooses a reply token.
+  const contextTurn = chosenToken && selection === chosenToken
+    ? chosenToken.turn
+    : turns.findLastIndex(turn => turn.role === "model");
 
   const replies = replyCount(turns);
   const seedHelp = `Reply n is drawn with seed + n − 1 (now ${formatCount(settings.seed + replies)} for reply ${formatCount(replies + 1)}), so the same conversation gives the same replies.`;
@@ -148,6 +150,10 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
               Inspect reply tokens
             </label>
           </div>
+          <details className="chat-context chat-notice__more" key={key}>
+            <summary>Explore context</summary>
+            <ReplyContextPanel runId={run.id} checkpoint={step} turns={turns} shown={contextTurn} blocked={consent.blocked} />
+          </details>
           <Transcript
             turns={turns}
             plain={plain}
@@ -174,8 +180,8 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
           onOpen={(at, destination) => openDecision({ turn: selection.turn, step: at }, destination)} />}
       <TemperatureExperiment key={`${consent.scope}\u0000${step}`} runId={run.id} checkpoint={step} consent={consent} />
       <details className="chat-notice__more">
-        <summary>How replies work and what the model reads</summary>
-        <ContinuationNotice datasetName={dataset.data?.name ?? null} runId={run.id} checkpoint={step} turns={turns} shown={shown} />
+        <summary>How replies work</summary>
+        <ContinuationNotice datasetName={dataset.data?.name ?? null} />
       </details>
     </div>
   );

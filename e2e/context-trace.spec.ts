@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type APIResponse, type Locator, type Page, type TestInfo } from "@playwright/test";
-import type { ChatRequest, DoneEvent, PromptEvent } from "../web/src/api/types";
+import type { ChatRequest, ChatStepEvent, DoneEvent, PromptEvent } from "../web/src/api/types";
 import type { Comparison, SearchReceipt, Snapshot } from "../web/src/features/knowledge/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 
@@ -55,7 +55,8 @@ function readChat(raw: string) {
   const input = events[0] as PromptEvent;
   const end = events.at(-1) as DoneEvent;
   expect(end.done).toBe(true);
-  return { input, end };
+  const steps: ChatStepEvent[] = events.filter(event => "token" in event);
+  return { input, end, steps };
 }
 
 async function typeChat(page: Page, question: string) {
@@ -75,7 +76,7 @@ async function typeChat(page: Page, question: string) {
   return { body: response.request().postDataJSON() as ChatRequest, raw, ...readChat(raw) };
 }
 
-async function checkLayouts(page: Page, info: TestInfo, evidence: string, target: Locator) {
+async function checkLayouts(page: Page, info: TestInfo, evidence: string, target: Locator, capture?: (path: string) => Promise<void>) {
   await expect(page).toHaveTitle(/Model lab/);
   await expect(page.locator("vite-error-overlay")).toHaveCount(0);
   for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
@@ -85,9 +86,24 @@ async function checkLayouts(page: Page, info: TestInfo, evidence: string, target
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
     const contentWidth = await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth));
     expect(contentWidth, `${evidence} at ${width} in ${theme}`).toBeLessThanOrEqual(width);
+    const path = info.outputPath(`${evidence}-${width}-${theme.toLowerCase()}.png`);
     await target.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: info.outputPath(`${evidence}-${width}-${theme.toLowerCase()}.png`), animations: "disabled" });
+    if (capture) await capture(path);
+    else await page.screenshot({ path, animations: "disabled" });
   }
+}
+
+async function captureContext(page: Page, conversation: Locator, path: string) {
+  const clip = await conversation.evaluate(element => {
+    element.scrollIntoView({ block: "start" });
+    const header = document.querySelector<HTMLElement>(".shell__header")!;
+    const top = getComputedStyle(header).position === "sticky" ? header.offsetHeight : 0;
+    window.scrollBy(0, -top - 8);
+    const frame = element.getBoundingClientRect();
+    const details = element.querySelector(".chat-context")!.getBoundingClientRect();
+    return { x: frame.left, y: frame.top, width: frame.width, height: details.bottom - frame.top + 12 };
+  });
+  await page.screenshot({ path, clip, animations: "disabled" });
 }
 
 test("follows real earlier Chat text and a generated marker to its saved passage", async ({ page, request, context, baseURL }, info) => {
@@ -97,6 +113,11 @@ test("follows real earlier Chat text and a generated marker to its saved passage
   const origin = new URL(baseURL!).origin;
   const external: string[] = [];
   const errors: string[] = [];
+  const chatReads: string[] = [];
+  page.on("request", outgoing => {
+    const path = new URL(outgoing.url()).pathname;
+    if (path === "/api/chat" || path.endsWith("/vocab")) chatReads.push(path);
+  });
   await context.route(url => url.origin !== origin, route => { external.push(route.request().url()); return route.abort(); });
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
@@ -130,6 +151,17 @@ test("follows real earlier Chat text and a generated marker to its saved passage
   await expect.poll(async () => (await checked<{ status: string }>(await request.get(`/api/runs/${run.id}`))).status).toBe("finished");
 
   await page.goto(`/chat?run=${run.id}&step=${step}`);
+  const conversation = page.getByRole("region", { name: "Conversation" });
+  const contextEntry = conversation.getByText("Explore context", { exact: true });
+  const inspect = conversation.getByRole("checkbox", { name: "Inspect reply tokens" });
+  await inspect.focus();
+  await page.keyboard.press("Tab");
+  await expect(contextEntry).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(conversation.getByText(/Send a message to see which tokens fit/)).toBeVisible();
+  await expect(conversation.getByRole("link", { name: "Follow one question through saved inputs" })).toHaveAttribute("href", `/guides/concepts-context#${section}`);
+  expect(chatReads).toEqual([]);
+  await contextEntry.press("Enter");
   await page.getByText("Reply settings (optional)", { exact: true }).press("Enter");
   await page.getByRole("spinbutton", { name: "Temperature", exact: true }).fill("1");
   await page.getByRole("spinbutton", { name: "Seed", exact: true }).fill("74");
@@ -165,11 +197,44 @@ test("follows real earlier Chat text and a generated marker to its saved passage
   expect(repeated.input).toEqual(later.input);
   expect(repeated.end).toMatchObject({ ids: later.end.ids, text: later.end.text, stop_reason: later.end.stop_reason });
 
-  await page.getByText("How replies work and what the model reads", { exact: true }).press("Enter");
-  await expect(page.getByRole("heading", { name: "What the model reads: its context" })).toBeVisible();
-  await enter(page, "Show the tokens the model read");
-  await expect(page.getByRole("list", { name: /Dropped from the front:/ })).toBeVisible();
-  await checkLayouts(page, info, "chat-context", page.getByRole("heading", { name: "What the model reads: its context" }));
+  await contextEntry.press("Enter");
+  await expect(inspect).not.toBeChecked();
+  const contextPanel = conversation.getByRole("region", { name: "What the model reads: its context" });
+  await expect(contextPanel.getByText("Reply 2 · latest prediction")).toBeVisible();
+  const graph = contextPanel.getByRole("figure", { name: /^What the model reads for reply 2/ });
+  const last = later.steps.at(-1)!;
+  const retained = last.computed_positions + last.reused_positions;
+  const candidateInput = [...later.input.ids!, ...later.steps.slice(0, -1).map(event => event.token.id)];
+  const dropped = candidateInput.length - retained;
+  await expect(graph.getByRole("list", { name: `In the window: ${retained} tokens of ${later.input.window}` })).toBeVisible();
+  await expect(graph.getByRole("list", { name: `Dropped from the front: ${dropped} tokens the model cannot see` })).toBeVisible();
+  await expect(graph.getByRole("list", { name: "Written by this step: 1 token" })).toBeVisible();
+  expect(chatReads).toEqual(["/api/chat", "/api/chat"]);
+
+  await page.getByText("Reply settings (optional)", { exact: true }).press("Enter");
+  await checkLayouts(page, info, "chat-context", contextPanel, path => captureContext(page, conversation, path));
+  await contextEntry.focus();
+  await page.keyboard.press("Tab");
+  const firstPart = graph.getByRole("img", { name: /your 1st message.*dropped from the front/ });
+  await expect(firstPart).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(graph.getByRole("img", { name: /your 1st message.*the last.*the model reads/ })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(graph.getByRole("img", { name: /written after the last prediction/ })).toBeFocused();
+  await expect(graph.locator(".context-bar__readout")).toContainText("written after the last prediction");
+  await captureContext(page, conversation, info.outputPath("chat-context-390-dark-keyboard.png"));
+
+  await enter(page, "Show the full script");
+  await expect(contextPanel.getByLabel("Full script for reply 2")).toContainText("Use␣the␣Falcon␣note");
+  expect(chatReads).toEqual(["/api/chat", "/api/chat"]);
+  await enter(page, "Show the tokens in the window");
+  const inputIds = contextPanel.getByRole("list", { name: "Tokens the model reads for reply 2" }).locator(".token__id");
+  await expect(inputIds).toHaveCount(retained);
+  expect((await inputIds.allTextContents()).map(Number)).toEqual(candidateInput.slice(dropped));
+  const droppedIds = contextPanel.getByRole("list", { name: "Dropped tokens of reply 2" }).locator(".token__id");
+  expect((await droppedIds.allTextContents()).map(Number)).toEqual(candidateInput.slice(0, dropped));
+  await expect(contextPanel.getByRole("list", { name: "Written at the latest step of reply 2" }).locator(".token__id")).toHaveText(String(last.token.id));
+  expect(chatReads).toEqual(["/api/chat", "/api/chat", `/api/runs/${run.id}/vocab`]);
   await writeFile(info.outputPath("native-chat-requests.json"), JSON.stringify([
     { body: first.body, events: first.raw }, { body: later.body, events: later.raw }, { body: isolatedBody, events: isolatedRaw },
   ], null, 2));

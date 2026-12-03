@@ -5,15 +5,14 @@ import { CodeExcerpt } from "../../components/CodeExcerpt";
 import { charCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { tokenBytes } from "../tokenisers/bpe";
+import { exampleNewText, examplePracticeText } from "../tokenisers/methodExample";
 import { FittingReplay } from "./TokeniserLessonReplay";
 import { ComparedTokens, DecodedText, FrozenRules, ReadVocabularies } from "./TokeniserLessonSteps";
 import { lessonTextLimit, runTokeniserLesson, type TokeniserLessonResult } from "./tokeniserLessonApi";
 import { fittingFrames, sourceCharacters } from "./tokeniserLessonOrigin";
 import "./tokeniserLesson.css";
 
-const defaultCorpus = "hello\nhello\nhello\nhelp help";
 const unicodeCorpus = "café 🙂\ncafé 🙂\ncafé 🙂";
-const defaultText = "hello heloo";
 
 const stages = {
   practice: { label: "Practice text", heading: "Choose what the tokenisers learn from", why: "The words and spaces you practise on determine which pieces the tokenisers can learn." },
@@ -32,8 +31,8 @@ export function TokeniserLesson() {
   const focusNextStage = useRef(false);
   const [stage, setStage] = useState<Stage>("practice");
   const [roundIndex, setRoundIndex] = useState(0);
-  const [corpus, setCorpus] = useState(defaultCorpus);
-  const [text, setText] = useState(defaultText);
+  const [corpus, setCorpus] = useState(examplePracticeText);
+  const [text, setText] = useState(exampleNewText);
   const [codeOpen, setCodeOpen] = useState(false);
   const [fitted, setFitted] = useState<{ corpus: string; result: TokeniserLessonResult } | null>(null);
   const fit = useMutation({ mutationFn: runTokeniserLesson });

@@ -57,6 +57,27 @@ describe("Datasets list", () => {
     expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
   });
 
+  it("opens the existing upload draft from Import ZIP and returns to the shortcut on cancel", async () => {
+    const fetch = fakeFetch({
+      "/api/datasets": { body: [] },
+      "/api/system": { body: { network: false, roots: [] } },
+      "/api/source/dataset_split": { body: excerpt },
+    });
+    const user = userEvent.setup();
+    renderAt("/datasets");
+    const shortcut = screen.getByRole("button", { name: "Import ZIP" });
+    shortcut.focus();
+    await user.keyboard("{Enter}");
+    const form = within(screen.getByRole("region", { name: "New dataset" }));
+    expect(form.getByRole("combobox", { name: "Source type" })).toHaveValue("upload");
+    expect(form.getByRole("option", { name: "Upload files or ZIP", selected: true })).toBeInTheDocument();
+    expect(form.getByLabelText("Choose files", { exact: true })).toHaveFocus();
+    expect(form.getByRole("button", { name: "Make dataset" })).toBeDisabled();
+    await user.click(form.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Import ZIP" })).toHaveFocus();
+    expect(fetch.mock.calls.filter(([, request]) => request?.method === "POST")).toEqual([]);
+  });
+
   it("shows the server's error", async () => {
     fakeFetch({
       "/api/datasets": { status: 500, body: { error: { code: "server_error", message: "The disk is full.", hint: "Free some space." } } },

@@ -54,7 +54,7 @@ export function UploadSources({ onAdd, onImportPending }: { onAdd: AddSource; on
     <TemporaryUploads diagram />
     <div className="source-drop" onDragOver={event => event.preventDefault()}
       onDrop={event => { event.preventDefault(); choose(event.dataTransfer.files); }}>
-      <p>Drop files here to send them to the lab on this machine. Each file can be up to 50 MB. ZIP exports open a file-selection preview.</p>
+      <p>Choose files or drop files here. Each file can be up to 50 MB. For a ZIP, including a Notion Markdown &amp; CSV export, the lab shows its contents so you can select which files to add.</p>
       <label className="field"><span className="field__label">Choose files</span>
         <input type="file" multiple onChange={event => { choose(event.target.files); event.target.value = ""; }} /></label>
     </div>

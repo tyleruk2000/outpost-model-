@@ -13,22 +13,49 @@ sys.stdout.buffer.write(b.getvalue())
 
 test("ZIP selection makes a real dataset and Settings offers safe deletion preview", async ({ page, baseURL }, info) => {
   const errors: string[] = [];
+  const posts: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });
+  page.on("request", request => { if (request.method() === "POST") posts.push(new URL(request.url()).pathname); });
   await page.route("**/*", route => new URL(route.request().url()).origin === new URL(baseURL!).origin
     ? route.continue() : route.abort());
   await page.goto('/datasets');
-  await page.getByRole('button', { name: 'New dataset', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Source type', exact: true }).selectOption('upload');
-  await page.getByLabel('Choose files').setInputFiles({ name: 'Notion.zip', mimeType: 'application/zip', buffer: zip });
+  await expect(page).toHaveTitle("Datasets · Model lab");
+  const importZip = page.getByRole("button", { name: "Import ZIP", exact: true });
+  for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.getByRole("button", { name: theme, exact: true }).press("Enter");
+    await expect(importZip).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
+      await page.screenshot({ path: info.outputPath(`zip-entry-${width}-${theme.toLowerCase()}.png`) });
+    }
+  }
+  await importZip.press("Enter");
+  const form = page.getByRole("region", { name: "New dataset" });
+  const files = form.getByLabel("Choose files", { exact: true });
+  await expect(form.getByRole("combobox", { name: "Source type", exact: true })).toHaveValue("upload");
+  await expect(files).toBeFocused();
+  await expect(files).toBeInViewport();
+  await form.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+  await expect(importZip).toBeFocused();
+  await importZip.press("Space");
+  await expect(files).toBeFocused();
+  expect(posts).toEqual([]);
+  if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
+    await page.screenshot({ path: info.outputPath("zip-uploader-focused-390-dark.png") });
+  }
+  await files.setInputFiles({ name: 'Notion.zip', mimeType: 'application/zip', buffer: zip });
   await expect(page.getByLabel('Include Notes/Radio.md')).toBeChecked();
   await expect(page.getByText('Unsupported attachment; no text is extracted from this file.')).toBeVisible();
-  for (const [width, theme] of [[1440, 'Dark'], [390, 'Light']] as const) {
+  for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.getByRole('button', { name: theme, exact: true }).click();
     await page.getByRole('region', { name: 'Files inside ZIP' }).scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.screenshot({ path: info.outputPath(`zip-${width}.png`), fullPage: true });
+    if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
+      await page.screenshot({ path: info.outputPath(`zip-contents-${width}-${theme.toLowerCase()}.png`) });
+    }
   }
   await page.getByLabel('Include Other/Radio.md').press('Space');
   await page.getByRole('button', { name: 'Add 1 selected file' }).press('Enter');

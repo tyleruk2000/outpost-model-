@@ -125,6 +125,38 @@ describe("Tokenisers list", () => {
     expect(row).toHaveTextContent("Training was interrupted because the lab stopped.");
   });
 
+  it("returns to the empty-state opener after cancelling its draft", async () => {
+    fakeFetch({ ...excerpts, "/api/tokenisers": { body: [] }, "/api/datasets": { body: [dataset] } });
+    const user = userEvent.setup();
+    renderAt("/tokenisers");
+    await screen.findByRole("heading", { name: "No tokenisers yet" });
+    await user.click(screen.getAllByRole("button", { name: "New tokeniser" })[1]!);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getAllByRole("button", { name: "New tokeniser" })[1]).toHaveFocus();
+  });
+
+  it("brings the real example beside the method choice without starting a fit", async () => {
+    const fetch = fakeFetch({ ...excerpts, "/api/tokenisers": { body: [tokeniser()] }, "/api/datasets": { body: [dataset] } });
+    const user = userEvent.setup();
+    renderAt("/tokenisers");
+    const opener = screen.getByRole("button", { name: "New tokeniser" });
+    opener.focus();
+    await user.keyboard("{Enter}");
+    const form = within(screen.getByRole("region", { name: "New tokeniser" }));
+    expect(form.getByRole("heading", { name: "New tokeniser" })).toHaveFocus();
+    expect(form.getByRole("radio", { name: "Byte-pair" })).toBeChecked();
+    expect(within(form.getByRole("list", { name: "Character example pieces" })).getAllByRole("listitem")).toHaveLength(11);
+    expect(within(form.getByRole("list", { name: "Whole-word example pieces" })).getAllByRole("listitem")).toHaveLength(3);
+    expect(form.getByRole("list", { name: "Whole-word example pieces" })).toHaveTextContent("unknown token");
+    expect(within(form.getByRole("list", { name: "Byte-pair example pieces" })).getAllByRole("listitem")).toHaveLength(5);
+    expect(form.getByText(/tokeniser supplied with it/)).toHaveTextContent(/splitting rules.*IDs.*weights/);
+    await user.click(form.getByRole("radio", { name: "Character" }));
+    expect(form.queryByRole("spinbutton")).not.toBeInTheDocument();
+    await user.click(form.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "New tokeniser" })).toHaveFocus();
+    expect(fetch.mock.calls.filter(([, request]) => request?.method === "POST")).toEqual([]);
+  });
+
   it("makes a byte-pair tokeniser with the chosen dataset and size, and shows it training", async () => {
     let list: TokeniserInfo[] = [];
     let posted: unknown;

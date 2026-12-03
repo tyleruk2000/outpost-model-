@@ -476,7 +476,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
       await expect(root).toHaveAttribute("data-theme", theme);
       await keyboardActivate(page.getByText("Reply settings (optional)", { exact: true }));
       await page.getByRole("spinbutton", { name: "Maximum new tokens" }).fill("1");
-      await keyboardActivate(page.getByText("How replies work and what the model reads", { exact: true }));
+      await keyboardActivate(page.getByText("Explore context", { exact: true }));
       const chat = page.getByRole("region", { name: "Conversation", exact: true });
       await chat.getByRole("textbox", { name: "Your message" }).fill("The birds near the river. ".repeat(28).trim());
       await keyboardActivate(chat.getByRole("button", { name: "Send", exact: true }));

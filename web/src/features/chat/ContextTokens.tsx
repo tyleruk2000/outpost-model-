@@ -38,7 +38,7 @@ function generatedMarks(from: number, count: number): Record<number, TokenMark> 
 }
 
 export function ContextTokens({ runId, checkpoint, reply, replyNumber, context }: ContextTokensProps) {
-  const vocab = useQuery(chatVocabQuery(runId, checkpoint));
+  const vocab = useQuery({ ...chatVocabQuery(runId, checkpoint), enabled: reply.promptIds !== null });
   if (reply.promptIds === null) return <p className="chat-notice__text">The server did not send the token ids of this prompt, so only its text can be shown.</p>;
   if (vocab.isPending) return <Loading label="Loading the model's vocabulary" />;
   if (vocab.isError) return <ErrorState error={vocab.error} retry={() => void vocab.refetch()} />;
@@ -58,7 +58,7 @@ export function ContextTokens({ runId, checkpoint, reply, replyNumber, context }
   return (
     <div className="chat-context-tokens">
       <p className="chat-prompt__caption">
-        The script and earlier reply tokens for the latest step of reply {formatCount(replyNumber)}, with each token's ID. The window shows the part used in that prediction. Spaces are drawn as ␣ and new lines as ↵.
+        {window === null ? "The server recorded these tokens but did not report where the window starts." : "The window holds the tokens for the prediction shown above. Each token shows its ID."} Spaces are drawn as ␣ and new lines as ↵.
       </p>
       {gone.length > 0 ? (
         <div className="chat-context-tokens__part chat-context-tokens__part--gone">
@@ -70,9 +70,9 @@ export function ContextTokens({ runId, checkpoint, reply, replyNumber, context }
       ) : null}
       <div className="chat-context-tokens__part">
         <h3 className="chat-context-tokens__title">
-          {window === null ? `Every token sent: ${tokens(seen.length)}` : `In the window: ${tokens(seen.length)} of ${formatCount(window)}`}
+          {window === null ? `Recorded input before cropping: ${tokens(seen.length)}` : `In the window: ${tokens(seen.length)} of ${formatCount(window)}`}
         </h3>
-        <TokenStrip tokens={seen} marks={generatedMarks(promptLength - cut, seen.length)} label={`Tokens the model reads for reply ${formatCount(replyNumber)}`} />
+        <TokenStrip tokens={seen} marks={generatedMarks(promptLength - cut, seen.length)} label={window === null ? `Recorded input tokens for reply ${formatCount(replyNumber)}` : `Tokens the model reads for reply ${formatCount(replyNumber)}`} />
       </div>
       {unread.length > 0 ? (
         <div className="chat-context-tokens__part">

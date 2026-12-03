@@ -52,7 +52,7 @@ was fetched, the licence of a public text, the Hub dataset's commit and the rows
 
 ### Import a Notion ZIP or another local text archive
 
-In **Datasets → New dataset → Upload files**, choose your ZIP. For Notion, export
+In **Datasets → Import ZIP**, choose your ZIP. For Notion, export
 as **Markdown & CSV** with the subpages you want. The lab lists file paths and
 sizes before reading the text. Untick pages you do not want, then choose **Add
 selected files**. Name the dataset, choose its private mark and cleaning rules,
