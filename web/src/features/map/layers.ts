@@ -19,11 +19,11 @@ export interface StackLayer {
 
 export const modelsLayer: StackLayer = {
   name: "Models",
-  purpose: "Given the tokens so far, calculate a score for each possible next token. Turn those scores into probabilities to pick what to write next.",
+  purpose: "A language model scores possible next tokens to continue text. An embedding model turns a question or passage into a vector so a search can compare them. The output depends on the model’s job.",
   tools: "Pythia and OLMo publish trained language models whose weights you can inspect.",
-  lab: "The lab trains a small GPT written in PyTorch. Each operation is written out so you can follow the numbers from a token to the scores for what comes next.",
-  next: "Follow a token through a saved model in Explore or its Walkthrough.",
-  links: [{ label: "Explore", href: "/explore" }, { label: "Walkthrough", href: "/explore?panel=walkthrough" }],
+  lab: "The lab trains a small GPT and a scratch embedding model in PyTorch. The GPT produces next-token scores; the embedding model produces a passage or question vector. Saved weights are separate from the temporary values calculated for an input.",
+  next: "Follow a token through a saved GPT in Explore or its Walkthrough, or inspect a question and passage in an embedding model. Opening these pages does not train either model.",
+  links: [{ label: "Explore", href: "/explore" }, { label: "Walkthrough", href: "/explore?panel=walkthrough" }, { label: "Inspect an embedding model", href: "/embeddings/inspect" }],
 };
 
 // Drawn from the screen a person touches down to the weights that make each prediction.

@@ -185,7 +185,7 @@ export function InspectCounts({ model, limits }: { model: Model; limits: Limits 
         <label>New tokens<input type="number" min="1" max={limits.max_new_tokens} value={budget} onChange={e => setBudget(e.target.value)} /></label>
       </fieldset>
       <p>At temperature 1 the draw uses the fitted chances unless top-k removes candidates. Lower temperatures favour likely tokens. Zero chooses a likeliest token. Leave top-k blank to keep all candidates. Each request starts its own sequence of random draws from the seed.</p>
-      <p>The measured ceiling is {limits.max_new_tokens.toLocaleString()} new tokens per request, bounding CPU work and the stream size. Try 1 first to see one decision. These controls leave the table and its held-back score unchanged.</p>
+      <p>The request limit is {limits.max_new_tokens.toLocaleString()} new tokens per request, bounding CPU work and the stream size. Try 1 first to see one decision. These controls leave the table and its held-back score unchanged.</p>
       <fieldset disabled={!!mode} className="ngram-consent">{consent.notice}</fieldset>
       <div className="ngram-actions"><button ref={continueButton} className="button button--primary" disabled={!fitsPrompt || !validSampling || consent.blocked || !!mode} onClick={() => void generate()}>Continue text</button>
         {mode === "generate" && <button className="button" onClick={stop}>Stop</button>}

@@ -68,6 +68,14 @@ describe("Map", () => {
     expect(screen.getByRole("region", { name: "Frontend" })).toBeVisible();
   });
 
+  it("offers the two model jobs from the Models layer", () => {
+    renderWithApp(<MapScreen />);
+    const detail = within(screen.getByRole("region", { name: "Models" }));
+    expect(detail.getByText(/embedding model.*question or passage.*vector/)).toBeVisible();
+    expect(detail.getByRole("link", { name: "Inspect an embedding model" })).toHaveAttribute("href", "/embeddings/inspect");
+    expect(detail.getByRole("link", { name: "Walkthrough" })).toHaveAttribute("href", "/explore?panel=walkthrough");
+  });
+
   it("distinguishes saved local snapshots from the example external stores", () => {
     renderWithApp(<MapScreen />);
     const layer = screen.getByRole("button", { name: "Data and vector stores" });

@@ -1069,7 +1069,7 @@ and portable dataset export.
 | [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app. |
 | [Downloads and tasks](http://127.0.0.1:8321/downloads) | Track transfers, pause or retry them and see background work. |
 | [Storage](http://127.0.0.1:8321/storage) | Choose file locations, test speed and archive or restore saved weights. |
-| [Map](http://127.0.0.1:8321/map) and [Resources](http://127.0.0.1:8321/resources) | See how an application fits together and find exercises and further reading. |
+| [Map](http://127.0.0.1:8321/map) and [Resources](http://127.0.0.1:8321/resources) | See how an application fits together, distinguish text generation from embedding search, and find exercises and further reading. [Model jobs](docs/screenshots/map-model-jobs-light.png). |
 | [Settings](http://127.0.0.1:8321/settings) | Enable the local chat API, see the Outpost connection steps or preview a data reset. |
 
 | | |

@@ -34,18 +34,21 @@ in that file.
 
 ## Models
 
-Given the tokens so far, calculate a score for each possible next token. Turn
-those scores into probabilities to pick what to write next.
+A language model scores possible next tokens to continue text. An embedding model turns a question or passage into a vector so a search can compare them. The output depends on the model’s job.
 
-**Open tools.** Pythia and OLMo publish trained language models whose weights you
-can inspect.
+**Open tools.** Pythia and OLMo publish trained language models whose weights you can inspect.
 
-**In this lab.** The lab trains a small GPT written in PyTorch. Each operation is
-written out so you can follow the numbers from a token to the scores for what
-comes next.
+**In this lab.** The lab trains a small GPT and a scratch embedding model in PyTorch. The GPT produces next-token scores; the embedding model produces a passage or question vector. Saved weights are separate from the temporary values calculated for an input.
 
-**Here now.** Follow a token through a saved model in Explore or its Walkthrough. [Explore](http://127.0.0.1:8321/explore) ·
-[Walkthrough](http://127.0.0.1:8321/explore?panel=walkthrough)
+**Here now.** Follow a token through a saved GPT in Explore or its Walkthrough, or inspect a question and passage in an embedding model. Opening these pages does not train either model.
+[Explore](http://127.0.0.1:8321/explore) ·
+[Walkthrough](http://127.0.0.1:8321/explore?panel=walkthrough) ·
+[Inspect an embedding model](http://127.0.0.1:8321/embeddings/inspect)
+
+![The Map distinguishes text generation from embedding search](screenshots/map-model-jobs-light.png)
+
+[Narrow dark-theme view](screenshots/map-model-jobs-narrow-dark.png). This is a
+static application map, not a measurement from a trained model.
 
 ## Model access and serving
 
