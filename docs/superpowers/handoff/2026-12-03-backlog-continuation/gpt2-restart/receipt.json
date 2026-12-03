@@ -1,0 +1,193 @@
+{
+  "base_digest": "04f0ff777076d5b0f369d5d58eea87315f10d1f7d227d72f184de381757973ca",
+  "preparation_digest": "ec016f4a6dc55a31dafc3b07850a178cd2adbf5fe8a37b06385c4d1d0dc4c28d",
+  "parameter_count": 3016,
+  "runtime": [
+    [
+      "python",
+      "3.13.5"
+    ],
+    [
+      "torch",
+      "2.15.0"
+    ],
+    [
+      "transformers",
+      "4.57.6"
+    ],
+    [
+      "tokenizers",
+      "0.22.2"
+    ],
+    [
+      "peft",
+      "0.18.1"
+    ],
+    [
+      "safetensors",
+      "0.8.0"
+    ]
+  ],
+  "recipe": {
+    "alpha": 8,
+    "amsgrad": false,
+    "batch_size": 4,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "bias": "none",
+    "block_size_max": 64,
+    "capturable": false,
+    "cpu_threads": 1,
+    "device": "cpu",
+    "differentiable": false,
+    "dtype": "float32",
+    "eps": 1e-08,
+    "fan_in_fan_out": true,
+    "foreach": false,
+    "fused": false,
+    "learning_rate_default": 0.005,
+    "learning_rate_max": 0.01,
+    "learning_rate_min": 1e-06,
+    "lora_dropout": 0.0,
+    "maximize": false,
+    "model_dropout": "preserve_checked_config",
+    "optimiser": "AdamW",
+    "rank": 4,
+    "seed_default": 42,
+    "seed_max": 2147483647,
+    "seed_min": 0,
+    "split_seed": 42,
+    "steps_max": 1000,
+    "steps_min": 1,
+    "target_modules": [
+      "c_attn"
+    ],
+    "version": "gpt2-prose-cpu-v1",
+    "weight_decay": 0.01
+  },
+  "configured_model_dropout": {
+    "attn_pdrop": 0.1,
+    "embd_pdrop": 0.1,
+    "resid_pdrop": 0.1
+  },
+  "train_targets": 206,
+  "validation_targets": 5,
+  "first_actual_update": {
+    "step": 1,
+    "windows": [
+      25,
+      11,
+      9,
+      5
+    ],
+    "targets": 28,
+    "loss": 5.557094097137451,
+    "target_id": 68,
+    "target_probability": 0.003914049360901117,
+    "target_loss": 5.543182849884033,
+    "math": {
+      "name": "base_model.model.transformer.h.0.attn.c_attn.lora_B.default.weight",
+      "index": 0,
+      "before": 0.0,
+      "gradient": -4.009642907476518e-06,
+      "moment_before": 0.0,
+      "variance_before": 0.0,
+      "after": 0.004987560678273439
+    }
+  },
+  "third_update_exact": true,
+  "all_saved_tensors_exact": true,
+  "saved_tensor_names": [
+    "adapter/base_model.model.transformer.h.0.attn.c_attn.lora_A.default.weight",
+    "adapter/base_model.model.transformer.h.0.attn.c_attn.lora_B.default.weight",
+    "optim/base_model.model.transformer.h.0.attn.c_attn.lora_A.default.weight/exp_avg",
+    "optim/base_model.model.transformer.h.0.attn.c_attn.lora_A.default.weight/exp_avg_sq",
+    "optim/base_model.model.transformer.h.0.attn.c_attn.lora_A.default.weight/step",
+    "optim/base_model.model.transformer.h.0.attn.c_attn.lora_B.default.weight/exp_avg",
+    "optim/base_model.model.transformer.h.0.attn.c_attn.lora_B.default.weight/exp_avg_sq",
+    "optim/base_model.model.transformer.h.0.attn.c_attn.lora_B.default.weight/step",
+    "rng/cpu",
+    "rng/sampler"
+  ],
+  "source_before": {
+    "model.safetensors": "640e0568572a3895ac231b10a8cdd7fcb71d55793107f0bbd7f54440abef012a",
+    "tokenizer_config.json": "312a121ea1121991170ce91e24e06553a19eb9b1c1bcbf95e6093b7e551f4155",
+    "special_tokens_map.json": "8b2257a17ea997bb038f43b133aefec82344ad2b8abc2b8a02a6c0a994ed624e",
+    "config.json": "3cddf532a2d137ed66a1a265293fbaf11e3dafed854fcdc52499015287b3194b",
+    "tokenizer.json": "914e1cfbc52ec002afdf2b7a53cafc2a278ee50facd983c617437f67b8cee3a3",
+    "generation_config.json": "2af3a71b3aaf0ccbcf1b98c43de95b60dc4f9ad487c59de17d73d78e7b2c65eb"
+  },
+  "source_after": {
+    "model.safetensors": "640e0568572a3895ac231b10a8cdd7fcb71d55793107f0bbd7f54440abef012a",
+    "tokenizer_config.json": "312a121ea1121991170ce91e24e06553a19eb9b1c1bcbf95e6093b7e551f4155",
+    "special_tokens_map.json": "8b2257a17ea997bb038f43b133aefec82344ad2b8abc2b8a02a6c0a994ed624e",
+    "config.json": "3cddf532a2d137ed66a1a265293fbaf11e3dafed854fcdc52499015287b3194b",
+    "tokenizer.json": "914e1cfbc52ec002afdf2b7a53cafc2a278ee50facd983c617437f67b8cee3a3",
+    "generation_config.json": "2af3a71b3aaf0ccbcf1b98c43de95b60dc4f9ad487c59de17d73d78e7b2c65eb"
+  },
+  "comparisons": {
+    "zero": {
+      "base": "04f0ff777076d5b0f369d5d58eea87315f10d1f7d227d72f184de381757973ca",
+      "preparation": "ec016f4a6dc55a31dafc3b07850a178cd2adbf5fe8a37b06385c4d1d0dc4c28d",
+      "step": 0,
+      "targets": 5,
+      "loss": 5.547067546844483,
+      "prompt_ids": [
+        1
+      ],
+      "next_token_id": 55,
+      "next_token_probability": 0.004587027244269848,
+      "generated_text": null,
+      "base_training_scope": "unknown"
+    },
+    "final": {
+      "base": "04f0ff777076d5b0f369d5d58eea87315f10d1f7d227d72f184de381757973ca",
+      "preparation": "ec016f4a6dc55a31dafc3b07850a178cd2adbf5fe8a37b06385c4d1d0dc4c28d",
+      "step": 2,
+      "targets": 5,
+      "loss": 5.54702320098877,
+      "prompt_ids": [
+        1
+      ],
+      "next_token_id": 55,
+      "next_token_probability": 0.004590243101119995,
+      "generated_text": null,
+      "base_training_scope": "unknown"
+    }
+  },
+  "limitations": [
+    "tiny authored development fixture only",
+    "hardware readiness unmeasured",
+    "full-size GPT-2 eligibility unmet",
+    "product supervisor and app integration pending",
+    "base training overlap unknown"
+  ],
+  "checkpoints": [
+    {
+      "path": "/private/tmp/gpt2-task2-evidence-final/zero.safetensors",
+      "sha256": "fe7d7734d5a09d6a6846498fdf64c85842fd7bd625211bf7bfc59655eeac59a2",
+      "length": 12504,
+      "step": 0
+    },
+    {
+      "path": "/private/tmp/gpt2-task2-evidence-final/stop.safetensors",
+      "sha256": "cdf62b3fc62f82c86df85fe287a0daf6e4bf96e740fb6503fa1392d201d9109f",
+      "length": 14368,
+      "step": 1
+    },
+    {
+      "path": "/private/tmp/gpt2-task2-evidence-final/final.safetensors",
+      "sha256": "daa94a45a65eaf5f72d37a421858e84dcd413d4df4a70b7f4d222f2b623e26c8",
+      "length": 14368,
+      "step": 2
+    },
+    {
+      "path": "/private/tmp/gpt2-task2-evidence-final/expected.safetensors",
+      "sha256": "0abef920c52da8fa213a077e111c977195908944b5fbdd130284aefb363564e7",
+      "length": 14368,
+      "step": 3
+    }
+  ]
+}

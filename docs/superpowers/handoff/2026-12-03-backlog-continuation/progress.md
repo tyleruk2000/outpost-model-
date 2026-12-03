@@ -220,3 +220,17 @@ Root integrated four exact files and ran all 67 asset/contract tests successfull
 `qwen-assets/`. App registration/reset and native worker admission remain
 unwired; default capabilities remain unavailable. Task 2 worker and Task 5 UI
 are implementing independently against the reviewed fixed contract.
+
+Qwen Task 5 UI: first review requires real checkpoint-event invalidation of its
+saved-step catalogue. Fix round 1/5 returns to the original implementer. Root
+ruling on the static diagram: the approved design's selectable-stage teaching
+interaction remains required. Add keyboard stage navigation to existing
+evidence sections without starting model work; static labels alone do not meet
+that requirement. Actual parameter counts and checkpoint byte fields are a
+separate load-bearing contract addition before final release.
+
+GPT-2 Task 2 fix round 1 independently accepted (45 focused checks plus a
+two-layer continuation probe). Root integrated the exact three reviewed files
+and ran all 95 optional tests successfully in 84.42 seconds. Full-size fixture,
+owned publication recovery, process supervision and app delivery remain Task 3
+and subsequent work; the live native release is unchanged.
