@@ -76,8 +76,11 @@ chunks. A cut can move back to an earlier paragraph or word boundary. A long
 unbroken run of text may need a cut at the limit. Shared text helps keep a
 short rule and its qualifier together. It can also bring near-duplicate
 passages into the results. In this lab the size is 32–2,000 code points and
-overlap is at most half the size. Use the 48/8 preset to keep each chunk
-within the scratch encoder's input limit.
+overlap is at most half the size. **Use shorter passages for the scratch
+embedding model** sets a maximum of 48 characters per chunk with 8 shared characters.
+The scratch encoder keeps the first 64 code points, so these short chunks fit
+that limit. Unfamiliar characters can still become unknown tokens; fitting the
+length limit does not mean every character has a learned vocabulary entry.
 
 The snapshot binds its text, provenance and recipe to a content digest.
 Reimported text or a changed recipe creates distinct evidence when saved.
@@ -348,17 +351,24 @@ does not measure electricity consumption or assign a monetary charge.
 
 | What to inspect | Native GPT | Installed Ollama |
 | --- | --- | --- |
-| Exact submitted input | Full text, saved tokeniser pieces and IDs, included whole passages, omitted passages, and the effective first window. | The exact chat messages, roles, options and model tag sent to the daemon. |
+| Exact prepared input | Full text, saved tokeniser pieces and IDs, included whole passages, omitted passages, and the computed first window. | The chat messages, roles, options and model tag prepared for the daemon. |
 | What fits | In `require_fit`, input tokens plus the requested output allowance must fit the saved context. The app tries whole passages in the selected order. If none fits, shorten the selection or use a larger context. | Configured context is a request setting. A model can advertise a different maximum. Returned input count, when present, is the daemon's report. The lab leaves actual fit unverified. |
 | What can be read back | Original output IDs, emitted text and recorded token decision evidence. | Returned text and any separate thinking, stop reason and counters supplied by the runtime. Internal token IDs, weights, probabilities and attention are unavailable here. |
+
+Preparation saves an input before generation begins. A failed or cancelled
+attempt can therefore contain a complete preview without proof that the model
+received it. Check the arm's recorded state and evidence: a saved preview is a
+plan, not a receipt of execution. The input reader labels unconfirmed attempts
+accordingly while preserving their text and calculated fit.
 
 With native GPT, the optional `take_suffix` policy retains the end of the
 prompt when the input is too long. Every next token can advance that window.
 Read the omitted prefix and passage window status. In strict mode the
 included passage stays in the window throughout the requested generation.
 The assembled-source view strikes through bytes outside the first window;
-a dotted underline marks a character cut across a byte boundary. **What the
-model receives first** shows the retained IDs decoded by the saved tokeniser.
+a dotted underline marks a character cut across a byte boundary. The first-input
+view shows the retained IDs decoded by the saved tokeniser, with the distinction
+between prepared input and confirmed generation stated alongside it.
 Compare it with the source: characters outside a Character vocabulary become
 unknown tokens, and a byte-pair window cut through a UTF-8 character can begin
 with a replacement symbol. The source remains saved, but the model does not
@@ -394,6 +404,33 @@ a real passage even when the statement is wrong. In rolling context the
 passage can fall out of view. In Ollama the lab cannot verify its consumption.
 Tiny GPTs can produce fragments or nonsense even when the source, prompt and
 recorded tokens are all correct.
+
+Choose **Read exact input for Model only** or **Read exact input for Model with
+RAG** beside that answer. This opens its saved input without generating again.
+Compare the extra passage text in the RAG arm with the answer it actually
+produced. Identical replies can occur: the additional text does not guarantee a
+different or better answer.
+
+For a simple lookup, reading the search result may already solve the task.
+RAG is useful when an answer-writing step helps combine or explain the retrieved
+material. That step adds computation and another opportunity for error. Check
+the saved passages and the answer together before deciding whether it helped.
+
+In the saved answer comparison, read **Passages from search to model input**
+as a chain of identities. It appears when the original search can be verified
+and the saved attempt includes a RAG input:
+
+| Stage | What to check | Why it matters |
+| --- | --- | --- |
+| Search rank | The passage ID and rank in this saved search | First in search is not automatically first in the model's references. |
+| Your selection | Whether you chose to include that passage | Finding a passage does not mean the model received it. |
+| RAG reference | Its assigned number, such as `[1]`, in this input | The answer's reference marker points to this number, not the search rank. |
+| First model window | The recorded token overlap for a saved lab GPT | A selected passage can be partly or completely outside the first prediction's context. |
+
+The first window is the input available for the first generated token. It does
+not describe every later generation step. For a provider without recorded token
+spans, the app cannot report which tokens it retained. Missing or mismatched
+saved evidence stays unavailable; the diagram does not guess a connection.
 
 Use the saved output and stop reason to interpret an answer that ends
 mid-sentence. A native arm records elapsed CPU generation time and lab process

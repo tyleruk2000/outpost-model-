@@ -28,8 +28,9 @@ or add `--split train`, `--split validation` or `--split final` to limit the loo
 ## Use your own text
 
 Select a directory of UTF-8 Markdown or plain text. Keep related versions in the
-same family. Use files at the root for one training family, or a layout like
-`train/pumps/priming.md`, `validation/vents/latches.md`,
+same family. Files at the root form one training family. For training, start
+with distinct families, for example `train/pumps/priming.md`,
+`train/cooking/recipes.md`, `validation/vents/latches.md`,
 `final/charts/drying.txt`. Each split has one directory per family. For exact
 selection, put a version 1 `sources.json` at the root instead.
 
@@ -41,11 +42,19 @@ selection, put a version 1 `sources.json` at the root instead.
   "licence_notice": null,
   "sources": [
     {"path": "notes/pump.md", "family_id": "pumps", "split": "train"},
+    {"path": "notes/recipes.md", "family_id": "cooking", "split": "train"},
     {"path": "charts/drying.txt", "family_id": "charts", "split": "final"}
   ],
   "near_matches": []
 }
 ```
+
+Use paths to files you actually have. These names illustrate the layout; they
+do not generate documents or labels. A family keeps related sources together.
+The current scratch-training recipe needs a grade 2 or 3 useful passage in the
+question's training family and a reviewed grade 0 alternative in another
+eligible training family. Two folders alone do not establish those grades.
+Never relabel a related passage as unrelated merely to make a run start.
 
 Use `preview-local --root <folder>` to see the family assignments and sample byte
 ranges. Run `prepare-local --root <folder> --expected-corpus-id <corpus_id>` to

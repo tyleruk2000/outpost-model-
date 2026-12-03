@@ -68,6 +68,49 @@ The same original documents can support both jobs. Preparing a library for
 search adds those query-to-passage relationships; a plain text dataset does
 not supply them automatically.
 
+### From your notes to an embedding training example
+
+You can search imported notes without training a new embedding model. The
+[knowledge-base lab](knowledge-base-lab.md) offers word search and supported
+installed embedding models. Training your own search model is a separate experiment.
+
+| Your material | What it tells the lab | What is still missing for training? |
+| --- | --- | --- |
+| A radio manual | The text and where each passage came from | Which questions each passage answers. |
+| “How do I tune this antenna?” | A question you want search to handle | A reviewed useful passage and an eligible unrelated alternative. |
+| A grade of 3 for the tuning instructions | This passage directly helps with this question | A reviewed grade 0 passage from another eligible training family. |
+| A grade of 0 for an unrelated recipe | You checked that this passage does not answer this question | The recipe must pass the training rules; an ungraded passage is not automatically unrelated. |
+
+These are illustrative labels, not grades the app assigns to your notes. Read
+the actual passages before grading them. Keep related manuals, rewrites and
+questions in the same family so that a near-copy cannot quietly become a
+supposedly unseen check.
+
+```mermaid
+flowchart LR
+  accTitle: Preparing notes is different from teaching search
+  accDescr: Import documents to save searchable passages. Separately add reviewed questions and passage grades tied to the exact saved corpus. Eligible training pairs can then update an embedding model. Other families are held back to check it.
+  D["Your documents"] --> P["Saved passages and source IDs"]
+  D --> DS["Datasets: prepare text"]
+  DS --> K["Knowledge: save a search snapshot"]
+  K --> S["Search without new training"]
+  P --> G["Review questions and passage grades"]
+  G --> T["Eligible training pairs: update weights"]
+  G --> C["Held-back families: check search quality"]
+```
+
+These are two preparation routes. The knowledge-base lab reads a snapshot
+prepared from a text dataset; it does not directly read the Embeddings corpus.
+You can use the same original notes in both experiments.
+
+The current own-document route imports those labels as JSONL; it does not yet
+offer a point-and-click grading editor. Use the saved corpus's label-import
+action and the [terminal preparation instructions](../examples/embeddings/README.md#use-your-own-text).
+The import records the exact corpus and base bundle rather than attaching
+grades to whichever text happens to be open. A flat folder gives the current
+reader one training family; this training recipe needs passages from at least
+two training families to supply unrelated negatives.
+
 ## First, find an exact code
 
 Open the field-station example. It contains original teaching text with invented

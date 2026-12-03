@@ -35,8 +35,8 @@ meaning. An embedding is a row of model weights selected by that address.
 
 | Choice | What it actually does | What it does not establish |
 | --- | --- | --- |
-| Next recorded training batch | Restores the saved batch-selection state and reads its next inputs | It is not a previously recorded historical training iteration |
-| Choose a saved training window | Reads IDs at your selected offset in the same verified training split | It is not necessarily the batch the run would choose next |
+| Recreate the next training batch | Restores the saved batch-selection state and reads its next inputs | It is not a previously recorded historical training iteration |
+| Choose a short passage from training text | Reads IDs at your selected offset in the same verified training split | It is not necessarily the batch the run would choose next |
 | Calculate this prediction | Runs evaluation on the displayed input window using the pinned saved weights | It does not update weights; training dropout is disabled |
 | Capture one isolated update | Performs a real temporary CPU training update and records selected values | It leaves the original run unchanged and does not save the temporary result as a checkpoint |
 | Generate three pieces | Uses the explicitly named saved checkpoint to choose and append three actual tokens | It does not generate from the discarded post-update capture |
@@ -48,6 +48,22 @@ has no scheduled next update; inspect its predictions or initialise another
 experiment in the [Tiny laboratory](tiny-laboratory.md).
 
 ## How to read the arithmetic
+
+**Start at token** chooses where the input window begins in the saved training
+IDs: 0 means the first piece, 1 means the second. It counts token pieces, not
+words or characters. The displayed input and target rows let you check the
+actual text at that location before calculating anything.
+
+At the loss stage, read the actual expected next token first. Its probability
+is how much of the prediction's available probability the model assigned to
+the correct answer. The table connects that probability to the selected
+position's loss, then shows the captured mean across all scored batch positions.
+One position's result and the whole batch's average answer different questions.
+Neither is a held-back validation measurement: these are the inputs used for
+this displayed calculation. Lower loss at one position means more probability
+was assigned to that expected token. A lower batch mean means a smaller average
+penalty; individual positions can still get worse. Neither result by itself
+establishes better answers to new questions.
 
 At **Mix and transform information**, a capture can show an actual selected
 attention head and feed-forward neuron. Pick a key position. The query/key table

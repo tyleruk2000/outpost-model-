@@ -129,6 +129,12 @@ the detailed numerical readers available. Switching modes does not run training.
 
 ![Following one actual training example into attention arithmetic](docs/screenshots/follow-example-light.png)
 
+The loss stage connects the actual expected next piece to its predicted chance,
+its individual penalty and the captured batch average. These are separate
+measurements, rather than one unexplained loss number.
+
+![Actual target probability, position loss and batch average in Follow](docs/screenshots/follow-actual-batch-loss-light.png)
+
 [Dark view](docs/screenshots/follow-example-dark.png).
 
 **Tiny laboratory** creates a native one-layer, one-head, width-8 CPU Transformer
@@ -202,6 +208,12 @@ JSONL corpus can supply passages; training also needs eligible questions and
 relevance grades. The example already includes those relationships. Opening it
 prepares local data; it does not train a model.
 
+For your own documents, Prepare explains the next step: import reviewed
+question–passage grades tied to that saved corpus. Train leads with the selected
+corpus and its eligible examples. A saved evaluation can carry its exact
+question, passage and model step into Inspect; you choose when to calculate.
+[From notes to an embedding training example](docs/embedding-lab.md#from-your-notes-to-an-embedding-training-example).
+
 ![Embedding preparation offers your own documents and both model-training paths alongside the optional example](docs/screenshots/embedding-entry-actions.png)
 
 The **Knowledge-base lab** can compare saved word-search, scratch-encoder and
@@ -209,6 +221,18 @@ verified local MiniLM results on the same notes and question. Inspect the actual
 encoder inputs, 32D or 384D vectors, scores, relevance judgements and separate
 2D/3D PCA maps. Projection is an approximation; distances between maps from
 different encoders are not comparable. No model or package downloads on page load.
+Follow a selected passage from its search rank through your selection to its
+numbered reference and recorded first-window fit. Each answer can open its own
+exact saved model input without running again. The lab keeps plain search,
+model-only generation and generation with retrieved text distinct, so you can
+judge whether the answer-writing step helped.
+
+![Plain search, actual model replies and each passage's route into the saved RAG input](docs/screenshots/rag-answer-input-path-light.png)
+
+This screenshot uses a tiny three-update GPT. Search finds an answer at rank 1;
+this attempt leaves that passage unselected and supplies rank 2 as reference
+`[1]`. Both real replies are `::::`. Finding passages and supplying them does
+not train the answer model to use them.
 [Knowledge-base lab guide](docs/knowledge-base-lab.md). [Follow the Falcon question through Chat,
 Knowledge and an offline tool example](docs/concepts/context.md#follow-one-question-through-saved-inputs).
 
