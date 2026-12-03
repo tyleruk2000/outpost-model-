@@ -322,3 +322,22 @@ Root integrated the three exact files and passed 51 structural/input tests in
 `../2026-12-03-local-gpt2/`. A separately source-bound GPT-2 supervisor and actual
 full-size continuation proof are now implementing; Qwen's sole-asset guard is
 not being relabelled or bypassed. App support remains unfinished.
+
+Device contract fix round 1 accepted by the original reviewer; all three
+findings closed. Root integrated four exact reviewed files and passed all 137
+contract/asset/supervisor tests in 3.02 seconds. Reports and migration examples
+are under `qwen-admission/`. Task 3 queue, registry and exact saved readers are
+implementing privately on this accepted contract. Root retains app/reset
+registration ownership; the real lightweight helper is still under development.
+
+Ruling: freeze conservative GPT-2 proof limits before heavy execution. Stages
+are verify/copy 90 s, prepare 30 s, load/restore 120 s, each update 90 s,
+comparison 120 s, save 45 s and close 15 s; total owned lifetime 900 s.
+Sampled child RSS cap is 4 GiB, with 125 ms sampling and at most 15,000 retained
+samples. Parent available memory must be at least 8 GiB before open, stopping
+below 4 GiB. Require 6 GiB free disk, bound owned job bytes to 2 GiB and
+simultaneous temporary writes to 1 GiB. Reply/request/stderr limits are
+256/8/64 KiB; checkpoint limit is 16 MiB. These are refusal thresholds, not
+measured usage or eligibility. If a proof exceeds them, preserve the refusal
+and adjudicate before any change; do not silently increase limits. GPT-2 and
+Qwen heavy jobs share the inherited ownership lock and run sequentially.

@@ -294,13 +294,13 @@ def test_review_observed_input_contains_hash_checked_bytes_and_ids():
 def test_review_closing_piece_and_available_device_receipt_are_exact():
     c=contract(); raw=c.contract_examples()['prepared_row']; raw['pieces'][-1]='not a closing marker'
     with pytest.raises(ValidationError): c.PreparedRow.model_validate(raw)
-    admission=c.contract_examples()['device_admission']
+    check=c.contract_examples()['device_check']
     with pytest.raises(ValidationError):
         c.DeviceStatus(device='cpu',status='ready',reason='Checked',resource_scope='sampled',
                        evidence_revision='a'*64,runtime_revision=c.RUNTIME_SHA256,guard_revision='a'*64)
     c.DeviceStatus(device='cpu',status='ready',reason='Checked',resource_scope='sampled',
                    evidence_revision='a'*64,runtime_revision=c.RUNTIME_SHA256,guard_revision='a'*64,
-                   admission=admission)
+                   check=check)
 
 
 def test_fix2_mixed_pine_and_full_stop_tokens_keep_every_byte():
@@ -350,3 +350,200 @@ def test_fix2_later_checkpoint_loss_does_not_require_coordinate(step):
     c.StepEvidence.model_validate(raw)
     raw['row']['id']='cedar-sensor'
     with pytest.raises(ValidationError): c.StepEvidence.model_validate(raw)
+
+
+def checked_device():
+    c=contract()
+    return c.contract_examples()['device_check']
+
+
+def native_observation():
+    c=contract()
+    opened=json.loads((Path(__file__).parent/'fixtures/chat_tuning_native_open.json').read_text())
+    return dict(run_id='abcdef123456', identity=c.contract_examples()['identity'],
+                observation_revision='a'*64, source_revision='b'*64, **opened)
+
+
+def test_device_check_is_historical_queue_eligibility_not_live_admission():
+    c=contract(); raw=checked_device(); checked=c.DeviceCheck.model_validate(raw)
+    assert checked.scope == 'queue-eligibility-only'
+    with pytest.raises(ValidationError): c.DeviceAdmission.model_validate(raw)
+    with pytest.raises(ValidationError): c.DeviceCheck.model_validate(c.contract_examples()['device_admission'])
+    ready=dict(device='cpu',status='ready',reason='Checked for starting',resource_scope='Sampled',
+               evidence_revision=checked.evidence_revision,runtime_revision=checked.runtime_revision,
+               guard_revision=checked.profile_revision,check=raw)
+    c.DeviceStatus.model_validate(ready)
+    for key,value in [('device','mps'),('evidence_revision','b'*64),('guard_revision','b'*64),
+                      ('status','unavailable'),('check',None)]:
+        with pytest.raises(ValidationError): c.DeviceStatus.model_validate({**ready,key:value})
+    with pytest.raises(ValidationError):
+        c.DeviceStatus.model_validate({**ready,'admission':c.contract_examples()['device_admission']})
+
+
+@pytest.mark.parametrize('key,value',[
+    ('runtime_revision','b'*64),('guard_policy_revision','b'*64),('asset_revision','b'*64),
+    ('hardware','Apple M3'),('system','Linux'),('model_opened',True),('training_performed',True),
+    ('inference_available',True),('guard_boundary_verified',False),('parent_backstop_verified',False),
+    ('resource_checks_verified',False),('native_device_verified',False),('app_instance_revision',''),
+    ('source_revision',''),('probe_revision',''),('numerical_history_revision',''),('dtype','bfloat16'),
+    ('observed_device','mps'),('probe_result',float('nan')),('probe_result',float('inf')),
+    ('guard_boundary_verified',1),('model_opened',0),
+])
+def test_device_check_refuses_unverified_or_unsupported_claims(key,value):
+    c=contract()
+    with pytest.raises(ValidationError): c.DeviceCheck.model_validate({**checked_device(),key:value})
+
+
+def test_check_request_and_schema_are_bounded():
+    c=contract()
+    c.DeviceCheckRequest(asset_revision=c.ASSET_REVISION,device='cpu')
+    for bad in [dict(asset_revision=c.ASSET_REVISION,device='cuda'),
+                dict(asset_revision=c.ASSET_REVISION,device='cpu',path='/tmp/model')]:
+        with pytest.raises(ValidationError): c.DeviceCheckRequest.model_validate(bad)
+    assert {'device_check','device_check_request','native_open_observation'} <= c.contract_schemas().keys()
+
+
+def test_actual_native_open_maps_without_renaming_or_inventing_inventory():
+    c=contract(); raw=native_observation(); obj=c.NativeOpenObservation.model_validate(raw)
+    assert obj.model_dump(mode='json') == raw
+    assert obj.inventory.unique_live_elements < obj.inventory.live_named_elements_including_alias
+    assert obj.adapter_inventory.trainable_tensors == len(obj.adapter_inventory.named_shapes)
+    evidence=c.contract_examples()['run_evidence']
+    evidence.update(model_observation=raw,model_observation_unavailable_reason=None)
+    c.RunEvidence.model_validate(evidence)
+    for key,value in [('run_id','123456abcdef'),('identity',{**raw['identity'],'device':'mps'})]:
+        bad={**raw,key:value}
+        with pytest.raises(ValidationError):
+            c.RunEvidence.model_validate({**evidence,'model_observation':bad})
+
+
+@pytest.mark.parametrize('part,key,value',[
+    ('inventory','unique_live_elements',True),('inventory','unique_live_elements',2**63),
+    ('inventory','stored_dtype_elements',{'unknown':1}),('inventory','tied_live_object_and_storage',False),
+    ('inventory','stored_tensor_count',1),('inventory','tied_live_names',['lm_head.weight']),
+    ('adapter_inventory','device','mps'),('adapter_inventory','dtype','bfloat16'),
+    ('adapter_inventory','trainable_elements',1),('adapter_inventory','named_shapes',{}),
+])
+def test_native_observation_rejects_wrong_types_shapes_and_inconsistent_inventory(part,key,value):
+    c=contract(); raw=native_observation();raw[part][key]=value
+    with pytest.raises(ValidationError): c.NativeOpenObservation.model_validate(raw)
+
+
+def test_native_alias_offsets_and_named_shapes_are_checked():
+    c=contract(); raw=native_observation()
+    aliases=raw['inventory']['stored_tied_aliases']
+    aliases['lm_head.weight']['data_offsets']=[311164928,0]
+    with pytest.raises(ValidationError): c.NativeOpenObservation.model_validate(raw)
+    raw=native_observation();raw['adapter_inventory']['named_shapes'][c.CAPTURE_PARAMETER]=[1024,8]
+    with pytest.raises(ValidationError): c.NativeOpenObservation.model_validate(raw)
+    raw=native_observation();raw['adapter_inventory']['named_shapes']['extra']= [1,1]
+    with pytest.raises(ValidationError): c.NativeOpenObservation.model_validate(raw)
+
+
+def test_optional_read_measurements_require_explicit_absence_reasons():
+    c=contract(); raw=c.contract_examples()['checkpoint']
+    old=c.Checkpoint.model_validate(raw)
+    assert old.file_bytes is None and old.file_bytes_unavailable_reason
+    c.Checkpoint.model_validate({**raw,'file_bytes':1024,'file_bytes_unavailable_reason':None})
+    for extra in [dict(file_bytes=1024),dict(file_bytes=None,file_bytes_unavailable_reason=None),
+                  dict(file_bytes=True,file_bytes_unavailable_reason=None),
+                  dict(file_bytes=2**30,file_bytes_unavailable_reason=None)]:
+        with pytest.raises(ValidationError): c.Checkpoint.model_validate({**raw,**extra})
+    evidence=c.contract_examples()['run_evidence']
+    assert c.RunEvidence.model_validate(evidence).model_observation_unavailable_reason
+    with pytest.raises(ValidationError):
+        c.RunEvidence.model_validate({**evidence,'model_observation_unavailable_reason':None})
+    with pytest.raises(ValidationError):
+        c.RunEvidence.model_validate({**evidence,'model_observation':native_observation()})
+
+
+def test_preparation_serialisation_is_byte_identical_to_pre_amendment():
+    import hashlib
+    c=contract(); obj=c.Preparation.model_validate(c.contract_examples()['preparation'])
+    assert hashlib.sha256(obj.model_dump_json().encode()).hexdigest() == 'd8e3e9e2c227b2db9bb0c1c24d733cff49fa79e6d3c0ea6ae3241ea0386fd521'
+    assert c.digest(obj.model_dump(mode='json')) == 'b1de232b9389bccce32892effc836dc8896aeac43dffe5a5d6363362873bd304'
+
+
+def test_accepted_actual_preparation_keeps_its_canonical_digest():
+    c=contract()
+    raw=json.loads((Path(__file__).parent/'fixtures/chat_tuning_accepted_preparation.json').read_text())
+    prepared=c.Preparation.model_validate(raw)
+    body=prepared.model_dump(mode='json'); body.pop('preparation_revision')
+    assert prepared.preparation_revision == '4f266e8c698c47871093b8ca2abd8f95b00e543f94aa7a7756aa0c235baf56e8'
+    assert c.digest(body) == prepared.preparation_revision
+
+
+def test_device_check_requires_separate_helper_source_identity():
+    c=contract(); raw=checked_device()
+    assert len(raw['probe_revision']) == 64
+    del raw['probe_revision']
+    with pytest.raises(ValidationError): c.DeviceCheck.model_validate(raw)
+
+
+@pytest.mark.parametrize('part,key,value',[
+    ('inventory','layers',28.0),('inventory','query_heads',16.0),
+])
+def test_native_fixed_dimensions_do_not_coerce_float_literals(part,key,value):
+    c=contract(); raw=native_observation(); raw[part][key]=value
+    with pytest.raises(ValidationError): c.NativeOpenObservation.model_validate(raw)
+
+
+def test_native_stored_shape_literals_require_integers():
+    c=contract(); raw=native_observation()
+    raw['inventory']['stored_tied_aliases']['lm_head.weight']['shape']=[151936.0,1024]
+    with pytest.raises(ValidationError): c.NativeOpenObservation.model_validate(raw)
+
+
+def test_review1_historical_object_cannot_pass_live_admission_verifier():
+    c=contract(); check=c.DeviceCheck.model_validate(checked_device())
+    with pytest.raises(ValueError, match='live DeviceAdmission'):
+        c.verify_admission(check,current_session_revision=check.session_revision,
+                           current_profile_revision=check.profile_revision)
+    live=c.DeviceAdmission.model_validate(c.contract_examples()['device_admission'])
+    c.verify_admission(live,current_session_revision=live.session_revision,current_profile_revision=live.profile_revision)
+    for session,profile in [('b'*64,live.profile_revision),(live.session_revision,'b'*64)]:
+        with pytest.raises(ValueError,match='stale'):
+            c.verify_admission(live,current_session_revision=session,current_profile_revision=profile)
+
+
+def setup_with_checked_cpu():
+    c=contract(); raw=c.default_setup().model_dump(mode='json'); check=checked_device()
+    raw.update(assets=c.contract_examples()['local_verified'],training_tools='ready')
+    raw['devices'][0].update(status='ready',reason='Checked for starting',check=check,
+        evidence_revision=check['evidence_revision'],runtime_revision=check['runtime_revision'],
+        guard_revision=check['profile_revision'])
+    return raw
+
+
+@pytest.mark.parametrize('asset_status',['missing','candidate','invalid'])
+def test_review1_setup_queue_eligibility_requires_ready_assets(asset_status):
+    c=contract(); raw=setup_with_checked_cpu()
+    raw['assets'].update(status=asset_status,asset_revision=None)
+    with pytest.raises(ValidationError,match='ready assets and tools'):
+        c.Setup.model_validate(raw)
+
+
+def test_review1_setup_requires_tools_but_allows_mixed_device_status():
+    c=contract(); raw=setup_with_checked_cpu()
+    result=c.Setup.model_validate(raw)
+    assert [d.status for d in result.devices] == ['ready','unavailable']
+    raw['training_tools']='unavailable'
+    with pytest.raises(ValidationError,match='ready assets and tools'):
+        c.Setup.model_validate(raw)
+    c.Setup.model_validate(c.default_setup().model_dump(mode='json'))
+
+
+def test_review1_inventory_totals_must_contain_the_tied_weight_and_stored_aliases():
+    c=contract(); raw=native_observation()
+    raw['inventory'].update(unique_live_elements=1,live_named_elements_including_alias=155582465,
+        stored_dtype_elements={'BF16':155582465},unique_live_tensors=1,stored_tensor_count=2)
+    with pytest.raises(ValidationError,match='inventory payload'):
+        c.NativeOpenObservation.model_validate(raw)
+
+
+def test_review1_alias_offsets_are_bounded_by_tensor_payload_not_asset_bundle():
+    c=contract(); raw=native_observation()
+    raw['inventory']['stored_tied_aliases']['model.embed_tokens.weight']['data_offsets']=[
+        c.ASSET_BYTES-311164928,c.ASSET_BYTES]
+    with pytest.raises(ValidationError,match='inventory payload'):
+        c.NativeOpenObservation.model_validate(raw)

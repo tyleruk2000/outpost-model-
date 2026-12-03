@@ -1,0 +1,4746 @@
+{
+  "preparation_revision": "4f266e8c698c47871093b8ca2abd8f95b00e543f94aa7a7756aa0c235baf56e8",
+  "asset_revision": "78c18f2779924e2f9427fd085d00022d91d7865a660777f35a047de7069cfd8f",
+  "fixture_revision": "f19d85d4196ee07840a9e4568ab7a1f492aaab77c3254391ce0c25be0185c812",
+  "tokeniser_revision": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+  "template_revision": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+  "generation_revision": "26ba8d9dd5e39f439356eaea56fc4dba1ccbc38fb99369a4697d7d3d6d80c494",
+  "rows": [
+    {
+      "id": "cedar-sensor",
+      "split": "train",
+      "input_ids": [
+        151644,
+        8948,
+        198,
+        16141,
+        304,
+        825,
+        11652,
+        1667,
+        279,
+        21085,
+        13,
+        356,
+        632,
+        1181,
+        11134,
+        476,
+        1977,
+        279,
+        2097,
+        374,
+        7402,
+        13,
+        151645,
+        198,
+        151644,
+        872,
+        198,
+        58,
+        16,
+        60,
+        56648,
+        75879,
+        702,
+        2326,
+        23863,
+        25092,
+        624,
+        4340,
+        1657,
+        23863,
+        25092,
+        1558,
+        56648,
+        75879,
+        614,
+        30,
+        151645,
+        198,
+        151644,
+        77091,
+        198,
+        151667,
+        271,
+        151668,
+        271,
+        34,
+        33215,
+        75879,
+        702,
+        2326,
+        23863,
+        25092,
+        508,
+        16,
+        936,
+        151645,
+        198
+      ],
+      "pieces": [
+        "<|im_start|>",
+        "system",
+        "\n",
+        "Answer",
+        " in",
+        " one",
+        " sentence",
+        " using",
+        " the",
+        " passage",
+        ".",
+        " C",
+        "ite",
+        " its",
+        " marker",
+        " or",
+        " say",
+        " the",
+        " fact",
+        " is",
+        " missing",
+        ".",
+        "<|im_end|>",
+        "\n",
+        "<|im_start|>",
+        "user",
+        "\n",
+        "[",
+        "1",
+        "]",
+        " Cedar",
+        " hut",
+        " has",
+        " three",
+        " spare",
+        " sensors",
+        ".\n",
+        "How",
+        " many",
+        " spare",
+        " sensors",
+        " does",
+        " Cedar",
+        " hut",
+        " have",
+        "?",
+        "<|im_end|>",
+        "\n",
+        "<|im_start|>",
+        "assistant",
+        "\n",
+        "<think>",
+        "\n\n",
+        "</think>",
+        "\n\n",
+        "C",
+        "edar",
+        " hut",
+        " has",
+        " three",
+        " spare",
+        " sensors",
+        " [",
+        "1",
+        "].",
+        "<|im_end|>",
+        "\n"
+      ],
+      "spans": [
+        {
+          "byte_length": 12,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 12,
+              "passage_marker": null,
+              "start": 0,
+              "end": 12
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 12,
+              "end": 18
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 18,
+              "end": 19
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 0,
+              "end": 6
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 6,
+              "end": 9
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 9,
+              "end": 13
+            }
+          ]
+        },
+        {
+          "byte_length": 9,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 9,
+              "passage_marker": null,
+              "start": 13,
+              "end": 22
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 22,
+              "end": 28
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 28,
+              "end": 32
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 32,
+              "end": 40
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 40,
+              "end": 41
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 41,
+              "end": 43
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 43,
+              "end": 46
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 46,
+              "end": 50
+            }
+          ]
+        },
+        {
+          "byte_length": 7,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 7,
+              "passage_marker": null,
+              "start": 50,
+              "end": 57
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 57,
+              "end": 60
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 60,
+              "end": 64
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 64,
+              "end": 68
+            }
+          ]
+        },
+        {
+          "byte_length": 5,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 5,
+              "passage_marker": null,
+              "start": 68,
+              "end": 73
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 73,
+              "end": 76
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 76,
+              "end": 84
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 84,
+              "end": 85
+            }
+          ]
+        },
+        {
+          "byte_length": 10,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 10,
+              "passage_marker": null,
+              "start": 104,
+              "end": 114
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 114,
+              "end": 115
+            }
+          ]
+        },
+        {
+          "byte_length": 12,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 12,
+              "passage_marker": null,
+              "start": 115,
+              "end": 127
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 127,
+              "end": 131
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 131,
+              "end": 132
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 132,
+              "end": 133
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 133,
+              "end": 134
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 134,
+              "end": 135
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 135,
+              "end": 136
+            },
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 1,
+              "token_end": 6,
+              "passage_marker": "1",
+              "start": 0,
+              "end": 5
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": "1",
+              "start": 5,
+              "end": 9
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": "1",
+              "start": 9,
+              "end": 13
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": "1",
+              "start": 13,
+              "end": 19
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": "1",
+              "start": 19,
+              "end": 25
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": "1",
+              "start": 25,
+              "end": 33
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": "1",
+              "start": 33,
+              "end": 34
+            },
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 1,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 170,
+              "end": 171
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 0,
+              "end": 3
+            }
+          ]
+        },
+        {
+          "byte_length": 5,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 5,
+              "passage_marker": null,
+              "start": 3,
+              "end": 8
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 8,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 14,
+              "end": 22
+            }
+          ]
+        },
+        {
+          "byte_length": 5,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 5,
+              "passage_marker": null,
+              "start": 22,
+              "end": 27
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 27,
+              "end": 33
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 33,
+              "end": 37
+            }
+          ]
+        },
+        {
+          "byte_length": 5,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 5,
+              "passage_marker": null,
+              "start": 37,
+              "end": 42
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 42,
+              "end": 43
+            }
+          ]
+        },
+        {
+          "byte_length": 10,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 10,
+              "passage_marker": null,
+              "start": 214,
+              "end": 224
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 224,
+              "end": 225
+            }
+          ]
+        },
+        {
+          "byte_length": 12,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 12,
+              "passage_marker": null,
+              "start": 225,
+              "end": 237
+            }
+          ]
+        },
+        {
+          "byte_length": 9,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 9,
+              "passage_marker": null,
+              "start": 237,
+              "end": 246
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 246,
+              "end": 247
+            }
+          ]
+        },
+        {
+          "byte_length": 7,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 7,
+              "passage_marker": null,
+              "start": 247,
+              "end": 254
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 254,
+              "end": 256
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 256,
+              "end": 264
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 264,
+              "end": 266
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 0,
+              "end": 1
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 1,
+              "end": 5
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 5,
+              "end": 9
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 9,
+              "end": 13
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 13,
+              "end": 19
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 19,
+              "end": 25
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 25,
+              "end": 33
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 33,
+              "end": 35
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 35,
+              "end": 36
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 36,
+              "end": 38
+            }
+          ]
+        },
+        {
+          "byte_length": 10,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 10,
+              "passage_marker": null,
+              "start": 304,
+              "end": 314
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 314,
+              "end": 315
+            }
+          ]
+        }
+      ],
+      "labels": [
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        34,
+        33215,
+        75879,
+        702,
+        2326,
+        23863,
+        25092,
+        508,
+        16,
+        936,
+        151645,
+        -100
+      ],
+      "assistant_start": 55,
+      "assistant_end": 66
+    },
+    {
+      "id": "birch-shelf",
+      "split": "train",
+      "input_ids": [
+        151644,
+        8948,
+        198,
+        16141,
+        304,
+        825,
+        11652,
+        1667,
+        279,
+        21085,
+        13,
+        356,
+        632,
+        1181,
+        11134,
+        476,
+        1977,
+        279,
+        2097,
+        374,
+        7402,
+        13,
+        151645,
+        198,
+        151644,
+        872,
+        198,
+        58,
+        16,
+        60,
+        576,
+        28024,
+        10715,
+        27645,
+        374,
+        304,
+        86988,
+        3054,
+        624,
+        9064,
+        374,
+        279,
+        28024,
+        10715,
+        27645,
+        30,
+        151645,
+        198,
+        151644,
+        77091,
+        198,
+        151667,
+        271,
+        151668,
+        271,
+        785,
+        28024,
+        10715,
+        27645,
+        374,
+        304,
+        86988,
+        3054,
+        508,
+        16,
+        936,
+        151645,
+        198
+      ],
+      "pieces": [
+        "<|im_start|>",
+        "system",
+        "\n",
+        "Answer",
+        " in",
+        " one",
+        " sentence",
+        " using",
+        " the",
+        " passage",
+        ".",
+        " C",
+        "ite",
+        " its",
+        " marker",
+        " or",
+        " say",
+        " the",
+        " fact",
+        " is",
+        " missing",
+        ".",
+        "<|im_end|>",
+        "\n",
+        "<|im_start|>",
+        "user",
+        "\n",
+        "[",
+        "1",
+        "]",
+        " The",
+        " É",
+        "lan",
+        " shelf",
+        " is",
+        " in",
+        " Birch",
+        " room",
+        ".\n",
+        "Where",
+        " is",
+        " the",
+        " É",
+        "lan",
+        " shelf",
+        "?",
+        "<|im_end|>",
+        "\n",
+        "<|im_start|>",
+        "assistant",
+        "\n",
+        "<think>",
+        "\n\n",
+        "</think>",
+        "\n\n",
+        "The",
+        " É",
+        "lan",
+        " shelf",
+        " is",
+        " in",
+        " Birch",
+        " room",
+        " [",
+        "1",
+        "].",
+        "<|im_end|>",
+        "\n"
+      ],
+      "spans": [
+        {
+          "byte_length": 12,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 12,
+              "passage_marker": null,
+              "start": 0,
+              "end": 12
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 12,
+              "end": 18
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 18,
+              "end": 19
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 0,
+              "end": 6
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 6,
+              "end": 9
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 9,
+              "end": 13
+            }
+          ]
+        },
+        {
+          "byte_length": 9,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 9,
+              "passage_marker": null,
+              "start": 13,
+              "end": 22
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 22,
+              "end": 28
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 28,
+              "end": 32
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 32,
+              "end": 40
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 40,
+              "end": 41
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 41,
+              "end": 43
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 43,
+              "end": 46
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 46,
+              "end": 50
+            }
+          ]
+        },
+        {
+          "byte_length": 7,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 7,
+              "passage_marker": null,
+              "start": 50,
+              "end": 57
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 57,
+              "end": 60
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 60,
+              "end": 64
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 64,
+              "end": 68
+            }
+          ]
+        },
+        {
+          "byte_length": 5,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 5,
+              "passage_marker": null,
+              "start": 68,
+              "end": 73
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 73,
+              "end": 76
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 76,
+              "end": 84
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 84,
+              "end": 85
+            }
+          ]
+        },
+        {
+          "byte_length": 10,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 10,
+              "passage_marker": null,
+              "start": 104,
+              "end": 114
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 114,
+              "end": 115
+            }
+          ]
+        },
+        {
+          "byte_length": 12,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 12,
+              "passage_marker": null,
+              "start": 115,
+              "end": 127
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 127,
+              "end": 131
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 131,
+              "end": 132
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 132,
+              "end": 133
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 133,
+              "end": 134
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 134,
+              "end": 135
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 135,
+              "end": 136
+            },
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 1,
+              "token_end": 4,
+              "passage_marker": "1",
+              "start": 0,
+              "end": 3
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": "1",
+              "start": 3,
+              "end": 6
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": "1",
+              "start": 6,
+              "end": 9
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": "1",
+              "start": 9,
+              "end": 15
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": "1",
+              "start": 15,
+              "end": 18
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": "1",
+              "start": 18,
+              "end": 21
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": "1",
+              "start": 21,
+              "end": 27
+            }
+          ]
+        },
+        {
+          "byte_length": 5,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 5,
+              "passage_marker": "1",
+              "start": 27,
+              "end": 32
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": "1",
+              "start": 32,
+              "end": 33
+            },
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 1,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 169,
+              "end": 170
+            }
+          ]
+        },
+        {
+          "byte_length": 5,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 5,
+              "passage_marker": null,
+              "start": 0,
+              "end": 5
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 5,
+              "end": 8
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 8,
+              "end": 12
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 12,
+              "end": 15
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 15,
+              "end": 18
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 18,
+              "end": 24
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 24,
+              "end": 25
+            }
+          ]
+        },
+        {
+          "byte_length": 10,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 10,
+              "passage_marker": null,
+              "start": 195,
+              "end": 205
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 205,
+              "end": 206
+            }
+          ]
+        },
+        {
+          "byte_length": 12,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 12,
+              "passage_marker": null,
+              "start": 206,
+              "end": 218
+            }
+          ]
+        },
+        {
+          "byte_length": 9,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 9,
+              "passage_marker": null,
+              "start": 218,
+              "end": 227
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 227,
+              "end": 228
+            }
+          ]
+        },
+        {
+          "byte_length": 7,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 7,
+              "passage_marker": null,
+              "start": 228,
+              "end": 235
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 235,
+              "end": 237
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 237,
+              "end": 245
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 245,
+              "end": 247
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 0,
+              "end": 3
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 3,
+              "end": 6
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 6,
+              "end": 9
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 9,
+              "end": 15
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 15,
+              "end": 18
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 18,
+              "end": 21
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 21,
+              "end": 27
+            }
+          ]
+        },
+        {
+          "byte_length": 5,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 5,
+              "passage_marker": null,
+              "start": 27,
+              "end": 32
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 32,
+              "end": 34
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 34,
+              "end": 35
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 35,
+              "end": 37
+            }
+          ]
+        },
+        {
+          "byte_length": 10,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 10,
+              "passage_marker": null,
+              "start": 284,
+              "end": 294
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 294,
+              "end": 295
+            }
+          ]
+        }
+      ],
+      "labels": [
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        785,
+        28024,
+        10715,
+        27645,
+        374,
+        304,
+        86988,
+        3054,
+        508,
+        16,
+        936,
+        151645,
+        -100
+      ],
+      "assistant_start": 55,
+      "assistant_end": 67
+    },
+    {
+      "id": "willow-label",
+      "split": "train",
+      "input_ids": [
+        151644,
+        8948,
+        198,
+        16141,
+        304,
+        825,
+        11652,
+        1667,
+        279,
+        21085,
+        13,
+        356,
+        632,
+        1181,
+        11134,
+        476,
+        1977,
+        279,
+        2097,
+        374,
+        7402,
+        13,
+        151645,
+        198,
+        151644,
+        872,
+        198,
+        58,
+        16,
+        60,
+        64349,
+        21921,
+        374,
+        29388,
+        279,
+        9806,
+        6006,
+        624,
+        3838,
+        12463,
+        374,
+        279,
+        21921,
+        30,
+        151645,
+        198,
+        151644,
+        77091,
+        198,
+        151667,
+        271,
+        151668,
+        271,
+        785,
+        21085,
+        1558,
+        537,
+        2968,
+        279,
+        21921,
+        12463,
+        13,
+        151645,
+        198
+      ],
+      "pieces": [
+        "<|im_start|>",
+        "system",
+        "\n",
+        "Answer",
+        " in",
+        " one",
+        " sentence",
+        " using",
+        " the",
+        " passage",
+        ".",
+        " C",
+        "ite",
+        " its",
+        " marker",
+        " or",
+        " say",
+        " the",
+        " fact",
+        " is",
+        " missing",
+        ".",
+        "<|im_end|>",
+        "\n",
+        "<|im_start|>",
+        "user",
+        "\n",
+        "[",
+        "1",
+        "]",
+        " Willow",
+        " cabinet",
+        " is",
+        " beside",
+        " the",
+        " south",
+        " door",
+        ".\n",
+        "What",
+        " colour",
+        " is",
+        " the",
+        " cabinet",
+        "?",
+        "<|im_end|>",
+        "\n",
+        "<|im_start|>",
+        "assistant",
+        "\n",
+        "<think>",
+        "\n\n",
+        "</think>",
+        "\n\n",
+        "The",
+        " passage",
+        " does",
+        " not",
+        " give",
+        " the",
+        " cabinet",
+        " colour",
+        ".",
+        "<|im_end|>",
+        "\n"
+      ],
+      "spans": [
+        {
+          "byte_length": 12,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 12,
+              "passage_marker": null,
+              "start": 0,
+              "end": 12
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 12,
+              "end": 18
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 18,
+              "end": 19
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 0,
+              "end": 6
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 6,
+              "end": 9
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 9,
+              "end": 13
+            }
+          ]
+        },
+        {
+          "byte_length": 9,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 9,
+              "passage_marker": null,
+              "start": 13,
+              "end": 22
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 22,
+              "end": 28
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 28,
+              "end": 32
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 32,
+              "end": 40
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 40,
+              "end": 41
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 41,
+              "end": 43
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 43,
+              "end": 46
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 46,
+              "end": 50
+            }
+          ]
+        },
+        {
+          "byte_length": 7,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 7,
+              "passage_marker": null,
+              "start": 50,
+              "end": 57
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 57,
+              "end": 60
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 60,
+              "end": 64
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 64,
+              "end": 68
+            }
+          ]
+        },
+        {
+          "byte_length": 5,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 5,
+              "passage_marker": null,
+              "start": 68,
+              "end": 73
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 73,
+              "end": 76
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 76,
+              "end": 84
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 84,
+              "end": 85
+            }
+          ]
+        },
+        {
+          "byte_length": 10,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 10,
+              "passage_marker": null,
+              "start": 104,
+              "end": 114
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 114,
+              "end": 115
+            }
+          ]
+        },
+        {
+          "byte_length": 12,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 12,
+              "passage_marker": null,
+              "start": 115,
+              "end": 127
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 127,
+              "end": 131
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 131,
+              "end": 132
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 132,
+              "end": 133
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 133,
+              "end": 134
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 134,
+              "end": 135
+            }
+          ]
+        },
+        {
+          "byte_length": 7,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 135,
+              "end": 136
+            },
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 1,
+              "token_end": 7,
+              "passage_marker": "1",
+              "start": 0,
+              "end": 6
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": "1",
+              "start": 6,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": "1",
+              "start": 14,
+              "end": 17
+            }
+          ]
+        },
+        {
+          "byte_length": 7,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 7,
+              "passage_marker": "1",
+              "start": 17,
+              "end": 24
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": "1",
+              "start": 24,
+              "end": 28
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": "1",
+              "start": 28,
+              "end": 34
+            }
+          ]
+        },
+        {
+          "byte_length": 5,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 5,
+              "passage_marker": "1",
+              "start": 34,
+              "end": 39
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": "1",
+              "start": 39,
+              "end": 40
+            },
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 1,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 176,
+              "end": 177
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 0,
+              "end": 4
+            }
+          ]
+        },
+        {
+          "byte_length": 7,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 7,
+              "passage_marker": null,
+              "start": 4,
+              "end": 11
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 11,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 14,
+              "end": 18
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 18,
+              "end": 26
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 26,
+              "end": 27
+            }
+          ]
+        },
+        {
+          "byte_length": 10,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 10,
+              "passage_marker": null,
+              "start": 204,
+              "end": 214
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 214,
+              "end": 215
+            }
+          ]
+        },
+        {
+          "byte_length": 12,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 12,
+              "passage_marker": null,
+              "start": 215,
+              "end": 227
+            }
+          ]
+        },
+        {
+          "byte_length": 9,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 9,
+              "passage_marker": null,
+              "start": 227,
+              "end": 236
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 236,
+              "end": 237
+            }
+          ]
+        },
+        {
+          "byte_length": 7,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 7,
+              "passage_marker": null,
+              "start": 237,
+              "end": 244
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 244,
+              "end": 246
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 246,
+              "end": 254
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 254,
+              "end": 256
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 0,
+              "end": 3
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 3,
+              "end": 11
+            }
+          ]
+        },
+        {
+          "byte_length": 5,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 5,
+              "passage_marker": null,
+              "start": 11,
+              "end": 16
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 16,
+              "end": 20
+            }
+          ]
+        },
+        {
+          "byte_length": 5,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 5,
+              "passage_marker": null,
+              "start": 20,
+              "end": 25
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 25,
+              "end": 29
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 29,
+              "end": 37
+            }
+          ]
+        },
+        {
+          "byte_length": 7,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 7,
+              "passage_marker": null,
+              "start": 37,
+              "end": 44
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 44,
+              "end": 45
+            }
+          ]
+        },
+        {
+          "byte_length": 10,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 10,
+              "passage_marker": null,
+              "start": 301,
+              "end": 311
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 311,
+              "end": 312
+            }
+          ]
+        }
+      ],
+      "labels": [
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        785,
+        21085,
+        1558,
+        537,
+        2968,
+        279,
+        21921,
+        12463,
+        13,
+        151645,
+        -100
+      ],
+      "assistant_start": 53,
+      "assistant_end": 63
+    },
+    {
+      "id": "juniper-tag",
+      "split": "train",
+      "input_ids": [
+        151644,
+        8948,
+        198,
+        16141,
+        304,
+        825,
+        11652,
+        1667,
+        279,
+        21085,
+        13,
+        356,
+        632,
+        1181,
+        11134,
+        476,
+        1977,
+        279,
+        2097,
+        374,
+        7402,
+        13,
+        151645,
+        198,
+        151644,
+        872,
+        198,
+        58,
+        16,
+        60,
+        576,
+        4772,
+        369,
+        279,
+        11782,
+        12858,
+        31430,
+        374,
+        647,
+        12,
+        16,
+        22,
+        624,
+        3838,
+        374,
+        279,
+        4772,
+        30,
+        151645,
+        198,
+        151644,
+        77091,
+        198,
+        151667,
+        271,
+        151668,
+        271,
+        53,
+        12,
+        16,
+        22,
+        374,
+        279,
+        11782,
+        12858,
+        31430,
+        4772,
+        508,
+        16,
+        936,
+        151645,
+        198
+      ],
+      "pieces": [
+        "<|im_start|>",
+        "system",
+        "\n",
+        "Answer",
+        " in",
+        " one",
+        " sentence",
+        " using",
+        " the",
+        " passage",
+        ".",
+        " C",
+        "ite",
+        " its",
+        " marker",
+        " or",
+        " say",
+        " the",
+        " fact",
+        " is",
+        " missing",
+        ".",
+        "<|im_end|>",
+        "\n",
+        "<|im_start|>",
+        "user",
+        "\n",
+        "[",
+        "1",
+        "]",
+        " The",
+        " tag",
+        " for",
+        " the",
+        " Jun",
+        "iper",
+        " valve",
+        " is",
+        " V",
+        "-",
+        "1",
+        "7",
+        ".\n",
+        "What",
+        " is",
+        " the",
+        " tag",
+        "?",
+        "<|im_end|>",
+        "\n",
+        "<|im_start|>",
+        "assistant",
+        "\n",
+        "<think>",
+        "\n\n",
+        "</think>",
+        "\n\n",
+        "V",
+        "-",
+        "1",
+        "7",
+        " is",
+        " the",
+        " Jun",
+        "iper",
+        " valve",
+        " tag",
+        " [",
+        "1",
+        "].",
+        "<|im_end|>",
+        "\n"
+      ],
+      "spans": [
+        {
+          "byte_length": 12,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 12,
+              "passage_marker": null,
+              "start": 0,
+              "end": 12
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 12,
+              "end": 18
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 18,
+              "end": 19
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 0,
+              "end": 6
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 6,
+              "end": 9
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 9,
+              "end": 13
+            }
+          ]
+        },
+        {
+          "byte_length": 9,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 9,
+              "passage_marker": null,
+              "start": 13,
+              "end": 22
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 22,
+              "end": 28
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 28,
+              "end": 32
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 32,
+              "end": 40
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 40,
+              "end": 41
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 41,
+              "end": 43
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 43,
+              "end": 46
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 46,
+              "end": 50
+            }
+          ]
+        },
+        {
+          "byte_length": 7,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 7,
+              "passage_marker": null,
+              "start": 50,
+              "end": 57
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 57,
+              "end": 60
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 60,
+              "end": 64
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 64,
+              "end": 68
+            }
+          ]
+        },
+        {
+          "byte_length": 5,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 5,
+              "passage_marker": null,
+              "start": 68,
+              "end": 73
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 73,
+              "end": 76
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 76,
+              "end": 84
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "system",
+              "source": "system",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 84,
+              "end": 85
+            }
+          ]
+        },
+        {
+          "byte_length": 10,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 10,
+              "passage_marker": null,
+              "start": 104,
+              "end": 114
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 114,
+              "end": 115
+            }
+          ]
+        },
+        {
+          "byte_length": 12,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 12,
+              "passage_marker": null,
+              "start": 115,
+              "end": 127
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 127,
+              "end": 131
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 131,
+              "end": 132
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 132,
+              "end": 133
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 133,
+              "end": 134
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 134,
+              "end": 135
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 135,
+              "end": 136
+            },
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 1,
+              "token_end": 4,
+              "passage_marker": "1",
+              "start": 0,
+              "end": 3
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": "1",
+              "start": 3,
+              "end": 7
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": "1",
+              "start": 7,
+              "end": 11
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": "1",
+              "start": 11,
+              "end": 15
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": "1",
+              "start": 15,
+              "end": 19
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": "1",
+              "start": 19,
+              "end": 23
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": "1",
+              "start": 23,
+              "end": 29
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": "1",
+              "start": 29,
+              "end": 32
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": "1",
+              "start": 32,
+              "end": 34
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": "1",
+              "start": 34,
+              "end": 35
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": "1",
+              "start": 35,
+              "end": 36
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": "1",
+              "start": 36,
+              "end": 37
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "passage",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": "1",
+              "start": 37,
+              "end": 38
+            },
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 1,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 174,
+              "end": 175
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 0,
+              "end": 4
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 4,
+              "end": 7
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 7,
+              "end": 11
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 11,
+              "end": 15
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "user",
+              "source": "question",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 15,
+              "end": 16
+            }
+          ]
+        },
+        {
+          "byte_length": 10,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 10,
+              "passage_marker": null,
+              "start": 191,
+              "end": 201
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 201,
+              "end": 202
+            }
+          ]
+        },
+        {
+          "byte_length": 12,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 12,
+              "passage_marker": null,
+              "start": 202,
+              "end": 214
+            }
+          ]
+        },
+        {
+          "byte_length": 9,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 9,
+              "passage_marker": null,
+              "start": 214,
+              "end": 223
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 223,
+              "end": 224
+            }
+          ]
+        },
+        {
+          "byte_length": 7,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 7,
+              "passage_marker": null,
+              "start": 224,
+              "end": 231
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 231,
+              "end": 233
+            }
+          ]
+        },
+        {
+          "byte_length": 8,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 8,
+              "passage_marker": null,
+              "start": 233,
+              "end": 241
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 241,
+              "end": 243
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 0,
+              "end": 1
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 1,
+              "end": 2
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 2,
+              "end": 3
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 3,
+              "end": 4
+            }
+          ]
+        },
+        {
+          "byte_length": 3,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 3,
+              "passage_marker": null,
+              "start": 4,
+              "end": 7
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 7,
+              "end": 11
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 11,
+              "end": 15
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 15,
+              "end": 19
+            }
+          ]
+        },
+        {
+          "byte_length": 6,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 6,
+              "passage_marker": null,
+              "start": 19,
+              "end": 25
+            }
+          ]
+        },
+        {
+          "byte_length": 4,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 4,
+              "passage_marker": null,
+              "start": 25,
+              "end": 29
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 29,
+              "end": 31
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 31,
+              "end": 32
+            }
+          ]
+        },
+        {
+          "byte_length": 2,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "reference",
+              "token_start": 0,
+              "token_end": 2,
+              "passage_marker": null,
+              "start": 32,
+              "end": 34
+            }
+          ]
+        },
+        {
+          "byte_length": 10,
+          "intersections": [
+            {
+              "role": "assistant",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 10,
+              "passage_marker": null,
+              "start": 277,
+              "end": 287
+            }
+          ]
+        },
+        {
+          "byte_length": 1,
+          "intersections": [
+            {
+              "role": "wrapper",
+              "source": "template",
+              "token_start": 0,
+              "token_end": 1,
+              "passage_marker": null,
+              "start": 287,
+              "end": 288
+            }
+          ]
+        }
+      ],
+      "labels": [
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        53,
+        12,
+        16,
+        22,
+        374,
+        279,
+        11782,
+        12858,
+        31430,
+        4772,
+        508,
+        16,
+        936,
+        151645,
+        -100
+      ],
+      "assistant_start": 57,
+      "assistant_end": 71
+    }
+  ],
+  "omitted": []
+}

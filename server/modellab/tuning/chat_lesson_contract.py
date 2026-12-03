@@ -256,6 +256,11 @@ class PrepareRequest(Strict):
     asset_revision: Digest
 
 
+class DeviceCheckRequest(Strict):
+    asset_revision: Digest
+    device: Device
+
+
 class StartRequest(Strict):
     preparation_revision: Digest
     device: Device
@@ -311,32 +316,80 @@ class DeviceAdmission(Strict):
 def verify_admission(record: DeviceAdmission, *, current_session_revision: str,
                      current_profile_revision: str) -> None:
     """Reject stale sessions and relocated/changed live sandbox profiles."""
+    if not isinstance(record, DeviceAdmission):
+        raise ValueError('live DeviceAdmission required; historical device checks cannot authorise execution')
     if record.session_revision != current_session_revision or record.profile_revision != current_profile_revision:
         raise ValueError('stale device admission or changed live profile')
 
 
+class DeviceCheck(Strict):
+    """Historical explicit probe: queue eligibility, never live execution authority.
+
+    The registry checks trusted history/source receipts and current dependencies.
+    These bounded fields alone do not prove that a probe or numerical run occurred.
+    profile/session identify the completed check; guard_policy identifies policy.
+    """
+    scope: Literal['queue-eligibility-only']
+    system: Literal['Darwin']
+    machine: Literal['arm64']
+    macos_version: Literal['15.6.1']
+    hardware: Literal['Apple M2 Max']
+    device: Device
+    observed_device: Device
+    dtype: Literal['float32']
+    probe_result: Finite
+    app_instance_revision: Digest
+    source_revision: Digest
+    # Separately reviewed lightweight helper, distinct from numerical worker source.
+    probe_revision: Digest
+    numerical_history_revision: Digest
+    runtime_revision: Digest
+    guard_policy_revision: Digest
+    profile_revision: Digest
+    session_revision: Digest
+    evidence_revision: Digest
+    asset_revision: Digest
+    native_device_verified: bool
+    guard_boundary_verified: bool
+    parent_backstop_verified: bool
+    resource_checks_verified: bool
+    model_opened: bool
+    training_performed: bool
+    inference_available: bool
+
+    @model_validator(mode='after')
+    def checked_scope(self):
+        if (self.runtime_revision != RUNTIME_SHA256 or self.guard_policy_revision != GUARD_POLICY_SHA256
+                or self.asset_revision != ASSET_REVISION or self.device != self.observed_device
+                or not all((self.native_device_verified, self.guard_boundary_verified,
+                            self.parent_backstop_verified, self.resource_checks_verified))
+                or any((self.model_opened, self.training_performed, self.inference_available))):
+            raise ValueError('device check must be the supported verified lightweight probe only')
+        return self
+
+
 class DeviceStatus(Strict):
+    """Ready means checked queue eligibility; execution needs fresh DeviceAdmission."""
     device: Device
     status: Literal['unavailable', 'ready']
     reason: Text
     evidence_revision: Digest | None = None
     runtime_revision: Digest | None = None
+    # Historical check profile, not the stable guard_policy_revision.
     guard_revision: Digest | None = None
     resource_scope: Text
-    admission: DeviceAdmission | None = None
+    check: DeviceCheck | None = None
 
     @model_validator(mode='after')
     def current_evidence(self):
-        if self.status == 'ready' and (not self.evidence_revision or not self.guard_revision
-                                      or self.runtime_revision != RUNTIME_SHA256):
-            raise ValueError('ready requires current runtime/guard/resource admission evidence')
         if self.status == 'ready':
-            if self.admission is None or (self.admission.device, self.admission.evidence_revision,
-                    self.admission.runtime_revision, self.admission.profile_revision) != (
+            if self.check is None or (self.check.device, self.check.evidence_revision,
+                    self.check.runtime_revision, self.check.profile_revision) != (
                     self.device, self.evidence_revision, self.runtime_revision, self.guard_revision):
-                raise ValueError('ready status must bind its actual admission receipt')
-        elif self.admission is not None:
-            raise ValueError('unavailable status has no admitted capability')
+                raise ValueError('ready requires its matching checked queue eligibility receipt')
+        elif any(value is not None for value in (self.check, self.evidence_revision,
+                                                  self.runtime_revision, self.guard_revision)):
+            raise ValueError('unavailable status cannot retain cached check evidence')
         return self
 
 
@@ -350,6 +403,11 @@ class Setup(Strict):
     def both_devices(self):
         if {d.device for d in self.devices} != {'cpu', 'mps'}:
             raise ValueError('report each candidate device once')
+        for device in self.devices:
+            if device.status == 'ready' and (self.training_tools != 'ready'
+                    or self.assets.status != 'ready' or device.check is None
+                    or device.check.asset_revision != self.assets.asset_revision):
+                raise ValueError('queue eligibility requires ready assets and tools with matching revisions')
         return self
 
 
@@ -357,7 +415,7 @@ def default_setup() -> Setup:
     """A passive absent-data response; later admission supplies checked readiness."""
     return Setup(fixture=setup_fixture(), assets=AssetStatus(status='missing'),
                  training_tools='unavailable', devices=tuple(DeviceStatus(
-                     device=d, status='unavailable', reason='Current local admission has not been verified.',
+                     device=d, status='unavailable', reason='The training device has not been explicitly checked in this app session.',
                      resource_scope='Sampled child RSS and MPS driver bytes are separate observations, not hard allocation bounds.')
                      for d in ('cpu', 'mps')))
 
@@ -540,9 +598,14 @@ class Checkpoint(Strict):
     optimiser: Literal['empty', 'adamw']
     capture: Coordinate | None
     capture_unavailable_reason: Text | None
+    # Derived from the completed checked descriptor, outside the native manifest.
+    file_bytes: Annotated[int, Field(ge=1, le=16 * 1024 * 1024)] | None = None
+    file_bytes_unavailable_reason: Text | None = 'File size was not recorded in this evidence.'
 
     @model_validator(mode='after')
     def complete_step(self):
+        if (self.file_bytes is None) != (self.file_bytes_unavailable_reason is not None):
+            raise ValueError('absent file size requires its reason; observed size has no absence reason')
         if self.step not in RECIPE['save_steps'] or self.next_cursor != self.step:
             raise ValueError('checkpoint step/cursor must match the fixed completed cadence')
         if (self.step == 0) != (self.optimiser == 'empty'):
@@ -792,6 +855,10 @@ def contract_examples() -> dict:
                     download_ids=[f'{i:012x}' for i in range(1,10)],status='queued'),
                 local_verified=AssetStatus(status='ready',asset_revision=ASSET_REVISION).model_dump(),
                 device_admission=admission,
+                device_check=dict(**admission,scope='queue-eligibility-only',observed_device='cpu',
+                    dtype='float32',probe_result=2.0,app_instance_revision=h,source_revision=h,
+                    probe_revision=h,numerical_history_revision=h,model_opened=False,training_performed=False,
+                    inference_available=False),
                 step_evidence=dict(checkpoint=captured,row=copy.deepcopy(row),targets=[
                     dict(target_position=j,predicted_by=j-1,token_id=t,probability=0.5,nll=0.6931471805599453)
                     for j,t in [(2,42),(3,EOS)]],native_loss=0.6931471805599453,unavailable_reason=None,
@@ -840,6 +907,116 @@ def training_inbox(preparation: Preparation) -> tuple[PreparedRow, ...]:
     return preparation.rows
 
 
+# These are measured values read from a native open receipt, not estimates.
+# Bounds cap public record size; validators check fixed architecture relationships.
+InventoryCount = Annotated[int, Field(ge=1, le=2_000_000_000)]
+TiedName = Literal['model.embed_tokens.weight', 'lm_head.weight']
+
+
+class StoredAlias(Strict):
+    dtype: Literal['BF16']
+    shape: tuple[Annotated[int, Field(ge=151936, le=151936)], Annotated[int, Field(ge=1024, le=1024)]]
+    data_offsets: tuple[Annotated[int, Field(ge=0, le=ASSET_BYTES)],
+                        Annotated[int, Field(ge=0, le=ASSET_BYTES)]]
+
+    @model_validator(mode='after')
+    def byte_length(self):
+        if self.data_offsets[1] - self.data_offsets[0] != self.shape[0] * self.shape[1] * 2:
+            raise ValueError('stored alias offsets must span its actual BF16 elements')
+        return self
+
+
+class NativeBaseInventory(Strict):
+    architecture: Literal['Qwen3ForCausalLM']
+    layers: Annotated[int, Field(ge=28, le=28)]
+    hidden_size: Annotated[int, Field(ge=1024, le=1024)]
+    vocab_size: Annotated[int, Field(ge=151936, le=151936)]
+    head_dim: Annotated[int, Field(ge=128, le=128)]
+    query_heads: Annotated[int, Field(ge=16, le=16)]
+    key_value_heads: Annotated[int, Field(ge=8, le=8)]
+    stored_dtype_elements: Annotated[dict[Literal['BF16'], InventoryCount], Field(min_length=1, max_length=1)]
+    stored_tensor_count: Annotated[int, Field(ge=1, le=1024)]
+    unique_live_elements: InventoryCount
+    live_named_elements_including_alias: InventoryCount
+    unique_live_tensors: Annotated[int, Field(ge=1, le=1024)]
+    tied_live_names: tuple[Literal['model.embed_tokens.weight'], Literal['lm_head.weight']]
+    tied_live_object_and_storage: bool
+    stored_tied_aliases: Annotated[dict[TiedName, StoredAlias], Field(min_length=2, max_length=2)]
+
+    @model_validator(mode='after')
+    def tied_counts(self):
+        alias_elements = self.vocab_size * self.hidden_size
+        if (not self.tied_live_object_and_storage
+                or self.live_named_elements_including_alias != self.unique_live_elements + alias_elements
+                or sum(self.stored_dtype_elements.values()) != self.live_named_elements_including_alias
+                or self.stored_tensor_count != self.unique_live_tensors + 1):
+            raise ValueError('stored and live tied inventories disagree')
+        payload_bytes = sum(self.stored_dtype_elements.values()) * 2
+        aliases = tuple(self.stored_tied_aliases.values())
+        if (self.unique_live_elements < alias_elements + self.unique_live_tensors - 1
+                or self.stored_tensor_count < len(aliases)
+                or sum(alias.data_offsets[1] - alias.data_offsets[0] for alias in aliases) > payload_bytes
+                or any(alias.data_offsets[1] > payload_bytes for alias in aliases)):
+            raise ValueError('inventory payload must contain its unique tensors and both stored aliases')
+        left, right = (self.stored_tied_aliases[name] for name in self.tied_live_names)
+        if max(left.data_offsets[0], right.data_offsets[0]) < min(left.data_offsets[1], right.data_offsets[1]):
+            raise ValueError('stored aliases must occupy separate stored ranges')
+        return self
+
+
+AdapterName = Annotated[str, StringConstraints(max_length=128,
+    pattern=r'^base_model\.model\.model\.layers\.([0-9]|1[0-9]|2[0-7])\.self_attn\.(q_proj|v_proj)\.lora_[AB]\.default\.weight$')]
+
+
+class NativeAdapterInventory(Strict):
+    trainable_tensors: Annotated[int, Field(ge=1, le=112)]
+    trainable_elements: InventoryCount
+    dtype: Literal['float32']
+    device: Device
+    named_shapes: Annotated[dict[AdapterName, tuple[Annotated[int, Field(ge=1, le=2048)],
+                                                   Annotated[int, Field(ge=1, le=2048)]]],
+                             Field(min_length=112, max_length=112)]
+
+    @model_validator(mode='before')
+    @classmethod
+    def json_shapes(cls, value):
+        if isinstance(value, dict) and isinstance(value.get('named_shapes'), dict):
+            return {**value, 'named_shapes': {name: tuple(shape) if isinstance(shape, list) else shape
+                                            for name, shape in value['named_shapes'].items()}}
+        return value
+
+    @model_validator(mode='after')
+    def actual_named_shapes(self):
+        expected = {f'base_model.model.model.layers.{layer}.self_attn.{projection}.lora_{arm}.default.weight':
+                    (8, 1024) if arm == 'A' else (2048 if projection == 'q_proj' else 1024, 8)
+                    for layer in range(28) for projection in ('q_proj', 'v_proj') for arm in ('A', 'B')}
+        if (self.named_shapes != expected or self.trainable_tensors != len(self.named_shapes)
+                or self.trainable_elements != sum(a*b for a,b in self.named_shapes.values())):
+            raise ValueError('adapter inventory differs from the fixed named recipe')
+        return self
+
+
+class NativeOpenObservation(Strict):
+    """Read-only saved observation of one native open; does not authorise execution.
+
+    The final three fields map the native open reply directly. Outer provenance is
+    supplied by the owning controller and verified by the dedicated saved reader.
+    """
+    run_id: RunId
+    identity: RunIdentity
+    observation_revision: Digest
+    source_revision: Digest
+    inventory: NativeBaseInventory
+    frozen_parameters_digest: Digest
+    adapter_inventory: NativeAdapterInventory
+
+    @model_validator(mode='after')
+    def matching_device(self):
+        if self.adapter_inventory.device != self.identity.device:
+            raise ValueError('native inventory device differs from its owning run')
+        return self
+
+
 class RunEvidence(Strict):
     run_id: RunId
     identity: RunIdentity
@@ -847,9 +1024,16 @@ class RunEvidence(Strict):
     saved_steps: Annotated[tuple[Step, ...], Field(max_length=5)]
     comparison_status: Literal['pending', 'running', 'complete', 'incomplete', 'unavailable']
     comparison_reason: Text | None
+    model_observation: NativeOpenObservation | None = None
+    model_observation_unavailable_reason: Text | None = 'A native model-open observation was not recorded.'
 
     @model_validator(mode='after')
     def cadence(self):
+        if (self.model_observation is None) != (self.model_observation_unavailable_reason is not None):
+            raise ValueError('absent native observation requires its reason')
+        if self.model_observation is not None and (self.model_observation.run_id != self.run_id
+                or self.model_observation.identity != self.identity):
+            raise ValueError('native observation belongs to another run or identity')
         if list(self.saved_steps) != sorted(set(self.saved_steps)) or any(
                 step not in RECIPE['save_steps'] for step in self.saved_steps):
             raise ValueError('saved step catalogue must follow the declared cadence')
@@ -871,7 +1055,9 @@ def contract_schemas() -> dict:
         'run_evidence': RunEvidence, 'step_evidence': StepEvidence,
         'resources': ResourceObservation, 'comparison_response': ComparisonResponse,
         'download_started': DownloadStarted, 'local_verified': AssetStatus,
-        'device_admission': DeviceAdmission}.items()}
+        'device_admission': DeviceAdmission, 'device_check': DeviceCheck,
+        'device_check_request': DeviceCheckRequest,
+        'native_open_observation': NativeOpenObservation}.items()}
 
 
 def disk_budget() -> dict:

@@ -1,0 +1,32 @@
+{
+  "base_commit": "7f8dc3f3da2df346a30eff852aafa1ebd66f3177",
+  "files": {
+    "server/modellab/tuning/chat_lesson_contract.py": {
+      "before": "7a3581e2a6a5034effabaf666bc9fae9d5a21b4d45bbbb4ca42c37546fd9a33e",
+      "after": "ebdd8ddfc2fe19c9c14e2c65c36e2ca81db6701056d56728023b14925f3baf83",
+      "bytes": 58535
+    },
+    "server/tests/test_chat_tuning_contract.py": {
+      "before": "20cae61976ee8b24172c920c0f1f89be4ec4f680301d666819f0c4c3db5f2c41",
+      "after": "6a3219bf4f348d0f5b325958220a0771923c11190fe6c435b5f2ccf360dc67f3",
+      "bytes": 28529
+    },
+    "server/tests/fixtures/chat_tuning_native_open.json": {
+      "before": null,
+      "after": "8ac31bc45d1d38ea98ac9adc9156576116fead8d7cd7ec76faa51590cda71617",
+      "bytes": 14209
+    },
+    "server/tests/fixtures/chat_tuning_accepted_preparation.json": {
+      "before": null,
+      "after": "dfc240045d16c86ee575d728e628b07659d685aa7fb62b3af2c3b48bd63ecc94",
+      "bytes": 106872
+    }
+  },
+  "artifacts": {
+    "admission-contract-full.patch": "338d47a62e8baccfa5e2caca07e6974f5cd2247da081b1139684dace6aa0609b",
+    "admission-contract-incremental.patch": "957a6fba3742fc8b15564e97fd76b258829860109689585a861169ed626d812f",
+    "contract-examples.json": "ddaeec0d69b7bbcf1e2f8c32036ab4722cf28931e66bcac225027a7a082bf981",
+    "contract-schemas.json": "131d5923ceeda53312f75897b113a62d6ab1065cd82ac7c41196eafee0ef5fac",
+    "preserved-contract-sections.json": "8b4d7ace1e42c04dc0cf2c59dce3b8edb6cd4923eede10daf4ac6020164ac4fa"
+  }
+}
