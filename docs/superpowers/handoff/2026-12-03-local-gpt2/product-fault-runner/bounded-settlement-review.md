@@ -1,0 +1,7 @@
+# Fault helper bounded settlement independent review
+
+Accepted narrow proof-only delta; no actionable findings. Exact patch `f36855f1b90b3aef9519c4d26aa2f3560a749d909281c8bdef2623ce62971de9`, runner after `47618f6f3d1f9392a2b47340d7bacee7a58c6576b38f09828cd129d220e8b2d7` and tests after `ae419fe0a9157a0ca8a51c8337efebbbd940e6b079ae37cdda51713f9aa76d02` independently verified. Two-file patch read in full; production/native source and policy unchanged.
+
+One monotonic deadline, maximum5s and at-most50ms sleeps; each poll compares PID creation time and live state. Disappearance/reuse distinguish old identity exit; zombies remain pending; access errors immediately refuse. No name exclusions or signals, no empty-set exit claim. Existing sampler join/server reap precede identity wait; lock probe follows it. Cleanup failures retain sampler, false settled flag and exact available unresolved evidence in journal. Fault restoration/restart still requires confirmed settlement. Successful samples do not establish unobserved processes or watchdog joins.
+
+Independent exact focused suite: **36 passed in0.48s**, including naturally exiting harmless child, persistent child still alive at timeout, unknown identity refusal, PID reuse, invalid bounds and cleanup journal retention. Only bounded test-owned harmless subprocesses; no app/model/actual fault/global-lock job. Actual fault-stage and overall acceptance remain pending; old failed rounds are not relabelled.

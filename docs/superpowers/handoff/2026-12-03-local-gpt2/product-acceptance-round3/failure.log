@@ -1,0 +1,28 @@
+/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-56o8ebf4
+Traceback (most recent call last):
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 546, in execute
+    result[source['source_id']]=scenario(api,server,prepared,source['source_id'],40 if source['source_id']=='standard' else 3)
+                                ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 484, in scenario
+    original_config=stopped['config'];server.close();server.start()
+                                                     ~~~~~~~~~~~~^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 320, in start
+    if self.process.poll() is not None:raise ValueError('Real app startup failed; inspect server log')
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: Real app startup failed; inspect server log
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 588, in <module>
+    if __name__=='__main__':raise SystemExit(main())
+                                             ~~~~^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 585, in main
+    return execute(args)
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 555, in execute
+    try:server.close()
+        ~~~~~~~~~~~~^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 340, in close
+    if code!=0:raise RuntimeError('Server exited abnormally; do not restart blindly')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Server exited abnormally; do not restart blindly

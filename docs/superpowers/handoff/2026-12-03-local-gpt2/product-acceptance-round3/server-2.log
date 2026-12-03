@@ -1,0 +1,21 @@
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    from modellab.app import create_app; from modellab.__main__ import LabServer; import uvicorn; from pathlib import Path; import sys, signal; signal.signal(signal.SIGTERM, lambda signum, frame: None); LabServer(uvicorn.Config(create_app(Path(sys.argv[1])),host="127.0.0.1",port=int(sys.argv[2]),proxy_headers=False,timeout_graceful_shutdown=3)).run()
+                                                                                                                                                                                                                                    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/server/modellab/app.py", line 225, in create_app
+    return _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, network, host, acceptance)
+  File "/Users/tylerallen/Documents/projects/outpost-model-/server/modellab/app.py", line 341, in _build_app
+    app.state.gpt2_assets, app.state.gpt2_jobs = gpt2_services.open_services(
+                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        data_dir, app.state.worker, app.state.bus, host=host, acceptance=acceptance)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/server/modellab/fine_tuning/gpt2_services.py", line 53, in open_services
+    jobs = JobService(assets, lease_factory=lease_factory, ownership_reconciled=reconciled, preparations=preparations, custody_factory=worker.pending_job_custody,
+                      notify=bus.publish,
+                      start_thread=lambda thread: retention_host.start_thread(thread, host=host))
+  File "/Users/tylerallen/Documents/projects/outpost-model-/server/modellab/fine_tuning/gpt2_jobs.py", line 53, in __init__
+    value = strict_json(read_metadata(owned, 'job.json', 65536))
+                        ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/server/modellab/fine_tuning/gpt2_assets.py", line 619, in read_metadata
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder.fd)
+FileNotFoundError: [Errno 2] No such file or directory: 'job.json'

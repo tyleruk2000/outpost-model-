@@ -9,6 +9,7 @@ import argparse
 import fcntl
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -101,7 +102,7 @@ class EvidenceSampler:
     """Sample real PID/creation identities and aggregate bytes; never infer watchdog joins."""
     def __init__(self,folder,data,server,check):
         self.path=folder/('process-resources-'+uuid.uuid4().hex+'.jsonl');self.data=data;self.server=server;self.check=check
-        self.stop=threading.Event();self.lock=threading.Lock();self.identities={};self.error=None
+        self.stop=threading.Event();self.lock=threading.Lock();self.identities={};self.error=None;self.settlement_evidence=None
     def sample_once(self):
         import psutil
         self.check();value={'monotonic':time.monotonic(),'requested_interval_ms':250,**base.storage_sample(self.data),'processes':[]}
@@ -131,15 +132,32 @@ class EvidenceSampler:
         if self.thread.is_alive():raise RuntimeError('Fault evidence sampler did not settle')
         self.output.close()
         if self.error is not None:raise RuntimeError('Fault evidence sampling failed') from self.error
-    def require_recorded_exits(self):
+    def require_recorded_exits(self,timeout=5.):
         import psutil
-        for (pid,created),is_server in self.identities.items():
-            try:
-                process=psutil.Process(pid)
-                if process.create_time()==created and process.is_running():raise ValueError('Recorded process identity remains live')
-            except psutil.NoSuchProcess:pass
-        return {'identities':[{'pid':pid,'created_at':created,'server':server} for (pid,created),server in self.identities.items()],
-                'scope':'All sampled exact process identities exited; no inference about unobserved children or watchdog threads'}
+        if type(timeout) not in (int,float) or not math.isfinite(timeout) or not 0<=timeout<=5:raise ValueError('Settlement wait must be bounded to five seconds')
+        if not self.identities:raise ValueError('No sampled process identities to confirm')
+        identities=[{'pid':pid,'created_at':created,'server':server} for (pid,created),server in self.identities.items()]
+        started=time.monotonic();deadline=started+timeout
+        while True:
+            remaining=[]
+            self.settlement_evidence={'timeout_seconds':timeout,'elapsed_seconds':time.monotonic()-started,
+                                      'remaining_identities':remaining,'unknown_identities':[]}
+            for identity in identities:
+                try:
+                    process=psutil.Process(identity['pid'])
+                    if process.create_time()==identity['created_at'] and process.is_running():remaining.append(identity)
+                except psutil.ZombieProcess:remaining.append(identity)
+                except psutil.NoSuchProcess:pass
+                except (psutil.AccessDenied,OSError) as error:
+                    self.settlement_evidence['unknown_identities'].append(identity)
+                    self.settlement_evidence['elapsed_seconds']=time.monotonic()-started
+                    raise ValueError('Cannot inspect sampled process identity during settlement') from error
+            now=time.monotonic();self.settlement_evidence['elapsed_seconds']=now-started
+            if not remaining and (timeout==0 or now<=deadline):
+                return {'identities':identities,'settlement':self.settlement_evidence,
+                        'scope':'All sampled exact process identities exited; no inference about unobserved children or watchdog threads'}
+            if now>=deadline:raise ValueError('Recorded process identity remains live or unconfirmed at settlement timeout')
+            time.sleep(min(.05,deadline-now))
 
 
 class SparsePad:
@@ -337,14 +355,19 @@ class Workspace:
         if self.server.process is None:
             if not self.server_settled:raise ValueError('Prior server cleanup remains unconfirmed')
             return
-        try:self.server.close()
-        finally:
-            if self.sampler is not None:self.sampler.__exit__(None,None,None)
-        evidence=self.sampler.require_recorded_exits() if self.sampler is not None else None
-        self.sampler=None
-        import tempfile
-        lock=probe_native_lock(Path(tempfile.gettempdir())/f'modellab-chat-native-{os.getuid()}.lock')
-        self.server_settled=True
+        try:
+            try:self.server.close()
+            finally:
+                if self.sampler is not None:self.sampler.__exit__(None,None,None)
+            evidence=self.sampler.require_recorded_exits() if self.sampler is not None else None
+            import tempfile
+            lock=probe_native_lock(Path(tempfile.gettempdir())/f'modellab-chat-native-{os.getuid()}.lock')
+        except BaseException as error:
+            self.server_settled=False
+            self.journal.append('server-cleanup-unconfirmed',{'sequence':self.server.starts,
+                'exception_type':type(error).__name__,'settlement':getattr(self.sampler,'settlement_evidence',None)})
+            raise
+        self.sampler=None;self.server_settled=True
         self.journal.append('server-exited',{'sequence':self.server.starts,'sampled_process_exits':evidence,'native_lock':lock})
     def run(self,run_id):return self.api.call('GET','/api/runs/'+run_id)
     def check_run(self,run,binding):

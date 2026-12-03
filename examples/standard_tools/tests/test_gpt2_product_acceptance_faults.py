@@ -282,3 +282,78 @@ def test_stage_specific_continue_request_is_durable_before_http(tmp_path):
     assert seen[0]['operation_id']==operation
     with pytest.raises(ValueError):a.Workspace.continue_run(work,binding,stage='finish')
     assert len(seen)==1
+
+
+def test_fault_sampler_waits_for_delayed_harmless_exit(tmp_path):
+    from types import SimpleNamespace
+    import subprocess,sys,threading,psutil
+    a=module();process=subprocess.Popen([sys.executable,'-c','import time;time.sleep(.2)'])
+    sampler=a.EvidenceSampler(tmp_path,tmp_path,SimpleNamespace(process=None),lambda:None)
+    sampler.identities[(process.pid,psutil.Process(process.pid).create_time())]=False
+    reaper=threading.Thread(target=process.wait);reaper.start()
+    try:
+        result=sampler.require_recorded_exits(timeout=1.)
+        assert result['settlement']['remaining_identities']==[]
+        assert result['settlement']['elapsed_seconds']>.05
+    finally:
+        reaper.join(2)
+        if process.poll() is None:process.terminate();process.wait(5)
+    assert not reaper.is_alive()
+
+
+def test_fault_sampler_bounds_live_child_without_signalling(tmp_path):
+    from types import SimpleNamespace
+    import subprocess,sys,time,psutil
+    a=module();process=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)']);created=psutil.Process(process.pid).create_time()
+    sampler=a.EvidenceSampler(tmp_path,tmp_path,SimpleNamespace(process=None),lambda:None);sampler.identities[(process.pid,created)]=False
+    started=time.monotonic()
+    try:
+        with pytest.raises(ValueError,match='timeout'):sampler.require_recorded_exits(timeout=.1)
+        assert .08<=time.monotonic()-started<1. and process.poll() is None
+        assert sampler.settlement_evidence['remaining_identities']==[{'pid':process.pid,'created_at':created,'server':False}]
+    finally:process.terminate();process.wait(5)
+
+
+def test_fault_sampler_unknown_identity_refuses_and_preserves_details(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    import psutil
+    a=module();sampler=a.EvidenceSampler(tmp_path,tmp_path,SimpleNamespace(process=None),lambda:None);sampler.identities[(123,1.)]=False
+    def denied(pid):raise psutil.AccessDenied(pid)
+    monkeypatch.setattr(psutil,'Process',denied)
+    with pytest.raises(ValueError,match='inspect'):sampler.require_recorded_exits(timeout=1.)
+    assert sampler.settlement_evidence['unknown_identities']==[{'pid':123,'created_at':1.,'server':False}]
+
+
+def test_fault_cleanup_failure_journals_exact_unresolved_identities(tmp_path):
+    from types import SimpleNamespace
+    a=module();journal=a.Journal(tmp_path,{},lambda:None)
+    details={'remaining_identities':[{'pid':123,'created_at':1.,'server':False}],'unknown_identities':[],'timeout_seconds':5.,'elapsed_seconds':5.}
+    def refused():raise ValueError('settlement timeout')
+    sampler=SimpleNamespace(__exit__=lambda *args:None,require_recorded_exits=refused,settlement_evidence=details)
+    server=SimpleNamespace(process=object(),starts=2)
+    server.close=lambda:setattr(server,'process',None)
+    work=SimpleNamespace(server=server,sampler=sampler,server_settled=False,journal=journal)
+    with pytest.raises(ValueError,match='timeout'):a.Workspace.close_server(work)
+    assert journal.latest('server-cleanup-unconfirmed')['settlement']==details
+    assert work.server_settled is False
+
+
+@pytest.mark.parametrize('timeout',[-1,5.01,float('nan'),True])
+def test_fault_sampler_refuses_unbounded_settlement(tmp_path,timeout):
+    from types import SimpleNamespace
+    a=module();sampler=a.EvidenceSampler(tmp_path,tmp_path,SimpleNamespace(process=None),lambda:None)
+    with pytest.raises(ValueError,match='bounded'):sampler.require_recorded_exits(timeout=timeout)
+
+
+def test_fault_sampler_distinguishes_reused_pid(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    import psutil
+    a=module();sampler=a.EvidenceSampler(tmp_path,tmp_path,SimpleNamespace(process=None),lambda:None);sampler.identities[(123,1.)]=False
+    monkeypatch.setattr(psutil,'Process',lambda pid:SimpleNamespace(create_time=lambda:2.,is_running=lambda:True))
+    assert sampler.require_recorded_exits()['settlement']['remaining_identities']==[]
+
+
+def test_fault_sampler_does_not_claim_empty_sample_as_exit_proof(tmp_path):
+    from types import SimpleNamespace
+    a=module();sampler=a.EvidenceSampler(tmp_path,tmp_path,SimpleNamespace(process=None),lambda:None)
+    with pytest.raises(ValueError,match='No sampled'):sampler.require_recorded_exits()
