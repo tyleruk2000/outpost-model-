@@ -1,0 +1,557 @@
+diff --git a/server/modellab/fine_tuning/qwen_constructor.py b/server/modellab/fine_tuning/qwen_constructor.py
+new file mode 100644
+index 0000000..48cedff
+--- /dev/null
++++ b/server/modellab/fine_tuning/qwen_constructor.py
+@@ -0,0 +1,279 @@
++"""Strict custom preparation ledger contracts, not execution authority.
++
++These pure validators consume records already read through checked held handles.
++They do not scan disk, issue leases, grant permission, launch children or infer
++volatile teardown from metadata. The future constructor owns those operations.
++"""
++import json
++import re
++from uuid import UUID
++from .qwen_contracts import canonical, digest
++
++ROLES=('prepare-train','prepare-heldout')
++KIND='qwen_examples_prepare'
++MAX_RECORD_BYTES=8192
++REQUEST_KEYS=frozenset(('version','kind','operation_id','reader_operation_id','job_id','examples_id',
++    'examples_revision','permission_revision','effective_private','asset_revision','source_revision',
++    'runtime_revision','guard_revision','expected_roles','inputs'))
++REVISION_KEYS=('examples_revision','permission_revision','asset_revision','source_revision','runtime_revision','guard_revision')
++EXECUTION_KEYS=('source_revision','runtime_revision','guard_revision')
++
++
++def _require(condition):
++    if not condition:raise ValueError('invalid_qwen_constructor_ledger')
++
++
++def _hex(value,n=64):return type(value) is str and re.fullmatch('[0-9a-f]{'+str(n)+'}',value) is not None
++
++
++def _uuid(value):
++    if type(value) is not str:return False
++    try:return str(UUID(value))==value
++    except ValueError:return False
++
++
++def _exact(value,keys):
++    _require(type(value) is dict and set(value)==set(keys))
++    try:_require(len(canonical(value))<=MAX_RECORD_BYTES)
++    except (ValueError,TypeError,UnicodeError,RecursionError):raise ValueError('invalid_qwen_constructor_ledger') from None
++
++
++def _same(a,b):return canonical(a)==canonical(b)
++
++
++def _copy(value):return json.loads(canonical(value))
++
++
++def validate_request(value):
++    """All operation input fields; generated generation/revision are forbidden."""
++    _exact(value,REQUEST_KEYS)
++    _require(type(value['version']) is int and value['version']==1 and value['kind']==KIND)
++    _require(_uuid(value['operation_id']) and _uuid(value['reader_operation_id'])
++             and value['operation_id']!=value['reader_operation_id'])
++    _require(type(value['job_id']) is str and re.fullmatch('job_[0-9a-f]{32}',value['job_id'])
++             and type(value['examples_id']) is str and re.fullmatch('examples_[0-9a-f]{32}',value['examples_id']))
++    _require(type(value['effective_private']) is bool and all(_hex(value[k]) for k in REVISION_KEYS))
++    _require(_same(value['expected_roles'],list(ROLES)))
++    _exact(value['inputs'],ROLES)
++    for record in value['inputs'].values():
++        _exact(record,('input_sha256','input_receipt_sha256'))
++        _require(all(_hex(v) for v in record.values()))
++    return _copy(value)
++
++
++def request_revision(value):
++    return digest(validate_request(value))
++
++
++def validate_operation(value):
++    """Bind a derived request digest and the actual scheduler-issued generation.
++
++    The caller must independently check that generation belongs to the live
++    PendingCustody. This structural function cannot issue or substitute a ticket.
++    """
++    _exact(value,REQUEST_KEYS|{'request_revision','generation'})
++    request={k:value[k] for k in REQUEST_KEYS}
++    _require(_hex(value['generation'],32) and _hex(value['request_revision'])
++             and value['request_revision']==request_revision(request))
++    return _copy(value)
++
++
++def _execution(op):return {k:op[k] for k in EXECUTION_KEYS}
++
++
++def _claim(value,op):
++    _exact(value,('version','kind','owner_id','operation_id','reader_operation_id','generation','operation_revision',
++                  'execution','expected_roles','inputs'))
++    _require(type(value['version']) is int and value['version']==1 and value['kind']==KIND and _hex(value['owner_id'],32))
++    for key in ('operation_id','reader_operation_id','generation','expected_roles','inputs'):
++        _require(_same(value[key],op[key]))
++    _require(value['operation_revision']==digest(op) and _same(value['execution'],_execution(op)))
++    return value
++
++
++def _child(value):
++    _exact(value,('name','device','inode'))
++    _require(type(value['name']) is str and re.fullmatch('qwen-worker-[0-9a-f]{32}',value['name'])
++             and type(value['device']) is int and value['device']>=0
++             and type(value['inode']) is int and value['inode']>0)
++
++
++def _supervisor(value,op,role):
++    _exact(value,('version','kind','role','operation_revision','execution','launch_attempted',
++                  'child_exit_confirmed','return_code','profile_revision'))
++    _require(type(value['version']) is int and value['version']==1 and value['kind']==KIND
++             and value['role']==role and value['operation_revision']==digest(op)
++             and _same(value['execution'],_execution(op)) and value['launch_attempted'] is True
++             and value['child_exit_confirmed'] is True and type(value['return_code']) is int
++             and _hex(value['profile_revision']))
++
++
++def _role(records,children,op,cl,role,ordinal,summary):
++    expected={f'{role}-{suffix}.json' for suffix in ('intent','binding','launch','terminal')}
++    present=set(records)&expected
++    _exact(summary,('role','outcome','terminal_sha256'))
++    _require(summary['role']==role)
++    if summary['outcome']=='never_attempted':
++        _require(summary['terminal_sha256'] is None and not present)
++        return set(),None,False
++    _require(summary['outcome']=='settled' and _hex(summary['terminal_sha256']))
++    _require(present in (expected,expected-{f'{role}-launch.json'}))
++    intent=records[f'{role}-intent.json'];binding=records[f'{role}-binding.json'];terminal=records[f'{role}-terminal.json']
++    _exact(intent,('version','owner_id','claim_sha256','role','ordinal','child_id'))
++    _require(type(intent['version']) is int and intent['version']==1 and intent['owner_id']==cl['owner_id']
++             and intent['claim_sha256']==digest(cl) and intent['role']==role
++             and type(intent['ordinal']) is int and intent['ordinal']==ordinal and _hex(intent['child_id'],32))
++    _exact(binding,('version','owner_id','claim_sha256','intent_sha256','role','child'))
++    _require(type(binding['version']) is int and binding['version']==1 and binding['owner_id']==cl['owner_id']
++             and binding['claim_sha256']==digest(cl) and binding['intent_sha256']==digest(intent) and binding['role']==role)
++    child=binding['child'];_child(child)
++    _require(child['name']=='qwen-worker-'+intent['child_id'] and child['name'] in children)
++    observed=children[child['name']];_exact(observed,('identity','supervisor'))
++    _require(_same(observed['identity'],child))
++    _exact(terminal,('version','owner_id','claim_sha256','intent_sha256','binding_sha256','role','outcome',
++                     'constructor_finished','launch_attempted','return_code','supervisor_sha256','native_lock_released',
++                     'watchdog_joined','work_descriptors_closed','ledger_handles_pending'))
++    _require(type(terminal['version']) is int and terminal['version']==1 and terminal['owner_id']==cl['owner_id']
++             and terminal['claim_sha256']==digest(cl) and terminal['intent_sha256']==digest(intent)
++             and terminal['binding_sha256']==digest(binding) and terminal['role']==role
++             and digest(terminal)==summary['terminal_sha256'])
++    for key in ('constructor_finished','native_lock_released','watchdog_joined','work_descriptors_closed','ledger_handles_pending'):
++        _require(terminal[key] is True)
++    if terminal['outcome']=='registered_without_launch':
++        _require(f'{role}-launch.json' not in present and terminal['launch_attempted'] is False
++                 and terminal['return_code'] is None and terminal['supervisor_sha256'] is None
++                 and observed['supervisor'] is None)
++        return present,child['name'],False
++    _require(terminal['outcome']=='child_exited' and f'{role}-launch.json' in present
++             and terminal['launch_attempted'] is True and type(terminal['return_code']) is int)
++    launch=records[f'{role}-launch.json']
++    _exact(launch,('version','owner_id','claim_sha256','binding_sha256','role','launch_attempted'))
++    _require(type(launch['version']) is int and launch['version']==1 and launch['owner_id']==cl['owner_id']
++             and launch['claim_sha256']==digest(cl) and launch['binding_sha256']==digest(binding)
++             and launch['role']==role and launch['launch_attempted'] is True)
++    _supervisor(observed['supervisor'],op,role)
++    _require(terminal['supervisor_sha256']==digest(observed['supervisor'])
++             and terminal['return_code']==observed['supervisor']['return_code'])
++    return present,child['name'],terminal['return_code']==0
++
++
++def _registration_failure(value,op):
++    _exact(value,('version','kind','owner_id','operation_id','reader_operation_id','generation','operation_revision','outcome',
++                  'constructors_started','children_created','launch_attempted','registration_closed','constructor_finished',
++                  'work_handles_closed','reader_scope_closed'))
++    _require(type(value['version']) is int and value['version']==1 and value['kind']==KIND and _hex(value['owner_id'],32)
++             and value['operation_revision']==digest(op) and value['outcome']=='registered_before_claim_without_launch')
++    for key in ('operation_id','reader_operation_id','generation'):_require(value[key]==op[key])
++    for key in ('constructors_started','children_created'):_require(type(value[key]) is int and value[key]==0)
++    _require(value['launch_attempted'] is False)
++    for key in ('registration_closed','constructor_finished','work_handles_closed','reader_scope_closed'):_require(value[key] is True)
++
++
++def validate_ledger(operation,records,children):
++    """Validate complete bounded durable coverage; never infer it from absence.
++
++    A successful return is only a structural custody result. Runtime settlement
++    also needs exact held-record/child identities, actual lock/process checks and
++    live registered owner closure; future reads still require current permission.
++    """
++    op=validate_operation(operation)
++    _require(type(records) is dict and 1<=len(records)<=10 and all(type(k) is str for k in records)
++             and type(children) is dict and len(children)<=2)
++    if set(records)=={'registration-failure.json'}:
++        _require(not children);_registration_failure(records['registration-failure.json'],op)
++        return dict(outcome='failed',preparation_revision=None,roles_settled=0)
++    _require('composite.json' in records and 'composite-terminal.json' in records)
++    cl=_claim(records['composite.json'],op);terminal=records['composite-terminal.json']
++    _exact(terminal,('version','owner_id','claim_sha256','operation_revision','generation','reader_operation_id','roles','outcome',
++                     'preparation_revision','registration_closed','all_constructors_finished','all_children_settled',
++                     'work_handles_closed','reader_scope_closed','ledger_handles_pending'))
++    _require(type(terminal['version']) is int and terminal['version']==1 and terminal['owner_id']==cl['owner_id']
++             and terminal['claim_sha256']==digest(cl) and terminal['operation_revision']==digest(op)
++             and terminal['generation']==op['generation'] and terminal['reader_operation_id']==op['reader_operation_id'])
++    for key in ('registration_closed','all_constructors_finished','all_children_settled','work_handles_closed','reader_scope_closed','ledger_handles_pending'):
++        _require(terminal[key] is True)
++    _require(terminal['outcome'] in ('completed','failed','stopped') and type(terminal['roles']) is list and len(terminal['roles'])==2)
++    _require(_hex(terminal['preparation_revision']) if terminal['outcome']=='completed' else terminal['preparation_revision'] is None)
++    used={'composite.json','composite-terminal.json'};covered=set();successful=[];unattempted=False
++    for ordinal,role in enumerate(ROLES):
++        names,child,success=_role(records,children,op,cl,role,ordinal,terminal['roles'][ordinal])
++        if child is None:unattempted=True
++        else:
++            _require(not unattempted and child not in covered
++                     and (ordinal==0 or successful[0]));covered.add(child)
++        used|=names;successful.append(success)
++    _require(used==set(records) and covered==set(children))
++    if terminal['outcome']=='completed':_require(all(successful))
++    return dict(outcome=terminal['outcome'],preparation_revision=terminal['preparation_revision'],roles_settled=len(covered))
++
++
++def input_bindings(examples,operation_id):
++    """Derive split-only file bindings from the live Task1 owned reader.
++
++    This returns text-free digests, never row payloads or filesystem authority.
++    The reader scope stays alive; a historical import receipt cannot substitute.
++    """
++    from .qwen_data import OwnedExamples
++    from .qwen_preparation import partition_inputs
++    _require(type(examples) is OwnedExamples and _uuid(operation_id))
++    examples.recheck();info=examples.info
++    groups=partition_inputs(examples.document.rows)
++    result={}
++    for role,group in zip(ROLES,('train','heldout')):
++        rows=groups[group];raw=canonical(rows)
++        receipt=dict(version=1,operation_id=operation_id,group=group,
++            examples_revision=info.revision,permission_revision=info.permission_revision,
++            effective_private=info.effective_private,input_sha256=digest(rows),input_bytes=len(raw),
++            rows=[dict(id=row['id'],split=row['split'],source_sha256=digest(row)) for row in rows])
++        result[role]=dict(input_sha256=digest(rows),input_receipt_sha256=digest(receipt))
++    examples.recheck();return result
++
++
++class OperationBinding:
++    """Concrete heavy preparation lease plus retained non-heavy examples scope.
++
++    This checks the actual existing scheduler objects, current private permission
++    and partition identities. It is not runtime/source approval and does not
++    register/construct a native owner. Component3b's durable constructor must use
++    this binding before every claim/launch/publication and keep both scopes alive.
++    """
++    def __init__(self,lease,examples,operation):
++        from modellab.training.auxiliary import AuxiliaryLease
++        from modellab.training.custody import PendingCustody
++        from modellab.training.worker import TrainingWorker
++        from .qwen_data import OwnedExamples,_Scope
++        _require(type(lease) is AuxiliaryLease and type(lease.worker) is TrainingWorker
++                 and type(lease.custody) is PendingCustody and type(examples) is OwnedExamples
++                 and type(examples.access.scope) is _Scope)
++        self.lease=lease;self.ticket=lease.custody;self.examples=examples
++        self.reader_scope=examples.access.scope;self.worker=lease.worker
++        self._operation=validate_operation(operation)
++        self.operation_revision=digest(self._operation)
++        self.recheck()
++
++    @property
++    def operation(self):return _copy(self._operation)
++
++    def recheck(self):
++        from pathlib import Path
++        op=validate_operation(self._operation);lease=self.lease;ticket=self.ticket;scope=self.reader_scope
++        _require(digest(op)==self.operation_revision and lease.worker is self.worker and lease.custody is ticket
++                 and ticket.worker is self.worker and lease.heavy is True
++                 and ticket.matches_lease(lease) and ticket.kind=='prepare'
++                 and ticket.operation_id==op['operation_id']==lease.operation_id
++                 and ticket.job_id==op['job_id'] and ticket.request_digest==op['request_revision']
++                 and ticket.generation==op['generation'])
++        lease.assert_active()
++        _require(self.examples.access.scope is scope and scope.worker is self.worker
++                 and scope.lease.worker is self.worker and scope.operation_id==op['reader_operation_id']
++                 and scope.lease.operation_id==op['reader_operation_id'] and scope.lease.heavy is False
++                 and Path(scope.data_dir)==Path(self.worker.data_dir))
++        scope();self.examples.recheck();info=self.examples.info
++        _require(info.examples_id==op['examples_id'] and info.revision==op['examples_revision']
++                 and info.permission_revision==op['permission_revision'] and info.effective_private==op['effective_private']
++                 and _same(input_bindings(self.examples,op['operation_id']),op['inputs']))
++        self.examples.recheck();scope()
++        # The explicit scope callback can revoke permission. End with the real
++        # reader's permission-pin verification, then only callback-free lease
++        # assertion; no external callback may run after that final verification.
++        self.examples.recheck();lease.assert_active()
+diff --git a/server/tests/test_qwen_examples_constructor_contract.py b/server/tests/test_qwen_examples_constructor_contract.py
+new file mode 100644
+index 0000000..82d6156
+--- /dev/null
++++ b/server/tests/test_qwen_examples_constructor_contract.py
+@@ -0,0 +1,169 @@
++"""Pure durable-ledger validation: no scheduler, processes or native imports."""
++import copy
++import importlib
++import pytest
++from modellab.fine_tuning.qwen_contracts import digest
++
++
++def api():
++    try:return importlib.import_module('modellab.fine_tuning.qwen_constructor')
++    except ModuleNotFoundError:pytest.fail('custom constructor ledger contract missing')
++
++
++D='a'*64
++OWNER='b'*32
++GEN='c'*32
++ROLES=['prepare-train','prepare-heldout']
++
++
++def request():
++    return dict(version=1,kind='qwen_examples_prepare',operation_id='12345678-1234-4234-8234-123456789abc',
++        reader_operation_id='12345678-1234-4234-8234-123456789abd',job_id='job_'+'d'*32,
++        examples_id='examples_'+'e'*32,effective_private=True,
++        **{k:D for k in ('examples_revision','permission_revision','asset_revision','source_revision','runtime_revision','guard_revision')},
++        expected_roles=ROLES[:],inputs={role:dict(input_sha256=D,input_receipt_sha256=D) for role in ROLES})
++
++
++def operation():
++    req=request();return {**req,'request_revision':digest(req),'generation':GEN}
++
++
++def execution(op):return {k:op[k] for k in ('source_revision','runtime_revision','guard_revision')}
++
++
++def claim(op):
++    return dict(version=1,kind='qwen_examples_prepare',owner_id=OWNER,
++                operation_id=op['operation_id'],reader_operation_id=op['reader_operation_id'],
++                generation=GEN,operation_revision=digest(op),execution=execution(op),
++                expected_roles=ROLES[:],inputs=copy.deepcopy(op['inputs']))
++
++
++def terminal(op,cl,roles,outcome='failed'):
++    return dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),operation_revision=digest(op),generation=GEN,
++                reader_operation_id=op['reader_operation_id'],roles=roles,outcome=outcome,
++                preparation_revision=D if outcome=='completed' else None,registration_closed=True,
++                all_constructors_finished=True,all_children_settled=True,work_handles_closed=True,
++                reader_scope_closed=True,ledger_handles_pending=True)
++
++
++def never_attempted():return [dict(role=r,outcome='never_attempted',terminal_sha256=None) for r in ROLES]
++
++
++def failed_before_child():
++    op=operation();cl=claim(op)
++    return op,{'composite.json':cl,'composite-terminal.json':terminal(op,cl,never_attempted())},{}
++
++
++def complete_one(op,cl,role,ordinal):
++    child_id=str(ordinal+1)*32
++    intent=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),role=role,ordinal=ordinal,child_id=child_id)
++    child=dict(name='qwen-worker-'+child_id,device=1,inode=100+ordinal)
++    binding=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),intent_sha256=digest(intent),role=role,child=child)
++    launch=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),binding_sha256=digest(binding),role=role,launch_attempted=True)
++    supervisor=dict(version=1,kind='qwen_examples_prepare',role=role,operation_revision=digest(op),execution=execution(op),
++                    launch_attempted=True,child_exit_confirmed=True,return_code=0,profile_revision=D)
++    ended=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),intent_sha256=digest(intent),binding_sha256=digest(binding),
++               role=role,outcome='child_exited',constructor_finished=True,launch_attempted=True,return_code=0,
++               supervisor_sha256=digest(supervisor),native_lock_released=True,watchdog_joined=True,
++               work_descriptors_closed=True,ledger_handles_pending=True)
++    records={f'{role}-{name}.json':value for name,value in [('intent',intent),('binding',binding),('launch',launch),('terminal',ended)]}
++    return records,child,supervisor
++
++
++def complete():
++    op=operation();cl=claim(op);records={'composite.json':cl};children={};roles=[]
++    for ordinal,role in enumerate(ROLES):
++        added,child,supervisor=complete_one(op,cl,role,ordinal);records.update(added)
++        children[child['name']]=dict(identity=child,supervisor=supervisor)
++        roles.append(dict(role=role,outcome='settled',terminal_sha256=digest(added[f'{role}-terminal.json'])))
++    records['composite-terminal.json']=terminal(op,cl,roles,'completed')
++    return op,records,children
++
++
++def test_request_generation_distinction_binds_all_request_fields():
++    m=api();op=operation();assert m.validate_operation(op)==op
++    for key in request():
++        bad=copy.deepcopy(op)
++        if key=='effective_private':bad[key]=False
++        elif key=='version':bad[key]=True
++        elif key=='inputs':bad[key]['prepare-train']['input_sha256']='f'*64
++        elif key=='expected_roles':bad[key].reverse()
++        else:bad[key]='changed'
++        with pytest.raises(ValueError):m.validate_operation(bad)
++    with pytest.raises(ValueError):m.validate_operation({**op,'generation':True})
++
++
++def test_complete_ledger_requires_all_children_and_exact_preparation_revision():
++    m=api();op,records,children=complete()
++    result=m.validate_ledger(op,records,children)
++    assert result==dict(outcome='completed',preparation_revision=D,roles_settled=2)
++    for mutate in (lambda r,c:r['composite-terminal.json'].update(preparation_revision=None),
++                   lambda r,c:r['composite-terminal.json'].update(registration_closed=False),
++                   lambda r,c:r.pop('prepare-heldout-terminal.json'),
++                   lambda r,c:c.pop(next(iter(c))),
++                   lambda r,c:c.update(extra=next(iter(c.values())))):
++        r=copy.deepcopy(records);c=copy.deepcopy(children);mutate(r,c)
++        with pytest.raises(ValueError):m.validate_ledger(op,r,c)
++
++
++def test_generation_execution_and_child_inode_substitution_refused():
++    m=api();op,records,children=complete()
++    for change in ({'generation':'f'*32},{'source_revision':'f'*64}):
++        bad={**op,**change}
++        with pytest.raises(ValueError):m.validate_ledger(bad,records,children)
++    bad=copy.deepcopy(children);bad[next(iter(bad))]['identity']['inode']+=1
++    with pytest.raises(ValueError):m.validate_ledger(op,records,bad)
++
++
++def test_no_first_child_requires_sealed_terminal_not_absence():
++    m=api();op,records,children=failed_before_child()
++    assert m.validate_ledger(op,records,children)['roles_settled']==0
++    with pytest.raises(ValueError):m.validate_ledger(op,{'composite.json':records['composite.json']},{})
++    bad=copy.deepcopy(records);bad['composite-terminal.json']['outcome']='completed';bad['composite-terminal.json']['preparation_revision']=D
++    with pytest.raises(ValueError):m.validate_ledger(op,bad,{})
++
++
++def test_intent_without_binding_is_conservatively_unsettled():
++    m=api();op,records,children=failed_before_child()
++    added,_,_=complete_one(op,records['composite.json'],ROLES[0],0)
++    records['prepare-train-intent.json']=added['prepare-train-intent.json']
++    with pytest.raises(ValueError):m.validate_ledger(op,records,children)
++
++
++def test_launched_child_cannot_be_declared_never_launched():
++    m=api();op,records,children=complete();bad=copy.deepcopy(records)
++    end=bad['prepare-train-terminal.json'];end.update(outcome='registered_without_launch',launch_attempted=False,return_code=None,supervisor_sha256=None)
++    bad['composite-terminal.json']['roles'][0]['terminal_sha256']=digest(end)
++    with pytest.raises(ValueError):m.validate_ledger(op,bad,children)
++
++
++def test_first_settled_second_never_attempted_is_failed_not_complete():
++    m=api();op,records,children=complete()
++    for key in list(records):
++        if key.startswith('prepare-heldout-'):del records[key]
++    del children['qwen-worker-'+'2'*32]
++    records['composite-terminal.json']['roles'][1]=never_attempted()[1]
++    records['composite-terminal.json'].update(outcome='stopped',preparation_revision=None)
++    assert m.validate_ledger(op,records,children)==dict(outcome='stopped',preparation_revision=None,roles_settled=1)
++
++
++def test_registration_failure_requires_exact_operation_and_no_child_records():
++    m=api();op=operation()
++    failure=dict(version=1,kind='qwen_examples_prepare',owner_id=OWNER,operation_id=op['operation_id'],
++                 reader_operation_id=op['reader_operation_id'],generation=GEN,operation_revision=digest(op),
++                 outcome='registered_before_claim_without_launch',constructors_started=0,children_created=0,
++                 launch_attempted=False,registration_closed=True,constructor_finished=True,
++                 work_handles_closed=True,reader_scope_closed=True)
++    assert m.validate_ledger(op,{'registration-failure.json':failure},{})['roles_settled']==0
++    for change in ({'constructors_started':False},{'generation':'d'*32},{'launch_attempted':True}):
++        with pytest.raises(ValueError):m.validate_ledger(op,{'registration-failure.json':{**failure,**change}},{})
++    with pytest.raises(ValueError):m.validate_ledger(op,{'registration-failure.json':failure,'composite.json':claim(op)},{})
++
++
++def test_second_child_cannot_follow_failed_first_child():
++    m=api();op,records,children=complete()
++    supervisor=children['qwen-worker-'+'1'*32]['supervisor'];supervisor['return_code']=7
++    ended=records['prepare-train-terminal.json'];ended['return_code']=7;ended['supervisor_sha256']=digest(supervisor)
++    records['composite-terminal.json']['roles'][0]['terminal_sha256']=digest(ended)
++    records['composite-terminal.json'].update(outcome='failed',preparation_revision=None)
++    with pytest.raises(ValueError):m.validate_ledger(op,records,children)
+diff --git a/server/tests/test_qwen_examples_constructor_binding.py b/server/tests/test_qwen_examples_constructor_binding.py
+new file mode 100644
+index 0000000..7275732
+--- /dev/null
++++ b/server/tests/test_qwen_examples_constructor_binding.py
+@@ -0,0 +1,91 @@
++"""Concrete scheduler/reader binding, without constructing a native worker."""
++import importlib
++import json
++from uuid import uuid4
++import pytest
++from modellab.events import EventBus
++from modellab.training.runs import RunStore
++from modellab.training.worker import TrainingWorker
++from modellab.fine_tuning.qwen_contracts import ImportRequest,canonical,digest
++from modellab.fine_tuning.qwen_data import ExamplesService
++from test_qwen_examples_constructor_contract import request
++
++
++def api():
++    module=importlib.import_module('modellab.fine_tuning.qwen_constructor')
++    if not hasattr(module,'OperationBinding'):pytest.fail('concrete binding missing')
++    return module
++
++
++def source_rows():
++    return [dict(id=f'case-{i}',family=f'family-{i}',split=split,system='Use the passage.',
++                 passages=[dict(marker='1',text=f'Passage number {i}.')],question=f'Question {i}?',reference=f'Answer {i}.')
++            for i,split in enumerate(('train','validation','final'))]
++
++
++@pytest.fixture
++def service(tmp_path):
++    worker=TrainingWorker(tmp_path,EventBus(),RunStore(tmp_path));service=ExamplesService(worker)
++    yield service
++    worker.shutdown()
++
++
++def test_binding_uses_actual_distinct_reader_and_pending_generation(service):
++    m=api();raw=b'\n'.join(canonical(r) for r in source_rows())
++    info=service.import_bytes(raw,ImportRequest(display_name='Authored',reviewed=True,confirm_private=True,operation_id=str(uuid4())))
++    operation_id=str(uuid4());reader_id=str(uuid4())
++    with service.read(info.examples_id,info.revision,confirm_private=True,operation_id=reader_id) as owned:
++        req=request();req.update(operation_id=operation_id,reader_operation_id=reader_id,examples_id=info.examples_id,
++                                 examples_revision=info.revision,permission_revision=info.permission_revision)
++        req['inputs']=m.input_bindings(owned,operation_id)
++        ticket=service.worker.pending_job_custody(operation_id=operation_id,kind='prepare',job_id=req['job_id'],request_digest=digest(req))
++        op={**req,'request_revision':digest(req),'generation':ticket.generation}
++        try:
++            with service.worker.auxiliary_job(operation_id=operation_id,kind='prepare',check_stop=lambda:None) as lease:
++                binding=m.OperationBinding(lease,owned,op)
++                binding.recheck()
++                assert binding.operation_revision==digest(op)
++                for bad in ({**op,'generation':'f'*32},{**op,'effective_private':False}):
++                    with pytest.raises(ValueError):m.OperationBinding(lease,owned,bad)
++                service.revoke(info.examples_id)
++                with pytest.raises(PermissionError):binding.recheck()
++                lease.confirm_teardown()
++        finally:
++            ticket.seal_no_native();ticket.finish()
++
++
++def test_structural_dictionary_cannot_substitute_a_real_lease(service):
++    m=api()
++    with pytest.raises((TypeError,ValueError)):m.OperationBinding({},None,{})
++
++
++def test_final_scope_callback_revocation_cannot_pass_binding(service,monkeypatch):
++    m=api();raw=b'\n'.join(canonical(r) for r in source_rows())
++    info=service.import_bytes(raw,ImportRequest(display_name='Authored',reviewed=True,confirm_private=True,operation_id=str(uuid4())))
++    operation_id=str(uuid4());reader_id=str(uuid4())
++    with service.read(info.examples_id,info.revision,confirm_private=True,operation_id=reader_id) as owned:
++        req=request();req.update(operation_id=operation_id,reader_operation_id=reader_id,examples_id=info.examples_id,
++                                 examples_revision=info.revision,permission_revision=info.permission_revision)
++        req['inputs']=m.input_bindings(owned,operation_id)
++        ticket=service.worker.pending_job_custody(operation_id=operation_id,kind='prepare',job_id=req['job_id'],request_digest=digest(req))
++        op={**req,'request_revision':digest(req),'generation':ticket.generation}
++        try:
++            with service.worker.auxiliary_job(operation_id=operation_id,kind='prepare',check_stop=lambda:None) as lease:
++                try:
++                    binding=m.OperationBinding(lease,owned,op)
++                    phase={'inputs_done':False,'armed':False}
++                    original_inputs=m.input_bindings;original_recheck=owned.recheck
++                    def inputs(*args,**kwargs):
++                        result=original_inputs(*args,**kwargs);phase['inputs_done']=True;return result
++                    def recheck():
++                        original_recheck()
++                        if phase['inputs_done']:phase['armed']=True
++                    def stop():
++                        if phase['armed']:
++                            phase['armed']=False;service.revoke(info.examples_id)
++                    monkeypatch.setattr(m,'input_bindings',inputs)
++                    monkeypatch.setattr(owned,'recheck',recheck)
++                    monkeypatch.setattr(owned.access.scope,'stop',stop)
++                    with pytest.raises(PermissionError):binding.recheck()
++                finally:lease.confirm_teardown()
++        finally:ticket.seal_no_native();ticket.finish()

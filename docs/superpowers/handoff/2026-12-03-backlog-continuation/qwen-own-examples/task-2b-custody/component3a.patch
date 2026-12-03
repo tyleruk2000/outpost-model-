@@ -1,0 +1,809 @@
+diff --git a/examples/standard_tools/qwen_examples/owned_io.py b/examples/standard_tools/qwen_examples/owned_io.py
+new file mode 100644
+index 0000000..85ad203
+--- /dev/null
++++ b/examples/standard_tools/qwen_examples/owned_io.py
+@@ -0,0 +1,206 @@
++"""Preparation-only inherited-descriptor I/O; never opens model weights.
++
++The parent retains full ancestor custody/current permission. This child duplicates
++only explicitly listed FDs, independently checks linked names/stat/digest and
++reopens its trusted cwd ancestry before/after operations. General safefs supplies
++nofollow opens and exclusive publication. No path comes from protocol payloads.
++"""
++import hashlib
++import json
++import os
++from pathlib import Path
++import stat
++from modellab.downloads.safefs import Folder
++from .common import MAX_PREPARED_BYTES, MAX_COMBINED_BYTES, canonical
++from .protocol import operation, sha
++
++TOKENISER_FILES = frozenset(('LICENSE','README.md','config.json','generation_config.json',
++                            'merges.txt','tokenizer.json','tokenizer_config.json','vocab.json'))
++INPUT_FILES = frozenset(('receipt.json','rows.json'))
++
++
++def _require(condition):
++    if not condition: raise ValueError('invalid_owned_preparation_io')
++
++
++def stamp(node):
++    return [node.st_dev,node.st_ino,node.st_mode,node.st_uid,node.st_gid,
++            node.st_nlink,node.st_size,node.st_mtime_ns,node.st_ctime_ns]
++
++
++def strict_json(raw):
++    def pairs(items):
++        result={}
++        for key,value in items:
++            _require(key not in result);result[key]=value
++        return result
++    try:
++        value=json.loads(raw.decode('utf-8'),object_pairs_hook=pairs,
++                         parse_constant=lambda _: _require(False))
++        canonical(value)
++        return value
++    except (ValueError,UnicodeError,RecursionError):
++        raise ValueError('invalid_owned_json') from None
++
++
++def _names(fd, limit):
++    names=[]
++    with os.scandir(fd) as entries:
++        for entry in entries:
++            _require(len(names)<limit);names.append(entry.name)
++    return set(names)
++
++
++class OwnedIO:
++    def __init__(self, manifest, job_path, *, check_stop=lambda:None):
++        self.folders={};self.outputs={};self.closed=False;self.cleanup_failed=False;self.check_stop=check_stop
++        try:
++            _require(type(manifest) is dict and set(manifest)=={'version','role','operation_id','fds','directories','files'})
++            _require(type(manifest['version']) is int and manifest['version']==1
++                     and manifest['role'] in ('prepare-train','prepare-heldout') and operation(manifest['operation_id']))
++            fds=manifest['fds'];directories=manifest['directories'];files=manifest['files']
++            _require(type(fds) is dict and set(fds)=={'job','input','output','model'}
++                     and all(type(fd) is int and fd>=0 for fd in fds.values()) and len(set(fds.values()))==4)
++            _require(type(directories) is dict and set(directories)==set(fds))
++            _require(type(files) is dict and set(files)=={'input','model'}
++                     and type(files['input']) is dict and set(files['input'])==INPUT_FILES
++                     and type(files['model']) is dict and set(files['model'])==TOKENISER_FILES)
++            self.path=Path(os.path.abspath(job_path));self.model_directory=self.path/'model'
++            self.manifest=json.loads(canonical(manifest))
++            for name,fd in fds.items():
++                expected=directories[name]
++                _require(type(expected) is list and len(expected)==5 and all(type(n) is int and n>=0 for n in expected))
++                node=os.fstat(fd)
++                _require(stat.S_ISDIR(node.st_mode) and node.st_uid==os.getuid()
++                         and stat.S_IMODE(node.st_mode)&0o077==0 and stamp(node)[:5]==expected)
++                self.folders[name]=Folder(self.path if name=='job' else self.path/name,os.dup(fd))
++            _require(len({(v[0],v[1]) for v in directories.values()})==4)
++            for group in files.values():
++                for record in group.values():
++                    _require(type(record) is dict and set(record)=={'sha256','bytes','stamp'} and sha(record['sha256'])
++                             and type(record['bytes']) is int and 0<=record['bytes']<=64*1024*1024
++                             and type(record['stamp']) is list and len(record['stamp'])==9
++                             and all(type(n) is int and n>=0 for n in record['stamp']))
++                    _require(record['stamp'][6]==record['bytes'])
++            _require(sum(r['bytes'] for r in files['input'].values())<=MAX_COMBINED_BYTES)
++            self.recheck()
++        except BaseException:
++            self.close();raise
++
++    def _check_ancestry(self):
++        # Search-only ancestor capabilities are sufficient for identity checks.
++        # Darwin's strict guard denies ancestor directory reads/listing; never
++        # broaden the profile to make an O_RDONLY walk work. Keep Folder for the
++        # explicitly inherited leaf capabilities instead.
++        flags=getattr(os,'O_SEARCH',os.O_RDONLY)|os.O_DIRECTORY|os.O_NOFOLLOW
++        held=[];failure=None
++        try:
++            fd=os.open('/',flags);held.append((fd,None,'/',stamp(os.fstat(fd))[:5]))
++            for name in self.path.parts[1:]:
++                parent=fd;fd=os.open(name,flags,dir_fd=parent)
++                held.append((fd,parent,name,stamp(os.fstat(fd))[:5]))
++            _require(stamp(os.fstat(fd))[:5]==self.manifest['directories']['job'])
++            for current,parent,name,before in held:
++                _require(stamp(os.fstat(current))[:5]==before
++                         and stamp(os.stat(name,dir_fd=parent,follow_symlinks=False))[:5]==before)
++        finally:
++            # Pop before attempting close: even an uncertain close is never
++            # retried against a potentially recycled descriptor number.
++            while held:
++                current,*_=held.pop()
++                try:os.close(current)
++                except BaseException as error:
++                    self.cleanup_failed=True
++                    if failure is None:failure=error
++            if failure is not None:raise failure
++
++    def recheck(self):
++        _require(not self.closed and not self.cleanup_failed);self.check_stop()
++        self._check_ancestry()
++        job=self.folders['job']
++        for name,folder in self.folders.items():
++            _require(stamp(folder.stat())[:5]==self.manifest['directories'][name])
++            if name!='job':
++                node=job.lstat(name)
++                _require(node is not None and stamp(node)[:5]==self.manifest['directories'][name])
++        for name,record in self.outputs.items():
++            node=self.folders['output'].lstat(name)
++            _require(node is not None and stamp(node)==record['stamp'])
++        for group,records in self.manifest['files'].items():
++            folder=self.folders[group]
++            _require(_names(folder._fd,len(records)+1)==set(records))
++            for name,record in records.items():
++                node=folder.lstat(name)
++                _require(node is not None and stat.S_ISREG(node.st_mode) and node.st_nlink==1
++                         and node.st_uid==os.getuid() and stat.S_IMODE(node.st_mode)&0o377==0
++                         and stamp(node)==record['stamp'])
++
++    def _read(self, group, name, limit):
++        _require(group in ('input','model') and name in self.manifest['files'][group])
++        _require(type(limit) is int and 0<limit<=64*1024*1024)
++        self.recheck();record=self.manifest['files'][group][name]
++        _require(record['bytes']<=limit)
++        with self.folders[group].open(name,'rb') as stream:
++            _require(stamp(os.fstat(stream.fileno()))==record['stamp'])
++            chunks=[];total=0;digest=hashlib.sha256()
++            while block:=stream.read(min(65536,limit+1-total)):
++                self.check_stop();total+=len(block);_require(total<=limit)
++                chunks.append(block);digest.update(block)
++            _require(total==record['bytes'] and digest.hexdigest()==record['sha256']
++                     and stamp(os.fstat(stream.fileno()))==record['stamp'])
++        self.recheck();return b''.join(chunks)
++
++    def read_input(self,name,limit):return self._read('input',name,limit)
++
++    def verify_snapshot(self):
++        for name in sorted(TOKENISER_FILES):self._read('model',name,64*1024*1024)
++        self.recheck()
++
++    def write_output(self,name,raw):
++        # This preparation component cannot write checkpoints or training output.
++        limits={'preparation.json':MAX_PREPARED_BYTES,'close.json':262144}
++        _require(type(name) is str and name in limits and name not in self.outputs
++                 and type(raw) is bytes and 0<len(raw)<=limits[name])
++        output_bytes=sum(item['bytes'] for item in self.outputs.values())+len(raw)
++        _require(output_bytes<=MAX_PREPARED_BYTES)
++        input_bytes=sum(r['bytes'] for r in self.manifest['files']['input'].values())
++        _require(input_bytes+output_bytes<=MAX_COMBINED_BYTES)
++        self.recheck();out=self.folders['output'];temporary='.'+name+'.writing'
++        _require(_names(out._fd,3)==set(self.outputs))
++        created=False
++        try:
++            with out.open(temporary,'xb',permissions=0o600) as stream:
++                created=True
++                for start in range(0,len(raw),65536):
++                    self.check_stop();stream.write(raw[start:start+65536])
++                stream.flush();os.fchmod(stream.fileno(),0o400)
++                os.fsync(stream.fileno())
++                before=stamp(os.fstat(stream.fileno()))
++            self.recheck();self.check_stop()
++            _require(stamp(out.lstat(temporary))==before)
++            out.rename_exclusive(temporary,out,name);created=False;out.fsync(strict=True)
++            with out.open(name,'rb') as stream:
++                node=os.fstat(stream.fileno())
++                _require(stamp(node)[:8]==before[:8])
++            self.outputs[name]={'bytes':len(raw),'stamp':stamp(node)}
++            self.recheck();self.check_stop()
++        finally:
++            if created:out.unlink(temporary)
++
++    def close(self):
++        if self.cleanup_failed:
++            raise RuntimeError('Preparation I/O cleanup remains unconfirmed')
++        if self.closed:return
++        # Each descriptor is our duplicate; never close the caller's originals.
++        first=None
++        for folder in self.folders.values():
++            try:folder.close()
++            except BaseException as error:
++                if first is None:first=error
++        if first is not None:
++            self.cleanup_failed=True
++            raise first
++        self.closed=True
++
++    def __enter__(self):return self
++    def __exit__(self,*_):self.close()
+diff --git a/examples/standard_tools/qwen_examples/entrypoint.py b/examples/standard_tools/qwen_examples/entrypoint.py
+new file mode 100644
+index 0000000..3bf89ee
+--- /dev/null
++++ b/examples/standard_tools/qwen_examples/entrypoint.py
+@@ -0,0 +1,137 @@
++"""Trusted preparation-only executable; launch/source authority belongs to parent.
++
++Startup is one bounded inherited readonly descriptor, never an HTTP-selected
++path. The later custom supervisor must approve exact sources/runtime/guard and
++retain actual lease/access custody before launch. This file grants no readiness.
++"""
++import hashlib
++import os
++from pathlib import Path
++import stat
++import sys
++
++# Only fixed adjacent installation roots, not cwd or ambient PYTHONPATH.
++_ROOT=Path(__file__).resolve().parents[3]
++if __package__ in (None,''):
++    sys.path.insert(0,str(_ROOT/'server'))
++    sys.path.insert(0,str(_ROOT/'examples/standard_tools'))
++
++from qwen_examples.common import canonical, digest, MAX_COMBINED_BYTES
++from qwen_examples.identity import validate_input_receipt
++from qwen_examples.owned_io import OwnedIO, strict_json, stamp, _require
++from qwen_examples.protocol import MAX_REQUEST, decode_request, encode_reply
++from qwen_examples.worker import Worker
++
++
++def read_startup(fd):
++    import fcntl
++    _require(type(fd) is int and fd>=0)
++    node=os.fstat(fd)
++    _require(stat.S_ISREG(node.st_mode) and node.st_nlink==1 and node.st_uid==os.getuid()
++             and stat.S_IMODE(node.st_mode)==0o400 and 0<node.st_size<=8192
++             and fcntl.fcntl(fd,fcntl.F_GETFL)&os.O_ACCMODE==os.O_RDONLY)
++    # pread never changes the parent's inherited open-file-description offset.
++    raw=os.pread(fd,8193,0)
++    _require(len(raw)==node.st_size and stamp(node)==stamp(os.fstat(fd)))
++    return strict_json(raw)
++
++
++def validate_inputs(receipt_bytes,rows_bytes,role,operation_id):
++    receipt=validate_input_receipt(strict_json(receipt_bytes));rows=strict_json(rows_bytes)
++    _require(role in ('prepare-train','prepare-heldout')
++             and receipt['operation_id']==operation_id
++             and receipt['group']==('train' if role=='prepare-train' else 'heldout')
++             and receipt['input_bytes']==len(rows_bytes)
++             and receipt['input_sha256']==hashlib.sha256(rows_bytes).hexdigest())
++    _require(type(rows) is list and len(rows)==len(receipt['rows']))
++    for row,record in zip(rows,receipt['rows']):
++        _require(type(row) is dict and row.get('id')==record['id'] and row.get('split')==record['split']
++                 and digest(row)==record['source_sha256'])
++    return receipt,rows
++
++
++class PreparationBackend:
++    def __init__(self,owned,rows):
++        self.owned=owned;self.rows=rows
++    def probe(self):
++        import errno,socket
++        def denied(fn):
++            try:fn()
++            except OSError as error:
++                if error.errno in (errno.EACCES,errno.EPERM):return error.errno
++                raise ValueError('guard_probe_failed') from None
++            raise ValueError('guard_probe_failed')
++        with socket.socket() as connection:
++            network=denied(lambda:connection.connect(('127.0.0.1',9)))
++        sentinel=self.owned.path.parent/'outside-sentinel'
++        return dict(network_errno=network,outside_read_errno=denied(sentinel.read_bytes),
++                    outside_write_errno=denied(lambda:sentinel.write_bytes(b'no')))
++    def _publish(self,name,value):
++        raw=canonical(value);self.owned.write_output(name,raw)
++        return dict(sha256=hashlib.sha256(raw).hexdigest(),bytes=len(raw))
++    def prepare(self,group):
++        self.owned.verify_snapshot()
++        # No recipe/maths/model import: both roles are tokeniser-only.
++        from chat_tuning.common import check_runtime,check_snapshot,policy
++        check_runtime();check_snapshot(self.owned.model_directory,weights=False)
++        from transformers import AutoTokenizer
++        from qwen_examples.prepare import prepare_rows
++        tokenizer=AutoTokenizer.from_pretrained(self.owned.model_directory,local_files_only=True,trust_remote_code=False)
++        _require((tokenizer.eos_token_id,tokenizer.pad_token_id)==(151645,151643))
++        config=strict_json(self.owned._read('model','tokenizer_config.json',64*1024*1024))
++        _require(hashlib.sha256(config['chat_template'].encode('utf-8')).hexdigest()==policy()['template_revision'])
++        outcomes=prepare_rows(tokenizer,self.rows)
++        self.owned.recheck()
++        return {**self._publish('preparation.json',outcomes),'row_count':len(outcomes)}
++    def close(self):
++        return self._publish('close.json',{'status':'closed'})
++
++
++def main(argv=None,*,stdin=None,stdout=None):
++    argv=sys.argv[1:] if argv is None else argv
++    stdin=sys.stdin.buffer if stdin is None else stdin
++    stdout=sys.stdout.buffer if stdout is None else stdout
++    owned=None;request=None;status=70
++    try:
++        _require(len(argv)==1 and type(argv[0]) is str and argv[0].isascii() and argv[0].isdigit())
++        manifest=read_startup(int(argv[0]))
++        owned=OwnedIO(manifest,Path.cwd())
++        receipt,rows=validate_inputs(owned.read_input('receipt.json',262144),
++            owned.read_input('rows.json',MAX_COMBINED_BYTES),manifest['role'],manifest['operation_id'])
++        worker=Worker(manifest['role'],PreparationBackend(owned,rows),receipt)
++        while True:
++            request=None
++            raw=stdin.readline(MAX_REQUEST+1)
++            if not raw:
++                status=0 if worker.closed else 70
++                break
++            request=decode_request(raw)
++            response=worker.dispatch(raw)
++            stdout.write(response);stdout.flush()
++            if worker.closed:
++                status=0
++                break
++    except BaseException:
++        # No traceback, exception text or private input is emitted. The parent
++        # handles an incomplete frame as failure and retains process custody.
++        if request is not None:
++            try:
++                stdout.write(encode_reply(request['command'],{'error':'worker_failed'},request['sequence']))
++                stdout.flush()
++            except BaseException:pass
++        status=70
++    finally:
++        if owned is not None:
++            try:owned.close()
++            except BaseException:status=70
++    return status
++
++
++def cli():
++    # The trusted supervisor must launch the pinned interpreter with -I.
++    # Refuse ambient PYTHONPATH/user-site execution before reading any input.
++    if sys.flags.isolated != 1:return 70
++    return main()
++
++
++if __name__=='__main__':raise SystemExit(cli())
+diff --git a/server/modellab/fine_tuning/qwen_files.py b/server/modellab/fine_tuning/qwen_files.py
+new file mode 100644
+index 0000000..20eb45e
+--- /dev/null
++++ b/server/modellab/fine_tuning/qwen_files.py
+@@ -0,0 +1,155 @@
++"""Parent preparation-file custody, not a job/lease/source approval factory.
++
++The future registered composite supplies an already private, staged, role-only
++job root and owns this object before construction. Original asset verification,
++current examples access and aggregate disk admission stay with that caller.
++Only general held-directory/safefs primitives are reused from existing code.
++"""
++import hashlib
++import json
++import os
++from pathlib import Path
++import stat
++from uuid import UUID
++from .gpt2_assets import HeldDirectory, stamp
++from modellab.downloads.safefs import Folder
++from .qwen_contracts import canonical
++
++TOKENISER_FILES=frozenset(('LICENSE','README.md','config.json','generation_config.json',
++                           'merges.txt','tokenizer.json','tokenizer_config.json','vocab.json'))
++INPUT_FILES=frozenset(('receipt.json','rows.json'))
++MAX_COMBINED_BYTES=16*1024*1024
++
++
++def _require(condition):
++    if not condition:raise ValueError('invalid_preparation_files')
++
++
++def _names(fd,limit):
++    result=set()
++    with os.scandir(fd) as entries:
++        for entry in entries:
++            _require(len(result)<limit);result.add(entry.name)
++    return result
++
++
++class PreparationFiles:
++    def __init__(self,job_path,role,operation_id,check_stop):
++        self.folders={};self.pins={};self.startup_fd=None;self.closed=False;self.cleanup_failed=False;self.check_stop=check_stop
++        try:
++            _require(role in ('prepare-train','prepare-heldout') and type(operation_id) is str
++                     and str(UUID(operation_id))==operation_id and callable(check_stop))
++            self.path=Path(job_path)
++            for name in ('job','input','output','model'):
++                folder=HeldDirectory(self.path if name=='job' else self.path/name)
++                self.folders[name]=folder
++                node=os.fstat(folder.fd)
++                _require(node.st_uid==os.getuid() and stat.S_IMODE(node.st_mode)&0o077==0)
++            _require(_names(self.folders['output'].fd,1)==set())
++            files={}
++            for group,names in (('input',INPUT_FILES),('model',TOKENISER_FILES)):
++                folder=self.folders[group];_require(_names(folder.fd,len(names)+1)==names)
++                files[group]={}
++                for name in sorted(names):
++                    self.check_stop();fd=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=folder.fd)
++                    self.pins[(group,name)]=(fd,None)
++                    node=os.fstat(fd);limit=MAX_COMBINED_BYTES if group=='input' else 64*1024*1024
++                    _require(stat.S_ISREG(node.st_mode) and node.st_nlink==1 and node.st_uid==os.getuid()
++                             and stat.S_IMODE(node.st_mode)==0o400 and node.st_size<=limit)
++                    before=stamp(node);digest=hashlib.sha256();offset=0
++                    while block:=os.pread(fd,min(65536,limit+1-offset),offset):
++                        self.check_stop();offset+=len(block);_require(offset<=limit);digest.update(block)
++                    _require(offset==node.st_size and stamp(os.fstat(fd))==before
++                             and stamp(os.stat(name,dir_fd=folder.fd,follow_symlinks=False))==before)
++                    self.pins[(group,name)]=(fd,before)
++                    files[group][name]=dict(bytes=node.st_size,sha256=digest.hexdigest(),stamp=list(before))
++            _require(sum(item['bytes'] for item in files['input'].values())<=MAX_COMBINED_BYTES)
++            self.manifest=dict(version=1,role=role,operation_id=operation_id,
++                fds={name:folder.fd for name,folder in self.folders.items()},
++                directories={name:list(stamp(os.fstat(folder.fd)))[:5] for name,folder in self.folders.items()},files=files)
++            raw=canonical(self.manifest);_require(len(raw)<=8192);self.recheck()
++            with Folder(self.path,os.dup(self.folders['job'].fd)) as job:
++                with job.open('startup.json','xb',permissions=0o600) as stream:
++                    stream.write(raw);stream.flush();os.fchmod(stream.fileno(),0o400);os.fsync(stream.fileno())
++                job.fsync(strict=True)
++                self.startup_fd=os.open('startup.json',os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=job._fd)
++                self.startup_stamp=stamp(os.fstat(self.startup_fd))
++                _require(os.pread(self.startup_fd,8193,0)==raw)
++            self.recheck()
++        except BaseException:
++            self.close();raise
++
++    @property
++    def pass_fds(self):
++        self.recheck()
++        return (self.startup_fd,*(folder.fd for folder in self.folders.values()))
++
++    def recheck(self):
++        _require(not self.closed and not self.cleanup_failed);self.check_stop()
++        for folder in self.folders.values():folder.recheck()
++        for (group,name),(fd,before) in self.pins.items():
++            _require(before is not None and stamp(os.fstat(fd))==before
++                     and stamp(os.stat(name,dir_fd=self.folders[group].fd,follow_symlinks=False))==before)
++        if self.startup_fd is not None:
++            _require(stamp(os.fstat(self.startup_fd))==self.startup_stamp
++                     and stamp(os.stat('startup.json',dir_fd=self.folders['job'].fd,follow_symlinks=False))==self.startup_stamp)
++
++    def _output_inventory(self):
++        limits={'preparation.json':8*1024*1024,'close.json':262144}
++        folder=self.folders['output'];names=_names(folder.fd,3)
++        _require(names<=set(limits))
++        inventory={}
++        for present in names:
++            node=os.stat(present,dir_fd=folder.fd,follow_symlinks=False)
++            _require(stat.S_ISREG(node.st_mode) and node.st_nlink==1 and node.st_uid==os.getuid()
++                     and stat.S_IMODE(node.st_mode)==0o400 and 0<node.st_size<=limits[present])
++            inventory[present]=stamp(node)
++        total=sum(item[6] for item in inventory.values())
++        _require(total<=8*1024*1024 and total+sum(i['bytes'] for i in self.manifest['files']['input'].values())<=MAX_COMBINED_BYTES)
++        return inventory
++
++    def read_output(self,name,limit):
++        limits={'preparation.json':8*1024*1024,'close.json':262144}
++        _require(type(name) is str and name in limits and type(limit) is int and 0<limit<=limits[name])
++        self.recheck();folder=self.folders['output'];inventory=self._output_inventory()
++        _require(name in inventory)
++        with Folder(folder.path,os.dup(folder.fd)) as out, out.open(name,'rb') as stream:
++            before=stamp(os.fstat(stream.fileno()))
++            _require(before==inventory[name] and before[6]<=limit)
++            chunks=[];size=0
++            while block:=stream.read(min(65536,limit+1-size)):
++                self.check_stop();size+=len(block);_require(size<=limit);chunks.append(block)
++            _require(size==before[6] and stamp(os.fstat(stream.fileno()))==before
++                     and stamp(out.lstat(name))==before)
++        _require(self._output_inventory()==inventory)
++        self.recheck()
++        # Current authority may run arbitrary checks; retain the original output
++        # evidence across that callback, with no callback after this last check.
++        _require(self._output_inventory()==inventory)
++        return b''.join(chunks)
++
++    def close(self):
++        if self.cleanup_failed:
++            raise RuntimeError('Preparation I/O cleanup remains unconfirmed')
++        if self.closed:return
++        # Keep failed-close ownership visible to the outer registered custodian.
++        first=None
++        for key,(fd,_) in list(self.pins.items()):
++            try:os.close(fd);del self.pins[key]
++            except BaseException as error:
++                if first is None:first=error
++        if self.startup_fd is not None:
++            try:os.close(self.startup_fd);self.startup_fd=None
++            except BaseException as error:
++                if first is None:first=error
++        for name,folder in list(self.folders.items()):
++            try:folder.close();del self.folders[name]
++            except BaseException as error:
++                if first is None:first=error
++        if first is not None:
++            self.cleanup_failed=True
++            raise first
++        self.closed=True
++
++    def __enter__(self):return self
++    def __exit__(self,*_):self.close()
+diff --git a/examples/standard_tools/tests/test_qwen_examples_owned_io.py b/examples/standard_tools/tests/test_qwen_examples_owned_io.py
+new file mode 100644
+index 0000000..3b02723
+--- /dev/null
++++ b/examples/standard_tools/tests/test_qwen_examples_owned_io.py
+@@ -0,0 +1,112 @@
++"""Filesystem boundary tests only, no child/tokeniser/model execution."""
++import hashlib
++import importlib
++import json
++import os
++from pathlib import Path
++import pytest
++
++
++def api():
++    try: return importlib.import_module('qwen_examples.owned_io')
++    except ModuleNotFoundError: pytest.fail('checked child I/O not implemented')
++
++
++def stamp(node):
++    return [node.st_dev,node.st_ino,node.st_mode,node.st_uid,node.st_gid,node.st_nlink,node.st_size,node.st_mtime_ns,node.st_ctime_ns]
++
++
++@pytest.fixture
++def layout(tmp_path):
++    root=tmp_path/'job';root.mkdir(mode=0o700)
++    fds={}
++    for name in ('input','output','model'):
++        (root/name).mkdir(mode=0o700)
++    (root/'input'/'rows.json').write_bytes(b'[1]');(root/'input'/'rows.json').chmod(0o400)
++    (root/'input'/'receipt.json').write_bytes(b'{}');(root/'input'/'receipt.json').chmod(0o400)
++    for name in ('LICENSE','README.md','config.json','generation_config.json','merges.txt','tokenizer.json','tokenizer_config.json','vocab.json'):
++        (root/'model'/name).write_bytes(b'{}');(root/'model'/name).chmod(0o400)
++    for name in ('job','input','output','model'):
++        fds[name]=os.open(root if name=='job' else root/name,os.O_RDONLY|os.O_DIRECTORY)
++    files={}
++    for directory in ('input','model'):
++        files[directory]={}
++        for path in (root/directory).iterdir():
++            raw=path.read_bytes()
++            files[directory][path.name]=dict(sha256=hashlib.sha256(raw).hexdigest(),bytes=len(raw),stamp=stamp(path.stat()))
++    manifest=dict(version=1,role='prepare-train',operation_id='12345678-1234-4234-8234-123456789abc',
++                  fds=fds,directories={name:stamp(os.fstat(fd))[:5] for name,fd in fds.items()},files=files)
++    yield root,manifest
++    for fd in fds.values():os.close(fd)
++
++
++def test_read_checks_expected_bytes_and_closes_only_its_duplicates(layout):
++    root,manifest=layout
++    with api().OwnedIO(manifest,root) as owned:
++        assert owned.read_input('rows.json',1024)==b'[1]'
++    for fd in manifest['fds'].values():os.fstat(fd)
++
++
++@pytest.mark.parametrize('change',['symlink','hardlink','overwrite','replace','parent_move'])
++def test_changed_inputs_or_ancestry_are_refused(layout,change):
++    root,manifest=layout
++    with api().OwnedIO(manifest,root) as owned:
++        p=root/'input'/'rows.json'
++        if change=='symlink':p.unlink();p.symlink_to(root/'input'/'receipt.json')
++        elif change=='hardlink':os.link(p,root/'other')
++        elif change=='overwrite':p.chmod(0o600);p.write_bytes(b'[2]')
++        elif change=='replace':p.unlink();p.write_bytes(b'[1]');p.chmod(0o400)
++        else:root.rename(root.with_name('moved'))
++        with pytest.raises((ValueError,OSError)):owned.read_input('rows.json',1024)
++
++
++def test_exclusive_bounded_output_cannot_overwrite_or_follow_links(layout):
++    root,manifest=layout
++    with api().OwnedIO(manifest,root) as owned:
++        owned.write_output('preparation.json',b'[]')
++        with pytest.raises((ValueError,OSError)):owned.write_output('preparation.json',b'changed')
++        with pytest.raises(ValueError):owned.write_output('../escape',b'no')
++        with pytest.raises(ValueError):owned.write_output('preparation.json',b' '* (8*1024*1024+1))
++    assert (root/'output'/'preparation.json').read_bytes()==b'[]'
++    assert not (root.parent/'escape').exists()
++
++
++def test_weights_or_unknown_inherited_descriptors_refused(layout):
++    root,manifest=layout
++    for change in ({**manifest,'role':'train'},
++                   {**manifest,'fds':{**manifest['fds'],'outside':123}},
++                   {**manifest,'files':{**manifest['files'],'model':{'model.safetensors':next(iter(manifest['files']['model'].values()))}}}):
++        with pytest.raises(ValueError):api().OwnedIO(change,root)
++
++
++def test_cancellation_before_publication_removes_temporary_file(layout):
++    root,manifest=layout
++    stopped=False
++    def check():
++        if stopped:raise InterruptedError('stop')
++    with api().OwnedIO(manifest,root,check_stop=check) as owned:
++        stopped=True
++        with pytest.raises(InterruptedError):owned.write_output('preparation.json',b'[]')
++    assert list((root/'output').iterdir())==[]
++
++
++def test_published_output_mutation_is_refused_before_close_receipt(layout):
++    root,manifest=layout
++    with api().OwnedIO(manifest,root) as owned:
++        owned.write_output('preparation.json',b'[]')
++        (root/'output'/'preparation.json').chmod(0o600)
++        (root/'output'/'preparation.json').write_bytes(b'{}')
++        with pytest.raises(ValueError):owned.write_output('close.json',b'{"status":"closed"}')
++
++
++@pytest.mark.skipif(not hasattr(os,'O_SEARCH'),reason='Search-only directory flag is unavailable on this host')
++def test_ancestry_works_without_read_directory_capability(layout,monkeypatch):
++    root,manifest=layout
++    original=os.open
++    def search_only(path,flags,*args,**kwargs):
++        if flags&os.O_DIRECTORY and flags&os.O_SEARCH!=os.O_SEARCH:
++            raise PermissionError('Ancestor directory listing denied')
++        return original(path,flags,*args,**kwargs)
++    monkeypatch.setattr(os,'open',search_only)
++    with api().OwnedIO(manifest,root) as owned:
++        assert owned.read_input('rows.json',1024)==b'[1]'
+diff --git a/examples/standard_tools/tests/test_qwen_examples_entrypoint.py b/examples/standard_tools/tests/test_qwen_examples_entrypoint.py
+new file mode 100644
+index 0000000..41940ca
+--- /dev/null
++++ b/examples/standard_tools/tests/test_qwen_examples_entrypoint.py
+@@ -0,0 +1,57 @@
++"""Entrypoint validation without native imports or subprocesses."""
++import importlib
++import io
++import json
++import os
++import pytest
++from test_qwen_examples_owned_io import layout
++from qwen_examples.common import canonical, digest
++
++
++def api():
++    try:return importlib.import_module('qwen_examples.entrypoint')
++    except ModuleNotFoundError:pytest.fail('preparation entrypoint missing')
++
++
++def test_input_partition_hash_and_row_bindings_checked_before_tokeniser():
++    m=api()
++    rows=[{'id':'one','split':'train','reference':'authored'}]
++    value=dict(version=1,operation_id='12345678-1234-4234-8234-123456789abc',group='train',
++               examples_revision='a'*64,permission_revision='b'*64,effective_private=True,
++               input_sha256=digest(rows),input_bytes=len(canonical(rows)),
++               rows=[dict(id='one',split='train',source_sha256=digest(rows[0]))])
++    assert m.validate_inputs(canonical(value),canonical(rows),'prepare-train',value['operation_id'])==(value,rows)
++    for badrows in ([{**rows[0],'reference':'changed'}],[{**rows[0],'split':'final'}]):
++        with pytest.raises(ValueError):m.validate_inputs(canonical(value),canonical(badrows),'prepare-train',value['operation_id'])
++    with pytest.raises(ValueError):m.validate_inputs(canonical(value),canonical(rows),'prepare-heldout',value['operation_id'])
++
++
++def test_malformed_startup_returns_fixed_failure_without_output_or_traceback(tmp_path):
++    m=api();p=tmp_path/'startup';p.write_bytes(b'{"private":"sensitive"}');p.chmod(0o400)
++    fd=os.open(p,os.O_RDONLY)
++    try:
++        output=io.BytesIO()
++        assert m.main([str(fd)],stdin=io.BytesIO(),stdout=output)==70
++        assert output.getvalue()==b''
++        os.fstat(fd)
++    finally:os.close(fd)
++
++
++def test_startup_requires_bounded_readonly_owned_single_link_file(tmp_path):
++    m=api();p=tmp_path/'startup';p.write_bytes(b'{}');p.chmod(0o600)
++    fd=os.open(p,os.O_RDWR)
++    try:
++        with pytest.raises(ValueError):m.read_startup(fd)
++    finally:os.close(fd)
++    p.chmod(0o400);os.link(p,tmp_path/'other');fd=os.open(p,os.O_RDONLY)
++    try:
++        with pytest.raises(ValueError):m.read_startup(fd)
++    finally:os.close(fd)
++
++
++def test_cli_requires_interpreter_isolation_before_descriptor_access(monkeypatch):
++    m=api()
++    from types import SimpleNamespace
++    monkeypatch.setattr(m,'sys',SimpleNamespace(flags=SimpleNamespace(isolated=0)))
++    monkeypatch.setattr(m,'main',lambda *a,**kw:pytest.fail('Nonisolated CLI reached main'))
++    assert m.cli()==70
+diff --git a/examples/standard_tools/tests/test_qwen_examples_parent_files.py b/examples/standard_tools/tests/test_qwen_examples_parent_files.py
+new file mode 100644
+index 0000000..1e7086e
+--- /dev/null
++++ b/examples/standard_tools/tests/test_qwen_examples_parent_files.py
+@@ -0,0 +1,106 @@
++"""Parent held-file tests, no model/process calls."""
++import importlib
++import os
++import pytest
++from test_qwen_examples_owned_io import layout
++
++
++def api():
++    try:return importlib.import_module('modellab.fine_tuning.qwen_files')
++    except ModuleNotFoundError:pytest.fail('parent checked files missing')
++
++
++def test_parent_pins_readonly_inputs_builds_opaque_startup_and_reads_bounded_output(layout):
++    root,_=layout
++    with api().PreparationFiles(root,'prepare-train','12345678-1234-4234-8234-123456789abc',lambda:None) as files:
++        assert files.manifest['role']=='prepare-train'
++        assert set(files.manifest['fds'])=={'job','input','output','model'}
++        assert len(files.pass_fds)==5
++        (root/'output'/'preparation.json').write_bytes(b'[]');(root/'output'/'preparation.json').chmod(0o400)
++        assert files.read_output('preparation.json',2)==b'[]'
++        with pytest.raises(ValueError):files.read_output('preparation.json',1)
++    assert files.closed
++
++
++def test_parent_detects_swapped_ancestor_and_hardlinked_input(layout):
++    root,_=layout
++    with api().PreparationFiles(root,'prepare-train','12345678-1234-4234-8234-123456789abc',lambda:None) as files:
++        os.link(root/'input'/'rows.json',root/'second')
++        with pytest.raises(ValueError):files.recheck()
++    os.unlink(root/'second');(root/'startup.json').unlink()
++    with api().PreparationFiles(root,'prepare-heldout','12345678-1234-4234-8234-123456789abc',lambda:None) as files:
++        root.rename(root.with_name('moved'))
++        with pytest.raises((ValueError,OSError)):files.recheck()
++
++
++def test_parent_manifest_is_consumed_by_child_io_without_borrowed_fd_closure(layout):
++    root,_=layout
++    from qwen_examples.entrypoint import read_startup
++    from qwen_examples.owned_io import OwnedIO
++    with api().PreparationFiles(root,'prepare-train','12345678-1234-4234-8234-123456789abc',lambda:None) as files:
++        manifest=read_startup(files.startup_fd)
++        with OwnedIO(manifest,root) as child:
++            assert child.read_input('rows.json',1024)==b'[1]'
++            child.write_output('preparation.json',b'[]')
++            child.write_output('close.json',b'{"status":"closed"}')
++        files.recheck()
++        assert files.read_output('preparation.json',1024)==b'[]'
++        assert files.read_output('close.json',1024)==b'{"status":"closed"}'
++
++
++@pytest.mark.parametrize('side',['child','parent'])
++def test_uncertain_close_never_retries_a_reused_descriptor(layout,monkeypatch,side):
++    root,manifest=layout
++    from qwen_examples.owned_io import OwnedIO
++    owner=OwnedIO(manifest,root) if side=='child' else api().PreparationFiles(root,'prepare-train',manifest['operation_id'],lambda:None)
++    target=owner.folders['job']._fd if side=='child' else next(iter(owner.pins.values()))[0]
++    original=os.close
++    def uncertain(fd):
++        original(fd)
++        if fd==target:raise OSError('close outcome unknown')
++    with monkeypatch.context() as patch:
++        patch.setattr(os,'close',uncertain)
++        with pytest.raises(OSError):owner.close()
++    replacement=os.open(root/'input'/'rows.json',os.O_RDONLY)
++    if replacement!=target:
++        os.dup2(replacement,target);original(replacement)
++    try:
++        with pytest.raises(RuntimeError):owner.close()
++        os.fstat(target)
++        assert not owner.closed and owner.cleanup_failed
++    finally:original(target)
++
++
++@pytest.mark.parametrize('change',['mode','inode','late_extra'])
++def test_output_inventory_is_pinned_across_open_and_read(layout,monkeypatch,change):
++    from modellab.downloads.safefs import Folder
++    root,manifest=layout
++    with api().PreparationFiles(root,'prepare-train',manifest['operation_id'],lambda:None) as owner:
++        output=root/'output'/'preparation.json';output.write_bytes(b'[]');output.chmod(0o400)
++        original=Folder.open
++        def replace(self,name,mode,**kwargs):
++            if name=='preparation.json':
++                if change=='mode':output.chmod(0o600)
++                elif change=='inode':
++                    output.unlink();output.write_bytes(b'[]');output.chmod(0o400)
++                else:
++                    extra=root/'output'/'close.json';extra.write_bytes(b'x'*(8*1024*1024));extra.chmod(0o400)
++            return original(self,name,mode,**kwargs)
++        monkeypatch.setattr(Folder,'open',replace)
++        with pytest.raises((OSError,ValueError)):owner.read_output('preparation.json',1024)
++
++
++def test_final_authority_callback_cannot_replace_already_checked_output(layout,monkeypatch):
++    root,manifest=layout
++    with api().PreparationFiles(root,'prepare-train',manifest['operation_id'],lambda:None) as owner:
++        output=root/'output'/'preparation.json';output.write_bytes(b'[]');output.chmod(0o400)
++        original=owner._output_inventory;inspected=0
++        def inventory():
++            nonlocal inspected
++            result=original();inspected+=1;return result
++        monkeypatch.setattr(owner,'_output_inventory',inventory)
++        def authority():
++            if inspected==2:
++                output.chmod(0o600);output.write_bytes(b'{}');output.chmod(0o400)
++        owner.check_stop=authority
++        with pytest.raises((ValueError,OSError)):owner.read_output('preparation.json',1024)
