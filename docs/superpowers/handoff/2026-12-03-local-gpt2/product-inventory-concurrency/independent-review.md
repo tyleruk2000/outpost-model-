@@ -1,0 +1,9 @@
+# Concurrent inventory correction independent review
+
+Accepted narrow component, no actionable findings. Exact patch `2505107882ffbf24d3188a07b0090bbc9bfd71b312d3c18df06d878170b77afb` verified; all40 source hashes and exact duplicate-free supervisor allowlist match. Canonical source revision independently computed as `551850ad7299d843e5d464f3375511a57d3d851ed31f7bd28e718cf39caea699`. Only production change is bounded_names; source inventory membership and policy unchanged.
+
+A fresh open of `.` relative to the held directory creates a separate open-file description, unlike dup. O_DIRECTORY/NOFOLLOW and same device/inode verification keep the scan attached to the held anchor. Original limit and sorted-name behaviour retained. Fresh cursor closes in finally on successful scans, cap refusal, scan errors and identity mismatch; original anchor remains owned. No callback lock or permission/budget/source-check removal. Existing caller rechecks retain parent/link/content mutation detection.
+
+Independent exact four-module join: **76 passed in11.55s**, including genuine concurrent ProductAssetReceipt.recheck with deterministic paused iterator, actual added-file refusal, entry cap and injected-error descriptor closure. Reviewed root reproduction and other shared-descriptor audit. Existing payload lseek/read is not invoked by the watchdog's identity-only recheck on this path; no speculative broader change needed.
+
+Historical qualification preserved: an applicable deterministic `ValueError: Source inventory changed` is reproduced on unchanged files, matching round6's recorded type/call path. Round6 stores no original message/traceback; this does not establish its exact historical cause. No old evidence rewritten. No root/model/native/server jobs or broad gate by reviewer. Root broad checks and fresh source-bound actual comparison acceptance remain required.

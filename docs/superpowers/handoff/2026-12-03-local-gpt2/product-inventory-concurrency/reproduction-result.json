@@ -1,0 +1,8 @@
+{
+  "results": {
+    "watchdog-check": "Traceback (most recent call last):\n  File \"/private/tmp/gpt2-round6-concurrency/reproduce.py\", line 21, in run\n    try:receipt.recheck(lambda:None);results[threading.current_thread().name]='ok'\n        ~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"/Users/tylerallen/Documents/projects/outpost-model-/server/modellab/fine_tuning/gpt2_assets.py\", line 180, in recheck\n    raise ValueError('Source inventory changed')\nValueError: Source inventory changed\n",
+    "main-check": "ok"
+  },
+  "threads_joined": true,
+  "fixture": "/private/tmp/gpt2-concurrent-inventory-bdhg9ke0"
+}

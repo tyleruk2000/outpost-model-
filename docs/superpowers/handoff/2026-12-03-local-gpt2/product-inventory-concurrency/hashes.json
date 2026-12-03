@@ -1,0 +1,18 @@
+{
+  "base": "52933aa7c6e3fbcee633b13516d4c747543b36bc",
+  "patch_sha256": "2505107882ffbf24d3188a07b0090bbc9bfd71b312d3c18df06d878170b77afb",
+  "files": {
+    "server/modellab/fine_tuning/gpt2_assets.py": {
+      "before": "cf0904de02324f4745d860f61774a3b32ecd7c38343c59587b1600d82b115e8c",
+      "after": "844a423fffa1513d7e93b835248e16a78c5765ebcdef8c1650b0916b037906a4"
+    },
+    "server/tests/test_gpt2_inventory_concurrency.py": {
+      "before": null,
+      "after": "c6587dab70e66a6c7e76da81e6c741e8d2dbc9d8e2275972fe3e9762eb4a818d"
+    },
+    "runtime/gpt2_product/source-hashes.json": {
+      "before": "c5af7cdeb8958d59b1c59369001dcddecce4c8e1100c0a9fad82b4d6719be888",
+      "after": "c46594bdd7aeb48cc45655bbd3be3e844eafd44c7188825c581a3d5874fa3ef3"
+    }
+  }
+}

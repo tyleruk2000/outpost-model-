@@ -1,0 +1,11 @@
+# Concurrent receipt inventory correction
+
+Candidate `/private/tmp/gpt2-inventory-concurrency/tree`; exact base and before/after hashes in hashes.json; three-file patch adjacent. Only production change is bounded_names in gpt2_assets.py. Source lock updates only that actual entry; all40 file hashes verified, allowlist unchanged. No policy/deadline changes, root writes or native/model/server jobs.
+
+Root-code reproduction and call-path audit: `/private/tmp/gpt2-round6-concurrency/REPORT.md`, reproduce.py and result.json. Concurrent scandir(fd) uses duplicate descriptors sharing directory cursor. Controlled first iterator pause makes second genuine ProductAssetReceipt.recheck raise Source inventory changed on unchanged disposable bundle. Both threads join. This is a confirmed defect matching recorded exception type/timing, not proof of the historical message (receipt saved type only).
+
+Fix opens independent directory description using os.open('.', O_RDONLY|O_DIRECTORY|O_NOFOLLOW, dir_fd=held_fd); verifies device/inode against anchor, retains exact bound/sort, closes on every exit in finally. No os.dup or global callback lock. Existing receipt parent/link/content checks retained.
+
+TDD: new deterministic two-thread receipt regression and cursor-close tests produced 3 failures/1 pass before fix (`red.log`). After fix command from candidate/server using root venv: pytest tests/test_gpt2_inventory_concurrency.py tests/test_gpt2_assets.py tests/test_gpt2_comparison_authority.py tests/test_gpt2_comparison.py -q -n 0: **76 passed in 11.43s**, green.log. Tests verify concurrent unchanged receipt, actual inventory addition refusal, entry cap and injected scan-error descriptor cleanup with original anchor remaining open.
+
+Audit: runtime and comparison-authority checks use stat/pread rather than shared cursor. OpenCheckpoint.check_identity does not scan directories; publication _names uses separate scopes under transfer lock. Source hash_file/copy_to do use lseek/read but current watchdog only reads stats/inventory, so no second concurrent payload consumer confirmed. No speculative extra change. Fresh joined native acceptance remains root-owned and pending independent review/source refresh.

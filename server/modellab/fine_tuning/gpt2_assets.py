@@ -72,13 +72,24 @@ def stamp(node):
 
 
 def bounded_names(fd, limit):
-    names = []
-    with os.scandir(fd) as entries:
-        for entry in entries:
-            if len(names) >= limit:
-                raise ValueError('Directory inventory bound')
-            names.append(entry.name)
-    return sorted(names)
+    # scandir(fd) duplicates the descriptor, sharing its directory cursor.
+    # Open through the held anchor instead so concurrent checks cannot consume
+    # each other's inventory. dup(fd) would still share the cursor.
+    cursor = os.open('.', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+    try:
+        anchor = os.fstat(fd)
+        node = os.fstat(cursor)
+        if (node.st_dev, node.st_ino) != (anchor.st_dev, anchor.st_ino):
+            raise ValueError('Directory identity changed')
+        names = []
+        with os.scandir(cursor) as entries:
+            for entry in entries:
+                if len(names) >= limit:
+                    raise ValueError('Directory inventory bound')
+                names.append(entry.name)
+        return sorted(names)
+    finally:
+        os.close(cursor)
 
 
 class HeldDirectory:
