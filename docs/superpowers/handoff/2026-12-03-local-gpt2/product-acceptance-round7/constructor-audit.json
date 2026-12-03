@@ -1,0 +1,1891 @@
+{
+  "workspace": "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v",
+  "source_revision": "551850ad7299d843e5d464f3375511a57d3d851ed31f7bd28e718cf39caea699",
+  "operations": [
+    {
+      "operation": "08f7b542-0385-4caf-863a-810765202776",
+      "registered_owners": [
+        {
+          "owner_id": "cc8ce94fb4354360873cd9c3c5d78bd4",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231839124,
+            "name": "gpt2-worker-8d582d4a67b447aa886a6fda06d249be"
+          },
+          "return_code": 0,
+          "claim_digest": "52af4c83da6baee5528a97f6a14e1c569c5ee1c80c77347d061db9e3cf4dcfc1",
+          "terminal_digest": "308351d3dbe3ae31e54bc9bf232cf0076afd47b4f66ee136280b2b107da5f167"
+        }
+      ],
+      "generation": "8f5a78a8d9454b3e9c7f90884e616c3f"
+    },
+    {
+      "operation": "3504daa9-1b6d-4f24-8848-170e1cb53d5c",
+      "registered_owners": [
+        {
+          "owner_id": "070132f57c2c429394712b57dbc6953a",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231839787,
+            "name": "gpt2-worker-bbc66060ffec4cb7866a77c8649df32f"
+          },
+          "return_code": 0,
+          "claim_digest": "d7501ae1274251002e713fdac4cf8701995a7cb98bfc7bb9fcc270089d654b39",
+          "terminal_digest": "015ef06fc5060ac4b76c06ba3590f8b4d9b8eb8e13a1ea6127d87e5626c23f81"
+        },
+        {
+          "owner_id": "de6a68a7ed2344d59d526ba5a4cd49d2",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231839400,
+            "name": "gpt2-worker-31860301ecef4303aaa53e4d044e4003"
+          },
+          "return_code": 0,
+          "claim_digest": "daa54118cfaeff6ae8e33db8ff7d2186351410453e2426b92e74d77ecbe4fbaf",
+          "terminal_digest": "c56b7c824a39f386ef219d55f750119dfb51465a465f3461ee79a20b4b7b9844"
+        },
+        {
+          "owner_id": "e295947238224aeb8dc79d9cf053ccf2",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231839968,
+            "name": "gpt2-worker-51d1686d669a4d1ebe369f0dfcfa74e9"
+          },
+          "return_code": 0,
+          "claim_digest": "cccb202ff02fe509a7112639e24a72635447cc9416fdf01b18586cc59d8c6c64",
+          "terminal_digest": "7ff4618560af84a4647594687d09926ae2b38cf1ad98dfd091df278495d3b102"
+        },
+        {
+          "owner_id": "e6f8350e16fe435da1c329999d2b1b2e",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231839589,
+            "name": "gpt2-worker-da2170f8aa624ae58544a5aaaa8f7164"
+          },
+          "return_code": 0,
+          "claim_digest": "fe8728ed05070df511fa86c90ffcb7c79088d9c11fc37ce22f682816c7148009",
+          "terminal_digest": "1cd7e975a2d8246aec0eabaee4b81980c333208b42618d35fb9e6e73474f1603"
+        }
+      ],
+      "generation": "25ce1f99adaf4a0d8d3155670402c67a"
+    },
+    {
+      "operation": "43b09464-4c0f-4b31-af60-a5c2c805b6b1",
+      "registered_owners": [
+        {
+          "owner_id": "1afd9011cb6b4a14ae468b0012653cd4",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231839246,
+            "name": "gpt2-worker-bfa757c730694c3a88c1bfa985d15d8d"
+          },
+          "return_code": 0,
+          "claim_digest": "cb9d71fb2e9f0d8f6db9664e18c890687f3214651815bc426a2998a309d57f99",
+          "terminal_digest": "75e1a106c610e3a1c71bd3ca7883d06cee8b0d67e1d1d106aebfdbb50023310a"
+        }
+      ],
+      "generation": "de58c3aa069c46d4aa244e03339f160e"
+    },
+    {
+      "operation": "4f91f30d-3c16-4224-8ccb-6fe5337e0bb8",
+      "scan_without_native_owner": true,
+      "registered_owners": []
+    },
+    {
+      "operation": "6db11aea-1c51-43b5-9209-7a7f27707e96",
+      "registered_owners": [
+        {
+          "owner_id": "30b57be6c6e84c3380afb7ffc9ffc395",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231838436,
+            "name": "gpt2-worker-8d955e9e431b4d43bc1133edbfb6746d"
+          },
+          "return_code": 0,
+          "claim_digest": "bf048b783e56a61eb367f449c85f5167ed5d8b76dd756b2e44606a023848a3cc",
+          "terminal_digest": "a9a5e728214522cf59a56dd8ba44946abbe4ef9e71bf370033779b9be32e4d82"
+        },
+        {
+          "owner_id": "4b4d89df9ff0437aaca2f6c30c98c4cc",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231838377,
+            "name": "gpt2-worker-f078be5479e84f628ac0d5bb3308db42"
+          },
+          "return_code": 0,
+          "claim_digest": "0775c95f8d28e167053043090aa35ce9cfca90f5fea5d656405bab2fb300ef6b",
+          "terminal_digest": "3861e90a4be253ef8203ee8247b6af2d9c28787fc31ae54afbb9a8ad8aca06b4"
+        },
+        {
+          "owner_id": "b1bca67cd20e44cfb55de73c02f7f7ef",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231838496,
+            "name": "gpt2-worker-510edb7ec4554e80a8319da2af8b9363"
+          },
+          "return_code": 0,
+          "claim_digest": "6f05f8471b5048a587e4c3bb3043ac93d819acdddcdbd6a4c03447bc78a3358e",
+          "terminal_digest": "3765a277af790347afed437f115c8fddbd143b50d1538ca534778cad2aaadddf"
+        },
+        {
+          "owner_id": "c9cd96c080994c7baa19d784941ec37f",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231838555,
+            "name": "gpt2-worker-61e1f74782454ad3bf164b15ce65b969"
+          },
+          "return_code": 0,
+          "claim_digest": "8b5f735cad35354188d0a1e734dcaa7acdb81e03505202fd6f58c63ed8445ed2",
+          "terminal_digest": "8258654eb1dc00c1e4aacb2072620e0f502898448d69cdccb059e9bff7b7f743"
+        }
+      ],
+      "generation": "00087954c9ec4a36b54de41eaf8620c6"
+    },
+    {
+      "operation": "9cc306e7-ae64-4223-bba1-2d9be377c988",
+      "registered_owners": [
+        {
+          "owner_id": "844b1f41758a44d988aeb5709fd1d0e4",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231841522,
+            "name": "gpt2-worker-70ead616876f4ac7a92cb70054141819"
+          },
+          "return_code": 1,
+          "claim_digest": "5b85832877f0bba5c544bd0a61e7d6dd768d16c085b3c0cd7e7c323c8cc765c1",
+          "terminal_digest": "07f2ce6fb2923698c5a95b668d9606c78d35ac7d5288b98fc303e813a58b3692"
+        }
+      ],
+      "generation": "f7675f3d1e5348dea1e17ccdd48306a5"
+    },
+    {
+      "operation": "9f612567-d9c7-4258-be94-111fc51c1183",
+      "registered_owners": [
+        {
+          "owner_id": "991bbf6695b546308164ab28bc503f8a",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231838313,
+            "name": "gpt2-worker-0c2b5ab3e4c24398a892d067a50201df"
+          },
+          "return_code": 0,
+          "claim_digest": "ac085089fa7add347aa037c4b19cd3c56cd0b646eff28e201fe46985586cbd37",
+          "terminal_digest": "cdd15f38eec7dc145f49c0d8ca61560612d245f517d7cf8c6afb5e118f997729"
+        }
+      ],
+      "generation": "6c92de2849634da9b63108acf419648a"
+    },
+    {
+      "operation": "a2060717-f628-4f6b-86ff-da52773e2400",
+      "registered_owners": [
+        {
+          "owner_id": "ba2ae54aaa3a4bc7a2001a4b1fc96cbb",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231838911,
+            "name": "gpt2-worker-14c859139f1d40019bca7dab25784293"
+          },
+          "return_code": 0,
+          "claim_digest": "ea8b371a0f1711f4fc84e55f74ebbdd3259f97ff8212f66ddd9fb242c0d64f77",
+          "terminal_digest": "940abde93c933a68bed37997ad9180dced64de57fabde2a86a29bf0490ef2fd0"
+        },
+        {
+          "owner_id": "c922b4a49bf64bab8fc058cd32a58839",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231838852,
+            "name": "gpt2-worker-7d3fa901d33e445c9562c1f0af091e1f"
+          },
+          "return_code": 0,
+          "claim_digest": "3a1fb585f4285e658a776c40031e414fc1d4e9797887cc4e106d5244c6317d40",
+          "terminal_digest": "d3b81fdcbf3ae311a5a0920a54632018b65ac0f1ca95c2e8615805684332af55"
+        },
+        {
+          "owner_id": "fb8f2687cc1a43a4ad3a005a3aebdebf",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231838819,
+            "name": "gpt2-worker-01bb1487fe2c4eb48ba4e268b125431f"
+          },
+          "return_code": 0,
+          "claim_digest": "57f364435a3b1a535dabd41904efdda2310818926c6d0da1aeee21f1b1e8761c",
+          "terminal_digest": "0e4c33316dd92edb9f9cb6a82155f0ea275e7609fd16952195bd9c526924f870"
+        }
+      ],
+      "generation": "a4820ad622c54554b41656890b0bdabe"
+    },
+    {
+      "operation": "a75e519f-4248-497f-bada-642acf6a2745",
+      "scan_without_native_owner": true,
+      "registered_owners": []
+    },
+    {
+      "operation": "d1435d09-db1b-4630-b787-c18a895e512a",
+      "registered_owners": [
+        {
+          "owner_id": "1d0dc4306ab64b8abca03dd6f931977a",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231838643,
+            "name": "gpt2-worker-35f639df51f641958e0094f580f7ca22"
+          },
+          "return_code": 0,
+          "claim_digest": "13b3feae20dd714bff21d39dfb3a611144b7f256469d641c078ab1507dd50654",
+          "terminal_digest": "82d734fb8d02f9d18d355768bdbfbba62e4340b4be5b706a5cfc6356caffa176"
+        },
+        {
+          "owner_id": "898d8882f0764f68901c1550d43fc737",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231838746,
+            "name": "gpt2-worker-0a5a95a530874e67bf24f486c02e7dde"
+          },
+          "return_code": 0,
+          "claim_digest": "4e76c3dffa2714362cd0ab65e29adc987baed48065fd39b44796d5270577e096",
+          "terminal_digest": "db7169c5b23c9829d59c2f38c8aad0225cc4499813824fd5c1646af8e06ff071"
+        }
+      ],
+      "generation": "ff33f55a29814c6cb2f034d4be9824d6"
+    },
+    {
+      "operation": "d4087339-6304-4b3a-981a-03cfacc05821",
+      "registered_owners": [
+        {
+          "owner_id": "3f707de3ac2f4d0199a2a1c02d5679ac",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231838982,
+            "name": "gpt2-worker-debfefc66b9d4375ae724fa1c72b701d"
+          },
+          "return_code": 0,
+          "claim_digest": "4d7d6cb7c6e5350d1981a839fc8dbb05ed054d42305815957c62fd1231df227f",
+          "terminal_digest": "31dabea40986a3fbc19159852c7998b528201a427154e0e4ef97089c9fafbf48"
+        },
+        {
+          "owner_id": "c13f273d966e40d392a884b1262e5cad",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231839015,
+            "name": "gpt2-worker-66adc20d8df240c7bc283d072462d421"
+          },
+          "return_code": 0,
+          "claim_digest": "de44523f235e101ef87d92e34db3329cbf4ef6a0064b225e89ee8bc3719e3d97",
+          "terminal_digest": "8bd81b22dd5e6a20601669a3305fa49469954715eb9f309c29e5fc27ac46a1f4"
+        }
+      ],
+      "generation": "a1f1185f70634176b57396c2b7461c8e"
+    },
+    {
+      "operation": "d6232b1f-b5ae-4bf9-b25a-1a33296c185f",
+      "registered_owners": [
+        {
+          "owner_id": "21da84e8b6454c369c2264dbf338b495",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231840202,
+            "name": "gpt2-worker-0ba2a241edb24f7a8280210c5df89c37"
+          },
+          "return_code": 0,
+          "claim_digest": "b292732a118562162f9ebead6d6b75495eb3ab2e04170aad773e0d1d3ba37cab",
+          "terminal_digest": "0bb13ae0a04a9698ea677ea2238fcf5b0f38e66fb984731b3fbade2e13efe990"
+        },
+        {
+          "owner_id": "3f48edf5823a41f99f14f43d970a8b68",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231840611,
+            "name": "gpt2-worker-05c88088d1b543aa9362b31d9ab62925"
+          },
+          "return_code": 0,
+          "claim_digest": "8ca951118505d598eaa0a3dd2337d734e99bc3e6fad72c4ba5a4fb23c8f50d98",
+          "terminal_digest": "542ecca5e99b5e7a6e5360385ca339466c1bbbe68fee4fc53348b26fc64b2693"
+        }
+      ],
+      "generation": "71658258ee544c58a184e1316cc3af18"
+    },
+    {
+      "operation": "deb9b879-3f78-48fa-9f5a-19d58ec19c77",
+      "registered_owners": [
+        {
+          "owner_id": "7610e46df03e40f5a8a7f553146df38e",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231841348,
+            "name": "gpt2-worker-80133027285f4955b44652c6c4ac7102"
+          },
+          "return_code": 0,
+          "claim_digest": "6ca84a8d09a3ef0b31a693d2e985c5ab2bf3102d22102b7a6e3c905ad4b9fbeb",
+          "terminal_digest": "d7dff9ea8c740bef4eced0730157a0e2e81a35c5c8d7d8b9c0c2c502f305c117"
+        },
+        {
+          "owner_id": "b5a30cd2afb044b98792a46e179c0298",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231840821,
+            "name": "gpt2-worker-528069de3ab744a6be65185814c18115"
+          },
+          "return_code": 0,
+          "claim_digest": "c06d51bdda23a7a43478cb13f2c00a3a693b88a194df749d5363bf7e5efdb89c",
+          "terminal_digest": "c35e3ed70b8b0774f19148a2d445307b2dc6d82d703ce590de22ad13eb2369b9"
+        },
+        {
+          "owner_id": "ec5725cc6caa4627be1313d88cadf4a4",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231841171,
+            "name": "gpt2-worker-3d17cba241804bc1bcc4551d70082669"
+          },
+          "return_code": 0,
+          "claim_digest": "6cacc5bb6369ba80e537a822fb87c8faecc33749be0ece485af5e466344eb129",
+          "terminal_digest": "927af31e2580d8abb18b1301182ecea69111a4361f03a21fc7bcd4d18107134b"
+        }
+      ],
+      "generation": "27300282501445c29a7c26c0de57e40e"
+    },
+    {
+      "operation": "ed68a785-2525-4bb2-b2c3-cfe3f5e6827b",
+      "registered_owners": [
+        {
+          "owner_id": "86b4755471e34eef95b8f185e479a3f3",
+          "outcome": "child_exited",
+          "child": {
+            "device": 16777231,
+            "inode": 231838260,
+            "name": "gpt2-worker-fe3040e4a51a4c66938485feebf5430b"
+          },
+          "return_code": 0,
+          "claim_digest": "7bb8819465cd73031b279b85570550b1dab03ec75642b336e98628f0311af351",
+          "terminal_digest": "e4f49de3317c2699affe8765eec78ef782a498f81bfa66ac16f15885710a7c01"
+        }
+      ],
+      "generation": "0b725722070140dda51dd5b3bc4579c6"
+    }
+  ],
+  "counts": {
+    "registered_without_launch": 0,
+    "child_exited": 25
+  },
+  "raw_metadata_files": {
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/evidence/frozen-before.json": {
+      "length": 48162,
+      "sha256": "da03ddac46aa71d4c354d515101200501d1d57c57704a9afa872575ce25e2e99",
+      "stamp": [
+        16777231,
+        231838191,
+        33188,
+        1,
+        48162,
+        1796328388482740321,
+        1796328388482740321
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/08f7b542-0385-4caf-863a-810765202776/job.json": {
+      "length": 1342,
+      "sha256": "8addf60492786e01934eb5974f7a32fcb678daaad9ce8a31e639d79ee4665060",
+      "stamp": [
+        16777231,
+        231839227,
+        33024,
+        1,
+        1342,
+        1796328465110957298,
+        1796328465111485098
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/08f7b542-0385-4caf-863a-810765202776/constructor-cc8ce94fb4354360873cd9c3c5d78bd4-child.json": {
+      "length": 241,
+      "sha256": "ef090a4dde7edef0291a70d56c5d887b8f4cb0bd8a0512a09c5c7b34341f52aa",
+      "stamp": [
+        16777231,
+        231839125,
+        33024,
+        1,
+        241,
+        1796328446391146603,
+        1796328446391146603
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/08f7b542-0385-4caf-863a-810765202776/constructor-cc8ce94fb4354360873cd9c3c5d78bd4-terminal.json": {
+      "length": 562,
+      "sha256": "308351d3dbe3ae31e54bc9bf232cf0076afd47b4f66ee136280b2b107da5f167",
+      "stamp": [
+        16777231,
+        231839198,
+        33024,
+        1,
+        562,
+        1796328458524951401,
+        1796328458524951401
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/08f7b542-0385-4caf-863a-810765202776/constructor-cc8ce94fb4354360873cd9c3c5d78bd4.json": {
+      "length": 657,
+      "sha256": "52af4c83da6baee5528a97f6a14e1c569c5ee1c80c77347d061db9e3cf4dcfc1",
+      "stamp": [
+        16777231,
+        231839123,
+        33024,
+        1,
+        657,
+        1796328446381211452,
+        1796328446381211452
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/08f7b542-0385-4caf-863a-810765202776/gpt2-worker-8d582d4a67b447aa886a6fda06d249be/supervisor.json": {
+      "length": 6407,
+      "sha256": "70e63e317c609eb07cfc5d77aa7409ac3a51a8f51516317d7bc5131f4f188ed6",
+      "stamp": [
+        16777231,
+        231839196,
+        33152,
+        1,
+        6407,
+        1796328458523310251,
+        1796328458523476295
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/run.json": {
+      "length": 210,
+      "sha256": "cc99c34c962c2b22b0efe89fec4f9a3b0300c266d02129a38547f292ca3cd615",
+      "stamp": [
+        16777231,
+        231840159,
+        33024,
+        1,
+        210,
+        1796328560776216575,
+        1796328560776802917
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/constructor-070132f57c2c429394712b57dbc6953a-child.json": {
+      "length": 241,
+      "sha256": "98585177ba637fe0f69e326274e3b3bd700bb377a3ec8c6f6a308fee0e55c6ee",
+      "stamp": [
+        16777231,
+        231839788,
+        33024,
+        1,
+        241,
+        1796328523713218605,
+        1796328523713218605
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/constructor-070132f57c2c429394712b57dbc6953a-terminal.json": {
+      "length": 562,
+      "sha256": "015ef06fc5060ac4b76c06ba3590f8b4d9b8eb8e13a1ea6127d87e5626c23f81",
+      "stamp": [
+        16777231,
+        231839951,
+        33024,
+        1,
+        562,
+        1796328540357238064,
+        1796328540357238064
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/constructor-070132f57c2c429394712b57dbc6953a.json": {
+      "length": 1660,
+      "sha256": "d7501ae1274251002e713fdac4cf8701995a7cb98bfc7bb9fcc270089d654b39",
+      "stamp": [
+        16777231,
+        231839786,
+        33024,
+        1,
+        1660,
+        1796328523704259969,
+        1796328523704259969
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/constructor-de6a68a7ed2344d59d526ba5a4cd49d2-child.json": {
+      "length": 241,
+      "sha256": "8af813518a66ffafffd6f9da0d97f828f12f4ac8552133293cea2e06be96c2e2",
+      "stamp": [
+        16777231,
+        231839401,
+        33024,
+        1,
+        241,
+        1796328490947515150,
+        1796328490947515150
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/constructor-de6a68a7ed2344d59d526ba5a4cd49d2-terminal.json": {
+      "length": 562,
+      "sha256": "c56b7c824a39f386ef219d55f750119dfb51465a465f3461ee79a20b4b7b9844",
+      "stamp": [
+        16777231,
+        231839571,
+        33024,
+        1,
+        562,
+        1796328504966162704,
+        1796328504966162704
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/constructor-de6a68a7ed2344d59d526ba5a4cd49d2.json": {
+      "length": 1660,
+      "sha256": "daa54118cfaeff6ae8e33db8ff7d2186351410453e2426b92e74d77ecbe4fbaf",
+      "stamp": [
+        16777231,
+        231839399,
+        33024,
+        1,
+        1660,
+        1796328490938060090,
+        1796328490938060090
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/constructor-e295947238224aeb8dc79d9cf053ccf2-child.json": {
+      "length": 241,
+      "sha256": "5afda363e36035c22c8308eab5b278bd9ce1ebcd27d1e5c915bfdbd278e59058",
+      "stamp": [
+        16777231,
+        231839969,
+        33024,
+        1,
+        241,
+        1796328541543121510,
+        1796328541543121510
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/constructor-e295947238224aeb8dc79d9cf053ccf2-terminal.json": {
+      "length": 562,
+      "sha256": "7ff4618560af84a4647594687d09926ae2b38cf1ad98dfd091df278495d3b102",
+      "stamp": [
+        16777231,
+        231840147,
+        33024,
+        1,
+        562,
+        1796328559814171649,
+        1796328559814171649
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/constructor-e295947238224aeb8dc79d9cf053ccf2.json": {
+      "length": 1660,
+      "sha256": "cccb202ff02fe509a7112639e24a72635447cc9416fdf01b18586cc59d8c6c64",
+      "stamp": [
+        16777231,
+        231839967,
+        33024,
+        1,
+        1660,
+        1796328541534020164,
+        1796328541534020164
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/constructor-e6f8350e16fe435da1c329999d2b1b2e-child.json": {
+      "length": 241,
+      "sha256": "4e58c02b3d7182fdbfc3e895d8846e1ef3421854762bd8fb55543d4aabec5328",
+      "stamp": [
+        16777231,
+        231839590,
+        33024,
+        1,
+        241,
+        1796328505873908390,
+        1796328505873908390
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/constructor-e6f8350e16fe435da1c329999d2b1b2e-terminal.json": {
+      "length": 562,
+      "sha256": "1cd7e975a2d8246aec0eabaee4b81980c333208b42618d35fb9e6e73474f1603",
+      "stamp": [
+        16777231,
+        231839770,
+        33024,
+        1,
+        562,
+        1796328522566269124,
+        1796328522566269124
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/constructor-e6f8350e16fe435da1c329999d2b1b2e.json": {
+      "length": 1660,
+      "sha256": "fe8728ed05070df511fa86c90ffcb7c79088d9c11fc37ce22f682816c7148009",
+      "stamp": [
+        16777231,
+        231839588,
+        33024,
+        1,
+        1660,
+        1796328505862789554,
+        1796328505862789554
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/gpt2-worker-bbc66060ffec4cb7866a77c8649df32f/supervisor.json": {
+      "length": 10357,
+      "sha256": "7594ddf405ed701366723ef8c6c5aa0c67e0bce0b20bcdb62e4f08cbb782451a",
+      "stamp": [
+        16777231,
+        231839949,
+        33152,
+        1,
+        10357,
+        1796328540352081569,
+        1796328540352504492
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/gpt2-worker-31860301ecef4303aaa53e4d044e4003/supervisor.json": {
+      "length": 9215,
+      "sha256": "77babecc75823676de80d9e6a9cc445131543cbfb914a9f01bf82e3fbe3ba6d9",
+      "stamp": [
+        16777231,
+        231839569,
+        33152,
+        1,
+        9215,
+        1796328504964437678,
+        1796328504964852809
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/gpt2-worker-51d1686d669a4d1ebe369f0dfcfa74e9/supervisor.json": {
+      "length": 10916,
+      "sha256": "eea907534539bef144e643ec72e7b946e8850ce2a1ec092447d11add34a0151c",
+      "stamp": [
+        16777231,
+        231840145,
+        33152,
+        1,
+        10916,
+        1796328559811772029,
+        1796328559811892364
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/3504daa9-1b6d-4f24-8848-170e1cb53d5c/gpt2-worker-da2170f8aa624ae58544a5aaaa8f7164/supervisor.json": {
+      "length": 10344,
+      "sha256": "efdd4c51a4feca26b5f1a31970c9cff4e2bd67ec9c45138483fbb7e9f1b1e0a5",
+      "stamp": [
+        16777231,
+        231839768,
+        33152,
+        1,
+        10344,
+        1796328522561305632,
+        1796328522561459718
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/43b09464-4c0f-4b31-af60-a5c2c805b6b1/job.json": {
+      "length": 2428,
+      "sha256": "f9da3bc3e328fe4c96513c620a63bb2809143a3267dbf0b5df25358b50f949d1",
+      "stamp": [
+        16777231,
+        231839371,
+        33024,
+        1,
+        2428,
+        1796328488518667934,
+        1796328488519476321
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/43b09464-4c0f-4b31-af60-a5c2c805b6b1/constructor-1afd9011cb6b4a14ae468b0012653cd4-child.json": {
+      "length": 241,
+      "sha256": "4b51716d687de5ad2fed002db6c3dbaf64cb49a112ad6f56d3898db70b84437e",
+      "stamp": [
+        16777231,
+        231839247,
+        33024,
+        1,
+        241,
+        1796328467384414324,
+        1796328467384414324
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/43b09464-4c0f-4b31-af60-a5c2c805b6b1/constructor-1afd9011cb6b4a14ae468b0012653cd4-terminal.json": {
+      "length": 562,
+      "sha256": "75e1a106c610e3a1c71bd3ca7883d06cee8b0d67e1d1d106aebfdbb50023310a",
+      "stamp": [
+        16777231,
+        231839364,
+        33024,
+        1,
+        562,
+        1796328487603501011,
+        1796328487603501011
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/43b09464-4c0f-4b31-af60-a5c2c805b6b1/constructor-1afd9011cb6b4a14ae468b0012653cd4.json": {
+      "length": 659,
+      "sha256": "cb9d71fb2e9f0d8f6db9664e18c890687f3214651815bc426a2998a309d57f99",
+      "stamp": [
+        16777231,
+        231839245,
+        33024,
+        1,
+        659,
+        1796328467374641301,
+        1796328467374641301
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/43b09464-4c0f-4b31-af60-a5c2c805b6b1/gpt2-worker-bfa757c730694c3a88c1bfa985d15d8d/supervisor.json": {
+      "length": 7343,
+      "sha256": "b082d3bb3fb26660835f52afdef3e5255ed7de1da640778dd44ecf4e764c4b78",
+      "stamp": [
+        16777231,
+        231839362,
+        33152,
+        1,
+        7343,
+        1796328487601970405,
+        1796328487602096198
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/4f91f30d-3c16-4224-8ccb-6fe5337e0bb8/job.json": {
+      "length": 1540,
+      "sha256": "65d60b07b12bc040ecbf519cd8898a19705d23ef7a082f2fcea0093b92c137f7",
+      "stamp": [
+        16777231,
+        231839060,
+        33024,
+        1,
+        1540,
+        1796328439234414798,
+        1796328439234654510
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/run.json": {
+      "length": 210,
+      "sha256": "dc14934422a66f72b8afe641bf3ed6e407665140a21c950adc2fb44fecf58fed",
+      "stamp": [
+        16777231,
+        231838607,
+        33024,
+        1,
+        210,
+        1796328413775897764,
+        1796328413776568274
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/constructor-30b57be6c6e84c3380afb7ffc9ffc395-child.json": {
+      "length": 241,
+      "sha256": "83f478265f87901766707d45ef6705700dfd6fecbf351a262080051cea2ae1f0",
+      "stamp": [
+        16777231,
+        231838437,
+        33024,
+        1,
+        241,
+        1796328404460891181,
+        1796328404460891181
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/constructor-30b57be6c6e84c3380afb7ffc9ffc395-terminal.json": {
+      "length": 562,
+      "sha256": "a9a5e728214522cf59a56dd8ba44946abbe4ef9e71bf370033779b9be32e4d82",
+      "stamp": [
+        16777231,
+        231838479,
+        33024,
+        1,
+        562,
+        1796328406784443966,
+        1796328406784443966
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/constructor-30b57be6c6e84c3380afb7ffc9ffc395.json": {
+      "length": 1660,
+      "sha256": "bf048b783e56a61eb367f449c85f5167ed5d8b76dd756b2e44606a023848a3cc",
+      "stamp": [
+        16777231,
+        231838435,
+        33024,
+        1,
+        1660,
+        1796328404451695208,
+        1796328404451695208
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/constructor-4b4d89df9ff0437aaca2f6c30c98c4cc-child.json": {
+      "length": 241,
+      "sha256": "c60d882d805432120d66b1bde2b64170b74186fc188cc8ceb70efbc3543d5ace",
+      "stamp": [
+        16777231,
+        231838378,
+        33024,
+        1,
+        241,
+        1796328401311645454,
+        1796328401311645454
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/constructor-4b4d89df9ff0437aaca2f6c30c98c4cc-terminal.json": {
+      "length": 562,
+      "sha256": "3861e90a4be253ef8203ee8247b6af2d9c28787fc31ae54afbb9a8ad8aca06b4",
+      "stamp": [
+        16777231,
+        231838419,
+        33024,
+        1,
+        562,
+        1796328403617856143,
+        1796328403617856143
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/constructor-4b4d89df9ff0437aaca2f6c30c98c4cc.json": {
+      "length": 1660,
+      "sha256": "0775c95f8d28e167053043090aa35ce9cfca90f5fea5d656405bab2fb300ef6b",
+      "stamp": [
+        16777231,
+        231838376,
+        33024,
+        1,
+        1660,
+        1796328401302714985,
+        1796328401302714985
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/constructor-b1bca67cd20e44cfb55de73c02f7f7ef-child.json": {
+      "length": 241,
+      "sha256": "64c9cbee8a5f1f97b7a191e4ed45babc336954c0863d6c7038f1b5335895f470",
+      "stamp": [
+        16777231,
+        231838497,
+        33024,
+        1,
+        241,
+        1796328407661454186,
+        1796328407661454186
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/constructor-b1bca67cd20e44cfb55de73c02f7f7ef-terminal.json": {
+      "length": 562,
+      "sha256": "3765a277af790347afed437f115c8fddbd143b50d1538ca534778cad2aaadddf",
+      "stamp": [
+        16777231,
+        231838539,
+        33024,
+        1,
+        562,
+        1796328409959806297,
+        1796328409959806297
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/constructor-b1bca67cd20e44cfb55de73c02f7f7ef.json": {
+      "length": 1660,
+      "sha256": "6f05f8471b5048a587e4c3bb3043ac93d819acdddcdbd6a4c03447bc78a3358e",
+      "stamp": [
+        16777231,
+        231838495,
+        33024,
+        1,
+        1660,
+        1796328407652013459,
+        1796328407652013459
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/constructor-c9cd96c080994c7baa19d784941ec37f-child.json": {
+      "length": 241,
+      "sha256": "6688341a4c4ad76547bf4f7105ffde68e3db6cd4ab812e05f1d791698efd83b5",
+      "stamp": [
+        16777231,
+        231838556,
+        33024,
+        1,
+        241,
+        1796328410824594581,
+        1796328410824594581
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/constructor-c9cd96c080994c7baa19d784941ec37f-terminal.json": {
+      "length": 562,
+      "sha256": "8258654eb1dc00c1e4aacb2072620e0f502898448d69cdccb059e9bff7b7f743",
+      "stamp": [
+        16777231,
+        231838598,
+        33024,
+        1,
+        562,
+        1796328413121626381,
+        1796328413121626381
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/constructor-c9cd96c080994c7baa19d784941ec37f.json": {
+      "length": 1660,
+      "sha256": "8b5f735cad35354188d0a1e734dcaa7acdb81e03505202fd6f58c63ed8445ed2",
+      "stamp": [
+        16777231,
+        231838554,
+        33024,
+        1,
+        1660,
+        1796328410814746557,
+        1796328410814746557
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/gpt2-worker-8d955e9e431b4d43bc1133edbfb6746d/supervisor.json": {
+      "length": 4853,
+      "sha256": "4fd73ca1294a687bcffecec30c199459e2272375250c3581f78b1818ab571136",
+      "stamp": [
+        16777231,
+        231838477,
+        33152,
+        1,
+        4853,
+        1796328406782788483,
+        1796328406782967069
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/gpt2-worker-f078be5479e84f628ac0d5bb3308db42/supervisor.json": {
+      "length": 4692,
+      "sha256": "34f1e793dbcc0524ffbb804957ec292d8d58c522f7fe8fcdaf410978cf038f4e",
+      "stamp": [
+        16777231,
+        231838417,
+        33152,
+        1,
+        4692,
+        1796328403616649083,
+        1796328403616807461
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/gpt2-worker-510edb7ec4554e80a8319da2af8b9363/supervisor.json": {
+      "length": 4854,
+      "sha256": "d48097d33944083f81c0074d589f58300a712e9ea89aaf4c5f33590e677976b3",
+      "stamp": [
+        16777231,
+        231838537,
+        33152,
+        1,
+        4854,
+        1796328409958502736,
+        1796328409958639696
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/6db11aea-1c51-43b5-9209-7a7f27707e96/gpt2-worker-61e1f74782454ad3bf164b15ce65b969/supervisor.json": {
+      "length": 4852,
+      "sha256": "3d4d6bbf558bc850ab9386c46d6ba907451ba22282da2a8165a1502548c9c47c",
+      "stamp": [
+        16777231,
+        231838596,
+        33152,
+        1,
+        4852,
+        1796328413119752103,
+        1796328413120209860
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/9cc306e7-ae64-4223-bba1-2d9be377c988/job.json": {
+      "length": 683,
+      "sha256": "438edba7780b6c0144a94af85fbb0fc30fadb3eeb12026bb57c37ff4e1cc35ab",
+      "stamp": [
+        16777231,
+        231841635,
+        33024,
+        1,
+        683,
+        1796328672801588004,
+        1796328672801805924
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/9cc306e7-ae64-4223-bba1-2d9be377c988/constructor-844b1f41758a44d988aeb5709fd1d0e4-child.json": {
+      "length": 241,
+      "sha256": "5f9e2ae14009c06068d9e63a2fc87617a54ab09dc4058702ba284a785740d484",
+      "stamp": [
+        16777231,
+        231841523,
+        33024,
+        1,
+        241,
+        1796328649895877399,
+        1796328649895877399
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/9cc306e7-ae64-4223-bba1-2d9be377c988/constructor-844b1f41758a44d988aeb5709fd1d0e4-terminal.json": {
+      "length": 562,
+      "sha256": "07f2ce6fb2923698c5a95b668d9606c78d35ac7d5288b98fc303e813a58b3692",
+      "stamp": [
+        16777231,
+        231841634,
+        33024,
+        1,
+        562,
+        1796328672800073190,
+        1796328672800073190
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/9cc306e7-ae64-4223-bba1-2d9be377c988/constructor-844b1f41758a44d988aeb5709fd1d0e4.json": {
+      "length": 659,
+      "sha256": "5b85832877f0bba5c544bd0a61e7d6dd768d16c085b3c0cd7e7c323c8cc765c1",
+      "stamp": [
+        16777231,
+        231841521,
+        33024,
+        1,
+        659,
+        1796328649885182154,
+        1796328649885182154
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/9cc306e7-ae64-4223-bba1-2d9be377c988/gpt2-worker-70ead616876f4ac7a92cb70054141819/supervisor.json": {
+      "length": 9428,
+      "sha256": "243cdb1b02ca4ca48ea1d9bfb92ad02efe51d2eec0b695993f37671ee57594c0",
+      "stamp": [
+        16777231,
+        231841632,
+        33152,
+        1,
+        9428,
+        1796328672786190271,
+        1796328672786317481
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/9f612567-d9c7-4258-be94-111fc51c1183/job.json": {
+      "length": 2247,
+      "sha256": "a6f7a39fd720d891f521fad1ada47739401a193c9f329fc2b7d31de3e1cec104",
+      "stamp": [
+        16777231,
+        231838350,
+        33024,
+        1,
+        2247,
+        1796328400191410420,
+        1796328400191936553
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/9f612567-d9c7-4258-be94-111fc51c1183/constructor-991bbf6695b546308164ab28bc503f8a-child.json": {
+      "length": 241,
+      "sha256": "54c68e12b1a8aed20f2a2f1b846eb062504c0b6f84fa6a7712fb977f8e7d9480",
+      "stamp": [
+        16777231,
+        231838314,
+        33024,
+        1,
+        241,
+        1796328396873009628,
+        1796328396873009628
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/9f612567-d9c7-4258-be94-111fc51c1183/constructor-991bbf6695b546308164ab28bc503f8a-terminal.json": {
+      "length": 562,
+      "sha256": "cdd15f38eec7dc145f49c0d8ca61560612d245f517d7cf8c6afb5e118f997729",
+      "stamp": [
+        16777231,
+        231838342,
+        33024,
+        1,
+        562,
+        1796328399286855616,
+        1796328399286855616
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/9f612567-d9c7-4258-be94-111fc51c1183/constructor-991bbf6695b546308164ab28bc503f8a.json": {
+      "length": 659,
+      "sha256": "ac085089fa7add347aa037c4b19cd3c56cd0b646eff28e201fe46985586cbd37",
+      "stamp": [
+        16777231,
+        231838312,
+        33024,
+        1,
+        659,
+        1796328396863793071,
+        1796328396863793071
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/9f612567-d9c7-4258-be94-111fc51c1183/gpt2-worker-0c2b5ab3e4c24398a892d067a50201df/supervisor.json": {
+      "length": 4522,
+      "sha256": "7df5a43c4f2eb683f64751724806b3d5c6fc1c14a1406103e34e4d725fc09a76",
+      "stamp": [
+        16777231,
+        231838340,
+        33152,
+        1,
+        4522,
+        1796328399285343260,
+        1796328399285785267
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a2060717-f628-4f6b-86ff-da52773e2400/run.json": {
+      "length": 210,
+      "sha256": "df7decc0d17afe85a197d7582fcfe183f5aa9e92e9a2c0ebaa3ba65f02824b64",
+      "stamp": [
+        16777231,
+        231838968,
+        33024,
+        1,
+        210,
+        1796328432580532996,
+        1796328432581269549
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a2060717-f628-4f6b-86ff-da52773e2400/constructor-ba2ae54aaa3a4bc7a2001a4b1fc96cbb-child.json": {
+      "length": 241,
+      "sha256": "ac6958ebb5c8ef9b45f1aa734bea32828b8311151ca1dbda8cf279e010f45188",
+      "stamp": [
+        16777231,
+        231838912,
+        33024,
+        1,
+        241,
+        1796328429554055090,
+        1796328429554055090
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a2060717-f628-4f6b-86ff-da52773e2400/constructor-ba2ae54aaa3a4bc7a2001a4b1fc96cbb-terminal.json": {
+      "length": 562,
+      "sha256": "940abde93c933a68bed37997ad9180dced64de57fabde2a86a29bf0490ef2fd0",
+      "stamp": [
+        16777231,
+        231838959,
+        33024,
+        1,
+        562,
+        1796328431921147994,
+        1796328431921147994
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a2060717-f628-4f6b-86ff-da52773e2400/constructor-ba2ae54aaa3a4bc7a2001a4b1fc96cbb.json": {
+      "length": 1660,
+      "sha256": "ea8b371a0f1711f4fc84e55f74ebbdd3259f97ff8212f66ddd9fb242c0d64f77",
+      "stamp": [
+        16777231,
+        231838910,
+        33024,
+        1,
+        1660,
+        1796328429544698198,
+        1796328429544698198
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a2060717-f628-4f6b-86ff-da52773e2400/constructor-c922b4a49bf64bab8fc058cd32a58839-child.json": {
+      "length": 241,
+      "sha256": "617ead86d85aa0f1febbccc6cbd990d949fd695f9808c3daa481e90bd9514e19",
+      "stamp": [
+        16777231,
+        231838853,
+        33024,
+        1,
+        241,
+        1796328426348593344,
+        1796328426348593344
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a2060717-f628-4f6b-86ff-da52773e2400/constructor-c922b4a49bf64bab8fc058cd32a58839-terminal.json": {
+      "length": 562,
+      "sha256": "d3b81fdcbf3ae311a5a0920a54632018b65ac0f1ca95c2e8615805684332af55",
+      "stamp": [
+        16777231,
+        231838894,
+        33024,
+        1,
+        562,
+        1796328428679552284,
+        1796328428679552284
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a2060717-f628-4f6b-86ff-da52773e2400/constructor-c922b4a49bf64bab8fc058cd32a58839.json": {
+      "length": 1660,
+      "sha256": "3a1fb585f4285e658a776c40031e414fc1d4e9797887cc4e106d5244c6317d40",
+      "stamp": [
+        16777231,
+        231838851,
+        33024,
+        1,
+        1660,
+        1796328426340055256,
+        1796328426340055256
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a2060717-f628-4f6b-86ff-da52773e2400/constructor-fb8f2687cc1a43a4ad3a005a3aebdebf-child.json": {
+      "length": 241,
+      "sha256": "1f03ff2ba4b4ee9581e7fd6d11a2184ec04229f1b29cc054129d058177c49db2",
+      "stamp": [
+        16777231,
+        231838820,
+        33024,
+        1,
+        241,
+        1796328423830002433,
+        1796328423830002433
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a2060717-f628-4f6b-86ff-da52773e2400/constructor-fb8f2687cc1a43a4ad3a005a3aebdebf-terminal.json": {
+      "length": 562,
+      "sha256": "0e4c33316dd92edb9f9cb6a82155f0ea275e7609fd16952195bd9c526924f870",
+      "stamp": [
+        16777231,
+        231838840,
+        33024,
+        1,
+        562,
+        1796328426085866984,
+        1796328426085866984
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a2060717-f628-4f6b-86ff-da52773e2400/constructor-fb8f2687cc1a43a4ad3a005a3aebdebf.json": {
+      "length": 1660,
+      "sha256": "57f364435a3b1a535dabd41904efdda2310818926c6d0da1aeee21f1b1e8761c",
+      "stamp": [
+        16777231,
+        231838818,
+        33024,
+        1,
+        1660,
+        1796328423818986016,
+        1796328423818986016
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a2060717-f628-4f6b-86ff-da52773e2400/gpt2-worker-14c859139f1d40019bca7dab25784293/supervisor.json": {
+      "length": 4908,
+      "sha256": "7899bb0db32cd9270c3e552326045485ed462fe5671baa0a392d5961a6657455",
+      "stamp": [
+        16777231,
+        231838957,
+        33152,
+        1,
+        4908,
+        1796328431919714139,
+        1796328431919888809
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a2060717-f628-4f6b-86ff-da52773e2400/gpt2-worker-7d3fa901d33e445c9562c1f0af091e1f/supervisor.json": {
+      "length": 4845,
+      "sha256": "8c3476e5d1015f3e27e05f69b5b4efef9fc5e1e602c11efca9923a65d179d50c",
+      "stamp": [
+        16777231,
+        231838892,
+        33152,
+        1,
+        4845,
+        1796328428677882300,
+        1796328428678317348
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a2060717-f628-4f6b-86ff-da52773e2400/gpt2-worker-01bb1487fe2c4eb48ba4e268b125431f/supervisor.json": {
+      "length": 4532,
+      "sha256": "f28fd92f4ec265f597f4122a368143b88814b9d84cb7b8638292c9930fe25627",
+      "stamp": [
+        16777231,
+        231838838,
+        33152,
+        1,
+        4532,
+        1796328426084258751,
+        1796328426084687466
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/a75e519f-4248-497f-bada-642acf6a2745/job.json": {
+      "length": 1659,
+      "sha256": "b3385d028c1b67147bf3bd336c5766809b9357e6b19c49dbd9139a56324bb344",
+      "stamp": [
+        16777231,
+        231838243,
+        33024,
+        1,
+        1659,
+        1796328391533287509,
+        1796328391533489637
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d1435d09-db1b-4630-b787-c18a895e512a/run.json": {
+      "length": 210,
+      "sha256": "59af25016a1d195f4a5aad013233547ea17464d56a48a2f2f22dd367eb139fd9",
+      "stamp": [
+        16777231,
+        231838800,
+        33024,
+        1,
+        210,
+        1796328421151299177,
+        1796328421151710725
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d1435d09-db1b-4630-b787-c18a895e512a/constructor-1d0dc4306ab64b8abca03dd6f931977a-child.json": {
+      "length": 241,
+      "sha256": "100db1fa05fbae6150997642ce05670cc070f52138e14d3944e8bac7adbf5943",
+      "stamp": [
+        16777231,
+        231838644,
+        33024,
+        1,
+        241,
+        1796328414963351775,
+        1796328414963351775
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d1435d09-db1b-4630-b787-c18a895e512a/constructor-1d0dc4306ab64b8abca03dd6f931977a-terminal.json": {
+      "length": 562,
+      "sha256": "82d734fb8d02f9d18d355768bdbfbba62e4340b4be5b706a5cfc6356caffa176",
+      "stamp": [
+        16777231,
+        231838725,
+        33024,
+        1,
+        562,
+        1796328417291262044,
+        1796328417291262044
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d1435d09-db1b-4630-b787-c18a895e512a/constructor-1d0dc4306ab64b8abca03dd6f931977a.json": {
+      "length": 1660,
+      "sha256": "13b3feae20dd714bff21d39dfb3a611144b7f256469d641c078ab1507dd50654",
+      "stamp": [
+        16777231,
+        231838642,
+        33024,
+        1,
+        1660,
+        1796328414952491069,
+        1796328414952491069
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d1435d09-db1b-4630-b787-c18a895e512a/constructor-898d8882f0764f68901c1550d43fc737-child.json": {
+      "length": 241,
+      "sha256": "a70bdcd2ac1dd7e9984aecbe978bf8c10f74a83f47d2cf54c178e3e4d6945d80",
+      "stamp": [
+        16777231,
+        231838747,
+        33024,
+        1,
+        241,
+        1796328418198333594,
+        1796328418198333594
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d1435d09-db1b-4630-b787-c18a895e512a/constructor-898d8882f0764f68901c1550d43fc737-terminal.json": {
+      "length": 562,
+      "sha256": "db7169c5b23c9829d59c2f38c8aad0225cc4499813824fd5c1646af8e06ff071",
+      "stamp": [
+        16777231,
+        231838791,
+        33024,
+        1,
+        562,
+        1796328420500332511,
+        1796328420500332511
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d1435d09-db1b-4630-b787-c18a895e512a/constructor-898d8882f0764f68901c1550d43fc737.json": {
+      "length": 1660,
+      "sha256": "4e76c3dffa2714362cd0ab65e29adc987baed48065fd39b44796d5270577e096",
+      "stamp": [
+        16777231,
+        231838745,
+        33024,
+        1,
+        1660,
+        1796328418188598530,
+        1796328418188598530
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d1435d09-db1b-4630-b787-c18a895e512a/gpt2-worker-35f639df51f641958e0094f580f7ca22/supervisor.json": {
+      "length": 4689,
+      "sha256": "df3bd433bbafc7a21d9ff0b5e8beb8da02c196f1795ac33d00d84fae3b1256d7",
+      "stamp": [
+        16777231,
+        231838723,
+        33152,
+        1,
+        4689,
+        1796328417290050692,
+        1796328417290190777
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d1435d09-db1b-4630-b787-c18a895e512a/gpt2-worker-0a5a95a530874e67bf24f486c02e7dde/supervisor.json": {
+      "length": 4853,
+      "sha256": "6450d99228a9ca1e45bc547ae730a4ad1afa36e087444ae5a009d263715f6509",
+      "stamp": [
+        16777231,
+        231838789,
+        33152,
+        1,
+        4853,
+        1796328420498650152,
+        1796328420499059659
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d4087339-6304-4b3a-981a-03cfacc05821/job.json": {
+      "length": 2994,
+      "sha256": "71954e2bfa6a0d3f24de3f38cc2aabf4ee637faa470182737d025e43ec384db0",
+      "stamp": [
+        16777231,
+        231839050,
+        33024,
+        1,
+        2994,
+        1796328438187448001,
+        1796328438214173573
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d4087339-6304-4b3a-981a-03cfacc05821/constructor-3f707de3ac2f4d0199a2a1c02d5679ac-child.json": {
+      "length": 241,
+      "sha256": "1f7d6368821272f104087bd64ba468743c6a9484d95e1006e33fbc8b94821141",
+      "stamp": [
+        16777231,
+        231838983,
+        33024,
+        1,
+        241,
+        1796328432931216274,
+        1796328432931216274
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d4087339-6304-4b3a-981a-03cfacc05821/constructor-3f707de3ac2f4d0199a2a1c02d5679ac-terminal.json": {
+      "length": 562,
+      "sha256": "31dabea40986a3fbc19159852c7998b528201a427154e0e4ef97089c9fafbf48",
+      "stamp": [
+        16777231,
+        231839012,
+        33024,
+        1,
+        562,
+        1796328435462981051,
+        1796328435462981051
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d4087339-6304-4b3a-981a-03cfacc05821/constructor-3f707de3ac2f4d0199a2a1c02d5679ac.json": {
+      "length": 659,
+      "sha256": "4d7d6cb7c6e5350d1981a839fc8dbb05ed054d42305815957c62fd1231df227f",
+      "stamp": [
+        16777231,
+        231838981,
+        33024,
+        1,
+        659,
+        1796328432921812506,
+        1796328432921812506
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d4087339-6304-4b3a-981a-03cfacc05821/constructor-c13f273d966e40d392a884b1262e5cad-child.json": {
+      "length": 241,
+      "sha256": "8889581a72d3e8ce4248fb4da5fd541722ec3ec80d435219302bcf997fbdf82f",
+      "stamp": [
+        16777231,
+        231839016,
+        33024,
+        1,
+        241,
+        1796328435549248526,
+        1796328435549248526
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d4087339-6304-4b3a-981a-03cfacc05821/constructor-c13f273d966e40d392a884b1262e5cad-terminal.json": {
+      "length": 562,
+      "sha256": "8bd81b22dd5e6a20601669a3305fa49469954715eb9f309c29e5fc27ac46a1f4",
+      "stamp": [
+        16777231,
+        231839049,
+        33024,
+        1,
+        562,
+        1796328438137361200,
+        1796328438137361200
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d4087339-6304-4b3a-981a-03cfacc05821/constructor-c13f273d966e40d392a884b1262e5cad.json": {
+      "length": 659,
+      "sha256": "de44523f235e101ef87d92e34db3329cbf4ef6a0064b225e89ee8bc3719e3d97",
+      "stamp": [
+        16777231,
+        231839014,
+        33024,
+        1,
+        659,
+        1796328435539691423,
+        1796328435539691423
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d4087339-6304-4b3a-981a-03cfacc05821/gpt2-worker-debfefc66b9d4375ae724fa1c72b701d/supervisor.json": {
+      "length": 4568,
+      "sha256": "e0ee7124899435721c3500665acfc466304eebb620553b690f00bcedd355e85a",
+      "stamp": [
+        16777231,
+        231839010,
+        33152,
+        1,
+        4568,
+        1796328435461013521,
+        1796328435461559363
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d4087339-6304-4b3a-981a-03cfacc05821/gpt2-worker-66adc20d8df240c7bc283d072462d421/supervisor.json": {
+      "length": 4580,
+      "sha256": "a353d827f0d0c8bbd44b208ba74e49440c44bee38103b227273ed0c4ab91d8c0",
+      "stamp": [
+        16777231,
+        231839047,
+        33152,
+        1,
+        4580,
+        1796328438135643924,
+        1796328438136071388
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d6232b1f-b5ae-4bf9-b25a-1a33296c185f/run.json": {
+      "length": 210,
+      "sha256": "afea9543046e63e193109eb3313282658f9daef08222f99dc93b4b8c589b9428",
+      "stamp": [
+        16777231,
+        231840802,
+        33024,
+        1,
+        210,
+        1796328595616186117,
+        1796328595616821210
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d6232b1f-b5ae-4bf9-b25a-1a33296c185f/constructor-21da84e8b6454c369c2264dbf338b495-child.json": {
+      "length": 241,
+      "sha256": "56cdeb2ba8fe2f285d29fa9cabea1f6f9168c9df4d4fe0e8e52e4bdb6edf20e0",
+      "stamp": [
+        16777231,
+        231840203,
+        33024,
+        1,
+        241,
+        1796328563143353688,
+        1796328563143353688
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d6232b1f-b5ae-4bf9-b25a-1a33296c185f/constructor-21da84e8b6454c369c2264dbf338b495-terminal.json": {
+      "length": 562,
+      "sha256": "0bb13ae0a04a9698ea677ea2238fcf5b0f38e66fb984731b3fbade2e13efe990",
+      "stamp": [
+        16777231,
+        231840592,
+        33024,
+        1,
+        562,
+        1796328577942904462,
+        1796328577942904462
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d6232b1f-b5ae-4bf9-b25a-1a33296c185f/constructor-21da84e8b6454c369c2264dbf338b495.json": {
+      "length": 1660,
+      "sha256": "b292732a118562162f9ebead6d6b75495eb3ab2e04170aad773e0d1d3ba37cab",
+      "stamp": [
+        16777231,
+        231840201,
+        33024,
+        1,
+        1660,
+        1796328563134595014,
+        1796328563134595014
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d6232b1f-b5ae-4bf9-b25a-1a33296c185f/constructor-3f48edf5823a41f99f14f43d970a8b68-child.json": {
+      "length": 241,
+      "sha256": "f824f64c280f8b29f018a6c810f833205e6b7c545f58785aeafa536eea5986b1",
+      "stamp": [
+        16777231,
+        231840612,
+        33024,
+        1,
+        241,
+        1796328578883163641,
+        1796328578883163641
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d6232b1f-b5ae-4bf9-b25a-1a33296c185f/constructor-3f48edf5823a41f99f14f43d970a8b68-terminal.json": {
+      "length": 562,
+      "sha256": "542ecca5e99b5e7a6e5360385ca339466c1bbbe68fee4fc53348b26fc64b2693",
+      "stamp": [
+        16777231,
+        231840793,
+        33024,
+        1,
+        562,
+        1796328594688942844,
+        1796328594688942844
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d6232b1f-b5ae-4bf9-b25a-1a33296c185f/constructor-3f48edf5823a41f99f14f43d970a8b68.json": {
+      "length": 1660,
+      "sha256": "8ca951118505d598eaa0a3dd2337d734e99bc3e6fad72c4ba5a4fb23c8f50d98",
+      "stamp": [
+        16777231,
+        231840610,
+        33024,
+        1,
+        1660,
+        1796328578873317366,
+        1796328578873317366
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d6232b1f-b5ae-4bf9-b25a-1a33296c185f/gpt2-worker-0ba2a241edb24f7a8280210c5df89c37/supervisor.json": {
+      "length": 9540,
+      "sha256": "4d7336d3ee199bc289144339892ce40faf711e7c33836cdc6031efbd3f768ac8",
+      "stamp": [
+        16777231,
+        231840590,
+        33152,
+        1,
+        9540,
+        1796328577941480982,
+        1796328577941598401
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/d6232b1f-b5ae-4bf9-b25a-1a33296c185f/gpt2-worker-05c88088d1b543aa9362b31d9ab62925/supervisor.json": {
+      "length": 9887,
+      "sha256": "fa7a565212785b3e5b075a4dc4f8baab1df5069b259008d3fa0aa79eaa77451f",
+      "stamp": [
+        16777231,
+        231840791,
+        33152,
+        1,
+        9887,
+        1796328594684638154,
+        1796328594684770322
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/deb9b879-3f78-48fa-9f5a-19d58ec19c77/run.json": {
+      "length": 210,
+      "sha256": "e84ec08c208a954f83322930066187011223445279fa1f3a74b4095faeca4fd9",
+      "stamp": [
+        16777231,
+        231841506,
+        33024,
+        1,
+        210,
+        1796328649039711580,
+        1796328649040485342
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/deb9b879-3f78-48fa-9f5a-19d58ec19c77/constructor-7610e46df03e40f5a8a7f553146df38e-child.json": {
+      "length": 241,
+      "sha256": "798c1a128d1b1a615f30e2e28516ff3f45ab0e373c4af35d0b53d493f520ef91",
+      "stamp": [
+        16777231,
+        231841349,
+        33024,
+        1,
+        241,
+        1796328632349644797,
+        1796328632349644797
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/deb9b879-3f78-48fa-9f5a-19d58ec19c77/constructor-7610e46df03e40f5a8a7f553146df38e-terminal.json": {
+      "length": 562,
+      "sha256": "d7dff9ea8c740bef4eced0730157a0e2e81a35c5c8d7d8b9c0c2c502f305c117",
+      "stamp": [
+        16777231,
+        231841496,
+        33024,
+        1,
+        562,
+        1796328648100211413,
+        1796328648100211413
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/deb9b879-3f78-48fa-9f5a-19d58ec19c77/constructor-7610e46df03e40f5a8a7f553146df38e.json": {
+      "length": 1660,
+      "sha256": "6ca84a8d09a3ef0b31a693d2e985c5ab2bf3102d22102b7a6e3c905ad4b9fbeb",
+      "stamp": [
+        16777231,
+        231841347,
+        33024,
+        1,
+        1660,
+        1796328632338609629,
+        1796328632338609629
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/deb9b879-3f78-48fa-9f5a-19d58ec19c77/constructor-b5a30cd2afb044b98792a46e179c0298-child.json": {
+      "length": 241,
+      "sha256": "730e3da071f1a297c48b514f4d949e15fdee9f328e4c2c100039d3a2c983959f",
+      "stamp": [
+        16777231,
+        231840822,
+        33024,
+        1,
+        241,
+        1796328599433597229,
+        1796328599433597229
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/deb9b879-3f78-48fa-9f5a-19d58ec19c77/constructor-b5a30cd2afb044b98792a46e179c0298-terminal.json": {
+      "length": 562,
+      "sha256": "c35e3ed70b8b0774f19148a2d445307b2dc6d82d703ce590de22ad13eb2369b9",
+      "stamp": [
+        16777231,
+        231841160,
+        33024,
+        1,
+        562,
+        1796328614222099085,
+        1796328614222099085
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/deb9b879-3f78-48fa-9f5a-19d58ec19c77/constructor-b5a30cd2afb044b98792a46e179c0298.json": {
+      "length": 1660,
+      "sha256": "c06d51bdda23a7a43478cb13f2c00a3a693b88a194df749d5363bf7e5efdb89c",
+      "stamp": [
+        16777231,
+        231840820,
+        33024,
+        1,
+        1660,
+        1796328599420251401,
+        1796328599420251401
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/deb9b879-3f78-48fa-9f5a-19d58ec19c77/constructor-ec5725cc6caa4627be1313d88cadf4a4-child.json": {
+      "length": 241,
+      "sha256": "0c57fb920802e0c75df5717ef4df1820edf922dc55db87a758f8d519de3c5bce",
+      "stamp": [
+        16777231,
+        231841172,
+        33024,
+        1,
+        241,
+        1796328614535299044,
+        1796328614535299044
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/deb9b879-3f78-48fa-9f5a-19d58ec19c77/constructor-ec5725cc6caa4627be1313d88cadf4a4-terminal.json": {
+      "length": 562,
+      "sha256": "927af31e2580d8abb18b1301182ecea69111a4361f03a21fc7bcd4d18107134b",
+      "stamp": [
+        16777231,
+        231841331,
+        33024,
+        1,
+        562,
+        1796328631164298942,
+        1796328631164298942
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/deb9b879-3f78-48fa-9f5a-19d58ec19c77/constructor-ec5725cc6caa4627be1313d88cadf4a4.json": {
+      "length": 1660,
+      "sha256": "6cacc5bb6369ba80e537a822fb87c8faecc33749be0ece485af5e466344eb129",
+      "stamp": [
+        16777231,
+        231841170,
+        33024,
+        1,
+        1660,
+        1796328614524865636,
+        1796328614524865636
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/deb9b879-3f78-48fa-9f5a-19d58ec19c77/gpt2-worker-80133027285f4955b44652c6c4ac7102/supervisor.json": {
+      "length": 9893,
+      "sha256": "fc29b0cb4849356a0f918f3900048ecc21e3a5257ac1ce491d3b2f0d57bac398",
+      "stamp": [
+        16777231,
+        231841494,
+        33152,
+        1,
+        9893,
+        1796328648089326789,
+        1796328648089507167
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/deb9b879-3f78-48fa-9f5a-19d58ec19c77/gpt2-worker-528069de3ab744a6be65185814c18115/supervisor.json": {
+      "length": 9227,
+      "sha256": "833464e5573a9ca6980e5d7c07cd38ec849e20a7c0b2ba23613b5540f4633b3d",
+      "stamp": [
+        16777231,
+        231841158,
+        33152,
+        1,
+        9227,
+        1796328614220086096,
+        1796328614220264724
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/deb9b879-3f78-48fa-9f5a-19d58ec19c77/gpt2-worker-3d17cba241804bc1bcc4551d70082669/supervisor.json": {
+      "length": 10314,
+      "sha256": "4836e0bffd62a77c8760322494dfb4a812e3e2373d655bb6aa71f6386c93a832",
+      "stamp": [
+        16777231,
+        231841329,
+        33152,
+        1,
+        10314,
+        1796328631162437164,
+        1796328631162581666
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/ed68a785-2525-4bb2-b2c3-cfe3f5e6827b/job.json": {
+      "length": 1337,
+      "sha256": "8ee036dcfaa47f5006d8ad60071005a4f4199a702563611a213ee63d2758ba79",
+      "stamp": [
+        16777231,
+        231838295,
+        33024,
+        1,
+        1337,
+        1796328395392822510,
+        1796328395393325267
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/ed68a785-2525-4bb2-b2c3-cfe3f5e6827b/constructor-86b4755471e34eef95b8f185e479a3f3-child.json": {
+      "length": 241,
+      "sha256": "47666845ca4af871c3079032f997fd946f6be663c81c8efb5f3510ddb4e4761f",
+      "stamp": [
+        16777231,
+        231838261,
+        33024,
+        1,
+        241,
+        1796328392151183423,
+        1796328392151183423
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/ed68a785-2525-4bb2-b2c3-cfe3f5e6827b/constructor-86b4755471e34eef95b8f185e479a3f3-terminal.json": {
+      "length": 562,
+      "sha256": "e4f49de3317c2699affe8765eec78ef782a498f81bfa66ac16f15885710a7c01",
+      "stamp": [
+        16777231,
+        231838289,
+        33024,
+        1,
+        562,
+        1796328394897555205,
+        1796328394897555205
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/ed68a785-2525-4bb2-b2c3-cfe3f5e6827b/constructor-86b4755471e34eef95b8f185e479a3f3.json": {
+      "length": 657,
+      "sha256": "7bb8819465cd73031b279b85570550b1dab03ec75642b336e98628f0311af351",
+      "stamp": [
+        16777231,
+        231838259,
+        33024,
+        1,
+        657,
+        1796328392138297686,
+        1796328392138297686
+      ]
+    },
+    "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-xyjc8t4v/data/gpt2-work/ed68a785-2525-4bb2-b2c3-cfe3f5e6827b/gpt2-worker-fe3040e4a51a4c66938485feebf5430b/supervisor.json": {
+      "length": 4569,
+      "sha256": "98f630799c8d4dc541cc49773968bb7280e9844a0f9fe0eb62aac5b43713fd7e",
+      "stamp": [
+        16777231,
+        231838287,
+        33152,
+        1,
+        4569,
+        1796328394895735511,
+        1796328394896196768
+      ]
+    }
+  },
+  "scope": "Recorded ledger consistency, not independently observed process or historical thread settlement",
+  "watchdog_and_lock": "Terminal booleans are recorded issuer claims only. Sampled PID/creation exits and native-flock receipts require separate evidence audit; neither proves historical watchdog joins."
+}

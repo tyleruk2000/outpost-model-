@@ -1,0 +1,224 @@
+[
+  {
+    "created_at": 1796328389.121616,
+    "pid": 60225,
+    "role": "server",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328390.735946,
+    "pid": 60227,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328390.741469,
+    "pid": 60228,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328392.230188,
+    "pid": 60232,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328395.68375,
+    "pid": 60233,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328397.075813,
+    "pid": 60241,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328400.341598,
+    "pid": 60245,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328401.32651,
+    "pid": 60248,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328404.48308,
+    "pid": 60254,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328407.684456,
+    "pid": 60264,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328410.846755,
+    "pid": 60266,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328413.964501,
+    "pid": 60267,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328414.982582,
+    "pid": 60279,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328418.228522,
+    "pid": 60291,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328421.897651,
+    "pid": 60292,
+    "role": "server",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328423.852059,
+    "pid": 60295,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328426.370481,
+    "pid": 60300,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328429.576986,
+    "pid": 60308,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328433.093048,
+    "pid": 60316,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328435.706762,
+    "pid": 60318,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328451.489386,
+    "pid": 60415,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328466.076812,
+    "pid": 60437,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328466.083112,
+    "pid": 60438,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328478.487101,
+    "pid": 60460,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328489.477563,
+    "pid": 60482,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328491.974392,
+    "pid": 60491,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328507.284476,
+    "pid": 60507,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328525.162163,
+    "pid": 60574,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328543.076872,
+    "pid": 60590,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328561.415015,
+    "pid": 60670,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328564.29197,
+    "pid": 60672,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328580.474329,
+    "pid": 60704,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328596.374571,
+    "pid": 60737,
+    "role": "server",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328600.78702,
+    "pid": 60747,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328616.016485,
+    "pid": 60759,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328633.896929,
+    "pid": 60781,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  },
+  {
+    "created_at": 1796328658.485269,
+    "pid": 60803,
+    "role": "child",
+    "current_readonly_observation": "gone"
+  }
+]

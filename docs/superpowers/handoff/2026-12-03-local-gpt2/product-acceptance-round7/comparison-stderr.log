@@ -1,0 +1,22 @@
+We strongly recommend passing in an `attention_mask` since your input_ids may be padded. See https://huggingface.co/docs/transformers/troubleshooting#incorrect-output-when-padding-tokens-arent-masked.
+You may ignore this warning if your `pad_token_id` (50256) is identical to the `bos_token_id` (50256), `eos_token_id` (50256), or the `sep_token_id` (None), and your input is not padded.
+Traceback (most recent call last):
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/worker.py", line 258, in <module>
+    main(Path(sys.argv[1]))
+    ~~~~^^^^^^^^^^^^^^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/worker.py", line 196, in main
+    result,probabilities=observe_saved(base,body,operation['training'],saved,prompt=observation['prompt'],
+                         ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        expected_prompt_ids=observation['prompt_ids'],source_revision=launch['source_revision'])
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/comparison.py", line 84, in observe_saved
+    loss,count,probabilities=measure(value,ids)
+                             ~~~~~~~^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.13/3.13.5/Frameworks/Python.framework/Versions/3.13/lib/python3.13/contextlib.py", line 85, in inner
+    return func(*args, **kwds)
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/comparison.py", line 60, in measure
+    probability_bytes(probabilities)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/comparison.py", line 35, in probability_bytes
+    raise ValueError('Invalid bounded probability vector')
+ValueError: Invalid bounded probability vector

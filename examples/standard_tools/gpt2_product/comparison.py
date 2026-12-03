@@ -56,7 +56,9 @@ def measure(value,ids):
                 raise ValueError('Held-back target identity differs')
             logits=value.model(input_ids=torch.tensor([ids],dtype=torch.long,device='cpu'),use_cache=False).logits[0,-1]
             if not torch.isfinite(logits).all():raise ValueError('Nonfinite prompt logits')
-            probabilities=logits.float().softmax(-1)
+            # Accumulate normalisation in float64 before one float32 rounding.
+            # A 50,257-way float32 softmax can exceed the strict mass bound.
+            probabilities=logits.float().softmax(-1,dtype=torch.float64).float()
             probability_bytes(probabilities)
         return total/count,count,probabilities
     finally:value.model.train(was_training)

@@ -50,7 +50,7 @@ def test_saved_zero_and_completed_state_observe_exact_numerical_loss_and_vector(
             total+=float(losses);count+=w.targets
         logits=t.recipe.model(input_ids=torch.tensor([result['prompt_ids']]),use_cache=False).logits[0,-1]
     assert result['mean_loss']==pytest.approx(total/count,abs=1e-6)
-    assert torch.equal(values,logits.softmax(-1))
+    assert torch.equal(values,logits.float().softmax(-1,dtype=torch.float64).float())
     assert sum(values.tolist())==pytest.approx(1,abs=1e-6)
     assert len(result['top_tokens'])==min(8,len(values))
     assert len(json.dumps(result))<8192 and 'generated_text' not in result
@@ -269,3 +269,27 @@ def test_compare_rechecks_owned_asset_before_supervisor_command_write(monkeypatc
     with pytest.raises(PermissionError,match='Owned asset was revoked'):
         worker.command('compare',{})
     assert writes==[]
+
+
+def test_standard_vocabulary_measurement_preserves_valid_probability_mass():
+    """Real FP32 softmax roundoff must not reject a finite 50,257-way output."""
+    import math
+    from types import SimpleNamespace
+    logits=torch.randn(50257,generator=torch.Generator().manual_seed(3))
+    class Model:
+        training=True
+        def eval(self):self.training=False
+        def train(self,mode=True):self.training=mode
+        def __call__(self,input_ids,**_):
+            return SimpleNamespace(logits=logits.repeat(1,input_ids.shape[1],1))
+    value=SimpleNamespace(model=Model(),preparation=SimpleNamespace(
+        windows=[SimpleNamespace(split='validation',ids=(0,1),labels=(0,1))],validation_targets=1))
+    loss,count,probabilities=api().measure(value,[0])
+    # Independent scalar normalisation, rounded once to the stored FP32 format.
+    maximum=max(logits.tolist());weights=[math.exp(x-maximum) for x in logits.tolist()]
+    denominator=math.fsum(weights)
+    expected=torch.tensor([x/denominator for x in weights],dtype=torch.float32)
+    assert torch.equal(probabilities,expected)
+    assert abs(math.fsum(probabilities.tolist())-1)<1e-6
+    assert count==1 and math.isfinite(loss) and value.model.training is True
+    assert len(api().probability_bytes(probabilities))==50257*4

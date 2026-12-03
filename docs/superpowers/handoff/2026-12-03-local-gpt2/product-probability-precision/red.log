@@ -1,0 +1,45 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_standard_vocabulary_measurement_preserves_valid_probability_mass _____
+
+    def test_standard_vocabulary_measurement_preserves_valid_probability_mass():
+        """Real FP32 softmax roundoff must not reject a finite 50,257-way output."""
+        import math
+        from types import SimpleNamespace
+        logits=torch.randn(50257,generator=torch.Generator().manual_seed(3))
+        class Model:
+            training=True
+            def eval(self):self.training=False
+            def train(self,mode=True):self.training=mode
+            def __call__(self,input_ids,**_):
+                return SimpleNamespace(logits=logits.repeat(1,input_ids.shape[1],1))
+        value=SimpleNamespace(model=Model(),preparation=SimpleNamespace(
+            windows=[SimpleNamespace(split='validation',ids=(0,1),labels=(0,1))],validation_targets=1))
+>       loss,count,probabilities=api().measure(value,[0])
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^
+
+examples/standard_tools/tests/test_gpt2_product_comparison.py:287: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/opt/homebrew/Cellar/python@3.13/3.13.5/Frameworks/Python.framework/Versions/3.13/lib/python3.13/contextlib.py:85: in inner
+    return func(*args, **kwds)
+           ^^^^^^^^^^^^^^^^^^^
+examples/standard_tools/gpt2_product/comparison.py:60: in measure
+    probability_bytes(probabilities)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+probabilities = tensor([1.1026e-05, 1.7060e-05, 5.4459e-06,  ..., 1.2225e-05, 8.8020e-05,
+        1.6939e-04])
+
+    def probability_bytes(probabilities):
+        import torch
+        if (probabilities.ndim!=1 or probabilities.dtype!=torch.float32 or probabilities.numel()<1
+                or probabilities.numel()*4>MAX_PROBABILITY_BYTES or not torch.isfinite(probabilities).all()
+                or (probabilities<0).any() or (probabilities>1).any()
+                or not math.isclose(float(probabilities.double().sum()),1.,rel_tol=0.,abs_tol=1e-6)):
+>           raise ValueError('Invalid bounded probability vector')
+E           ValueError: Invalid bounded probability vector
+
+examples/standard_tools/gpt2_product/comparison.py:35: ValueError
+=========================== short test summary info ============================
+FAILED examples/standard_tools/tests/test_gpt2_product_comparison.py::test_standard_vocabulary_measurement_preserves_valid_probability_mass
+1 failed, 31 deselected in 1.99s
