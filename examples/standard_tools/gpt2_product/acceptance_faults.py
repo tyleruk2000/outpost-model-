@@ -1,0 +1,575 @@
+"""Resumable disposable Task9 fault proof, never product activation or approval.
+
+All actions require an existing isolated acceptance workspace and frozen source
+identity. Filesystem faults are explicit, narrow and journalled. No clocks,
+policy, memory-pressure readings or production methods are replaced.
+"""
+from contextlib import contextmanager
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import struct
+import threading
+import time
+import uuid
+
+from . import acceptance as base
+
+
+def _sha(value):return hashlib.sha256(base.canonical(value)).hexdigest()
+def _stamp(node):return (node.st_dev,node.st_ino,node.st_size,node.st_mtime_ns,node.st_ctime_ns)
+
+
+class Directory:
+    """Hold every no-follow ancestor and refuse a path replacement before writes."""
+    def __init__(self,path):
+        self.path=Path(path).absolute();self.fds=[]
+        fd=os.open('/',os.O_RDONLY|os.O_DIRECTORY);self.fds.append(('/',fd,os.fstat(fd)))
+        try:
+            for part in self.path.parts[1:]:
+                fd=os.open(part,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=fd)
+                self.fds.append((part,fd,os.fstat(fd)))
+            self.fd=fd
+            if os.fstat(fd).st_uid!=os.getuid():raise ValueError('Foreign disposable directory')
+        except BaseException:self.close();raise
+    def recheck(self):
+        for index,(name,fd,before) in enumerate(self.fds):
+            current=os.stat('/',follow_symlinks=False) if index==0 else os.stat(name,dir_fd=self.fds[index-1][1],follow_symlinks=False)
+            if not stat.S_ISDIR(current.st_mode) or (current.st_dev,current.st_ino)!=(before.st_dev,before.st_ino):raise ValueError('Directory identity changed')
+    def close(self):
+        for _,fd,_ in reversed(self.fds):os.close(fd)
+        self.fds=[]
+    def __enter__(self):return self
+    def __exit__(self,*args):self.close()
+
+
+class Journal:
+    """Exclusive immutable records form a canonical hash chain bound to one case."""
+    def __init__(self,folder,binding,check):
+        self.folder=folder;self.binding=binding;self.check=check;self.records=[];self.reload()
+    def reload(self):
+        previous=None;records=[]
+        for index,path in enumerate(sorted(self.folder.glob('[0-9]*.json')),1):
+            if path.name!=f'{index:06}.json':raise ValueError('Journal sequence differs')
+            raw=path.read_bytes();value=json.loads(raw)
+            if (raw!=base.canonical(value) or set(value)!={'sequence','binding','previous','event','value','monotonic'}
+                    or value['sequence']!=index or value['binding']!=self.binding or value['previous']!=previous):raise ValueError('Journal identity differs')
+            previous=hashlib.sha256(raw).hexdigest();records.append(value)
+        self.records=records;self.previous=previous
+    def append(self,event,value):
+        self.check();self.reload()
+        record={'sequence':len(self.records)+1,'binding':self.binding,'previous':self.previous,
+                'event':event,'value':value,'monotonic':time.monotonic()}
+        raw=base.canonical(record)
+        if len(raw)>4*1024*1024:raise ValueError('Journal record bound')
+        with Directory(self.folder) as folder:
+            self.check();folder.recheck()
+            fd=os.open(f'{record["sequence"]:06}.json',os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=folder.fd)
+            with os.fdopen(fd,'wb') as output:output.write(raw);output.flush();os.fsync(output.fileno())
+            os.fsync(folder.fd)
+        self.reload();return record
+    def latest(self,event):
+        return next((record['value'] for record in reversed(self.records) if record['event']==event),None)
+
+
+class ResumedServer(base.Server):
+    """Continue unique server evidence numbers rather than overwriting prior exits."""
+    def __init__(self,*args):
+        super().__init__(*args)
+        self.starts=max((int(match[1]) for path in (self.root/'evidence').iterdir()
+                        if (match:=re.fullmatch(r'server-(\d+)(?:-exit\.json|\.log)',path.name))),default=0)
+        if self.starts:
+            path=self.root/'evidence'/f'server-{self.starts}-exit.json'
+            if not path.is_file() or json.loads(path.read_bytes()).get('returncode')!=0:raise ValueError('Prior server exit is unconfirmed')
+        self.marker=base.digest_file(self.root/'acceptance.json') if (self.root/'acceptance.json').exists() else None
+
+
+class ResumedAPI(base.API):
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,**kwargs)
+        self.sequence=max((int(match[1]) for path in self.evidence.iterdir()
+                          if (match:=re.fullmatch(r'http-(\d+)\.json',path.name))),default=0)
+
+
+
+class EvidenceSampler:
+    """Sample real PID/creation identities and aggregate bytes; never infer watchdog joins."""
+    def __init__(self,folder,data,server,check):
+        self.path=folder/('process-resources-'+uuid.uuid4().hex+'.jsonl');self.data=data;self.server=server;self.check=check
+        self.stop=threading.Event();self.lock=threading.Lock();self.identities={};self.error=None
+    def sample_once(self):
+        import psutil
+        self.check();value={'monotonic':time.monotonic(),'requested_interval_ms':250,**base.storage_sample(self.data),'processes':[]}
+        parent=self.server.process
+        if parent is not None:
+            try:
+                process=psutil.Process(parent.pid)
+                for item in [process,*process.children(recursive=True)]:
+                    try:
+                        created=item.create_time();memory=item.memory_info().rss
+                        value['processes'].append({'pid':item.pid,'created_at':created,'rss_bytes':memory,'server':item.pid==parent.pid})
+                        self.identities[(item.pid,created)]=item.pid==parent.pid
+                    except psutil.NoSuchProcess:continue
+            except psutil.NoSuchProcess:pass
+        value['available_memory_bytes']=psutil.virtual_memory().available
+        value['simultaneous_sampled_rss_bytes']=sum(item['rss_bytes'] for item in value['processes'])
+        with self.lock:self.output.write(base.canonical(value)+b'\n');self.output.flush()
+    def __enter__(self):
+        self.check();self.output=self.path.open('xb')
+        def loop():
+            try:
+                while not self.stop.is_set():self.sample_once();self.stop.wait(.25)
+            except BaseException as error:self.error=error
+        self.thread=threading.Thread(target=loop,name='fault-proof-sampler',daemon=False);self.thread.start();return self
+    def __exit__(self,*args):
+        self.stop.set();self.thread.join(5)
+        if self.thread.is_alive():raise RuntimeError('Fault evidence sampler did not settle')
+        self.output.close()
+        if self.error is not None:raise RuntimeError('Fault evidence sampling failed') from self.error
+    def require_recorded_exits(self):
+        import psutil
+        for (pid,created),is_server in self.identities.items():
+            try:
+                process=psutil.Process(pid)
+                if process.create_time()==created and process.is_running():raise ValueError('Recorded process identity remains live')
+            except psutil.NoSuchProcess:pass
+        return {'identities':[{'pid':pid,'created_at':created,'server':server} for (pid,created),server in self.identities.items()],
+                'scope':'All sampled exact process identities exited; no inference about unobserved children or watchdog threads'}
+
+
+class SparsePad:
+    """One exact sparse logical-byte fault, removed only if its identity still matches."""
+    def __init__(self,output,check,*,size=1024**3+1):
+        if type(size)is not int or not 1<=size<=1024**3+1:raise ValueError('Sparse fault bound')
+        self.output,self.check,self.size=output,check,size;self.name='acceptance-resource-pad-'+uuid.uuid4().hex+'.bin'
+        self.folder=None;self.fd=None
+    def __enter__(self):
+        self.check();self.folder=Directory(self.output);self.folder.recheck()
+        self.fd=os.open(self.name,os.O_RDWR|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=self.folder.fd)
+        try:
+            self.check();os.ftruncate(self.fd,self.size);os.fsync(self.fd);node=os.fstat(self.fd);self.identity=_stamp(node)
+            self.record={'name':self.name,'identity':list(self.identity),'size':node.st_size,'allocated_bytes':node.st_blocks*512}
+            return self
+        except BaseException:self._close();raise
+    def _close(self):
+        if self.fd is not None:os.close(self.fd);self.fd=None
+        if self.folder is not None:self.folder.close();self.folder=None
+    def __exit__(self,*args):
+        try:
+            self.check();self.folder.recheck();node=os.stat(self.name,dir_fd=self.folder.fd,follow_symlinks=False)
+            if _stamp(node)!=self.identity or _stamp(os.fstat(self.fd))!=self.identity:raise ValueError('Sparse fault identity changed; retained')
+            os.unlink(self.name,dir_fd=self.folder.fd);os.fsync(self.folder.fd)
+        finally:self._close()
+
+
+class CorruptOwnedBase:
+    """Swap only a disposable owned weights file; preserve the original inode for restoration."""
+    def __init__(self,folder,archive,check):
+        self.folder_path,self.archive_path,self.check=folder,archive,check
+        self.name='model.safetensors';self.token=uuid.uuid4().hex;self.backup='original-'+self.token;self.changed='corrupt-'+self.token
+        self.folder=self.archive=None
+    def __enter__(self):
+        self.check();self.folder=Directory(self.folder_path);self.archive=Directory(self.archive_path)
+        try:
+            self.original=base.digest_file(self.folder_path/self.name)
+            src=os.open(self.name,os.O_RDONLY|os.O_NOFOLLOW,dir_fd=self.folder.fd)
+            self.original_identity=_stamp(os.fstat(src))
+            dst=os.open(self.changed,os.O_RDWR|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=self.archive.fd)
+            with os.fdopen(src,'rb') as source,os.fdopen(dst,'w+b') as output:
+                length=struct.unpack('<Q',source.read(8))[0]
+                if not 2<=length<=1024*1024 or length+8>=self.original['length']:raise ValueError('Known weights payload required')
+                source.seek(0)
+                while chunk:=source.read(1024*1024):output.write(chunk)
+                output.seek(8+length);value=output.read(1);output.seek(8+length);output.write(bytes([value[0]^1]));output.flush();os.fsync(output.fileno())
+            self.corrupt=base.digest_file(self.archive_path/self.changed)
+            self.check();self.folder.recheck();self.archive.recheck()
+            if (base.digest_file(self.folder_path/self.name)!=self.original or _stamp(os.stat(self.name,dir_fd=self.folder.fd,follow_symlinks=False))!=self.original_identity):raise ValueError('Original weights changed before fault')
+            os.rename(self.name,self.backup,src_dir_fd=self.folder.fd,dst_dir_fd=self.archive.fd)
+            os.rename(self.changed,self.name,src_dir_fd=self.archive.fd,dst_dir_fd=self.folder.fd)
+            self.corrupt_identity=_stamp(os.stat(self.name,dir_fd=self.folder.fd,follow_symlinks=False))
+            self.backup_identity=_stamp(os.stat(self.backup,dir_fd=self.archive.fd,follow_symlinks=False))
+            self.record={'file':self.name,'backup':self.backup,'original':self.original,'corrupt':self.corrupt,
+                         'corrupt_identity':list(self.corrupt_identity),'payload_offset':8+length}
+            os.fsync(self.folder.fd);os.fsync(self.archive.fd);return self
+        except BaseException:self._close();raise
+    def _close(self):
+        if self.folder:self.folder.close();self.folder=None
+        if self.archive:self.archive.close();self.archive=None
+    def __exit__(self,*args):
+        try:
+            self.check();self.folder.recheck();self.archive.recheck()
+            if (_stamp(os.stat(self.name,dir_fd=self.folder.fd,follow_symlinks=False))!=self.corrupt_identity
+                    or base.digest_file(self.folder_path/self.name)!=self.corrupt
+                    or base.digest_file(self.archive_path/self.backup)!=self.original
+                    or _stamp(os.stat(self.backup,dir_fd=self.archive.fd,follow_symlinks=False))!=self.backup_identity):raise ValueError('Fault identity changed; original retained for reviewed recovery')
+            os.rename(self.name,self.changed,src_dir_fd=self.folder.fd,dst_dir_fd=self.archive.fd)
+            os.rename(self.backup,self.name,src_dir_fd=self.archive.fd,dst_dir_fd=self.folder.fd)
+            os.fsync(self.folder.fd);os.fsync(self.archive.fd)
+            if base.digest_file(self.folder_path/self.name)!=self.original:raise ValueError('Original restoration differs')
+        finally:self._close()
+
+
+def require_idle(system):
+    if system.get('activity',{}).get('busy') is not False:raise ValueError('Actual shared cleanup is not idle')
+
+
+def require_prefix(before,after):
+    if any(after.get(key)!=value for key,value in before.items()):raise ValueError('Committed prefix changed')
+
+
+def run_binding(run):
+    identity=run['config']['gpt2_product']['identity']
+    if (run['kind']!='gpt2_lora' or not re.fullmatch('[0-9a-f]{12}',run['id']) or identity['run_id']!=run['id']
+            or not re.fullmatch('[0-9a-f]{64}',identity['lineage_revision']) or type(identity['goal'])is not int
+            or identity['goal']!=40 or run['config']['steps']!=40):raise ValueError('Exact original goal40 lineage required')
+    return {'run_id':run['id'],'lineage_revision':identity['lineage_revision'],'goal':40,'config':run['config']}
+
+
+def closed_attempt(data,run_id,operation_id=None):
+    groups={}
+    for path in (data/'gpt2-work').glob('*/gpt2-worker-*/launch.json'):
+        launch=json.loads(path.read_bytes());op=launch.get('operation',{})
+        if op.get('mode')!='train' or op.get('training',{}).get('run_id')!=run_id:continue
+        budget=launch['session_budget'];session=budget['session_id']
+        if operation_id is not None and session!=operation_id.replace('-',''):continue
+        if budget['deadline_monotonic']-budget['started_monotonic']!=900:raise ValueError('Genuine unchanged900s session required')
+        group=groups.setdefault(session,{'budget':budget,'jobs':[]})
+        if group['budget']!=budget:raise ValueError('Attempt budget reset inside segments')
+        receipt=path.with_name('supervisor.json')
+        if not receipt.is_file():raise ValueError('Native child terminal receipt is not yet present')
+        value=json.loads(receipt.read_bytes())
+        if value.get('child_exit_confirmed') is not True or type(value.get('return_code'))is not int or value['return_code']!=0 or value.get('stop_reason')is not None:raise ValueError('Clean native exit receipt required')
+        group['jobs'].append({'job':str(path.parent.relative_to(data)),'launch':base.digest_file(path),'supervisor':base.digest_file(receipt)})
+    if not groups:raise ValueError('No actual closed native attempt')
+    return max(groups.values(),key=lambda value:value['budget']['started_monotonic'])
+
+
+
+def probe_native_lock(path):
+    """Acquire/release only the existing inherited-flock inode; never create or replace it."""
+    fd=os.open(path,os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK)
+    try:
+        node=os.fstat(fd)
+        if not stat.S_ISREG(node.st_mode) or node.st_nlink!=1 or node.st_uid!=os.getuid():raise ValueError('Native lock identity differs')
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if _stamp(Path(path).lstat())!=_stamp(node):raise ValueError('Native lock replaced')
+        result={'device':node.st_dev,'inode':node.st_ino,'acquired_nonblocking':True}
+        fcntl.flock(fd,fcntl.LOCK_UN);return result
+    finally:os.close(fd)
+
+
+
+def validate_marker(value,root):
+    expected={'version','mode','session','data_dir','parent_identity','data_identity','uid'}
+    if (not isinstance(value,dict) or set(value)!=expected or type(value['version'])is not int or value['version']!=1
+            or value['mode']!='isolated_acceptance' or value['data_dir']!=str(root/'data')
+            or not isinstance(value['session'],str) or not re.fullmatch('[0-9a-f]{32}',value['session'])
+            or type(value['uid'])is not int or value['uid']!=os.getuid()):raise ValueError('Acceptance marker schema differs')
+    for key,path in [('parent_identity',root),('data_identity',root/'data')]:
+        identity=value[key]
+        if (type(identity)is not list or len(identity)!=2 or any(type(item)is not int for item in identity)
+                or identity!=list(_stamp(path.lstat())[:2]) or not path.is_dir() or path.is_symlink()):raise ValueError('Acceptance marker identity differs')
+
+
+class Workspace:
+    """One locked disposable workspace, immutable proof identity and append-only case."""
+    def __init__(self,args):
+        self.anchor=None;self.lock=None;self.started_any=False;self.sampler=None;self.server_settled=True
+        try:self._initialise(args)
+        except BaseException:self._release();raise
+    def _release(self):
+        if self.lock is not None:
+            fcntl.flock(self.lock,fcntl.LOCK_UN);os.close(self.lock);self.lock=None
+        if self.anchor is not None:self.anchor.close();self.anchor=None
+    def _initialise(self,args):
+        self.args=args;self.root=Path(args.workspace).resolve();self.installation=Path(args.installation).resolve()
+        if not re.fullmatch('modellab-gpt2-acceptance-[A-Za-z0-9_-]{8,64}',self.root.name):raise ValueError('Disposable acceptance root required')
+        import tempfile
+        if self.root.parent not in (Path('/private/tmp'),Path(tempfile.gettempdir()).resolve()):raise ValueError('Disposable temp root required')
+        if not re.fullmatch('[a-z0-9_-]{1,64}',args.case):raise ValueError('Bounded case name required')
+        self.anchor=Directory(self.root);self.data=self.root/'data';self.marker_path=self.root/'acceptance.json'
+        self.marker=base.digest_file(self.marker_path)
+        if self.marker['length']>4096:raise ValueError('Acceptance marker bound')
+        self.marker_value=json.loads(self.marker_path.read_bytes())
+        value=self.marker_value
+        validate_marker(value,self.root)
+        self.data_identity=_stamp(self.data.stat())[:2]
+        self.freeze=json.loads((self.root/'evidence/frozen-before.json').read_bytes())
+        if base.frozen_sources(self.installation)!=self.freeze:raise ValueError('Execution source freeze changed')
+        self.check()
+        self.lock=os.open('.fault-runner.lock',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600,dir_fd=self.anchor.fd)
+        try:fcntl.flock(self.lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BaseException:raise ValueError('Another proof action owns this workspace') from None
+        self.case_folder=self.root/'evidence'/'faults'/args.case
+        self.check();self.case_folder.mkdir(parents=True,exist_ok=True)
+        binding={'version':1,'workspace':str(self.root),'root_identity':value['parent_identity'],'data_identity':value['data_identity'],
+                 'marker':self.marker,'source_revision':self.freeze['source_revision'],'freeze_sha256':_sha(self.freeze),
+                 'runner':base.digest_file(Path(__file__)),'base_runner':base.digest_file(Path(base.__file__)),
+                 'control_run':args.control_run,'case':args.case}
+        self.journal=Journal(self.case_folder,binding,self.check)
+        self.server=ResumedServer(self.installation,Path(args.python).absolute(),self.root,args.port)
+        self.api=ResumedAPI(args.port,self.root/'evidence',server=self.server)
+        self.check_sources()
+    def check(self):
+        self.anchor.recheck()
+        if self.root.stat().st_mode&0o077 or self.data.stat().st_mode&0o077 or _stamp(self.data.lstat())[:2]!=self.data_identity:raise ValueError('Disposable root ownership changed')
+        if base.digest_file(self.marker_path)!=self.marker:raise ValueError('Acceptance marker changed')
+    def check_sources(self):
+        self.check()
+        if base.frozen_sources(self.installation)!=self.freeze:raise ValueError('Execution source freeze changed')
+        inventories=json.loads((self.root/'evidence/originals-before.json').read_bytes())
+        configured=json.loads((self.root/'sources.json').read_bytes())
+        for source in configured:
+            path=self.root/'sources'/source['id']
+            if source['id'] not in ('standard','development') or source['path']!=str(path) or base.inventory(path)!=inventories[source['id']]:raise ValueError('Authored source copy differs')
+        for key,name in [('standard',self.args.standard_original),('development',self.args.development_original)]:
+            if base.inventory(Path(name))!=inventories[key]:raise ValueError('Original authored source differs')
+    def open(self):
+        self.check_sources();self.started_any=True;self.server_settled=False;self.server.start()
+        self.sampler=EvidenceSampler(self.case_folder,self.data,self.server,self.check);self.sampler.__enter__()
+        self.journal.append('server-started',{'pid':self.server.process.pid,'sequence':self.server.starts,'samples':self.sampler.path.name})
+    def close_server(self):
+        if self.server.process is None:
+            if not self.server_settled:raise ValueError('Prior server cleanup remains unconfirmed')
+            return
+        try:self.server.close()
+        finally:
+            if self.sampler is not None:self.sampler.__exit__(None,None,None)
+        evidence=self.sampler.require_recorded_exits() if self.sampler is not None else None
+        self.sampler=None
+        import tempfile
+        lock=probe_native_lock(Path(tempfile.gettempdir())/f'modellab-chat-native-{os.getuid()}.lock')
+        self.server_settled=True
+        self.journal.append('server-exited',{'sequence':self.server.starts,'sampled_process_exits':evidence,'native_lock':lock})
+    def run(self,run_id):return self.api.call('GET','/api/runs/'+run_id)
+    def check_run(self,run,binding):
+        if run_binding(run)!=binding:raise ValueError('Immutable run identity changed')
+    def prefix(self,run):
+        states=base.saved(self.api,run)['states'];result={}
+        for saved in states:
+            step=saved['step'];folder=self.data/'runs'/run['id']/'gpt2/checkpoints'/f'step_{step}'
+            result[str(step)]={'revision':saved['revision'],'files':base.inventory(folder)}
+        if [int(key) for key in result]!=list(range(len(result))):raise ValueError('Nonconsecutive committed prefix')
+        return result
+    def inventories(self,run_id):
+        intent=self.data/'runs'/run_id/'gpt2/intents.json'
+        return {'intent':base.digest_file(intent),'work':base.inventory(self.data/'gpt2-work')}
+    def continue_run(self,binding,*,stage):
+        if stage not in ('resource','finish') or self.journal.latest(stage+'-continue-intent') is not None:raise ValueError('Prior stage Continue intent requires reviewed recovery')
+        operation=str(uuid.uuid4());request={'expected_revision':binding['lineage_revision'],'confirm_private':True,'operation_id':operation}
+        self.journal.append(stage+'-continue-intent',{'run_id':binding['run_id'],'request':request})
+        self.api.call('POST','/api/runs/'+binding['run_id']+'/continue',request)
+        return operation
+    def snapshot(self,event,run,binding):
+        self.check_run(run,binding);prefix=self.prefix(run)
+        self.journal.append(event,{'run':run,'prefix':prefix});return prefix
+    def finish(self):
+        try:
+            self.close_server();self.check_sources()
+            if not self.started_any:return
+            path=self.case_folder/('receipts-'+uuid.uuid4().hex);self.check();path.mkdir()
+            self.journal.append('receipt-snapshot',base.collect_receipts(self.data,path))
+        finally:
+            self._release()
+
+
+def _settled_pause(work,binding,operation):
+    """Pause an observed active attempt, then wait for publication and clean receipts."""
+    deadline=time.monotonic()+900;requested=False
+    while time.monotonic()<deadline:
+        run=work.run(binding['run_id']);work.check_run(run,binding)
+        if run['status'] in base.TERMINAL:raise ValueError('Run ended before a settled pause')
+        launches=list((work.data/'gpt2-work'/operation).glob('gpt2-worker-*/launch.json'))
+        if not requested and run['status']=='running' and launches:
+            work.journal.append('pause-intent',{'run_id':run['id'],'operation_id':operation})
+            work.api.call('POST','/api/runs/'+run['id']+'/pause');requested=True
+        if requested and run['status']=='paused' and run['checkpoints']:
+            try:attempt=closed_attempt(work.data,run['id'],operation)
+            except ValueError:time.sleep(.125);continue
+            prefix=work.prefix(run)
+            if len(prefix)>=41:raise ValueError('Pause missed incomplete prefix')
+            work.journal.append('paused-settled',{'run':run,'prefix':prefix,'attempt':attempt,'operation_id':operation})
+            return run,prefix,attempt
+        time.sleep(.125)
+    raise TimeoutError('Could not observe settled pause')
+
+
+def _terminal(work,binding,before):
+    run=base.wait_run(work.api,binding['run_id'],timeout=1100);work.check_run(run,binding)
+    idle_deadline=time.monotonic()+30
+    while True:
+        try:require_idle(work.api.call('GET','/api/system'));break
+        except ValueError:
+            if time.monotonic()>=idle_deadline:raise
+            time.sleep(.125)
+    after=work.prefix(run);require_prefix(before,after)
+    work.journal.append('terminal-observed',{'run':run,'prefix':after})
+    return run,after
+
+
+
+def require_fresh_stage(journal,stage,active_token=None):
+    """No retry may recapture a fault or mint a new request for an unresolved stage."""
+    blocked={
+        'deadline':('start-intent','fault-run'),
+        'resource':('resource-continue-intent','continue-intent','pad-intent','resource-observed'),
+        'corrupt':('corrupt-intent','corrupt-created','corrupt-continue-intent','corrupt-observed','corrupt-restored'),
+        'finish':('finish-continue-intent','goal40-observed'),
+    }
+    if stage not in blocked:raise ValueError('Unknown fault stage')
+    if any(journal.latest(event) is not None for event in blocked[stage]):raise ValueError('Stage intent/outcome already exists; reviewed recovery required')
+    records=getattr(journal,'records',None)
+    if records is None:
+        records=[{'event':event,'value':value} for event in ('stage-start','stage-refused','stage-finished')
+                 if (value:=journal.latest(event)) is not None]
+    starts=[]
+    for record in records:
+        value=record['value']
+        if record['event'] not in ('stage-start','stage-refused','stage-finished') or value.get('stage')!=stage:continue
+        if record['event']!='stage-start':raise ValueError('Stage already attempted; reviewed recovery required')
+        starts.append(value)
+    if starts and (active_token is None or len(starts)!=1 or starts[0].get('attempt_id')!=active_token):
+        raise ValueError('Prior stage admission is unresolved; do not replay')
+
+
+def deadline_case(work):
+    require_fresh_stage(work.journal,'deadline',getattr(work,'stage_token',None))
+    if work.journal.latest('fault-run') is not None or work.journal.latest('start-intent') is not None:raise ValueError('Deadline Start already recorded; never replay a new child')
+    control=work.run(work.args.control_run);control_binding=run_binding(control);base.require_goal(control,40)
+    prepared={'preparation_id':work.args.preparation_id,'revision':control_binding['config']['gpt2_product']['identity']['preparation_revision']}
+    request={'preparation_id':prepared['preparation_id'],'preparation_revision':prepared['revision'],'steps':40,
+             'seed':control['config']['seed'],'learning_rate':control['config']['learning_rate'],
+             'confirm_private':True,'operation_id':str(uuid.uuid4())}
+    work.journal.append('start-intent',request)
+    run=work.api.call('POST',base.PREFIX+'/runs',request);binding=run_binding(run)
+    left=dict(binding['config']['gpt2_product']['identity']);right=dict(control_binding['config']['gpt2_product']['identity'])
+    for key in ('run_id','lineage_revision'):left.pop(key);right.pop(key)
+    if left!=right:raise ValueError('Fault run does not match control recipe')
+    operation=run['config']['gpt2_product']['start_operation_id'];work.journal.append('fault-run',binding)
+    run,prefix,attempt=_settled_pause(work,binding,operation)
+    end=attempt['budget']['deadline_monotonic'];work.journal.append('deadline-wait',{'actual_budget':attempt['budget'],'prefix':prefix})
+    while time.monotonic()<=end:
+        work.check();state=work.run(run['id'])
+        if state['status'] in base.TERMINAL:
+            if time.monotonic()<end:raise ValueError('Run failed before actual deadline; not a deadline proof')
+            break
+        print(json.dumps({'case':'deadline','remaining_seconds':max(0,end-time.monotonic()),'run_id':run['id']}),flush=True)
+        time.sleep(min(5,max(.125,end-time.monotonic())))
+    terminal,after=_terminal(work,binding,prefix)
+    if terminal['status']!='failed' or after!=prefix:raise ValueError('Deadline did not preserve exact paused prefix')
+    work.journal.append('deadline-observed',{'run':terminal,'prefix':after,'budget':attempt['budget'],
+        'scope':'Observed unchanged deadline elapsed, terminal failure and preserved prefix. Deadline cause is an inference from the frozen pause-health path unless an actual diagnostic confirms it.'})
+
+
+def resource_case(work):
+    require_fresh_stage(work.journal,'resource',getattr(work,'stage_token',None))
+    binding=work.journal.latest('fault-run');previous=work.journal.latest('deadline-observed')
+    if binding is None or previous is None or work.journal.latest('resource-observed') is not None:raise ValueError('Resource stage prerequisites differ')
+    if work.journal.latest('continue-intent') is not None:raise ValueError('Prior Continue already journalled; inspect outcome rather than issuing another')
+    operation=work.continue_run(binding,stage='resource');run,prefix,attempt=_settled_pause(work,binding,operation)
+    require_prefix(previous['prefix'],prefix)
+    output=work.data/attempt['jobs'][-1]['job']/'output'
+    created=[False]
+    def authority():
+        work.check()
+        if created[0]:
+            state=work.run(binding['run_id'])
+            if state['status'] not in base.TERMINAL:raise ValueError('Fault cleanup before terminal state refused')
+            require_idle(work.api.call('GET','/api/system'))
+    pad=SparsePad(output,authority);work.journal.append('pad-intent',{'name':pad.name,'output':str(output.relative_to(work.data)),'attempt':attempt})
+    with pad:
+        created[0]=True
+        work.journal.append('pad-created',pad.record);launches={str(path):base.digest_file(path) for path in (work.data/'gpt2-work'/operation).glob('gpt2-worker-*/launch.json')}
+        work.api.call('POST','/api/runs/'+run['id']+'/resume');terminal,after=_terminal(work,binding,prefix)
+        now={str(path):base.digest_file(path) for path in (work.data/'gpt2-work'/operation).glob('gpt2-worker-*/launch.json')}
+        if terminal['status']!='failed' or after!=prefix or now!=launches:raise ValueError('Storage refusal boundary differs')
+        work.journal.append('resource-observed',{'run':terminal,'prefix':after,'pad':pad.record,'launches':now,
+            'scope':'Observed sparse logical bytes above the unchanged cap, failure, unchanged prefix and no new launch. Storage cause is an inference from the frozen admission path unless an actual diagnostic confirms it; not physical disk-full pressure.'})
+    work.journal.append('pad-removed',pad.record)
+
+
+def corrupt_case(work):
+    require_fresh_stage(work.journal,'corrupt',getattr(work,'stage_token',None))
+    binding=work.journal.latest('fault-run');previous=work.journal.latest('resource-observed')
+    if binding is None or previous is None or work.journal.latest('corrupt-observed') is not None:raise ValueError('Changed-base stage prerequisites differ')
+    run=work.run(binding['run_id']);work.check_run(run,binding)
+    if run['status'] not in base.TERMINAL:raise ValueError('Stopped/failed run required')
+    prefix=work.prefix(run);before=work.inventories(run['id']);work.close_server()
+    asset=binding['config']['gpt2_product']['identity']['asset_id']
+    if not isinstance(asset,str) or not re.fullmatch('[A-Za-z0-9][A-Za-z0-9_-]{0,127}',asset):raise ValueError('Owned asset ID differs')
+    folder=work.data/'gpt2-assets'/asset/'base'
+    def authority():
+        work.check()
+        if work.server.process is not None or not work.server_settled:raise ValueError('Server and sampled native custody must be closed for owned-base mutation')
+    fault=CorruptOwnedBase(folder,work.case_folder,authority)
+    work.journal.append('corrupt-intent',{'asset_id':asset,'backup':fault.backup,'changed':fault.changed})
+    with fault:
+        work.journal.append('corrupt-created',fault.record)
+        try:
+            work.open();request={'expected_revision':binding['lineage_revision'],'confirm_private':True,'operation_id':str(uuid.uuid4())}
+            work.journal.append('corrupt-continue-intent',{'run_id':run['id'],'request':request})
+            sequence=work.api.sequence
+            try:work.api.call('POST','/api/runs/'+run['id']+'/continue',request)
+            except ValueError:
+                transcript=json.loads((work.root/'evidence'/f'http-{sequence+1:06}.json').read_bytes())
+                if transcript['status'] not in (403,409):raise
+            else:raise ValueError('Changed owned weights were admitted')
+            current=work.run(run['id']);work.check_run(current,binding)
+            # Saved read also needs asset authority; compare exact previously checked bytes directly while corrupt.
+            if work.inventories(run['id'])!=before:raise ValueError('Synchronous refusal changed intent/work inventory')
+            for step,record in prefix.items():
+                if base.inventory(work.data/'runs'/run['id']/'gpt2/checkpoints'/f'step_{step}')!=record['files']:raise ValueError('Saved prefix changed during refusal')
+            work.journal.append('corrupt-observed',{'request':request,'corrupt':fault.record,'prefix':prefix,'inventory':before})
+        finally:work.close_server()
+    work.journal.append('corrupt-restored',{'original':fault.original});work.open()
+
+
+def finish_case(work):
+    require_fresh_stage(work.journal,'finish',getattr(work,'stage_token',None))
+    binding=work.journal.latest('fault-run');previous=work.journal.latest('corrupt-restored')
+    if binding is None or previous is None or work.journal.latest('goal40-observed') is not None:raise ValueError('Restored-base prerequisite or unfinished goal required')
+    initial=work.journal.latest('deadline-observed')['prefix'];operation=work.continue_run(binding,stage='finish')
+    run,after=_terminal(work,binding,initial);base.require_goal(run,40)
+    control=work.run(work.args.control_run);base.require_goal(control,40);equality=[]
+    for step in range(41):
+        relative=Path('gpt2/checkpoints')/f'step_{step}'/f'step-{step}.safetensors'
+        left=work.data/'runs'/run['id']/relative;right=work.data/'runs'/control['id']/relative
+        tensors=base.named_tensors(left)
+        if tensors!=base.named_tensors(right) or base.comparable_metadata(base.checkpoint_parts(left)[0]['__metadata__'])!=base.comparable_metadata(base.checkpoint_parts(right)[0]['__metadata__']):raise ValueError('Fault continuation differs from control')
+        equality.append({'step':step,'named_tensors':tensors})
+    work.journal.append('goal40-observed',{'run':run,'prefix':after,'operation_id':operation,'equality':equality,
+        'acceptance_complete':False,'remaining':['independent raw numerical/resource/guard/custody review','browser acceptance'],
+        'memory_refusal_scope':'Injected psutil branch tests only; no real host-pressure allocation or claim'})
+
+
+def main(argv=None):
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('stage',choices=['deadline','resource','corrupt','finish','status'])
+    for name in ('workspace','installation','python','case','control-run'):parser.add_argument('--'+name,required=True)
+    parser.add_argument('--preparation-id');parser.add_argument('--port',type=int,default=8397)
+    parser.add_argument('--standard-original',default='/private/tmp/gpt2-fullsize-authored-v3/base')
+    parser.add_argument('--development-original',default='/private/tmp/gpt2-product-development-authored/base')
+    parser.add_argument('--execute',action='store_true');args=parser.parse_args(argv)
+    if args.stage!='status' and not args.execute:parser.error('Fault execution requires explicit --execute and root native-lane authorisation')
+    if args.stage=='deadline' and not args.preparation_id:parser.error('Deadline Start requires existing preparation ID')
+    if not re.fullmatch('[0-9a-f]{12}',args.control_run) or not 1024<=args.port<=65535:parser.error('Exact control run and dedicated loopback port required')
+    work=Workspace(args)
+    try:
+        if args.stage=='status':print(json.dumps(work.journal.records,indent=2));return 0
+        require_fresh_stage(work.journal,args.stage)
+        work.stage_token=uuid.uuid4().hex
+        work.journal.append('stage-start',{'stage':args.stage,'attempt_id':work.stage_token});work.open()
+        {'deadline':deadline_case,'resource':resource_case,'corrupt':corrupt_case,'finish':finish_case}[args.stage](work)
+        work.journal.append('stage-finished',{'stage':args.stage})
+    except BaseException as error:
+        work.journal.append('stage-refused',{'stage':args.stage,'exception_type':type(error).__name__});raise
+    finally:work.finish()
+    return 0
+
+
+if __name__=='__main__':raise SystemExit(main())
