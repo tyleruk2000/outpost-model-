@@ -1,0 +1,197 @@
+{
+  "scope": "Locally authored random development fixture; no model quality or guarded execution claim",
+  "seed": 42,
+  "parameters": 3480,
+  "tokeniser_revision": "26b0495dfc28835fee4a747f0e4d8dc9dbfb93135d38028965d956b6392366f1",
+  "files": {
+    "model.safetensors": {
+      "bytes": 15352,
+      "sha256": "b8260b86ccae5e13b4cc0902b93d4a62cbbe571311110e7ad62a983be0ced942"
+    },
+    "tokenizer_config.json": {
+      "bytes": 620,
+      "sha256": "312a121ea1121991170ce91e24e06553a19eb9b1c1bcbf95e6093b7e551f4155"
+    },
+    "special_tokens_map.json": {
+      "bytes": 99,
+      "sha256": "8b2257a17ea997bb038f43b133aefec82344ad2b8abc2b8a02a6c0a994ed624e"
+    },
+    "config.json": {
+      "bytes": 855,
+      "sha256": "7132516eefc78aaff40c2dd7a56d0268eab06755f6b8efac3a722c10d2076be5"
+    },
+    "tokenizer.json": {
+      "bytes": 5449,
+      "sha256": "8be80932adb9037797b70806b9cedeb0a5c99f3bffa9d30557b109d347cf7af8"
+    },
+    "generation_config.json": {
+      "bytes": 132,
+      "sha256": "2af3a71b3aaf0ccbcf1b98c43de95b60dc4f9ad487c59de17d73d78e7b2c65eb"
+    }
+  },
+  "serializer_parity": [
+    {
+      "text": "café 🌙",
+      "original_ids": [
+        68,
+        66,
+        71,
+        129,
+        104,
+        222,
+        174,
+        255,
+        236,
+        249
+      ],
+      "reopened_ids": [
+        68,
+        66,
+        71,
+        129,
+        104,
+        222,
+        174,
+        255,
+        236,
+        249
+      ]
+    },
+    {
+      "text": " rain\twater\n",
+      "original_ids": [
+        222,
+        83,
+        66,
+        74,
+        79,
+        199,
+        88,
+        258,
+        70,
+        83,
+        200
+      ],
+      "reopened_ids": [
+        222,
+        83,
+        66,
+        74,
+        79,
+        199,
+        88,
+        258,
+        70,
+        83,
+        200
+      ]
+    },
+    {
+      "text": "<|endoftext|>rain",
+      "original_ids": [
+        1,
+        83,
+        66,
+        74,
+        79
+      ],
+      "reopened_ids": [
+        1,
+        83,
+        66,
+        74,
+        79
+      ]
+    },
+    {
+      "text": "aé中z",
+      "original_ids": [
+        66,
+        129,
+        104,
+        162,
+        118,
+        257,
+        91
+      ],
+      "reopened_ids": [
+        66,
+        129,
+        104,
+        162,
+        118,
+        257,
+        91
+      ]
+    },
+    {
+      "text": "\r\n",
+      "original_ids": [
+        203,
+        200
+      ],
+      "reopened_ids": [
+        203,
+        200
+      ]
+    },
+    {
+      "text": "A quiet harbour café\n",
+      "original_ids": [
+        34,
+        222,
+        82,
+        86,
+        74,
+        70,
+        85,
+        222,
+        73,
+        66,
+        83,
+        67,
+        80,
+        86,
+        83,
+        259,
+        66,
+        71,
+        129,
+        104,
+        200
+      ],
+      "reopened_ids": [
+        34,
+        222,
+        82,
+        86,
+        74,
+        70,
+        85,
+        222,
+        73,
+        66,
+        83,
+        67,
+        80,
+        86,
+        83,
+        259,
+        66,
+        71,
+        129,
+        104,
+        200
+      ]
+    },
+    {
+      "text": "<|endoftext|>",
+      "original_ids": [
+        1
+      ],
+      "reopened_ids": [
+        1
+      ]
+    }
+  ]
+}
