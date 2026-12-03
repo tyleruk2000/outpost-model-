@@ -1,0 +1,6 @@
+{
+  "examples/standard_tools/qwen_examples/protocol.py": "161ae24bc1f6a229cd3060d43cdd039f5073766a2e86d647f00c4564aae280ba",
+  "examples/standard_tools/qwen_examples/identity.py": "721f66da9717b052058bd8c046088a2b5ba7add37a62eeae85360a7285b06d19",
+  "examples/standard_tools/tests/test_qwen_examples_protocol.py": "f2808cd947b207cec423504ef1d546816a860fc6e3ee13efa73f7b840735ffce",
+  "examples/standard_tools/tests/test_qwen_examples_identity.py": "ea391fe08d89b962be2fcc8eae682d3f588fb806b1bca98f51c5c1c1f29da845"
+}

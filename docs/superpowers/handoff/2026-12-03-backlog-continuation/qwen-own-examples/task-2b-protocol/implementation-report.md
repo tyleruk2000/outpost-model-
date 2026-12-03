@@ -1,0 +1,13 @@
+# Task 2b, component 1: unreviewed pure boundary
+
+Base: root 705f8d5, archive in /private/tmp/qwen-own-task2b. No shared/root files changed.
+Patch: /private/tmp/qwen-task2b-component1.patch
+SHA256: e2759d188b4c23bdbd7e3c6d91312e6fd49f0cb1c51327683876822886fdb91c
+
+Implemented four new files: optional qwen_examples/protocol.py, identity.py and their two pure test files. Directional custom frames use original 8192-byte request and 262144-byte reply bounds. Exact per-command request fields carry opaque identities, never paths or source text. Replies carry bounded file receipts, with fixed private-safe error codes. Probe errno accepts only EPERM/EACCES. Strict parsing rejects duplicates/nonfinite/surrogates/bool counters. Sequence monotonicity remains the supervisor's responsibility.
+
+Checkpoint identity structurally binds original asset, examples/split/order/permission, preparation/schedule, tokeniser/template/objective/recipe/runtime/guard/custom source plus private floor, fresh-optimiser origin, CPU and custom kind/version. These are structural helpers only: actual checked receipts must supply digests and current permission checks remain necessary. Exact schedule validation covers 1..12 training IDs for 12 updates; cursor only accepts saved0/1/4/8/12 and exact next cursor. Partition metadata forbids heldout rows in train and vice versa, duplicate IDs and payload paths/text. Its byte cap is the 16MiB combined allowance; future custody must enforce the aggregate budget across retained/staged files, not treat that leaf cap as sufficient admission.
+
+RED: first15 tests failed because implementation absent; next4 failed for identity implementation absent and acceptance of errno2; last1 failed for input receipt implementation absent. Logs /private/tmp/qwen-task2b-red{,2,3}.log. GREEN: explicit pure pytest command against both new files and accepted test_qwen_examples.py: 29 passed in0.10s. Used existing server venv Python and PYTHONPATH pointing only at private optional source. No native packages, child processes, network, model files or downloads used. Full gates intentionally deferred to root serial lane. No numerical claims.
+
+Not implemented: descriptor-custody layer (reuse existing safefs rather than weaker duplication), actual checkpoint tensor/optimiser/RNG save/restore, worker, custom supervisor constructor and command/reply overrides, jobs/store, shared prior-job/thread admission hooks, policy/source inventory or proof. No readiness flag or approved source receipt created. Task2 remains incomplete. Root explicitly approved only this first component pending independent review and adjudication before further runtime construction.
