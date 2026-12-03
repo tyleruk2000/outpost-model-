@@ -17,7 +17,7 @@ from .gpt2_assets import HeldDirectory, bounded_names, digest, read_metadata, st
 @dataclass
 class Job:
     info: c.JobInfo
-    request: c.ScanRequest | c.AdmissionRequest
+    request: c.ScanRequest | c.AdmissionRequest | c.PrepareRequest
     source_id: str
     effective_private: bool
     stop: threading.Event
@@ -28,8 +28,9 @@ class Job:
 
 
 class JobService:
-    def __init__(self, assets, *, lease_factory=None, ownership_reconciled=None, notify=None, start_thread=None):
+    def __init__(self, assets, *, lease_factory=None, ownership_reconciled=None, notify=None, start_thread=None, preparations=None):
         self.assets = assets
+        self.preparations = preparations
         self.root = assets.data_dir / 'gpt2-work'
         self.lease_factory = lease_factory
         self.notify = notify or (lambda _: None)
@@ -50,11 +51,13 @@ class JobService:
                     if set(value) != {'info','request','source_id','effective_private'}:
                         raise ValueError('Job record differs')
                     info = c.JobInfo.model_validate(value['info'])
-                    kind = {'scan':c.ScanRequest, 'admit':c.AdmissionRequest}.get(info.kind)
+                    kind = {'scan':c.ScanRequest, 'admit':c.AdmissionRequest, 'prepare':c.PrepareRequest}.get(info.kind)
                     if kind is None or info.operation_id != name:
                         raise ValueError('Unsupported job recovery')
                     request = kind.model_validate(value['request'])
-                    if request.operation_id != name or value['source_id'] != request.source_id or type(value['effective_private']) is not bool:
+                    if (request.operation_id != name or type(value['effective_private']) is not bool
+                            or not isinstance(value['source_id'],str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}',value['source_id'])
+                            or (info.kind!='prepare' and value['source_id']!=request.source_id)):
                         raise ValueError('Job request identity differs')
                     if info.status in ('queued','running') or (info.status == 'interrupted' and info.error and info.error.code == 'cleanup_unconfirmed'):
                         if ownership_reconciled is None or not ownership_reconciled(info):
@@ -91,11 +94,24 @@ class JobService:
             os.fsync(folder.fd)
         self.notify({'type':'gpt2.job', 'job_id':job.info.job_id, 'status':job.info.status})
 
+    def _request_source(self,kind,request):
+        if kind=='prepare':
+            if self.preparations is None:raise ValueError('Preparation execution is unavailable')
+            source_id,private=self.preparations.metadata(request)
+            if type(private) is not bool:raise ValueError('Invalid preparation privacy')
+        else:
+            source_id,private=request.source_id,False
+        if not isinstance(source_id,str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}',source_id):
+            raise ValueError('Invalid job source')
+        access=self.assets.access(source_id,kind)
+        self.assets._authorise(access,request.confirm_private,kind)
+        return source_id,private or access.effective_private
+
     def submit(self, kind, request):
-        if kind not in ('scan','admit') or not isinstance(request, {'scan':c.ScanRequest,'admit':c.AdmissionRequest}[kind]):
+        kinds={'scan':c.ScanRequest,'admit':c.AdmissionRequest,'prepare':c.PrepareRequest}
+        if kind not in kinds or not isinstance(request,kinds[kind]):
             raise ValueError('Unsupported product job')
-        access = self.assets.access(request.source_id, kind)
-        self.assets._authorise(access, request.confirm_private, kind)
+        source_id,private=self._request_source(kind,request)
         with self._lock:
             if self._closed or self._unreconciled or self.lease_factory is None or any(j.custody is not None for j in self._jobs.values()):
                 raise ValueError('Shared scheduler ownership is unavailable')
@@ -104,33 +120,35 @@ class JobService:
                 job = self._jobs[previous]
                 if job.request != request or job.info.kind != kind:
                     raise ValueError('Conflicting operation retry')
-                return self.get(previous, request.confirm_private)
-            if len(self._jobs) >= 1024:
-                raise ValueError('Job count bound')
-            info = c.JobInfo(job_id='job_'+uuid4().hex, operation_id=request.operation_id,
-                            kind=kind, status='queued', result=None, error=None)
-            job = Job(info, request, request.source_id, access.effective_private, threading.Event())
-            self._jobs[info.job_id] = job
-            self._operations[request.operation_id] = info.job_id
-            self._save(job)
-            job.thread = threading.Thread(target=self._run, args=(job,), name='gpt2-'+info.job_id, daemon=True)
-            try:
-                self.start_thread(job.thread)
-            except BaseException:
-                if job.thread.ident is None:
-                    job.thread = None
-                    job.info = job.info.model_copy(update={'status':'failed', 'result':None,
-                        'error':c.Reason(code='work_refused', message='Background ownership could not be registered. Retry after the lab is idle.')})
-                    self._save(job)
-                raise
-            return info
+            else:
+                if len(self._jobs) >= 1024:
+                    raise ValueError('Job count bound')
+                info = c.JobInfo(job_id='job_'+uuid4().hex, operation_id=request.operation_id,
+                                kind=kind, status='queued', result=None, error=None)
+                job = Job(info, request, source_id, private, threading.Event())
+                self._jobs[info.job_id] = job
+                self._operations[request.operation_id] = info.job_id
+                self._save(job)
+                job.thread = threading.Thread(target=self._run, args=(job,), name='gpt2-'+info.job_id, daemon=True)
+                try:
+                    self.start_thread(job.thread)
+                except BaseException:
+                    if job.thread.ident is None:
+                        job.thread = None
+                        job.info = job.info.model_copy(update={'status':'failed', 'result':None,
+                            'error':c.Reason(code='work_refused', message='Background ownership could not be registered. Retry after the lab is idle.')})
+                        self._save(job)
+                    raise
+                return info
+        return self.get(previous, request.confirm_private)
 
     def _run(self, job):
         def check_stop():
             if job.stop.is_set():
                 raise InterruptedError('Explicit cancellation')
-            self.assets._authorise(self.assets.access(job.source_id, job.info.kind),
-                                   job.request.confirm_private, job.info.kind)
+            source,private=self._request_source(job.info.kind,job.request)
+            if source!=job.source_id or (job.info.kind=='prepare' and private!=job.effective_private):
+                raise PermissionError('Preparation source or privacy changed')
         entered = False
         try:
             check_stop()
@@ -145,8 +163,10 @@ class JobService:
                 self._save(job)
             if job.info.kind == 'scan':
                 result = self.assets.scan_source(job.request, self.assets.access(job.source_id,'scan'), check_stop)
-            else:
+            elif job.info.kind=='admit':
                 result = self.assets.admit_asset(job.request, lease=lease, check_stop=check_stop)
+            else:
+                result = self.preparations.execute(job.request,lease=lease,check_stop=check_stop)
             check_stop(); lease.assert_active()
             with self._lock:
                 job.info = job.info.model_copy(update={'status':'complete','result':result})
@@ -210,24 +230,27 @@ class JobService:
 
     def get(self, job_id, confirm_private=False):
         with self._lock:
-            job = self._jobs.get(job_id)
-            if job is None:
-                raise ValueError('Unknown product job')
-            access = self.assets.access(job.source_id, job.info.kind)
-            if (job.effective_private or access.effective_private) and not confirm_private:
-                raise PermissionError('Private job results need current access and acknowledgement')
-            if job.info.kind == 'admit' and isinstance(job.info.result, c.AssetInfo):
-                if job.info.result.source_id != job.source_id:
-                    raise ValueError('Job result source differs')
-                result = self.assets.asset_view(job.info.result, confirm_private)
-                return job.info.model_copy(update={'result':result})
-            return job.info
+            job=self._jobs.get(job_id)
+            if job is None:raise ValueError('Unknown product job')
+            info,request,source_id,private=job.info,job.request,job.source_id,job.effective_private
+        # Content checks can read held preparation files; never do this while
+        # holding the job lock needed by cancellation, shutdown or completion.
+        source,current_private=self._request_source(info.kind,request.model_copy(update={'confirm_private':confirm_private}))
+        if source!=source_id:raise ValueError('Job result source differs')
+        if (private or current_private) and not confirm_private:
+            raise PermissionError('Private job results need current access and acknowledgement')
+        if info.kind=='admit' and isinstance(info.result,c.AssetInfo):
+            if info.result.source_id!=source_id:raise ValueError('Job result source differs')
+            return info.model_copy(update={'result':self.assets.asset_view(info.result,confirm_private)})
+        if info.kind=='prepare' and isinstance(info.result,c.PreparationInfo):
+            return info.model_copy(update={'result':self.preparations.view(request,info.result,confirm_private)})
+        return info
 
     def stop(self, job_id, confirm_private=False):
+        info=self.get(job_id,confirm_private)
         with self._lock:
-            info = self.get(job_id, confirm_private)
             self._jobs[job_id].stop.set()
-            return info
+        return info
 
     def active(self):
         with self._lock:

@@ -12,6 +12,7 @@ from modellab.tuning.chat_ownership import assert_jobs_settled
 
 from .gpt2_assets import AssetService, GuardedExecutor, Permission, digest
 from .gpt2_jobs import JobService
+from .gpt2_prepare_jobs import PreparationJobs
 
 
 def open_services(data_dir, worker, bus, *, host=None):
@@ -41,7 +42,8 @@ def open_services(data_dir, worker, bus, *, host=None):
         return worker.auxiliary_job(operation_id=operation_id, kind=kind, check_stop=check_stop)
 
     assets.permission = permission
-    jobs = JobService(assets, lease_factory=lease_factory, ownership_reconciled=reconciled,
+    preparations = PreparationJobs(assets, lease_verifier=worker.verifies_auxiliary_lease)
+    jobs = JobService(assets, lease_factory=lease_factory, ownership_reconciled=reconciled, preparations=preparations,
                       notify=bus.publish,
                       start_thread=lambda thread: retention_host.start_thread(thread, host=host))
     return assets, jobs

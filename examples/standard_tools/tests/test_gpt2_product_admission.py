@@ -235,12 +235,14 @@ def test_source_lock_and_metadata_bounds_match_frozen_dependencies():
     required.update({'server/modellab/fine_tuning/gpt2_services.py',
         'server/modellab/fine_tuning/gpt2_preparation.py',
         'examples/standard_tools/gpt2_product/preparation.py',
-        'server/modellab/training/auxiliary.py','server/modellab/training/worker.py'})
+        'server/modellab/training/auxiliary.py','server/modellab/training/worker.py',
+        'server/modellab/tuning/chat_ownership.py'})
     required.update({'examples/standard_tools/gpt2_product/execution.py',
         'examples/standard_tools/gpt2_product/training.py',
         'examples/standard_tools/gpt2_tuning/recipe.py',
         'examples/standard_tools/gpt2_tuning/checkpoint.py'})
     required.add('server/modellab/fine_tuning/gpt2_runtime.py')
+    required.add('server/modellab/fine_tuning/gpt2_prepare_jobs.py')
     assert set(lock)==required
     from gpt2_product.supervision import checked_sources
     assert checked_sources() == hashlib.sha256(json.dumps(lock, sort_keys=True, separators=(',', ':')).encode()).hexdigest()

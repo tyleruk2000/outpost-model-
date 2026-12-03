@@ -427,3 +427,62 @@ def open_preparation(data_dir,preparation_id,revision,consent,*,authorize_asset,
     except BaseException:
         held.close()
         raise
+
+
+def read_preparation_info(data_dir,preparation_id,revision,consent,*,authorize_asset,check_stop=lambda:None):
+    """Read an immutable saved preview without a dataset child or retokenisation.
+
+    Current dataset metadata and asset authority still gate private text. This
+    reads recorded preparation evidence; fresh Start uses open_preparation's
+    stronger source-content reconstruction and comparison.
+    """
+    from modellab.fine_tuning.gpt2_contracts import AssetInfo
+    if (not isinstance(preparation_id,str) or not re.fullmatch('[0-9a-f]{32}',preparation_id)
+            or not isinstance(revision,str) or not re.fullmatch('[0-9a-f]{64}',revision) or type(consent) is not bool):
+        raise ValueError('Invalid saved preparation request')
+    with ExitStack() as held:
+        folder=held.enter_context(Folder.anchored(Path(data_dir).resolve()/'gpt2-preparations'/preparation_id))
+        marker_file=CompletedFile.capture(folder,'info.json')
+        if marker_file.size>65536:raise ValueError('Preparation metadata exceeds bound')
+        with marker_file.open() as stream:marker_raw=_read_bounded(stream,65536)
+        marker=json.loads(marker_raw)
+        if (not isinstance(marker,dict) or canonical(marker)!=marker_raw or set(marker)!={'preparation_id','revision','asset','dataset_id','dataset_revision','effective_private'}
+                or marker['preparation_id']!=preparation_id or marker['revision']!=revision
+                or type(marker['effective_private']) is not bool):raise ValueError('Saved preparation metadata differs')
+        asset=AssetInfo.model_validate(marker['asset'])
+        if (marker['effective_private'] or asset.effective_private) and not consent:raise PermissionError('Confirm private preparation use')
+        def admit(info):
+            _admit(info,marker['dataset_revision'],consent)
+            if info.status!='ready':raise ValueError('Selected dataset is not ready')
+        info=held.enter_context(store.using_dataset(Path(data_dir),marker['dataset_id'],admit=admit,
+            max_metadata_bytes=MAX_METADATA_BYTES,verify_linked=False))
+        expected_metadata=asdict(info)
+        base=_authority(asset,authorize_asset)
+        body_file=CompletedFile.capture(folder,'prepared.json')
+        if body_file.size>MAX_PREPARATION_BYTES:raise ValueError('Saved preparation exceeds bound')
+        with body_file.open() as stream:raw=_read_bounded(stream,MAX_PREPARATION_BYTES)
+        body=json.loads(raw)
+        if (not isinstance(body,dict) or canonical(body)!=raw or set(body)!={'version','asset','document','preparation','consent','revision'}
+                or type(body['version']) is not int or body['version']!=1 or type(body['consent']) is not bool
+                or body['revision']!=revision or digest({k:v for k,v in body.items() if k!='revision'})!=revision
+                or AssetInfo.model_validate(body['asset'])!=asset
+                or not isinstance(body['document'],dict)
+                or body['document'].get('dataset_id')!=marker['dataset_id']
+                or body['document'].get('dataset_revision')!=marker['dataset_revision']):
+            raise ValueError('Saved preparation bytes differ')
+        try:
+            _validate_result(body['document'],asset,body['preparation'],base)
+        except (KeyError,TypeError,AttributeError,IndexError,OverflowError):
+            raise ValueError('Malformed saved preparation evidence') from None
+        result=_public_info(preparation_id,revision,asset,body['document'],body['preparation'])
+        if result.effective_private!=marker['effective_private']:raise ValueError('Saved preparation privacy differs')
+        check_stop()
+        for handle,content in ((marker_file,marker_raw),(body_file,raw)):
+            if handle.sha256(65536,lambda _:check_stop())!=hashlib.sha256(content).hexdigest():
+                raise ValueError('Saved preparation changed during read')
+        current=store.get_dataset(Path(data_dir),marker['dataset_id'],admit=admit,
+            max_metadata_bytes=MAX_METADATA_BYTES,verify_linked=False)
+        if asdict(current)!=expected_metadata or _authority(asset,authorize_asset)!=base:
+            raise ValueError('Saved preparation authority changed')
+        check_stop()
+        return result

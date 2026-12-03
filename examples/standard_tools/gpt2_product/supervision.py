@@ -100,8 +100,10 @@ SOURCE_FILES=(
     'server/modellab/fine_tuning/gpt2_routes.py',
     'server/modellab/fine_tuning/gpt2_services.py',
     'server/modellab/fine_tuning/gpt2_runtime.py',
+    'server/modellab/fine_tuning/gpt2_prepare_jobs.py',
     'server/modellab/training/auxiliary.py',
     'server/modellab/training/worker.py',
+    'server/modellab/tuning/chat_ownership.py',
 )
 
 

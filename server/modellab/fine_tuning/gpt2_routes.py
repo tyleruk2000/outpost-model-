@@ -59,6 +59,12 @@ def admit(request: Request, body: c.AdmissionRequest):
     return jobs.submit('admit', body)
 
 
+@router.post('/prepare', response_model=c.JobInfo)
+def prepare(request: Request, body: c.PrepareRequest):
+    _, jobs = services(request)
+    return jobs.submit('prepare', body)
+
+
 @router.get('/jobs/{job_id}', response_model=c.JobInfo)
 def job(request: Request, job_id: str, confirm_private: bool = False):
     _, jobs = services(request)

@@ -140,12 +140,14 @@ def _gpt2_operation(root, name, budget):
         if not isinstance(value, dict) or set(value) != {'info', 'request', 'source_id', 'effective_private'}:
             raise ValueError('Unexpected operation metadata')
         info = c.JobInfo.model_validate(value['info'])
-        request_type = {'scan': c.ScanRequest, 'admit': c.AdmissionRequest}.get(info.kind)
+        request_type = {'scan': c.ScanRequest, 'admit': c.AdmissionRequest, 'prepare': c.PrepareRequest}.get(info.kind)
         if request_type is None:
             raise ValueError('Unsupported operation kind')
         request = request_type.model_validate(value['request'])
         if (info.operation_id != name or request.operation_id != name
-                or request.source_id != value['source_id'] or type(value['effective_private']) is not bool):
+                or not isinstance(value['source_id'], str) or not re.fullmatch('[A-Za-z0-9][A-Za-z0-9_-]{0,127}', value['source_id'])
+                or (info.kind != 'prepare' and request.source_id != value['source_id'])
+                or type(value['effective_private']) is not bool):
             raise ValueError('Operation identity differs')
         children = 0
         for entry in _entries(operation, budget):

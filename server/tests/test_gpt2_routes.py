@@ -63,3 +63,15 @@ def test_existing_access_middleware_denies_unauthenticated_remote_action(tmp_pat
         response = browser.post('/api/fine-tuning/gpt2/scan', json=request(assets).model_dump())
     assert response.status_code == 401
     assert not assets._scans
+
+
+def test_prepare_route_is_explicit_strict_and_no_store(client):
+    from modellab.fine_tuning import gpt2_contracts as c
+    from test_gpt2_jobs import preparation_provider
+    browser,_,jobs=client;jobs.preparations=preparation_provider()
+    body=c.contract_examples()['PrepareRequest']
+    response=browser.post('/api/fine-tuning/gpt2/prepare',json={**body,'path':'/private/model'})
+    assert response.status_code==422 and not jobs.active()
+    response=browser.post('/api/fine-tuning/gpt2/prepare',json=body)
+    assert response.status_code==200 and response.json()['kind']=='prepare'
+    assert response.headers['cache-control']=='no-store'
