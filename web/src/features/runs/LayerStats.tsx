@@ -4,7 +4,7 @@
  * of them, a table of their norms at that evaluation.
  */
 
-import { memo, useId, useMemo, useRef, useState } from "react";
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LayerStat, RunEvalRow } from "../../api/types";
 import { formatValue } from "../../components/chart";
 import type { EvaluationSelection } from "./RunCharts";
@@ -41,6 +41,14 @@ export const LayerStats = memo(function LayerStats({ evals, selectedMarkers, sel
   const pickerId = useId();
   const sliderId = useId();
   const slider = useRef<HTMLInputElement>(null);
+  const focusStep = useRef<number | undefined>(undefined);
+  const selectedStep = selection?.step;
+  useLayoutEffect(() => {
+    const requested = focusStep.current;
+    if (requested === undefined) return;
+    focusStep.current = undefined;
+    if (requested === selectedStep) slider.current?.focus();
+  }, [selectedStep]);
   const latest = useMemo(() => evals.findLast(row => row.layers.length), [evals]);
   const names = useMemo(() => latest?.layers.map(layer => layer.name) ?? [], [latest]);
   const [chosenName, setChosenName] = useState<string | null>(null);
@@ -76,8 +84,8 @@ export const LayerStats = memo(function LayerStats({ evals, selectedMarkers, sel
     <p role="status">No layer statistics were recorded at step {formatCount(step)}.</p>
     {selection && latest && <div>
       <button type="button" className="button button--small" onClick={() => {
+        focusStep.current = latest.step;
         selection.select(latest.step);
-        requestAnimationFrame(() => slider.current?.focus());
       }}>
         Read the latest recorded evaluation
       </button>

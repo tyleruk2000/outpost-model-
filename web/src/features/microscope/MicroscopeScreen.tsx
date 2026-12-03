@@ -6,7 +6,7 @@ import { lazy, Suspense, useCallback, useEffect, useId, useImperativeHandle, use
 import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
 import { readOnlyRunsQuery } from "../../api/queries";
-import type { PrivateModelWarning, RunInfo } from "../../api/types";
+import type { PrivateModelWarning, RunInfo, SavedModelFormat } from "../../api/types";
 import { Page } from "../../components/Page";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -150,6 +150,8 @@ function OffOrMissing({ run, selection, steps, refresh }: {
     action={<Link to="/storage">Open Storage</Link>} />;
   if (run.checkpoint_operation_pending) return <Empty title="A saved-weights operation is pending"
     hint="Open Runs to check the pending operation before opening a saved step here." action={openRun} />;
+  if (selection.format === "invalid") return <Empty title="Requested saved format unavailable"
+    hint="Choose a saved step, or return to the run to open an available file." action={openRun} />;
   if (step !== undefined) return <Empty title="Requested step unavailable"
     hint="The requested step does not name a saved checkpoint or snapshot for this run. Choose a different saved step or refresh the list."
     action={<button className="button button--small" type="button" onClick={refresh}>Refresh saved steps</button>} />;
@@ -196,6 +198,7 @@ type FrameNavigation = Pick<NavigationOptions, "position" | "frame"> & { entry: 
 interface SelectedProps {
   run: RunInfo;
   step: number;
+  pinnedFormat?: SavedModelFormat;
   compare?: number;
   comparisonChoice: MicroscopeRoute["compare"];
   comparisonUnavailable: boolean;
@@ -220,7 +223,7 @@ function PanelReady() {
   return null;
 }
 
-function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUnavailable, stage, view, requestedTensor,
+function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice, comparisonUnavailable, stage, view, requestedTensor,
   requestedTensorRow, openTensorRow, onStage, pins, confirmed, onPrivateRefusal, entry, frameNavigation,
   move, manualStep, reopenSelection, comparisonMatches, recorded, authorise }: SelectedProps & {
   confirmed: boolean;
@@ -300,7 +303,7 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
     runId: run.id, step, compare, confirmPrivate: confirmed, pins, onPrivateRefusal, entry, frame: frameNavigation?.frame,
     catalogueFormats: `${run.checkpoints.includes(step)}:${compare === undefined ? "" : run.checkpoints.includes(compare)}`,
     primaryRevision: recorded?.point.revision ?? undefined,
-    primaryFormat: recorded?.point.generation?.format,
+    primaryFormat: recorded?.point.generation?.format ?? pinnedFormat,
     authorise,
   });
   const primaryResult = progress?.primary;
@@ -454,20 +457,20 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
       : pins.get(key) ?? frameHistory.extra(run.id, selectedStep);
     if (recorded && !revision) throw new ApiError({ status: 409, code: "checkpoint_revision_unavailable",
       message: "Choose a verified comparison save first." });
-    const format = selectedStep === step ? recorded?.point.generation?.format : undefined;
+    const format = selectedStep === step ? recorded?.point.generation?.format ?? pinnedFormat : undefined;
     const observed = await observeStep(run.id, selectedStep, confirmed, revision ?? undefined, signal, undefined, format);
     if (!canReadSavedEvidence(authorise, signal)) throw new DOMException("Inspection ended.", "AbortError");
     if (!recorded) frameHistory.pinExtra(run.id, selectedStep, observed.selection.revision);
     return observed.selection;
   }
   const architecturePath = canInspectSave
-    ? `/microscope?${microscopeSearch({ runId: run.id, step, compare, panel: stage, view: "architecture" })}` : undefined;
+    ? `/microscope?${microscopeSearch({ runId: run.id, step, compare, format: pinnedFormat, panel: stage, view: "architecture" })}` : undefined;
   const frequencyPath = canInspectSave && stage === "tokeniser"
-    ? `/microscope?${microscopeSearch({ runId: run.id, step, compare, panel: stage, view: "token-frequencies" })}` : undefined;
+    ? `/microscope?${microscopeSearch({ runId: run.id, step, compare, format: pinnedFormat, panel: stage, view: "token-frequencies" })}` : undefined;
   const promptLabel = promptStages[stage as keyof typeof promptStages];
   const promptLink = canInspectSave && promptLabel ? {
     label: promptLabel,
-    path: `/microscope?${microscopeSearch({ runId: run.id, step, compare, panel: stage, view: "prompt" })}`,
+    path: `/microscope?${microscopeSearch({ runId: run.id, step, compare, format: pinnedFormat, panel: stage, view: "prompt" })}`,
   } : undefined;
   const notice = playback.status === "inventory" ? "Checking which saved files belong to this playback." :
     playback.status === "opening" ? "Checking the selected save and its open view." :
@@ -534,7 +537,7 @@ function VerifiedWorkspace({ run, step, compare, comparisonChoice, comparisonUna
         <ProcessDiagram stage={stage} onChange={onStage} manifest={primary?.manifest} run={run}
           positions={retainedPositions}
           architecturePath={architecturePath} frequencyPath={frequencyPath} promptLink={promptLink} />
-        {primary && comparison && <SavedComparison run={run} primary={primary.manifest} comparison={comparison.manifest} />}
+        {primary && comparison && <SavedComparison run={run} primary={primary.manifest} comparison={comparison.manifest} format={primary.selection.format} />}
         {primary && <SavedSources key={primary.selection.revision} primary={primary} comparison={comparison} />}
       </>
       : view !== "embeddings" && canInspectSave && <Suspense fallback={<Loading label={`Opening ${viewLabels[view].toLowerCase()}`} />}>
@@ -666,7 +669,8 @@ function SavedMicroscope() {
   const steps = run ? savedSteps(run) : [];
   // Record the newest available save as soon as one is chosen by default. Later
   // run events can add choices but cannot move the step the address now names.
-  const step = requested.step ?? steps.at(-1);
+  const step = requested.step ?? (requested.format === undefined ? steps.at(-1) : "invalid");
+  const pinnedFormat = typeof step === "number" && requested.format !== "invalid" ? requested.format : undefined;
   const view = requested.view;
   const stageForView: Partial<Record<NonNullable<MicroscopeRoute["view"]>, StageId>> = {
     architecture: "layers", tensors: "update", targets: "loss", "token-frequencies": "tokeniser",
@@ -716,11 +720,13 @@ function SavedMicroscope() {
     return entry;
   }
   const onStage = (panel: StageId) => change({ ...selection, panel });
+  const moveStep = (next: number, options?: NavigationOptions) =>
+    change({ ...selection, step: next, format: next === step ? selection.format : undefined }, options);
   function openTensorRow(source: EmbeddingSource, row: number) {
     if (source.run_id !== run?.id || !steps.includes(source.step) || !Number.isSafeInteger(row) || row < 0) return;
     // The numerical row link is held in this workspace only, outside navigation history.
     rowLink.current = { source, row };
-    change({ runId: source.run_id, step: source.step, view: "tensors", tensor: "tok_emb.weight" }, {
+    change({ runId: source.run_id, step: source.step, format: source.format, view: "tensors", tensor: "tok_emb.weight" }, {
       frame: { step: source.step, revision: source.revision, format: source.format },
     });
   }
@@ -728,7 +734,7 @@ function SavedMicroscope() {
   const canCompare = typeof compare === "number" && steps.includes(compare) && compare !== step;
   const comparisonMatches = typeof compare === "number" && compare === step && steps.includes(compare);
   const comparisonUnavailable = compare !== undefined && !canCompare && !comparisonMatches;
-  const canOpen = run?.kind === "gpt" && typeof step === "number" && steps.includes(step) &&
+  const canOpen = run?.kind === "gpt" && requested.format !== "invalid" && typeof step === "number" && steps.includes(step) &&
     !archiveOffline(run) && !run.checkpoint_operation_pending;
   return <Page title={TITLE} lede={LEDE}>
       <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
@@ -738,7 +744,7 @@ function SavedMicroscope() {
         {!!catalogue.data.length && <ChooseModel runs={catalogue.data} steps={steps} selection={selection} onChange={change}
           onStep={next => {
             if (manualStep.current) manualStep.current(next);
-            else change({ ...selection, step: next });
+            else moveStep(next);
           }} />}
         <nav className="microscope-views" aria-label="Microscope views">
           {[undefined, ...microscopeViews].map(target => <Link className="button" key={target ?? "stages"}
@@ -748,11 +754,11 @@ function SavedMicroscope() {
         {canOpen ? <>
           {comparisonUnavailable && <Empty title="Requested comparison unavailable"
             hint="Clear this comparison, or choose another saved step when one is available." />}
-          {pins ? <SelectedWorkspace key={run.id} run={run} step={step} compare={canCompare ? compare : undefined} comparisonChoice={compare}
+          {pins ? <SelectedWorkspace key={run.id} run={run} step={step} pinnedFormat={pinnedFormat} compare={canCompare ? compare : undefined} comparisonChoice={compare}
             comparisonUnavailable={comparisonUnavailable} stage={stage} view={view} requestedTensor={requested.tensor}
             onStage={onStage} pins={pins} requestedTensorRow={requestedTensorRow} onClearTensorRow={clearTensorRow}
             openTensorRow={openTensorRow} entry={entry} frameNavigation={frameNavigation} comparisonMatches={comparisonMatches}
-            manualStep={manualStep} move={(step, options) => change({ ...selection, step }, options)}
+            manualStep={manualStep} move={moveStep}
             reopenSelection={step => change(selection, { reopen: step })} />
             : <Empty title="Saved history entry expired" hint="Reopen this step to check the currently available file."
               action={<button className="button button--small" type="button" onClick={() => change(selection, { reopen: step })}>

@@ -1,3 +1,5 @@
+import type { SavedModelFormat } from "../../api/types";
+
 export const stageIds = ["text", "tokeniser", "ids", "embeddings", "layers", "predictions", "loss", "gradients", "update"] as const;
 export type StageId = typeof stageIds[number];
 export const microscopeViews = ["architecture", "tensors", "targets", "token-frequencies", "embeddings", "debugger", "prompt", "metrics"] as const;
@@ -8,6 +10,7 @@ type RequestedStep = number | "invalid";
 export interface MicroscopeRoute {
   runId?: string;
   step?: RequestedStep;
+  format?: SavedModelFormat | "invalid";
   compare?: RequestedStep;
   panel?: StageId;
   view?: MicroscopeView;
@@ -22,6 +25,13 @@ function readStep(search: URLSearchParams, field: "step" | "compare"): Requested
     ? Number(value) : "invalid";
 }
 
+export function readSavedModelFormat(search: URLSearchParams, field = "format"): MicroscopeRoute["format"] {
+  const formats = search.getAll(field);
+  if (!formats.length) return undefined;
+  const [format] = formats;
+  return formats.length === 1 && (format === "checkpoint" || format === "snapshot") ? format : "invalid";
+}
+
 export function readMicroscopeRoute(search: URLSearchParams): MicroscopeRoute {
   const runs = search.getAll("run");
   const panel = stageIds.find(id => id === search.get("panel"));
@@ -30,11 +40,11 @@ export function readMicroscopeRoute(search: URLSearchParams): MicroscopeRoute {
   const view = views.length === 1 ? microscopeViews.find(value => value === views[0]) : undefined;
   const tensors = search.getAll("tensor");
   const tensor = view === "tensors" && tensors.length === 1 && tensorName.test(tensors[0] ?? "") ? tensors[0] : undefined;
-  return { runId, step: readStep(search, "step"), compare: readStep(search, "compare"), panel, view, tensor };
+  return { runId, step: readStep(search, "step"), format: readSavedModelFormat(search), compare: readStep(search, "compare"), panel, view, tensor };
 }
 
 /** A recorded reply uses an opaque key for A. Ordinary selection uses saved-step choices. */
-export function microscopeSearch({ runId, step, compare, panel, view, tensor, reply }: MicroscopeRoute & {
+export function microscopeSearch({ runId, step, format, compare, panel, view, tensor, reply }: MicroscopeRoute & {
   reply?: string | null;
 }): URLSearchParams {
   const search = new URLSearchParams();
@@ -43,6 +53,7 @@ export function microscopeSearch({ runId, step, compare, panel, view, tensor, re
   for (const [key, value] of [["step", reply ? undefined : step], ["compare", compare]] as const) {
     if (value !== undefined) search.set(key, typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? String(value) : "invalid");
   }
+  if (!reply && format !== undefined) search.set("format", format);
   if (panel) search.set("panel", panel);
   if (view) search.set("view", view);
   if (view === "tensors" && tensor && tensorName.test(tensor)) search.set("tensor", tensor);

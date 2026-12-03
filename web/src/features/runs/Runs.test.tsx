@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Link, Route, Routes } from "react-router";
+import { Link, Route, Routes, useNavigate } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LayerStat, RunEvalRow, RunInfo, RunMetrics, RunStepRow, TokeniserInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
@@ -474,6 +474,103 @@ describe("Run view", () => {
     expect(readings.getByRole("button", { name: "Step 0" })).toHaveAttribute("aria-pressed", "true");
     expect(layers.getByRole("table", { name: /evaluation step 0/ })).toHaveTextContent("No preceding update");
     expect(fetch.mock.calls.some(([url]) => String(url).includes("/snippets/") || String(url).endsWith("/model-state"))).toBe(false);
+  });
+
+  it("reads the real save at the chosen loss step and keeps the choice after returning", async () => {
+    const user = userEvent.setup();
+    let record = run({ checkpoints: [0, 3], snapshots: [2], steps_available: [0, 2, 3], step: 3 });
+    fakeFetch(routes({
+      [`/api/runs/${RUN_ID}`]: () => ({ body: record }),
+      [`/api/runs/${RUN_ID}/metrics`]: { body: {
+        steps: [step(1, 3.229), step(2, 3.202), step(3, 3.19)],
+        evals: [
+          evalRow(1, "a"),
+          { ...evalRow(2, "b"), train_loss: 3.204, val_loss: 3.198 },
+          evalRow(3, "c"),
+        ],
+      } },
+    }));
+    function DeeperReading() {
+      const navigate = useNavigate();
+      return <button onClick={() => navigate(-1)}>Back to run</button>;
+    }
+    const { client } = renderWithApp(<Routes>
+      <Route path="/runs/*" element={<RunsScreen />} />
+      <Route path="/microscope" element={<DeeperReading />} />
+    </Routes>, { path: `/runs/${RUN_ID}` });
+    const loss = within(await screen.findByRole("region", { name: "Loss" }));
+    const chart = loss.getByRole("group", { name: /Loss against step: use/ });
+    chart.focus();
+    await user.keyboard("{Home}");
+    expect(loss.getByTestId("chart-readout")).toHaveTextContent("Step 0: Selected step. No measurement");
+    expect(chart.querySelectorAll(".chart__cursor circle")).toHaveLength(0);
+    expect(loss.getByText("Step 0 · starting weights · checkpoint")).toBeVisible();
+    expect(loss.getByRole("link", { name: "Follow a training example at step 0" }))
+      .toHaveAttribute("href", `/learn/follow?run=${RUN_ID}&step=0&format=checkpoint`);
+
+    await user.keyboard("{ArrowRight}");
+    expect(loss.getByText("Step 1 · no saved weights")).toBeVisible();
+    expect(loss.queryByRole("link", { name: /Open model diagram at step/ })).not.toBeInTheDocument();
+    await user.keyboard("{ArrowRight}");
+    expect(loss.getByTestId("chart-readout")).toHaveTextContent(
+      "Update batch loss 3.202, Sampled training loss 3.204, Validation loss on held-back text 3.198");
+    expect(loss.getByText("Step 2 · weights-only snapshot")).toBeVisible();
+    const explore = loss.getByRole("link", { name: "Open model diagram at step 2" });
+    expect(explore).toHaveAttribute("href", `/microscope?run=${RUN_ID}&step=2&format=snapshot&view=architecture`);
+    await user.click(explore);
+    record = { ...record, checkpoints: [0, 2, 3] };
+    act(() => client.setQueryData(["runs", RUN_ID], record));
+    await user.click(await screen.findByRole("button", { name: "Back to run" }));
+    const returned = within(await screen.findByRole("region", { name: "Loss" }));
+    expect(returned.getByTestId("chart-readout")).toHaveTextContent("Step 2: Selected step");
+    expect(returned.getByRole("link", { name: "Open model diagram at step 2" }))
+      .toHaveAttribute("href", `/microscope?run=${RUN_ID}&step=2&format=snapshot&view=architecture`);
+    record = { ...record, snapshots: [] };
+    act(() => client.setQueryData(["runs", RUN_ID], record));
+    expect(await returned.findByText("Step 2 · selected snapshot unavailable")).toBeVisible();
+    expect(returned.queryByRole("link", { name: "Open model diagram at step 2" })).not.toBeInTheDocument();
+  });
+
+  it("pins the current default before opening its model and restores it after a new evaluation", async () => {
+    const user = userEvent.setup();
+    let record = run({ snapshots: [2], steps_available: [2], step: 2 });
+    let measured = metrics;
+    fakeFetch(routes({
+      [`/api/runs/${RUN_ID}`]: () => ({ body: record }),
+      [`/api/runs/${RUN_ID}/metrics`]: () => ({ body: measured }),
+    }));
+    function DeeperReading() {
+      const navigate = useNavigate();
+      return <button onClick={() => navigate(-1)}>Back to run</button>;
+    }
+    const { client } = renderWithApp(<Routes>
+      <Route path="/runs/*" element={<RunsScreen />} />
+      <Route path="/microscope" element={<DeeperReading />} />
+    </Routes>, { path: `/runs/${RUN_ID}?step=2` });
+    await user.click(await screen.findByRole("link", { name: "Open model diagram at step 2" }));
+    record = { ...record, checkpoints: [3], steps_available: [2, 3], step: 3 };
+    measured = { steps: [...metrics.steps, step(3)], evals: [...metrics.evals, evalRow(3, "later")] };
+    act(() => { client.setQueryData(["runs", RUN_ID], record); });
+    await user.click(await screen.findByRole("button", { name: "Back to run" }));
+    const loss = within(await screen.findByRole("region", { name: "Loss" }));
+    expect(await screen.findByRole("link", { name: "Read training measurements at saved step 2" })).toBeVisible();
+    expect(loss.getByRole("link", { name: "Open model diagram at step 2" }))
+      .toHaveAttribute("href", `/microscope?run=${RUN_ID}&step=2&format=snapshot&view=architecture`);
+  });
+
+  it("does not substitute another loss reading for a stale saved choice", async () => {
+    fakeFetch(routes({
+      [`/api/runs/${RUN_ID}`]: { body: run({ checkpoints: [0, 2], steps_available: [0, 2] }) },
+    }));
+    renderAt(`/runs/${RUN_ID}?lossStep=99`);
+    const loss = within(await screen.findByRole("region", { name: "Loss" }));
+    expect(loss.getByText(/The requested loss step is unavailable/)).toBeVisible();
+    expect(loss.queryByRole("link", { name: /Open model diagram at step/ })).not.toBeInTheDocument();
+    const chart = loss.getByRole("group", { name: /Loss against step: use/ });
+    chart.focus();
+    await userEvent.keyboard("{Home}");
+    expect(loss.queryByText(/The requested loss step is unavailable/)).not.toBeInTheDocument();
+    expect(loss.getByRole("link", { name: "Open model diagram at step 0" })).toBeVisible();
   });
 
   it("does not apply one run's linked evaluation choice to another run", async () => {

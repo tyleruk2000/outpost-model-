@@ -198,3 +198,34 @@ it("cancels an unfinished read when a new link names another run, step and revis
   expect(JSON.parse(String(request[1]?.body))).toMatchObject({step:2,expected_revision:revision});
   expect(fetch.mock.calls.filter(([url])=>String(url).includes("/model-targets/read"))).toHaveLength(1);
 });
+
+it("refuses another file format for a linked training example before reading its text", async () => {
+  const user = userEvent.setup();
+  const both = { ...run, checkpoints: [0, 2], snapshots: [2], steps_available: [0, 2] };
+  const endpoint = `/api/runs/${run.id}/model-state`;
+  const fetch = fakeFetch({
+    "/api/runs?read_only=true": { body: [both] },
+    "/api/datasets/123456789abc": { body: { id: "123456789abc", private: false } },
+    [`POST ${endpoint}`]: { body: { ...manifest, step: 2, format: "checkpoint" } },
+  });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter initialEntries={[`/learn/follow?run=${run.id}&step=2&format=snapshot`]}><FollowScreen /></MemoryRouter>
+  </QueryClientProvider>);
+  const begin = await screen.findByRole("button", { name: "Follow this example" });
+  await waitFor(() => expect(begin).toBeEnabled());
+  await user.click(begin);
+  expect(await screen.findByRole("alert")).toHaveTextContent("The server did not verify the selected saved state.");
+  expect(fetch.mock.calls.filter(([url]) => url === "/api/model-targets/read")).toHaveLength(0);
+  const [, init] = fetch.mock.calls.find(([url]) => url === endpoint)!;
+  expect(JSON.parse(String(init?.body))).toMatchObject({ step: 2, format: "snapshot" });
+});
+
+it.each(["?format=snapshot", "?run=invalid&step=0&format=checkpoint", `?run=${run.id}&step=0&step=2&format=snapshot`])(
+  "refuses an exact format link with malformed save coordinates %s", async search => {
+    const fetch = fakeFetch({});
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[`/learn/follow${search}`]}><FollowScreen /></MemoryRouter>
+    </QueryClientProvider>);
+    expect(await screen.findByRole("heading", { name: "Requested save unavailable" })).toBeVisible();
+    expect(fetch).not.toHaveBeenCalled();
+  });

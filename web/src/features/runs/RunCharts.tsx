@@ -5,16 +5,23 @@ import { VisualReading } from "../../components/VisualReading";
  * draws, so evaluations arriving do not redraw the step charts and the other way round.
  */
 
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useState, type MouseEvent } from "react";
+import { Link } from "react-router";
 import type { RunEvalRow, RunStepRow } from "../../api/types";
 import { formatValue, nearestIndex, type Point } from "../../components/chart";
 import { formatCount } from "../../components/format";
 import { LineChart, type ChartMarker } from "../../components/LineChart";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { TableScroll } from "../../components/TableScroll";
+import { microscopeSearch, type MicroscopeRoute } from "../microscope/paths";
 import { formatLoss } from "./queries";
 
-export type EvaluationSelection = { step: number | undefined; select: (step: number) => void };
+export type EvaluationSelection = {
+  step: number | undefined;
+  format?: MicroscopeRoute["format"];
+  select: (step: number) => void;
+  open?: (event: MouseEvent<HTMLAnchorElement>, path: string, step: number) => void;
+};
 
 export interface LossChartProps {
   steps: RunStepRow[];
@@ -26,6 +33,7 @@ export interface LossChartProps {
   reproduceRunId?: string;
   /** Available checkpoints and snapshots, an empty list for offline weights, or undefined for an older run. */
   savedSteps: number[] | undefined;
+  snapshots?: number[];
   selectedMarkers?: ChartMarker[];
   selection?: EvaluationSelection;
 }
@@ -61,8 +69,8 @@ function recordedLoss(loss: number | undefined) {
   return loss !== undefined && Number.isFinite(loss) ? formatLoss(loss) : "Not recorded";
 }
 
-function LossReadings({ evals, batchLoss, checkpoints, savedSteps, selectedStep, select }: {
-  evals: RunEvalRow[]; batchLoss: Point[]; checkpoints: number[]; savedSteps: number[];
+function LossReadings({ evals, batchLoss, checkpoints, snapshots = [], savedSteps, selectedStep, select }: {
+  evals: RunEvalRow[]; batchLoss: Point[]; checkpoints: number[]; snapshots?: number[]; savedSteps: number[];
   selectedStep?: number | undefined; select?: ((step: number) => void) | undefined;
 }) {
   const [page, setPage] = useState(0);
@@ -91,7 +99,8 @@ function LossReadings({ evals, batchLoss, checkpoints, savedSteps, selectedStep,
             <td className="data-table__num">{recordedLoss(update?.x === row.step ? update.y : undefined)}</td>
             <td className="data-table__num">{recordedLoss(row.train_loss)}</td>
             <td className="data-table__num">{recordedLoss(row.val_loss)}</td>
-            <td>{!available.has(row.step) ? "Unavailable" : full.has(row.step) ? "Checkpoint" : "Snapshot"}</td>
+            <td>{!available.has(row.step) ? "Unavailable" : full.has(row.step)
+              ? snapshots.includes(row.step) ? "Checkpoint and snapshot" : "Checkpoint" : "Snapshot"}</td>
           </tr>;
         })}</tbody>
       </table>
@@ -105,15 +114,26 @@ function LossReadings({ evals, batchLoss, checkpoints, savedSteps, selectedStep,
 }
 
 export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vocabSize, reproduceRunId, savedSteps = checkpoints,
-  selectedMarkers, selection }: LossChartProps) {
+  snapshots, selectedMarkers, selection }: LossChartProps) {
   const [logY, setLogY] = useState(false);
   const [localSelection, setSelection] = useState<{ run?: string; step: number } | null>(null);
   const selected = localSelection?.run === reproduceRunId ? localSelection?.step : undefined;
   const latest = !selection && reproduceRunId ? latestSavedEvaluation(evals, savedSteps, reproduceRunId) : null;
   const step = selection ? selection.step : selected ?? latest?.step;
   const hasEvaluation = step !== undefined && evals.some((row) => row.step === step);
-  const request = reproduceRunId && step !== undefined && hasEvaluation && savedSteps.includes(step) ? { run_id: reproduceRunId, step } : null;
-  const reason = step === undefined ? NOTHING_EVALUATED : hasEvaluation
+  const requestedFormat = selection?.format;
+  const hasSave = step !== undefined && savedSteps.includes(step);
+  const full = step !== undefined && checkpoints.includes(step);
+  const snapshot = step !== undefined && (snapshots?.includes(step) ?? !full);
+  const format = hasSave && requestedFormat !== "invalid"
+    ? requestedFormat === "snapshot" ? snapshot ? "snapshot" : undefined
+      : full ? "checkpoint" : requestedFormat === undefined ? "snapshot" : undefined
+    : undefined;
+  const snippetUsesAnotherSave = format === "snapshot" && full;
+  const request = reproduceRunId && step !== undefined && hasEvaluation && format && !snippetUsesAnotherSave ? { run_id: reproduceRunId, step } : null;
+  const reason = step === undefined ? NOTHING_EVALUATED : snippetUsesAnotherSave
+    ? "The Python example opens the full checkpoint when both formats exist at this step. Use Follow or the model diagram to read the selected snapshot."
+    : hasEvaluation
     ? `Step ${formatCount(step)} has a recorded evaluation, but its weights are unavailable.`
     : `Step ${formatCount(step)} has no recorded evaluation.`;
   const batchLoss = useMemo(() => steps.map(row => ({ x: row.step, y: row.loss })), [steps]);
@@ -125,13 +145,26 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
     ],
     [batchLoss, evals],
   );
-  const markers = useMemo(() => checkpoints.map((step) => ({ x: step, label: "Checkpoint" })), [checkpoints]);
+  const linked = selection !== undefined;
+  const markers = useMemo(() => [
+    ...checkpoints.map(x => ({ x, label: "Checkpoint" })),
+    ...(linked ? savedSteps.filter(x => !checkpoints.includes(x)).map(x => ({ x, label: "Snapshot" })) : []),
+  ], [checkpoints, linked, savedSteps]);
   const activeMarkers = useMemo(() => step === undefined ? selectedMarkers
     : [...(selectedMarkers ?? []), { x: step, label: "Selected step" }], [step, selectedMarkers]);
   const select = selection?.select ?? (reproduceRunId ? (value: number) => setSelection({ run: reproduceRunId, step: value }) : undefined);
   const baseline = vocabSize ? Math.log(vocabSize) : null;
   const references = useMemo(() => (baseline === null ? [] : [{ y: baseline, label: `ln ${vocabSize} = ${baseline.toFixed(2)}` }]), [baseline, vocabSize]);
   const verdict = lossVerdict(evals);
+  const selectedSave = reproduceRunId && format && step !== undefined
+    ? { runId: reproduceRunId, step, format } satisfies MicroscopeRoute : undefined;
+  const followPath = selectedSave ? `/learn/follow?${microscopeSearch(selectedSave)}` : undefined;
+  const diagramPath = selectedSave ? `/microscope?${microscopeSearch({ ...selectedSave, view: "architecture" })}` : undefined;
+  const saveLabel = format === "checkpoint"
+    ? step === 0 ? "starting weights · checkpoint" : "checkpoint"
+    : format === "snapshot" ? "weights-only snapshot"
+      : requestedFormat === "invalid" ? "selected saved format unavailable"
+        : requestedFormat ? `selected ${requestedFormat} unavailable` : "no saved weights";
 
   return (
     <div className="run-chart">
@@ -145,12 +178,24 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
       <dl className="run-chart__reading-key" aria-label="How to read loss">
         <div><dt>Across → training steps</dt><dd>One step updates the model’s numbers once.</dd></div>
         <div><dt>Lower ↓ smaller prediction penalty</dt><dd>Loss measures the penalty for next-token guesses in nats per token. Read separate tests to judge factual accuracy.</dd></div>
-        <div><dt>Compare the readings</dt><dd>The update uses one practice batch. Evaluation measures sampled practice and held-back text with dropout off and leaves the weights alone.</dd></div>
+        <div><dt>Compare the readings</dt><dd>The faint line is the practice-batch loss before its update. Dots measure sampled practice and held-back text after the updates so far, with dropout off.</dd></div>
       </dl>
       <LineChart series={series} xLabel="Step" yLabel={selectedMarkers ? "Loss (nats per token)" : "Loss"} logY={logY}
         markers={markers} selectedMarkers={activeMarkers} references={references} height={260}
-        onReadX={select} selectedX={selection?.step} />
-      {selection && <p className="run-chart__note">Choose a step on the chart or in the table. <a href="#layer-measurements">See the weights and gradients for that step</a>.</p>}
+        onReadX={select} selectedX={selection?.step} readMarkers={linked && savedSteps.length > 0}
+        exactReadout={linked} labelMarkers={!linked} formatReading={linked ? formatLoss : undefined} />
+      {selection && <>
+        {step !== undefined && <p className="run-chart__note">
+          <strong>Step {formatCount(step)} · {saveLabel}</strong>. {step === 0
+            ? "Step 0 is before the first training update."
+            : format === "snapshot" ? "Continuing the recorded run needs the optimiser state from a full checkpoint." : null}
+        </p>}
+        {selectedSave && followPath && diagramPath && <div className="checkpoints__links run-chart__save-links">
+          <Link to={followPath} onClick={event => selection.open?.(event, followPath, selectedSave.step)}>Follow a training example at step {step}</Link>
+          <Link to={diagramPath} onClick={event => selection.open?.(event, diagramPath, selectedSave.step)}>Open model diagram at step {step}</Link>
+        </div>}
+        <p className="run-chart__note">Choose a step on the chart or in the table. <a href="#layer-measurements">See the weights and gradients for that step</a>.</p>
+      </>}
       <VisualReading
         what="The penalty for predicting the next piece of text. Giving the actual next piece a smaller chance produces a larger penalty."
         how="Left to right follows training updates. Height is the average penalty in nats per token. The legend separates practice-batch, sampled-practice and held-back readings; lower means better on that measured text."
@@ -159,7 +204,7 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
         source={<>Recorded measurements for {reproduceRunId ? <>run <code>{reproduceRunId}</code></> : "this run"}. Evaluation uses the saved log’s exact step; markers identify saved model states, not extra tests.</>}
         limits="A lower loss does not prove factual knowledge or good answers. A checkpoint saves weights; an evaluation measures predictions. One can exist without the other, and gaps are not invented measurements."
       />
-      <LossReadings evals={evals} batchLoss={batchLoss} checkpoints={checkpoints} savedSteps={savedSteps}
+      <LossReadings evals={evals} batchLoss={batchLoss} checkpoints={checkpoints} snapshots={snapshots} savedSteps={savedSteps}
         selectedStep={step} select={select} />
       <details className="run-chart__detail"><summary>Chart markers and scale</summary><p className="run-chart__note">
         {baseline !== null ? (
@@ -168,8 +213,11 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
             chance. An untrained model is usually near it. Below it means better next-token predictions than uniform guessing on the measured text.{" "}
           </>
         ) : null}
-        {checkpoints.length > 0 ? "Dotted lines mark checkpoints: saved model weights and training state. " : null}
+        {linked && markers.length > 0
+          ? "Dotted vertical lines mark saved steps. Choose a step to see whether it holds a full checkpoint or just weights. "
+          : checkpoints.length > 0 ? "Dotted lines mark checkpoints: saved model weights and training state. " : null}
         For each actual next token, take the negative natural log of the chance the model gave it. The mean of these penalties is the loss in nats per token.{" "}
+        {linked ? "The readout and table round loss to three decimal places. " : null}
         Log scale spaces values by ratios. Zero stays in the readout and has no position on a log axis.
       </p></details>
       {verdict ? <p className="run-chart__note">{verdict}</p> : null}

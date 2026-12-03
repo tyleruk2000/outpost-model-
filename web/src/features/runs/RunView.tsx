@@ -7,8 +7,8 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { memo, useState, type ReactNode } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { memo, type MouseEvent, type ReactNode } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ApiError } from "../../api/client";
 import type { RunStepRow } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
@@ -21,7 +21,7 @@ import { archiveOffline } from "../storage/ArchiveNotice";
 import { tokeniserQuery } from "../tokenisers/queries";
 import { kindsQuery } from "../train/queries";
 import { LineChart } from "../../components/LineChart";
-import { microscopeSearch, readMicroscopeRoute } from "../microscope/paths";
+import { microscopeSearch, readMicroscopeRoute, readSavedModelFormat } from "../microscope/paths";
 import { inputEvidence } from "../embeddings/scratchApi";
 import { isEncoderRun, miniLMInput } from "../embeddings/minilmApi";
 import { MiniLMPreparation } from "../embeddings/MiniLMPreparation";
@@ -117,8 +117,9 @@ function numberSetting(config: Record<string, unknown>, name: string): number | 
 
 export function RunView() {
   const { id = "" } = useParams();
-  const [search] = useSearchParams();
-  const [lossStep, pickLossStep] = useState<{ runId: string; step: number }>();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const search = new URLSearchParams(location.search);
   const run = useQuery(runQuery(id));
   const metrics = useRunMetrics(id);
   const tokeniserId = run.data?.kind === "gpt" && typeof run.data.config.tokeniser_id === "string" ? run.data.config.tokeniser_id : null;
@@ -194,21 +195,52 @@ export function RunView() {
     const { steps, evals } = metrics.data;
     const prompt = typeof config.sample_prompt === "string" ? config.sample_prompt : "";
     const weightsOffline = archiveOffline(info);
-    const latestSaved = weightsOffline ? null : latestSavedEvaluation(evals, info.steps_available ?? info.checkpoints, info.id);
+    const available = weightsOffline ? [] : savedSteps(info);
+    const latestSaved = latestSavedEvaluation(evals, available, info.id);
+    const lossParams = search.getAll("lossStep");
+    const lossFormat = readSavedModelFormat(search, "lossFormat");
+    const hasLossChoice = lossParams.length > 0 || lossFormat !== undefined;
+    const requestedLoss = lossParams.length === 1 && /^(0|[1-9][0-9]*)$/.test(lossParams[0]!)
+      ? Number(lossParams[0]) : NaN;
+    const choiceExists = Number.isSafeInteger(requestedLoss) && (available.includes(requestedLoss)
+      || steps.some(row => row.step === requestedLoss) || evals.some(row => row.step === requestedLoss));
+    const select = (step: number) => {
+      if (lossParams.length === 1 && requestedLoss === step && lossFormat && lossFormat !== "invalid") return;
+      const next = new URLSearchParams(search);
+      next.set("lossStep", String(step));
+      if (available.includes(step)) next.set("lossFormat", info.checkpoints.includes(step) ? "checkpoint" : "snapshot");
+      else next.delete("lossFormat");
+      if (next.toString() === search.toString()) return;
+      return navigate({ search: `?${next}`, hash: location.hash }, {
+        replace: true, preventScrollReset: true, state: location.state,
+      });
+    };
     const selection = {
-      step: lossStep?.runId === id ? lossStep.step : latestSaved?.step ?? evals.at(-1)?.step,
-      select: (step: number) => pickLossStep({ runId: id, step }),
+      step: !hasLossChoice ? latestSaved?.step ?? evals.at(-1)?.step ?? steps.at(-1)?.step
+        : choiceExists ? requestedLoss : undefined,
+      format: lossFormat,
+      select,
+      open: async (event: MouseEvent<HTMLAnchorElement>, path: string, step: number) => {
+        if (lossFormat || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        // The current reading can follow live results until a person chooses to open it.
+        await select(step);
+        await navigate(path);
+      },
     };
     body = (
       <>
         <RunSection title="Loss" topic="loss">
+          {hasLossChoice && !choiceExists &&
+            <p className="run-chart__note" role="status">The requested loss step is unavailable. Choose a step on the chart or in the table.</p>}
           <LossChart
             steps={steps}
             evals={evals}
             checkpoints={info.checkpoints}
             vocabSize={tokeniser.data?.vocab_size ?? null}
             reproduceRunId={info.kind === "gpt" && !weightsOffline ? info.id : undefined}
-            savedSteps={weightsOffline ? [] : info.steps_available}
+            savedSteps={available}
+            snapshots={info.snapshots}
             selection={selection}
           />
         </RunSection>

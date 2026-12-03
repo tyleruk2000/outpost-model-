@@ -63,7 +63,7 @@ function TensorReference({ entry, pair }: { entry: ArchitectureTensor; pair: Mic
   const reply = readChatHandoffKey(address);
   const { nativeName, tensor, shared } = entry;
   const search = microscopeSearch({
-    runId: pair.primary.runId, step: pair.primary.step, compare: pair.comparison?.step, view: "tensors", tensor: tensor.name, reply,
+    runId: pair.primary.runId, step: pair.primary.step, format: pair.primary.format, compare: pair.comparison?.step, view: "tensors", tensor: tensor.name, reply,
   });
   return <li className="architecture-array">
     <details>
@@ -85,7 +85,7 @@ function Component({ node, pair, base, build, actions }: {
   const trail = useContext(ComponentTrailContext);
   const id = `${base}-${node.id}`;
   const open = trail.opened?.has(node.id) ?? false;
-  const { runId, step } = pair.primary;
+  const { runId, step, format } = pair.primary;
   const [address] = useSearchParams();
   const example = address.has("reply") ? undefined : node.explore;
   const examplePath = example && `/explore?${new URLSearchParams({ run: runId, step: String(step), panel: example })}`;
@@ -93,7 +93,7 @@ function Component({ node, pair, base, build, actions }: {
   const head = /-head-(\d+)$/.exec(node.id);
   const attention = !!head || /-(attention|qkv|mask|heads|attn-out)$/.test(node.id);
   const stage: StageId = block ? "layers" : node.id === "output" ? "predictions" : node.id === "input" ? "ids" : "embeddings";
-  const promptPath = microscopeSearch({ runId, step, compare: pair.comparison?.step, panel: stage, view: "prompt" });
+  const promptPath = microscopeSearch({ runId, step, format, compare: pair.comparison?.step, panel: stage, view: "prompt" });
   const kind = attention ? "attention" : stage === "layers" || stage === "embeddings" ? "activations" : "prediction";
   return <details className="architecture-component" open={open} onToggle={event => {
     if (event.target === event.currentTarget && event.currentTarget.open !== open) {

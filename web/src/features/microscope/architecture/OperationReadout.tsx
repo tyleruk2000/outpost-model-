@@ -33,7 +33,7 @@ function SavedWeight({ cell, pair, label, onOpen }: {
 }) {
   const [address] = useSearchParams();
   const reply = readChatHandoffKey(address);
-  const search = microscopeSearch({ runId: pair.primary.runId, step: pair.primary.step, compare: pair.comparison?.step,
+  const search = microscopeSearch({ runId: pair.primary.runId, step: pair.primary.step, format: pair.primary.format, compare: pair.comparison?.step,
     view: "tensors", tensor: cell.name, reply });
   return <Link to={`/microscope?${search}`} replace={reply !== null} onClick={event => {
     if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onOpen?.(cell);

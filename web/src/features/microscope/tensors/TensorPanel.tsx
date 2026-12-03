@@ -364,7 +364,7 @@ function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor
     tensor.name === chosenName || tensor.aliases.includes(chosenName)) : result.catalogue.tensors[0];
   if (!first && chosenName) {
     const search = microscopeSearch({
-      runId, step, compare: pair.comparison?.step, view: "tensors", reply,
+      runId, step, format, compare: pair.comparison?.step, view: "tensors", reply,
     });
     return <Empty title="Requested tensor unavailable" hint="This saved build does not include the selected array."
       action={requestedTensor ? <Link replace={reply !== null} to={`/microscope?${search}`}>Browse saved tensors</Link> :
@@ -383,7 +383,7 @@ function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor
     requestedCell.row >= 0 && requestedCell.row < (first.shape.length === 2 ? first.shape[0]! : 1) &&
     Number.isSafeInteger(requestedCell.column) && requestedCell.column >= 0 &&
     requestedCell.column < (first.shape.at(-1) ?? 1);
-  const returnPath = microscopeSearch({ runId, step, compare: pair.comparison?.step, view: "architecture", reply });
+  const returnPath = microscopeSearch({ runId, step, format, compare: pair.comparison?.step, view: "architecture", reply });
   return <>
     {requestedCell && !cellMatches && <p role="status">The exact operand coordinate is unavailable in this saved array.</p>}
     {requestedCell && <Link to={`/microscope?${returnPath}`} replace={reply !== null}>Return to the calculated operation</Link>}

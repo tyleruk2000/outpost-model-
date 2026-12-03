@@ -7,7 +7,7 @@ import { pieceName } from "../learning/TrainingExample";
 import type { ModelManifest } from "./modelState";
 import type { PromptObservation } from "./prompt/promptApi";
 import { lessons } from "./lessons";
-import type { StageId } from "./paths";
+import { microscopeSearch, type StageId } from "./paths";
 import "../follow/follow.css";
 
 export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {manifest:ModelManifest;comparison?:ModelManifest;
@@ -38,7 +38,7 @@ export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {man
         source={`The already-retained prompt observation for saved step ${m.step}, revision ${m.revision}. No new prediction is run when changing reading modes.`}
         limits="A single coordinate does not have a predefined topic label. The full representation and later operations affect the output; this lookup alone cannot explain a whole reply."
       />}
-      <Link to={`/learn/follow?run=${m.run_id}&step=${m.step}`} state={{revision:m.revision}}>Open a verified training example</Link>
+      <Link to={`/learn/follow?${microscopeSearch({runId: m.run_id, step: m.step, format: m.format})}`} state={{revision:m.revision}}>Open a verified training example</Link>
     </>}
     {mode==="Explore" && <><h2>{lesson.title} in this model</h2>
       <VisualReading what={lesson.what} how={<>Read from the input at the top through {arch.n_layer} blocks, each with {arch.n_head} attention heads. {lesson.input} enters the selected stage.</>}

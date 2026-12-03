@@ -1019,6 +1019,14 @@ and portable dataset export.
 | ![Explore: attention](docs/screenshots/explore-attention.png) | ![Explore: step through](docs/screenshots/explore-step-through.png) |
 | ![Chat](docs/screenshots/chat.png) | ![Runs, in the light theme](docs/screenshots/run-light.png) |
 
+In a run’s **Loss** chart, choose a saved step and select **Open model diagram**
+or **Follow a training example**. The links retain the selected checkpoint or
+weights-only snapshot, including when both exist at one step. Back keeps that
+choice. Starting weights can be inspected at step 0 when saved; missing loss
+measurements remain explicitly unavailable. The Follow example uses those saved
+weights, but it is not necessarily the batch that produced the plotted loss.
+[See the selected reading and its diagram link](docs/screenshots/run-selected-snapshot.png).
+
 In **Downloads → Download plan**, choose a file to highlight its time bar and
 read the matching start, transfer end and remaining bytes. Times are estimates;
 unknown values remain unknown. [See the forecast table](docs/screenshots/download-plan-estimates.png).

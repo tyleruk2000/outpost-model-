@@ -64,6 +64,12 @@ export interface LineChartProps {
   height?: number;
   formatX?: (value: number) => string;
   formatY?: (value: number) => string;
+  /** An optional display format for a selected point without changing the axis ticks. */
+  formatReading?: (value: number) => string;
+  /** Make ordinary marker positions available to the pointer and keyboard. */
+  readMarkers?: boolean;
+  /** For a fixed event coordinate, leave out samples recorded at other positions. */
+  exactReadout?: boolean;
   /** The x value selected by pointer press or keyboard, retained when hovering over another point. */
   onReadX?: (value: number) => void;
   /** When a table or another control owns the choice, start chart navigation from that reading. */
@@ -162,6 +168,9 @@ export function LineChart({
   height = 220,
   formatX = defaultFormatX,
   formatY = formatValue,
+  formatReading = formatY,
+  readMarkers = false,
+  exactReadout = false,
   onReadX,
   selectedX,
 }: LineChartProps) {
@@ -186,7 +195,7 @@ export function LineChart({
   );
   const markers = useMemo(() => logX ? allMarkers.filter(marker => marker.x > 0) : allMarkers, [allMarkers, logX]);
   const selected = useMemo(() => logX ? selectedMarkers.filter(marker => marker.x > 0) : selectedMarkers, [selectedMarkers, logX]);
-  const xs = useMemo(() => allXs(readable, selected), [readable, selected]);
+  const xs = useMemo(() => allXs(readable, readMarkers ? [...markers, ...selected] : selected), [readable, markers, selected, readMarkers]);
 
   const scales = useMemo(() => {
     const [x0, x1] = extent([...xs, ...markers.map((marker) => marker.x)]);
@@ -280,14 +289,14 @@ export function LineChart({
   };
 
   let readout = "";
-  const cursorPoints = cursor === null ? [] : nearestAt(cursor);
+  const cursorPoints = cursor === null ? [] : nearestAt(cursor).map(point => exactReadout && point?.x !== cursor ? null : point);
   if (cursor !== null) {
     const parts = readable.flatMap((one, index) => {
       const point = cursorPoints[index];
       if (!point) return [];
       const where = point.x === cursor ? "" : ` at ${xLabel.toLowerCase()} ${formatX(point.x)}`;
       const scale = logY && point.y <= 0 ? " (cannot be plotted on a log scale)" : "";
-      return [`${one.name} ${formatY(point.y)}${where}${scale}`];
+      return [`${one.name} ${formatReading(point.y)}${where}${scale}`];
     });
     const saved = selected.filter((marker) => marker.x === cursor).map((marker) => marker.label);
     const here = markers.filter((marker) => marker.x === cursor).map((marker) => marker.label);
@@ -297,6 +306,8 @@ export function LineChart({
         ? parts.join(", ")
         : `No measurement at this step.${parts.length ? ` Nearby: ${parts.join(", ")}` : ""}`;
       readout = `${where}: ${saved.join(", ")}. ${detail}`;
+    } else if (exactReadout && !parts.length) {
+      readout = `${where}: No measurement at this step.${here.length ? ` ${here.join(", ")}.` : ""}`;
     } else {
       readout = `${where}: ${parts.join(", ")}${here.length ? `; ${here.join(", ")}` : ""}`;
     }

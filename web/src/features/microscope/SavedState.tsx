@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import type { RunInfo } from "../../api/types";
+import type { RunInfo, SavedModelFormat } from "../../api/types";
 import { ContextHelp } from "../../components/ContextHelp";
 import { formatCount } from "../../components/format";
 import { TableScroll } from "../../components/TableScroll";
@@ -87,14 +87,16 @@ const architectureHelp = [
   ["Shared input and output weights", "The model uses one table to look up token rows and to score next-token choices."],
 ] as const;
 
-export function SavedComparison({ run, primary, comparison }: { run: RunInfo; primary: ModelManifest; comparison: ModelManifest }) {
+export function SavedComparison({ run, primary, comparison, format }: {
+  run: RunInfo; primary: ModelManifest; comparison: ModelManifest; format?: SavedModelFormat;
+}) {
   return <details className="microscope-comparison" open>
     <summary>Compare the saved model states</summary>
     <p>See what training changed between these two saves of the same run. Their verified feature coordinates let you compare one weight at the same row and column.</p>
     <div className="compare-model-links">
-      <Link to={`/microscope?${microscopeSearch({ runId: run.id, step: primary.step, compare: comparison.step, view: "architecture" })}`}>Compare the saved architecture</Link>
-      <Link to={`/microscope?${microscopeSearch({ runId: run.id, step: primary.step, compare: comparison.step, view: "tensors" })}`}>Compare the same saved weight cells</Link>
-      <Link to={`/microscope?${microscopeSearch({ runId: run.id, step: primary.step, compare: comparison.step, view: "prompt" })}`}>Compare predictions for one input</Link>
+      <Link to={`/microscope?${microscopeSearch({ runId: run.id, step: primary.step, format, compare: comparison.step, view: "architecture" })}`}>Compare the saved architecture</Link>
+      <Link to={`/microscope?${microscopeSearch({ runId: run.id, step: primary.step, format, compare: comparison.step, view: "tensors" })}`}>Compare the same saved weight cells</Link>
+      <Link to={`/microscope?${microscopeSearch({ runId: run.id, step: primary.step, format, compare: comparison.step, view: "prompt" })}`}>Compare predictions for one input</Link>
     </div>
     <p>A and B are exact saved revisions. A later step shows more training updates. Judge performance on a named task with common input.</p>
     <details className="microscope-details microscope-comparison__help">

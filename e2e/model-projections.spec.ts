@@ -218,6 +218,7 @@ test("compares real saved vectors in 2D and 3D and plays only saved frames", asy
   await expect(page.getByRole("heading", { name: "Saved tensors", exact: true })).toBeVisible();
   expect(new URL(page.url()).searchParams.get("step")).toBe("3");
   expect(new URL(page.url()).searchParams.get("tensor")).toBe("tok_emb.weight");
+  expect(new URL(page.url()).searchParams.get("format")).toBe(exact.frames[2]!.source.format);
   expect(new URL(page.url()).searchParams.get("row")).toBeNull();
   await expect(page.getByRole("spinbutton", { name: "Start row" })).toHaveValue(String(tokenId));
   const linkedWindow = page.waitForResponse(response => response.url().endsWith("/api/model-tensors/window"));
@@ -225,7 +226,8 @@ test("compares real saved vectors in 2D and 3D and plays only saved frames", asy
   const shownWindow = await linkedWindow;
   expect(shownWindow.ok(), await shownWindow.text()).toBeTruthy();
   expect(shownWindow.request().postDataJSON().primary).toEqual({
-    run_id: run.id, step: 3, expected_revision: exact.frames[2]!.source.revision, confirm_private: false,
+    run_id: run.id, step: 3, expected_revision: exact.frames[2]!.source.revision,
+    format: exact.frames[2]!.source.format, confirm_private: false,
   });
   expect(await shownWindow.json()).toMatchObject({
     name: "tok_emb.weight", window: { row: tokenId, column: 0, rows: 1, columns: exact.shape[1] },

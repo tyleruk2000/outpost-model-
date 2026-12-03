@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { readOnlyRunsQuery } from "../../api/queries";
 import { ApiError } from "../../api/client";
+import type { SavedModelFormat } from "../../api/types";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
@@ -10,6 +11,7 @@ import { LearningFlow } from "../../components/LearningFlow";
 import { datasetQuery } from "../datasets/queries";
 import { savedSteps } from "../explore/state";
 import { observeStep } from "../microscope/modelState";
+import { readSavedModelFormat } from "../microscope/paths";
 import { readLessonInputs } from "./inputs";
 import { startCapture, readCapture, cancelCapture } from "../microscope/debugger/debuggerApi";
 import { generatePrompt, observePrompt } from "../microscope/prompt/promptApi";
@@ -36,13 +38,24 @@ function pause(signal: AbortSignal) {
     if (signal.aborted) abort();
   });
 }
-type LinkedSave = { run: string; step: number; revision?: string };
+type LinkedSave = { run: string; step: number; format?: SavedModelFormat; revision?: string };
 
 export function FollowScreen() {
   const [search] = useSearchParams(), location = useLocation();
-  const run = search.get("run"), rawStep = search.get("step"), revision = location.state?.revision;
-  const link: LinkedSave | undefined = run && /^[0-9a-f]{12}$/.test(run) && rawStep && /^(0|[1-9][0-9]*)$/.test(rawStep) && Number.isSafeInteger(Number(rawStep))
-    ? {run, step:Number(rawStep), revision:typeof revision === "string" && /^[0-9a-f]{64}$/.test(revision) ? revision : undefined} : undefined;
+  const [run] = search.getAll("run"), [rawStep] = search.getAll("step");
+  const revision = location.state?.revision;
+  const format = readSavedModelFormat(search);
+  const validRevision = typeof revision === "string" && /^[0-9a-f]{64}$/.test(revision);
+  const validSource = search.getAll("run").length === 1 && search.getAll("step").length === 1
+    && run && /^[0-9a-f]{12}$/.test(run) && rawStep && /^(0|[1-9][0-9]*)$/.test(rawStep) && Number.isSafeInteger(Number(rawStep));
+  if (format !== undefined && (format === "invalid" || !validSource || (revision !== undefined && !validRevision))) {
+    return <Page title="Follow one example"><Empty title="Requested save unavailable"
+      hint="Open the saved model from its run to choose a verified training example."
+      action={<Link to="/runs">Back to every run</Link>} /></Page>;
+  }
+  const link: LinkedSave | undefined = validSource ? {
+    run, step: Number(rawStep), format, revision: validRevision ? revision : undefined,
+  } : undefined;
   return <FollowWorkspace key={JSON.stringify(link) ?? "unlinked"} link={link}/>;
 }
 
@@ -51,12 +64,14 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
   const lesson = useSyncExternalStore(subscribeLesson, readLesson);
   const [runId, setRunId] = useState(link?.run ?? lesson?.observation.selection.runId ?? "");
   const [step, setStep] = useState(link?.step ?? lesson?.observation.selection.step ?? 0);
-  const linkedRun = link?.run, linkedStep = link?.step, linkedRevision = link?.revision;
+  const linkedRun = link?.run, linkedStep = link?.step, linkedFormat = link?.format, linkedRevision = link?.revision;
   useLayoutEffect(() => {
-    const previous = readLesson()?.observation.selection;
-    if (previous && linkedRun && (previous.runId !== linkedRun || previous.step !== linkedStep ||
-      (linkedRevision && previous.revision !== linkedRevision))) clearLesson();
-  }, [linkedRun, linkedStep, linkedRevision]);
+    const previous = readLesson()?.observation;
+    const selection = previous?.selection;
+    if (selection && linkedRun && (selection.runId !== linkedRun || selection.step !== linkedStep ||
+      (linkedFormat && previous.manifest.format !== linkedFormat) ||
+      (linkedRevision && selection.revision !== linkedRevision))) clearLesson();
+  }, [linkedRun, linkedStep, linkedFormat, linkedRevision]);
   const [mode, setMode] = useState<"next_batch" | "stream_window">("stream_window");
   const [offset, setOffset] = useState("0");
   const [busy, setBusy] = useState(""); const [error, setError] = useState<unknown>();
@@ -105,7 +120,8 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
   async function begin() {
     clearLesson();
     await action("Verifying the saved model and its training inputs", async signal => {
-      const observation = await observeStep(runId, step, confirmed, link?.run === runId && link.step === step ? link.revision : undefined, signal);
+      const requested = link?.run === runId && link.step === step ? link : undefined;
+      const observation = await observeStep(runId, step, confirmed, requested?.revision, signal, undefined, requested?.format);
       const selection = mode === "next_batch" ? { mode, split: "train" as const, row: 0, column: 0 }
         : { mode, split: "train" as const, start: Number(offset), width: Math.min(24, observation.manifest.architecture.block_size) };
       const targets = await readLessonInputs(observation.selection, selection, signal, confirmed);
@@ -206,7 +222,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
       {row && <TrainingExample key={`${lesson.row}-${lesson.position}`} inputs={row.inputs} targets={row.targets} pieces={row.pieces}
         decoded={row.decoded_text} position={lesson.position} select={position => selectLessonInput({position})} disabled={!!busy}
         exercise={readingMode === "Learn" && lesson.stage === 0}
-        source={`Saved step ${lesson.observation.selection.step} · training split · token offset ${row.stream_start ?? "unavailable"} · row ${lesson.row + 1}`} />}
+        source={`Saved step ${lesson.observation.selection.step} · ${manifest?.format === "snapshot" ? "weights-only snapshot" : "checkpoint"} · training split · token offset ${row.stream_start ?? "unavailable"} · row ${lesson.row + 1}`} />}
       <div className="follow-actions">
         <button type="button" className="button" onClick={clear}>Clear lesson</button>
         {row && <button type="button" className="button" onClick={() => changeLesson({pinned: {row: lesson.row, position: lesson.position,

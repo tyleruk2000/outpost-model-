@@ -81,7 +81,7 @@ export function OperationPanel({ node, build, pair, draft, prompt, recorded, onD
   const keyLimit = (retained?.ids.length ?? limit) - 1;
   const valid = (!needsKey || numeric.test(state.key)) && (!coordinateCount || numeric.test(state.coordinate)) &&
     (state.position === "" || numeric.test(state.position));
-  const view = microscopeSearch({ runId: pair.primary.runId, step: pair.primary.step,
+  const view = microscopeSearch({ runId: pair.primary.runId, step: pair.primary.step, format: pair.primary.format,
     compare: pair.comparison?.step, view: "prompt", reply, panel: "predictions" });
 
   function store(next: OperationDraft) {

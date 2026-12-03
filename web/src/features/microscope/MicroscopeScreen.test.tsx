@@ -56,7 +56,7 @@ function setup(path: string, listing: RunInfo[] | Answer, answer?: Answer, extra
   return { router, fetch, client };
 }
 
-function body(init?: RequestInit): { step: number; confirm_private: boolean; expected_revision?: string; expected_frame?: string } {
+function body(init?: RequestInit): { step: number; confirm_private: boolean; expected_revision?: string; expected_frame?: string; format?: "snapshot" | "checkpoint" } {
   return JSON.parse(String(init?.body));
 }
 
@@ -122,6 +122,53 @@ describe("the microscope route", () => {
     act(() => client.setQueryData(["runs", "read-only-catalogue"], [run({ status: "running", steps_available: [0, 2, 3, 6] })]));
     expect(await within(primary()).findByRole("option", { name: /Saved step 6/i })).toBeVisible();
     expect(primary()).toHaveValue("2"); // It was explicitly selected before the catalogue changed.
+  });
+
+  it("opens the named snapshot even when the same step also has a full checkpoint", async () => {
+    const user = userEvent.setup();
+    const { router, fetch } = setup(`${route}&step=3&format=snapshot&view=architecture`,
+      [run({ checkpoints: [0, 3, 6] })], init => {
+        const requested = body(init);
+        const pinnedRevision = requested.format === "snapshot" ? "a".repeat(64) : revision(requested.step);
+        return { body: { ...saved(requested.step), revision: pinnedRevision, format: requested.format ?? "checkpoint" } };
+      });
+    expect(await within(await screen.findByRole("region", { name: "Saved model state" }))
+      .findByText("Weights-only snapshot")).toBeVisible();
+    const reads = () => fetch.mock.calls.filter(([url]) => String(url).endsWith("/model-state")).map(([, init]) => body(init));
+    expect(reads().at(-1)).toMatchObject({ step: 3, format: "snapshot" });
+    expect(router.state.location.search).toBe(`?run=${id}&step=3&format=snapshot&view=architecture`);
+
+    await user.click(screen.getByRole("link", { name: "Model stages" }));
+    expect(router.state.location.search).toBe(`?run=${id}&step=3&format=snapshot`);
+    await user.selectOptions(secondary(), "0");
+    expect(await screen.findByRole("link", { name: "Compare the same saved weight cells" })).toHaveAttribute(
+      "href", `/microscope?run=${id}&step=3&compare=0&format=snapshot&view=tensors`);
+    await user.selectOptions(secondary(), "");
+    const follow = await screen.findByRole("link", { name: "Open a verified training example" });
+    expect(follow).toHaveAttribute("href", `/learn/follow?run=${id}&step=3&format=snapshot`);
+    await user.click(follow);
+    const begin = await screen.findByRole("button", { name: "Follow this example" });
+    await waitFor(() => expect(begin).toBeEnabled());
+    await user.click(begin);
+    await waitFor(() => expect(reads().at(-1)).toMatchObject({
+      step: 3, format: "snapshot", expected_revision: "a".repeat(64),
+    }));
+    await act(() => router.navigate(-1));
+    await user.selectOptions(primary(), "6");
+    await waitFor(() => expect(reads().at(-1)).toMatchObject({ step: 6 }));
+    expect(reads().at(-1)?.format).toBeUndefined();
+    expect(router.state.location.search).toBe(`?run=${id}&step=6`);
+    await act(() => router.navigate(-1));
+    await waitFor(() => expect(reads().at(-1)).toMatchObject({
+      step: 3, format: "snapshot", expected_revision: "a".repeat(64),
+    }));
+    expect(router.state.location.search).toBe(`?run=${id}&step=3&format=snapshot`);
+  });
+
+  it("keeps an invalid saved format visible without opening the default file", async () => {
+    const { fetch } = setup(`${route}&step=3&format=unknown&view=architecture`, [run()]);
+    expect(await screen.findByRole("heading", { name: "Requested saved format unavailable" })).toBeVisible();
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/model-state"))).toHaveLength(0);
   });
 
   it("offers the real step zero, snapshot and final save with exact checkpoint metadata", async () => {
@@ -574,7 +621,7 @@ it("keeps an embedding row pinned when the tensor catalogue reports a stale revi
   await user.click(await screen.findByRole("button", { name: "Select token ID 1, a" }));
   await user.click(await screen.findByRole("button", { name: "Open saved tensor row 1 at step 0" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("The selected file was replaced.");
-  expect(router.state.location.search).toBe(`?run=${id}&step=0&view=tensors&tensor=tok_emb.weight`);
+  expect(router.state.location.search).toBe(`?run=${id}&step=0&format=checkpoint&view=tensors&tensor=tok_emb.weight`);
   const sent = fetch.mock.calls.find(([path]) => path === "/api/model-tensors/catalogue");
   expect(JSON.parse(String(sent?.[1]?.body)).primary).toEqual({
     run_id: id, step: 0, format: "checkpoint", expected_revision: revision(0), confirm_private: false,
@@ -845,7 +892,7 @@ it("presents the same verified save in all reading modes without another model-s
   const before=count();
   for (const name of ["Explore","Inspect","Learn"]) await user.click(screen.getByRole("button",{name}));
   expect(count()).toBe(before);
-  expect(screen.getByRole("link",{name:/open a verified training example/i})).toHaveAttribute("href",`/learn/follow?run=${id}&step=3`);
+  expect(screen.getByRole("link",{name:/open a verified training example/i})).toHaveAttribute("href",`/learn/follow?run=${id}&step=3&format=snapshot`);
 });
 
 it("keeps playing an explicitly pinned snapshot when a full save also occupies that step", async () => {
