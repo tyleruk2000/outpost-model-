@@ -331,7 +331,15 @@ def publish_checkpoint(store,run,*,operation_id,source_file,saved_receipt,exit_r
         raise ValueError('Normalised checkpoint receipt required')
     if type(source_file.source) is not checkpoint.CheckpointFile or source_file.source.path!=Path(exit_receipt.owner.job)/'output'/saved_receipt['name']:
         raise ValueError('Checkpoint is not this settled segment output')
+    from .gpt2_attempt_storage import AttemptStorage
+    attempt=getattr(exit_receipt.lease,'attempt_storage',None)
+    if (type(attempt) is not AttemptStorage or attempt.lease is not exit_receipt.lease
+            or Path(exit_receipt.owner.job).parent!=attempt.operation.path
+            or attempt.run.path!=Path(store.root)/run.id/'gpt2'):
+        raise ValueError('Concrete attempt publication budget required')
+    attempt.check(extra_saved=source_file.length+2*MAX_RECORD+MAX_INDEX)
     def settled():
+        attempt.check()
         checkpoint.validate_identity(exit_receipt.identity)
         if canonical(exit_receipt.identity)!=canonical(identity):raise ValueError('Settlement training identity differs')
         evidence=exit_receipt.require_clean(run.id,operation_id,identity['source_revision'],identity['guard_revision'])

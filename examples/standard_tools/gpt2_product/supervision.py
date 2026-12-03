@@ -111,6 +111,7 @@ SOURCE_FILES=(
     'server/modellab/fine_tuning/gpt2_prepare_jobs.py',
     'server/modellab/fine_tuning/gpt2_no_native.py',
     'server/modellab/fine_tuning/gpt2_run_no_native.py',
+    'server/modellab/fine_tuning/gpt2_attempt_storage.py',
     'server/modellab/training/custody.py',
     'server/modellab/training/auxiliary.py',
     'server/modellab/training/worker.py',
@@ -133,7 +134,7 @@ MIN_WRITE_FREE=POLICY['minimum_disk_free_bytes']-POLICY['job_bytes']
 
 class ProductWorker:
     """One serial trusted job; queue owner must hold its shared training slot."""
-    def __init__(self,receipt,*,job_parent,lease,check_stop,operation=None,inputs=None,session_budget=None):
+    def __init__(self,receipt,*,job_parent,lease,check_stop,operation=None,inputs=None,session_budget=None,attempt_storage=None):
         if lease is None:raise ValueError('shared scheduler lease required')
         lease.assert_active()
         self.lease=lease
@@ -144,6 +145,14 @@ class ProductWorker:
             if not isinstance(inputs,dict) or set(inputs)!=set(self.operation['files']):raise ValueError('Owned operation inputs required')
         elif inputs is not None or session_budget is not None:raise ValueError('Operation required for supplied inputs')
         self.session_budget=session_budget
+        self._attempt_storage=attempt_storage
+        if self.operation is not None and self.operation['mode']=='train':
+            from modellab.fine_tuning.gpt2_attempt_storage import AttemptStorage
+            if type(attempt_storage) is not AttemptStorage or attempt_storage.lease is not lease or attempt_storage.operation.path!=Path(job_parent):
+                raise ValueError('Concrete whole-attempt storage required')
+            incoming=sum(item.bytes for item in receipt.records)+sum(item['length'] for item in self.operation['files'].values())
+            attempt_storage.check(extra_work=incoming)
+        elif attempt_storage is not None:raise ValueError('Training storage supplied to another operation')
         self._operation_inputs=dict(inputs or {})
         self.process=None;self.creation_time=None;self.lock_fd=None;self.sequence=0;self.buffer=b'';self.stderr=b''
         self.samples=[];self.checkpoint_observations=[];self._caller_check_stop=check_stop;self.receipt=receipt;self.closed=False
@@ -185,6 +194,8 @@ class ProductWorker:
             if len(raw)>MAX_LAUNCH:raise ValueError('Launch manifest bound')
             self._job_anchor.write('launch.json',raw)
             env=runtime_environment(self.job)
+            self._capture_staged_inputs()
+            if self._attempt_storage is not None:self._attempt_storage.check()
             self.process=subprocess.Popen(['/usr/bin/sandbox-exec','-f',str(profile_file),str(self.python),'-I',str(ROOT/'examples/standard_tools/gpt2_product/worker.py'),str(self.job)],cwd=self.job,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,bufsize=0,pass_fds=(self.lock_fd,))
             self.creation_time=psutil.Process(self.process.pid).create_time();self._start_watchdog()
             self.probe=self.command('probe',{})
@@ -283,6 +294,8 @@ class ProductWorker:
         self._check_disk()
 
     def _check_disk(self):
+        attempt=getattr(self,'_attempt_storage',None)
+        if attempt is not None:attempt.check()
         total=0;temporary=0;entries=0
         for parent,dirs,files in os.walk(self.job,followlinks=False):
             for name in dirs+files:
@@ -394,6 +407,7 @@ class ProductWorker:
                 self._record_failure(error,after_close=True)
                 self._finish(force=True)
                 self._join_watchdog()
+                self._remove_staged_inputs()
                 self._raise_failure()
             finally:
                 with self._state_lock:
@@ -431,6 +445,7 @@ class ProductWorker:
         if not self.closed:self._record_failure(InterruptedError('native worker aborted'))
         self._finish(force=True)
         self._join_watchdog()
+        self._remove_staged_inputs()
         if hasattr(self,'_job_anchor'):self._job_anchor.close()
 
     def write_receipt(self):
@@ -447,7 +462,9 @@ class ProductWorker:
                 checkpoint_observations=getattr(self,'checkpoint_observations',[]),
                 policy=POLICY,stage_observations=getattr(self,'stage_observations',[]),input_bytes=getattr(self,'input_bytes',0),
                 sampled_peak_job_bytes=getattr(self,'_job_peak',0),sampled_peak_temporary_bytes=getattr(self,'_temporary_peak',0),
-                observed_child_cpu_seconds=getattr(self,'_child_cpu_peak',0),parent_loaded_model_bytes=False)
+                observed_child_cpu_seconds=getattr(self,'_child_cpu_peak',0),parent_loaded_model_bytes=False,
+                whole_attempt_peak_job_bytes=getattr(getattr(self,'_attempt_storage',None),'peak_job_bytes',None),
+                whole_attempt_peak_temporary_bytes=getattr(getattr(self,'_attempt_storage',None),'peak_temporary_bytes',None))
         with self._job_anchor._handle_lock:
             if self._job_anchor.handles:
                 self._job_anchor.write('supervisor.json',json.dumps(value,allow_nan=False).encode(),replace=True)
@@ -466,6 +483,7 @@ class ProductWorker:
                     self._close_result=result
                 self._finish(force=False)
                 self._join_watchdog()
+                self._remove_staged_inputs()
                 self._raise_failure()
                 if self.process.returncode:raise RuntimeError('worker close failed')
                 self._job_anchor.close()
@@ -474,7 +492,36 @@ class ProductWorker:
                 self._record_failure(error,after_close=True)
                 self._finish(force=True)
                 self._join_watchdog()
+                self._remove_staged_inputs()
                 self._raise_failure()
+
+    def _capture_staged_inputs(self):
+        self._staged_input_stamps={}
+        operation=getattr(self,'operation',None)
+        if operation is not None:
+            for record in operation['files'].values():
+                name=record['name']
+                self._staged_input_stamps[name]=stamp(os.stat(name,dir_fd=self._job_anchor.fd,follow_symlinks=False))
+        self._cache_identity=stamp(os.stat('cache',dir_fd=self._job_anchor.fd,follow_symlinks=False))[:2]
+
+    def _remove_staged_inputs(self):
+        # These copies are disposable only after all execution custody settles.
+        watchdog=getattr(self,'_watchdog_thread',None)
+        if watchdog is threading.current_thread():return
+        if (self.process is not None and self.process.poll() is None) or self.lock_fd is not None or (watchdog is not None and watchdog.is_alive()):
+            raise RuntimeError('Native staged-input cleanup is not settled')
+        if not hasattr(self,'_staged_input_stamps'):return
+        with self._lifecycle_lock:
+            self._job_anchor.recheck()
+            for name,before in list(self._staged_input_stamps.items()):
+                current=os.stat(name,dir_fd=self._job_anchor.fd,follow_symlinks=False)
+                if not stat.S_ISREG(current.st_mode) or stamp(current)!=before:raise ValueError('Staged input changed')
+                os.unlink(name,dir_fd=self._job_anchor.fd);del self._staged_input_stamps[name]
+            if self._cache_identity is not None:
+                node=os.stat('cache',dir_fd=self._job_anchor.fd,follow_symlinks=False)
+                if not stat.S_ISDIR(node.st_mode) or stamp(node)[:2]!=self._cache_identity:raise ValueError('Owned cache changed')
+                shutil.rmtree('cache',dir_fd=self._job_anchor.fd);self._cache_identity=None
+            self._job_anchor.recheck()
 
     def _remove_model_snapshot(self):
         # The snapshot is job-owned and the child has exited before cleanup.

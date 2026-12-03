@@ -205,7 +205,7 @@ def admitted_service(tmp_path,monkeypatch):
         fd=os.open(owned,os.O_RDONLY)
         def check(*_):
             if not permission[0]:raise PermissionError('Revoked')
-        value=SimpleNamespace(files={'config.json':fd},authority=authority(asset),recheck=check)
+        value=SimpleNamespace(files={'config.json':fd},authority=authority(asset),recheck=check,records=[SimpleNamespace(bytes=asset.bundle_bytes)])
         try:
             yield value
             value.recheck(lambda:None)

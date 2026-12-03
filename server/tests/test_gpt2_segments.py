@@ -65,7 +65,11 @@ def structural_runtime(admitted_service,monkeypatch):
             if time.monotonic()>self.deadline_monotonic:raise TimeoutError('Session expired')
         def as_dict(self):return vars(self).copy()
     class Native:
-        def __init__(self,receipt,*,job_parent,lease,check_stop,operation,inputs,session_budget):
+        def __init__(self,receipt,*,job_parent,lease,check_stop,operation,inputs,session_budget,attempt_storage=None):
+            if operation['mode']=='train':
+                assert attempt_storage.lease is lease
+                attempt_storage.check()
+            else:assert attempt_storage is None
             self.process=None;self.lock_fd=None;self.closed=False;self.stop_reason=None
             self.operation=operation;self.session_budget=session_budget;self.source_revision='d'*64;self.profile_revision='e'*64
             self.job=Path(job_parent)/('gpt2-worker-'+uuid4().hex);self.job.mkdir();(self.job/'output').mkdir()

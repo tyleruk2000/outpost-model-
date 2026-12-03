@@ -41,16 +41,21 @@ def env(tmp_path):
     run.config=json.loads(canonical(config['config']))
     (directory/'config.json').write_bytes(canonical(config))
     token=object();worker=SimpleNamespace(_changed=threading.Condition(threading.RLock()),_starting=run.id,
-        _starting_token=token,_run_id=None,_closing=False,_gpt2_lease=None)
+        _starting_token=token,_run_id=None,_closing=False,_gpt2_lease=None,
+        data_dir=tmp_path,store=store)
     lease=Gpt2RunLease.claim(worker,run.id,token)
     with ExitStack() as held:
+        from modellab.fine_tuning.gpt2_attempt_storage import AttemptStorage
+        work=tmp_path/'gpt2-work'/str(uuid4());work.mkdir(parents=True)
+        lease.execution=object();lease.bind_operation(lease.execution,dict(run_id=run.id,phase='queued',operation_id=work.name))
+        lease.attempt_storage=held.enter_context(AttemptStorage(lease,work,directory/'gpt2'))
         yield SimpleNamespace(root=tmp_path,directory=directory,store=store,run=run,identity=value,
                               config=config,lease=lease,worker=worker,held=held)
 
 
 def staged(env,step=0,operation_id=None):
     from modellab.fine_tuning import gpt2_checkpoint as cp
-    operation_id=operation_id or str(uuid4());job=env.root/operation_id;job.mkdir();(job/'output').mkdir()
+    operation_id=operation_id or str(uuid4());job=env.lease.attempt_storage.operation.path/operation_id;job.mkdir();(job/'output').mkdir()
     numerical='5'*64
     manifest=dict(base=env.identity['base_digest'],preparation=numerical,runtime=cp.frozen_runtime(),recipe=cp.RECIPE_JSON,
                   execution=cp.EXECUTION,seed=env.identity['seed'],learning_rate=env.identity['learning_rate'],step=step,samples_seen=step*4)
@@ -571,3 +576,12 @@ def test_written_journal_is_checked_against_expected_bytes(env,monkeypatch,journ
     assert hit
     path=env.directory/'gpt2'/'checkpoints'/'index.json'
     assert not path.exists() or json.loads(path.read_bytes())['committed']==[]
+
+
+def test_aggregate_attempt_overflow_refuses_before_publication(env):
+    m=api();args=staged(env)
+    path=env.lease.attempt_storage.operation.path/'prior-output'
+    with path.open('wb') as stream:stream.truncate(1024**3)
+    with pytest.raises(ValueError,match='attempt'):m.publish_checkpoint(env.store,env.run,**args)
+    assert m.recorded_steps(env.store,env.run)==()
+    assert not (env.directory/'gpt2'/'checkpoints').exists()

@@ -88,12 +88,23 @@ class Gpt2Training:
                 raise unavailable('The execution revision differs from this descendant.')
             self.budget=self.runtime.SessionBudget(self.operation_id.replace('-',''),self._started,self._started+900)
             self._open_operation()
+            from .gpt2_attempt_storage import AttemptStorage
+            self.attempt_storage=self._stack.enter_context(AttemptStorage(lease,self.operation_path,
+                service.worker.store.root/run.id/'gpt2'))
+            lease.attempt_storage=self.attempt_storage
             if resume_step is not None:
                 self._segment(validate_only=True)
             self._preparing_stop=None
         except BaseException:
             # Caller retains lease.execution and closes only after actual settlement.
             raise
+
+    def check_storage(self, *, extra_work=0, extra_saved=0):
+        """Check whole-attempt bytes outside pause/worker-condition callbacks."""
+        from .gpt2_attempt_storage import AttemptStorage
+        if type(self.attempt_storage) is not AttemptStorage or self.attempt_storage.lease is not self.lease:
+            raise ValueError('Concrete attempt storage ownership required')
+        return self.attempt_storage.check(extra_work=extra_work,extra_saved=extra_saved)
 
     def pause_health(self):
         """Deadline/forced cancellation only; safe while the pause condition is held."""
@@ -168,11 +179,13 @@ class Gpt2Training:
                 exact.recheck()
             operation=dict(version=1,mode='train',asset_id=self.identity['asset_id'],asset_revision=self.identity['asset_revision'],
                            base_digest=self.identity['base_digest'],files=files,training=self.identity,restore_step=self.step)
+            incoming=sum(item.bytes for item in self.asset_receipt.records)+sum(item['length'] for item in files.values())
+            self.check_storage(extra_work=incoming+2*reserve['checkpoint_bytes']+4*1024**2)
             self._phase('running')
             worker=None;update=None
             try:
                 worker=construct_owned(self.runtime.ProductWorker,self.asset_receipt,job_parent=self.operation_path,
-                    lease=self.lease,check_stop=self.pause_health,operation=operation,inputs=inputs,session_budget=self.budget)
+                    lease=self.lease,check_stop=self.pause_health,operation=operation,inputs=inputs,session_budget=self.budget,attempt_storage=self.attempt_storage)
                 self._worker=worker
                 worker.command('inspect',{})
                 opened=worker.command('open' if self.step is None else 'restore',{})
@@ -378,6 +391,10 @@ class Gpt2RunService:
             if len(raw)>65536:raise unavailable('Base config exceeds bound.')
             config_body=strict_json(raw);shape={'n_layer':config_body['n_layer'],'n_embd':config_body['n_embd']}
             budget=checkpoint_budget(shape,request.steps)
+            from .gpt2_attempt_storage import require_plan_budget
+            from .gpt2_preparation import canonical
+            require_plan_budget(bundle_bytes=sum(item.bytes for item in receipt.records),preparation_bytes=len(canonical(payload)),
+                                checkpoint_bytes=budget['checkpoint_bytes'],goal=request.steps)
             if shutil.disk_usage(self.data_dir).free < 6*1024**3+budget['retained_bytes']+budget['temporary_bytes']+128*1024**2:
                 raise unavailable('There is not enough space for the bounded descendant.')
             asset,manifest=self.assets._asset_metadata(info.asset_id)

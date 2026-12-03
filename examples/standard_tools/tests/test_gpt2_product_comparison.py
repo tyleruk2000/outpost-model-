@@ -261,7 +261,8 @@ def test_compare_rechecks_owned_asset_before_supervisor_command_write(monkeypatc
     def write(raw):
         writes.append(raw)
         raise AssertionError('Command written before owned asset recheck')
-    worker.process=SimpleNamespace(stdin=SimpleNamespace(write=write))
+    worker.process=SimpleNamespace(stdin=SimpleNamespace(write=write),poll=lambda:0)
+    worker.lock_fd=None
     def revoked(stop):raise PermissionError('Owned asset was revoked before compare')
     worker.receipt=SimpleNamespace(recheck=revoked)
     monkeypatch.setattr(worker,'check_stop',lambda:None)
