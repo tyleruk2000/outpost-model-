@@ -203,6 +203,18 @@ describe("Compare runs", () => {
     expect(within(table).getByRole("rowheader", { name: "Dataset fingerprint" })).toBeInTheDocument();
   });
 
+  it("does not invent generation settings for historical comparison samples", async () => {
+    fakeFetch(compareRoutes([compareRun(A), compareRun(B, { config: { ...tinyConfig, block_size: 16 } })]));
+    renderAt(`/runs/compare?ids=${A},${B}`);
+    const samples = await screen.findByRole("region", { name: "Samples" });
+    expect(samples).toHaveTextContent("The comparison records do not include generation settings for these samples.");
+    expect(samples).toHaveTextContent("The same written prompt can produce different token IDs or fit different context lengths.");
+    expect(samples).not.toHaveTextContent("200 tokens");
+    expect(samples).not.toHaveTextContent("only because their models do");
+    const links = within(samples).getAllByRole("link", { name: "Open run details" });
+    expect(links.map(link => link.getAttribute("href"))).toEqual([`/runs/${A}`, `/runs/${B}`]);
+  });
+
   it("shows the samples side by side at the nearest matching evaluations", async () => {
     const losses = compareLosses(2.3, "teh cta");
     losses.evals = losses.evals.map((row) => (row.step === 250 ? { ...row, step: 240, sample: "teh cta at 240" } : row));

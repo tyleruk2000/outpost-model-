@@ -124,7 +124,7 @@ test("reads the selected training save and the actual reply without changing sav
   await link("Follow a training example at step 2").press("Enter");
   await expect(begin).toBeEnabled();
   await begin.press("Enter");
-  await expect(example).toContainText("Saved step 2 · weights-only snapshot · training split");
+  await expect(example).toContainText("Chosen passage from the training split · saved step 2 · weights-only snapshot · starts at token 0");
   expect(latest("/api/model-targets/read")?.source).toMatchObject({ run_id: start.id, step: 2, format: "snapshot" });
   await example.getByRole("button", { name: "Position 5, token 10" }).press("Enter");
   await button("Reveal the answer").press("Enter");
@@ -155,7 +155,8 @@ test("reads the selected training save and the actual reply without changing sav
   await link("Follow a training example at step 0").press("Enter");
   await expect(begin).toBeEnabled();
   await begin.press("Enter");
-  await expect(example).toContainText("Saved step 0 · checkpoint");
+  await expect(example).toContainText("Chosen passage from the training split · saved step 0 · starts at token 0");
+  expect(latest("/api/model-targets/read")?.source).toMatchObject({ run_id: start.id, step: 0, format: "checkpoint" });
   await example.getByRole("button", { name: "Position 5, token 10" }).press("Enter");
   await button("Follow this piece into its embedding").press("Enter");
   await button("Capture one isolated update").press("Enter");

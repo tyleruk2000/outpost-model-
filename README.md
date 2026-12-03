@@ -276,6 +276,10 @@ not generate another answer. Exact retained IDs and server-decoded text stay
 attached to the original reply; unavailable or unverified details are labelled.
 [Reply playback guide](docs/follow-a-chat-decision.md).
 
+Saved run comparisons link to each run's recorded sampling settings where
+available. Historical sample text alone does not establish a controlled
+before-and-after test. [Read the measurement boundaries](docs/read-training-measurements.md#read-saved-samples-beside-the-losses).
+
 ![Recorded next-token chances and interactive reply playback](docs/screenshots/reply-playback.png)
 
 **Model microscope** retains the selected prompt and verified numerical evidence

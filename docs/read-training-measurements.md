@@ -77,6 +77,33 @@ calculations remain unavailable.
 
 </details>
 
+## Read saved samples beside the losses
+
+**Compare runs → Samples** shows each run’s stored continuation from the
+nearest evaluation, labelled with its actual step. Moving the slider reads
+those records; it does not generate new text or update weights. **Open run
+details** leads to the run’s sample reader, where recorded generation settings
+are shown when available. Older records may not include them.
+
+The compact comparison records contain the sample text and losses, but omit
+the generation settings. Do not assume those settings were identical across
+all saved runs. Even the same written prompt can become different token IDs
+with different tokenisers, or fit different context lengths. These samples do
+not isolate the effect of changing weights.
+
+![Saved samples from two actual small runs, with per-run evidence links](screenshots/saved-sample-comparison.png)
+
+This recorded example uses character and word dictionaries with different
+context lengths. Both models trained for two updates on disposable Cedar notes.
+Their awkward continuations are the actual saved text; the two loss values do
+not rank quality across those different tokenisers.
+
+For a matched numerical check, use **Check the same held-back targets** after
+verifying compatible saved models. It calculates each selected model’s loss
+on the same admitted target IDs. That explicit calculation is separate from
+reading historical sample text, and still does not measure factual-answer
+quality.
+
 ## Learning controls and actual weight movement
 
 **Learning rate** is the recorded update-scale setting. **Gradients** describe

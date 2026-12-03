@@ -292,13 +292,15 @@ function Samples({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] }) {
                 )}
               </figcaption>
               {row ? <pre className="sample__text">{row.sample}</pre> : null}
+              <Link to={`/runs/${run.id}`}>Open run details</Link>
             </figure>
           );
         })}
       </div>
       <p className="run-chart__note">
-        Each run's sample from its evaluation nearest the chosen step: 200 tokens continuing that run's own prompt, at temperature 0.8 from the same fixed
-        seed in every run, so two runs with the same prompt write differently only because their models do.
+        Each stored continuation comes from that run’s evaluation nearest the chosen step. The comparison records do not include generation settings for these samples.
+        Open run details to read the recorded settings where available. The same written prompt can produce different token IDs or fit different context lengths.
+        These samples are not a matched-input test, and reading them does not generate new text.
       </p>
     </>
   );
