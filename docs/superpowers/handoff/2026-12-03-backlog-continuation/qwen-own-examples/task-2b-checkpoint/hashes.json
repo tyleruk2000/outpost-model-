@@ -1,0 +1,6 @@
+{
+  "examples/standard_tools/qwen_examples/checkpoint.py": "21890e569ce11491be9158c62b2a7192f6f2838ac10d99a66358cb4b2a105ecb",
+  "examples/standard_tools/qwen_examples/worker.py": "3d7890838df262af5d9f55a59d8acb6991169fa9c2fa58d129dd8fbcad7b55fa",
+  "examples/standard_tools/tests/test_qwen_examples_checkpoint.py": "19dc8e15e7b765f6ebb63e5236615eee7b7d2a7cb29826f101c493756323ec00",
+  "examples/standard_tools/tests/test_qwen_examples_worker.py": "54941629e726ffd138866f409f74197797f1dca24b9af3a29095f7bf0a90beb4"
+}
