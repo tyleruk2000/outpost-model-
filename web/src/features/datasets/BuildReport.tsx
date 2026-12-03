@@ -96,7 +96,7 @@ export function BuildReport({ dataset }: { dataset: DatasetInfo }) {
       {report.outcome === "ready" && <p>Saved text: {formatCount(dataset.train_chars)} training characters and {formatCount(dataset.val_chars)} validation characters.
         {" "}{formatCount(dataset.files.length)} readable files recorded; {formatCount(dataset.skipped.length)} skipped.
         {dataset.cleaning?.passages_in !== undefined && dataset.cleaning.passages_out !== undefined &&
-          ` Cleaning recorded ${formatCount(dataset.cleaning.passages_in)} input passages and ${formatCount(dataset.cleaning.passages_out)} output passages.`}</p>}
+          ` Cleaning recorded ${formatCount(dataset.cleaning.passages_in)} input ${dataset.cleaning.passages_in === 1 ? "passage" : "passages"} and ${formatCount(dataset.cleaning.passages_out)} output ${dataset.cleaning.passages_out === 1 ? "passage" : "passages"}.`}</p>}
       <details><summary>Exact recorded samples</summary>
         <p>Ordinary samples are at least {report.minimum_sample_interval_ms} ms apart. Extra observations at worker and stage boundaries may be closer.
           {" "}{report.samples_dropped} earlier observations omitted by the bounded recorder.

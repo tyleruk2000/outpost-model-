@@ -23,9 +23,13 @@ function Stage({ stage, dataset }: { stage: PipelineEvidence["stages"][number]; 
     case "sources":
       body = <>
         <p>Documents kept <span className="num">{formatCount(stage.documents)}</span> · Skipped <span className="num">{formatCount(stage.skipped)}</span></p>
-        {stage.sources.length ? <ul>{stage.sources.map((source, i) => (
-          <li key={i}>Source <span className="num">{i}</span> · <span>{source.label}</span> · Files <span className="num">{formatCount(source.files)}</span> · Characters <span className="num">{formatCount(source.chars)}</span></li>
-        ))}</ul> : <p>No source list was recorded.</p>}
+        {stage.sources.length ? <>
+          <p className="section__note">The character counts describe the prepared text before it was split.</p>
+          <ul>{stage.sources.map((source, index) => (
+            <li key={index}>Source <span className="num">{formatCount(index + 1)}</span> · <span>{source.label}</span>
+              {" · "}Files <span className="num">{formatCount(source.files)}</span> · Characters <span className="num">{formatCount(source.chars)}</span></li>
+          ))}</ul>
+        </> : <p>No source list was recorded.</p>}
       </>;
       break;
     case "cleaning":

@@ -29,7 +29,7 @@ describe("Dataset build story", () => {
     renderWithApp(<DatasetStory dataset={{ ...base, sources: [sample], cleaning: { steps: [] } }} />);
     expect(screen.getByText(/comes from the lab’s built-in sample/)).toBeInTheDocument();
     expect(screen.getByText(/No optional cleaning steps were applied/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Make a tokeniser" })).toHaveAttribute("href", "/tokenisers?dataset=sample-id");
+    expect(screen.getByRole("link", { name: "Read the saved text" })).toHaveAttribute("href", "/datasets/sample-id?view=data");
   });
   it("does not describe mixed sources as entirely built-in", () => {
     renderWithApp(<DatasetStory dataset={{ ...base, sources: [sample, { ...sample, type: "text", label: "Notes" }] }} />);
@@ -54,6 +54,6 @@ describe("Dataset build story", () => {
   it.each(["building", "failed"] as const)("does not present completed steps for %s data", (status) => {
     renderWithApp(<DatasetStory dataset={{ ...base, status }} />);
     expect(screen.queryByRole("heading", { name: "How this dataset got here" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Make a tokeniser" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Read the saved text" })).not.toBeInTheDocument();
   });
 });

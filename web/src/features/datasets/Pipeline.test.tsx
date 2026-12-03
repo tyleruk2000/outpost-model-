@@ -54,13 +54,15 @@ it("reads the selected cleaning rule even when the before and after passage bars
   const tidySpaces = within(bars).getByRole("button", { name: /Tidy spaces/ });
   expect(within(tidySpaces).getAllByText("4")).toHaveLength(2);
   const user = userEvent.setup();
-  await user.click(screen.getByText("Step details and examples"));
   expect(screen.getAllByText("field notes").map(example => example.textContent)).toEqual(["field  notes", "field notes"]);
   const drop = within(bars).getByRole("button", { name: /Drop a short passage/ });
   drop.focus();
   await user.keyboard("{Enter}");
   expect(drop).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByText(/Drop a short passage changed 0 passages and removed 1.*3 remained/)).toBeVisible();
+  expect(drop).toHaveFocus();
+  expect(screen.queryByText("field notes")).not.toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Recorded examples for Drop a short passage" })).toHaveTextContent("Removedq");
 });
 
 it("uses the saved Spark receipt and keeps both digests in expandable evidence", async () => {
@@ -146,8 +148,11 @@ it("shows the recorded funnel, example row, file and split digests and aligned s
   renderWithApp(<Pipeline dataset={dataset} />);
   expect(await screen.findByText("Field notes")).toBeVisible();
   expect(screen.getByRole("list", { name: "Passages before and after each cleaning step" })).toHaveTextContent("Drop short passages");
-  await userEvent.click(screen.getByText("Step details and examples"));
+  expect(screen.getByText("Field notes").parentElement).toHaveTextContent("Source 1");
   expect(screen.getByText("q")).toBeVisible();
+  expect(screen.getByText("min_chars = 3")).not.toBeVisible();
+  await userEvent.click(screen.getByText("Rule settings", { selector: "summary" }));
+  expect(screen.getByText("min_chars = 3")).toBeVisible();
   expect(screen.getByText(/A recorded split rule\./)).toBeVisible();
   expect(screen.getByText("plan")).toBeVisible();
   expect(screen.getByText("content-digest")).toBeVisible();

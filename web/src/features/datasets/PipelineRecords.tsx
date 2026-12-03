@@ -18,7 +18,8 @@ export function PipelineRecords({ dataset, stage }: { dataset: DatasetInfo; stag
             <p>Rows <span className="num">{formatCount(totals.rows)}</span> · Characters <span className="num">{formatCount(totals.chars)}</span></p>
             {example && row ? (
               <>
-                <p>First row in <code>{example.file}</code>. The start character is the offset in the prepared document, counted from zero. The row points back to its source and supplies text for encoding.</p>
+                <p>First row in <code>{example.file}</code>. The source and document indexes start at zero. Source index 0 is the first source.
+                  The start character counts from zero within the prepared document. The row supplies text for encoding.</p>
                 <dl className="pipeline__facts">
                   <div><dt>Document</dt><dd><code>{row.doc}</code></dd></div>
                   <div><dt>Document index</dt><dd className="num">{row.doc_index}</dd></div>

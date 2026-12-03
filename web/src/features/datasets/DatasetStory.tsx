@@ -19,7 +19,8 @@ export function DatasetStory({ dataset }: { dataset: DatasetInfo }) {
           : dataset.source_dir ? `The saved source folder is ${dataset.source_dir}. Other source history was not recorded.`
             : "The source history was not recorded. Its name alone cannot tell us where this text came from.";
   const originLabel = imported ? "Includes imported text" : sample ? "Built-in sample"
-    : sources.length ? `${formatCount(sources.length)} recorded ${sources.length === 1 ? "source" : "sources"}`
+    : sources.length === 1 ? sources[0]!.label
+      : sources.length > 1 ? `${formatCount(sources.length)} recorded sources`
       : dataset.source_dir ? "Saved source folder" : "Source history unavailable";
   const fileCount = `${formatCount(dataset.files.length)} saved file ${dataset.files.length === 1 ? "entry" : "entries"}`;
   const cleaning = steps == null
@@ -35,7 +36,7 @@ export function DatasetStory({ dataset }: { dataset: DatasetInfo }) {
         ? `${formatCount(steps.length)} recorded cleaning ${steps.length === 1 ? "step" : "steps"}` : "No optional cleaning", why: "" },
       { visual: "split", label: "Split and save", detail: "Practice text and held-back text", why: "" },
     ]} />
-    <p><Link to={`/tokenisers?dataset=${encodeURIComponent(dataset.id)}`}>Make a tokeniser</Link> to turn the saved text into numbered pieces.</p>
+    <div><Link className="button" to={`/datasets/${encodeURIComponent(dataset.id)}?view=data`}>Read the saved text</Link></div>
     <details className="dataset-story__history">
       <summary>Read the build history</summary>
       <div className="dataset-story__detail">

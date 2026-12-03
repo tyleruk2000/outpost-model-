@@ -12,6 +12,10 @@
 .tokeniser-origin {
   gap: var(--space-5);
 }
+/* Keep a wide vocabulary table inside its own scrolling area. */
+.tokeniser-origin > details {
+  min-inline-size: 0;
+}
 .tokeniser-origin__flow {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

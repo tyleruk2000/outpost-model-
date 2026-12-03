@@ -73,7 +73,7 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
   else
     body = (
       <>
-        <div className="table-scroll">
+        <div className="table-scroll" role="region" aria-label="Saved vocabulary entries" tabIndex={0}>
           <table className="data-table" aria-labelledby={titleId}>
             <thead>
               <tr>

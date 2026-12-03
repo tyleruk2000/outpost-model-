@@ -784,6 +784,12 @@ rules decide how to group them. Changing that input leaves the rules unchanged.
 
 ![The hello token traced through its actual joins to bytes and highlighted source text](docs/screenshots/tokeniser-source-ancestry.png)
 
+On a dataset, choose **Read the saved text** to open the text that was actually
+saved. In **Pipeline**, choose a cleaning bar to see that rule’s recorded
+before-and-after or removed passage beside its counts.
+
+![A selected cleaning rule, its recorded counts and the actual discarded text](docs/screenshots/dataset-selected-cleaning.png)
+
 On a saved tokeniser, choose **View dataset as tokens**, select a document
 excerpt and choose **Tokenise this excerpt**. Selecting a piece highlights the
 matching source text and shows its saved rule. Follow either smaller piece or
@@ -791,9 +797,11 @@ find exact text matches in the current training split. **Use this excerpt in
 Try it** lets you change the spelling while keeping the vocabulary fixed.
 [See the saved-source inspector](docs/screenshots/tokeniser-saved-source.png).
 
-A token ID labels a vocabulary entry, not a document location. Saved tokenisers
-currently lack a separate copy of their original fitting text: current source
-matches are labelled accordingly. The [tokens guide](docs/concepts/tokens.md)
+A token ID labels a vocabulary entry, not a document location. New tokenisers
+record the scope and fingerprint of the text used to fit their vocabulary.
+**Verify fitting text** checks the relevant current text against that record;
+opening the viewer alone does not establish a match. Older tokenisers may have
+no fitting record. The [tokens guide](docs/concepts/tokens.md)
 connects source preparation, fitting, new-input encoding and the matching
 tokeniser a saved model needs.
 

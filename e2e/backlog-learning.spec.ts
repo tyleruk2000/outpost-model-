@@ -70,7 +70,8 @@ test("starts with the sample, replaces a missing upload and opens local learning
   expect(datasetPosts).toEqual([expect.objectContaining({ name: "My first dataset", sources: [{ type: "sample" }] })]);
   await page.getByRole("link", { name: "My first dataset", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "Training and validation", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Make a tokeniser", exact: true })).toHaveAttribute("href", `/tokenisers?dataset=${sample.id}`);
+  await expect(page.getByRole("link", { name: "Read the saved text", exact: true })).toHaveAttribute("href", `/datasets/${sample.id}?view=data`);
+  await expect(page.getByRole("link", { name: "Make a tokeniser from it", exact: true })).toHaveAttribute("href", `/tokenisers?dataset=${sample.id}`);
 
   await page.goto("/datasets?new=upload");
   const lifetime = page.getByText("Uploads are temporary.", { exact: true });

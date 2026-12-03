@@ -74,6 +74,7 @@ function PageEncoding({ tokeniser, answer, excerpt, origin, noun }: {
   for (const index of answer.unknown) marks[index] = "unknown";
   return <div className="data-viewer__results">
     <h3>Token pieces</h3>
+    <p className="section__note">A token is one piece of text. Choose a piece to highlight its place in the saved text.</p>
     <p aria-live="polite">{formatCount(answer.tokens.length)} {answer.tokens.length === 1 ? "token" : "tokens"} on this {noun}
       {answer.unknown.length > 0 && <> · {formatCount(answer.unknown.length)} unknown</>}</p>
     <div className="data-viewer__pieces"><TokenStrip label={`Token pieces on this ${noun}`}
@@ -89,6 +90,8 @@ function PageEncoding({ tokeniser, answer, excerpt, origin, noun }: {
     {origin.selection?.encoded === answer && <button className="button button--small data-viewer__inspect" type="button"
       onClick={origin.onInspect}>Read selected source piece</button>}
     <h3>Token IDs in the same order</h3>
+    <p className="section__note">Each ID names an entry in this tokeniser’s vocabulary, its saved list of pieces.
+      A model initialised with this vocabulary uses each ID to look up a row of weights, its adjustable numbers.</p>
     <pre className="data-viewer__text" tabIndex={0} aria-label={`Token ids on this ${noun}`}>{answer.tokens.map(token => token.id).join(" ")}</pre>
   </div>;
 }
@@ -114,7 +117,11 @@ function OriginPage({ page, tokeniser, split, origin }: {
   const splitName = split === "train" ? "training" : "held-back validation";
   return <>
     <p className="section__note"><strong>{split === "train" ? "Current saved training text" : "Held-back validation text"}</strong>
-      {split === "train" ? " · The tokeniser did not record the original fitting text." : " · This split was kept out of fitting."}</p>
+      {split === "train"
+        ? tokeniser.has_fitting_input
+          ? " · Verify fitting text compares the recorded fitting input with the relevant part of this split."
+          : " · This older tokeniser has no saved fitting record."
+        : " · Fitting uses the training split. You can use the saved tokeniser on this validation text."}</p>
     {page.segments && page.segments.length > 0 && <label className="field data-viewer__source-field">
       <span className="field__label">Excerpt from this page</span>
       <select className="field__input" value={segmentIndex} onChange={event => {
