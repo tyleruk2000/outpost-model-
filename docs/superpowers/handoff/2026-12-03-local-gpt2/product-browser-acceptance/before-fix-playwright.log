@@ -1,0 +1,31 @@
+
+Running 1 test using 1 worker
+
+(node:66979) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 [chromium] › gpt2-acceptance.spec.ts:6:1 › local GPT-2 actions produce exact saved comparison through the browser (48.0s)
+
+
+  1) [chromium] › gpt2-acceptance.spec.ts:6:1 › local GPT-2 actions produce exact saved comparison through the browser 
+
+    Error: expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 390
+    Received:    503
+
+    Call Log:
+    - Timeout 15000ms exceeded while waiting on the predicate
+
+      109 |     }).filter(value => value.right > innerWidth || value.left < 0));
+      110 |     await info.attach(`overflow-${width}-${theme}`, { body: JSON.stringify(overflow, null, 2), contentType: 'application/json' });
+    > 111 |     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+          |                                                                                        ^
+      112 |     await page.screenshot({ path: info.outputPath(`gpt2-real-${width}-${theme}.png`), fullPage: true });
+      113 |   }
+      114 |   await info.attach('actual-gpt2-browser-evidence', { body: JSON.stringify({ run, prepared, saved, comparison: result }, null, 2), contentType: 'application/json' });
+        at /Users/tylerallen/Documents/projects/outpost-model-/e2e/gpt2-acceptance.spec.ts:111:88
+
+    Error Context: ../../../../../../private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-4_va_xsf/evidence/browser-4c37ee17cca547bb8d7cfb279a7bcb10/playwright/gpt2-acceptance-local-GPT--c6568-parison-through-the-browser-chromium/error-context.md
+
+  1 failed
+    [chromium] › gpt2-acceptance.spec.ts:6:1 › local GPT-2 actions produce exact saved comparison through the browser 
