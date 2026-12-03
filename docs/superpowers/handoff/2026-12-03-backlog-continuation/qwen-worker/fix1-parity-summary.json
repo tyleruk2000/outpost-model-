@@ -1,0 +1,72 @@
+{
+  "cpu": {
+    "checkpoints": [
+      {
+        "step": 8,
+        "tensors": 449,
+        "all_tensors_bitwise_equal": true,
+        "max_abs_difference": 0.0
+      },
+      {
+        "step": 12,
+        "tensors": 449,
+        "all_tensors_bitwise_equal": true,
+        "max_abs_difference": 0.0
+      }
+    ],
+    "subsequent_losses_exact": true,
+    "coordinate": {
+      "actual": 0.00019999979122076184,
+      "reconstructed": 0.00019999980507432922,
+      "error": 1.3853567381802434e-11
+    },
+    "resource_receipts": [
+      "/private/tmp/modellab-qwen-native-worker/real/cpu-fix1/worker-0_6zsand/supervisor.json",
+      "/private/tmp/modellab-qwen-native-worker/real/cpu-fix1-restore/worker-w05kirr3/supervisor.json"
+    ],
+    "native_allocator": {
+      "frozen_parameters_digest": "c50ef6a8dda2336dff519cdef5ba3cc1fe241da0374064d8c2f8a6f69d591c3f",
+      "adapter_digest": "6f6b399b9564adee4e278c708394f90200fe48572abe7bd81d4e0540e9277c8b",
+      "mps_sample_count": 0,
+      "peak_sampled_mps_driver_bytes": null,
+      "peak_sampled_mps_active_bytes": null,
+      "mps_recommended_max_bytes": null
+    },
+    "scope": "same-device exact tensor state; complete file bytes differ because observed timings are metadata"
+  },
+  "mps": {
+    "checkpoints": [
+      {
+        "step": 8,
+        "tensors": 450,
+        "all_tensors_bitwise_equal": true,
+        "max_abs_difference": 0.0
+      },
+      {
+        "step": 12,
+        "tensors": 450,
+        "all_tensors_bitwise_equal": true,
+        "max_abs_difference": 0.0
+      }
+    ],
+    "subsequent_losses_exact": true,
+    "coordinate": {
+      "actual": 0.0001999998203245923,
+      "reconstructed": 0.00019999981552013893,
+      "error": 4.804453357506663e-12
+    },
+    "resource_receipts": [
+      "/private/tmp/modellab-qwen-native-worker/real/mps-fix1/worker-8sd5n00b/supervisor.json",
+      "/private/tmp/modellab-qwen-native-worker/real/mps-fix1-restore/worker-w7i97w9y/supervisor.json"
+    ],
+    "native_allocator": {
+      "frozen_parameters_digest": "c50ef6a8dda2336dff519cdef5ba3cc1fe241da0374064d8c2f8a6f69d591c3f",
+      "adapter_digest": "087e905e67669fccd27ffabdc1f7763b0374bee9e282d74da2d3ca263e1a77c1",
+      "mps_sample_count": 103,
+      "peak_sampled_mps_driver_bytes": 3159015424,
+      "peak_sampled_mps_active_bytes": 2782953472,
+      "mps_recommended_max_bytes": 22906503168
+    },
+    "scope": "same-device exact tensor state; complete file bytes differ because observed timings are metadata"
+  }
+}

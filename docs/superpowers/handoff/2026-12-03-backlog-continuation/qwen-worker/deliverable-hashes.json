@@ -1,0 +1,20 @@
+{
+  "examples/standard_tools/chat_tuning/__init__.py": "4545304294041d8cf08bb5b617f31c4410e0f0e27bf1282735b75ef977a5f90a",
+  "examples/standard_tools/chat_tuning/checkpoint.py": "cdc02b986a0b3ae7e18ae20e450450b46040b35188c16ecc84558fd73f8ebeec",
+  "examples/standard_tools/chat_tuning/common.py": "8c4260683b8ccdf81cae281933c9e72b90848ca58c09a559270a668b36b7aafd",
+  "examples/standard_tools/chat_tuning/maths.py": "4c782dcac934d4af03189deaa50034a19f028b27076d98fe97c2c3bfb3c7cd86",
+  "examples/standard_tools/chat_tuning/prepare.py": "53775ee9252b3d5396bd363ca31fa886b54076cc0723b47859fb42568b6004b9",
+  "examples/standard_tools/chat_tuning/protocol.py": "7beadc76449506d0ac1dc99bc8c933f12685694db800ef6d97f188d856e4f0da",
+  "examples/standard_tools/chat_tuning/recipe.py": "c7657ddc1475b4fb363c1821c8b9d192ef94804ddb53609c113dc9913a594936",
+  "examples/standard_tools/chat_tuning/resources.py": "ed0ce638e21837dd5ac25041a85baf64ab884f9b84eb42d784d064700d531d7e",
+  "examples/standard_tools/chat_tuning/targets.py": "2d3a7fba819a3f80af4a79f4f145a2e6f44f561f8d8ebe90f9a8af5dc8c1e778",
+  "examples/standard_tools/chat_tuning/worker.py": "38cfa37187b2c5598a3d6969aaf1d31ad1cac39ed02f6c6b45c93f98254ac23e",
+  "examples/standard_tools/tests/test_chat_tuning.py": "13fe780b2680beaa3753d8e34ddcfbd9be8d1ea2807c9fe48f26e243e176e005",
+  "runtime/chat_tuning/README.md": "abe52e74d8b26597d65d99c7620185f0977baa89396ce03df4cb642b1255bed9",
+  "runtime/chat_tuning/policy.json": "fec46308fac217351d632a79672139827bd9bf3fea6293b54ad43e66fc19d71e",
+  "runtime/chat_tuning/source-hashes.json": "26ec2a92c9c2f1a2f8e7c4e6ee736287db0e474ea19441a978f8da9503f3e768",
+  "server/modellab/tuning/chat_process.py": "fdbff3b121a837fabf4f24697e0f6d6b8354cf2be6d234fbdb217990f06fca0a",
+  "server/modellab/tuning/chat_protocol.py": "7beadc76449506d0ac1dc99bc8c933f12685694db800ef6d97f188d856e4f0da",
+  "server/tests/test_chat_tuning_process.py": "efcd39dfc255b1ac6464650396ab86a02344618d26feeed9b3aee15469238423",
+  "task-2.patch": "63cf94de727c0d1cdad5d8a71cc813071ee1a28685081150838d7070842b9ddf"
+}

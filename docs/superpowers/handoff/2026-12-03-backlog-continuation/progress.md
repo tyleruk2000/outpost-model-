@@ -234,3 +234,62 @@ two-layer continuation probe). Root integrated the exact three reviewed files
 and ran all 95 optional tests successfully in 84.42 seconds. Full-size fixture,
 owned publication recovery, process supervision and app delivery remain Task 3
 and subsequent work; the live native release is unchanged.
+
+## Qwen readiness and measured evidence ruling
+
+Ruling: separate cached eligibility to queue from live permission to execute.
+An explicit **Check training device** action will perform a small supervised
+device operation and boundary checks; Prepare remains tokeniser-only. No GET
+or selection starts a subprocess. A successful check is historical evidence
+for this app instance, not a reusable live worker admission. Each queued job
+must open its model in the shared slot, check its own actual profile/session,
+device and resources, and obtain fresh admission before any update or history
+rewind. This avoids treating a closed verification process as a live training
+process. The cost is a reviewed contract amendment and an additional explicit
+setup action; it expands neither supported hardware nor the training recipe.
+
+The contract amendment is implementing privately. Missing or changed exact
+source/runtime/assets/history invalidates eligibility; an unavailable check
+must not be manufactured from schema construction. Numerical-history receipts
+must be durable, digest-checked evidence, not private temporary paths. The
+lightweight helper needs its own reviewed source identity or a fresh numerical
+proof if it changes the locked numerical worker.
+
+Ruling: actual native-open inventories belong in checked run evidence, and
+checkpoint bytes come from the completed file descriptor. Preparation's
+serialised fields and digest remain unchanged. Counts of stored elements,
+unique live tensors, aliases and adapter tensors must stay distinct. Neither
+file size nor parameter arithmetic is a peak memory measurement.
+
+Qwen worker fix round 1 is with the original reviewer. It adds continuous idle
+supervision and bounded telemetry, with refreshed source-bound CPU/MPS restart
+evidence; acceptance is still pending. Task 3 execution must not build on it
+until that review passes.
+
+Qwen UI fix round 1 independently accepted: 38 reviewer tests, checkpoint
+catalogue refresh and keyboard stage navigation verified. The frozen UI patch
+is held privately until backend wiring and amended measured fields are ready,
+so main does not expose a route backed by missing endpoints. Joined acceptance
+must verify durable comparison publication emits the existing `run.status`
+notification even when the ordinary status value is unchanged. Synthetic UI
+checks are not real-model release acceptance.
+
+GPT-2 full-size proof preparation is proceeding privately with locally authored
+random weights and a matching byte-level dictionary. It establishes execution
+and resource behaviour only, not pretrained quality. Heavy training waits for
+the accepted supervisor; the existing development-size policy remains bounded
+and does not acquire full-size support merely from a new fixture.
+
+Qwen worker fix round 1 subsequently passed independent rereview. Root applied
+all 17 exact source files and verified every hash. Combined server contract,
+assets and supervisor checks: 87 passed in 2.90 seconds. Native checks: 14 passed
+in 2.29 seconds. Root's first native invocation pointed at the pilot directory
+rather than its `model` subdirectory and failed one tokeniser test; correcting
+the fixture path passed without any code or dependency change. Both logs are
+retained. Accepted original/fix reports, independent reviews and source-bound
+numerical summaries are under `qwen-worker/`.
+
+The separate lightweight device helper is now implementing against this
+accepted supervisor. The worker's locked numerical source remains unchanged
+unless a new source-bound proof is deliberately produced. This integration
+does not wire app routes or advertise inference/training readiness in Setup.

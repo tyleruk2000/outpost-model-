@@ -70,6 +70,40 @@ Task 0 locks the contract before parallel work. Task 1 owns assets and preparati
 
 ### Task 3 — Plug into the shared queue and exact saves
 
+**Readiness amendment, 3 December 2026.** The reviewed Task 0 schema initially
+required a live session admission for Setup's ready state. A closed check
+process cannot authorise a later training process. Before this task, review a
+strict historical `DeviceCheck` contract separately from live `DeviceAdmission`.
+The root ruling is recorded in
+[the continuation ledger](../handoff/2026-12-03-backlog-continuation/progress.md#qwen-readiness-and-measured-evidence-ruling).
+
+- [ ] Add explicit `POST /api/chat-tuning/devices/check` with only pinned asset
+  revision and selected device. A fixed lightweight guarded helper observes
+  actual finite FP32 arithmetic, selected device, runtime and boundary checks;
+  it opens no model and performs no training or inference. Give it bounded
+  lifetime supervision, cancellation and confirmed reaping. Prepare remains
+  tokeniser-only. No passive endpoint starts this operation.
+- [ ] Own checks in an app-instance registry. Verify durable exact-source
+  numerical-history receipts and current dependencies before publication;
+  invalidate on restart, failed recheck, reset/shutdown or changed assets,
+  runtime, source, guard or platform. Setup reports checked eligibility to
+  queue, not live admission. Missing proof leaves the device unavailable.
+- [ ] In the shared training slot, obtain fresh actual worker profile/session
+  evidence and verify live admission after model-open and before updates or
+  Continue's history rewind. Never accept client-supplied or closed-process
+  admission. Use the accepted lifetime watchdog throughout pause and publication.
+- [ ] Persist strict native-open observations with bounded exact inventories
+  and provenance in read-only run evidence. Derive checkpoint file bytes from
+  the completed checked descriptor, validating the worker's reported count.
+  Preserve Preparation's serialisation/digest and native checkpoint bytes.
+  Missing historical observations have an explicit unavailable reason.
+- [ ] Verify passive no-process behaviour, cancellation/publication races,
+  changed-dependency invalidation, stale-session refusal, fresh relocation
+  admission, dtype/device mismatch, exact inventory bounds and unchanged
+  preparation identity before independent review. Coordinate the amended
+  schema and explicit setup action with Task 5; mocked readiness is not a
+  substitute for the real Gate 2 browser rehearsal.
+
 **Files** — Create `server/modellab/kinds/chat_tuning_kind.py`, `server/modellab/tuning/{chat_run,chat_saved,chat_run_routes}.py`, and `server/tests/test_chat_tuning_runs.py`. Narrow edits in `server/modellab/{kinds/{base,registry},training/{routes,worker,runs},app,reset_data}.py`. Do not move or redesign prior retention code. Admission uses `training.worker.admit_run`, lifecycle `TrainingWorker`, work progress `TrainContext.report` and current `TaskBoard`. Add an explicit typed prepared-input marker like MiniLM; Qwen never enters legacy GPT data/tokenizer preparation or generic weight inspection.
 
 - [ ] Write failing tests for `test_qwen_only_typed_admission`, `test_qwen_waits_for_shared_queue_without_loading`, `test_resume_mismatch_preserves_existing_history`, `test_checkpoint_publication_reaps_on_cancel` and `test_no_gpt_or_openai_capabilities`. Cover active/same-step intervention, Stop during an update, crash/timeout before atomic rename, protected read/delete/reset during ownership, queued revision replacement, absent latest previously committed step, and earlier step refusal.
