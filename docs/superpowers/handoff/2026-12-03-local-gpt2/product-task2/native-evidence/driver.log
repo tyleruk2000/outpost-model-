@@ -1,0 +1,1 @@
+{"success": true, "source_revision": "5d9f8e185451728f26fcb6d535921750f0541c68e8b873bc314dd914c47c2a99", "exit": 0, "guard": {"outside_read_refused": true, "outside_write_refused": true, "network_refused": true}, "sampled_rss": 339148800, "result": "/private/tmp/gpt2-task2-fix1-native-evidence/result.json"}

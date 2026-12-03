@@ -1,0 +1,72 @@
+{
+  "server/modellab/fine_tuning/gpt2_assets.py": {
+    "task1_baseline": null,
+    "reviewed_task2": "c52869d42bd865cff0e90fb9a0a3ee133b6c41af7674cbf662de8e7bb465b684",
+    "fix1": "c388c6705e126623fdbadff211d699c8c6de6cd1a2c4440575a909aa864bb0b4"
+  },
+  "server/modellab/fine_tuning/gpt2_jobs.py": {
+    "task1_baseline": null,
+    "reviewed_task2": "c85834056688ade3dc3a1b29eed2e731e576b1972042ca6d2132d27b27256249",
+    "fix1": "9845d7732aa5f3dfba05ef794532859ad2cafbcfbac21f22494fbd436792be6c"
+  },
+  "server/modellab/fine_tuning/gpt2_routes.py": {
+    "task1_baseline": null,
+    "reviewed_task2": "c37c0778178b7684bee7e05b47dab63ddfaefce1a9414beaabbade9b12851f68",
+    "fix1": "c37c0778178b7684bee7e05b47dab63ddfaefce1a9414beaabbade9b12851f68"
+  },
+  "examples/standard_tools/gpt2_product/protocol.py": {
+    "task1_baseline": null,
+    "reviewed_task2": "c742f051cc3443696aa9da6e68b5813d4c83dfa27a94468e99074edff0f36f21",
+    "fix1": "c742f051cc3443696aa9da6e68b5813d4c83dfa27a94468e99074edff0f36f21"
+  },
+  "examples/standard_tools/gpt2_product/supervision.py": {
+    "task1_baseline": null,
+    "reviewed_task2": "a776281621fd0c3da2102822392f57682aaebb19fb5c0c27f15b0f478349784d",
+    "fix1": "b7314895c92fd7ea9240832c4aa45dbab9f3cfe6b2b4449d549316479911e148"
+  },
+  "examples/standard_tools/gpt2_product/worker.py": {
+    "task1_baseline": null,
+    "reviewed_task2": "8d32465142aa7f8798c283e668fe2958cf96207805ca5df4db8318a26a1dd603",
+    "fix1": "d054f23f0d451e3544f4e9b9eda317142acfb131216a3ce712cf9061832c1785"
+  },
+  "server/tests/test_gpt2_assets.py": {
+    "task1_baseline": null,
+    "reviewed_task2": "0ff00af339285c3bc7142afd84cf0cb9a91e6f971a50a616294d6077f0adebfb",
+    "fix1": "f90b290dedca9befb19bde812a432543d78bd17ca85160731fa9bc1d738b74cf"
+  },
+  "server/tests/test_gpt2_jobs.py": {
+    "task1_baseline": null,
+    "reviewed_task2": "35d7e66c2edacac40807fa20852914c2ff4f8de49b94ee7b2e74eaecfedcaa6f",
+    "fix1": "98d1943a6e500c8278ae0572d65c4a249ec8e80fe7fbd8e54fda1d36cbb73408"
+  },
+  "server/tests/test_gpt2_routes.py": {
+    "task1_baseline": null,
+    "reviewed_task2": "460bdb826af08b358c83ac7efa4f1f32f205280bd7748acdc748beee648bbc0c",
+    "fix1": "460bdb826af08b358c83ac7efa4f1f32f205280bd7748acdc748beee648bbc0c"
+  },
+  "examples/standard_tools/tests/test_gpt2_product_supervision.py": {
+    "task1_baseline": null,
+    "reviewed_task2": "30dd908ea995aac6e37b3461cefbe91a217b3b6d2989b3bc478804336ed2d66e",
+    "fix1": "4a8de5b4d2d088d003b0cff909a1623d16dc29381f5e9cbec4178c9e11a6e097"
+  },
+  "examples/standard_tools/tests/test_gpt2_product_admission.py": {
+    "task1_baseline": "b78975e66e38531121550852cb5c009e6c5f7969bc7c7529037fa52ff5c5c94c",
+    "reviewed_task2": "0a55f4173e2af1d7e100d5ac8ed49272776cb4f12b66e3d49ac18c54d14da0c8",
+    "fix1": "0a55f4173e2af1d7e100d5ac8ed49272776cb4f12b66e3d49ac18c54d14da0c8"
+  },
+  "runtime/gpt2_product/source-hashes.json": {
+    "task1_baseline": "360b14694221b42bd669030c13fcde52fe580ebe572230b743cd66b1b594805c",
+    "reviewed_task2": "987a79fc51d600d42ffe4632d3c9eaf9c71efd524b7bcd0724ce2ed7c902ec94",
+    "fix1": "ba19b2e9b9540d3c1722fa04a05add64f73bf1e82db0effa95c2c5dc90edf69d"
+  },
+  "server/tests/test_gpt2_custody.py": {
+    "task1_baseline": null,
+    "reviewed_task2": null,
+    "fix1": "584808a240387d10a2eab2d8db64de22274114d2416cddffb8a1e994798d276e"
+  },
+  "server/tests/test_gpt2_activation_rechecks.py": {
+    "task1_baseline": null,
+    "reviewed_task2": null,
+    "fix1": "630ad4a600be11d5a314f980a62c8dbc1beedb7bf3454eb52cef7b1be3674643"
+  }
+}

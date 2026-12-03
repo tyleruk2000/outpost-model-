@@ -228,6 +228,10 @@ def test_source_lock_and_metadata_bounds_match_frozen_dependencies():
               'runtime/gpt2_product/policy.json','examples/standard_tools/gpt2_tuning/__init__.py',
               'examples/standard_tools/gpt2_tuning/inputs.py','examples/standard_tools/gpt2_tuning/probe.py',
               'examples/standard_tools/train.py'}
+    required.update({'examples/standard_tools/gpt2_product/protocol.py',
+        'examples/standard_tools/gpt2_product/supervision.py','examples/standard_tools/gpt2_product/worker.py',
+        'server/modellab/fine_tuning/gpt2_contracts.py','server/modellab/fine_tuning/gpt2_assets.py',
+        'server/modellab/fine_tuning/gpt2_jobs.py','server/modellab/fine_tuning/gpt2_routes.py'})
     assert set(lock)==required
     assert all(hashlib.sha256((root/name).read_bytes()).hexdigest()==digest for name,digest in lock.items())
     assert a.product_policy()['file_limits']==a.FILE_LIMITS

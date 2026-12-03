@@ -1,0 +1,237 @@
+"""Bounded explicit jobs; the app injects its one shared scheduler lease.
+
+No independent model queue is created here. Threads wait inside the supplied
+scheduler and retain that lease until the guarded child has been reaped.
+"""
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import re
+import threading
+from uuid import uuid4
+
+from . import gpt2_contracts as c
+from .gpt2_assets import HeldDirectory, bounded_names, digest, read_metadata, strict_json, write_metadata, CleanupUnconfirmed, cleanup_owned, worker_unsettled, refusal_reason
+
+
+@dataclass
+class Job:
+    info: c.JobInfo
+    request: c.ScanRequest | c.AdmissionRequest
+    source_id: str
+    effective_private: bool
+    stop: threading.Event
+    thread: threading.Thread | None = None
+    custody: object | None = None
+    lease_context: object | None = None
+    cleanup_error: BaseException | None = None
+
+
+class JobService:
+    def __init__(self, assets, *, lease_factory=None, ownership_reconciled=None, notify=None):
+        self.assets = assets
+        self.root = assets.data_dir / 'gpt2-work'
+        self.lease_factory = lease_factory
+        self.notify = notify or (lambda _: None)
+        self._lock = threading.RLock()
+        self._jobs = {}
+        self._operations = {}
+        self._closed = False
+        self._unreconciled = False
+        if self.root.exists():
+            with HeldDirectory(self.root) as folder:
+                names = bounded_names(folder.fd, 2048)
+                for name in names:
+                    if not re.fullmatch(r'[0-9a-f-]{36}', name):
+                        continue
+                    with HeldDirectory(self.root / name) as owned:
+                        value = strict_json(read_metadata(owned, 'job.json', 65536))
+                    if set(value) != {'info','request','source_id','effective_private'}:
+                        raise ValueError('Job record differs')
+                    info = c.JobInfo.model_validate(value['info'])
+                    kind = {'scan':c.ScanRequest, 'admit':c.AdmissionRequest}.get(info.kind)
+                    if kind is None or info.operation_id != name:
+                        raise ValueError('Unsupported job recovery')
+                    request = kind.model_validate(value['request'])
+                    if request.operation_id != name or value['source_id'] != request.source_id or type(value['effective_private']) is not bool:
+                        raise ValueError('Job request identity differs')
+                    if info.status in ('queued','running') or (info.status == 'interrupted' and info.error and info.error.code == 'cleanup_unconfirmed'):
+                        if ownership_reconciled is None or not ownership_reconciled(info):
+                            self._unreconciled = True
+                        info = info.model_copy(update={'status':'interrupted','result':None,
+                            'error':c.Reason(code='interrupted',message='Previous work requires ownership reconciliation before retrying.')})
+                    elif info.kind == 'scan' and info.status == 'complete':
+                        info = info.model_copy(update={'status':'interrupted','result':None,
+                            'error':c.Reason(code='scan_expired',message='Scan handles expired on restart. Scan again explicitly.')})
+                    job = Job(info, request, value['source_id'], value['effective_private'], threading.Event())
+                    self._jobs[info.job_id] = job
+                    self._operations[name] = info.job_id
+
+    def _save(self, job):
+        self.assets.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with HeldDirectory(self.assets.data_dir) as data:
+            try:
+                os.mkdir('gpt2-work', 0o700, dir_fd=data.fd)
+            except FileExistsError:
+                pass
+            data.recheck()
+        with HeldDirectory(self.root) as root:
+            try:
+                os.mkdir(job.info.operation_id, 0o700, dir_fd=root.fd)
+            except FileExistsError:
+                pass
+            root.recheck()
+        with HeldDirectory(self.root / job.info.operation_id) as folder:
+            name = '.job_' + uuid4().hex
+            write_metadata(folder, name, dict(info=job.info.model_dump(), request=job.request.model_dump(),
+                           source_id=job.source_id, effective_private=job.effective_private))
+            folder.recheck()
+            os.replace(name, 'job.json', src_dir_fd=folder.fd, dst_dir_fd=folder.fd)
+            os.fsync(folder.fd)
+        self.notify({'type':'gpt2.job', 'job_id':job.info.job_id, 'status':job.info.status})
+
+    def submit(self, kind, request):
+        if kind not in ('scan','admit') or not isinstance(request, {'scan':c.ScanRequest,'admit':c.AdmissionRequest}[kind]):
+            raise ValueError('Unsupported product job')
+        access = self.assets.access(request.source_id, kind)
+        self.assets._authorise(access, request.confirm_private, kind)
+        with self._lock:
+            if self._closed or self._unreconciled or self.lease_factory is None or any(j.custody is not None for j in self._jobs.values()):
+                raise ValueError('Shared scheduler ownership is unavailable')
+            previous = self._operations.get(request.operation_id)
+            if previous:
+                job = self._jobs[previous]
+                if job.request != request or job.info.kind != kind:
+                    raise ValueError('Conflicting operation retry')
+                return self.get(previous, request.confirm_private)
+            if len(self._jobs) >= 1024:
+                raise ValueError('Job count bound')
+            info = c.JobInfo(job_id='job_'+uuid4().hex, operation_id=request.operation_id,
+                            kind=kind, status='queued', result=None, error=None)
+            job = Job(info, request, request.source_id, access.effective_private, threading.Event())
+            self._jobs[info.job_id] = job
+            self._operations[request.operation_id] = info.job_id
+            self._save(job)
+            job.thread = threading.Thread(target=self._run, args=(job,), name='gpt2-'+info.job_id, daemon=True)
+            job.thread.start()
+            return info
+
+    def _run(self, job):
+        def check_stop():
+            if job.stop.is_set():
+                raise InterruptedError('Explicit cancellation')
+            self.assets._authorise(self.assets.access(job.source_id, job.info.kind),
+                                   job.request.confirm_private, job.info.kind)
+        entered = False
+        try:
+            check_stop()
+            context = self.lease_factory(operation_id=job.info.operation_id, kind=job.info.kind, check_stop=check_stop)
+            lease = context.__enter__()
+            entered = True
+            with self._lock:
+                job.lease_context = context
+            check_stop(); lease.assert_active()
+            with self._lock:
+                job.info = job.info.model_copy(update={'status':'running'})
+                self._save(job)
+            if job.info.kind == 'scan':
+                result = self.assets.scan_source(job.request, self.assets.access(job.source_id,'scan'), check_stop)
+            else:
+                result = self.assets.admit_asset(job.request, lease=lease, check_stop=check_stop)
+            check_stop(); lease.assert_active()
+            with self._lock:
+                job.info = job.info.model_copy(update={'status':'complete','result':result})
+                self._save(job)
+        except BaseException as error:
+            if isinstance(error, CleanupUnconfirmed):
+                self._retain_until_settled(job, error)
+            with self._lock:
+                if isinstance(error, InterruptedError) or job.stop.is_set():
+                    update = dict(status='cancelled', result=None, error=None)
+                else:
+                    update = dict(status='failed', result=None,
+                        error=refusal_reason(error))
+                job.info = job.info.model_copy(update=update)
+                self._save(job)
+        finally:
+            if entered:
+                # Unlike a lexical `with`, this point is unreachable until an
+                # unconfirmed native worker has actually settled.
+                try:
+                    lease.confirm_teardown()
+                    context.__exit__(None, None, None)
+                except BaseException as error:
+                    with self._lock:
+                        job.cleanup_error = error
+                        job.info = job.info.model_copy(update={'status':'interrupted','result':None,
+                            'error':c.Reason(code='cleanup_unconfirmed', message='Scheduler release is unconfirmed. Keep the lab open until ownership is reconciled.')})
+                        self._unreconciled = True
+                        self._save(job)
+                else:
+                    with self._lock:
+                        job.lease_context = None
+
+    def _retain_until_settled(self, job, error):
+        """The owner thread and entered scheduler context outlive cleanup failure."""
+        with self._lock:
+            job.custody = error.worker
+            job.cleanup_error = error
+            job.info = job.info.model_copy(update={'status':'interrupted','result':None,
+                'error':c.Reason(code='cleanup_unconfirmed', message='Worker cleanup is unconfirmed. The shared training slot remains held until cleanup finishes.')})
+            try:
+                self._save(job)
+            except BaseException:
+                # A failed record write cannot authorise releasing the native
+                # owner. The previous running record still requires reconciliation.
+                pass
+        pause = threading.Event()
+        while True:
+            try:
+                cleanup_owned(error.worker)
+            except BaseException as cleanup_error:
+                if worker_unsettled(error.worker):
+                    job.cleanup_error = cleanup_error
+                    pause.wait(.25)
+                    continue
+            if not worker_unsettled(error.worker):
+                break
+            pause.wait(.25)
+        with self._lock:
+            job.custody = None
+
+    def get(self, job_id, confirm_private=False):
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None:
+                raise ValueError('Unknown product job')
+            access = self.assets.access(job.source_id, job.info.kind)
+            if (job.effective_private or access.effective_private) and not confirm_private:
+                raise PermissionError('Private job results need current access and acknowledgement')
+            if job.info.kind == 'admit' and isinstance(job.info.result, c.AssetInfo):
+                if job.info.result.source_id != job.source_id:
+                    raise ValueError('Job result source differs')
+                result = self.assets.asset_view(job.info.result, confirm_private)
+                return job.info.model_copy(update={'result':result})
+            return job.info
+
+    def stop(self, job_id, confirm_private=False):
+        with self._lock:
+            info = self.get(job_id, confirm_private)
+            self._jobs[job_id].stop.set()
+            return info
+
+    def active(self):
+        with self._lock:
+            return [job.info for job in self._jobs.values() if job.custody is not None or job.lease_context is not None or (job.thread and job.thread.is_alive())]
+
+    def close(self):
+        with self._lock:
+            self._closed = True
+            jobs = list(self._jobs.values())
+            for job in jobs:
+                job.stop.set()
+        for job in jobs:
+            if job.thread:
+                job.thread.join(timeout=3)
+                if job.thread.is_alive() or job.custody is not None or job.lease_context is not None:
+                    raise RuntimeError('GPT-2 job exit is unconfirmed')
