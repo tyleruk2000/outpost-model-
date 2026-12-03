@@ -1,0 +1,13 @@
+{
+  "patch_sha256": "ce618265922a0b8a22df9ee0ce4f98180224d6748ac305d729a3db223d073201",
+  "files": {
+    "server/modellab/tuning/chat_ownership.py": {
+      "before": null,
+      "after": "8ddeccdc117ceb71c462c2775eb3835200576543917ad2923b914dc19bae0388"
+    },
+    "server/tests/test_chat_ownership.py": {
+      "before": null,
+      "after": "87f5d289dedc0184d0e36ada1015d94e6c86aee3b6d6a3be6d48815210291443"
+    }
+  }
+}
