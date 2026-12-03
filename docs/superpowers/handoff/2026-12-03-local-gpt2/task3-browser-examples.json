@@ -1,0 +1,119 @@
+{
+  "status": "proposed browser mapping of actual proof records; no routes or app capability enabled",
+  "passive_setup": {
+    "available": false,
+    "unavailable_reasons": [
+      "product_admission_not_integrated",
+      "fullsize_policy_pending_independent_review"
+    ],
+    "family": "gpt2",
+    "recipe": "continued-prose-lora",
+    "device": "cpu",
+    "policy": "gpt2-authored-v3-supervised-proof-v1",
+    "runtime": {
+      "python": "3.13.5",
+      "torch": "2.15.0",
+      "transformers": "4.57.6",
+      "tokenizers": "0.22.2",
+      "peft": "0.18.1",
+      "safetensors": "0.8.0",
+      "numpy": "2.5.5",
+      "psutil": "7.2.2"
+    }
+  },
+  "local_source_admission": {
+    "admission_id": "gpt2-proof-659e39647d807c2c",
+    "base_revision": "659e39647d807c2cc7d9d42a9df9c152858c8b9eca430525fbc18a9a959ff845",
+    "architecture": {
+      "layers": 12,
+      "heads": 12,
+      "width": 768,
+      "positions": 1024,
+      "vocabulary_ids": 50257
+    },
+    "unique_parameters": 124439808,
+    "weights_bytes": 497774176,
+    "origin": "locally_authored_random_fixture",
+    "pretrained_quality_claim": false,
+    "effective_private": false,
+    "permission_scope": "authored_proof_only",
+    "available": false
+  },
+  "explicit_text_preparation": {
+    "preparation_id": "gpt2-text-178d441ab8c59914",
+    "admission_id": "gpt2-proof-659e39647d807c2c",
+    "preparation_revision": "178d441ab8c5991476dfdb7efa434b3383f9e83c317b8a268517dc6184d6e233",
+    "train_targets": 238,
+    "validation_targets": 63,
+    "split_scope": "whole_distinct_documents",
+    "base_training_scope": "unknown",
+    "tokeniser_policy": "exact_original_dictionary",
+    "effective_private": false
+  },
+  "new_run": {
+    "run_id": "gpt2-authored-proof-run",
+    "admission_id": "gpt2-proof-659e39647d807c2c",
+    "preparation_id": "gpt2-text-178d441ab8c59914",
+    "base_revision": "659e39647d807c2cc7d9d42a9df9c152858c8b9eca430525fbc18a9a959ff845",
+    "preparation_revision": "178d441ab8c5991476dfdb7efa434b3383f9e83c317b8a268517dc6184d6e233",
+    "seed": 71,
+    "learning_rate": 0.005,
+    "rank": 4,
+    "alpha": 8,
+    "target_modules": [
+      "c_attn"
+    ],
+    "optimiser_start": "fresh_empty",
+    "saved_step": 0,
+    "source_revision": "47302001e46e21b1ed816e0f6c4954f47b33fdf202919a95f07d9447b399fc81",
+    "policy": "gpt2-authored-v3-supervised-proof-v1",
+    "effective_private": false
+  },
+  "saved_step": {
+    "run_id": "gpt2-authored-proof-run",
+    "step": 2,
+    "checkpoint_revision": "e8d0bb77cf680a3ff833e0d0cff47cbd874c8b6b998e58854b80cf1ce664d1c4",
+    "checkpoint_bytes": 1795192,
+    "base_revision": "659e39647d807c2cc7d9d42a9df9c152858c8b9eca430525fbc18a9a959ff845",
+    "preparation_revision": "178d441ab8c5991476dfdb7efa434b3383f9e83c317b8a268517dc6184d6e233",
+    "format": "safetensors_named_state",
+    "restart_proof": "same_host_cpu_exact_at_steps_2_and_3",
+    "available_in_app": false
+  },
+  "comparison": {
+    "run_id": "gpt2-authored-proof-run",
+    "heldout_targets": 63,
+    "prompt_ids": [
+      50256
+    ],
+    "zero": {
+      "base": "659e39647d807c2cc7d9d42a9df9c152858c8b9eca430525fbc18a9a959ff845",
+      "preparation": "178d441ab8c5991476dfdb7efa434b3383f9e83c317b8a268517dc6184d6e233",
+      "step": 0,
+      "targets": 63,
+      "loss": 10.909350168137323,
+      "prompt_ids": [
+        50256
+      ],
+      "next_token_id": 5220,
+      "next_token_probability": 0.0001445635425625369,
+      "generated_text": null,
+      "base_training_scope": "unknown"
+    },
+    "final": {
+      "base": "659e39647d807c2cc7d9d42a9df9c152858c8b9eca430525fbc18a9a959ff845",
+      "preparation": "178d441ab8c5991476dfdb7efa434b3383f9e83c317b8a268517dc6184d6e233",
+      "step": 2,
+      "targets": 63,
+      "loss": 8.829932716157701,
+      "prompt_ids": [
+        50256
+      ],
+      "next_token_id": 220,
+      "next_token_probability": 0.0029011957813054323,
+      "generated_text": null,
+      "base_training_scope": "unknown"
+    },
+    "interpretation": "observations from locally random authored fixture; no pretrained quality claim"
+  }
+}

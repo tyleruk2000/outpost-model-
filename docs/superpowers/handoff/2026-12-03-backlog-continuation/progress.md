@@ -361,3 +361,30 @@ routes are not registered yet: passive Setup must start no process, and an
 explicit device check without assets must refuse before starting a process.
 The uncommitted tests belong to root's later app/reset integration, not this
 accepted helper component. They must turn green before the product release.
+
+## Full-size GPT-2 supervised proof accepted
+
+Independent Task 3 review found one missing pre-allocation memory check on
+restore; fix round 1 now applies the same 8 GiB requirement to open and restore.
+Because the combined source identity changed, all four numerical jobs and the
+source-relocation reopen were repeated under final source
+`47302001e46e21b1ed816e0f6c4954f47b33fdf202919a95f07d9447b399fc81`.
+All children exited zero and were reaped. All 98 saved tensors, manifests and
+subsequent update observations matched exactly at steps 2 and 3. Original
+fixture paths and file hashes were restored and unchanged. Highest observed
+sampled child RSS was 2,490,122,240 bytes; configured caps were not increased.
+
+Root applied the twelve exact reviewed files. The joined optional test run
+found a test-isolation defect: a no-Torch-import assertion ran in the same
+pytest process as legitimate model tests. Test-only fix round 2 moved the full
+assertions to an isolated process and passed independent review. Root's final
+joined gate: 112 passed, two explicitly opt-in guarded tests skipped, in
+13.96 seconds. Actual guarded tests and jobs were separately exercised and
+reviewed; this skip is not reported as a root native run. Original failing log
+is retained. Reports/reviews are under `../2026-12-03-local-gpt2/`.
+
+The proof selector remains exact-authored-fixture-only and unavailable to the
+product. Existing input limits are unchanged. A separate GPT-2 product plan is
+being prepared for real user-bundle admission, whole-document preparation,
+privacy, ordinary shared-queue Stop/Continue, UI and release. `lab-036.9`
+remains unfinished; optional proof is not downloaded-model app support.

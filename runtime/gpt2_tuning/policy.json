@@ -1,0 +1,46 @@
+{
+  "version": "gpt2-authored-v3-supervised-proof-v1",
+  "available": false,
+  "scope": "exact_authored_v3_proof_only",
+  "stages": {
+    "verify": 90,
+    "probe": 30,
+    "prepare": 30,
+    "open": 120,
+    "restore": 120,
+    "update": 90,
+    "compare": 120,
+    "save": 45,
+    "close": 15
+  },
+  "lifetime_seconds": 900,
+  "sample_interval_ms": 125,
+  "sample_retention": 15000,
+  "child_rss_bytes": 4294967296,
+  "minimum_parent_available_bytes_before_open": 8589934592,
+  "parent_available_stop_below_bytes": 4294967296,
+  "minimum_disk_free_bytes": 6442450944,
+  "job_bytes": 2147483648,
+  "temporary_bytes": 1073741824,
+  "frame_bytes": 262144,
+  "request_bytes": 8192,
+  "stderr_bytes": 65536,
+  "checkpoint_bytes": 16777216,
+  "cpu_threads": 1,
+  "platform": {
+    "system": "Darwin",
+    "machine": "arm64",
+    "mac_version": "15.6.1",
+    "hardware": "Apple M2 Max"
+  },
+  "runtime": {
+    "python": "3.13.5",
+    "torch": "2.15.0",
+    "transformers": "4.57.6",
+    "tokenizers": "0.22.2",
+    "peft": "0.18.1",
+    "safetensors": "0.8.0",
+    "numpy": "2.5.5",
+    "psutil": "7.2.2"
+  }
+}
