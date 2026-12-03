@@ -772,3 +772,14 @@ describe("Run view", () => {
     await waitFor(() => expect(fetches).toBe(2));
   });
 });
+
+it.each([{checkpoints:[]},{checkpoints:[0,1]}])('routes GPT-2 continuation through checked saved states $checkpoints', async ({checkpoints}) => {
+ fakeEventSource();
+ const saved=run({kind:'gpt2_lora',status:'stopped',checkpoints,config:{steps:3,gpt2_product:{effective_private:true}}});
+ fakeFetch(routes({[`/api/runs/${RUN_ID}`]:{body:saved}}));
+ renderAt(`/runs/${RUN_ID}`);
+ expect(await screen.findByRole('link',{name:'Open GPT-2 fine-tuning'})).toHaveAttribute('href',`/train/fine-tune?origin=local&gpt2_run=${RUN_ID}`);
+ expect(screen.queryByRole('button',{name:/Continue from step|Start again from step/})).not.toBeInTheDocument();
+ expect(screen.getByText(/Continue requires a verified saved state and current access/)).toBeVisible();
+ expect(screen.queryByText(/carrying on starts again from step 0/)).not.toBeInTheDocument();
+});

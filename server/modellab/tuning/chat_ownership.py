@@ -9,7 +9,7 @@ import json
 import os
 import re
 import stat
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 
 from modellab.errors import LabError
 
@@ -124,7 +124,34 @@ def _chat_jobs(data, budget):
 
 MAX_JOB_METADATA_BYTES = 65536
 _GPT2_JOB = re.compile(r'gpt2-worker-[0-9a-f]{32}\Z')
-_GPT2_AUXILIARY = re.compile(r'(?:\.job_[0-9a-f]{32}|outside-sentinel-gpt2-worker-[0-9a-f]{32})\Z')
+_GPT2_AUXILIARY = re.compile(r'(?:\.(?:job|run)_[0-9a-f]{32}|outside-sentinel-gpt2-worker-[0-9a-f]{32})\Z')
+
+
+def _gpt2_run_operation(operation, name, budget):
+    with _opened(operation, 'run.json', directory=False):
+        value = _read_json(operation, 'run.json', MAX_JOB_METADATA_BYTES, budget)
+        if (not isinstance(value, dict)
+                or set(value) != {'version','kind','run_id','lineage_revision','operation_id','phase'}
+                or type(value['version']) is not int or value['version'] != 1 or value['kind'] != 'train'
+                or value['operation_id'] != name or value['phase'] not in {'queued','running','settled','interrupted'}
+                or not isinstance(value['run_id'],str) or not re.fullmatch('[0-9a-f]{12}',value['run_id'])
+                or not isinstance(value['lineage_revision'],str) or not re.fullmatch('[0-9a-f]{64}',value['lineage_revision'])):
+            raise ValueError('Invalid run-owned operation identity')
+        children = 0
+        for entry in _entries(operation, budget):
+            if entry == 'run.json':
+                continue
+            if _GPT2_JOB.fullmatch(entry):
+                with _opened(operation, entry, directory=True) as child:
+                    _receipt(child, budget)
+                children += 1
+            elif _GPT2_AUXILIARY.fullmatch(entry):
+                with _opened(operation, entry, directory=False) as fd:
+                    budget.consume(os.fstat(fd).st_size, MAX_JOB_METADATA_BYTES)
+            else:
+                raise ValueError('Unexpected run-owned operation entry')
+        if not children and value['phase'] != 'queued':
+            raise ValueError('No confirmed run-owned native teardown')
 
 
 def _gpt2_operation(root, name, budget):
@@ -133,8 +160,14 @@ def _gpt2_operation(root, name, budget):
 
     if str(UUID(name)) != name:
         raise ValueError('Unexpected operation directory')
+    with _opened(root, name, directory=True) as operation:
+        if _present(operation, 'run.json'):
+            if _present(operation, 'job.json'):
+                raise ValueError('Ambiguous product operation records')
+            _gpt2_run_operation(operation, name, budget)
+            return
     with (_opened(root, name, directory=True) as operation,
-          _opened(operation, 'job.json', directory=False)):
+          _opened(operation, 'job.json', directory=False), ExitStack() as proofs):
         # Keep the operation record anchored until all nested children are checked.
         value = _read_json(operation, 'job.json', MAX_JOB_METADATA_BYTES, budget)
         if not isinstance(value, dict) or set(value) != {'info', 'request', 'source_id', 'effective_private'}:
@@ -149,9 +182,17 @@ def _gpt2_operation(root, name, budget):
                 or (info.kind != 'prepare' and request.source_id != value['source_id'])
                 or type(value['effective_private']) is not bool):
             raise ValueError('Operation identity differs')
+        from modellab.fine_tuning.gpt2_no_native import NAME,MAX_BYTES,validate
+        no_native=None
         children = 0
         for entry in _entries(operation, budget):
             if entry == 'job.json':
+                continue
+            if entry == NAME:
+                held=proofs.enter_context(_opened(operation,NAME,directory=False))
+                if os.fstat(held).st_nlink!=1:raise ValueError('No-native receipt must be single-link')
+                no_native=_read_json(operation,NAME,MAX_BYTES,budget)
+                validate(no_native,value)
                 continue
             if _GPT2_JOB.fullmatch(entry):
                 with _opened(operation, entry, directory=True) as job:
@@ -165,7 +206,8 @@ def _gpt2_operation(root, name, budget):
         # Scans never spawn. A queued operation has not acquired its scheduler
         # lease or entered running; every actual child still requires a receipt.
         # Other no-child states lack affirmative evidence of native teardown.
-        if not children and info.kind != 'scan' and info.status != 'queued':
+        if no_native is not None and children:raise ValueError('No-native evidence contradicts child ownership')
+        if not children and no_native is None and info.kind != 'scan' and info.status != 'queued':
             raise ValueError('No confirmed native operation teardown')
 
 

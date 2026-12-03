@@ -71,6 +71,7 @@ Reasons = Annotated[list[Reason], Field(max_length=16)]
 
 
 class SourceInfo(Strict):
+    activation_mode: Literal['review_approved', 'isolated_acceptance'] = 'review_approved'
     source_id: OpaqueID
     display_name: Annotated[str, StringConstraints(min_length=1, max_length=128)]
     effective_private: bool
@@ -145,6 +146,7 @@ class AdmissionRequest(Strict):
 
 
 class AssetInfo(Strict):
+    activation_mode: Literal['review_approved', 'isolated_acceptance'] = 'review_approved'
     asset_id: OpaqueID
     revision: Digest
     source_id: OpaqueID
@@ -211,6 +213,7 @@ class PreparationLimits(Strict):
 
 
 class PreparationInfo(Strict):
+    activation_mode: Literal['review_approved', 'isolated_acceptance'] = 'review_approved'
     preparation_id: OpaqueID
     revision: Digest
     asset_id: OpaqueID
@@ -318,6 +321,7 @@ class Resources(Strict):
 
 
 class ComparisonInfo(Strict):
+    activation_mode: Literal['review_approved', 'isolated_acceptance'] = 'review_approved'
     run_id: CatalogueID
     base_revision: Digest
     preparation_revision: Digest

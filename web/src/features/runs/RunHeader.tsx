@@ -91,7 +91,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   const step = active ? Math.max(run.step, latest?.step ?? 0) : run.step;
   const fraction = run.total_steps > 0 ? Math.min(1, step / run.total_steps) : 0;
   const busy = action.isPending;
-  const canContinue = resumable && !run.archived && run.checkpoint_location_connected !== false && run.token_location_connected !== false;
+  const canContinue = run.kind !== "gpt2_lora" && resumable && !run.archived && run.checkpoint_location_connected !== false && run.token_location_connected !== false;
 
   const button = (name: RunAction, label: string, primary = false) => (
     <button type="button" className={`button${primary ? " button--primary" : ""}`} disabled={busy || (name === "continue" && privateContinue && !confirmed)} onClick={() => action.mutate(name)}>
@@ -145,7 +145,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
           {run.error.hint ? <p className="run-failure__hint">{run.error.hint}</p> : null}
           <p className="run-failure__footer">
             <code>{run.error.code}</code> Its metrics up to then are kept below
-            {!run.archived && lastCheckpoint !== undefined ? `, and it can carry on from its checkpoint at step ${lastCheckpoint}.` : "."}
+            {run.kind !== "gpt2_lora" && !run.archived && lastCheckpoint !== undefined ? `, and it can carry on from its checkpoint at step ${lastCheckpoint}.` : "."}
           </p>
         </div>
       ) : null}
@@ -179,7 +179,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
       {!run.archived && (run.status === "stopped" || run.status === "interrupted") ? (
         <p className="run-header__note">
           {run.status === "stopped" ? "Stopped" : "Cut off when the lab stopped"} at step {formatCount(run.step)}.{" "}
-          {lastCheckpoint !== undefined
+          {run.kind === "gpt2_lora" ? "Continue requires a verified saved state and current access. Open GPT-2 fine-tuning to check them." : lastCheckpoint !== undefined
             ? `It can carry on from its checkpoint at step ${lastCheckpoint}; the steps after it are taken again.`
             : "It has no checkpoint yet, so carrying on starts again from step 0."}
         </p>

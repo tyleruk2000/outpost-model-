@@ -355,6 +355,7 @@ class AssetService:
             if not permission.authorised:
                 continue
             result.append(c.SourceInfo(source_id=source.id, display_name=source.label,
+                activation_mode=self.executor.activation_mode if isinstance(self.executor,GuardedExecutor) else 'review_approved',
                 effective_private=private, status=('ready' if self._assets[source_id][0].available and self._assets[source_id][1]['execution'].get('policy_revision') == self.policy_revision and isinstance(self.executor, GuardedExecutor) and self.executor.catalogue_ready(self._assets[source_id][1]['execution']) else 'unavailable') if source_id in self._assets else 'not_admitted',
                 asset_id=self._assets[source_id][0].asset_id if source_id in self._assets else None,
                 revision=self._assets[source_id][0].revision if source_id in self._assets else None,
@@ -546,6 +547,7 @@ class AssetService:
                                  and execution['available'] is True)
                         info = c.AssetInfo(asset_id=asset_id, revision='0'*64, source_id=source.id,
                             family='gpt2', shape_class=execution['shape_class'], parameter_count=execution['parameter_count'],
+                            activation_mode=self.executor.activation_mode if isinstance(self.executor,GuardedExecutor) else 'review_approved',
                             weight_bytes=next(f.bytes for f in scan.receipt.files if f.name=='model.safetensors'),
                             bundle_bytes=scan.receipt.bundle_bytes, tokeniser_revision=execution['tokeniser_revision'],
                             context_limit=execution['context_limit'], policy_version=c.POLICY_VERSION,
@@ -732,8 +734,12 @@ class GuardedExecutor:
     Installing this object grants no source permission. The app still supplies
     the shared worker's live lease and the custody service's cancellation check.
     """
-    def __init__(self, *, approval_file=None, production_lease_verifier=None):
+    def __init__(self, *, approval_file=None, production_lease_verifier=None, acceptance=None):
         self.root = Path(__file__).resolve().parents[3]
+        from .gpt2_activation import IsolatedAcceptance
+        if acceptance is not None and (type(acceptance) is not IsolatedAcceptance or approval_file is not None):
+            raise ValueError('Isolated acceptance needs its own startup authority')
+        self.acceptance = acceptance
         self.approval_file = Path(approval_file) if approval_file else None
         self.production_lease_verifier = production_lease_verifier
 
@@ -753,6 +759,7 @@ class GuardedExecutor:
             if self.production_lease_verifier is None:
                 return False
             raw, _ = self._approval()
+            if execution.get('activation_mode','review_approved')!=self.activation_mode:return False
             with HeldDirectory(self.root / 'runtime/gpt2_product') as folder:
                 lock = strict_json(read_metadata(folder, 'source-hashes.json', 65536))
                 policy = read_metadata(folder, 'policy.json', 65536)
@@ -768,13 +775,29 @@ class GuardedExecutor:
                     return False
             if hashlib.sha256(policy).hexdigest() != execution['policy_revision']:
                 return False
-            return c.approval_matches(raw, shape_class=execution['shape_class'],
+            return self.authority_matches(raw, shape_class=execution['shape_class'],
                 policy_sha256=execution['policy_revision'], worker_source_revision=execution['worker_source_revision'],
                 runtime_revision=execution['runtime_revision'], guard_policy_revision=execution['guard_revision'])
         except (OSError, ValueError, KeyError, TypeError):
             return False
 
+    @property
+    def activation_mode(self):
+        return 'isolated_acceptance' if self.acceptance is not None else 'review_approved'
+
+    def authority_matches(self, raw, **identity):
+        if self.acceptance is None:
+            return c.approval_matches(raw, **identity)
+        from .gpt2_activation import matches_authority
+        return matches_authority(self.acceptance, raw, **identity)
+
     def _approval(self):
+        if self.acceptance is not None:
+            from .gpt2_activation import execution_authority
+            from .gpt2_runtime import _snapshot
+            self.acceptance.recheck()
+            _, identity = _snapshot(self, lambda: None)
+            return execution_authority(self.acceptance, identity)
         if self.approval_file is None:
             raise ProductRefusal('activation_unavailable')
         with HeldDirectory(self.approval_file.parent) as parent:
@@ -836,6 +859,6 @@ class GuardedExecutor:
                     'guard_profile_revision':worker.profile_revision, 'guard_probe':worker.probe['guard'],
                     'peak_sampled_rss_bytes':worker._rss_peak, 'sample_interval_ms':125,
                     'child_exit_confirmed':True, 'return_code':0,
-                    'activation_mode':'review_approved', 'available':True}
+                    'activation_mode':self.activation_mode, 'available':True}
         finally:
             cleanup_owned(worker)

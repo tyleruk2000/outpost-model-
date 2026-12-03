@@ -92,6 +92,11 @@ class TrainContext:
     _chat_force_stop: "Event | None" = None
     tiny_operation: "Operation | None" = None
     tiny_boundary_reached: bool = False
+    gpt2_inputs: object | None = None
+    _restored_gpt2: object | None = None
+    gpt2_service: object | None = None
+    gpt2_lease: object | None = None
+    _gpt2_force_stop: "Event | None" = None
 
 
 class ArchInfo(TypedDict):

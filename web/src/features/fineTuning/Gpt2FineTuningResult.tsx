@@ -1,8 +1,12 @@
 import { TableScroll } from '../../components/TableScroll';
 import type { ComparisonInfo, PreparationInfo } from './gpt2Types';
 
+export function Gpt2AcceptanceNotice({mode}:{mode?:string}) {
+ return mode==='isolated_acceptance'?<p role="status">Isolated acceptance lab. These measurements await independent review before use in your main lab.</p>:null;
+}
+
 export function Gpt2PreparationReadout({preparation:p}:{preparation:PreparationInfo}) {
- return <section className="gpt2-stack" aria-label="Prepared prose targets"><h2>Your text in the original dictionary</h2>
+ return <section className="gpt2-stack" aria-label="Prepared prose targets"><Gpt2AcceptanceNotice mode={p.activation_mode}/><h2>Your text in the original dictionary</h2>
  <p>The split keeps whole documents together, after reconstruction and duplicate checks. This is not the catalogue’s usual 90/10 text split.</p>
  <p>{p.train_documents} training documents · {p.validation_documents} held-back documents. {p.train_targets} training targets · {p.validation_targets} held-back targets.</p>
  <p>Context up to {p.limits.block_size} positions · {p.limits.batch_size} windows per batch. The dictionary and its IDs stay fixed.</p>
@@ -16,7 +20,7 @@ export function Gpt2PreparationReadout({preparation:p}:{preparation:PreparationI
 
 export function Gpt2FineTuningResult({result:r}:{result:ComparisonInfo}) {
  const delta=r.final_mean_loss-r.zero_mean_loss;
- return <section className="gpt2-stack" aria-label="Saved GPT-2 comparison"><h2>What changed on the same held-back text?</h2>
+ return <section className="gpt2-stack" aria-label="Saved GPT-2 comparison"><Gpt2AcceptanceNotice mode={r.activation_mode}/><h2>What changed on the same held-back text?</h2>
  <p>Run {r.run_id}: compare the zero-effect adapter at step 0 with saved step {r.step}. Both use the same original base, dictionary, prompt IDs and {r.heldout_target_count} held-back next-piece targets.</p>
  <TableScroll label="Same held-back text, two saved states"><table className="data-table"><caption>Same held-back text, two saved states</caption><thead><tr><th>Saved state</th><th>Mean next-piece loss</th><th>Observed wall time (s)</th><th>Peak sampled child memory (bytes)</th></tr></thead><tbody><tr><th scope="row">Step 0</th><td>{r.zero_mean_loss}</td><td>{r.timings.zero_wall_seconds}</td><td>{r.resources.zero_peak_sampled_rss_bytes??'Not measured'}</td></tr><tr><th scope="row">Step {r.step}</th><td>{r.final_mean_loss}</td><td>{r.timings.final_wall_seconds}</td><td>{r.resources.final_peak_sampled_rss_bytes??'Not measured'}</td></tr></tbody></table></TableScroll>
  <p>{delta>0?'The selected state has higher loss on these held-back targets.':delta<0?'The selected state has lower loss on these held-back targets.':'The two saved states have equal loss on these held-back targets.'} This is not a general measure of writing quality.</p>

@@ -112,6 +112,7 @@ class TrainInputs:
     embedding: EmbeddingInputs | None = None
     minilm: MiniLMInputs | MiniLMAdmission | None = None
     chat: "ChatInputs | None" = None
+    gpt2: object | None = None
 
     def close(self) -> None:
         """Release the opened shard readers, including after a refused admission."""
@@ -174,6 +175,11 @@ def prepare_inputs(data_dir: Path, config: dict, should_stop: Callable[[], bool]
 def prepare_training_inputs(data_dir: Path, kind_id: str, config: dict,
                             should_stop: Callable[[], bool] | None = None, *, recorded=False) -> TrainInputs:
     """Choose checked corpus inputs before the legacy tokeniser/dataset path."""
+    if kind_id == "gpt2_lora":
+        from modellab.fine_tuning.gpt2_training import recorded_inputs, unavailable
+        if not recorded:
+            raise unavailable()
+        return TrainInputs(None, None, None, gpt2=recorded_inputs(config))
     if kind_id == "chat_tuning":
         if not recorded:
             from modellab.kinds.chat_tuning_kind import dedicated_reader_required
@@ -206,13 +212,16 @@ def prepare_training_inputs(data_dir: Path, kind_id: str, config: dict,
 
 
 def _check_input_kind(kind_id: str, inputs: TrainInputs) -> None:
+    from modellab.fine_tuning.gpt2_training import Gpt2Inputs
+    if (kind_id == "gpt2_lora") != isinstance(inputs.gpt2, Gpt2Inputs):
+        raise LabError("bad_config", "Typed GPT-2 inputs are required.", status=422)
     from modellab.tuning.chat_run import ChatInputs
     if inputs.chat is not None and not isinstance(inputs.chat, ChatInputs):
         raise LabError("bad_config", "Typed chat inputs are required.", status=422)
     compatible = ((kind_id == "embedding") == (inputs.embedding is not None)
                   and (kind_id == "minilm") == (inputs.minilm is not None)
                   and (kind_id == "chat_tuning") == (inputs.chat is not None))
-    if not compatible or (kind_id in {"embedding", "minilm", "chat_tuning"} and any(value is not None for value in
+    if not compatible or (kind_id in {"embedding", "minilm", "chat_tuning", "gpt2_lora"} and any(value is not None for value in
             (inputs.tokeniser, inputs.train_ids, inputs.val_ids, inputs.tokeniser_bytes, inputs.evidence))):
         raise LabError("bad_config", "The prepared inputs do not belong to this model kind.",
                        "Use only the settings and inputs of the selected model kind.", status=422)
@@ -224,6 +233,12 @@ def _recorded(data_dir: Path, new) -> dict:
     when the run is made, and never again."""
     if NATIVE_MARKER in new.config and (new.kind != "gpt" or new.native is None):
         _reject_native_marker(new.config)
+    if new.kind == "gpt2_lora" or "gpt2_product" in new.config:
+        from modellab.fine_tuning.gpt2_training import Gpt2Admission, recorded_inputs, unavailable
+        if new.kind != "gpt2_lora" or not isinstance(new.gpt2,Gpt2Admission) or recorded_inputs(new.config) != new.inputs.gpt2:
+            raise unavailable()
+        new.gpt2.recheck()
+        return new.config
     tokeniser_limit = MAX_TOKENISER_BYTES if new.native is not None else None
     if "tiny_laboratory" in new.config and not new.tiny:
         raise LabError("bad_config", "The tiny laboratory supplies its own worker operation.",
@@ -316,6 +331,9 @@ def _training_device(kind: ModelKind, config: dict, inputs: TrainInputs) -> str:
     if kind.id == "chat_tuning":
         return inputs.chat.identity.device
     if kind.id == "minilm":
+        return "cpu"
+    if kind.id == "gpt2_lora":
+        _check_input_kind(kind.id,inputs)
         return "cpu"
     parameters = model_parameters(kind, config, inputs)
     device = resolve_device(config, parameters)
@@ -533,6 +551,7 @@ class NewRun:
     experiment: dict | None = None
     tiny: bool = field(default=False, kw_only=True)
     native: "NativeAdmission | None" = field(default=None, kw_only=True)
+    gpt2: object | None = field(default=None, kw_only=True)
     run_id: str | None = None  # chosen beforehand with `RunStore.new_id`, or None for a new one
 
 
@@ -569,8 +588,12 @@ class TrainingWorker:
         self._starting_thread: int | None = None
         self._starting_token = None
         self._starting_cancel = None
+        self._gpt2_lease = None
+        self.gpt2_runs = None
+        self._gpt2_force_stop = threading.Event()
         self._auxiliary = None
         self._auxiliary_scans = {}
+        self._pending_custody = {}
         # Whether the active run draws dropout from PyTorch's shared CPU generator (see
         # `shares_cpu_generator`).
         self._run_uses_cpu_dropout = False
@@ -596,7 +619,12 @@ class TrainingWorker:
         """Snapshot the active run, waiting count and whether training owns work."""
         with self._changed:
             queued = len(self.store.queue())
-            return self._run_id, queued, self._busy() or bool(self._auxiliary_scans)
+            return self._run_id, queued, self._busy() or bool(self._auxiliary_scans) or bool(self._pending_custody)
+
+    def pending_job_custody(self, **identity):
+        """Issue reset-visible evidence before job persistence/thread registration."""
+        from .custody import issue
+        return issue(self, **identity)
 
     def auxiliary_operation(self, operation_id, cancelled):
         """Reserve the one model slot for an explicitly admitted auxiliary job."""
@@ -687,11 +715,14 @@ class TrainingWorker:
         `run_queued` if it is waiting to train, so it cannot be deleted now. Call with
         `_changed` held, so the run cannot start between this check and the deletion."""
         try:
-            status = self.store.get(run_id, measure=False).status
+            current = self.store.get(run_id, measure=False)
+            status = current.status
+            if current.kind == "gpt2_lora" and current.checkpoint_operation_pending:
+                raise LabError("gpt2_publication_pending", "Checkpoint publication needs exact recovery before deletion or movement.",status=409)
         except LabError as error:
             # A damaged run can be deleted, as its error suggests. A transfer
             # requires a readable run so we can establish where its weights belong.
-            if action != "delete" or error.code == "run_not_found":
+            if action != "delete" or error.code in {"run_not_found", "gpt2_publication_pending"}:
                 raise
             status = None
         if (self._run_id == run_id or (self._starting == run_id and status != 'queued')
@@ -752,6 +783,11 @@ class TrainingWorker:
 
     def _latest_continue_step(self, run: RunInfo) -> int | None:
         """Guard committed history when a run's saved weights disappear."""
+        if run.kind == "gpt2_lora":
+            if self.gpt2_runs is None:
+                from modellab.fine_tuning.gpt2_training import unavailable
+                raise unavailable()
+            return self.gpt2_runs.latest(run)
         if run.kind == "chat_tuning":
             from modellab.tuning.chat_saved import latest
             return latest(self.store, run)
@@ -791,6 +827,8 @@ class TrainingWorker:
                 status=409,
             )
         latest = self._latest_continue_step(run)
+        if run.kind == "gpt2_lora" and latest is not None and latest >= run.total_steps:
+            raise LabError("run_not_resumable", "The descendant completed its original goal.",status=409)
         if run.kind == "chat_tuning" and latest == 12:
             raise LabError("run_not_resumable", "This run completed all twelve updates. Evaluation is a separate operation.", status=409)
         if step is None or step == latest:
@@ -810,6 +848,16 @@ class TrainingWorker:
         """Verify immutable inputs and restore the selected full step before rewinding."""
         from modellab.tuning.chat_ownership import assert_jobs_settled
         assert_jobs_settled(self.data_dir)
+        if run.kind == "gpt2_lora":
+            _check_input_kind(run.kind,inputs)
+            if self.gpt2_runs is None:
+                from modellab.fine_tuning.gpt2_training import unavailable
+                raise unavailable()
+            if step is not None and step >= run.total_steps:
+                raise LabError("run_not_resumable", "The original GPT-2 goal is already complete.",status=409)
+            execution = self.gpt2_runs.open_training(run,self._gpt2_lease,step,check_stop=should_stop)
+            self._gpt2_lease.execution = execution
+            return _PreparedCheckpoint(execution,run.config,None)
         if run.kind == "chat_tuning":
             _check_input_kind(run.kind, inputs)
             return None
@@ -860,6 +908,13 @@ class TrainingWorker:
         return _PreparedCheckpoint(state, run.config, version)
 
     def _rewind_verified(self, run, step, inputs, checkpoint):
+        if run.kind == "gpt2_lora":
+            if checkpoint is None or checkpoint.run_config != run.config or checkpoint.state.resume_step != step:
+                raise LabError("gpt2_checkpoint", "The validated restore changed before launch.",status=409)
+            checkpoint.state.recheck()
+            self._gpt2_lease.assert_active()
+            self.store.rewind(run.id,step or 0)
+            return
         if run.kind == "chat_tuning":
             # The native restore and rewind occur only after _launch claims the slot.
             return
@@ -956,6 +1011,11 @@ class TrainingWorker:
             run, selected = self._startable(run_id, resume, step)
             if NATIVE_MARKER in run.config and not confirm_private:
                 require_private_training_confirmation(run.config)
+            if run.kind == "gpt2_lora":
+                if self.gpt2_runs is None:
+                    from modellab.fine_tuning.gpt2_training import unavailable
+                    raise unavailable()
+                self.gpt2_runs.require_consent(run,confirm_private)
             if run.kind == "minilm":
                 require_minilm_confirmation(recorded_minilm(run.config)[1].private, confirm_private)
             if run.config.get("tiny_laboratory") == 1:
@@ -979,6 +1039,9 @@ class TrainingWorker:
                 self._starting_thread = threading.get_ident()
                 self._starting_token = claim
                 self._starting_cancel = cancelled
+                if run.kind == "gpt2_lora":
+                    from .gpt2_ownership import Gpt2RunLease
+                    Gpt2RunLease.claim(self,run_id,claim)
         if queued:
             # Nothing may be training while others wait (between one run and the next,
             # say); then the queue moves on now rather than at the next run's end.
@@ -1007,6 +1070,8 @@ class TrainingWorker:
                     self._launch(kind, run, device, inputs, resume_step, restored=checkpoint.state if checkpoint else None)
                     readers.pop_all()  # the training thread now owns the readers
         finally:
+            if run.kind == "gpt2_lora":
+                self._finish_unlaunched_gpt2(run_id)
             with self._changed:
                 if self._starting_token is claim:
                     self._release_claim()
@@ -1058,7 +1123,8 @@ class TrainingWorker:
                     get_tokeniser(self.data_dir, new.config["tokeniser_id"])
             start_first = not self._busy()
             created = [
-                (new.native.publish(self.store, config) if new.native is not None else
+                (new.gpt2.publish(self.store,config) if new.gpt2 is not None else
+                 new.native.publish(self.store, config) if new.native is not None else
                  self.store.create(new.kind, config, new.experiment, new.run_id))
                 for new, config in zip(runs, configs, strict=True)
             ]
@@ -1072,6 +1138,8 @@ class TrainingWorker:
                     first_readers.pop_all()
                 except Exception:
                     logger.exception("Run %s was created but could not start", created[0].id)
+        if created and created[0].kind == "gpt2_lora":
+            self._finish_unlaunched_gpt2(created[0].id)
         # If nothing is training now (the first failed to launch, or the worker was
         # between runs), the oldest waiting run starts.
         self._hand_over_in_background()
@@ -1099,6 +1167,8 @@ class TrainingWorker:
 
     def _release_claim(self) -> None:
         """Give up the place `_claim_next` took. Call with `_changed` held."""
+        if self._gpt2_lease is not None and self._gpt2_lease.phase == 'preparing':
+            raise RuntimeError('GPT-2 preparation custody has not been released')
         self._starting = None
         self._starting_thread = None
         self._starting_token = None
@@ -1125,6 +1195,11 @@ class TrainingWorker:
         """
         while (claim := self._claim_next()) is not None:
             run_id, queued_at = claim
+            if self.store.get(run_id,measure=False).kind == "gpt2_lora":
+                self._hand_over_gpt2(run_id,queued_at)
+                if self._run_id is not None:
+                    return
+                continue
             with ExitStack() as readers:
                 try:
                     self.store.require_local(run_id)
@@ -1177,6 +1252,47 @@ class TrainingWorker:
                         continue
                     return
 
+    def _hand_over_gpt2(self, run_id, queued_at):
+        """Validate a queued restore while retaining its exact claim generation."""
+        from .gpt2_ownership import Gpt2RunLease
+        with self._changed:
+            lease = Gpt2RunLease.claim(self,run_id,self._starting_token)
+        try:
+            run = self.store.get(run_id,measure=False)
+            inputs = prepare_training_inputs(self.data_dir,run.kind,run.config,recorded=True)
+            step = self._latest_continue_step(run)
+            def abandoned():
+                return self._closing or not self._still_claimed(run_id,queued_at)
+            checkpoint = self._prepare_continuation(run,step,inputs,"cpu",abandoned)
+            with self._changed:
+                if abandoned() or self._run_id is not None:
+                    return
+                current = self.store.get(run_id,measure=False)
+                if self._latest_continue_step(current) != step:
+                    raise LabError("gpt2_checkpoint","The committed state changed while restoring.",status=409)
+                self._rewind_verified(current,step,inputs,checkpoint)
+                self._launch(registry.get(run.kind),current,"cpu",inputs,step,restored=checkpoint.state)
+        except Exception as error:
+            if self._still_claimed(run_id,queued_at):
+                self._record_failure_quietly(run_id,error)
+        finally:
+            self._finish_unlaunched_gpt2(run_id)
+
+    def _finish_unlaunched_gpt2(self, run_id):
+        """Clean preparation or failed dispatch outside the scheduler condition."""
+        lease = self._gpt2_lease
+        if lease is None or lease.run_id != run_id:
+            return
+        if lease.phase == 'running' and self._thread is not None and self._thread.is_alive():
+            return
+        self._finish_gpt2_custody(run_id)
+        with self._changed:
+            if self._starting == run_id:
+                self._release_claim()
+            if self._run_id == run_id:
+                self._run_id = None
+            self._changed.notify_all()
+
     def _still_claimed(self, run_id: str, queued_at: str) -> bool:
         """Whether `run_id` still exists and waits in the queue from the same moment
         (`queued_at`) as when its place was claimed."""
@@ -1195,6 +1311,8 @@ class TrainingWorker:
                 return
             except Exception:
                 logger.exception("Handing over to the next queued run failed (attempt %d)", attempt)
+                if self._gpt2_lease is not None and self._starting_thread == threading.get_ident():
+                    self._finish_unlaunched_gpt2(self._gpt2_lease.run_id)
                 with self._changed:
                     # Only this thread's own claim: another hand-over may hold the place now.
                     if self._starting_thread == threading.get_ident():
@@ -1239,7 +1357,18 @@ class TrainingWorker:
             from modellab.tiny import journal
             with journal.folder(self.store, run_id) as directory:
                 tiny_operation = journal.pending(directory)
+        if kind.id == "gpt2_lora" and self._gpt2_lease is None:
+            from .gpt2_ownership import Gpt2RunLease
+            self._starting = run_id
+            self._starting_token = object()
+            self._starting_thread = threading.get_ident()
+            Gpt2RunLease.claim(self,run_id,self._starting_token)
         ctx = TrainContext(
+            gpt2_inputs=inputs.gpt2,
+            _restored_gpt2=restored if kind.id == "gpt2_lora" else None,
+            gpt2_service=self.gpt2_runs,
+            gpt2_lease=self._gpt2_lease,
+            _gpt2_force_stop=self._gpt2_force_stop,
             tiny_operation=tiny_operation,
             run=run,
             store=self.store,
@@ -1272,6 +1401,10 @@ class TrainingWorker:
         # worker does not know about. The thread cannot finish (and clear it) before
         # this returns, because recording the end takes `_changed`, which is held here.
         self._run_id = run_id
+        if kind.id == "gpt2_lora":
+            self._gpt2_lease.transfer_running()
+            self._release_claim()
+            self._gpt2_force_stop.clear()
         self._minilm_in_progress = kind.id in {"minilm", "chat_tuning"}
         dropout = run.config.get("dropout")
         # Both built-ins fence their CPU dropout draws. Plugins may use the shared
@@ -1299,9 +1432,11 @@ class TrainingWorker:
             )
             retention_host.start_thread(self._thread, host=self._host)
         except BaseException as caught:
-            self._run_id = None
+            if kind.id != "gpt2_lora":
+                self._run_id = None
             self._minilm_in_progress = False
-            self._thread = None
+            if kind.id != "gpt2_lora" or self._thread is None or self._thread.ident is None:
+                self._thread = None
             logger.exception("Run %s could not start", run_id)
             self._record_failure_quietly(run_id, caught)
             raise
@@ -1404,6 +1539,9 @@ class TrainingWorker:
         looking as if it were still training.
         """
         info = error_info(error)
+        if self._gpt2_lease is not None and self._gpt2_lease.run_id == run_id:
+            from modellab.fine_tuning.gpt2_training import failure_info
+            info = failure_info()
         try:
             self.store.set_status(run_id, "failed", info)
         except Exception:
@@ -1427,6 +1565,14 @@ class TrainingWorker:
             error = error_info(caught)
             # Asked now, while the save that failed (if one did) still holds its space.
             disk_full = self._ran_out_of_disk(run_id, caught)
+            if kind.id == "gpt2_lora":
+                from modellab.fine_tuning.gpt2_training import failure_info
+                error = failure_info()
+                if disk_full is not None:
+                    disk_full = {'message':'GPT-2 stopped because checkpoint space is unavailable.',
+                                 'detail':'The bounded checkpoint write could not finish.'}
+        if kind.id == "gpt2_lora":
+            self._finish_gpt2_custody(run_id)
         # The splits may be mapped from their shards: let go of the maps (and their file
         # handles) now that nothing of this run reads them.
         for ids in (ctx.train_ids, ctx.val_ids):
@@ -1484,6 +1630,50 @@ class TrainingWorker:
         # shutting down, when the queue is left for the next start). On this thread,
         # with the lock released: its inputs load while requests carry on.
         self._hand_over_safely()
+
+    def verifies_gpt2_run_lease(self, lease):
+        """Authenticate only this worker's exact ordinary run generation."""
+        from .gpt2_ownership import Gpt2RunLease
+        if type(lease) is not Gpt2RunLease or lease.worker is not self:
+            return False
+        try:
+            lease.assert_active()
+            return True
+        except RuntimeError:
+            return False
+
+    def _finish_gpt2_custody(self, run_id):
+        """Retain the original owning thread until every actual native owner settles."""
+        from modellab.fine_tuning.gpt2_assets import cleanup_owned
+        lease = self._gpt2_lease
+        if lease is None or lease.run_id != run_id:
+            return
+        pause = threading.Event()
+        while True:
+            execution = getattr(lease,'execution',None)
+            execution_closed = execution is None
+            if execution is not None:
+                try:
+                    execution.close()
+                    execution_closed = True
+                except BaseException:
+                    pass
+            for owner, _ in lease.owners:
+                try:
+                    cleanup_owned(owner)
+                except BaseException:
+                    pass
+            try:
+                if not execution_closed:
+                    raise RuntimeError('GPT-2 input cleanup is not confirmed')
+                lease.confirm_teardown()
+            except RuntimeError:
+                self._quietly(self._set_status,run_id,"interrupted",{
+                    'code':'cleanup_unconfirmed','message':'Native cleanup is unconfirmed; the training slot remains held.'})
+                pause.wait(.25)
+                continue
+            lease.release()
+            return
 
     def _ran_out_of_disk(self, run_id: str, error: BaseException) -> dict | None:
         """Keep a reported space error distinct from a low-space reading after failure."""
@@ -1659,6 +1849,9 @@ class TrainingWorker:
         deadline = time.monotonic() + timeout
         with self._changed:
             self._closing = True
+            pending_custody = list(self._pending_custody.values())
+            for ticket in pending_custody:
+                ticket.cancelled.set()
             auxiliary = list(self._auxiliary_scans.values())
             if self._auxiliary is not None:
                 auxiliary.append(self._auxiliary)
@@ -1667,14 +1860,19 @@ class TrainingWorker:
             if self._starting_cancel is not None:
                 self._starting_cancel.set()
             thread = self._thread
+            gpt2 = self._gpt2_lease is not None
             minilm = self._minilm_in_progress
             if self._run_id is not None:
                 self._stop_requested = True
                 self._changed.notify_all()
         if thread is not None:
-            reap_window = min(2.0, timeout / 4) if minilm else 0.0
+            reap_window = min(2.0, timeout / 4) if minilm or gpt2 else 0.0
             thread.join(timeout - reap_window)
-            if minilm and thread.is_alive():
+            if (minilm or gpt2) and thread.is_alive():
+                if gpt2:
+                    self._gpt2_force_stop.set()
+                    if self._gpt2_lease is not None:
+                        self._gpt2_lease.revoke()
                 self._minilm_force_stop.set()
                 thread.join(reap_window)
         # A run that did not stop in time is marked interrupted at the next start; its
@@ -1683,10 +1881,17 @@ class TrainingWorker:
             sampler = self._sampler
         if sampler is not None:
             sampler.stop()
+        for ticket in pending_custody:
+            ticket.finished.wait(max(0, deadline - time.monotonic()))
         for lease in auxiliary:
             lease.finished.wait(max(0, deadline - time.monotonic()))
+        if self._gpt2_lease is not None:
+            self._gpt2_lease.revoke()
+            raise RuntimeError('GPT-2 run custody is still stopping')
         if any(not lease.finished.is_set() for lease in auxiliary):
             raise RuntimeError('Training auxiliary custody is still stopping')
+        if any(not ticket.finished.is_set() for ticket in pending_custody):
+            raise RuntimeError('Training pending custody is still stopping')
         with self._changed:
             # Existing queued-input shutdown retains its deferred queue semantics.
             # A direct preparation reservation is newly owned by this request.

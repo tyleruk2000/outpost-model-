@@ -669,6 +669,16 @@ class RunStore:
                 checkpoints, snapshots = (placed_weights.steps(placed, k) for k in ("checkpoints", "snapshots"))
                 if measure:
                     disk_bytes += sum(version[2] for files in placed["files"].values() for version in files.values())
+            if stored["kind"] == "gpt2_lora":
+                from types import SimpleNamespace
+                from modellab.fine_tuning.gpt2_publication import recorded_steps, pending_publication
+                product_run = SimpleNamespace(id=stored["id"], kind=stored["kind"], config=stored["config"])
+                snapshots = []
+                try:
+                    operation_pending = pending_publication(self,product_run)
+                    checkpoints = [item.step for item in recorded_steps(self,product_run)]
+                except (OSError,ValueError,KeyError,TypeError):
+                    checkpoints,operation_pending = [],True
             if stored["kind"] == "minilm":
                 from modellab.training.minilm_saved import committed_steps
 

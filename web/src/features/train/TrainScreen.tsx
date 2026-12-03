@@ -27,7 +27,7 @@ import { TrainForm } from "./TrainForm";
 import { TrainingDiagrams } from "./TrainingDiagrams";
 import { TrainingLesson } from "./TrainingLesson";
 import "./train.css";
-import { NativeFineTuning } from "../fineTuning/NativeFineTuning";
+import { FineTuning } from "../fineTuning/FineTuning";
 
 const ChatTuning = lazy(() => import("../tuning/ChatTuning"));
 
@@ -53,7 +53,7 @@ export function TrainScreen() {
   const admission = useEncoderAdmission();
   return <Routes>
     <Route path="chat-tuning" element={<Suspense fallback={<Loading label="Loading the chat model lesson" />}><ChatTuning navigation={<Tabs />} /></Suspense>} />
-    <Route path="fine-tune" element={<NativeFineTuning />} />
+    <Route path="fine-tune" element={<FineTuning />} />
     <Route path="lesson" element={
       <Page title="Watch training change a model" lede="Train one small model and compare its actual starting numbers with what it saves later.">
         <Tabs />

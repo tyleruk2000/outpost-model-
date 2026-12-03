@@ -1,0 +1,5 @@
+# Task6 fix3 — root implementation, independent review required
+
+Supersedes fix2 for the same two delivery files. Root corrected the independently found journal authority gap: _checked_step retains both begin and completion CompletedFile pins in the active scope; newly written journals are read canonically and compared against their expected objects before their pins are retained. Final scope recheck therefore checks prior/new checkpoint payloads and their identity journals through final index commit, including recovery. Config/index checks were already retained.
+
+Four late journal-mutation cases failed first. Final87tests passed: publication/checkpoint/ownership suites and original three reviewer probe files. Additional cases cover both journal types on prior/new states in ordinary publication/recovery and mutation immediately after journal write. No native/model work, root edits or source manifest changes. Frozen full patch and exact files/hashes attached; dependencies remain Task6 fix2 package ownership/checkpoint dependencies. Root is implementer for this correction; qwen_queue_review must independently approve.

@@ -12,14 +12,16 @@ from modellab.errors import LabError
 
 class AuxiliaryLease:
     """An issued model-slot or scan reservation retaining its native owners."""
-    def __init__(self, worker, operation_id, *, heavy):
+    def __init__(self, worker, operation_id, *, heavy, kind=None):
         self.worker = worker
         self.operation_id = operation_id
         self.heavy = heavy
         self.pid = os.getpid()
         self.cancelled = threading.Event()
         self.finished = threading.Event()
-        self._owners = []
+        self.custody = worker._pending_custody.get(operation_id)
+        if self.custody is not None:self.custody.attach(self,kind)
+        self._owners = self.custody._owners if self.custody is not None else []
         self._confirmed = False
 
     def registered(self):
@@ -38,6 +40,10 @@ class AuxiliaryLease:
     def register_owner(self, owner, settled_callback):
         """Retain an owner before construction and its trusted cleanup predicate."""
         self.assert_active()
+        if self.custody is not None:
+            self.custody.register_owner(self,owner,settled_callback)
+            self._confirmed = False
+            return
         if not callable(settled_callback) or any(item is owner for item, _ in self._owners):
             raise ValueError('Invalid auxiliary custody registration')
         self._confirmed = False
@@ -77,7 +83,7 @@ class AuxiliaryLease:
 
 
 @contextmanager
-def operation(worker, operation_id, cancelled, *, heavy=True):
+def operation(worker, operation_id, cancelled, *, heavy=True, kind=None):
     """Reserve the shared slot or scan lifetime without jumping queued runs."""
     if not isinstance(operation_id, str) or not operation_id or len(operation_id) > 128:
         raise ValueError('Invalid auxiliary operation identity')
@@ -89,7 +95,7 @@ def operation(worker, operation_id, cancelled, *, heavy=True):
                 or (heavy and worker._busy())):
             raise LabError('training_busy', 'The shared training slot is busy or closing.',
                            'Wait for existing work to finish, then try again.', status=409)
-        lease = AuxiliaryLease(worker, operation_id, heavy=heavy)
+        lease = AuxiliaryLease(worker, operation_id, heavy=heavy, kind=kind)
         if heavy:
             worker._auxiliary = lease
         else:
@@ -119,7 +125,7 @@ def job(worker, *, operation_id, kind, check_stop):
     def cancelled():
         check_stop()
         return False
-    with operation(worker, operation_id, cancelled, heavy=kind != 'scan') as lease:
+    with operation(worker, operation_id, cancelled, heavy=kind != 'scan', kind=kind) as lease:
         yield lease
 
 

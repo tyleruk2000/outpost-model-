@@ -25,12 +25,14 @@ class Job:
     custody: object | None = None
     lease_context: object | None = None
     cleanup_error: BaseException | None = None
+    pending_custody: object | None = None
 
 
 class JobService:
-    def __init__(self, assets, *, lease_factory=None, ownership_reconciled=None, notify=None, start_thread=None, preparations=None):
+    def __init__(self, assets, *, lease_factory=None, ownership_reconciled=None, notify=None, start_thread=None, preparations=None, custody_factory=None):
         self.assets = assets
         self.preparations = preparations
+        self.custody_factory = custody_factory
         self.root = assets.data_dir / 'gpt2-work'
         self.lease_factory = lease_factory
         self.notify = notify or (lambda _: None)
@@ -126,25 +128,37 @@ class JobService:
                 info = c.JobInfo(job_id='job_'+uuid4().hex, operation_id=request.operation_id,
                                 kind=kind, status='queued', result=None, error=None)
                 job = Job(info, request, source_id, private, threading.Event())
+                if self.custody_factory is not None:
+                    from .gpt2_no_native import job_identity
+                    from modellab.training.custody import PendingCustody
+                    ticket=self.custody_factory(operation_id=info.operation_id,kind=kind,job_id=info.job_id,
+                        request_digest=job_identity(self._record(job)))
+                    if type(ticket) is not PendingCustody:raise ValueError("Concrete pending custody required")
+                    job.pending_custody=ticket
                 self._jobs[info.job_id] = job
                 self._operations[request.operation_id] = info.job_id
-                self._save(job)
-                job.thread = threading.Thread(target=self._run, args=(job,), name='gpt2-'+info.job_id, daemon=True)
                 try:
+                    self._save(job)
+                    job.thread = threading.Thread(target=self._run, args=(job,), name='gpt2-'+info.job_id, daemon=True)
                     self.start_thread(job.thread)
                 except BaseException:
-                    if job.thread.ident is None:
+                    if job.thread is None or job.thread.ident is None:
                         job.thread = None
+                        if job.pending_custody is not None:job.pending_custody.seal_no_native()
                         job.info = job.info.model_copy(update={'status':'failed', 'result':None,
                             'error':c.Reason(code='work_refused', message='Background ownership could not be registered. Retry after the lab is idle.')})
-                        self._save(job)
+                        try:
+                            self._save(job)
+                            self._finish_custody(job)
+                        except BaseException as error:
+                            job.cleanup_error=error;self._unreconciled=True
                     raise
                 return info
         return self.get(previous, request.confirm_private)
 
     def _run(self, job):
         def check_stop():
-            if job.stop.is_set():
+            if job.stop.is_set() or (job.pending_custody is not None and job.pending_custody.cancelled.is_set()):
                 raise InterruptedError('Explicit cancellation')
             source,private=self._request_source(job.info.kind,job.request)
             if source!=job.source_id or (job.info.kind=='prepare' and private!=job.effective_private):
@@ -157,6 +171,9 @@ class JobService:
             entered = True
             with self._lock:
                 job.lease_context = context
+            if job.pending_custody is not None and not job.pending_custody.matches_lease(lease):
+                job.pending_custody.refuse_foreign_lease()
+                raise ValueError('Scheduler lease does not match pending custody')
             check_stop(); lease.assert_active()
             with self._lock:
                 job.info = job.info.model_copy(update={'status':'running'})
@@ -183,22 +200,33 @@ class JobService:
                 job.info = job.info.model_copy(update=update)
                 self._save(job)
         finally:
-            if entered:
-                # Unlike a lexical `with`, this point is unreachable until an
-                # unconfirmed native worker has actually settled.
-                try:
-                    lease.confirm_teardown()
-                    context.__exit__(None, None, None)
-                except BaseException as error:
-                    with self._lock:
-                        job.cleanup_error = error
-                        job.info = job.info.model_copy(update={'status':'interrupted','result':None,
-                            'error':c.Reason(code='cleanup_unconfirmed', message='Scheduler release is unconfirmed. Keep the lab open until ownership is reconciled.')})
-                        self._unreconciled = True
-                        self._save(job)
-                else:
-                    with self._lock:
-                        job.lease_context = None
+            try:
+                self._finish_custody(job,lease if entered else None,context if entered else None)
+            except BaseException as error:
+                with self._lock:
+                    job.cleanup_error=error
+                    job.info=job.info.model_copy(update={'status':'interrupted','result':None,
+                        'error':c.Reason(code='cleanup_unconfirmed',message='Scheduler release is unconfirmed. Keep the lab open until ownership is reconciled.')})
+                    self._unreconciled=True
+                    self._save(job)
+
+    @staticmethod
+    def _record(job):
+        return dict(info=job.info.model_dump(),request=job.request.model_dump(),
+                    source_id=job.source_id,effective_private=job.effective_private)
+
+    def _finish_custody(self,job,lease=None,context=None):
+        # Durable zero-owner proof precedes releasing the actual reservation.
+        ticket=job.pending_custody
+        if ticket is not None:
+            from .gpt2_no_native import publish_no_native,TERMINAL
+            witness=ticket.seal_no_native()
+            if witness is not None and job.info.status in TERMINAL:
+                publish_no_native(self.assets.data_dir,self._record(job),witness)
+        if lease is not None:
+            lease.confirm_teardown();context.__exit__(None,None,None)
+            with self._lock:job.lease_context=None
+        if ticket is not None:ticket.finish()
 
     def _retain_until_settled(self, job, error):
         """The owner thread and entered scheduler context outlive cleanup failure."""
@@ -254,7 +282,7 @@ class JobService:
 
     def active(self):
         with self._lock:
-            return [job.info for job in self._jobs.values() if job.custody is not None or job.lease_context is not None or (job.thread and job.thread.is_alive())]
+            return [job.info for job in self._jobs.values() if job.custody is not None or job.lease_context is not None or (job.pending_custody is not None and not job.pending_custody.finished.is_set()) or (job.thread and job.thread.is_alive())]
 
     def close(self):
         with self._lock:
@@ -267,3 +295,5 @@ class JobService:
                 job.thread.join(timeout=3)
                 if job.thread.is_alive() or job.custody is not None or job.lease_context is not None:
                     raise RuntimeError('GPT-2 job exit is unconfirmed')
+            if job.pending_custody is not None and not job.pending_custody.finished.is_set():
+                raise RuntimeError('GPT-2 pending custody exit is unconfirmed')

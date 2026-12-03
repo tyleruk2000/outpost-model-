@@ -2,10 +2,12 @@
 continue and delete), one training step taken apart, and guided experiments."""
 
 from dataclasses import asdict
-from typing import Literal
+from typing import Any, Literal
 
-from fastapi import APIRouter, Request
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Request, Body
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from fastapi.exceptions import RequestValidationError
+from modellab.fine_tuning.gpt2_run_routes import RunActionRoute
 
 from modellab import hardware, locations
 from modellab.datasets import provenance
@@ -105,6 +107,9 @@ def new_run(body: NewRun, request: Request) -> dict:
     Everything is checked before the run's directory is made, so a refused run leaves
     nothing behind. Refused with `queue_full` when the queue has no room.
     """
+    if body.kind == "gpt2_lora" or "gpt2_product" in body.config:
+        from modellab.fine_tuning.gpt2_training import unavailable
+        raise unavailable()
     _reject_lesson_marker(body.config)
     return _admit_run(request, body.kind, body.config)
 
@@ -172,6 +177,9 @@ def losses(run_id: str, request: Request) -> dict:
     them), to put runs on a tokens-seen axis."""
     store = _store(request)
     run = store.get(run_id, measure=False)
+    if run.kind == "gpt2_lora":
+        from modellab.kinds.gpt2_kind import dedicated_reader_required
+        raise dedicated_reader_required()
     if run.kind == "chat_tuning":
         from modellab.kinds.chat_tuning_kind import dedicated_reader_required
         raise dedicated_reader_required()
@@ -235,16 +243,30 @@ def stop(run_id: str, request: Request) -> dict:
     return _run(request, run_id)
 
 
-@router.post("/api/runs/{run_id}/continue")
-def carry_on(run_id: str, request: Request, body: CarryOn | None = None) -> dict:
+def carry_on(run_id: str, request: Request, body: Any = Body(default=None)) -> dict:
     """Carry an interrupted, stopped or failed run on from its last full checkpoint, or
     queue it to carry on when its turn comes while another run trains.
 
     A snapshot step is refused with `needs_full_checkpoint`: it has no optimiser state.
     """
+    if _store(request).get(run_id,measure=False).kind == "gpt2_lora":
+        from modellab.fine_tuning.gpt2_contracts import ContinueRequest
+        from modellab.fine_tuning.gpt2_run_routes import service
+        try:product=ContinueRequest.model_validate(body)
+        except ValidationError as error:raise RequestValidationError(error.errors()) from error
+        return asdict(service(request).continue_run(run_id,product))
+    try:body=CarryOn.model_validate(body) if body is not None else None
+    except ValidationError as error:
+        from modellab.errors import _field_name
+        problems = "; ".join(f"{_field_name(item['loc'])}: {item['msg']}" for item in error.errors())
+        raise LabError("invalid_request", f"The request was not valid ({problems}).",
+                       "Correct the fields named and try again.", status=422) from error
     _worker(request).start(run_id, resume=True, step=body.step if body else None,
                            confirm_private=body.confirm_private if body else False)
     return _run(request, run_id)
+
+
+router.add_api_route("/api/runs/{run_id}/continue",carry_on,methods=["POST"],route_class_override=RunActionRoute)
 
 
 @router.post("/api/runs/{run_id}/one-step")
@@ -271,6 +293,9 @@ def take_one_step(run_id: str, body: OneStep, request: Request) -> dict:
 def run_trained_on(run_id: str, request: Request) -> dict:
     """What a run trained on, and whether its dataset and tokeniser are still exactly that."""
     run = _store(request).get(run_id, measure=False)
+    if run.kind == "gpt2_lora":
+        from modellab.kinds.gpt2_kind import dedicated_reader_required
+        raise dedicated_reader_required()
     if run.kind == "chat_tuning":
         from modellab.kinds.chat_tuning_kind import dedicated_reader_required
         raise dedicated_reader_required()

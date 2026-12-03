@@ -1,0 +1,5 @@
+{
+  "server/modellab/fine_tuning/gpt2_publication.py": "65380f0425952819d6c0b3fd3f194ba64eba74e40321da89a49e008588701698",
+  "server/tests/test_gpt2_publication.py": "715a7392f489ee2b9e934c28f15f8699e9c3d5b2f1ef4f990beaea9d484f5d6e",
+  "full.patch": "f02329ae12714d08f851da7e8d6eb24fc8e74e719d12b287361842384fbc288a"
+}

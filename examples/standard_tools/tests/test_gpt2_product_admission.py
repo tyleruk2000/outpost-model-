@@ -230,7 +230,7 @@ def test_source_lock_and_metadata_bounds_match_frozen_dependencies():
               'examples/standard_tools/train.py'}
     required.update({'examples/standard_tools/gpt2_product/protocol.py',
         'examples/standard_tools/gpt2_product/supervision.py','examples/standard_tools/gpt2_product/worker.py',
-        'server/modellab/fine_tuning/gpt2_contracts.py','server/modellab/fine_tuning/gpt2_assets.py',
+        'server/modellab/fine_tuning/gpt2_contracts.py','server/modellab/fine_tuning/gpt2_assets.py','server/modellab/fine_tuning/gpt2_activation.py',
         'server/modellab/fine_tuning/gpt2_jobs.py','server/modellab/fine_tuning/gpt2_routes.py'})
     required.update({'server/modellab/fine_tuning/gpt2_services.py',
         'server/modellab/fine_tuning/gpt2_preparation.py',
@@ -242,6 +242,8 @@ def test_source_lock_and_metadata_bounds_match_frozen_dependencies():
         'examples/standard_tools/gpt2_tuning/recipe.py',
         'examples/standard_tools/gpt2_tuning/checkpoint.py'})
     required.add('server/modellab/fine_tuning/gpt2_runtime.py')
+    required.update({'server/modellab/fine_tuning/gpt2_no_native.py', 'server/modellab/training/custody.py'})
+    required.update({'server/modellab/fine_tuning/gpt2_publication.py', 'server/modellab/fine_tuning/gpt2_checkpoint.py', 'server/modellab/kinds/gpt2_kind.py', 'server/modellab/training/gpt2_ownership.py', 'server/modellab/fine_tuning/gpt2_training.py'})
     required.add('server/modellab/fine_tuning/gpt2_prepare_jobs.py')
     assert set(lock)==required
     from gpt2_product.supervision import checked_sources

@@ -108,18 +108,26 @@ class CheckedRuntime:
     def approves_shape(self,shape):
         """Recheck current authority and match the actually inspected shape."""
         self.recheck()
-        return c.approval_matches(self._approval,shape_class=shape,
+        return self._executor.authority_matches(self._approval,shape_class=shape,
             policy_sha256=self._identity['policy_revision'],worker_source_revision=self._identity['source_revision'],
             runtime_revision=self._identity['runtime_revision'],guard_policy_revision=self._identity['guard_revision'])
 
     def recheck(self):
         """Refuse after cancellation, ownership loss, source change or revocation."""
         self._stop();_lease(self._lease,self._verifier)
+        _isolation(self._executor,self._lease)
         if self._executor.root!=self._root:raise ValueError('Execution installation changed')
         raw,identity,_=_admit(self._executor,self._asset,self._stop)
         if raw!=self._approval or identity!=self._identity:
             raise ValueError('Execution authority changed')
         self._stop();_lease(self._lease,self._verifier)
+
+
+def _isolation(executor,lease):
+    if executor.acceptance is not None:
+        executor.acceptance.recheck()
+        if getattr(getattr(lease,'worker',None),'data_dir',None)!=executor.acceptance.data_dir:
+            raise ValueError('Acceptance lease must belong to the disposable root')
 
 
 def _lease(lease,verifier):
@@ -135,7 +143,7 @@ def _admit(executor,asset,check_stop):
     sources,identity=_snapshot(executor,check_stop)
     shapes=approval.accepted_shape_classes if asset is None else [asset.shape_class]
     if ((asset is not None and (asset.runtime_revision!=identity['runtime_revision'] or asset.guard_revision!=identity['guard_revision']))
-            or not any(c.approval_matches(raw,shape_class=shape,
+            or not any(executor.authority_matches(raw,shape_class=shape,
                 policy_sha256=identity['policy_revision'],worker_source_revision=identity['source_revision'],
                 runtime_revision=identity['runtime_revision'],guard_policy_revision=identity['guard_revision']) for shape in shapes)):
         raise ValueError('Current execution approval or asset identity differs')
@@ -146,6 +154,7 @@ def checked_runtime(executor,asset_info,lease,*,lease_verifier,check_stop):
     """Verify the exact active scheduler authority before loading checked helpers."""
     if not isinstance(asset_info,c.AssetInfo):raise ValueError('Owned asset information required')
     check_stop();_lease(lease,lease_verifier)
+    _isolation(executor,lease)
     raw,identity,sources=_admit(executor,asset_info,check_stop)
     helpers=_helpers(executor.root,sources,identity)
     result=CheckedRuntime(executor,asset_info,lease,lease_verifier,check_stop,raw,identity,helpers)
@@ -157,6 +166,7 @@ def checked_admission_runtime(executor,lease,*,check_stop):
     """Use the same checked helpers before an original has an admitted asset."""
     verifier=executor.production_lease_verifier
     check_stop();_lease(lease,verifier)
+    _isolation(executor,lease)
     raw,identity,sources=_admit(executor,None,check_stop)
     helpers=_helpers(executor.root,sources,identity)
     result=CheckedRuntime(executor,None,lease,verifier,check_stop,raw,identity,helpers)

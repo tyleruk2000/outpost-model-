@@ -96,6 +96,7 @@ function Status({ run }: { run: RunInfo }) {
 }
 
 function LastLoss({ run }: { run: RunInfo }) {
+  if (run.kind === "gpt2_lora") return <Link to={`/train/fine-tune?origin=local&gpt2_run=${run.id}`}>Open GPT-2 fine-tuning</Link>;
   if (run.kind === "chat_tuning") return <Link to={chatTuningPath(run.id, run.checkpoints.at(-1))}>Open chat model lesson</Link>;
   if (isEncoderRun(run)) {
     const step = run.checkpoints.at(-1);
@@ -106,6 +107,7 @@ function LastLoss({ run }: { run: RunInfo }) {
 }
 
 function Model({ run, removed }: Pick<RowProps, "run" | "removed">) {
+  if (run.kind === "gpt2_lora") return <>Local GPT-2 adapter</>;
   if (run.kind === "chat_tuning") return <>Qwen3 adapter lesson</>;
   if (isEncoderRun(run)) {
     const label = inputEvidence(run)?.corpus_label ?? miniLMInput(run)?.corpus_label;

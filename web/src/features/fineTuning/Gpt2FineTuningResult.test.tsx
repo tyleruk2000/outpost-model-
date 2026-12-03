@@ -78,3 +78,8 @@ it.each(['empty','goal_committed','finished'])('does not offer restoration with 
  fakeFetch({'/api/runs?read_only=true':{body:[{...run,status:condition==='finished'?'finished':'failed'}]},'POST /api/fine-tuning/gpt2/runs/0123456789ab/saved':{body:{run_id:run.id,lineage_revision:'c'.repeat(64),effective_private:false,states}}});
  renderWithApp(<Gpt2SavedRun id={run.id}/>);fireEvent.click(await screen.findByRole('button',{name:'Read saved states'}));await screen.findByLabelText('Saved state to compare');expect(screen.queryByRole('button',{name:'Continue towards 3 updates'})).not.toBeInTheDocument();vi.restoreAllMocks();
 });
+it('labels disposable acceptance observations as awaiting independent approval', () => {
+ renderWithApp(<Gpt2FineTuningResult result={{...f.ComparisonInfo,activation_mode:'isolated_acceptance'}}/>);
+ expect(screen.getByText(/Isolated acceptance lab/)).toBeVisible();
+ expect(screen.getByText(/await independent review/)).toBeVisible();
+});

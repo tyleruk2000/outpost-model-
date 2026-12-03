@@ -289,6 +289,7 @@ export function RunView() {
         {typeof config.pair_bundle_id === "string" && <Link to={prepareEvidencePath(config.pair_bundle_id)}>{minilm.corpus_label}</Link>}
         <MiniLMPreparation prepared={minilm} />
       </section>}
+      {info.kind === "gpt2_lora" && <p><Link to={`/train/fine-tune?origin=local&gpt2_run=${info.id}`}>Open GPT-2 fine-tuning</Link></p>}
       {info.kind === "chat_tuning" && <p><Link to={chatTuningPath(info.id, info.checkpoints.at(-1))}>Open chat model lesson</Link> · Qwen3 adapter lesson</p>}
       {info.kind === "gpt" && config.native_fine_tuning != null && <p><Link to={`/train/fine-tune?child=${info.id}`}>Open fine-tuning before and after</Link></p>}
       {lesson && <TrainingLessonResult key={info.id} run={info} metrics={metrics} />}

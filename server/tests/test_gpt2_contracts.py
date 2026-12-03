@@ -135,3 +135,10 @@ def test_saved_state_read_contract_is_bounded_and_exact():
                  [states[1]], [states[0],states[0]], [states[0],states[2]],
                  [{**states[0],'path':'/tmp/save'}], [{'step':0,'revision':'A'*64}]):
         with pytest.raises(ValueError):c.SavedStateInfo.model_validate({**base,'states':rows})
+
+@pytest.mark.parametrize('name',['SourceInfo','AssetInfo','PreparationInfo','ComparisonInfo'])
+def test_explicit_isolated_acceptance_label_survives_public_receipts(name):
+    c=api();value={**c.contract_examples()[name],'activation_mode':'isolated_acceptance'}
+    result=getattr(c,name).model_validate(value)
+    assert result.model_dump()['activation_mode']=='isolated_acceptance'
+    with pytest.raises(ValueError):getattr(c,name).model_validate({**value,'activation_mode':'approved_by_test'})

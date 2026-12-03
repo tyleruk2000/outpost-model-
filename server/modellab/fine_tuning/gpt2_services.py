@@ -15,10 +15,17 @@ from .gpt2_jobs import JobService
 from .gpt2_prepare_jobs import PreparationJobs
 
 
-def open_services(data_dir, worker, bus, *, host=None):
+def open_services(data_dir, worker, bus, *, host=None, acceptance=None):
     """Bind passive assets and explicit jobs to this app's concrete scheduler."""
+    if acceptance is not None:
+        from pathlib import Path
+        from .gpt2_activation import IsolatedAcceptance
+        if (type(acceptance) is not IsolatedAcceptance or Path(data_dir)!=acceptance.data_dir
+                or Path(worker.data_dir)!=acceptance.data_dir):
+            raise ValueError('Acceptance services must use the exact disposable root')
+        acceptance.recheck()
     executor = GuardedExecutor(approval_file=os.environ.get('MODELLAB_GPT2_APPROVAL_FILE'),
-                               production_lease_verifier=worker.verifies_auxiliary_lease)
+                               production_lease_verifier=worker.verifies_auxiliary_lease, acceptance=acceptance)
     assets = AssetService(data_dir, policy_revision=executor.trusted_policy_revision(), executor=executor)
 
     def permission(source_id):
@@ -43,7 +50,7 @@ def open_services(data_dir, worker, bus, *, host=None):
 
     assets.permission = permission
     preparations = PreparationJobs(assets, lease_verifier=worker.verifies_auxiliary_lease)
-    jobs = JobService(assets, lease_factory=lease_factory, ownership_reconciled=reconciled, preparations=preparations,
+    jobs = JobService(assets, lease_factory=lease_factory, ownership_reconciled=reconciled, preparations=preparations, custody_factory=worker.pending_job_custody,
                       notify=bus.publish,
                       start_thread=lambda thread: retention_host.start_thread(thread, host=host))
     return assets, jobs

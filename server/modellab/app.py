@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 
 from modellab.recorder import routes as recorder_routes
 from modellab.recorder.service import RecorderService
-from modellab.fine_tuning import gpt2_routes, gpt2_services
+from modellab.fine_tuning import gpt2_routes, gpt2_services, gpt2_run_routes
 from modellab import access, events, reset_data, retention_host, settings, storage_routes, tasks
 from modellab.chat import routes as chat_routes
 from modellab.config import REPO_ROOT, WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
@@ -216,13 +216,16 @@ def create_app(
     from pages on them; see `modellab.hosts`. The tests add their client's `testserver`.
     """
     data_dir = Path(data_dir)
+    network = network or network_settings()
+    from modellab.fine_tuning.gpt2_activation import open_isolated_acceptance
+    acceptance = open_isolated_acceptance(data_dir, network, flag=os.environ.get('MODELLAB_GPT2_ACCEPTANCE', '0'))
     data_dir.mkdir(parents=True, exist_ok=True)
     host = retention_host.elect(data_dir)
     with retention_host.constructing(host):
-        return _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, network, host)
+        return _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, network, host, acceptance)
 
 
-def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, network, host):
+def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, network, host, acceptance=None):
     if network is None:
         network = network_settings()
     threads = torch_threads()
@@ -336,7 +339,13 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     runs = RunStore(data_dir)
     app.state.worker = TrainingWorker(data_dir, app.state.bus, runs)
     app.state.gpt2_assets, app.state.gpt2_jobs = gpt2_services.open_services(
-        data_dir, app.state.worker, app.state.bus, host=host)
+        data_dir, app.state.worker, app.state.bus, host=host, acceptance=acceptance)
+    from modellab.fine_tuning.gpt2_training import Gpt2RunService
+    app.state.gpt2_runs = Gpt2RunService(data_dir, app.state.gpt2_assets, app.state.worker)
+    app.state.worker.gpt2_runs = app.state.gpt2_runs
+    if acceptance is not None:
+        from modellab.fine_tuning.gpt2_activation import AcceptanceLoopbackMiddleware
+        app.add_middleware(AcceptanceLoopbackMiddleware, authority=acceptance)
     app.state.lab = Lab(data_dir, worker=app.state.worker)
     install_error_handler(app)
     app.state.reset_gate = reset_data.ResetGate()
@@ -391,6 +400,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(kinds_routes.router)
     app.include_router(runs_routes.router)
     app.include_router(gpt2_routes.router)
+    app.include_router(gpt2_run_routes.router)
     app.include_router(native_fine_tuning_router)
     app.include_router(chat_assets_routes.router)
     app.include_router(chat_run_routes.router)

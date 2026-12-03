@@ -1,0 +1,11 @@
+# Independent no-child job component review
+
+Accepted frozen job component with no actionable findings. Exact patch SHA256 `2d08ea55089066189cb9388809aed899be339db8c967d984c60fdaf7e8025acf`. Independently verified all9 delivery hashes and17 dependency hashes against private `/private/tmp/gpt2-no-child`; no mismatches. Read-only git apply --check against current root passed.
+
+Reviewed actual scheduler-issued pre-save pending ledger, exact auxiliary lease attachment, shared registration/sealing lock, ever-registered monotonic evidence, opaque witness verification and request/generation binding; terminal persistence and exclusive durable receipt before release; pending reset/shutdown visibility without altering heavy slot/FIFO; strict held receipt identity and any-child contradiction in the shared guard. No inference of no child from missing files or terminal status was introduced. Guard retains conservative refusal for a constructed owner even if it failed before Popen. Actual run ownership changes from accepted5b are preserved.
+
+Independent verification: bounded joined tests test_gpt2_no_native/training_auxiliary/gpt2_jobs/gpt2_ownership/chat_ownership/gpt2_services/reset_data/gpt2_run_guard/gpt2_run_ownership:255passed4.47s, unhandled-thread warnings treated as errors. This includes a real harmless child, not model/native-heavy execution. Log `/private/tmp/gpt2-no-child-independent-tests.log`.
+
+Additional independent probes `/private/tmp/test_no_child_independent.py`:3passed3.25s, comprising imported original race plus100 repeated register/seal races and injected temporary receipt fsync failure. Fault left no receipt, retained actual model/pending custody, refused guard/shutdown, and exact explicit retry settled only after successful durability. Log `/private/tmp/gpt2-no-child-independent-probes.log`.
+
+Acceptance is component-only. Root must merge current activation services and future comparison dispatch with custody hooks, union seven production source hashes into checked-source inventory, and run actual checked_sources. Run-lease before-step0 affirmative witness hookup is separate and not claimed implemented here. Final real API/browser/native acceptance must use newly frozen combined identity; prior native evidence cannot be relabelled. No root/source edits or owner/model work performed by reviewer.

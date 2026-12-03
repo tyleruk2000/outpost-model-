@@ -288,6 +288,7 @@ def _validate_result(document,asset,result,base_digest):
 def _public_info(preparation_id,revision,asset,document,result):
     from modellab.fine_tuning.gpt2_contracts import PreparationInfo
     return PreparationInfo(preparation_id=preparation_id,revision=revision,asset_id=asset.asset_id,asset_revision=asset.revision,
+        activation_mode=asset.activation_mode,
         dataset_id=document['dataset_id'],dataset_revision=document['dataset_revision'],tokeniser_revision=asset.tokeniser_revision,
         objective='continued-prose-v1',split_version='whole-document-v1',train_documents=len(result['train']),
         validation_documents=len(result['validation']),train_targets=result['train_targets'],validation_targets=result['validation_targets'],

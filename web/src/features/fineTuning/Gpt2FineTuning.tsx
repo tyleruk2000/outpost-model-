@@ -1,3 +1,4 @@
+import { Gpt2AcceptanceNotice } from './Gpt2FineTuningResult';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
@@ -19,7 +20,7 @@ export function Gpt2FineTuning(){
  const locked=useAccessRequired();const sources=useQuery({queryKey:['gpt2-sources'],queryFn:({signal})=>gpt2Api.sources(signal),staleTime:0});
  const datasets=useQuery(datasetsQuery);const [sourceId,setSourceId]=useState(''),[datasetId,setDatasetId]=useState(''),[visit,setVisit]=useState(0);
  const source=sources.data?.find(s=>s.source_id===sourceId),dataset=datasets.data?.find(d=>d.id===datasetId);
- return <Page title="Fine-tune a local GPT-2 model" lede="Keep the original model. Train a separate adapter on your prose, then measure two saved states on the same held-back text."><div className="gpt2-fine-tuning">
+ return <Page title="Fine-tune a local GPT-2 model" lede="Keep the original model. Train a separate adapter on your prose, then measure two saved states on the same held-back text."><div className="gpt2-fine-tuning"><Gpt2AcceptanceNotice mode={sources.data?.some(s=>s.activation_mode==='isolated_acceptance')?'isolated_acceptance':undefined}/>
  <ol className="gpt2-flow"><li>Scan and admit the original</li><li>Prepare your prose</li><li>Train a new adapter</li><li>Compare saved states</li></ol>
  <p>This recipe learns next pieces throughout prose. It is not answer-only chat training. Own Qwen chat examples are still pending. GGUF and Ollama files are not supported.</p>
  <p>No model is downloaded here. <Link to="/guides/fine-tune-your-model">Read the local-model guide</Link>. Selecting a source or dataset does not scan, prepare or train.</p>

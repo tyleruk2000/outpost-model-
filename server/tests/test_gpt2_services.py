@@ -314,11 +314,11 @@ def test_missing_approval_admission_never_launches_native(tmp_path, monkeypatch)
     assert result.error.code == 'activation_unavailable'
     assert not jobs.active() and not worker.work_status()[2]
     assert not assets._assets
-    # No-child native failure remains conservative on every later launch/reset.
-    from modellab.errors import LabError
+    # Actual scheduler ledger certifies that no constructor was registered.
     from modellab.tuning.chat_ownership import assert_jobs_settled
-    with pytest.raises(LabError):
-        assert_jobs_settled(assets.data_dir)
+    proof=json.loads((assets.data_dir/'gpt2-work'/request.operation_id/'no-native-owner.json').read_bytes())
+    assert proof['ever_registered']==0 and proof['registration_closed'] is True
+    assert_jobs_settled(assets.data_dir)
     jobs.close(); assets.close(); worker.shutdown(1)
 
 
