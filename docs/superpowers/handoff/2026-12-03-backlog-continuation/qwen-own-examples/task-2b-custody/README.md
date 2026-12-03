@@ -30,3 +30,11 @@ and its dependency inventory. Those changes invalidate the frozen GPT-2 source
 identity3907d24 and need fresh affected acceptance. Existing scheduler and
 thread-host APIs can serve preparation unchanged. No archived patch has been
 integrated during this freeze.
+
+Component3b4a is the reviewed durable launch/supervisor schema. Its correction
+joins persisted descriptor identities to the actual job, startup file and
+input/output/model directories, including checks after the final callback.
+The author recorded180 joined checks; independent review passed51 focused
+checks and three further substitution probes. Actual process ownership and
+native execution remain the next separate component; synthetic records do not
+establish those outcomes.
