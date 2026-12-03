@@ -287,7 +287,9 @@ def reset(body: ResetRequest, request: Request):
             state.chat_assets, state.chat_runs = chat_services.open_services(
                 state.data_dir, state.worker, state.downloads)
             state.gpt2_assets, state.gpt2_jobs = gpt2_services.open_services(
-                state.data_dir, state.worker, state.bus, host=host)
+                state.data_dir, state.worker, state.bus, host=host,
+                acceptance=state.gpt2_assets.executor.acceptance)
+            state.gpt2_runs = state.worker.gpt2_runs
             state.tasks.gpt2_jobs = state.gpt2_jobs
         state.downloads.start_scheduler()
         state.bus.publish({"type": "lab.reset"})

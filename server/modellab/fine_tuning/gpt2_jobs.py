@@ -17,7 +17,7 @@ from .gpt2_assets import HeldDirectory, bounded_names, digest, read_metadata, st
 @dataclass
 class Job:
     info: c.JobInfo
-    request: c.ScanRequest | c.AdmissionRequest | c.PrepareRequest
+    request: c.ScanRequest | c.AdmissionRequest | c.PrepareRequest | c.CompareRequest
     source_id: str
     effective_private: bool
     stop: threading.Event
@@ -29,9 +29,10 @@ class Job:
 
 
 class JobService:
-    def __init__(self, assets, *, lease_factory=None, ownership_reconciled=None, notify=None, start_thread=None, preparations=None, custody_factory=None):
+    def __init__(self, assets, *, lease_factory=None, ownership_reconciled=None, notify=None, start_thread=None, preparations=None, custody_factory=None, comparisons=None):
         self.assets = assets
         self.preparations = preparations
+        self.comparisons = comparisons
         self.custody_factory = custody_factory
         self.root = assets.data_dir / 'gpt2-work'
         self.lease_factory = lease_factory
@@ -53,13 +54,13 @@ class JobService:
                     if set(value) != {'info','request','source_id','effective_private'}:
                         raise ValueError('Job record differs')
                     info = c.JobInfo.model_validate(value['info'])
-                    kind = {'scan':c.ScanRequest, 'admit':c.AdmissionRequest, 'prepare':c.PrepareRequest}.get(info.kind)
+                    kind = {'scan':c.ScanRequest, 'admit':c.AdmissionRequest, 'prepare':c.PrepareRequest,'compare':c.CompareRequest}.get(info.kind)
                     if kind is None or info.operation_id != name:
                         raise ValueError('Unsupported job recovery')
                     request = kind.model_validate(value['request'])
                     if (request.operation_id != name or type(value['effective_private']) is not bool
                             or not isinstance(value['source_id'],str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}',value['source_id'])
-                            or (info.kind!='prepare' and value['source_id']!=request.source_id)):
+                            or (info.kind in {'scan','admit'} and value['source_id']!=request.source_id)):
                         raise ValueError('Job request identity differs')
                     if info.status in ('queued','running') or (info.status == 'interrupted' and info.error and info.error.code == 'cleanup_unconfirmed'):
                         if ownership_reconciled is None or not ownership_reconciled(info):
@@ -97,9 +98,10 @@ class JobService:
         self.notify({'type':'gpt2.job', 'job_id':job.info.job_id, 'status':job.info.status})
 
     def _request_source(self,kind,request):
-        if kind=='prepare':
-            if self.preparations is None:raise ValueError('Preparation execution is unavailable')
-            source_id,private=self.preparations.metadata(request)
+        if kind in {'prepare','compare'}:
+            provider=self.preparations if kind=='prepare' else self.comparisons
+            if provider is None:raise ValueError('Requested execution is unavailable')
+            source_id,private=provider.metadata(request)
             if type(private) is not bool:raise ValueError('Invalid preparation privacy')
         else:
             source_id,private=request.source_id,False
@@ -110,7 +112,7 @@ class JobService:
         return source_id,private or access.effective_private
 
     def submit(self, kind, request):
-        kinds={'scan':c.ScanRequest,'admit':c.AdmissionRequest,'prepare':c.PrepareRequest}
+        kinds={'scan':c.ScanRequest,'admit':c.AdmissionRequest,'prepare':c.PrepareRequest,'compare':c.CompareRequest}
         if kind not in kinds or not isinstance(request,kinds[kind]):
             raise ValueError('Unsupported product job')
         source_id,private=self._request_source(kind,request)
@@ -161,8 +163,8 @@ class JobService:
             if job.stop.is_set() or (job.pending_custody is not None and job.pending_custody.cancelled.is_set()):
                 raise InterruptedError('Explicit cancellation')
             source,private=self._request_source(job.info.kind,job.request)
-            if source!=job.source_id or (job.info.kind=='prepare' and private!=job.effective_private):
-                raise PermissionError('Preparation source or privacy changed')
+            if source!=job.source_id or (job.info.kind in {'prepare','compare'} and private!=job.effective_private):
+                raise PermissionError('Job source or privacy changed')
         entered = False
         try:
             check_stop()
@@ -182,8 +184,19 @@ class JobService:
                 result = self.assets.scan_source(job.request, self.assets.access(job.source_id,'scan'), check_stop)
             elif job.info.kind=='admit':
                 result = self.assets.admit_asset(job.request, lease=lease, check_stop=check_stop)
-            else:
+            elif job.info.kind=='prepare':
                 result = self.preparations.execute(job.request,lease=lease,check_stop=check_stop)
+            else:
+                invoked=False
+                def publish(result,recheck):
+                    nonlocal invoked
+                    if invoked:raise ValueError('Comparison can publish only once')
+                    invoked=True
+                    return self._publish_comparison(job,result,recheck,lease,check_stop)
+                result=self.comparisons.execute(job.request,lease=lease,check_stop=check_stop,publish=publish)
+                if not invoked or job.info.status!='complete' or job.info.result is not result:
+                    raise ValueError('Comparison did not publish while inputs were held')
+                return
             check_stop(); lease.assert_active()
             with self._lock:
                 job.info = job.info.model_copy(update={'status':'complete','result':result})
@@ -209,6 +222,39 @@ class JobService:
                         'error':c.Reason(code='cleanup_unconfirmed',message='Scheduler release is unconfirmed. Keep the lab open until ownership is reconciled.')})
                     self._unreconciled=True
                     self._save(job)
+
+    def _publish_comparison(self,job,result,recheck,lease,check_stop):
+        # The provider retains its asset, preparation, states and outputs until
+        # this callback returns. Keep long validation outside the status lock.
+        if not isinstance(result,c.ComparisonInfo) or not callable(recheck):
+            raise ValueError('Checked comparison result required')
+        request=job.request
+        if (result.run_id!=request.run_id or result.step!=request.step
+                or result.zero_revision!=request.zero_revision or result.revision!=request.expected_revision
+                or result.effective_private!=job.effective_private):
+            raise ValueError('Comparison request identity differs')
+        c.ComparisonInfo.model_validate(result.model_dump())
+        complete=job.info.model_copy(update={'status':'complete','result':result,'error':None})
+        record={**self._record(job),'info':complete.model_dump()}
+        with HeldDirectory(self.root/job.info.operation_id) as folder:
+            name='.job_'+uuid4().hex
+            write_metadata(folder,name,record)
+            while True:
+                recheck();check_stop()
+                # Do not wait behind another operation after validating inputs.
+                if self._lock.acquire(blocking=False):break
+                job.stop.wait(.01)
+            try:
+                if (job.info.status!='running' or self._closed or job.stop.is_set()
+                        or (job.pending_custody is not None and job.pending_custody.cancelled.is_set())):
+                    raise InterruptedError('Comparison no longer active')
+                lease.assert_active();folder.recheck()
+                os.replace(name,'job.json',src_dir_fd=folder.fd,dst_dir_fd=folder.fd)
+                os.fsync(folder.fd)
+                job.info=complete
+            finally:self._lock.release()
+        self.notify({'type':'gpt2.job','job_id':job.info.job_id,'status':'complete'})
+        return result
 
     @staticmethod
     def _record(job):
@@ -272,6 +318,8 @@ class JobService:
             return info.model_copy(update={'result':self.assets.asset_view(info.result,confirm_private)})
         if info.kind=='prepare' and isinstance(info.result,c.PreparationInfo):
             return info.model_copy(update={'result':self.preparations.view(request,info.result,confirm_private)})
+        if info.kind=='compare' and isinstance(info.result,c.ComparisonInfo):
+            return info.model_copy(update={'result':self.comparisons.view(request,info.result,confirm_private)})
         return info
 
     def stop(self, job_id, confirm_private=False):

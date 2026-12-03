@@ -53,6 +53,11 @@ def open_services(data_dir, worker, bus, *, host=None, acceptance=None):
     jobs = JobService(assets, lease_factory=lease_factory, ownership_reconciled=reconciled, preparations=preparations, custody_factory=worker.pending_job_custody,
                       notify=bus.publish,
                       start_thread=lambda thread: retention_host.start_thread(thread, host=host))
+    from .gpt2_training import Gpt2RunService
+    from .gpt2_comparison import ComparisonJobs
+    runs = Gpt2RunService(data_dir, assets, worker)
+    jobs.comparisons = ComparisonJobs(runs, lease_verifier=worker.verifies_auxiliary_lease)
+    worker.gpt2_runs = runs
     return assets, jobs
 
 

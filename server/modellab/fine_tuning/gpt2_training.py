@@ -114,6 +114,7 @@ class Gpt2Training:
         from pathlib import Path
         from .gpt2_assets import HeldDirectory,write_metadata,strict_json,read_metadata
         from modellab.tuning.chat_ownership import assert_jobs_settled
+        self.lease.bind_operation(self, self._record('queued'))
         data=Path(self.service.data_dir)
         with HeldDirectory(data) as folder:
             try:os.mkdir('gpt2-work',0o700,dir_fd=folder.fd)
@@ -225,6 +226,12 @@ class Gpt2Training:
         if self._closed:return
         if self._worker is not None:
             cleanup_owned(self._worker)
+        witness = self.lease.seal_no_native()
+        if witness is not None and hasattr(self, 'operation_path'):
+            from .gpt2_run_no_native import publish_no_native_run
+            witness.record(self._record('interrupted'))
+            self._phase('interrupted')
+            publish_no_native_run(self.operation_path, self._record('interrupted'), witness)
         self.lease.confirm_teardown()
         self._stack.close();self._closed=True
 

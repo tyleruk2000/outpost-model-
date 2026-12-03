@@ -154,3 +154,19 @@ def test_isolated_runtime_refuses_a_lease_from_another_root(root,tmp_path):
     _,asset,_,_=installation(tmp_path);lease=Lease();lease.worker=SimpleNamespace(data_dir=tmp_path)
     executor=GuardedExecutor(acceptance=api().open_isolated_acceptance(root,network(),flag='1'))
     with pytest.raises(ValueError):checked_runtime(executor,asset,lease,lease_verifier=lambda value:value is lease,check_stop=lambda:None)
+
+
+from test_reset_data import reset
+from types import SimpleNamespace
+from starlette.testclient import TestClient
+from modellab.app import create_app
+
+def test_reset_keeps_startup_isolated_authority(root,monkeypatch):
+    monkeypatch.setenv('MODELLAB_GPT2_ACCEPTANCE','1')
+    app=create_app(root)
+    with TestClient(app,base_url='http://127.0.0.1',client=('127.0.0.1',123)) as client:
+        old=app.state.gpt2_assets.executor.acceptance
+        result=reset(SimpleNamespace(app=app,client=client,data_dir=root))
+        assert result.status_code==200,result.text
+        assert app.state.gpt2_assets.executor.acceptance is old
+        assert app.state.gpt2_assets.executor.activation_mode=='isolated_acceptance'

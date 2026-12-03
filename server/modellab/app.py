@@ -340,9 +340,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.worker = TrainingWorker(data_dir, app.state.bus, runs)
     app.state.gpt2_assets, app.state.gpt2_jobs = gpt2_services.open_services(
         data_dir, app.state.worker, app.state.bus, host=host, acceptance=acceptance)
-    from modellab.fine_tuning.gpt2_training import Gpt2RunService
-    app.state.gpt2_runs = Gpt2RunService(data_dir, app.state.gpt2_assets, app.state.worker)
-    app.state.worker.gpt2_runs = app.state.gpt2_runs
+    app.state.gpt2_runs = app.state.worker.gpt2_runs
     if acceptance is not None:
         from modellab.fine_tuning.gpt2_activation import AcceptanceLoopbackMiddleware
         app.add_middleware(AcceptanceLoopbackMiddleware, authority=acceptance)

@@ -661,3 +661,34 @@ Knowledge retrieval adds `/api/knowledge/minilm/setup` and a `base_minilm` searc
 variant using the separately pinned offline reader runtime. Its 384D evidence is
 versioned separately from scratch-encoder receipts. Saved three-method comparisons
 read existing receipts; opening them does not run the encoders again.
+
+## Local GPT-2 descendants
+
+The GPT-2 product path is a separate model kind, `gpt2_lora`. Its final full-size
+acceptance is still pending. `fine_tuning/gpt2_services.py` composes the configured
+asset catalogue, explicit background jobs, run service and saved-state comparison
+provider on the same `TrainingWorker`. Reset replaces those references together
+and preserves the startup authority of an isolated acceptance instance.
+
+Scan, admission, preparation and comparison use the worker's shared auxiliary
+lease. Training uses the ordinary run queue with a generation-bound run lease.
+Concrete native owners are registered before construction and remain owned until
+process exit, inherited lock release and watchdog settlement are confirmed. An
+affirmative no-native receipt is possible only for a permanently sealed scheduler
+ledger that has never registered a native owner; missing process evidence is not
+a substitute.
+
+The optional model interpreter runs behind the checked macOS guard. The server
+loads only verified parent helper bytes and keeps optional model packages out of
+passive reads. Training advances through fresh native segments that write staged
+saved states and exit. The parent publishes only after confirmed settlement, retaining checked
+checkpoint and journal identities through the final index write. All segments in
+an attempt share one absolute deadline; Continue retains the original goal and
+restores the latest committed state.
+
+Comparison opens exact child-zero and selected saves in sequential native children.
+It measures the same held-back targets and fixed prompt IDs, then returns bounded
+loss and probability observations. The provider retains its checked inputs through
+parent publication. Slow validation happens outside the job status lock so Stop
+remains responsive. The detailed user flow is in
+[fine-tune a saved model](fine-tune-your-model.md).

@@ -9,7 +9,7 @@ import math
 import os
 import re
 import threading
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from modellab.fine_tuning.gpt2_assets import HeldDirectory, read_metadata, strict_json, digest, worker_unsettled
 
@@ -26,6 +26,12 @@ class Gpt2RunLease:
         self.owners = []
         self._settlements = []
         self._confirmed = False
+        self._registration_lock = threading.Lock()
+        self._registration_closed = False
+        self._ever_registered = 0
+        self._no_native_witness = None
+        self._receipt_generation = uuid4().hex
+        self._operation_identity = None
 
     @classmethod
     def claim(cls, worker, run_id, generation):
@@ -63,11 +69,39 @@ class Gpt2RunLease:
 
     def register_owner(self, owner, settled_callback):
         """Retain the actual object before its constructor can allocate a child."""
-        self.assert_active()
-        if not callable(settled_callback) or len(self.owners) >= 41 or any(item is owner for item, _ in self.owners):
-            raise ValueError('GPT-2 ownership registration differs')
-        self._confirmed = False
-        self.owners.append((owner, settled_callback))
+        with self._registration_lock:
+            self.assert_active()
+            if self._registration_closed:
+                raise RuntimeError('GPT-2 owner registration is closed')
+            if not callable(settled_callback) or len(self.owners) >= 41 or any(item is owner for item, _ in self.owners):
+                raise ValueError('GPT-2 ownership registration differs')
+            self._confirmed = False
+            self._ever_registered += 1
+            self.owners.append((owner, settled_callback))
+
+    def bind_operation(self, execution, record):
+        """Pin the immutable operation before its first on-disk run record."""
+        with self._registration_lock:
+            self.assert_active()
+            if (getattr(self, 'execution', None) is not execution
+                    or self._registration_closed or self._operation_identity is not None
+                    or record.get('run_id') != self.run_id or record.get('phase') != 'queued'
+                    or str(UUID(record['operation_id'])) != record['operation_id']):
+                raise ValueError('Run operation custody differs')
+            self._operation_identity = json.loads(json.dumps(record))
+
+    def seal_no_native(self):
+        """Close registration atomically; only zero-ever owners can attest absence."""
+        with self._registration_lock:
+            if not self.registered():
+                raise RuntimeError('GPT-2 generation changed')
+            self._registration_closed = True
+            if self._ever_registered or self.owners:
+                return None
+            if self._no_native_witness is None:
+                from modellab.fine_tuning.gpt2_run_no_native import RunNoNativeWitness
+                self._no_native_witness = RunNoNativeWitness(self)
+            return self._no_native_witness
 
     def _owner_settled(self, owner):
         for item, check in self.owners:

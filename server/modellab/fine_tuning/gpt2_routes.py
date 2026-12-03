@@ -65,6 +65,12 @@ def prepare(request: Request, body: c.PrepareRequest):
     return jobs.submit('prepare', body)
 
 
+@router.post('/compare', response_model=c.JobInfo)
+def compare(request: Request, body: c.CompareRequest):
+    _, jobs = services(request)
+    return jobs.submit('compare', body)
+
+
 @router.get('/jobs/{job_id}', response_model=c.JobInfo)
 def job(request: Request, job_id: str, confirm_private: bool = False):
     _, jobs = services(request)

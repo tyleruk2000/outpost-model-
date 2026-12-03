@@ -128,7 +128,7 @@ _GPT2_AUXILIARY = re.compile(r'(?:\.(?:job|run)_[0-9a-f]{32}|outside-sentinel-gp
 
 
 def _gpt2_run_operation(operation, name, budget):
-    with _opened(operation, 'run.json', directory=False):
+    with _opened(operation, 'run.json', directory=False), ExitStack() as proofs:
         value = _read_json(operation, 'run.json', MAX_JOB_METADATA_BYTES, budget)
         if (not isinstance(value, dict)
                 or set(value) != {'version','kind','run_id','lineage_revision','operation_id','phase'}
@@ -137,9 +137,17 @@ def _gpt2_run_operation(operation, name, budget):
                 or not isinstance(value['run_id'],str) or not re.fullmatch('[0-9a-f]{12}',value['run_id'])
                 or not isinstance(value['lineage_revision'],str) or not re.fullmatch('[0-9a-f]{64}',value['lineage_revision'])):
             raise ValueError('Invalid run-owned operation identity')
+        from modellab.fine_tuning.gpt2_run_no_native import NAME,MAX_BYTES,validate_run
+        no_native=None
         children = 0
         for entry in _entries(operation, budget):
             if entry == 'run.json':
+                continue
+            if entry == NAME:
+                held=proofs.enter_context(_opened(operation,NAME,directory=False))
+                if os.fstat(held).st_nlink!=1:raise ValueError('No-native receipt must be single-link')
+                no_native=_read_json(operation,NAME,MAX_BYTES,budget)
+                validate_run(no_native,value)
                 continue
             if _GPT2_JOB.fullmatch(entry):
                 with _opened(operation, entry, directory=True) as child:
@@ -150,7 +158,8 @@ def _gpt2_run_operation(operation, name, budget):
                     budget.consume(os.fstat(fd).st_size, MAX_JOB_METADATA_BYTES)
             else:
                 raise ValueError('Unexpected run-owned operation entry')
-        if not children and value['phase'] != 'queued':
+        if no_native is not None and children:raise ValueError('No-native evidence contradicts child ownership')
+        if not children and no_native is None and value['phase'] != 'queued':
             raise ValueError('No confirmed run-owned native teardown')
 
 
@@ -173,13 +182,13 @@ def _gpt2_operation(root, name, budget):
         if not isinstance(value, dict) or set(value) != {'info', 'request', 'source_id', 'effective_private'}:
             raise ValueError('Unexpected operation metadata')
         info = c.JobInfo.model_validate(value['info'])
-        request_type = {'scan': c.ScanRequest, 'admit': c.AdmissionRequest, 'prepare': c.PrepareRequest}.get(info.kind)
+        request_type = {'scan': c.ScanRequest, 'admit': c.AdmissionRequest, 'prepare': c.PrepareRequest, 'compare': c.CompareRequest}.get(info.kind)
         if request_type is None:
             raise ValueError('Unsupported operation kind')
         request = request_type.model_validate(value['request'])
         if (info.operation_id != name or request.operation_id != name
                 or not isinstance(value['source_id'], str) or not re.fullmatch('[A-Za-z0-9][A-Za-z0-9_-]{0,127}', value['source_id'])
-                or (info.kind != 'prepare' and request.source_id != value['source_id'])
+                or (info.kind in {'scan','admit'} and request.source_id != value['source_id'])
                 or type(value['effective_private']) is not bool):
             raise ValueError('Operation identity differs')
         from modellab.fine_tuning.gpt2_no_native import NAME,MAX_BYTES,validate

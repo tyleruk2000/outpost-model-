@@ -7,9 +7,11 @@ history remain unchanged.
 
 This native recipe practises predicting the next piece of prose. Notes alone
 do not teach a model a particular question-and-answer format. Supported local
-GPT-2 adaptation and Qwen labelled-reply training have separate recipes; their
-browser workflows are still being developed. An Ollama tag or GGUF file is not
-a supported training bundle for this flow.
+GPT-2 adaptation and Qwen labelled-reply training have separate recipes. The
+[Qwen chat lesson](chat-model-fine-tuning.md) is available with its fixed teaching
+examples; custom chat examples and the local GPT-2 browser workflow are still
+being developed. An Ollama tag or GGUF file is not a supported training bundle
+for this flow.
 
 ```mermaid
 flowchart LR
@@ -111,6 +113,101 @@ or worsen; inspect your own result.
 See [training measurements](read-training-measurements.md) for loss boundaries
 and [the standalone standard-tools workflow](standard-tools.md) for the existing
 local GPT-2 command-line example.
+
+## Use a supported local GPT-2 model
+
+The local GPT-2 product flow is undergoing final acceptance. Model execution remains
+unavailable without an approval matching the installed execution code, runtime,
+policy and guard in the reviewed environment. An isolated acceptance lab is labelled separately and does
+not grant approval to your usual lab.
+
+Choose **Supported local pretrained model** in Fine-tune. The original
+must already exist in an operator-configured folder: GPT-2 configuration, one
+unquantised `model.safetensors` file and its matching fast tokeniser. The initial
+recipe accepts bounded development models and the specific standard 124-million
+parameter GPT-2 shape. It does not load arbitrary Python, sharded weights, GGUF
+files or an Ollama tag. A familiar model name alone does not establish compatibility.
+
+| Action | Reads and calculates | Saved result |
+| --- | --- | --- |
+| Scan local model | Inventories the permitted local files after any private acknowledgement. | A short-lived inventory; no training readiness claim. |
+| Admit this model | Checks the exact bytes, original dictionary, shape and guarded runtime. | A separate lab-owned base copy and its identity. |
+| Prepare prose targets | Reads complete documents and encodes them with the original dictionary. | Exact training and held-back targets, exclusions and preparation identity. |
+| Start new GPT-2 run | Creates a fresh adapter and optimiser, then performs the chosen updates. | A new child with step zero and each committed update. |
+| Compare saved states | Reopens child zero and the chosen saved step on matching inputs. | Measured held-back loss and next-token probabilities for one fixed prompt. |
+
+Use at least two distinct non-empty complete documents. Preparation strips
+outer whitespace, excludes empty and duplicate documents, then shuffles documents
+with split seed 42. It holds back `max(1, floor(document_count / 5))` whole
+documents before creating token windows. This is a new split, separate from the
+catalogue's passage split. Inspect the actual counts and exclusions in the preview.
+A known exact match between a held-back document and available base-training
+records is refused. Missing earlier training records mean overlap is unknown.
+
+The dictionary and token IDs stay fixed. Each document ends with the original
+end-of-sequence ID. Windows contain at most 64 positions; adjacent windows share
+one boundary token so next-piece targets are not lost at the boundary. Padding
+positions are excluded from the training targets. The displayed input and label
+rows show what the next-piece objective actually uses.
+
+This recipe uses CPU FP32, four windows per batch and rank-4 LoRA on the GPT-2
+attention projection named `c_attn`. The original weights stay frozen. Step zero
+has no adapter effect; the fresh AdamW optimiser has not updated anything yet.
+It is a prose-learning experiment, not labelled question-and-answer training.
+
+Choose 1–40 updates, learning rate 0.000001–0.01 and seed 0–2147483647. Defaults
+are three updates, 0.005 and 42. The 900-second attempt includes reopening saved
+states, and does not guarantee that 40 updates fit every dataset. Resource
+refusal or Stop can leave a smaller set of committed saves. Use **Read saved
+states** to see the last committed step, rather than treating transient progress
+as a saved checkpoint.
+
+For a stopped, failed or interrupted child with a verified saved state below its
+original goal, **Continue towards N updates** restores its latest
+committed adapter, optimiser, random state and data position. It keeps the
+original goal, dataset and settings. Selecting an earlier save for comparison
+does not change where Continue resumes. A new dataset requires a new child.
+
+A comparison measures the same held-back next-piece targets in both saves. Its
+probability table uses the union of the two states' top eight next-token IDs;
+each row compares the same original token. Probabilities for other tokens still
+exist, so the displayed rows need not sum to one. The fixed prompt is bounded
+by the original context and this recipe; an oversized prompt is refused rather
+than silently truncated. No reply is generated by this comparison.
+
+The adapter still needs its exact admitted base. Once the child has been
+admitted, its saved owned inputs support reopen without rereading the original
+folder. Current configured permission and private acknowledgement remain required.
+Deleting or replacing the lab-owned base is not a way to select another model.
+
+### Configure an existing local source
+
+This is an operator step on the server machine. Create a JSON file owned by the
+account running Model lab, without group or other write permission. Use an
+absolute path for both this file and the existing model directory. For example,
+save the following as `gpt2-sources.json`, replacing the example directory and
+recording the actual licence and provenance:
+
+```json
+[
+  {
+    "id": "my-gpt2",
+    "label": "My local GPT-2",
+    "path": "/absolute/path/to/existing-gpt2",
+    "private": true,
+    "licence": "Record the model's actual licence",
+    "provenance": "Record where these weights and their dictionary came from"
+  }
+]
+```
+
+Set `MODELLAB_GPT2_SOURCES_FILE` to that file's absolute path when starting the
+server. This lists a permitted source; it does not download, scan, admit or train
+it. The browser receives an opaque source ID, not an unrestricted file picker.
+At most 32 sources are accepted, and the configuration is bounded to 64 KiB.
+The separate `MODELLAB_GPT2_APPROVAL_FILE` must identify an independently reviewed
+execution receipt for the installed environment. Editing the source list cannot
+bypass an unavailable runtime or missing approval.
 
 ## Repeat the native request in Terminal
 

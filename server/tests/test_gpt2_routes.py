@@ -75,3 +75,15 @@ def test_prepare_route_is_explicit_strict_and_no_store(client):
     response=browser.post('/api/fine-tuning/gpt2/prepare',json=body)
     assert response.status_code==200 and response.json()['kind']=='prepare'
     assert response.headers['cache-control']=='no-store'
+
+
+def test_compare_route_requires_explicit_bounded_post(client):
+    from modellab.fine_tuning import gpt2_contracts as c
+    from test_gpt2_comparison_jobs import Provider
+    browser,_,jobs=client;jobs.comparisons=Provider()
+    body=c.contract_examples()['CompareRequest']
+    refused=browser.post('/api/fine-tuning/gpt2/compare',json={**body,'path':'/private/model'})
+    assert refused.status_code==422 and refused.headers['cache-control']=='no-store'
+    response=browser.post('/api/fine-tuning/gpt2/compare',json=body)
+    assert response.status_code==200 and response.json()['kind']=='compare'
+    assert response.headers['cache-control']=='no-store'

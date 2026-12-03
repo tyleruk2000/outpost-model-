@@ -106,11 +106,13 @@ def test_app_registers_read_only_empty_catalogue(lab, monkeypatch):
     assert response.json() == []
     assert response.headers['cache-control'] == 'no-store'
     assert lab.app.state.gpt2_jobs.active() == []
+    assert lab.app.state.gpt2_jobs.comparisons.runs is lab.app.state.gpt2_runs
 
 
 def test_successful_reset_rebinds_product_services(lab):
     from test_reset_data import reset
     before = lab.app.state.gpt2_jobs
+    old_runs = lab.app.state.gpt2_runs
     (lab.data_dir / 'gpt2-assets').mkdir()
     (lab.data_dir / 'gpt2-preparations').mkdir()
     response = reset(lab)
@@ -118,6 +120,10 @@ def test_successful_reset_rebinds_product_services(lab):
     assert before._closed
     assert lab.app.state.gpt2_jobs is not before
     assert lab.app.state.tasks.gpt2_jobs is lab.app.state.gpt2_jobs
+    assert lab.app.state.gpt2_runs is not old_runs
+    assert lab.app.state.gpt2_runs is lab.app.state.worker.gpt2_runs
+    assert lab.app.state.gpt2_runs.assets is lab.app.state.gpt2_assets
+    assert lab.app.state.gpt2_jobs.comparisons.runs is lab.app.state.gpt2_runs
     assert not (lab.data_dir / 'gpt2-assets').exists()
     assert not (lab.data_dir / 'gpt2-preparations').exists()
 
