@@ -12,7 +12,9 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from gpt2_product.protocol import encode, decode
+from gpt2_product.protocol import encode, decode, validate_request
+from gpt2_product.execution import (read_json, read_reference, strict_json, canonical, digest,
+    MAX_JSON, MAX_LAUNCH, MAX_CHECKPOINT, SessionBudget, validate_operation)
 from gpt2_product.supervision import POLICY, checked_sources
 
 PREFLIGHT_PROMPT = 'Rain falls on the garden. A small bird rests beside the stone wall.'
@@ -95,13 +97,49 @@ def preflight(base):
             'parameter_count':base.parameter_count, 'device':'cpu', 'dtype':'float32', 'updates':0}
 
 
+def check_write_budget(job,extra):
+    import os,stat,shutil
+    total=0;temporary=0;entries=0
+    for parent,dirs,files in os.walk(job,followlinks=False):
+        for name in dirs+files:
+            entries+=1
+            if entries>1024:raise ValueError('Job entry bound')
+            path=Path(parent)/name;node=path.lstat()
+            if stat.S_ISLNK(node.st_mode):raise ValueError('Job link refused')
+            if stat.S_ISREG(node.st_mode):
+                total+=node.st_size
+                if name.startswith('.') or 'cache' in path.relative_to(job).parts:temporary+=node.st_size
+    if total+extra>POLICY['job_bytes'] or temporary+extra>POLICY['temporary_bytes']:raise ValueError('Job write bound')
+    if shutil.disk_usage(job).free<POLICY['minimum_disk_free_bytes']-POLICY['job_bytes']+extra:raise ValueError('Write disk bound')
+
+
+def write_output(job,name,raw,limit):
+    import os
+    if name!='preparation.json' or len(raw)>limit:raise ValueError('Prepared output bound')
+    check_write_budget(job,len(raw))
+    # Only this fixed name, exclusive descriptor publication, no links followed.
+    directory=os.open(job/'output',os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        node=os.fstat(directory)
+        fd=os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=directory)
+        with os.fdopen(fd,'wb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
+        current=(job/'output').lstat()
+        if (current.st_dev,current.st_ino)!=(node.st_dev,node.st_ino):raise ValueError('Output directory changed')
+    finally:os.close(directory)
+    return {'name':name,'length':len(raw),'sha256':hashlib.sha256(raw).hexdigest()}
+
+
 def main(job):
     runtime = runtime_versions()
     if runtime != POLICY['runtime']:
         raise ValueError('Fixed optional runtime differs')
-    launch = json.loads((job / 'launch.json').read_text())
+    launch = read_json(job / 'launch.json',limit=MAX_LAUNCH)
     if launch['source_revision'] != checked_sources() or launch['policy'] != POLICY:
         raise ValueError('Launch source/policy identity differs')
+    operation=validate_operation(launch['operation']) if launch.get('operation') is not None else None
+    budget=SessionBudget.from_dict(launch['session_budget']) if operation is not None else None
+    training=None
+    prepared_once=False
     sequence = 0
     base = None
     for raw in iter(lambda: sys.stdin.buffer.readline(8193), b''):
@@ -112,7 +150,8 @@ def main(job):
         if message['sequence'] != sequence:
             raise ValueError('Sequence differs')
         command, payload = message['command'], message['payload']
-        exact(payload)
+        validate_request(command,payload)
+        if budget is not None:budget.check()
         cpu, wall = time.process_time(), time.monotonic()
         if checked_sources() != launch['source_revision'] or runtime_versions() != runtime:
             raise ValueError('Execution source or runtime changed')
@@ -131,16 +170,61 @@ def main(job):
             except ValueError:
                 result = {'error':{'code':'unsupported_bundle'}}
         elif command == 'preflight':
+            if operation is not None:raise ValueError('Preflight is a separate admission operation')
             if base is None:
                 raise ValueError('Inspect exact base before preflight')
             try:
                 result = preflight(base)
             except (ValueError, RuntimeError):
                 result = {'error':{'code':'preflight_failed'}}
+        elif command in ('prepare','open','restore','update','save'):
+            if operation is None or base is None:raise ValueError('Inspect an explicitly owned operation first')
+            if base.digest!=operation['base_digest']:raise ValueError('Inspected base differs from launch')
+            if command=='prepare':
+                if operation['mode']!='prepare' or prepared_once:raise ValueError('Prepare once in a preparation operation')
+                from gpt2_product.preparation import prepare_documents
+                document=strict_json(read_reference(job,operation['files']['documents'],name='documents.json',limit=MAX_JSON))
+                prepared=prepare_documents(document,base)
+                raw=canonical(prepared.payload())
+                result=write_output(job,'preparation.json',raw,MAX_JSON)
+                result.update(preparation_revision=prepared.digest,base_digest=base.digest,
+                    train_targets=prepared.train_targets,validation_targets=prepared.validation_targets,available=False)
+                prepared_once=True
+            elif command in ('open','restore'):
+                if operation['mode']!='train' or training is not None:raise ValueError('Open one training state per segment')
+                if (command=='restore')!=(operation['restore_step'] is not None):raise ValueError('Exact restore intent required')
+                body=strict_json(read_reference(job,operation['files']['preparation'],name='preparation.json',limit=MAX_JSON))
+                from gpt2_product.training import Training
+                if command=='open':training=Training(base,body,operation['training'],source_revision=launch['source_revision'])
+                else:
+                    record=operation['files']['restore']
+                    read_reference(job,record,name='restore.safetensors',limit=MAX_CHECKPOINT)
+                    from gpt2_tuning.checkpoint import CheckpointReceipt
+                    saved=CheckpointReceipt(job/'restore.safetensors',record['sha256'],record['length'],operation['restore_step'])
+                    training=Training.restore(base,body,operation['training'],saved,source_revision=launch['source_revision'])
+                result={'step':training.recipe.step,'base_digest':base.digest,
+                    'product_preparation_revision':operation['training']['product_preparation_revision'],
+                    'numerical_preparation_revision':training.numerical.digest,'goal':operation['training']['goal'],
+                    'checkpoint_budget':training.budget,'cpu_threads':1,'device':'cpu','dtype':'float32','available':False}
+            elif command=='update':
+                if training is None:raise ValueError('Training state required')
+                from dataclasses import asdict
+                result=asdict(training.update())
+            else:
+                if training is None:raise ValueError('Training state required')
+                check_write_budget(job,2*training.budget['checkpoint_bytes'])
+                saved=training.save(job/'output'/payload['name'])
+                result={'name':saved.path.name,'length':saved.length,'sha256':saved.sha256,'step':saved.step,
+                    'base_digest':base.digest,'product_preparation_revision':operation['training']['product_preparation_revision'],
+                    'numerical_preparation_revision':training.numerical.digest,'available':False}
         elif command == 'close':
-            result = {'closed':True}
+            result = {'closed':True,'step':training.recipe.step if training else None}
         else:
             raise ValueError('Product command is not implemented')
+        if budget is not None:
+            budget.check()
+            if time.monotonic()-wall>POLICY['stages'][{'inspect':'verify','preflight':'open'}.get(command,command)]:
+                raise TimeoutError('Product operation deadline')
         result['operation_cpu_seconds'] = time.process_time() - cpu
         result['operation_wall_seconds'] = time.monotonic() - wall
         sys.stdout.buffer.write(encode(command, result, sequence, request=False))

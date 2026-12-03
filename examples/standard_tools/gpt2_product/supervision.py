@@ -21,6 +21,7 @@ import threading
 from uuid import uuid4
 import psutil
 from .protocol import encode,decode,MAX_FRAME
+from .execution import SessionBudget, validate_operation, stage_operation, canonical, MAX_LAUNCH
 ROOT=Path(__file__).resolve().parents[3]
 POLICY_PATH=ROOT/'runtime/gpt2_product/policy.json'
 POLICY=json.loads(POLICY_PATH.read_bytes())
@@ -79,21 +80,25 @@ def checked_sources():
 SOURCE_FILES=(
     'examples/standard_tools/gpt2_product/__init__.py',
     'examples/standard_tools/gpt2_product/admission.py',
+    'examples/standard_tools/gpt2_product/preparation.py',
+    'examples/standard_tools/gpt2_product/execution.py',
+    'examples/standard_tools/gpt2_product/training.py',
     'examples/standard_tools/gpt2_product/protocol.py',
     'examples/standard_tools/gpt2_product/supervision.py',
     'examples/standard_tools/gpt2_product/worker.py',
     'examples/standard_tools/gpt2_tuning/__init__.py',
     'examples/standard_tools/gpt2_tuning/inputs.py',
+    'examples/standard_tools/gpt2_tuning/recipe.py',
+    'examples/standard_tools/gpt2_tuning/checkpoint.py',
     'examples/standard_tools/gpt2_tuning/probe.py',
     'examples/standard_tools/train.py',
     'runtime/gpt2_product/policy.json',
     'server/modellab/fine_tuning/gpt2_contracts.py',
     'server/modellab/fine_tuning/gpt2_assets.py',
+    'server/modellab/fine_tuning/gpt2_preparation.py',
     'server/modellab/fine_tuning/gpt2_jobs.py',
     'server/modellab/fine_tuning/gpt2_routes.py',
     'server/modellab/fine_tuning/gpt2_services.py',
-    'server/modellab/fine_tuning/gpt2_preparation.py',
-    'examples/standard_tools/gpt2_product/preparation.py',
     'server/modellab/training/auxiliary.py',
     'server/modellab/training/worker.py',
 )
@@ -114,14 +119,22 @@ MIN_WRITE_FREE=POLICY['minimum_disk_free_bytes']-POLICY['job_bytes']
 
 class ProductWorker:
     """One serial trusted job; queue owner must hold its shared training slot."""
-    def __init__(self,receipt,*,job_parent,lease,check_stop):
+    def __init__(self,receipt,*,job_parent,lease,check_stop,operation=None,inputs=None,session_budget=None):
         if lease is None:raise ValueError('shared scheduler lease required')
         lease.assert_active()
         self.lease=lease
+        self.operation=validate_operation(operation) if operation is not None else None
+        if self.operation is not None:
+            if not isinstance(session_budget,SessionBudget):raise ValueError('An unchanged parent session budget is required')
+            session_budget.check()
+            if not isinstance(inputs,dict) or set(inputs)!=set(self.operation['files']):raise ValueError('Owned operation inputs required')
+        elif inputs is not None or session_budget is not None:raise ValueError('Operation required for supplied inputs')
+        self.session_budget=session_budget
+        self._operation_inputs=dict(inputs or {})
         self.process=None;self.creation_time=None;self.lock_fd=None;self.sequence=0;self.buffer=b'';self.stderr=b''
         self.samples=[];self.checkpoint_observations=[];self._caller_check_stop=check_stop;self.receipt=receipt;self.closed=False
         self.started=time.monotonic();self.signal_outcome=None;self.stop_reason=None;self.profile_revision=None
-        self.stage_deadline=self.started+POLICY['stages']['verify'];self._ensure_lifetime()
+        self.stage_deadline=min(self._session_deadline(),self.started+POLICY['stages']['verify']);self._ensure_lifetime()
         self._job_peak=0;self._temporary_peak=0;self._child_cpu_peak=0.;self.stage_observations=[]
         expected=POLICY['platform']
         if (platform.system(),platform.machine(),platform.mac_ver()[0])!=(expected['system'],expected['machine'],expected['mac_version']):raise ValueError('GPT2 guard platform unavailable')
@@ -143,16 +156,29 @@ class ProductWorker:
         try:
             self._acquire_model_slot()
             self.input_bytes=copy_receipt(receipt,self.job/'model',self.check_stop)
+            if self.operation is not None:
+                expected_extra=sum(record['length'] for record in self.operation['files'].values())
+                if self.input_bytes+expected_extra>POLICY['job_bytes']:raise ValueError('Input job bound')
+                if shutil.disk_usage(self.job).free<MIN_WRITE_FREE+expected_extra:raise ValueError('Input disk bound')
+                self.input_bytes+=stage_operation(self._job_anchor,self.operation,self._operation_inputs,self.check_stop)
             reads=[self.job,*(ROOT/name for name in SOURCE_FILES),ROOT/'runtime/gpt2_product/source-hashes.json',
                    self.python.parent.parent.resolve(),self.python.resolve().parent.parent]
             self.profile=seatbelt_profile(reads,self.job);self.profile_revision=hashlib.sha256(self.profile.encode()).hexdigest()
             profile_file=self.job/'profile.sb';self._job_anchor.write('profile.sb',self.profile.encode())
-            self._job_anchor.write('launch.json',json.dumps({'source_revision':self.source_revision,'profile_revision':self.profile_revision,'policy':POLICY,'input_bytes':self.input_bytes}).encode())
+            launch={'source_revision':self.source_revision,'profile_revision':self.profile_revision,'policy':POLICY,'input_bytes':self.input_bytes}
+            if self.operation is not None:launch.update(operation=self.operation,session_budget=self.session_budget.as_dict())
+            raw=canonical(launch)
+            if len(raw)>MAX_LAUNCH:raise ValueError('Launch manifest bound')
+            self._job_anchor.write('launch.json',raw)
             env=runtime_environment(self.job)
             self.process=subprocess.Popen(['/usr/bin/sandbox-exec','-f',str(profile_file),str(self.python),'-I',str(ROOT/'examples/standard_tools/gpt2_product/worker.py'),str(self.job)],cwd=self.job,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,bufsize=0,pass_fds=(self.lock_fd,))
             self.creation_time=psutil.Process(self.process.pid).create_time();self._start_watchdog()
             self.probe=self.command('probe',{})
         except BaseException:self.abort();raise
+
+    def _session_deadline(self):
+        budget=getattr(self,'session_budget',None)
+        return budget.deadline_monotonic if budget is not None else self.started+contract.STAGE_LIMITS['training_seconds']
 
     def _acquire_model_slot(self):
         # Retain the pilot's inherited flock: a surviving child holds it even if
@@ -208,6 +234,9 @@ class ProductWorker:
         self.lease.assert_active()
         if hasattr(self,'_job_anchor'):self._job_anchor.recheck()
         self._caller_check_stop()
+        budget=getattr(self,'session_budget',None)
+        if budget is not None:budget.check()
+        for owned in getattr(self,'_operation_inputs',{}).values():owned.recheck()
         if time.monotonic()>=self.stage_deadline:raise TimeoutError('native stage deadline')
 
     def _check_health(self):
@@ -215,7 +244,7 @@ class ProductWorker:
         now=time.monotonic()
         with self._state_lock:
             deadline=self._active_deadline
-        if now>=self.started+contract.STAGE_LIMITS['training_seconds']:
+        if now>=self._session_deadline():
             raise TimeoutError('native lifetime deadline')
         if deadline is not None and now>=deadline:raise TimeoutError('native stage deadline')
         if psutil.virtual_memory().available<contract.RESOURCE_POLICY['parent_available_stop_below_bytes']:
@@ -273,7 +302,7 @@ class ProductWorker:
             while not self._watchdog_stop.is_set():
                 self._check_health()
                 with self._state_lock:
-                    deadline=self.started+contract.STAGE_LIMITS['training_seconds']
+                    deadline=self._session_deadline()
                     if self._active_deadline is not None:deadline=min(deadline,self._active_deadline)
                 self._watchdog_stop.wait(max(0,min(contract.STAGE_LIMITS['sample_interval_ms']/1000,
                                                   deadline-time.monotonic())))
@@ -307,7 +336,7 @@ class ProductWorker:
             limits=contract.STAGE_LIMITS
             duration=POLICY['stages'][{'inspect':'verify','preflight':'open'}.get(command,command)]
             command_started=time.monotonic()
-            deadline=min(self.started+limits['training_seconds'],time.monotonic()+duration)
+            deadline=min(self._session_deadline(),time.monotonic()+duration)
             with self._state_lock:
                 self.stage_deadline=deadline
                 self._active_deadline=deadline
@@ -355,7 +384,7 @@ class ProductWorker:
             finally:
                 with self._state_lock:
                     self._active_deadline=None
-                    self.stage_deadline=self.started+limits['training_seconds']
+                    self.stage_deadline=self._session_deadline()
 
     def _finish(self,*,force):
         self._ensure_lifetime()
@@ -397,6 +426,7 @@ class ProductWorker:
             value=dict(return_code=self.process.returncode if self.process else None,
                 child_exit_confirmed=self.process is not None and self.process.returncode is not None,
                 signal_outcome=self.signal_outcome,stop_reason=self.stop_reason,profile_revision=self.profile_revision,
+                session_budget=self.session_budget.as_dict() if getattr(self,'session_budget',None) is not None else None,
                 source_revision=self.source_revision,hardware=getattr(self,'hardware',None),wall_seconds=time.monotonic()-self.started,
                 peak_sampled_child_rss_bytes=max(self._rss_peak,max((s['rss_bytes'] for s in samples),default=0)),
                 rss_sample_count=self._rss_sample_count,sample_interval_ms=125,samples=samples,

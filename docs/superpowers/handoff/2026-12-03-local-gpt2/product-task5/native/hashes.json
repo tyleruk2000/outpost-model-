@@ -1,0 +1,11 @@
+{
+  "examples/standard_tools/gpt2_product/protocol.py": "5f22adcc60e117a7705404188ff987523976a15568d6fcda3fa8511a329838f5",
+  "examples/standard_tools/gpt2_product/supervision.py": "65aa5f982024d17c63b3daa5d0d3a533f09cc075bb3ab34b00d3ccd20885da75",
+  "examples/standard_tools/gpt2_product/worker.py": "18bc0e6d34f6e4d700263a79ee9beedd6878c5351ea599e1e3f3da460005ff5b",
+  "examples/standard_tools/gpt2_product/execution.py": "93cb81c4588b6244bb4942aac5a553db90a86ce5ce2a993fae186983e78b53ca",
+  "examples/standard_tools/gpt2_product/training.py": "4b4b19d69946f0dc45acbbfba28f40f78f96a4e3c4094abee3c90d75b2007f54",
+  "examples/standard_tools/tests/test_gpt2_product_execution.py": "ce38cf08db9e6576ab5a99fe58b6fe7e18343277011216af3d0c2e03261d497d",
+  "examples/standard_tools/tests/test_gpt2_product_training.py": "ed57f6baf032dcc0f0f2ab9a255652efe4494ebb43c6dc4e249129f63b858a23",
+  "task5a.patch": "2cac81bc1e9157ce31f6dcd119c5411a5751d03dd1cee7e5c7eb1cf77202464b",
+  "proof_files_unchanged": 13
+}
