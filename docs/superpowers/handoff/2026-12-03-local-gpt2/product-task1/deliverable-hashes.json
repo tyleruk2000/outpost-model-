@@ -1,0 +1,42 @@
+{
+  "server/modellab/fine_tuning/gpt2_contracts.py": {
+    "before": "1d11bd62b6fa3efdeb7e3edbff8d43211ac1c2a6b79a43739f5a2a5497e1cd8f",
+    "after": "1d11bd62b6fa3efdeb7e3edbff8d43211ac1c2a6b79a43739f5a2a5497e1cd8f",
+    "bytes": 21204
+  },
+  "web/src/features/fineTuning/gpt2Types.ts": {
+    "before": "eeaf0e8d9d8dd73c98339635038bec960e4c4d77471c7853945b4abda68b96fc",
+    "after": "eeaf0e8d9d8dd73c98339635038bec960e4c4d77471c7853945b4abda68b96fc",
+    "bytes": 13991
+  },
+  "examples/standard_tools/gpt2_product/__init__.py": {
+    "before": "f635c922e9a90aa93c5c6ce06e5650c1b20fa862154e4f16a1d56489836367ae",
+    "after": "f635c922e9a90aa93c5c6ce06e5650c1b20fa862154e4f16a1d56489836367ae",
+    "bytes": 77
+  },
+  "examples/standard_tools/gpt2_product/admission.py": {
+    "before": "3e1661a2138b81e2ab2030c1885d4f0383e5897f851d9f1880d4a7d85fb6cf0e",
+    "after": "d18f7dfde1923a6532ee58694fa347f92d08cb50a578da6bcd8526407b2ee433",
+    "bytes": 14206
+  },
+  "runtime/gpt2_product/policy.json": {
+    "before": "630f9100b647de084c1af70ceb086f9ea29cc89401e35f97aeac7cc593f9d9fe",
+    "after": "630f9100b647de084c1af70ceb086f9ea29cc89401e35f97aeac7cc593f9d9fe",
+    "bytes": 2520
+  },
+  "runtime/gpt2_product/source-hashes.json": {
+    "before": "a45a4c28ea54d017d5c514b1f149b17e5c33a64a9d39b9fb9b39f9ca4d25f7c4",
+    "after": "360b14694221b42bd669030c13fcde52fe580ebe572230b743cd66b1b594805c",
+    "bytes": 818
+  },
+  "examples/standard_tools/tests/test_gpt2_product_admission.py": {
+    "before": "b143be69ab3ce795c88c4be01aef070662484ddc8a5ae3002f2118d1c2f4cff3",
+    "after": "b78975e66e38531121550852cb5c009e6c5f7969bc7c7529037fa52ff5c5c94c",
+    "bytes": 17079
+  },
+  "server/tests/test_gpt2_contracts.py": {
+    "before": "75d5a5d385039ad6693ddbff848d9f8f9c50d54c2300ecade1008a46d1153994",
+    "after": "75d5a5d385039ad6693ddbff848d9f8f9c50d54c2300ecade1008a46d1153994",
+    "bytes": 7252
+  }
+}
