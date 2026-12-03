@@ -1,0 +1,1 @@
+{"pid": 70583, "created_at": 1796332825.124474, "returncode": -15, "watchdog_joined": true, "lock_closed": true, "lease_released": true, "worker_status": [null, 0, false], "scope": "Harmless child and injected delayed watchdog; no model or host-pressure allocation"}

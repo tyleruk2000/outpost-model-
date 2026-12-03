@@ -1,4 +1,10 @@
-# Subsequent GPT-2 product seam — not implemented by the proof
+# Subsequent GPT-2 product seam — historical implementation plan
+
+Current product implementation and acceptance are tracked in
+[the product acceptance ledger](product-acceptance.md). Normal API and browser
+components have been independently accepted; remaining fault checks and
+production activation are still pending. The original plan below is retained
+as the boundary between the standalone proof and the product work.
 
 This plan consumes the reviewed proof only after independent acceptance. It does not enable generic GPT-2 readiness, change Qwen/native recipes or close lab-036.9.
 

@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 201, in _run_module_as_main
+  File "<frozen runpy>", line 87, in _run_code
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance_faults.py", line 598, in <module>
+    if __name__=='__main__':raise SystemExit(main())
+                                             ~~~~^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance_faults.py", line 590, in main
+    {'deadline':deadline_case,'resource':resource_case,'corrupt':corrupt_case,'finish':finish_case}[args.stage](work)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance_faults.py", line 513, in resource_case
+    if terminal['status']!='failed' or after!=prefix or now!=launches:raise ValueError('Storage refusal boundary differs')
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: Storage refusal boundary differs

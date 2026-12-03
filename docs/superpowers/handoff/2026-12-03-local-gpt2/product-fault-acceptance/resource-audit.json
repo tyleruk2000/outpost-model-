@@ -1,0 +1,67 @@
+{
+  "journal_records": 23,
+  "journal_head": "2e013c8b2c5196067fc39d786ea2f73a2b90782a75689c7d77c2386732aa1396",
+  "binding": {
+    "base_runner": {
+      "length": 35677,
+      "sha256": "5673587ed46532e6068e0b556269bc5f65823cbb272ff517cd0914effd2c76a6"
+    },
+    "case": "standard-40",
+    "control_run": "df5289e3dd6c",
+    "data_identity": [
+      16777231,
+      231844085
+    ],
+    "freeze_sha256": "d31a36082f69b11667700d9fbdc1617761ae1a11b1fea47fd57aec8e75a2ca6c",
+    "marker": {
+      "length": 282,
+      "sha256": "6a0489102c4c87ba7f20130ed1e7943c015883cdcbe46d64d2bdc634f39af4b6"
+    },
+    "root_identity": [
+      16777231,
+      231844084
+    ],
+    "runner": {
+      "length": 39600,
+      "sha256": "47618f6f3d1f9392a2b47340d7bacee7a58c6576b38f09828cd129d220e8b2d7"
+    },
+    "source_revision": "3907d24ab05d413f03f5da2b7345852051413b02dcc7f963cc160ad3a75259f1",
+    "version": 1,
+    "workspace": "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-4_va_xsf"
+  },
+  "prefix": {
+    "0": {
+      "files": {
+        ".complete.json": {
+          "length": 1244,
+          "sha256": "2322484d60e0ed7e9ef64507c8dae60c90bb8f297bfe7a84cbd263926c3ef5d6"
+        },
+        ".operation.json": {
+          "length": 1683,
+          "sha256": "e03afeb97f5453ab932a3490bc1f8838eae73f2f5834c3bc79dfbc645db95b7f"
+        },
+        "step-0.safetensors": {
+          "length": 606016,
+          "sha256": "b942091aef4dd79158a8f3afc96d950c492b8f3fc27990f8ecc28a1aea475656"
+        }
+      },
+      "revision": "ab9ae78f9ee3464a1d82204da5ebdc7a6b53908dc819e63503884d87f50023f4"
+    }
+  },
+  "pad_removed_now": "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-4_va_xsf/data/gpt2-work/993b5519-4a65-4417-9656-fdcfaf6cff21/gpt2-worker-0a83b220a1094d11ae5007bf5eaaba7c/output/acceptance-resource-pad-2da2f236d2b04ae28330d5c417ff612b.bin",
+  "pad_record": {
+    "allocated_bytes": 0,
+    "identity": [
+      16777231,
+      231972275,
+      1073741825,
+      1796332575710024402,
+      1796332575710024402
+    ],
+    "name": "acceptance-resource-pad-2da2f236d2b04ae28330d5c417ff612b.bin",
+    "size": 1073741825
+  },
+  "server8_settled": true,
+  "product_guard": "passed",
+  "source": "3907d24ab05d413f03f5da2b7345852051413b02dcc7f963cc160ad3a75259f1"
+}
