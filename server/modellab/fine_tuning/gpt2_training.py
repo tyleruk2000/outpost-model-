@@ -180,11 +180,12 @@ class Gpt2Training:
             operation=dict(version=1,mode='train',asset_id=self.identity['asset_id'],asset_revision=self.identity['asset_revision'],
                            base_digest=self.identity['base_digest'],files=files,training=self.identity,restore_step=self.step)
             incoming=sum(item.bytes for item in self.asset_receipt.records)+sum(item['length'] for item in files.values())
-            self.check_storage(extra_work=incoming+2*reserve['checkpoint_bytes']+4*1024**2)
+            from .gpt2_constructor import MAX_BYTES as CONSTRUCTOR_METADATA_BYTES
+            self.check_storage(extra_work=incoming+2*reserve['checkpoint_bytes']+4*1024**2+3*CONSTRUCTOR_METADATA_BYTES)
             self._phase('running')
             worker=None;update=None
             try:
-                worker=construct_owned(self.runtime.ProductWorker,self.asset_receipt,job_parent=self.operation_path,
+                worker=construct_owned(self.runtime.ProductWorker,self.asset_receipt,runtime_authority=self.runtime,job_parent=self.operation_path,
                     lease=self.lease,check_stop=self.pause_health,operation=operation,inputs=inputs,session_budget=self.budget,attempt_storage=self.attempt_storage)
                 self._worker=worker
                 worker.command('inspect',{})

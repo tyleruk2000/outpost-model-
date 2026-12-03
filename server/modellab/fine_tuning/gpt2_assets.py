@@ -683,6 +683,8 @@ class CleanupUnconfirmed(RuntimeError):
 
 
 def worker_unsettled(worker):
+    state = getattr(worker, '_constructor_custody', None)
+    if state is not None and (state.allocation_pending or state.uncertain_launch()):return True
     with getattr(worker, '_lifecycle_lock', nullcontext()):
         process = getattr(worker, 'process', None)
         try:
@@ -694,34 +696,44 @@ def worker_unsettled(worker):
 
 
 def cleanup_owned(worker):
-    """Release descriptors only after process, inherited lock and watchdog settle."""
+    """Release descriptors only after execution and durable owner proof settle."""
+    failure = None
     if worker_unsettled(worker):
         try:
             worker.abort()
         except BaseException as error:
             if worker_unsettled(worker):
                 raise CleanupUnconfirmed(worker) from error
-            anchor = getattr(worker, '_job_anchor', None)
-            if anchor is not None:
-                anchor.close()
-            raise
+            failure = error
         if worker_unsettled(worker):
             raise CleanupUnconfirmed(worker)
+    state = getattr(worker, '_constructor_custody', None)
+    if state is not None:
+        try:state.publish_terminal()
+        except BaseException as error:raise CleanupUnconfirmed(worker) from error
     anchor = getattr(worker, '_job_anchor', None)
     if anchor is not None:
         anchor.close()
+    if failure is not None:raise failure
 
 
-def construct_owned(worker_type, *args, **kwargs):
+def construct_owned(worker_type, *args, runtime_authority=None, **kwargs):
     """Take custody before __init__, including constructors that cannot return."""
     worker = worker_type.__new__(worker_type)
     constructing = [True]
-    kwargs['lease'].register_owner(worker, lambda: not constructing[0] and not worker_unsettled(worker))
+    state = None
+    if runtime_authority is not None:
+        from .gpt2_constructor import ConstructorState
+        state = ConstructorState(worker, runtime_authority, kwargs['lease'], kwargs['job_parent'])
+        worker._constructor_custody = state
+    kwargs['lease'].register_owner(worker, state.settled if state is not None else lambda: not constructing[0] and not worker_unsettled(worker))
     try:
         try:
+            if state is not None:state.claim_owner()
             worker_type.__init__(worker, *args, **kwargs)
         finally:
             constructing[0] = False
+            if state is not None:state.constructing = False
     except BaseException:
         cleanup_owned(worker)
         raise
@@ -828,7 +840,7 @@ class GuardedExecutor:
         guard_revision = identities['guard_revision']
         if runtime.approval_revision != hashlib.sha256(raw).hexdigest():
             raise ValueError('Execution approval changed')
-        worker = construct_owned(runtime.ProductWorker, receipt, job_parent=job_parent, lease=lease, check_stop=check_stop)
+        worker = construct_owned(runtime.ProductWorker, receipt, runtime_authority=runtime, job_parent=job_parent, lease=lease, check_stop=check_stop)
         try:
             if worker.probe.get('guard') != {'outside_read_refused':True, 'outside_write_refused':True, 'network_refused':True}:
                 raise ValueError('Guard probe did not confirm every fence')

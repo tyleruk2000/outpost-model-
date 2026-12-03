@@ -149,13 +149,17 @@ def comparison_runtime(structural_runtime,monkeypatch,request):
             if self.path.read_bytes()!=self.raw:raise ValueError('Input changed')
         def read(self):self.recheck();return self.raw
         def record(self,name):self.recheck();return dict(name=name,length=self.length,sha256=self.sha256)
+    comparison_runtimes=[]
     def checked(*args,**kwargs):
         from contextlib import contextmanager
         @contextmanager
         def polling():yield lambda: value.recheck()
         value=SimpleNamespace(ProductWorker=CompareNative,InputFile=Input,SessionBudget=native_runtime.SessionBudget,
             execution_identity=native_runtime.execution_identity,recheck=lambda:lease.assert_active(),polling=polling)
+        comparison_runtimes.append(value)
         return value
+    from modellab.fine_tuning import gpt2_assets
+    segments.structural_constructor(monkeypatch,gpt2_assets,comparison_runtimes)
     monkeypatch.setattr(comparison,'checked_runtime',checked,raising=False)
     provider=comparison.ComparisonJobs(runs,lease_verifier=runs.worker.verifies_auxiliary_lease)
     try:

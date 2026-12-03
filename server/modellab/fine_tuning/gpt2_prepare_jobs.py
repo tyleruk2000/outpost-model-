@@ -103,7 +103,7 @@ class PreparationJobs:
                         'training':None,'restore_step':None}
                     worker=None
                     try:
-                        worker=construct_owned(runtime.ProductWorker,asset,
+                        worker=construct_owned(runtime.ProductWorker,asset,runtime_authority=runtime,
                             job_parent=self.assets.data_dir/'gpt2-work'/request.operation_id,lease=lease,check_stop=stop,
                             operation=operation,inputs={'documents':source},session_budget=budget)
                         if worker.probe.get('guard')!={'outside_read_refused':True,'outside_write_refused':True,'network_refused':True}:

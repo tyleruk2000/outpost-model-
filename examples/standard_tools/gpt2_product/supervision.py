@@ -78,6 +78,7 @@ def checked_sources():
     return hashlib.sha256(json.dumps(manifest,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
 SOURCE_FILES=(
+    'server/modellab/fine_tuning/gpt2_constructor.py',
     'examples/standard_tools/gpt2_product/__init__.py',
     'examples/standard_tools/gpt2_product/admission.py',
     'examples/standard_tools/gpt2_product/preparation.py',
@@ -170,7 +171,8 @@ class ProductWorker:
         # Refuse a missing parent instead of creating through unchecked ancestors.
         parent=Path(job_parent)
         if shutil.disk_usage(parent).free<POLICY['minimum_disk_free_bytes']:raise ValueError('insufficient volume space')
-        self._job_anchor=JobDirectory(parent)
+        state=getattr(self,'_constructor_custody',None)
+        self._job_anchor=JobDirectory(parent,constructor_state=state)
         self.job=self._job_anchor.path
         self._job_anchor.mkdir('output')
         self._job_anchor.mkdir('model')
@@ -196,6 +198,9 @@ class ProductWorker:
             env=runtime_environment(self.job)
             self._capture_staged_inputs()
             if self._attempt_storage is not None:self._attempt_storage.check()
+            if checked_sources()!=self.source_revision:raise ValueError('Trusted GPT2 source changed before launch')
+            self.check_stop()
+            if state is not None:state.mark_launch_attempted()
             self.process=subprocess.Popen(['/usr/bin/sandbox-exec','-f',str(profile_file),str(self.python),'-I',str(ROOT/'examples/standard_tools/gpt2_product/worker.py'),str(self.job)],cwd=self.job,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,bufsize=0,pass_fds=(self.lock_fd,))
             self.creation_time=psutil.Process(self.process.pid).create_time();self._start_watchdog()
             self.probe=self.command('probe',{})
@@ -446,6 +451,8 @@ class ProductWorker:
         self._finish(force=True)
         self._join_watchdog()
         self._remove_staged_inputs()
+        state=getattr(self,'_constructor_custody',None)
+        if state is not None:state.publish_terminal()
         if hasattr(self,'_job_anchor'):self._job_anchor.close()
 
     def write_receipt(self):
@@ -486,6 +493,8 @@ class ProductWorker:
                 self._remove_staged_inputs()
                 self._raise_failure()
                 if self.process.returncode:raise RuntimeError('worker close failed')
+                state=getattr(self,'_constructor_custody',None)
+                if state is not None:state.publish_terminal()
                 self._job_anchor.close()
                 return result
             except BaseException as error:
@@ -538,7 +547,7 @@ class ProductWorker:
 
 class JobDirectory:
     """Owned temporary directory created through held, non-link ancestors."""
-    def __init__(self,parent):
+    def __init__(self,parent,*,constructor_state=None):
         self._handle_lock=threading.RLock()
         self.handles=[]
         self.path=None
@@ -552,11 +561,13 @@ class JobDirectory:
                 self.handles.append((fd,previous,component,os.fstat(fd)))
             self.parent_fd=fd
             name='gpt2-worker-'+uuid4().hex
+            if constructor_state is not None:constructor_state.begin_allocation()
             os.mkdir(name,0o700,dir_fd=fd)
             previous=fd
             fd=os.open(name,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=previous)
             self.handles.append((fd,previous,name,os.fstat(fd)))
             self.fd=fd;self.path=parent/name
+            if constructor_state is not None:constructor_state.bind_child(self)
             self.sentinel='outside-sentinel-'+name
             sentinel=os.open(self.sentinel,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=self.parent_fd)
             try:

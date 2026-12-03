@@ -173,7 +173,7 @@ class ComparisonJobs:
         from .gpt2_preparation import digest
         worker=None
         try:
-            worker=construct_owned(runtime.ProductWorker,asset_receipt,job_parent=self.runs.data_dir/'gpt2-work'/lease.operation_id,
+            worker=construct_owned(runtime.ProductWorker,asset_receipt,runtime_authority=runtime,job_parent=self.runs.data_dir/'gpt2-work'/lease.operation_id,
                 lease=lease,check_stop=check,operation=operation,inputs=inputs,session_budget=budget)
             guard=worker.probe.get('guard')
             if (not isinstance(guard,dict) or set(guard)!={'outside_read_refused','outside_write_refused','network_refused'}

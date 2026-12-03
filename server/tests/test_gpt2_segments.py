@@ -40,10 +40,28 @@ def saved_bytes(identity,step):
     return struct.pack('<Q',len(raw))+raw+payload,numerical
 
 
+from modellab.fine_tuning.gpt2_assets import construct_owned as _registered_constructor
+
+
+def structural_constructor(monkeypatch,target,runtimes):
+    """Adapt explicit numerical doubles; never claim durable runtime attestation.
+
+    Keep the real pre-init owner registration and cleanup implementation. The
+    separate constructor-custody suite tests concrete runtime/lease records.
+    """
+    def construct(worker_type,*args,runtime_authority,**kwargs):
+        assert any(runtime_authority is runtime for runtime in runtimes)
+        assert worker_type is runtime_authority.ProductWorker
+        return _registered_constructor(worker_type,*args,**kwargs)
+    monkeypatch.setattr(target,'construct_owned',construct)
+
+
 @pytest.fixture
 def structural_runtime(admitted_service,monkeypatch):
-    from modellab.fine_tuning import gpt2_runtime
+    from modellab.fine_tuning import gpt2_runtime,gpt2_assets
     from modellab.fine_tuning.gpt2_contracts import StartRequest
+    runtimes=[]
+    structural_constructor(monkeypatch,gpt2_assets,runtimes)
     service,prep,_,_=admitted_service
     original_metadata=service.assets._asset_metadata
     policy,policy_sha=cp.installed_policy()
@@ -100,8 +118,10 @@ def structural_runtime(admitted_service,monkeypatch):
     def checked(executor,asset,lease,**kwargs):
         run=service.worker.store.get(lease.run_id,measure=False)
         identity=run.config['gpt2_product']['identity']
-        return SimpleNamespace(ProductWorker=Native,InputFile=Input,SessionBudget=Budget,
+        runtime=SimpleNamespace(ProductWorker=Native,InputFile=Input,SessionBudget=Budget,
             execution_identity={k:identity[k] for k in ('source_revision','runtime_revision','policy_revision','guard_revision')},recheck=lambda:lease.assert_active())
+        runtimes.append(runtime)
+        return runtime
     service.assets.executor=object()
     monkeypatch.setattr(gpt2_runtime,'checked_runtime',checked)
     # The test harness explicitly launches the queue; no optional worker is used.

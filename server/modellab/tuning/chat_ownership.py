@@ -85,11 +85,14 @@ def _read_json(parent, name, limit, budget):
                           parse_constant=lambda _: (_ for _ in ()).throw(ValueError('Nonfinite metadata')))
 
 
-def _receipt(job, budget):
-    value = _read_json(job, 'supervisor.json', MAX_RECEIPT_BYTES, budget)
+def _confirmed_receipt(value):
     if (not isinstance(value, dict) or value.get('child_exit_confirmed') is not True
             or type(value.get('return_code')) is not int):
         raise ValueError('No confirmed child exit')
+
+
+def _receipt(job, budget):
+    _confirmed_receipt(_read_json(job, 'supervisor.json', MAX_RECEIPT_BYTES, budget))
 
 
 def _entries(folder, budget):
@@ -148,7 +151,10 @@ def _gpt2_run_operation(operation, name, budget):
         from modellab.fine_tuning.gpt2_run_no_native import NAME,MAX_BYTES,validate_run
         no_native=None
         children = 0
-        for entry in _entries(operation, budget):
+        from modellab.fine_tuning.gpt2_constructor import NAME as CONSTRUCTOR,MAX_BYTES as CONSTRUCTOR_BYTES,validate_ledger
+        claimed=False
+        constructor_records={};child_records={}
+        for entry in _entries(operation,budget):
             if entry == 'run.json':
                 continue
             if entry == NAME:
@@ -157,17 +163,30 @@ def _gpt2_run_operation(operation, name, budget):
                 no_native=_read_json(operation,NAME,MAX_BYTES,budget)
                 validate_run(no_native,value)
                 continue
+            if CONSTRUCTOR.fullmatch(entry):
+                claimed=True
+                held=proofs.enter_context(_opened(operation,entry,directory=False))
+                if os.fstat(held).st_nlink!=1:raise ValueError('Constructor receipt must be single-link')
+                constructor_records[entry]=_read_json(operation,entry,CONSTRUCTOR_BYTES,budget)
+                continue
             if _GPT2_JOB.fullmatch(entry):
                 with _opened(operation, entry, directory=True) as child:
-                    _receipt(child, budget)
+                    node=os.fstat(child)
+                    present=_present(child,'supervisor.json')
+                    receipt=_read_json(child,'supervisor.json',MAX_RECEIPT_BYTES,budget) if present else None
+                    if present and not isinstance(receipt,dict):raise ValueError('Malformed supervisor receipt')
+                    child_records[entry]=(dict(name=entry,device=node.st_dev,inode=node.st_ino),receipt)
                 children += 1
             elif _GPT2_AUXILIARY.fullmatch(entry):
                 with _opened(operation, entry, directory=False) as fd:
                     budget.consume(os.fstat(fd).st_size, MAX_JOB_METADATA_BYTES)
             else:
                 raise ValueError('Unexpected run-owned operation entry')
-        if no_native is not None and children:raise ValueError('No-native evidence contradicts child ownership')
-        if not children and no_native is None and value['phase'] != 'queued':
+        if no_native is not None and (children or claimed):raise ValueError('No-native evidence contradicts child ownership')
+        if claimed:validate_ledger(constructor_records,child_records,value,'run')
+        else:
+            for _,receipt in child_records.values():_confirmed_receipt(receipt)
+        if not claimed and not children and no_native is None and value['phase'] != 'queued':
             raise ValueError('No confirmed run-owned native teardown')
 
 
@@ -202,7 +221,10 @@ def _gpt2_operation(root, name, budget):
         from modellab.fine_tuning.gpt2_no_native import NAME,MAX_BYTES,validate
         no_native=None
         children = 0
-        for entry in _entries(operation, budget):
+        from modellab.fine_tuning.gpt2_constructor import NAME as CONSTRUCTOR,MAX_BYTES as CONSTRUCTOR_BYTES,validate_ledger
+        claimed=False
+        constructor_records={};child_records={}
+        for entry in _entries(operation,budget):
             if entry == 'job.json':
                 continue
             if entry == NAME:
@@ -211,9 +233,19 @@ def _gpt2_operation(root, name, budget):
                 no_native=_read_json(operation,NAME,MAX_BYTES,budget)
                 validate(no_native,value)
                 continue
+            if CONSTRUCTOR.fullmatch(entry):
+                claimed=True
+                held=proofs.enter_context(_opened(operation,entry,directory=False))
+                if os.fstat(held).st_nlink!=1:raise ValueError('Constructor receipt must be single-link')
+                constructor_records[entry]=_read_json(operation,entry,CONSTRUCTOR_BYTES,budget)
+                continue
             if _GPT2_JOB.fullmatch(entry):
                 with _opened(operation, entry, directory=True) as job:
-                    _receipt(job, budget)
+                    node=os.fstat(job)
+                    present=_present(job,'supervisor.json')
+                    receipt=_read_json(job,'supervisor.json',MAX_RECEIPT_BYTES,budget) if present else None
+                    if present and not isinstance(receipt,dict):raise ValueError('Malformed supervisor receipt')
+                    child_records[entry]=(dict(name=entry,device=node.st_dev,inode=node.st_ino),receipt)
                 children += 1
             elif _GPT2_AUXILIARY.fullmatch(entry):
                 with _opened(operation, entry, directory=False) as fd:
@@ -223,8 +255,11 @@ def _gpt2_operation(root, name, budget):
         # Scans never spawn. A queued operation has not acquired its scheduler
         # lease or entered running; every actual child still requires a receipt.
         # Other no-child states lack affirmative evidence of native teardown.
-        if no_native is not None and children:raise ValueError('No-native evidence contradicts child ownership')
-        if not children and no_native is None and info.kind != 'scan' and info.status != 'queued':
+        if no_native is not None and (children or claimed):raise ValueError('No-native evidence contradicts child ownership')
+        if claimed:validate_ledger(constructor_records,child_records,value,'job')
+        else:
+            for _,receipt in child_records.values():_confirmed_receipt(receipt)
+        if not claimed and not children and no_native is None and info.kind != 'scan' and info.status != 'queued':
             raise ValueError('No confirmed native operation teardown')
 
 

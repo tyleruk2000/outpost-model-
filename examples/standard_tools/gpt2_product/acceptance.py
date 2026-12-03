@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import os
+import re
 from pathlib import Path
 import shutil
 import signal
@@ -118,18 +119,20 @@ def storage_sample(data):
 
 def collect_receipts(data,evidence):
     """Archive exact supervisor inputs/results; a JSON exit claim is not a lock audit."""
-    records=[];supervisors=[]
+    records=[];supervisors=[];constructor_records=0
     allowed={'supervisor.json','launch.json','profile.sb','stderr.log','run.json','job.json','no-native-owner.json'}
     for path in sorted((data/'gpt2-work').rglob('*')):
-        if path.name not in allowed or not path.is_file():continue
+        constructor=bool(re.fullmatch(r'constructor-[0-9a-f]{32}(?:-child|-terminal)?\.json',path.name))
+        if (path.name not in allowed and not constructor) or not path.is_file():continue
         before=digest_file(path)
-        if before['length']>16*1024*1024:raise ValueError('Evidence receipt bound')
+        if before['length']>(8192 if constructor else 16*1024*1024):raise ValueError('Evidence receipt bound')
+        if constructor:constructor_records+=1
         raw=path.read_bytes()
         if hashlib.sha256(raw).hexdigest()!=before['sha256'] or digest_file(path)!=before:raise ValueError('Evidence changed')
         relative=path.relative_to(data);copy=evidence/'receipts'/relative;copy.parent.mkdir(parents=True,exist_ok=True)
         copy.write_bytes(raw);records.append({'path':str(relative),**before})
         if path.name=='supervisor.json':supervisors.append(json.loads(raw))
-    summary={'files':records,'supervisor_receipts':len(supervisors),
+    summary={'files':records,'supervisor_receipts':len(supervisors),'registered_owner_record_files':constructor_records,
         'all_recorded_children_exited_cleanly':bool(supervisors) and all(
             value.get('child_exit_confirmed') is True and type(value.get('return_code')) is int and value['return_code']==0
             and value.get('stop_reason') is None for value in supervisors),

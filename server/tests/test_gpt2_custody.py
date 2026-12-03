@@ -99,6 +99,8 @@ def test_job_retains_actual_worker_and_lease_until_confirmed_settlement(tmp_path
                             'runtime_revision':runtime_revision,'guard_revision':guard_revision},
         approval_revision=hashlib.sha256(approval.model_dump_json().encode()).hexdigest(),
         approves_shape=lambda shape:shape=='development', recheck=lambda:None)
+    from test_gpt2_segments import structural_constructor
+    structural_constructor(monkeypatch,a,[checked])
     monkeypatch.setattr(gpt2_runtime, 'checked_admission_runtime', lambda *args, **kwargs:checked)
     executor = a.GuardedExecutor(production_lease_verifier=lambda lease: lease in held)
     monkeypatch.setattr(executor, '_approval', lambda:(approval.model_dump_json().encode(), approval))

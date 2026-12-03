@@ -241,6 +241,7 @@ def test_source_lock_and_metadata_bounds_match_frozen_dependencies():
         'examples/standard_tools/gpt2_product/training.py','examples/standard_tools/gpt2_product/comparison.py',
         'examples/standard_tools/gpt2_tuning/recipe.py',
         'examples/standard_tools/gpt2_tuning/checkpoint.py'})
+    required.add('server/modellab/fine_tuning/gpt2_constructor.py')
     required.add('server/modellab/fine_tuning/gpt2_runtime.py')
     required.add('server/modellab/fine_tuning/gpt2_comparison.py')
     required.add('server/modellab/fine_tuning/gpt2_run_no_native.py')

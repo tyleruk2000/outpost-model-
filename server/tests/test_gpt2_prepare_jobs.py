@@ -72,8 +72,12 @@ def setup(tmp_path,monkeypatch,mode='success',private=False,duration=.1):
         def abort(self):
             if mode in {'constructor_hold','close_hold'} and not release.is_set():raise RuntimeError('Lock still owned')
             self.closed=True;self.process.returncode=0;self.lock_fd=None
+    from test_gpt2_segments import structural_constructor
+    runtimes=[]
+    structural_constructor(monkeypatch,module,runtimes)
     def runtime_factory(*args,**kwargs):
         runtime=checked_runtime(*args,**kwargs);runtime.ProductWorker=Worker
+        runtimes.append(runtime)
         return runtime
     monkeypatch.setattr(module,'checked_runtime',runtime_factory)
     return module,service,request,lease,assets,workers
