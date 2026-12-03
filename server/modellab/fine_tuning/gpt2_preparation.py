@@ -52,12 +52,42 @@ def _admit(info, revision, consent):
         raise ValueError('Dataset revision changed; prepare it again')
 
 
+def _cleaning_steps(funnel):
+    # Dataset fingerprints use Cleaner.recorded(), not Cleaner.funnel(). Keep
+    # the complete funnel in the document receipt, but hash only name/options.
+    from modellab.datasets.cleaning import CleaningStep, LABELS, EXAMPLES, EXAMPLE_CHARS
+    if (not isinstance(funnel,dict) or set(funnel)!={'steps','passages_in','passages_out'}
+            or not isinstance(funnel['steps'],list) or len(funnel['steps'])>len(LABELS)
+            or any(type(funnel[key]) is not int or funnel[key]<0 for key in ('passages_in','passages_out'))):
+        raise _refuse()
+    previous=funnel['passages_in'];result=[];seen=set()
+    counts=('passages_in','passages_out','chars_in','chars_out','changed','dropped')
+    for entry in funnel['steps']:
+        if (not isinstance(entry,dict) or set(entry)!={'name','label','options','examples',*counts}
+                or not isinstance(entry['options'],dict)
+                or any(type(entry[key]) is not int or entry[key]<0 for key in counts)
+                or not isinstance(entry['examples'],list) or len(entry['examples'])>EXAMPLES):raise _refuse()
+        try:
+            step=CleaningStep.model_validate({'name':entry['name'],**entry['options']})
+            record={'name':entry['name'],'options':entry['options']}
+            if canonical(record)!=canonical({'name':step.name,'options':step.options()}):raise _refuse()
+        except (ValueError,TypeError):raise _refuse() from None
+        if (step.name in seen or entry['label']!=LABELS[step.name] or entry['passages_in']!=previous
+                or entry['passages_out']+entry['dropped']!=previous or entry['changed']>previous):raise _refuse()
+        for example in entry['examples']:
+            if (not isinstance(example,dict) or set(example) not in ({'before','after'},{'removed'})
+                    or any(not isinstance(text,str) or len(text)>EXAMPLE_CHARS+1 for text in example.values())):raise _refuse()
+        seen.add(step.name);previous=entry['passages_out'];result.append(record)
+    if previous!=funnel['passages_out']:raise _refuse()
+    return result
+
+
 def _metadata(info):
     if (info.format_version != 2 or info.split_rule != records.SPLIT_RULE
             or not 1 <= len(info.files) <= MAX_DOCUMENTS or not info.sources):
         raise _refuse()
     hashes={name:info.splits[name]['text_sha256'] for name in records.FILE_SPLITS.values()}
-    if records.fingerprint(hashes,info.cleaning,info.split_rule)!=info.fingerprint:raise _refuse()
+    if records.fingerprint(hashes,_cleaning_steps(info.cleaning),info.split_rule)!=info.fingerprint:raise _refuse()
     # Historical exports can number documents/sources independently in each
     # split. Their aggregate file records cannot prove a cross-split identity.
     for entry in info.files:

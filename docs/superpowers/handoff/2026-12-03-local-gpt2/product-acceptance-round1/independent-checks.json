@@ -1,0 +1,102 @@
+{
+  "checks": {
+    "frozen_before_after_equal": true,
+    "source_revision_recomputed": true,
+    "all_38_execution_entries_match_commit_7094534": true,
+    "all_app_python_matches_commit_7094534": true,
+    "proof_python_matches_commit": true,
+    "proof_runtime_matches_commit": true,
+    "originals_before_after_equal": true,
+    "development_original_current_hashes_match": true,
+    "development_disposable_copy_hashes_match": true,
+    "standard_original_current_hashes_match": true,
+    "standard_disposable_copy_hashes_match": true,
+    "owned_development_bytes_match": true,
+    "asset_revision_recomputed": true,
+    "policy_raw_sha_matches": true,
+    "runtime_revision_recomputed": true,
+    "guard_revision_recomputed": true,
+    "isolated_authority_revision_recomputed": true,
+    "scan_source_revision_recomputed": true,
+    "admission_request_revision_recomputed": true,
+    "no_native_record_identity_recomputed": true,
+    "no_native_zero_ever_sealed": true,
+    "prepare_has_no_child_directory": true,
+    "archive_raw_hashes_all_match": true,
+    "profile_sha_matches": true,
+    "sources_bound_everywhere": true,
+    "native_model_copy_removed": true,
+    "sample_count_and_peak_match": true,
+    "no_runs_created": true
+  },
+  "source_revision": "5429ab5867e9ffceb311cf97c3d2f22e3317f3d01f09895db36848c0a97350a7",
+  "snapshot_commit": "7094534",
+  "execution_entries": 38,
+  "app_python_entries": 302,
+  "api_requests": 19,
+  "stages": [
+    {
+      "command": "probe",
+      "wall_seconds": 0.08086004201322794,
+      "result_cpu_seconds": 0.0038679999999999964
+    },
+    {
+      "command": "inspect",
+      "wall_seconds": 1.6718310001306236,
+      "result_cpu_seconds": 1.654276
+    },
+    {
+      "command": "preflight",
+      "wall_seconds": 0.024537041783332825,
+      "result_cpu_seconds": 0.012349000000000165
+    },
+    {
+      "command": "close",
+      "wall_seconds": 0.006683874875307083,
+      "result_cpu_seconds": 0.003859000000000057
+    }
+  ],
+  "native_wall_seconds": 2.2465205839835107,
+  "native_cpu_seconds": 1.7424252,
+  "native_peak_sampled_rss_bytes": 339410944,
+  "parent_samples": 18,
+  "peak_simultaneous_parent_children_sampled_rss_bytes": 651608064,
+  "minimum_sampled_available_memory_bytes": 9420357632,
+  "preflight": {
+    "base_digest": "ec74ca902ff2765e9a1e1d286a2c60996305475529331bd4b905897f83603220",
+    "device": "cpu",
+    "dtype": "float32",
+    "finite_logits": true,
+    "finite_loss": true,
+    "loaded_weights_sha256": "b8260b86ccae5e13b4cc0902b93d4a62cbbe571311110e7ad62a983be0ced942",
+    "loss": 5.569234848022461,
+    "operation_cpu_seconds": 0.012349000000000165,
+    "operation_wall_seconds": 0.012648875126615167,
+    "parameter_count": 3480,
+    "prompt_sha256": "23986d889d08a8aeaf6fb5d5dc36b0f1f1bb08b4b7556de32739f1594fade488",
+    "prompt_tokens": 64,
+    "prompt_version": "public-authored-prose-preflight-v1",
+    "updates": 0
+  },
+  "guard_probe": {
+    "network_refused": true,
+    "outside_read_refused": true,
+    "outside_write_refused": true
+  },
+  "no_native": {
+    "ever_registered": 0,
+    "generation": "8c8a49348c8e45aeadb87362a81417cc",
+    "issuer": "modellab-scheduler-custody-v1",
+    "kind": "prepare",
+    "operation_id": "ddad9823-f6c9-4e16-927a-ff2f7b03b799",
+    "outcome": "sealed_without_native_owner",
+    "record_identity_sha256": "84c41df1949f9d4a58922b3b4673a364d92ee69b96b3a05058020ae01b809303",
+    "record_kind": "job",
+    "registration_closed": true,
+    "version": 1
+  },
+  "server_exit": {
+    "pid": 38232,
+    "returncode": 0
+  }
+}

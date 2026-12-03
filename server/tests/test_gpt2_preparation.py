@@ -31,7 +31,7 @@ def dataset(tmp_path, texts=('Alpha\n\n café 🌙 and rain.', 'Beta water and s
             writer.add(**row)
         results[split] = writer.close()
     for key,value in records.describe(results['train'],results['val'],[]).items(): setattr(info,key,value)
-    info.cleaning=[]
+    info.cleaning={'steps':[],'passages_in':len(texts),'passages_out':len(texts)}
     info.train_chars=results['train']['chars']; info.val_chars=results['val']['chars']
     (root/'info.json').write_text(json.dumps(asdict(info)))
     return info,root
@@ -57,7 +57,7 @@ def test_reconstructs_complete_unicode_documents_and_retains_evidence(tmp_path,i
         payload=receipt.payload()
         assert [d['text'] for d in payload['documents']]==list(texts)
         assert payload['dataset_revision']==info.fingerprint
-        assert payload['source']['cleaning']==[]
+        assert payload['source']['cleaning']==info.cleaning
         assert payload['source']['data_files']==info.data_files
         assert {s['split'] for s in payload['documents'][0]['positions']}=={'train','val'}
         receipt.recheck()
@@ -295,3 +295,56 @@ def test_parent_json_growth_is_bounded_before_decoding(tmp_path,inline,monkeypat
     monkeypatch.setattr(json,'loads',bounded_decoder)
     with pytest.raises(ValueError,match='bound'):action()
     assert grown and requests==[limit+1] and received==[limit+1]
+
+
+@pytest.mark.parametrize('steps',[[],[{'name':'whitespace'},{'name':'min_length','min_chars':4}]])
+def test_real_dataset_builder_cleaning_funnel_reconstructs_documents(tmp_path,inline,steps):
+    from modellab.datasets.sources import TextSource
+    from modellab.datasets.cleaning import Cleaner,CleaningStep
+    sources=[TextSource(type='text',title=f'Document {i}',text=text) for i,text in enumerate(
+        ['Alpha   harbour. Café and lanterns.','Beta   boats. Water and sunlight.'])]
+    info=store.create_dataset(tmp_path,'Actual builder',sources=sources,cleaning=steps)
+    assert info.status=='ready' and isinstance(info.cleaning,dict)
+    recorded=Cleaner([CleaningStep(**step) for step in steps]).recorded()
+    hashes={name:info.splits[name]['text_sha256'] for name in records.FILE_SPLITS.values()}
+    assert records.fingerprint(hashes,recorded,info.split_rule)==info.fingerprint
+    with api().stage_documents(tmp_path,info.id,info.fingerprint,False,lambda:None) as receipt:
+        body=receipt.payload();assert len(body['documents'])==2
+        assert body['source']['cleaning']==info.cleaning
+        receipt.recheck()
+
+
+@pytest.mark.parametrize('bad',[None,[],{'steps':None,'passages_in':2,'passages_out':2},
+    {'steps':[],'passages_in':True,'passages_out':1},{'steps':[],'passages_in':2,'passages_out':3},
+    {'steps':[],'passages_in':2,'passages_out':2,'extra':1}])
+def test_malformed_cleaning_funnel_refuses_before_document_reader(tmp_path,monkeypatch,bad):
+    info,root=dataset(tmp_path);info.cleaning=bad;(root/'info.json').write_text(json.dumps(asdict(info)))
+    from modellab.datasets import builds
+    monkeypatch.setattr(builds,'read_split_in_child',lambda *a,**k:pytest.fail('Read malformed cleaning evidence'))
+    with pytest.raises(ValueError):api().stage_documents(tmp_path,ID,info.fingerprint,False,lambda:None)
+
+
+@pytest.mark.parametrize('change',['name','options','boolean_option','step_shape','duplicate','stats'])
+def test_real_built_cleaning_mutation_refuses(tmp_path,monkeypatch,change):
+    from modellab.datasets.sources import TextSource
+    info=store.create_dataset(tmp_path,'Actual cleaning',sources=[TextSource(type='text',title='one',text='An authored harbour has calm water.')],
+                              cleaning=[{'name':'min_length','min_chars':4}])
+    step=info.cleaning['steps'][0]
+    if change=='name':step['name']='whitespace'
+    elif change=='options':step['options']['min_chars']=5
+    elif change=='boolean_option':step['options']['min_chars']=True
+    elif change=='step_shape':info.cleaning['steps']=[None]
+    elif change=='duplicate':info.cleaning['steps'].append(dict(step))
+    else:step['passages_in']=True
+    path=tmp_path/'datasets'/info.id/'info.json';path.write_text(json.dumps(asdict(info)))
+    from modellab.datasets import builds
+    monkeypatch.setattr(builds,'read_split_in_child',lambda *a,**k:pytest.fail('Read changed cleaning evidence'))
+    with pytest.raises(ValueError):api().stage_documents(tmp_path,info.id,info.fingerprint,False,lambda:None)
+
+
+def test_cleaning_metadata_mutation_after_capture_invalidates_receipt(tmp_path,inline):
+    info,root=dataset(tmp_path)
+    with api().stage_documents(tmp_path,ID,info.fingerprint,False,lambda:None) as receipt:
+        current=json.loads((root/'info.json').read_text());current['cleaning']['passages_in']+=1
+        (root/'info.json').write_text(json.dumps(current))
+        with pytest.raises(ValueError,match='metadata changed'):receipt.recheck()

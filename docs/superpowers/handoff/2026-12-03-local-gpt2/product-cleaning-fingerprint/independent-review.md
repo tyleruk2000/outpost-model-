@@ -1,0 +1,9 @@
+# Cleaning fingerprint correction independent review
+
+Accepted scoped component; no actionable findings. Reviewed frozen `/private/tmp/gpt2-cleaning-package/cleaning.patch` SHA256 `be9059c1c222467c4a4ec2c38cea7ea88209674f4d21d909c864942f79a0ff75` against the real Cleaner, builder, dataset request/check_cleaning and records fingerprint contracts. Candidate `/private/tmp/gpt2-cleaning-fix`; root untouched.
+
+Projection uses the actual ordered `{name, options}` recipe supplied by `Cleaner.recorded()` to `records.describe`, while retaining the full funnel in the existing receipt and metadata recheck. Canonical option comparison refuses coercions and extra/default-missing options. Duplicate refusal matches `builds.check_cleaning`; counts, example limits and labels match the actual current Cleaner output. Existing document authority and mutation checks are preserved.
+
+Independent focused join: **171 passed in15.66s**, with unhandled thread warnings treated as errors, using the exact seven test modules listed in the author report. Includes actual builder empty/nonempty regressions and malformed/post-capture mutation checks. Independently exercised real Cleaner output for12 recipes: every default step, all steps together, empty recipe, and language/near-duplicate boundary options, over Unicode/control/whitespace/repeated passages. All canonical projections exactly matched recorded recipes. No model/native/server jobs.
+
+Verified patch hash and all38 source-file manifest hashes. Sole production file hash is `60eec3efcc2db164e1d711815ba41bae4f7e7b8dcee728f3a0e0c129cd3d2f55`; manifest membership unchanged. Author's new source identity `74639af3dfab0cdcd41a58f2025ee68ed0a869f853bf0ae9db2725a6520d6e18` requires fresh actual proof. Prior round1 preparation failure remains failure evidence; these bounded checks do not establish actual native preparation or release acceptance.
