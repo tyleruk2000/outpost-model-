@@ -103,3 +103,76 @@ fine-tuning workflow. Inspect existing native/GPT-2/import paths before design.
   `/root/retention_recovery` is correcting that protocol privately; no activation.
 - Browser grade editor design proposed in
   `../../specs/2026-12-03-browser-embedding-grades-design.md`; owner answer pending.
+
+## Review/fix status at 09:25 UTC
+
+- Qwen Task0 fix round1/5 is assigned to original implementer against the five
+  findings in `qwen-contract-review.md`: reply-mask provenance, frozen order and
+  identities, comparison envelope, captured-update ownership, route/admission
+  schemas. Native CPU/MPS numerical evidence is accepted; schemas are not.
+- Retention narrow correction accepted by independent reviewer; recovery still
+  refuses legitimate renewed proofs because its own read changes generation.
+  See `retention-correction-review.md`. A delegated fix was stopped repeatedly
+  by an automatic safety flag labelled possible cybersecurity risk. No new
+  implementation patch was produced. Private candidate and predecessor copies
+  remain under `/private/tmp/modellab-retention-recovery/`; do not describe the
+  proposed registry-category change as implemented or reviewed. Runtime and
+  owner retention policies remain unchanged. Fine-tuning work continues.
+
+## Native backend and contract rereview
+
+- Native Task 1 frozen candidate is in `/private/tmp/modellab-native-fine-tuning/`:
+  patch SHA-256 `c02b2f6a1b16a2bdb829d31750d534b842652987b0b9ec42a25b34e6dd2e476d`.
+  Twenty-four new tests and 351 focused tests passed. Independent backend review
+  is running; no integration yet. The full candidate suite has no final result
+  recorded yet, so do not count it as passed.
+- Actual CPU evidence establishes identical parent/child-zero weights, fresh
+  optimiser, changed child weights and unchanged parent files. Nonzero-dropout
+  restart matches uninterrupted training after parent deletion. Inherited
+  privacy was exercised in both directions.
+- The new-data matched held-back comparison uses child zero versus child final,
+  because original parent validation identities can differ. The measured fixture
+  loss increased from 2.0831648391 to 2.0862431674 nats per target; this is evidence
+  of an update, not improvement. Task 2's plan now makes this distinction explicit.
+- Qwen Task 0 fix round 1 has 35 passing focused tests and all ten real tokeniser
+  records validated with unchanged training rows/targets. Original reviewer is
+  checking the incremental correction. No inference outcomes were measured or
+  invented; readiness remains scoped to the recorded evidence.
+- Saved reply/Run teaching audit is working privately on an observed comparison
+  wording defect: stored historical samples do not prove identical sampling
+  settings merely because their prompt strings match. Its browser regression
+  also needs an assertion updated to the current, more precise Follow label.
+
+Native Task 1 subsequently passed independent review (88 focused checks plus
+repeated privacy/comparison proofs). Root applied the frozen patch and verified
+all nine file hashes exactly. Task 2 UI is implementing privately. The first
+full candidate test process ended without a result; root restarted the gate in
+its own session, log `/private/tmp/modellab-native-root-full.log`. Release stays
+gated on its actual result and the UI acceptance, not the interrupted run.
+
+Qwen Task 0: fix round 1/5 resolves the typed download/readiness finding and most
+original counterexamples, but four issues remain. See
+`qwen-contract-fix1-review.md`: mixed-token source bytes, successful preparation's
+pinned asset identity, each comparison input bound to its own case, and measured
+later-step loss independent of the nominated step-one coordinate. Original
+implementer owns fix round 2/5; no contract integration yet.
+
+Root's restarted native full gate completed: 3,753 passed, 21 skipped in
+482.32 seconds. Saved-reply reviewed slice is integrated: 1,711 full web tests,
+types/build, 23 final docs checks and two native browser journeys passed. See
+`native-and-reply-verification.md`. No new deployment yet; native Task 2 UI
+continues privately. Local GPT-2 Task 1 input proof is implementing under
+`../../plans/2026-12-03-local-gpt2-admission-proof.md`; its development-size
+fixtures are not a claim that full-size downloaded GPT-2 is ready.
+
+Native backend committed/pushed as `ff0da5e`; saved-reply teaching and root
+verification committed/pushed as `12bc919`. Owner deployment still runs
+`c078e33`; no claim that the new native UI is available there yet.
+
+Qwen Task 0: fix round 2/5 approved, all four remaining findings addressed.
+Root verified and integrated the six exact reviewed files, then ran all 41
+contract tests successfully. Accepted report, examples, policy, token provenance
+and review are retained under `qwen-contract/`. Task 1 local asset admission is
+now implementing privately. Runtime mathematics, queue integration, inference,
+UI and export remain separate required work; no Qwen training capability is
+advertised by this contract-only integration.
