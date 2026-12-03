@@ -27,6 +27,7 @@ import { TrainForm } from "./TrainForm";
 import { TrainingDiagrams } from "./TrainingDiagrams";
 import { TrainingLesson } from "./TrainingLesson";
 import "./train.css";
+import { NativeFineTuning } from "../fineTuning/NativeFineTuning";
 
 function Tabs() {
   return (
@@ -34,6 +35,7 @@ function Tabs() {
       <NavLink className="train-tabs__tab" to="/train" end>
         A run of your own
       </NavLink>
+      <NavLink className="train-tabs__tab" to="/train/fine-tune">Fine-tune a saved model</NavLink>
       <NavLink className="train-tabs__tab" to="/train/lesson">
         Short training experiment
       </NavLink>
@@ -47,6 +49,7 @@ function Tabs() {
 export function TrainScreen() {
   const admission = useEncoderAdmission();
   return <Routes>
+    <Route path="fine-tune" element={<NativeFineTuning />} />
     <Route path="lesson" element={
       <Page title="Watch training change a model" lede="Train one small model and compare its actual starting numbers with what it saves later.">
         <Tabs />

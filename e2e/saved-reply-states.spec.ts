@@ -112,8 +112,9 @@ test("reads exact native and imported replies, expiry and differently configured
     return route.fulfill({ json: native.map((run: { id: string }) => run.id === a.saved.id ? { ...run, last_val_loss: 0 } : run.id === b.saved.id ? { ...run, last_val_loss: null } : run) });
   });
   await page.goto("/runs");
-  await expect(main.getByText("0.000", { exact: true })).toBeVisible();
-  await expect(main.getByText("none yet", { exact: true })).toBeVisible();
+  const rowFor = (id: string) => main.locator("li, tr").filter({ has: page.locator(`a[href="/runs/${id}"]`) });
+  await expect(rowFor(a.saved.id).getByText("0.000", { exact: true })).toBeVisible();
+  await expect(rowFor(b.saved.id).getByText("none yet", { exact: true })).toBeVisible();
   await capture("zero-versus-missing-validation-controlled", main);
   await context.unroute(listRoute);
 

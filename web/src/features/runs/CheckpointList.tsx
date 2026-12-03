@@ -3,6 +3,7 @@
  * that offers it, to take one training step from it in slow motion (or from the fresh weights the run began with).
  */
 
+import { fineTunePath } from "../fineTuning/nativeApi";
 import { memo } from "react";
 import { Link } from "react-router";
 import type { RunEvalRow } from "../../api/types";
@@ -94,6 +95,7 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
                   <span className="checkpoints__links">
                     {offline ? "Saved weights disconnected" : <>
                       <Link to={`/microscope?${microscopeSearch({ runId, step, view: "architecture" })}`}>Open architecture at step {step}</Link>
+                      <Link to={fineTunePath(runId, step, "checkpoint")}>Fine-tune from step {step}</Link>
                       <Link to={`/explore?${query(step)}`}>Open step {step} in Explore</Link>
                       <Link to={`/chat?${query(step)}`}>Chat with step {step}</Link>
                       {oneStep ? <Link to={oneStepPath(runId, step)}>Open one step from step {step}</Link> : null}

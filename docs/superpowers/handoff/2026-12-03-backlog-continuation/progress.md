@@ -176,3 +176,17 @@ and review are retained under `qwen-contract/`. Task 1 local asset admission is
 now implementing privately. Runtime mathematics, queue integration, inference,
 UI and export remain separate required work; no Qwen training capability is
 advertised by this contract-only integration.
+
+Native Task 2 UI independently approved with no actionable findings: 27 targeted
+tests rerun by the reviewer, actual screenshots/receipt inspected, and Guide
+code checked against the exact executed Terminal script. Root verified and
+applied all twelve frozen UI files. Final integrated web gate has 1,738 tests
+passing across 147 files; types/build and 23 docs checks pass. Final server and
+joined browser gates are running before the coherent native release.
+
+GPT-2 Task 1 review reproduced two input-boundary defects (configuration aliases
+before dimension limits and tokeniser expansion before the token budget). Fix
+round 1 independently accepted: 37 targeted tests and 3,120 token-boundary
+cases. Task 2 actual adapter/restart proof is implementing privately on that
+fixed input code. It remains development-sized proof, not full-size app support.
+Qwen Task 1 assets await independent review; Task 2 native worker is implementing.

@@ -468,6 +468,8 @@ only. See
 ### Fine-tuning
 
 Training an existing model further on examples chosen for a particular task. The weights at the start come from the earlier training.
+The native lab flow creates a separate child with copied weights, the original
+dictionary and a fresh optimiser. See [fine-tune a saved model](fine-tune-your-model.md).
 
 ### Firing rate (fires)
 

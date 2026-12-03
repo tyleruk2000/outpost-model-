@@ -288,6 +288,7 @@ export function RunView() {
         {typeof config.pair_bundle_id === "string" && <Link to={prepareEvidencePath(config.pair_bundle_id)}>{minilm.corpus_label}</Link>}
         <MiniLMPreparation prepared={minilm} />
       </section>}
+      {info.kind === "gpt" && config.native_fine_tuning != null && <p><Link to={`/train/fine-tune?child=${info.id}`}>Open fine-tuning before and after</Link></p>}
       {lesson && <TrainingLessonResult key={info.id} run={info} metrics={metrics} />}
       {info.kind === "gpt" && <RunTrainingByHand key={`terminal-${info.id}`} stage={lesson ? "comparison" : "training"} />}
       {refetchError}

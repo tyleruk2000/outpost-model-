@@ -37,6 +37,10 @@ can show the nearest earlier and later evaluation, labelled with their actual
 steps. An initial model at step 0 has no training update, gradient or weight
 movement yet. It has an evaluation only if one was actually recorded.
 
+For a fine-tuning child, step 0 is before the child's first update and contains
+the selected parent's existing weights. It does not mean the weights have never
+been trained. See [fine-tuning a saved model](fine-tune-your-model.md).
+
 ## Prediction quality: learning from mistakes
 
 Loss measures how much chance the model gave to the expected next piece. Giving

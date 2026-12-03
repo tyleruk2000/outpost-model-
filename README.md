@@ -290,6 +290,12 @@ Expensive calculations still start only when requested.
 
 ## A first model in five minutes
 
+If you already have a saved lab GPT, **Train → Fine-tune a saved model** starts
+a separate child on new text while preserving the original weights and
+dictionary. Preview actual coverage first, then compare the child's starting
+and later saved states. [Guide and executable Terminal exercise](docs/fine-tune-your-model.md).
+Downloaded GPT-2 and custom Qwen browser workflows remain in development.
+
 1. Open **Datasets → New dataset**. Name it, choose the built-in sample and
    make the dataset. Wait for **Ready**, then read its training and validation
    split.
