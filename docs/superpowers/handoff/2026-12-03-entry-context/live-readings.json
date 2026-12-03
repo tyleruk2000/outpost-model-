@@ -1,0 +1,35 @@
+{
+  "readings": [
+    {
+      "width": 1440,
+      "theme": "Light",
+      "zipDraft": true,
+      "tokeniserChoices": true,
+      "contextEntry": true
+    },
+    {
+      "width": 1440,
+      "theme": "Dark",
+      "zipDraft": true,
+      "tokeniserChoices": true,
+      "contextEntry": true
+    },
+    {
+      "width": 390,
+      "theme": "Light",
+      "zipDraft": true,
+      "tokeniserChoices": true,
+      "contextEntry": true
+    },
+    {
+      "width": 390,
+      "theme": "Dark",
+      "zipDraft": true,
+      "tokeniserChoices": true,
+      "contextEntry": true
+    }
+  ],
+  "outside": [],
+  "writes": [],
+  "errors": []
+}

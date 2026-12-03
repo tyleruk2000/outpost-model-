@@ -609,3 +609,9 @@ accepted both after correcting empty-state return focus. Root verified 1,690
 web tests, types, production build, 21 documentation tests and ten real Chromium
 journeys. See `../2026-12-03-entry-context/release.md`. Commit and guarded live
 deployment follow; the Qwen eligibility pilot remains a separate in-progress task.
+
+Tenth teaching release is live from `ef7a80c`; source, screenshots and the approved
+tuning plan are pushed. Read-only owner browser checks passed at desktop/narrow
+widths in both themes with zero writes/external requests/errors. All 316 owner
+file hashes and their exact inventory remain unchanged. See
+`../2026-12-03-entry-context/deployment.md`.
