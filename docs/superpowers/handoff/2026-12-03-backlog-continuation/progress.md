@@ -190,3 +190,33 @@ round 1 independently accepted: 37 targeted tests and 3,120 token-boundary
 cases. Task 2 actual adapter/restart proof is implementing privately on that
 fixed input code. It remains development-sized proof, not full-size app support.
 Qwen Task 1 assets await independent review; Task 2 native worker is implementing.
+
+## Native release complete
+
+`4e0cc61` is committed, pushed and deployed. Final joined gates: 3,794 server
+passed/21 skipped, 1,738 web passed, types/build, 23 docs and three native
+browser journeys. The first joined browser attempt found an ambiguous test
+locator; exact per-run assertions fixed it and passed independent rereview.
+See `native-release.md` and `native-deployment.md`.
+
+All 405 owner data files and the complete file inventory are identical after
+backup/restart/read-only live checks. Home URL remains
+<http://192.168.1.232:8321>. Native own-model branch is complete; downloaded
+GPT-2 and custom Qwen remain required and unfinished.
+
+Qwen asset review found two P2 issues (removed transfer-history retry and shared
+verification deadline); original implementer owns fix round 1/5. Qwen native
+worker and GPT-2 exact adapter/restart proof continue in private checkouts.
+
+After the native release, root integrated the independently accepted GPT-2
+Task 1 input proof and ran all 50 optional workflow tests successfully
+(73.58 seconds). Its fixed input bounds and honest unknown pairing are recorded
+under `gpt2-inputs/`; this has no app registration or full-size support claim.
+Task 2 adapter/restart candidate has 78 implementer checks and is under review.
+
+Qwen assets fix round 1/5 independently accepted, both P2 issues resolved.
+Root integrated four exact files and ran all 67 asset/contract tests successfully
+(3.16 seconds). Reports and actual nine-file verification are under
+`qwen-assets/`. App registration/reset and native worker admission remain
+unwired; default capabilities remain unavailable. Task 2 worker and Task 5 UI
+are implementing independently against the reviewed fixed contract.

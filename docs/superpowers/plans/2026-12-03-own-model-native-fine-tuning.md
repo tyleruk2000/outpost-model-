@@ -61,5 +61,5 @@ The preview returns exact source identity/build, original tokeniser identity, ne
 
 - [x] Explain full-weight native adaptation, fixed vocabulary, new optimiser, source/child identity, selected data and held-back limitations. Provide exact terminal working directory, commands, prerequisites and expected actual outputs; run them with disposable data.
 - [x] Run server suite, web suite/typecheck/build and focused real browser checks after integration. Independently review final combined result and fix material findings.
-- [ ] Make explicit-path small tested commits, push approved coherent release, back up owner data before any deployment and verify every preserved file after restart and read-only live browser checks.
-- [ ] Mark only the native branch complete. Keep downloaded GPT-2 lifecycle and Qwen custom-example work visible until each has its own real end-to-end acceptance.
+- [x] Make explicit-path small tested commits, push approved coherent release, back up owner data before any deployment and verify every preserved file after restart and read-only live browser checks.
+- [x] Mark only the native branch complete. Keep downloaded GPT-2 lifecycle and Qwen custom-example work visible until each has its own real end-to-end acceptance.
