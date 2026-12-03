@@ -1,0 +1,3 @@
+# Actual acceptance round 6 — incomplete
+
+Frozen40-source `0f55fd38b185159631d591c3088970a3c4180be172b46ed0c4ffe1986291a912`, rootb3ccf22; workspace `/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-3snueslx`. Bothsizes goal3/Stop1/restartContinue3 reachedfinishedstates and developmentcomparisonpassed. Standardcomparison operationf0eb13ab-51e5-426d-901d-7826b4e7289e now passedstaging/launched, then failedafter8.484s withValueError beforefirstRSSsample. Confirmedchildexit-9, empty stderr. This is not the earlier verify90timeout. Exactrootcause investigation andindependentsettlement/partialnumericsaudit pending. No goal40/standardcomparison/activationclaim.
