@@ -571,3 +571,41 @@ Joined eighth/ninth deployment is live from `6309ca9` at the unchanged
 LAN address. All 316 owner files and their complete inventory were preserved.
 The read-only live browser checks passed with no write attempts, outside requests
 or page errors. See `../2026-12-03-learning-journeys/deployment.md`.
+
+## Tenth first-action and context increment
+
+Owner chose existing teaching experience, then chat-model fine-tuning, then
+training-versus-retrieval comparisons. The context question supplements that order.
+Continue within the approved learning-first design; larger tuning implementation
+awaits a concrete reviewed design. Existing retained owner data and Outpost remain
+untouched. Do not reopen completed ninth children.
+
+- `lab-sf8.13.4`: native ZIP import discovery and tokeniser-choice explanation,
+  with a measured fixed example at the choice and correct form focus. Private
+  implementer `/root/teaching_entry_review`; root integrates and reviews.
+- `lab-sf8.13.5`: actual Chat context discovery and interpretation. Reuse existing
+  script, cropped token window and table, preserving reply identity. Private
+  implementer `/root/context_entry_review`; root integrates and reviews.
+- `/root/tuning_design_recon`: read-only reuse/device/asset review and proposed
+  fine-tuning design. No new downloads or training; local cached quantised Ollama
+  weights are not a trainable upstream checkpoint. Owner approval of the order
+  is not treated as approval of an unseen technical design.
+
+Each teaching child requires an observed disposable browser baseline, bounded
+fix, meaningful regressions, desktop/390px keyboard/both-theme checks, and an
+independent review. Root owns current docs, Beads, joined checks and guarded
+deployment. Route-wide parents remain open until their full criteria are met.
+
+The owner approved the independently reviewed fine-tuning design and its separate
+1.52 GB original model download in call_18267285820d4a678fdcd69624bf44ac. The
+sequencing exception is explicit; the full model tree and two-model Outpost trial
+stay open. `lab-036.2` now owns the bounded eligibility pilot in an isolated
+workspace, with a verified asset receipt, four CPU/MPS updates and fresh-process
+resume, actual resources, enforcement probes and independent review. No device
+or export success is claimed before measurements. Teaching changes ship first.
+
+Tenth teaching children `lab-sf8.13.4` and `.5` are complete. Independent reviews
+accepted both after correcting empty-state return focus. Root verified 1,690
+web tests, types, production build, 21 documentation tests and ten real Chromium
+journeys. See `../2026-12-03-entry-context/release.md`. Commit and guarded live
+deployment follow; the Qwen eligibility pilot remains a separate in-progress task.
