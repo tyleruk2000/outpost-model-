@@ -1,6 +1,7 @@
 """Explicit whole-document preparation through the checked, owned native worker."""
 from contextlib import contextmanager
 import hashlib
+import math
 import os
 from pathlib import Path
 import shutil
@@ -115,6 +116,14 @@ class PreparationJobs:
                         if worker_unsettled(worker) or not worker.closed or worker.process.returncode!=0 or worker._failure is not None:
                             raise ValueError('Preparation child exit is unconfirmed')
                         stop();runtime.recheck();documents.recheck();source.recheck();asset.recheck(stop)
+                        timing={'operation_cpu_seconds','operation_wall_seconds'}
+                        if not isinstance(result,dict) or not timing<=set(result):
+                            raise ValueError('Preparation duration fields missing')
+                        result=dict(result)
+                        for key in timing:
+                            value=result.pop(key)
+                            if type(value) not in (int,float) or not math.isfinite(value) or not 0<=value<=900:
+                                raise ValueError('Preparation duration bound')
                         expected={'name','length','sha256','preparation_revision','base_digest','train_targets','validation_targets','available'}
                         if (set(result)!=expected or result['name']!='preparation.json' or result['available'] is not False
                                 or type(result['length']) is not int or not 1<=result['length']<=MAX_PREPARATION_BYTES

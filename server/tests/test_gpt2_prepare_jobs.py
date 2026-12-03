@@ -31,7 +31,7 @@ class Assets:
         finally:self.opened=False
 
 
-def setup(tmp_path,monkeypatch,mode='success',private=False):
+def setup(tmp_path,monkeypatch,mode='success',private=False,duration=.1):
     from modellab.fine_tuning import gpt2_prepare_jobs as module
     from modellab.fine_tuning.gpt2_runtime import checked_runtime
     info,_=dataset(tmp_path,private=private)
@@ -62,7 +62,8 @@ def setup(tmp_path,monkeypatch,mode='success',private=False):
             result=worker_result(self.document,asset);raw=json.dumps(result).encode()
             (self.job/'output/preparation.json').write_bytes(raw)
             return {'name':'preparation.json','length':len(raw),'sha256':('f'*64 if mode=='hash' else hashlib.sha256(raw).hexdigest()),
-                    'preparation_revision':result['revision'],'base_digest':'c'*64,'train_targets':1,'validation_targets':1,'available':False}
+                    'preparation_revision':result['revision'],'base_digest':'c'*64,'train_targets':1,'validation_targets':1,'available':False,
+                    'operation_cpu_seconds':duration,'operation_wall_seconds':.2}
         def close(self):
             assert not list((tmp_path/'gpt2-preparations').glob('*/info.json'))
             self.closed=True;self.process.returncode=1 if mode=='exit' else 0
@@ -190,3 +191,12 @@ def test_private_change_during_result_readiness_check_refuses(tmp_path,monkeypat
         return value
     monkeypatch.setattr(assets,'asset_view',readiness)
     with pytest.raises(Exception,match='private'):service.view(request,result,False)
+
+
+@pytest.mark.parametrize('duration',[True,-1,901,float('nan'),float('inf'),'0.1'])
+def test_preparation_refuses_invalid_native_duration(tmp_path,monkeypatch,inline,duration):
+    _,service,request,lease,_,workers=setup(tmp_path,monkeypatch,duration=duration)
+    with pytest.raises(ValueError,match='duration'):
+        service.execute(request,lease=lease,check_stop=lambda:None)
+    assert workers[0].closed
+    assert not list((tmp_path/'gpt2-preparations').glob('*/info.json'))

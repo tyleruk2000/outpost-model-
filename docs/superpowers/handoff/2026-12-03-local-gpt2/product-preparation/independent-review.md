@@ -39,3 +39,7 @@ Independently reran the original privacy/null-container probes, original replay-
 The actual metadata-only supervisor checked_sources entry point accepts all 25 locked files with source revision c878216ebcb544d8ee84f6285f2e3c7fffd9a5e28b53a972eaad80430e61060f. This is source verification, not guarded model execution.
 
 Verdict: preparation component and dispatch accepted within the declared boundaries. Prior-job guard PrepareRequest integration, conservative no-child receipt/reconciliation design, real guarded preparation evidence and final API/browser integration remain outstanding. No activation or native acceptance is implied.
+
+## Actual command timing fields — accepted narrow correction
+
+The product worker adds operation_cpu_seconds and operation_wall_seconds to command results; the supervisor returns them unchanged. PreparationJobs now requires both fields, validates literal int/float (not bool), finite values in [0,900], and removes them from a copy before applying the existing exact preparation receipt schema. This corrects the mock/real reply mismatch without loosening output identity or publication checks. Six invalid-duration regressions refuse publication after child cleanup. Independent final preparation suite: 20 passed in 1.78 seconds. Manifest change rehashes only the preparation dispatch module. Real guarded preparation remains unclaimed.
