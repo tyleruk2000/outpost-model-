@@ -16,3 +16,17 @@ reviewer regressions. It does not establish native process exit, guard execution
 source approval, numerical training or public readiness. The next checked
 supervisor authority component is being developed privately under the approved
 separate isolated preparation-acceptance design.
+
+Component3b3 is now independently accepted and archived here: explicit isolated
+preparation intent, held root/data identity, original asset verification and an
+immutable launch plan. Its review fixes cover rebound paths, actual asset bytes,
+retained ownership during failed construction and captured policy bytes. The
+author's joined checks passed154 tests; the independent review passed25 scoped
+checks, including its three original regressions. Actual native execution and
+public readiness remain unmeasured.
+
+The shared-hooks design audit identifies the later prior-job guard extension
+and its dependency inventory. Those changes invalidate the frozen GPT-2 source
+identity3907d24 and need fresh affected acceptance. Existing scheduler and
+thread-host APIs can serve preparation unchanged. No archived patch has been
+integrated during this freeze.
