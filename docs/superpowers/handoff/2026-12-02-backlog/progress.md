@@ -566,3 +566,8 @@ navigation. Final joined UI checks passed 1,684 tests and 23 relevant Chromium
 cases. See `../2026-12-03-learning-journeys/release.md`. Deployment follows after
 final documentation/build and a guarded backup. The broader audit and later
 projects remain open; no all-backlog completion claim.
+
+Joined eighth/ninth deployment is live from `6309ca9` at the unchanged
+LAN address. All 316 owner files and their complete inventory were preserved.
+The read-only live browser checks passed with no write attempts, outside requests
+or page errors. See `../2026-12-03-learning-journeys/deployment.md`.

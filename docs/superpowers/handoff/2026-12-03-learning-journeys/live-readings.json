@@ -1,0 +1,63 @@
+{
+  "readings": [
+    {
+      "width": 1440,
+      "theme": "Light",
+      "path": "/tiny-laboratory",
+      "action": "Set up starting weights",
+      "focused": true
+    },
+    {
+      "width": 1440,
+      "theme": "Light",
+      "path": "/coding-laboratory",
+      "action": "Open the Python editor",
+      "focused": true
+    },
+    {
+      "width": 1440,
+      "theme": "Dark",
+      "path": "/tiny-laboratory",
+      "action": "Set up starting weights",
+      "focused": true
+    },
+    {
+      "width": 1440,
+      "theme": "Dark",
+      "path": "/coding-laboratory",
+      "action": "Open the Python editor",
+      "focused": true
+    },
+    {
+      "width": 390,
+      "theme": "Light",
+      "path": "/tiny-laboratory",
+      "action": "Set up starting weights",
+      "focused": true
+    },
+    {
+      "width": 390,
+      "theme": "Light",
+      "path": "/coding-laboratory",
+      "action": "Open the Python editor",
+      "focused": true
+    },
+    {
+      "width": 390,
+      "theme": "Dark",
+      "path": "/tiny-laboratory",
+      "action": "Set up starting weights",
+      "focused": true
+    },
+    {
+      "width": 390,
+      "theme": "Dark",
+      "path": "/coding-laboratory",
+      "action": "Open the Python editor",
+      "focused": true
+    }
+  ],
+  "outside": [],
+  "writes": [],
+  "errors": []
+}
