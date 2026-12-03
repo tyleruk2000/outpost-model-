@@ -86,8 +86,16 @@ class ComparisonJobs:
             if type(vocab) is not int or not 1<=vocab<=65536:raise ValueError('Original dictionary bound differs')
             if pending_publication(self.runs.worker.store,run):raise ValueError('Checkpoint publication is unresolved')
             sources=[];outputs=[]
+            runtime_poll=held.enter_context(runtime.polling())
+            def poll():
+                # Copy/health callbacks must not repeatedly hash both saved
+                # states. Keep current source, permission and descriptor checks.
+                authority();budget.check();runtime_poll();receipt.recheck(authority)
+                preparation.recheck()
+                for source in sources:source.check_identity()
+                for output in outputs:output.recheck()
             def recheck():
-                authority();budget.check();runtime.recheck();receipt.recheck(authority);preparation.recheck()
+                poll();runtime.recheck();preparation.recheck()
                 for source in sources:source.recheck()
                 for output in outputs:output.recheck()
             zero=held.enter_context(open_checkpoint(self.runs.worker.store,run,0,request.zero_revision,identity=identity,check_stop=authority))
@@ -102,8 +110,9 @@ class ComparisonJobs:
                     base_digest=identity['base_digest'],files={'preparation':preparation.record('preparation.json'),'restore':restore.record('restore.safetensors')},
                     training=identity,restore_step=source.record.step,observation={'prompt':request.prompt,'prompt_ids':prompt_ids})
                 arm,output=self._arm(runtime,receipt,lease,budget,operation,{'preparation':preparation,'restore':restore},
-                    recheck,identity,asset,numerical,heldout,targets,vocab)
-                outputs.append(output);arms.append(arm);prompt_ids=arm['receipt']['prompt_ids']
+                    poll,identity,asset,numerical,heldout,targets,vocab)
+                outputs.append(output);recheck()
+                arms.append(arm);prompt_ids=arm['receipt']['prompt_ids']
             first,last=arms
             pieces={}
             for arm in arms:

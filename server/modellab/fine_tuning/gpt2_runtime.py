@@ -112,6 +112,14 @@ class CheckedRuntime:
             policy_sha256=self._identity['policy_revision'],worker_source_revision=self._identity['source_revision'],
             runtime_revision=self._identity['runtime_revision'],guard_policy_revision=self._identity['guard_revision'])
 
+    def polling(self):
+        """Hold verified execution files for frequent identity/authority checks.
+
+        Full content rechecks remain required at operation boundaries. The
+        returned context owns all descriptors and refuses use after close.
+        """
+        return _PinnedSources(self)
+
     def recheck(self):
         """Refuse after cancellation, ownership loss, source change or revocation."""
         self._stop();_lease(self._lease,self._verifier)
@@ -172,3 +180,76 @@ def checked_admission_runtime(executor,lease,*,check_stop):
     result=CheckedRuntime(executor,None,lease,verifier,check_stop,raw,identity,helpers)
     result.recheck()
     return result
+
+
+class _PinnedSources:
+    """Pin exactly verified source bytes, inventory and policy without caching trust."""
+    def __init__(self,runtime):
+        from contextlib import ExitStack
+        self.runtime=runtime;self.held=ExitStack();self.files=[];self.folders={};self.closed=True
+
+    def __enter__(self):
+        import os
+        import stat
+        from .gpt2_assets import stamp
+        runtime=self.runtime
+        try:
+            runtime.recheck()
+            sources,identity=_snapshot(runtime._executor,runtime._stop)
+            if identity!=runtime._identity:raise ValueError('Execution identity changed')
+            paths=dict(sources)
+            paths['runtime/gpt2_product/source-hashes.json']=None
+            for relative,expected in paths.items():
+                runtime._stop()
+                path=runtime._root/relative
+                folder=self.folders.get(path.parent)
+                if folder is None:
+                    folder=self.held.enter_context(HeldDirectory(path.parent));self.folders[path.parent]=folder
+                fd=os.open(path.name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=folder.fd)
+                self.held.callback(os.close,fd)
+                node=os.fstat(fd);before=stamp(node)
+                limit=65536 if expected is None else 1024*1024
+                if not stat.S_ISREG(node.st_mode) or node.st_nlink!=1 or node.st_size>limit:
+                    raise ValueError('Execution source file bound')
+                raw=os.pread(fd,limit+1,0)
+                if (len(raw)>limit or stamp(os.fstat(fd))!=before
+                        or stamp(os.stat(path.name,dir_fd=folder.fd,follow_symlinks=False))!=before):
+                    raise ValueError('Execution source changed while pinning')
+                if expected is None:
+                    if digest(strict_json(raw))!=identity['source_revision']:
+                        raise ValueError('Execution source inventory changed')
+                elif raw!=expected:raise ValueError('Execution source changed while pinning')
+                self.files.append((folder,path.name,fd,before))
+            self.closed=False
+            runtime.recheck();self.check()
+            return self.check
+        except BaseException:
+            self.__exit__(None,None,None)
+            raise
+
+    def check(self):
+        import os
+        from .gpt2_assets import stamp
+        if self.closed:raise ValueError('Execution source pins are closed')
+        runtime=self.runtime
+        runtime._stop();_lease(runtime._lease,runtime._verifier)
+        _isolation(runtime._executor,runtime._lease)
+        if runtime._executor.root!=runtime._root:raise ValueError('Execution installation changed')
+        # Isolated authority is derived from the pinned execution identity.
+        # Calling executor._approval there would rescan every source on each
+        # chunk. Its startup marker/lease root still gets checked each time.
+        if runtime._executor.acceptance is not None:
+            from .gpt2_activation import execution_authority
+            raw,_=execution_authority(runtime._executor.acceptance,runtime._identity)
+        else:raw,_=runtime._executor._approval()
+        if raw!=runtime._approval:raise ValueError('Execution approval changed')
+        for folder in self.folders.values():folder.recheck()
+        for folder,name,fd,before in self.files:
+            if (stamp(os.fstat(fd))!=before
+                    or stamp(os.stat(name,dir_fd=folder.fd,follow_symlinks=False))!=before):
+                raise ValueError('Execution source changed')
+        runtime._stop();_lease(runtime._lease,runtime._verifier)
+
+    def __exit__(self,*_):
+        self.closed=True
+        self.held.close()

@@ -437,11 +437,17 @@ class OpenCheckpoint:
     @property
     def path(self):
         self.recheck();return self._source.path
-    def recheck(self):
+    def check_identity(self):
+        """Check held index, descriptor and linked file stamps without rehashing.
+
+        Full recheck remains required before use and publication boundaries.
+        """
         if self._closed:raise ValueError('Checkpoint handle is closed')
-        self._stop();self._scope.recheck();self._source.recheck()
+        self._stop();self._scope.recheck();self._source.recheck();self._stop()
+    def recheck(self):
+        self.check_identity()
         if self._source.hash()!=self.sha256:raise ValueError('Checkpoint bytes changed')
-        self._stop()
+        self.check_identity()
     @contextmanager
     def open(self):
         self.recheck()

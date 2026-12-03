@@ -187,3 +187,90 @@ def test_actual_admission_executor_enters_shared_checked_loader(tmp_path,monkeyp
         raise Reached('shared checked loader')
     monkeypatch.setattr(gpt2_runtime,'checked_admission_runtime',checked)
     with pytest.raises(Reached):executor(None,job_parent=tmp_path,lease=lease,check_stop=lambda:None)
+
+
+def test_polling_checks_pinned_sources_without_rehashing(tmp_path,monkeypatch):
+    from modellab.fine_tuning import gpt2_runtime as module
+    executor,asset,_,_=installation(tmp_path);lease=Lease()
+    runtime=module.checked_runtime(executor,asset,lease,lease_verifier=lambda value:value is lease,check_stop=lambda:None)
+    with runtime.polling() as check:
+        with monkeypatch.context() as patch:
+            patch.setattr(module,'_snapshot',lambda *a:pytest.fail('poll rehashes source inventory'))
+            for _ in range(20):check()
+    with pytest.raises(ValueError):check()
+
+
+@pytest.mark.parametrize('change',['member','lock','policy','replace','directory','approval','lease','cancel'])
+def test_polling_refuses_source_or_authority_change(tmp_path,change):
+    from modellab.fine_tuning.gpt2_runtime import checked_runtime
+    executor,asset,_,approval=installation(tmp_path);root=copied_executor(executor,tmp_path)
+    lease=Lease();cancelled=[False]
+    def stop():
+        if cancelled[0]:raise InterruptedError('cancelled')
+    runtime=checked_runtime(executor,asset,lease,lease_verifier=lambda value:value is lease,check_stop=stop)
+    with runtime.polling() as check:
+        path=root/'server/modellab/fine_tuning/gpt2_contracts.py'
+        if change in ('member','lock','policy'):
+            if change=='lock':path=root/'runtime/gpt2_product/source-hashes.json'
+            if change=='policy':path=root/'runtime/gpt2_product/policy.json'
+            raw=path.read_bytes();path.write_bytes(raw[:-1]+bytes([raw[-1]^1]))
+        elif change=='replace':
+            raw=path.read_bytes();path.unlink();path.write_bytes(raw)
+        elif change=='directory':path.parent.rename(path.parent.with_name('moved'))
+        elif change=='approval':approval.write_text('{}')
+        elif change=='lease':lease.active=False
+        else:cancelled[0]=True
+        with pytest.raises((ValueError,OSError,RuntimeError)):check()
+
+
+def test_polling_capture_race_closes_all_source_descriptors(tmp_path,monkeypatch):
+    import os
+    from modellab.fine_tuning.gpt2_runtime import checked_runtime
+    executor,asset,_,_=installation(tmp_path);root=copied_executor(executor,tmp_path);lease=Lease()
+    runtime=checked_runtime(executor,asset,lease,lease_verifier=lambda value:value is lease,check_stop=lambda:None)
+    target=root/'server/modellab/fine_tuning/gpt2_contracts.py';inode=target.stat().st_ino
+    original=os.pread;fds=[]
+    def replaced(fd,n,offset):
+        fds.append(fd);raw=original(fd,n,offset)
+        if os.fstat(fd).st_ino==inode:
+            target.write_bytes(target.read_bytes()+b'\n# mutation during capture\n')
+        return raw
+    with monkeypatch.context() as patch:
+        patch.setattr(os,'pread',replaced)
+        with pytest.raises(ValueError,match='while pinning'):
+            with runtime.polling():pytest.fail('Changed capture entered')
+    assert fds
+    for fd in set(fds):
+        with pytest.raises(OSError):os.fstat(fd)
+
+
+def test_polling_context_closes_held_descriptors(tmp_path):
+    import os
+    from modellab.fine_tuning.gpt2_runtime import checked_runtime
+    executor,asset,_,_=installation(tmp_path);lease=Lease()
+    runtime=checked_runtime(executor,asset,lease,lease_verifier=lambda value:value is lease,check_stop=lambda:None)
+    pins=runtime.polling()
+    with pins as check:
+        check();fds=[fd for _,_,fd,_ in pins.files]
+    for fd in fds:
+        with pytest.raises(OSError):os.fstat(fd)
+
+
+from test_gpt2_activation import root as isolated_root  # noqa: E402,F401
+
+
+def test_polling_isolation_rechecks_marker_without_rescanning_sources(tmp_path,isolated_root,monkeypatch):
+    from types import SimpleNamespace
+    from modellab.fine_tuning import gpt2_runtime as module
+    from modellab.fine_tuning.gpt2_activation import open_isolated_acceptance
+    executor,asset,_,_=installation(tmp_path);lease=Lease()
+    executor.acceptance=open_isolated_acceptance(isolated_root,SimpleNamespace(enabled=False,bind='localhost'),flag='1')
+    lease.worker=SimpleNamespace(data_dir=isolated_root)
+    runtime=module.checked_runtime(executor,asset,lease,lease_verifier=lambda value:value is lease,check_stop=lambda:None)
+    with runtime.polling() as check:
+        with monkeypatch.context() as patch:
+            patch.setattr(module,'_snapshot',lambda *a:pytest.fail('isolated poll rehashes sources'))
+            check()
+            marker=isolated_root.parent/'acceptance.json'
+            raw=marker.read_bytes();marker.unlink();marker.write_bytes(raw)
+            with pytest.raises((ValueError,OSError)):check()

@@ -150,8 +150,12 @@ def comparison_runtime(structural_runtime,monkeypatch,request):
         def read(self):self.recheck();return self.raw
         def record(self,name):self.recheck();return dict(name=name,length=self.length,sha256=self.sha256)
     def checked(*args,**kwargs):
-        return SimpleNamespace(ProductWorker=CompareNative,InputFile=Input,SessionBudget=native_runtime.SessionBudget,
-            execution_identity=native_runtime.execution_identity,recheck=lambda:lease.assert_active())
+        from contextlib import contextmanager
+        @contextmanager
+        def polling():yield lambda: value.recheck()
+        value=SimpleNamespace(ProductWorker=CompareNative,InputFile=Input,SessionBudget=native_runtime.SessionBudget,
+            execution_identity=native_runtime.execution_identity,recheck=lambda:lease.assert_active(),polling=polling)
+        return value
     monkeypatch.setattr(comparison,'checked_runtime',checked,raising=False)
     provider=comparison.ComparisonJobs(runs,lease_verifier=runs.worker.verifies_auxiliary_lease)
     try:
@@ -375,3 +379,87 @@ def test_foreign_real_scheduler_lease_cannot_authorise_comparison(comparison_run
                 ticket.seal_no_native();foreign.confirm_teardown()
         ticket.finish()
     finally:other.shutdown(1)
+
+
+def test_copy_polling_does_not_rehash_saved_checkpoints(comparison_runtime,monkeypatch):
+    from modellab.fine_tuning.gpt2_publication import OpenCheckpoint
+    provider,request,lease,*_=comparison_runtime
+    original=OpenCheckpoint.recheck;arm=provider._arm;reads=[]
+    def counted(self):
+        reads.append(self.record.step)
+        return original(self)
+    def copying(*args,**kwargs):
+        check=args[6]
+        before=len(reads)
+        for _ in range(16):check()
+        assert len(reads)==before, 'copy polling hashes whole saved files repeatedly'
+        return arm(*args,**kwargs)
+    monkeypatch.setattr(OpenCheckpoint,'recheck',counted)
+    monkeypatch.setattr(provider,'_arm',copying)
+    provider.execute(request,lease=lease,check_stop=lambda:None,publish=lambda value,check:(check(),value)[1])
+    assert reads.count(0)>=4 and reads.count(2)>=4
+
+
+def test_saved_mutation_after_first_arm_refuses_second(comparison_runtime,monkeypatch):
+    provider,request,lease,owners,*_=comparison_runtime
+    arm=provider._arm;published=[]
+    def changed(*args,**kwargs):
+        value=arm(*args,**kwargs)
+        path=provider.runs.worker.store.root/request.run_id/'gpt2/checkpoints/step_0/step-0.safetensors'
+        raw=path.read_bytes();path.write_bytes(raw[:-1]+bytes([raw[-1]^1]))
+        return value
+    monkeypatch.setattr(provider,'_arm',changed)
+    with pytest.raises((ValueError,OSError)):
+        provider.execute(request,lease=lease,check_stop=lambda:None,publish=lambda value,check:published.append(value))
+    assert len(owners)==1 and not published
+
+
+@pytest.mark.parametrize('revocation',['source','private','cancel'])
+def test_copy_polling_still_refuses_current_revocation(comparison_runtime,monkeypatch,revocation):
+    from modellab.fine_tuning import gpt2_comparison as comparison
+    provider,request,lease,owners,*_=comparison_runtime
+    checked=comparison.checked_runtime;revoked=[False];published=[]
+    def runtime(*args,**kwargs):
+        value=checked(*args,**kwargs);original=value.recheck
+        def recheck():
+            if revoked[0] and revocation=='source':raise ValueError('Execution source changed')
+            original()
+        value.recheck=recheck
+        return value
+    def stop():
+        if revoked[0] and revocation=='cancel':raise InterruptedError('Cancelled')
+    def copying(*args,**kwargs):
+        revoked[0]=True
+        if revocation=='private':provider.assets.private=True
+        args[6]()
+        pytest.fail('Revoked copy callback was admitted')
+    monkeypatch.setattr(comparison,'checked_runtime',runtime)
+    monkeypatch.setattr(provider,'_arm',copying)
+    with pytest.raises((ValueError,PermissionError,InterruptedError)):
+        provider.execute(request,lease=lease,check_stop=stop,publish=lambda value,check:published.append(value))
+    assert not owners and not published
+
+
+def test_same_step_mutation_at_publication_is_refused(comparison_runtime):
+    provider,request,lease,*_=comparison_runtime
+    request=request.model_copy(update={'step':0,'expected_revision':request.zero_revision})
+    def publish(value,check):
+        path=provider.runs.worker.store.root/request.run_id/'gpt2/checkpoints/step_0/step-0.safetensors'
+        raw=path.read_bytes();path.write_bytes(raw[:-1]+bytes([raw[-1]^1]))
+        check()
+        pytest.fail('Changed saved state published')
+    with pytest.raises((ValueError,OSError)):
+        provider.execute(request,lease=lease,check_stop=lambda:None,publish=publish)
+
+
+def test_copy_polling_refuses_saved_file_mutation_before_launch(comparison_runtime,monkeypatch):
+    provider,request,lease,owners,*_=comparison_runtime
+    def copying(*args,**kwargs):
+        path=provider.runs.worker.store.root/request.run_id/'gpt2/checkpoints/step_0/step-0.safetensors'
+        raw=path.read_bytes();path.write_bytes(raw[:-1]+bytes([raw[-1]^1]))
+        args[6]()
+        pytest.fail('Changed saved source passed copy polling')
+    monkeypatch.setattr(provider,'_arm',copying)
+    with pytest.raises((ValueError,OSError)):
+        provider.execute(request,lease=lease,check_stop=lambda:None,publish=lambda value,check:value)
+    assert not owners
