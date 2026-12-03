@@ -1,0 +1,9 @@
+
+ RUN  v5.1.2 /private/tmp/lab-exact-save-review.2RX6xq/web
+
+
+ Test Files  4 passed (4)
+      Tests  13 passed | 109 skipped (122)
+   Start at  00:25:35
+   Duration  2.15s (tests 36%, transform 27%, environment 22%, setup 7%, import 7%)
+

@@ -1,0 +1,43 @@
+{
+  "base_revision": "3d84112da81e6533c080a86af33ba8668dd90343",
+  "shared_head_at_freeze": "c08f88a629bee9b416f2b809cdb8f603069dde12",
+  "files": {
+    "docs/screenshots/settings-connection-test.png": {
+      "before_sha256": null,
+      "after_sha256": "f62d7a0d0ab17303da371fc1d8b9b573d175e03f541e5d48e508557bfb5bbac3"
+    },
+    "docs/screenshots/download-plan-estimates.png": {
+      "before_sha256": null,
+      "after_sha256": "192c728dcacb2429f9fae975bd193196c4e6f85560517d990a9ff61eccd5b892"
+    },
+    "docs/superpowers/handoff/2026-12-03-backlog-sf8133-support-reading.md": {
+      "before_sha256": null,
+      "after_sha256": "a4344e35593532df580155cbdd21147a15dbfbb5ab56a6f771025282a69afea6"
+    },
+    "e2e/support-reading.spec.ts": {
+      "before_sha256": null,
+      "after_sha256": "6dc06ab5c5fada467ccc831e896e540de10333e292528663052a329fd4657228"
+    },
+    "web/src/features/downloads/DownloadPlan.tsx": {
+      "before_sha256": "514d088126009c0230679d3ef8afa08fb57b1d25ee77deb0eeaf139318aa83c0",
+      "after_sha256": "d651ef018979ed70ce0698ba1997e71314f12523dd808085d61200c0ba34d385"
+    },
+    "web/src/features/downloads/DownloadsOverview.test.tsx": {
+      "before_sha256": "e90ab843ee7bf373988e10ce1a7aad1b538119480043958a1a6a73677af24717",
+      "after_sha256": "bf6be5ae71953df18f1655432e1e7881fe0c79b30ab3e612aceb659082acfed4"
+    },
+    "web/src/features/downloads/downloads.css": {
+      "before_sha256": "0cab846d872b8074b4d728e6b747609b77d286a381ac688d56d2bf005c7bdd89",
+      "after_sha256": "6efc2a5b919b991a046eddb54066541541faad1dddbc266dddb3c8d4aec41af4"
+    },
+    "web/src/features/settings/SettingsScreen.test.tsx": {
+      "before_sha256": "b13bab5b1a793ff3432e974142a395cd63ef753c75046b68385e46a9c845d8a9",
+      "after_sha256": "e7c9878fb5f73cccdd5bee41c59e607a352da9e7f791772ccedf37f418702a13"
+    },
+    "web/src/features/settings/SettingsScreen.tsx": {
+      "before_sha256": "debb38a2c560b7b47e27e02bcc8ec477cb4093e223db609b579d45549e747398",
+      "after_sha256": "0ddae93f1495f6087ba5cd60ae45cbd7007ae5f9e189a239546ee8d34777e115"
+    }
+  },
+  "patch_sha256": "c6521fae6ae8b41499250874b677141706a34f72defea2a11bcdc056c752209d"
+}

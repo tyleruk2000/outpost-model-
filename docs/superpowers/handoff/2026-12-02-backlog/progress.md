@@ -557,3 +557,12 @@ Exact saved-step navigation (`lab-sf8.13.2`) and the bounded Settings/Downloads
 reading fixes (`lab-sf8.13.3`) are still being reviewed. They are not closed or
 reported deployed. No server source has changed since the seventh full gate.
 The joined deployment will preserve owner data and the existing access settings.
+
+Ninth scoped children are now integrated and closed: dataset/tokeniser in
+`b797c01`, support reading in `6518ade`, and exact saved-model navigation in
+`8a0fb4d`. The Run child required corrections from independent review before
+acceptance, including deep-link formats, default Back selection and focus after
+navigation. Final joined UI checks passed 1,684 tests and 23 relevant Chromium
+cases. See `../2026-12-03-learning-journeys/release.md`. Deployment follows after
+final documentation/build and a guarded backup. The broader audit and later
+projects remain open; no all-backlog completion claim.

@@ -1,0 +1,103 @@
+{
+  "base_commit": "ffe9a5f",
+  "ticket": "lab-sf8.13.2",
+  "prior_patch_sha256": null,
+  "patch_sha256": "f92a78284dec263b5c5831da23f615ce1fe71c57b601f1f835c54a5d0dda2d33",
+  "paths": [
+    {
+      "path": "e2e/model-projections.spec.ts",
+      "base_sha256": "67bb42748daaae4324c3396a9f1b6fccf59e215ce55ce8896555f64ccffdcffa",
+      "candidate_sha256": "5e5bcee8c63081e88c8e2fca47c73e3fc83d44f7e11be543faf2aad7f3336480"
+    },
+    {
+      "path": "e2e/run-reply-journey.spec.ts",
+      "base_sha256": null,
+      "candidate_sha256": "597c81e3413d93dbce4b3d0e3db5a1bc23156c5f734591c89ed974c652bd9c82"
+    },
+    {
+      "path": "web/src/components/LineChart.tsx",
+      "base_sha256": "2970ca13c930f5a3187f50a92f99785c55f5a460fa43fa9767bdb9950efb1e5d",
+      "candidate_sha256": "e713c3b8433b4554e3765780a0646693e1a3738b2aeb4d456dabb486bcc50465"
+    },
+    {
+      "path": "web/src/features/follow/FollowScreen.test.tsx",
+      "base_sha256": "616d99a5f1bcedf47bd7ac1d95b11d07c78fa0d75fa55d7a48a77a1ea414ac2c",
+      "candidate_sha256": "b9926017efcdb3ec98bc29d4fadbe84b7845f48b04a0f1df619baf701249e372"
+    },
+    {
+      "path": "web/src/features/follow/FollowScreen.tsx",
+      "base_sha256": "0f2ef84830edb30c5c7bce1266a6c91ee469ca31ac6e1963277b450a6644e7ce",
+      "candidate_sha256": "2dd3c50dcf8a88c799dae2cac15083b54e88c17e2d1e1275d02b1f9cdacecd0e"
+    },
+    {
+      "path": "web/src/features/microscope/MicroscopeScreen.test.tsx",
+      "base_sha256": "a531f6deda1057ab1f594a714deb760160e1e630ba54ef85a6571a99a4d98505",
+      "candidate_sha256": "5a86a9db4037bec7c90eb5c3954a5c2fa4e20e9f8e8ffce648dcb93a0d258565"
+    },
+    {
+      "path": "web/src/features/microscope/MicroscopeScreen.tsx",
+      "base_sha256": "57cad3a2c390ee9f39edaa45da50a4a8ecfcb6b87bbb1f08e215d0b92c293858",
+      "candidate_sha256": "1b1b3106bc008ffa21c8ed0d35b6291ac450b030d15f1528838c0c0bbc41d815"
+    },
+    {
+      "path": "web/src/features/microscope/SavedModelLesson.tsx",
+      "base_sha256": "aaa984e9cf72cd65ad758dfe4a127e2a0b50a05968c7d28df94b4cb8e115f754",
+      "candidate_sha256": "a42b7ec711cc42120e26a75ed0cea46b040d72c60453d5080081e05ec630922c"
+    },
+    {
+      "path": "web/src/features/microscope/SavedState.tsx",
+      "base_sha256": "2c148318d15370cffcb169d802628d51ccd7e54cb1dc1a26ce3a9bbf800fa8ad",
+      "candidate_sha256": "929b99ff1bf852b432c4f916047e9a11c6aab518ba66130a652a47d11e001db9"
+    },
+    {
+      "path": "web/src/features/microscope/architecture/ArchitecturePanel.tsx",
+      "base_sha256": "7f38bda227901ff410948a9ba9997e6fb8044948dba94f3fd947e67e5d0525c1",
+      "candidate_sha256": "1e16943afd1f150319322abff13674f85012f991d999d2dfde7a27be5d104495"
+    },
+    {
+      "path": "web/src/features/microscope/architecture/OperationPanel.tsx",
+      "base_sha256": "e04bca9b39be9411df6f1d6830fa51863a055b48bf3ef9049b8545bc1038f23d",
+      "candidate_sha256": "3435faba39435f7f4b49e55dfe098cbde87e49e00332b0053d7ff2b0280418fc"
+    },
+    {
+      "path": "web/src/features/microscope/architecture/OperationReadout.tsx",
+      "base_sha256": "c89fea642a07c0213be9f8dffbda4febc0b1b7f47d66f3c0d0efd396c61fba47",
+      "candidate_sha256": "fc8acf09b54b480364faa11e1c991b0de42698ad499767efa05d5f2c4096e7a7"
+    },
+    {
+      "path": "web/src/features/microscope/paths.ts",
+      "base_sha256": "d741d646236dfc6eedc74dfc28afba509a92df71ba260eb7cb4d22b0550d878a",
+      "candidate_sha256": "65a8084b568a79d2b65b2d7caf750ec2373980beec40b30e637816d40ab726d0"
+    },
+    {
+      "path": "web/src/features/microscope/tensors/TensorPanel.tsx",
+      "base_sha256": "da6e01bebbc9e4a4b2ba8b153e961ff70a3ac2fb34d3af6156d539f4ba66087b",
+      "candidate_sha256": "b53e2a3c8d39a5101578964982594a109663fa5c83b0b8b19cd5b221dcb47a8b"
+    },
+    {
+      "path": "web/src/features/runs/LayerStats.tsx",
+      "base_sha256": "2e75e586daf5d2af9cb876689dba48e7096c00e9dd5da30c4eabef62ea9ad91d",
+      "candidate_sha256": "95cbe1273610565c8c0141bdbd401dc29f9beda35d05b3834cdafe1b3e78ed0e"
+    },
+    {
+      "path": "web/src/features/runs/RunCharts.tsx",
+      "base_sha256": "6d5ed6e0cbf87e6d68d9f860650385b10504672a9574b7333e2e8317de110fa8",
+      "candidate_sha256": "e90a789caa5311fd6ecaeab505ec394000b1e48b8f9dc648b3cee5a536e1d564"
+    },
+    {
+      "path": "web/src/features/runs/RunView.tsx",
+      "base_sha256": "402328bbfa84482a87d66a3e70c88672aae625211dd9b900d11142085112fad3",
+      "candidate_sha256": "7390aab66bf6f6632ef443c402d2f6598a90bf4dd9c0b5a61b0b10376e2e94c6"
+    },
+    {
+      "path": "web/src/features/runs/Runs.test.tsx",
+      "base_sha256": "de5bf52e3fcfbfd24ffde8e445e18378c2f94021e663c77e8a0e9155741daa4e",
+      "candidate_sha256": "de1773b843cec40278fa9c2a6a0ccb4010c48157ae0c35cf3d84feab2c6919b2"
+    },
+    {
+      "path": "web/src/features/runs/runs.css",
+      "base_sha256": "547074f2794e006224cdb79d6c58b2c518d9fa728a8216e45e5e6ceb14443274",
+      "candidate_sha256": "118070375112677492ee5233e0559e6232cfb2c7b1864a54214e774274739e75"
+    }
+  ]
+}
