@@ -255,6 +255,32 @@ class ContinueRequest(Strict):
     operation_id: OperationID
 
 
+class SavedReadRequest(Strict):
+    """Explicit read bound to immutable child lineage, with fresh private consent."""
+    expected_revision: Digest
+    confirm_private: bool = False
+
+
+class SavedState(Strict):
+    """A committed step and its full publication-receipt revision, not a byte hash."""
+    step: Annotated[int, Field(ge=0, le=40)]
+    revision: Digest
+
+
+class SavedStateInfo(Strict):
+    """Checked consecutive committed states; missing or corrupt saves must refuse."""
+    run_id: CatalogueID
+    lineage_revision: Digest
+    effective_private: bool
+    states: Annotated[list[SavedState], Field(max_length=41)]
+
+    @model_validator(mode='after')
+    def consecutive_states(self):
+        if [state.step for state in self.states] != list(range(len(self.states))):
+            raise ValueError('Saved states must start at zero and remain consecutive')
+        return self
+
+
 class CompareRequest(Strict):
     run_id: CatalogueID
     zero_revision: Digest
@@ -388,7 +414,7 @@ def approval_matches(raw: bytes | None, *, shape_class: str, policy_sha256: str,
 
 
 PUBLIC_MODELS = (SourceInfo, ScanRequest, ScanReceipt, AdmissionRequest, AssetInfo, PrepareRequest,
-                 PreparationInfo, StartRequest, ContinueRequest, CompareRequest, ComparisonInfo, JobInfo, ApprovalReceipt)
+                 PreparationInfo, StartRequest, ContinueRequest, SavedReadRequest, SavedState, SavedStateInfo, CompareRequest, ComparisonInfo, JobInfo, ApprovalReceipt)
 
 
 def contract_examples() -> dict:
@@ -406,6 +432,9 @@ def contract_examples() -> dict:
         'PreparationInfo': dict(preparation_id='preparation_1', revision=digest, asset_id='asset_1', asset_revision=digest, dataset_id='0123456789ab', dataset_revision=digest, tokeniser_revision=digest, objective='continued-prose-v1', split_version='whole-document-v1', train_documents=2, validation_documents=1, train_targets=20, validation_targets=5, exclusions=[], base_training_overlap='unknown', effective_private=False, sample=dict(ids=[1], pieces=['<|endoftext|>'], labels=[1]), limits=dict(block_size=8,batch_size=4,document_limit=256,token_limit=262144,text_byte_limit=8388608), available=False, reasons=[]),
         'StartRequest': dict(preparation_id='preparation_1', preparation_revision=digest, operation_id=operation),
         'ContinueRequest': dict(expected_revision=digest, operation_id=operation),
+        'SavedReadRequest': dict(expected_revision=digest),
+        'SavedState': dict(step=0, revision=digest),
+        'SavedStateInfo': dict(run_id='0123456789ab', lineage_revision=digest, effective_private=False, states=[dict(step=0, revision=digest)]),
         'CompareRequest': dict(run_id='0123456789ab', zero_revision=digest, step=3, expected_revision=digest, prompt='', operation_id=operation),
         'ComparisonInfo': dict(run_id='0123456789ab', base_revision=digest, preparation_revision=digest, tokeniser_revision=digest, zero_revision=digest, step=3, revision=digest, policy_revision=digest, runtime_revision=digest, guard_revision=digest, source_revision=digest, prompt_ids=[1], heldout_target_count=5, zero_mean_loss=5.5, final_mean_loss=5.6, zero_next_tokens=[dict(id=1,piece='<|endoftext|>',probability=.1)], final_next_tokens=[dict(id=1,piece='<|endoftext|>',probability=.09)], timings=dict(zero_wall_seconds=.1,final_wall_seconds=.2,zero_cpu_seconds=None,final_cpu_seconds=None), resources=dict(scope='sampled_guarded_child',sample_interval_ms=125,zero_peak_sampled_rss_bytes=None,final_peak_sampled_rss_bytes=None), effective_private=False, overlap_caveat='unknown_base_training_overlap'),
         'JobInfo': dict(job_id='job_1', operation_id=operation, kind='scan', status='queued', result=None, error=None),

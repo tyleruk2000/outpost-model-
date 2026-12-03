@@ -11,7 +11,7 @@ def api():
     return gpt2_contracts
 
 
-@pytest.mark.parametrize('name',['SourceInfo','ScanRequest','ScanReceipt','AdmissionRequest','AssetInfo','PrepareRequest','PreparationInfo','StartRequest','ContinueRequest','CompareRequest','ComparisonInfo','JobInfo','ApprovalReceipt'])
+@pytest.mark.parametrize('name',['SourceInfo','ScanRequest','ScanReceipt','AdmissionRequest','AssetInfo','PrepareRequest','PreparationInfo','StartRequest','ContinueRequest','SavedReadRequest','SavedState','SavedStateInfo','CompareRequest','ComparisonInfo','JobInfo','ApprovalReceipt'])
 def test_public_contract_examples_and_extra_field_rejection(name):
     c=api();data=c.contract_examples()[name];model=getattr(c,name)
     assert model.model_validate(data).model_dump(mode='json')==data
@@ -118,3 +118,20 @@ def test_scan_file_metadata_uses_per_basename_limits():
     c=api()
     for name,limit in [('config.json',65536),('tokenizer_config.json',65536),('tokenizer.json',8388608),('merges.txt',4194304),('model.safetensors',497824776)]:
         with pytest.raises(ValueError):c.FileRecord.model_validate({'name':name,'bytes':limit+1,'sha256':'a'*64})
+
+
+def test_saved_state_read_contract_is_bounded_and_exact():
+    c=api()
+    request=c.SavedReadRequest(expected_revision='a'*64)
+    assert request.confirm_private is False
+    for extra in ({'path':'/private/model'}, {'operation_id':'12345678-1234-4234-8234-123456789abc'},
+                  {'confirm_private':1}, {'expected_revision':'A'*64}):
+        with pytest.raises(ValueError):c.SavedReadRequest.model_validate({**request.model_dump(),**extra})
+    base={'run_id':'0123456789ab','lineage_revision':'a'*64,'effective_private':True}
+    states=[{'step':i,'revision':format(i,'064x')} for i in range(41)]
+    assert len(c.SavedStateInfo.model_validate({**base,'states':states}).states)==41
+    assert c.SavedStateInfo.model_validate({**base,'states':[]}).states==[]
+    for rows in ([{'step':True,'revision':'b'*64}], states+[{'step':41,'revision':'b'*64}],
+                 [states[1]], [states[0],states[0]], [states[0],states[2]],
+                 [{**states[0],'path':'/tmp/save'}], [{'step':0,'revision':'A'*64}]):
+        with pytest.raises(ValueError):c.SavedStateInfo.model_validate({**base,'states':rows})
