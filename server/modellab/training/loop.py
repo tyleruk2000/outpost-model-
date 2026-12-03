@@ -41,6 +41,7 @@ from modellab import storage
 from modellab.datasets.input_evidence import capture_evidence, is_v1_evidence, mismatch
 from modellab.datasets.shards import EpochOrder, TokenSource
 from modellab.errors import LabError
+from modellab.fine_tuning import NATIVE_MARKER, NATIVE_TOKENISER_FILE, NATIVE_WEIGHT_FILE
 from modellab.kinds.base import TrainContext
 from modellab.model.gpt import GPT, GPTConfig
 from modellab.model.sampling import generate
@@ -297,22 +298,22 @@ def evaluate(ctx: TrainContext, model: GPT, step: int) -> dict:
     train_loss = estimate_loss(model, ctx.train_ids, batch_size, block_size, eval_seed, ctx.device)
     val_loss = estimate_loss(model, ctx.val_ids, batch_size, block_size, eval_seed, ctx.device)
 
-    prompt = ctx.tokeniser.encode(config["sample_prompt"])
-    sample_options = {"max_new_tokens": SAMPLE_TOKENS, "temperature": SAMPLE_TEMPERATURE,
-                      "seed": SAMPLE_SEED, "top_k": None, "use_cache": True}
-    picked = [draw["token"]["id"] for draw in generate(model, ctx.tokeniser, prompt, **sample_options)]
-    # `generate` leaves the model in evaluation mode; put dropout back on for training.
-    model.train()
+    sample = ""
+    sample_record = {}
+    # Metrics and their live events are readable without a model-use confirmation.
+    if NATIVE_MARKER not in config or not config["trained_on"]["dataset_private"]:
+        prompt = ctx.tokeniser.encode(config["sample_prompt"])
+        sample_options = {"max_new_tokens": SAMPLE_TOKENS, "temperature": SAMPLE_TEMPERATURE,
+                          "seed": SAMPLE_SEED, "top_k": None, "use_cache": True}
+        picked = [draw["token"]["id"] for draw in generate(model, ctx.tokeniser, prompt, **sample_options)]
+        # `generate` leaves the model in evaluation mode; put dropout back on for training.
+        model.train()
+        sample = ctx.tokeniser.decode(picked)
+        sample_record = {"sample_settings": {"prompt": config["sample_prompt"], "device": str(ctx.device), **sample_options}}
 
     return {
-        "type": "run.eval",
-        "run_id": ctx.run.id,
-        "step": step,
-        "train_loss": train_loss,
-        "val_loss": val_loss,
-        "sample": ctx.tokeniser.decode(picked),
-        "sample_settings": {"prompt": config["sample_prompt"], "device": str(ctx.device), **sample_options},
-        "layers": layer_stats(model),
+        "type": "run.eval", "run_id": ctx.run.id, "step": step, "train_loss": train_loss,
+        "val_loss": val_loss, "sample": sample, **sample_record, "layers": layer_stats(model),
     }
 
 
@@ -403,6 +404,8 @@ def verify_step_inputs(saved, run, step, expected_evidence) -> bytes:
         raise StepEvidenceMismatch("The saved step does not share the selected run's training evidence.")
     if any(config.get(key) != recorded[key] for key in ("dataset_id", "tokeniser_id")):
         raise StepEvidenceMismatch("The saved step names different training inputs.")
+    if config.get(NATIVE_MARKER) != run.config.get(NATIVE_MARKER):
+        raise StepEvidenceMismatch("The saved step and run do not share the same fine-tuning lineage.")
 
     raw = saved.get("tokeniser_bytes")
     if not isinstance(raw, bytes) or hashlib.sha256(raw).hexdigest() != recorded["tokeniser_sha256"]:
@@ -611,7 +614,8 @@ class GPTTrainingState:
     saved_evaluation: dict | None = None
 
 
-def prepare_gpt_state(config: dict, vocab_size: int, device: str, *, saved: dict | None = None) -> GPTTrainingState:
+def prepare_gpt_state(config: dict, vocab_size: int, device: str, *, saved: dict | None = None,
+                      initialise: Callable[[GPT], None] | None = None) -> GPTTrainingState:
     """Build the training objects and, for a continuation, load the actual saved state."""
     recorded_cpu_rng = None
     if saved is not None:
@@ -632,6 +636,8 @@ def prepare_gpt_state(config: dict, vocab_size: int, device: str, *, saved: dict
         torch.random.default_generator.manual_seed(config["seed"])
         model = GPT(model_config(config, vocab_size)).to(device)
         cpu_rng = torch.get_rng_state()
+    if initialise is not None:
+        initialise(model)
     optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
     generator = torch.Generator().manual_seed(config["seed"])
     completed = 0
@@ -713,7 +719,16 @@ def train_gpt(ctx: TrainContext) -> None:
                 payload = read_checkpoint(checkpoint)
             if "input_evidence" in config:
                 verify_step_inputs(payload, ctx.run, ctx.resume_step, config["input_evidence"])
-        state = prepare_gpt_state(config, ctx.tokeniser.vocab_size, ctx.device, saved=payload)
+        initialise = None
+        if ctx.resume_step is None:
+            if NATIVE_MARKER in config:
+                from modellab.fine_tuning.native import initialise_model
+                initialise = lambda model: initialise_model(ctx, model)
+            elif any(os.path.lexists(ctx.store.root / ctx.run.id / name)
+                     for name in (NATIVE_WEIGHT_FILE, NATIVE_TOKENISER_FILE)):
+                raise LabError("native_seed_changed", "The run's starting evidence has lost its fine-tuning record.",
+                               "Restore the original run record or create a new fine-tuning run.", status=409)
+        state = prepare_gpt_state(config, ctx.tokeniser.vocab_size, ctx.device, saved=payload, initialise=initialise)
         del payload
     model, optimiser, generator = state.model, state.optimiser, state.generator
     weight_measurement = (WeightUpdateMeasurement(optimiser, ctx.device)

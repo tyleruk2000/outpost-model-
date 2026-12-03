@@ -32,6 +32,7 @@ import math
 import threading
 import time
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,18 +45,20 @@ from modellab import hardware
 from modellab.config import pick_device
 from modellab.datasets.encoded import EncodeStopped, token_source
 from modellab.datasets.input_evidence import capture_evidence, mismatch
-from modellab.datasets.provenance import trained_on
+from modellab.datasets.provenance import require_private_training_confirmation, trained_on
 from modellab.datasets.shards import TokenSource, check_sampling
 from modellab.datasets.store import using_dataset
 from modellab import retention_host
 from modellab.errors import LabError
 from modellab.events import EventBus
+from modellab.fine_tuning import NATIVE_MARKER
 from modellab.kinds import registry
 from modellab.kinds.base import ModelKind, TrainContext
 from modellab.kinds.gpt_kind import GPTKind, mature_rng_overhead
 from modellab import locations
+from modellab.ngram.limits import MAX_TOKENISER_BYTES
 from modellab.tokenisers.base import Tokeniser
-from modellab.tokenisers.store import get_tokeniser, read_ready_tokeniser
+from modellab.tokenisers.store import ReadyTokeniser, get_tokeniser, read_ready_tokeniser
 from modellab.training.embedding import EmbeddingTrainingState
 from modellab.training.embedding_input import (
     CHECKPOINT_LIMIT, INPUT_EVIDENCE, EmbeddingInputs, checkpoint_destination, encoder_settings, recorded_settings,
@@ -75,6 +78,9 @@ from modellab.training.minilm_loop import MiniLMTraining, open_minilm_training
 from modellab.training.minilm_saved import ensure_checkpoint_space, latest_committed_step
 from modellab.training.runs import RunInfo, RunStatus, RunStore, require_full_checkpoint
 from modellab.training.weight_updates import weight_update_budget
+
+if TYPE_CHECKING:
+    from modellab.fine_tuning.native import NativeAdmission
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +117,7 @@ class TrainInputs:
             if isinstance(ids, TokenSource):
                 ids.close()
 
-    def measure(self, data_dir: Path, config: dict, should_stop=None) -> dict:
+    def measure(self, data_dir: Path, config: dict, should_stop=None, *, max_tokeniser_bytes=None) -> dict:
         """Hash both open splits and their source text with the bytes of the training tokeniser."""
         if self.tokeniser_bytes is None:
             # A caller may have constructed TrainInputs with the original three fields.
@@ -120,7 +126,8 @@ class TrainInputs:
                 raise mismatch("The supplied tokeniser differs from the saved tokeniser.")
             self.tokeniser_bytes = ready.raw
         self.evidence = capture_evidence(data_dir, config, self.tokeniser_bytes, self.train_ids, self.val_ids,
-                                         should_stop=should_stop, vocab_size=self.tokeniser.vocab_size)
+                                         should_stop=should_stop, vocab_size=self.tokeniser.vocab_size,
+                                         max_tokeniser_bytes=max_tokeniser_bytes)
         return self.evidence
 
     def sizes(self) -> tuple[int, int]:
@@ -131,7 +138,7 @@ class TrainInputs:
 
 
 def prepare_inputs(data_dir: Path, config: dict, should_stop: Callable[[], bool] | None = None, *,
-                   map_above: int | None = None) -> TrainInputs:
+                   map_above: int | None = None, ready: ReadyTokeniser | None = None) -> TrainInputs:
     """Load the tokeniser named in `config` and both splits of its dataset as token ids.
 
     The ids are encoded once per dataset and tokeniser and kept as shards
@@ -146,7 +153,7 @@ def prepare_inputs(data_dir: Path, config: dict, should_stop: Callable[[], bool]
     if "dataset_id" not in config or "tokeniser_id" not in config:
         return TrainInputs(tokeniser=None, train_ids=None, val_ids=None)
     check_sampling(config)
-    ready = read_ready_tokeniser(data_dir, config["tokeniser_id"])
+    ready = ready or read_ready_tokeniser(data_dir, config["tokeniser_id"])
 
     def encode(split) -> TokenSource:
         if should_stop is not None and should_stop():
@@ -166,6 +173,9 @@ def prepare_training_inputs(data_dir: Path, kind_id: str, config: dict,
                             should_stop: Callable[[], bool] | None = None, *, recorded=False) -> TrainInputs:
     """Choose checked corpus inputs before the legacy tokeniser/dataset path."""
     if kind_id == "gpt":
+        if recorded and NATIVE_MARKER in config:
+            from modellab.fine_tuning.native import open_recorded_inputs
+            return open_recorded_inputs(data_dir, config, should_stop)
         # Check before any encoding, since GPT validates against opened splits.
         read_mode = config.get("token_read_mode", "auto")
         if read_mode not in ("auto", "mapped"):
@@ -200,6 +210,9 @@ def _recorded(data_dir: Path, new) -> dict:
     """The config a new run is stored with: its settings, and what it trains on, so a
     result can be traced to the exact data (`provenance.trained_on`). Worked out here,
     when the run is made, and never again."""
+    if NATIVE_MARKER in new.config and (new.kind != "gpt" or new.native is None):
+        _reject_native_marker(new.config)
+    tokeniser_limit = MAX_TOKENISER_BYTES if new.native is not None else None
     if "tiny_laboratory" in new.config and not new.tiny:
         raise LabError("bad_config", "The tiny laboratory supplies its own worker operation.",
                        "Initialise a model in Tiny model laboratory.", status=422)
@@ -220,7 +233,7 @@ def _recorded(data_dir: Path, new) -> dict:
     if new.inputs is None or new.inputs.train_ids is None:
         return new.config
     try:
-        provenance = trained_on(data_dir, new.config, len(new.inputs.train_ids))
+        provenance = trained_on(data_dir, new.config, len(new.inputs.train_ids), max_tokeniser_bytes=tokeniser_limit)
     except FileNotFoundError:
         # The tokeniser can be deleted until a run records its id. Report that
         # through the same not-found error as the initial input check.
@@ -232,10 +245,12 @@ def _recorded(data_dir: Path, new) -> dict:
             labels[f"{role}_location_name"] = locations.location_name(data_dir, lid)
     config = {**new.config, **labels, "trained_on": provenance}
     if new.kind == "gpt":
-        evidence = new.inputs.measure(data_dir, config)
+        evidence = new.inputs.measure(data_dir, config, max_tokeniser_bytes=tokeniser_limit)
         if (provenance["tokeniser_sha256"] != evidence["tokeniser_sha256"]
                 or provenance["dataset_fingerprint"] != evidence["dataset_fingerprint"]):
             raise mismatch("The training inputs changed while the run was being prepared.")
+        if new.native is not None:
+            new.native.validate_record(evidence, provenance)
         config["input_evidence"] = evidence
         # The lesson admission route supplies the marker. Put it in the record
         # made here too, so an old arbitrary setting cannot give a run lesson semantics.
@@ -326,9 +341,16 @@ def check_can_train(data_dir: Path, kind_id: str, config: dict, inputs: TrainInp
     return inputs
 
 
+def _reject_native_marker(config: dict) -> None:
+    if NATIVE_MARKER in config:
+        raise LabError("bad_config", "Fine-tuning supplies its own starting evidence.",
+                       "Start from a saved GPT step using fine-tuning.", status=422)
+
+
 def admit_run(worker: "TrainingWorker", kind: str, config: dict, *,
               prepare: Callable[[Path, str, dict], TrainInputs] = check_can_train) -> RunInfo:
     """The shared HTTP and Python admission path, with queue capacity checked twice."""
+    _reject_native_marker(config)
     worker.check_queue_room()
     inputs = prepare(worker.data_dir, kind, config)
     [run] = worker.create_runs([NewRun(kind, config, inputs)])
@@ -491,6 +513,7 @@ class NewRun:
     inputs: TrainInputs
     experiment: dict | None = None
     tiny: bool = field(default=False, kw_only=True)
+    native: "NativeAdmission | None" = field(default=None, kw_only=True)
     run_id: str | None = None  # chosen beforehand with `RunStore.new_id`, or None for a new one
 
 
@@ -763,9 +786,12 @@ class TrainingWorker:
         if run.kind != "gpt":
             return None
         if "input_evidence" in run.config:
-            if inputs.measure(self.data_dir, run.config, should_stop) != run.config["input_evidence"]:
+            tokeniser_limit = MAX_TOKENISER_BYTES if NATIVE_MARKER in run.config else None
+            if inputs.measure(self.data_dir, run.config, should_stop, max_tokeniser_bytes=tokeniser_limit) != run.config["input_evidence"]:
                 raise mismatch("The current training inputs differ from those recorded at admission.")
         if step is None:
+            if NATIVE_MARKER in run.config:
+                return _PreparedCheckpoint(None, run.config, None)
             return None
         with self.store.open_step(run, step, full_checkpoint=True) as entry, entry.for_kind() as path:
             version = step_file_version(entry.stat())
@@ -812,6 +838,11 @@ class TrainingWorker:
         if run.kind == "gpt":
             if inputs.evidence != run.config.get("input_evidence"):
                 raise mismatch("The run's recorded inputs changed before it could start.")
+            if step is None and NATIVE_MARKER in run.config:
+                if checkpoint is None or checkpoint.run_config != run.config or checkpoint.state is not None:
+                    raise mismatch("The fine-tuning run changed before its first launch.")
+                self.store.rewind(run.id, 0)
+                return
             if (checkpoint is None) != (step is None):
                 raise mismatch("The selected full checkpoint changed before the run could start.")
             if checkpoint is not None:
@@ -862,6 +893,8 @@ class TrainingWorker:
         # queue) does not wait for the inputs to load.
         with self._changed:
             run, selected = self._startable(run_id, resume, step)
+            if NATIVE_MARKER in run.config and not confirm_private:
+                require_private_training_confirmation(run.config)
             if run.kind == "minilm":
                 require_minilm_confirmation(recorded_minilm(run.config)[1].private, confirm_private)
             if run.config.get("tiny_laboratory") == 1:
@@ -957,11 +990,12 @@ class TrainingWorker:
             # Inputs loaded outside this lock. Their tokeniser may have been deleted
             # before we could record the run that now needs it.
             for new in runs:
-                if new.inputs is not None and new.inputs.tokeniser is not None:
+                if new.native is None and new.inputs is not None and new.inputs.tokeniser is not None:
                     get_tokeniser(self.data_dir, new.config["tokeniser_id"])
             start_first = not self._busy()
             created = [
-                self.store.create(new.kind, config, new.experiment, new.run_id)
+                (new.native.publish(self.store, config) if new.native is not None else
+                 self.store.create(new.kind, config, new.experiment, new.run_id))
                 for new, config in zip(runs, configs, strict=True)
             ]
             waiting = created[1:] if start_first else created

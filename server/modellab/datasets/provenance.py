@@ -23,7 +23,7 @@ def _text_hashes(directory, info) -> tuple[str, dict]:
     return records.fingerprint(hashes, [], records.SPLIT_RULE), hashes
 
 
-def trained_on(data_dir, config: dict, train_tokens: int | None = None) -> dict:
+def trained_on(data_dir, config: dict, train_tokens: int | None = None, *, max_tokeniser_bytes: int | None = None) -> dict:
     """What a run with `config` trains on, exactly, for its config: the dataset (its
     fingerprint, privacy mark, split text hashes and cleaning steps),
     the tokeniser (the hash of its `tokeniser.json`) and how windows are sampled, with
@@ -34,10 +34,15 @@ def trained_on(data_dir, config: dict, train_tokens: int | None = None) -> dict:
 
     from modellab.datasets.shards import check_sampling, sampling_plan
     from modellab.datasets.store import dataset_dir, get_dataset
+    from modellab.tokenisers.store import tokeniser_sha256
 
     info = get_dataset(data_dir, config["dataset_id"])
     fingerprint, texts = _text_hashes(dataset_dir(data_dir, info.id), info)
-    tokeniser = Path(data_dir) / "tokenisers" / config["tokeniser_id"] / "tokeniser.json"
+    if max_tokeniser_bytes is None:
+        path = Path(data_dir) / "tokenisers" / config["tokeniser_id"] / "tokeniser.json"
+        tokeniser_digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    else:
+        tokeniser_digest = tokeniser_sha256(data_dir, config["tokeniser_id"], max_bytes=max_tokeniser_bytes)
     return {
         "dataset_id": info.id,
         "dataset_name": info.name,
@@ -47,7 +52,7 @@ def trained_on(data_dir, config: dict, train_tokens: int | None = None) -> dict:
         "text_sha256": texts,
         "cleaning": [{"name": step["name"], "options": step["options"]} for step in (info.cleaning or {}).get("steps", [])],
         "tokeniser_id": config["tokeniser_id"],
-        "tokeniser_sha256": hashlib.sha256(tokeniser.read_bytes()).hexdigest(),
+        "tokeniser_sha256": tokeniser_digest,
         "sampling": check_sampling(config),
         "sampling_plan": (
             sampling_plan(config, train_tokens) if all(key in config for key in ("batch_size", "block_size", "steps")) else None
@@ -65,6 +70,20 @@ def private_training_warning(config: dict) -> dict[str, str] | None:
     recorded = config.get("trained_on")
     if not isinstance(recorded, dict) or recorded.get("dataset_private") is not True:
         return None
+    from modellab.fine_tuning import NATIVE_MARKER
+
+    lineage = config.get(NATIVE_MARKER)
+    privacy = lineage.get("privacy") if isinstance(lineage, dict) else None
+    source = lineage.get("source") if isinstance(lineage, dict) else None
+    if (isinstance(privacy, dict) and privacy.get("parent_private") is True and privacy.get("dataset_private") is False
+            and isinstance(source, dict) and isinstance(source.get("run_id"), str) and type(source.get("step")) is int):
+        return {
+            "code": "private_training_data",
+            "dataset_id": recorded.get("dataset_id", ""),
+            "dataset_name": recorded.get("dataset_name", ""),
+            "message": (f"This model started from the private saved model {source['run_id']!r}, step {source['step']}. "
+                        "It may repeat parts of private training text."),
+        }
     dataset_id = recorded.get("dataset_id", "")
     dataset_name = recorded.get("dataset_name") or dataset_id or "Unknown dataset"
     return {

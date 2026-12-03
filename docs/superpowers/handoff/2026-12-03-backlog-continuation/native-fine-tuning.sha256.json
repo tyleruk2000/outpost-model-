@@ -1,0 +1,15 @@
+{
+  "base": "551c293",
+  "patch_sha256": "c02b2f6a1b16a2bdb829d31750d534b842652987b0b9ec42a25b34e6dd2e476d",
+  "files": {
+    "server/modellab/app.py": "9732135ac569b4f7a8cf362e953dab64e8c77275099277ede79361ab94791316",
+    "server/modellab/datasets/provenance.py": "a80f747cb6fa151a788055278c1008f996e5424fc953f4835f55a3cb2114165e",
+    "server/modellab/fine_tuning/__init__.py": "33b80b34562f1be11ba921d540bb81b126217fadef921a952c514db63e341e85",
+    "server/modellab/fine_tuning/native.py": "b602f7a80929a0d67b6fb6bfea4e08e2b7e95a27bba59b7707e1253333abf434",
+    "server/modellab/fine_tuning/native_routes.py": "ed762e41317ce5fc1d900c68ead96149b0bcf43db78352db38d2cb7205bc6c5b",
+    "server/modellab/inspect/checkpoint.py": "a2f9e2b3f649e4a03ff05b18d6348756f2097d4c60783224542d09888179dd8a",
+    "server/modellab/training/loop.py": "8d8bfc503191a01a8d0e90e73d76cb0d9ceb5182deb5f62d4f369a78519515c4",
+    "server/modellab/training/worker.py": "3658bd402a0ad5f61dfb56abbd9c2769a8dc4d518f6b48d0be6d04e3af4b5181",
+    "server/tests/test_native_fine_tuning.py": "562aec804d14c4e97b5c96b3a8523d4513dd3500e8d259bc791e629c86ba6398"
+  }
+}

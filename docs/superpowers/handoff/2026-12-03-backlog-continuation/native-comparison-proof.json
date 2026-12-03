@@ -1,0 +1,268 @@
+{
+  "parent_and_zero_prompt": {
+    "input_ids": [
+      7,
+      6,
+      5,
+      1,
+      4,
+      3,
+      2
+    ],
+    "a_revision": "be870b1d8149b04ed37ba2adb4d427f5847621bb880b14c76cff89c07d42b268",
+    "b_revision": "2dc40c24d0707a9e7144ed867b0b34c0574e67bf817b809300f8232ac290cd3e",
+    "a_logits": [
+      -0.10263872891664505,
+      -0.05936693400144577,
+      0.372713178396225,
+      -0.0033708959817886353,
+      0.061653003096580505,
+      -0.04018218442797661,
+      -0.07085111737251282,
+      0.05714801698923111
+    ],
+    "b_logits": [
+      -0.10263872891664505,
+      -0.05936693400144577,
+      0.372713178396225,
+      -0.0033708959817886353,
+      0.061653003096580505,
+      -0.04018218442797661,
+      -0.07085111737251282,
+      0.05714801698923111
+    ]
+  },
+  "parent_and_final_prompt": {
+    "input_ids": [
+      7,
+      6,
+      5,
+      1,
+      4,
+      3,
+      2
+    ],
+    "a_revision": "be870b1d8149b04ed37ba2adb4d427f5847621bb880b14c76cff89c07d42b268",
+    "b_revision": "22c7acf588e2d1a5838425e857d564054c35f0db0c4e917551934d68092a9f46",
+    "a_logits": [
+      -0.10263872891664505,
+      -0.05936693400144577,
+      0.372713178396225,
+      -0.0033708959817886353,
+      0.061653003096580505,
+      -0.04018218442797661,
+      -0.07085111737251282,
+      0.05714801698923111
+    ],
+    "b_logits": [
+      -0.1007506251335144,
+      -0.049326203763484955,
+      0.3776276111602783,
+      0.017110280692577362,
+      0.03827549144625664,
+      -0.0305178239941597,
+      -0.06460466235876083,
+      0.06550760567188263
+    ]
+  },
+  "direct_different_dataset_score_http": 409,
+  "direct_different_dataset_error": {
+    "error": {
+      "code": "matched_score_incompatible",
+      "message": "The saves have different verified validation text, prepared IDs or frozen vocabularies.",
+      "hint": "Choose causal GPT saves with one verified held-back split and vocabulary."
+    }
+  },
+  "matched_child_zero_and_final": {
+    "version": 1,
+    "mode": "cpu_eval_uncached",
+    "dtype": "float32",
+    "metric": "nats_per_target",
+    "population": {
+      "split": "validation",
+      "text_sha256": "105f3af0e977e911f454421e8d2467dbbc099d1d80b47d75240a40d67c898890",
+      "ids_sha256": "346f3e2adaa5544de7a5d1328f7470d3cc7c371284ab6d68d319a14728fc1f44",
+      "tokeniser_sha256": "481e7eb931fd315adef990b5b7f55d655dac6825c2ba32465686d3ddf242d590",
+      "target_ids_sha256": "6ae170fcd195e3b35960538f66b337bef755b5c8b46a8c08242e87179d43d2fd",
+      "first_index": 1,
+      "targets": 8,
+      "max_history": 8
+    },
+    "primary": {
+      "source": {
+        "run_id": "3b399e0a8b7c",
+        "step": 0,
+        "revision": "2dc40c24d0707a9e7144ed867b0b34c0574e67bf817b809300f8232ac290cd3e",
+        "format": "checkpoint"
+      },
+      "dataset_id": "8f914c5f1109",
+      "dataset_fingerprint": "b8309ff01eb41167dc2fca41ee791e076e00074aa9bed5e4968ecb285f0b3ca8",
+      "mean_nats_per_target": 2.0831648390752235
+    },
+    "comparison": {
+      "source": {
+        "run_id": "3b399e0a8b7c",
+        "step": 4,
+        "revision": "22c7acf588e2d1a5838425e857d564054c35f0db0c4e917551934d68092a9f46",
+        "format": "checkpoint"
+      },
+      "dataset_id": "8f914c5f1109",
+      "dataset_fingerprint": "b8309ff01eb41167dc2fca41ee791e076e00074aa9bed5e4968ecb285f0b3ca8",
+      "mean_nats_per_target": 2.086243167356833
+    },
+    "prefix": [
+      {
+        "id": 5,
+        "text": "d",
+        "kind": "piece",
+        "bytes_hex": null
+      },
+      {
+        "id": 6,
+        "text": "e",
+        "kind": "piece",
+        "bytes_hex": null
+      },
+      {
+        "id": 7,
+        "text": "f",
+        "kind": "piece",
+        "bytes_hex": null
+      },
+      {
+        "id": 1,
+        "text": " ",
+        "kind": "piece",
+        "bytes_hex": null
+      },
+      {
+        "id": 2,
+        "text": "a",
+        "kind": "piece",
+        "bytes_hex": null
+      },
+      {
+        "id": 3,
+        "text": "b",
+        "kind": "piece",
+        "bytes_hex": null
+      },
+      {
+        "id": 4,
+        "text": "c",
+        "kind": "piece",
+        "bytes_hex": null
+      },
+      {
+        "id": 1,
+        "text": " ",
+        "kind": "piece",
+        "bytes_hex": null
+      },
+      {
+        "id": 5,
+        "text": "d",
+        "kind": "piece",
+        "bytes_hex": null
+      }
+    ],
+    "examples": [
+      {
+        "index": 1,
+        "target": {
+          "id": 6,
+          "text": "e",
+          "kind": "piece",
+          "bytes_hex": null
+        },
+        "history": 1,
+        "primary_loss": 2.002383904391908,
+        "comparison_loss": 2.009817909248956
+      },
+      {
+        "index": 2,
+        "target": {
+          "id": 7,
+          "text": "f",
+          "kind": "piece",
+          "bytes_hex": null
+        },
+        "history": 2,
+        "primary_loss": 2.01532230789441,
+        "comparison_loss": 2.022054052913451
+      },
+      {
+        "index": 3,
+        "target": {
+          "id": 1,
+          "text": " ",
+          "kind": "piece",
+          "bytes_hex": null
+        },
+        "history": 3,
+        "primary_loss": 2.1734234455916326,
+        "comparison_loss": 2.1558972202845794
+      },
+      {
+        "index": 4,
+        "target": {
+          "id": 2,
+          "text": "a",
+          "kind": "piece",
+          "bytes_hex": null
+        },
+        "history": 4,
+        "primary_loss": 2.2952068108465458,
+        "comparison_loss": 2.3098693035562867
+      },
+      {
+        "index": 5,
+        "target": {
+          "id": 3,
+          "text": "b",
+          "kind": "piece",
+          "bytes_hex": null
+        },
+        "history": 5,
+        "primary_loss": 2.0651702994933667,
+        "comparison_loss": 2.057283757261782
+      },
+      {
+        "index": 6,
+        "target": {
+          "id": 4,
+          "text": "c",
+          "kind": "piece",
+          "bytes_hex": null
+        },
+        "history": 6,
+        "primary_loss": 2.043882268235068,
+        "comparison_loss": 2.0597927867056955
+      },
+      {
+        "index": 7,
+        "target": {
+          "id": 1,
+          "text": " ",
+          "kind": "piece",
+          "bytes_hex": null
+        },
+        "history": 7,
+        "primary_loss": 2.1513767869590623,
+        "comparison_loss": 2.1492857322292265
+      },
+      {
+        "index": 8,
+        "target": {
+          "id": 5,
+          "text": "d",
+          "kind": "piece",
+          "bytes_hex": null
+        },
+        "history": 8,
+        "primary_loss": 1.9185528891897945,
+        "comparison_loss": 1.9259445766546874
+      }
+    ]
+  }
+}

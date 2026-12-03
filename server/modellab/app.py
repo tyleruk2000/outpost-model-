@@ -39,6 +39,7 @@ from modellab.knowledge.retrieval_types import SearchReceipt
 from modellab.tiny.routes import router as tiny_router
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
+from modellab.fine_tuning.native_routes import router as native_fine_tuning_router
 from modellab.hosts import TrustedHostMiddleware
 from modellab.inspect import (
     model_debugger_routes, model_projections_routes, model_prompt_routes, model_state_routes, model_target_routes,
@@ -360,6 +361,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(tokenisers_routes.router)
     app.include_router(kinds_routes.router)
     app.include_router(runs_routes.router)
+    app.include_router(native_fine_tuning_router)
     app.include_router(inspect_routes.router)
     app.include_router(model_state_routes.router)
     app.include_router(model_target_routes.router)

@@ -1,0 +1,28 @@
+[
+  {
+    "input_privacy": {
+      "parent_private": true,
+      "dataset_private": false,
+      "private": true
+    },
+    "persisted_sample_length": 0,
+    "published_sample_length": 0,
+    "persisted_numeric_val_loss": 2.0906015753746034,
+    "ordinary_training_sample_length": 200,
+    "unconfirmed_model_state_http": 403,
+    "confirmed_model_state_http": 200
+  },
+  {
+    "input_privacy": {
+      "parent_private": false,
+      "dataset_private": true,
+      "private": true
+    },
+    "persisted_sample_length": 0,
+    "published_sample_length": 0,
+    "persisted_numeric_val_loss": 2.0906015753746034,
+    "ordinary_training_sample_length": 200,
+    "unconfirmed_model_state_http": 403,
+    "confirmed_model_state_http": 200
+  }
+]

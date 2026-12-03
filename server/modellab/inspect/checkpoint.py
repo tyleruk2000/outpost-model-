@@ -1,4 +1,7 @@
 """An exact, short-lived CPU view of one or two selected saved GPT states."""
+from __future__ import annotations
+
+import hashlib
 import os
 import re
 from collections.abc import Callable, Iterator
@@ -135,12 +138,15 @@ class Observation:
     """Only immutable facts leave the read callback. The CPU state expires on return."""
 
     def __init__(self, manifest: Manifest, weights: dict[str, torch.Tensor],
-                 optimiser: optim.OptimiserInfo | None = None, moments: dict[str, optim.Moments] | None = None):
+                 optimiser: optim.OptimiserInfo | None = None, moments: dict[str, optim.Moments] | None = None,
+                 *, source_check: _ClaimCheck | None = None, frozen_tokeniser: bytes | None = None):
         self._manifest = manifest
         self._weights: dict[str, torch.Tensor] | None = weights
         self._catalogue: tuple[tensors.TensorInfo, ...] | None = None
         self._optimiser = optimiser
         self._moments = moments
+        self._source_check = source_check
+        self._frozen_tokeniser = frozen_tokeniser
 
     @property
     def manifest(self) -> Manifest:
@@ -199,9 +205,37 @@ class Observation:
         array = state.first_moment if kind == "first_moment" else state.second_moment
         return tensors.measure(array, entry, window, include_statistics), state.step
 
+    def require_finite_weights(self) -> None:
+        """Reject a native training start if a selected parameter is non-finite."""
+        if self._weights is None:
+            raise RuntimeError("This checkpoint observation has closed.")
+        for entry in self.tensor_catalogue():
+            if not bool(torch.isfinite(self._weights[entry.name]).all()):
+                raise LabError("native_weights_not_finite", "A selected weight is not finite.",
+                               "Choose another saved step.", status=409)
+
+    def starting_evidence(self, stream) -> tuple[str, bytes]:
+        """Write the bounded unique FP32 arrays by canonical name, with the exact tokeniser."""
+        if self._weights is None or self._frozen_tokeniser is None:
+            raise RuntimeError("This checkpoint observation has closed.")
+        digest = hashlib.sha256()
+        for entry in sorted(self.tensor_catalogue(), key=lambda item: item.name):
+            raw = self._weights[entry.name].detach().numpy().astype("<f4", copy=False).tobytes()
+            stream.write(raw)
+            digest.update(raw)
+        return digest.hexdigest(), self._frozen_tokeniser
+
+    def source_check(self) -> _ClaimCheck:
+        """Keep only a descriptor recheck for the publication of a checked copy."""
+        if self._source_check is None:
+            raise RuntimeError("This checkpoint observation has closed.")
+        return self._source_check
+
     def _close(self):
         self._weights = None
         self._moments = None
+        self._source_check = None
+        self._frozen_tokeniser = None
 
 
 def _run(store: RunStore, run_id: str, request: StateRequest) -> RunInfo:
@@ -326,6 +360,8 @@ class _ClaimCheck:
     request: StateRequest
     source: SaveIdentity
     run_identity: bytes
+    private: bool
+    input_evidence: dict
 
     def __call__(self) -> None:
         with _pin_descriptor(self.store, self.source.run_id, self.request, self.source.format,
@@ -347,7 +383,9 @@ def _claim_check(store: RunStore, selected: _Selection) -> _ClaimCheck:
     """Keep a short source identity and its explicit authorisation for one ready job."""
     source = SaveIdentity(run_id=selected.run.id, step=selected.request.step,
                           format=selected.format, version=selected.version)
-    return _ClaimCheck(store, selected.request, source, selected.run_identity)
+    config = selected.run.config
+    return _ClaimCheck(store, selected.request, source, selected.run_identity,
+                       config["trained_on"]["dataset_private"], config["input_evidence"])
 
 
 def _recheck(store: RunStore, selected: _Selection):
@@ -469,7 +507,8 @@ def _measure(store: RunStore, selected: _Selection, measure: Callable[[Observati
             optimiser, moments = optim.inspect(raw_optimiser, schema, weights, manifest.step,
                                                 manifest.settings.learning_rate, manifest.settings.weight_decay)
             del raw_optimiser
-    observation = Observation(manifest, weights, optimiser, moments)
+    observation = Observation(manifest, weights, optimiser, moments,
+                              source_check=_claim_check(store, selected), frozen_tokeniser=tokeniser.raw)
     del checked, weights, schema, moments, tokeniser
     try:
         return measure(observation)
