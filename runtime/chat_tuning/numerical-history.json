@@ -1,0 +1,113 @@
+{
+  "asset_revision": "78c18f2779924e2f9427fd085d00022d91d7865a660777f35a047de7069cfd8f",
+  "devices": {
+    "cpu": {
+      "checkpoints": [
+        {
+          "all_tensors_bitwise_equal": true,
+          "restored_file_sha256": "669d11ed191984de5ffd6be1c8d2ba5fe33f672be39ade81bb7de989fef169e7",
+          "restored_tensors_sha256": "caea7e385a3b7a0fceeeeb92be5efa555baab82d29f4a03d5f2001cba01704cc",
+          "step": 8,
+          "tensor_count": 449,
+          "uninterrupted_file_sha256": "d1cfe89b3010ffceb0c1a86ea5e309501447ef75f55e2fe437046c193ae3dc47",
+          "uninterrupted_tensors_sha256": "caea7e385a3b7a0fceeeeb92be5efa555baab82d29f4a03d5f2001cba01704cc"
+        },
+        {
+          "all_tensors_bitwise_equal": true,
+          "restored_file_sha256": "643b000382fde03046823e154330a6ab01cf7c050a1a3d97e58cb4f4cb3d0522",
+          "restored_tensors_sha256": "08cefc38f91d989ea047a346c511938dc153fc55796411aafe8c54ea466d5ff5",
+          "step": 12,
+          "tensor_count": 449,
+          "uninterrupted_file_sha256": "d541010d74cc591a0df5eb1d7df012508285ee5325f3806663bbc67410641451",
+          "uninterrupted_tensors_sha256": "08cefc38f91d989ea047a346c511938dc153fc55796411aafe8c54ea466d5ff5"
+        }
+      ],
+      "restored_from": 4,
+      "subsequent_losses_identical": true,
+      "supervisors": [
+        {
+          "child_exit_confirmed": true,
+          "profile_revision": "806d5d88a27ce22f554c1fd65b25d53f1bdd9e00e383adca69a901f31ad3ade2",
+          "return_code": 0,
+          "sha256": "afbc502815cdbf9fe059f2a019e1d5196b31a430fe16890a1e401544eb621429"
+        },
+        {
+          "child_exit_confirmed": true,
+          "profile_revision": "a18262f05130d9c12df1b20377b9cb5b79e84d33d844ca32c1a704f5b4a90d18",
+          "return_code": 0,
+          "sha256": "1f4044818bd0d531f796881eb6310d0c7c9e7de10bda4335bd07aadec38ec275"
+        }
+      ],
+      "updates": 12
+    },
+    "mps": {
+      "checkpoints": [
+        {
+          "all_tensors_bitwise_equal": true,
+          "restored_file_sha256": "a06626b066122457cd77ab691e83be2f7b4379fe40dda5e57f87edbf85426edd",
+          "restored_tensors_sha256": "74285a3ea9dcb53ceb5f886ca965e10b5ff2d40dfdb28571f55508c7d8230a17",
+          "step": 8,
+          "tensor_count": 450,
+          "uninterrupted_file_sha256": "28d4c2e1857c788144bc696eeacfcbca5dce83c48defa059967cedfb4c1b0cf4",
+          "uninterrupted_tensors_sha256": "74285a3ea9dcb53ceb5f886ca965e10b5ff2d40dfdb28571f55508c7d8230a17"
+        },
+        {
+          "all_tensors_bitwise_equal": true,
+          "restored_file_sha256": "a6fad8bdba90b27d5c144873a8d3984082bf1ebdd1ecf007ed36d37f59478d3f",
+          "restored_tensors_sha256": "f2810ac4e34bbf74cbd9e4e37a03dd6129ed45d952690cd4039efa5f0d1ae640",
+          "step": 12,
+          "tensor_count": 450,
+          "uninterrupted_file_sha256": "08e7c6cff9d86ff8da3a0ba2e4c6a643601ba1e96a755cdfc7f2e1527538de69",
+          "uninterrupted_tensors_sha256": "f2810ac4e34bbf74cbd9e4e37a03dd6129ed45d952690cd4039efa5f0d1ae640"
+        }
+      ],
+      "restored_from": 4,
+      "subsequent_losses_identical": true,
+      "supervisors": [
+        {
+          "child_exit_confirmed": true,
+          "profile_revision": "1351c48e7c9f3e8500734ba87ebe580c58824b4687e100a73f5bbe823158203d",
+          "return_code": 0,
+          "sha256": "beb48b1afbe1a8b41a4d30853c4749ddfcf4562b782ae09b03b260274b245831"
+        },
+        {
+          "child_exit_confirmed": true,
+          "profile_revision": "4bb2d5e00bda98424997db915ebe63ea4ec15aca4b6e133258867e00e05f0d7f",
+          "return_code": 0,
+          "sha256": "9a46c7327873d4db1cf9bc7af9c5bf1c8fe5e75762c1d1afb1b1385225591935"
+        }
+      ],
+      "updates": 12
+    }
+  },
+  "guard_policy_revision": "ebb0c9bc9d481f147274c4f5cb6904a38bf63fd852becc4711b02b8d5c2fabe5",
+  "independent_review": {
+    "path": "docs/superpowers/handoff/2026-12-03-backlog-continuation/qwen-worker/fix1-review.md",
+    "sha256": "7acb858c28b6326de6a9a40058906478c5242b9bafc48c2aeffcdc5812edfa87"
+  },
+  "inference_available": false,
+  "origins": {
+    "fix1-evidence-hashes.json": "45b3b545e906b5339706c60f90272b3ff3ef510d1f437fbb89f754bf13d4ccf1",
+    "fix1-measurement-summary.json": "82934b4987a732eacdc3dbb755fbcfd5403e995a9c645659dbef30fe43d3b3ff",
+    "fix1-parity-summary.json": "956a0c4bec6c07133e336d621e06a3aacbcb64e44fd5aba085a98d29c9f56b32"
+  },
+  "platform": {
+    "hardware": "Apple M2 Max",
+    "machine": "arm64",
+    "macos_version": "15.6.1",
+    "system": "Darwin"
+  },
+  "recipe_revision": "6af2f4c832c36bfa9f17b4c02b5730395264f00b73f2664a7bf9731d8a0d0a39",
+  "runtime": {
+    "peft": "0.18.1",
+    "python": "3.13",
+    "safetensors": "0.8.0",
+    "tokenizers": "0.22.2",
+    "torch": "2.15.0",
+    "transformers": "4.57.6"
+  },
+  "runtime_revision": "f6b5c784a9d272b5e88ffc18568cee9a8bbf4e3b9b13a79496fe751dbacbd42e",
+  "scope": "authored 12-update same-device restart proof; not live admission or inference",
+  "source_revision": "63b4b7c3e8a971109635ba75bc737d913a1ec40b86260707825bb3e912c205c3",
+  "version": "qwen-numerical-history-v1"
+}

@@ -341,3 +341,23 @@ simultaneous temporary writes to 1 GiB. Reply/request/stderr limits are
 measured usage or eligibility. If a proof exceeds them, preserve the refusal
 and adjudicate before any change; do not silently increase limits. GPT-2 and
 Qwen heavy jobs share the inherited ownership lock and run sequentially.
+
+Lightweight Qwen helper/history component independently accepted and integrated:
+six exact files, 151 combined root contract/assets/supervisor/helper checks
+passed in 3.28 seconds. Actual CPU and MPS checks both returned FP32 4.0 and
+were reaped, without opening model assets. Accepted numerical training source
+is unchanged; the helper separately pins its own code, reused supervisor and
+compact numerical-history receipt. Reports and observed check DTOs are under
+`qwen-device-probe/`. The passive dependency stat walk measured about 1.27 s
+per call in review; Task 3 routes must keep it off the async event loop.
+
+Bead `lab-036.4` is closed for this component acceptance. `lab-036.5` remains
+in progress for registry/queue/exact publication and app integration; `.6` is
+in progress for UI migration and the still-unimplemented real held-back
+evaluator. The live release remains native own-model fine-tuning.
+
+Root's two new app-registration tests currently fail as expected because these
+routes are not registered yet: passive Setup must start no process, and an
+explicit device check without assets must refuse before starting a process.
+The uncommitted tests belong to root's later app/reset integration, not this
+accepted helper component. They must turn green before the product release.

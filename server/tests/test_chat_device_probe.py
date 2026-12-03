@@ -1,0 +1,134 @@
+import importlib.util
+import pytest
+
+def test_history_is_bound_to_accepted_numerical_source():
+    assert importlib.util.find_spec('modellab.tuning.chat_device_probe') is not None,'lightweight probe is missing'
+    from modellab.tuning.chat_device_probe import verified_numerical_history
+    cpu,revision=verified_numerical_history('cpu')
+    mps,other=verified_numerical_history('mps')
+    assert revision==other
+    assert cpu['source_revision']=='63b4b7c3e8a971109635ba75bc737d913a1ec40b86260707825bb3e912c205c3'
+    assert [v['tensor_count'] for v in cpu['device_history']['checkpoints']]==[449,449]
+    assert [v['tensor_count'] for v in mps['device_history']['checkpoints']]==[450,450]
+
+def test_historical_check_refuses_runtime_lie():
+    assert importlib.util.find_spec('modellab.tuning.chat_device_probe') is not None,'lightweight probe is missing'
+    from modellab.tuning.chat_device_probe import validate_probe_observation
+    from modellab.tuning import chat_lesson_contract as c
+    observed=dict(mps=None,device='cpu',dtype='float32',result=4.0,runtime=c.RUNTIME,
+        system='Darwin',machine='arm64',macos_version='15.6.1',hardware='Apple M2 Max',
+        network_errno=1,outside_read_errno=1,outside_write_errno=1,
+        model_opened=False,training_performed=False,inference_available=False)
+    validate_probe_observation(observed,'cpu')
+    for field,bad in [('device','mps'),('dtype','float16'),('result',float('nan')),('result',3.0),('runtime',{}),('system','Linux'),('network_errno',0),('model_opened',True)]:
+        with pytest.raises(ValueError):validate_probe_observation({**observed,field:bad},'cpu')
+
+@pytest.mark.parametrize('change',['missing','changed','source'])
+def test_history_refuses_missing_or_stale_proof(tmp_path,monkeypatch,change):
+    from modellab.tuning import chat_device_probe as p
+    if change=='source':monkeypatch.setattr(p.process,'checked_sources',lambda:'0'*64)
+    else:
+        monkeypatch.setattr(p,'ROOT',tmp_path)
+        if change=='changed':
+            target=tmp_path/p.HISTORY_PATH;target.parent.mkdir(parents=True);target.write_text('{}')
+    with pytest.raises(ValueError):p.verified_numerical_history('cpu')
+
+def test_helper_lock_detects_modified_helper_and_supervisor(tmp_path,monkeypatch):
+    import shutil
+    from modellab.tuning import chat_device_probe as p
+    original=p.ROOT
+    for name in (*p.LOCK_MEMBERS,p.LOCK_PATH):
+        dest=tmp_path/name;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(original/name,dest)
+    monkeypatch.setattr(p,'ROOT',tmp_path)
+    assert p.verified_probe_sources()
+    supervisor=tmp_path/'server/modellab/tuning/chat_process.py';supervisor.write_text(supervisor.read_text()+'\n# changed\n')
+    with pytest.raises(ValueError):p.verified_probe_sources()
+
+def test_missing_runtime_refuses_before_launch(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    from modellab.tuning import chat_device_probe as p
+    history,revision=p.verified_numerical_history('cpu')
+    monkeypatch.setattr(p,'verified_numerical_history',lambda device:(history,revision))
+    monkeypatch.setattr(p,'verified_probe_sources',lambda:'a'*64)
+    monkeypatch.setattr(p,'ROOT',tmp_path)
+    monkeypatch.setattr(p.platform,'system',lambda:'Darwin');monkeypatch.setattr(p.platform,'machine',lambda:'arm64')
+    monkeypatch.setattr(p.platform,'mac_ver',lambda:('15.6.1','',''))
+    monkeypatch.setattr(p.subprocess,'check_output',lambda *a,**kw:'Apple M2 Max\n')
+    def forbidden(*a,**kw):pytest.fail('missing runtime launched a child')
+    monkeypatch.setattr(p.subprocess,'Popen',forbidden)
+    with pytest.raises(ValueError,match='runtime missing'):p.DeviceProbe(SimpleNamespace(asset_revision=p.c.ASSET_REVISION),'cpu')
+
+def test_platform_refuses_before_launch(monkeypatch):
+    from types import SimpleNamespace
+    from modellab.tuning import chat_device_probe as p
+    monkeypatch.setattr(p.platform,'system',lambda:'Linux')
+    def forbidden(*a,**kw):pytest.fail('unsupported platform launched a child')
+    monkeypatch.setattr(p.subprocess,'Popen',forbidden)
+    with pytest.raises(ValueError,match='platform'):p.DeviceProbe(SimpleNamespace(asset_revision=p.c.ASSET_REVISION),'cpu')
+
+@pytest.mark.parametrize('failure',['deadline','stop','pressure'])
+def test_probe_subclass_reaps_during_idle(tmp_path,monkeypatch,failure):
+    import subprocess,sys,time,psutil
+    from types import SimpleNamespace
+    from modellab.tuning import chat_device_probe as p
+    w=object.__new__(p.DeviceProbe)
+    w.process=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,bufsize=0)
+    w.creation_time=psutil.Process(w.process.pid).create_time();w.lock_fd=None;w.sequence=0;w.buffer=b'';w.stderr=b''
+    w.samples=[];w.checkpoint_observations=[];w.closed=False;w.started=time.monotonic();w.job=tmp_path
+    w._probe_deadline=w.started+(.05 if failure=='deadline' else 600);w.stage_deadline=w.started+600
+    w.profile_revision='a'*64;w.source_revision='b'*64;w.signal_outcome=None;w.stop_reason=None;w._caller_check_stop=lambda:None
+    if failure=='stop':
+        def stop():raise InterruptedError('probe cancelled')
+        w._caller_check_stop=stop
+    if failure=='pressure':monkeypatch.setattr(p.process.psutil,'virtual_memory',lambda:SimpleNamespace(available=0))
+    try:
+        w._start_watchdog();deadline=time.monotonic()+2
+        while not w.closed and time.monotonic()<deadline:time.sleep(.01)
+        assert w.closed and w.process.poll() is not None
+        with pytest.raises((TimeoutError,InterruptedError,RuntimeError)):w.close()
+        assert not w._watchdog_thread.is_alive()
+    finally:w.abort()
+
+def helper_module():
+    import importlib.util
+    from modellab.tuning.chat_device_probe import ROOT,PROBE_PATH
+    spec=importlib.util.spec_from_file_location('fixed_probe_test',ROOT/PROBE_PATH)
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    return module
+
+def test_native_helper_refuses_runtime_mismatch_before_torch(tmp_path,monkeypatch):
+    helper=helper_module()
+    monkeypatch.setattr(helper.importlib.metadata,'version',lambda name:'wrong-version')
+    with pytest.raises(ValueError,match='runtime mismatch'):helper.observe(tmp_path,'cpu')
+
+def test_probe_allocator_retention_and_limit():
+    from types import SimpleNamespace
+    helper=helper_module()
+    driver=[1000]
+    torch=SimpleNamespace(mps=SimpleNamespace(driver_allocated_memory=lambda:driver[0],current_allocated_memory=lambda:8,recommended_max_memory=lambda:10000))
+    samples=helper.DeviceMemory(torch,False);samples.active=True
+    samples.read();driver[0]=5
+    for _ in range(16000):samples.read()
+    value=samples.close()
+    assert value['sample_count']==16001 and value['peak_driver_bytes']==1000
+    assert value['driver_bytes']==5 and not hasattr(samples,'samples')
+    driver[0]=12*2**30+1
+    with pytest.raises(ValueError,match='driver limit'):samples.read()
+
+def test_runtime_install_fingerprint_detects_package_file_change_without_process(tmp_path,monkeypatch):
+    from modellab.tuning import chat_device_probe as p
+    assert hasattr(p,'runtime_install_fingerprint'),'passive runtime fingerprint missing'
+    root=tmp_path/'venv';python=root/'bin/python';python.parent.mkdir(parents=True);python.write_bytes(b'interpreter')
+    (root/'pyvenv.cfg').write_text('version = 3.13.0\n')
+    site=root/'lib/python3.13/site-packages';site.mkdir(parents=True)
+    for name,version in p.c.RUNTIME.items():
+        if name=='python':continue
+        dist=site/f'{name}-{version}.dist-info';dist.mkdir()
+        (dist/'METADATA').write_text(f'Name: {name}\nVersion: {version}\n')
+        (dist/'RECORD').write_text(f'{name}.py,,\n')
+        (site/f'{name}.py').write_text('# package code\n')
+    def forbidden(*a,**kw):pytest.fail('passive fingerprint spawned a process')
+    monkeypatch.setattr(p.subprocess,'Popen',forbidden)
+    before=p.runtime_install_fingerprint(python)
+    (site/'torch.py').write_text('# changed package code\n')
+    assert p.runtime_install_fingerprint(python)!=before

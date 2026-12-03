@@ -1,0 +1,9 @@
+{
+  "device-probe.patch": "4f7d547dd3c7684d335c100d18f11f031e36352ee174be0f635cc9d80d9579bf",
+  "examples/standard_tools/chat_tuning_device/probe.py": "813501758d826ff1738a9f698d2c91507247855478fa92ffaac7d50aeb963f23",
+  "runtime/chat_tuning/numerical-history.json": "05698ee7ffbb88a8cc1988e3071ad29cddbc32d8daa422366295f4d6820d2635",
+  "runtime/chat_tuning_device/README.md": "ea5cf2e6c244836c7d278ad9ac391ec622ddcb62f240ef764c52f4ab71888965",
+  "runtime/chat_tuning_device/source-hashes.json": "8ddd5b875acdb8a408990c87c24675ee696e18291d03e41710215df03f040257",
+  "server/modellab/tuning/chat_device_probe.py": "483dc2457159601b5852210ef9c41668dd0354b6c4d52ac3875f834b1cb2ea72",
+  "server/tests/test_chat_device_probe.py": "e53825e10f1e03428dfbb699095d5f32b4a2a848db73705c6546ce1f253cfbb0"
+}
