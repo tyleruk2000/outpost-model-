@@ -343,7 +343,7 @@ class Server:
             try:sampler.confirm_server_exit(self.starts)
             except BaseException as error:
                 self._custody_unconfirmed=True
-                write(self.root/'evidence'/f'server-{self.starts}-custody-unconfirmed.json',{'exception_type':type(error).__name__,'confirmed':False})
+                write(self.root/'evidence'/f'server-{self.starts}-custody-unconfirmed.json',{'exception_type':type(error).__name__,'confirmed':False,'settlement':sampler.settlement_evidence})
                 raise
 
 
@@ -366,7 +366,7 @@ class Sampler:
     """Sample aggregate bytes/RSS and exact process identities, never watchdog joins."""
     def __init__(self,root,server):
         self.root,self.server=root,server;self.stop=threading.Event();self.error=None
-        self.lock=threading.RLock();self.identities={};self.cleanup_error=None
+        self.lock=threading.RLock();self.identities={};self.cleanup_error=None;self.settlement_evidence=None
     def sample_once(self):
         import psutil
         with self.lock:
@@ -388,18 +388,35 @@ class Sampler:
                 except (psutil.NoSuchProcess,psutil.AccessDenied):record['process_sample_unavailable']=True
             record['available_memory_bytes']=psutil.virtual_memory().available
             self.output.write(canonical(record)+b'\n');self.output.flush()
-    def require_sampled_exits(self):
+    def require_sampled_exits(self,timeout=5.):
         import psutil
+        if type(timeout) not in (int,float) or not math.isfinite(timeout) or not 0<=timeout<=5:raise ValueError('Settlement wait must be bounded to five seconds')
         with self.lock:
             if not self.identities:raise ValueError('No sampled process identities to confirm')
-            for pid,created in self.identities:
-                try:
-                    process=psutil.Process(pid)
-                    if process.create_time()==created and process.is_running():raise ValueError('Sampled process identity is still live')
-                except psutil.NoSuchProcess:pass
-            return {'sampled_process_identities_exited':True,
-                    'identities':[{'pid':pid,'created_at':created,'role':role} for (pid,created),role in self.identities.items()],
-                    'scope':'Only sampled PID/creation identities; unobserved short-lived processes and Python watchdog joins are not established.'}
+            identities=[{'pid':pid,'created_at':created,'role':role} for (pid,created),role in self.identities.items()]
+            started=time.monotonic();deadline=started+timeout
+            while True:
+                remaining=[]
+                self.settlement_evidence={'timeout_seconds':timeout,'elapsed_seconds':time.monotonic()-started,
+                                          'remaining_identities':remaining,'unknown_identities':[]}
+                for identity in identities:
+                    try:
+                        process=psutil.Process(identity['pid'])
+                        if process.create_time()==identity['created_at'] and process.is_running():remaining.append(identity)
+                    except psutil.ZombieProcess:remaining.append(identity)
+                    except psutil.NoSuchProcess:pass
+                    except (psutil.AccessDenied,OSError) as error:
+                        self.settlement_evidence['unknown_identities'].append(identity)
+                        self.settlement_evidence['elapsed_seconds']=time.monotonic()-started
+                        raise ValueError('Cannot inspect sampled process identity during settlement') from error
+                now=time.monotonic();self.settlement_evidence['elapsed_seconds']=now-started
+                if not remaining and (timeout==0 or now<=deadline):
+                    return {'sampled_process_identities_exited':True,'identities':identities,
+                            'settlement':self.settlement_evidence,
+                            'scope':'Only sampled PID/creation identities; unobserved short-lived processes and Python watchdog joins are not established.'}
+                if now>=deadline:
+                    raise ValueError('Sampled process identity is still live or unconfirmed at settlement timeout')
+                time.sleep(min(.05,deadline-now))
     def confirm_server_exit(self,sequence):
         with self.lock:
             if self.server.process is not None:raise ValueError('Server must be reaped before custody evidence')

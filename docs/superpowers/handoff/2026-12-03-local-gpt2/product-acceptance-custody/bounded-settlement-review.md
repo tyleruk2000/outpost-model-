@@ -1,0 +1,9 @@
+# Bounded sampler settlement — independent acceptance
+
+Accepted the narrow proof-only patch `0f5668ca35dee315da61b1e147cecd5a22442ab9f0de63e54431f91f0cb48a9b`. Verified package patch and both candidate file hashes; runner is `b97534492396c151f4cf0914c22c624a9d40e70cc972454fa5f2c0cd7699422b`. No production source, policy or source-lock change.
+
+The poll loop uses one monotonic deadline, defaults to five seconds, bounds sleeps to 50 ms and refuses invalid/unbounded arguments. Each observation matches PID plus creation time; reuse is distinguished, zombie exceptions remain pending before the NoSuchProcess handler, and inaccessible identities refuse immediately. A late observation cannot turn an expired positive timeout into success. Failure retains remaining/unknown identities, and the existing unresolved-custody flag prevents restart. Native-flock confirmation occurs only after successful sampled-identity settlement. The loop sends no signals and does not guess process names.
+
+Independent verification: supplied sampler plus fault dependency suites **62 passed, 1 skipped in 1.71s**. Two additional deterministic probes (late missing observation after deadline; ZombieProcess subclass ordering) **2 passed in 0.90s**, retained at `/private/tmp/test_gpt2_settlement_review.py`. Real-app opt-in explicitly disabled. Only harmless process/private-lock/disposable-file tests ran; no model, app, or global-native-lock job.
+
+No actionable findings. The separate fault sampler retains immediate observation and should receive its own reviewed bounded-settlement change before later actual fault stages if needed; this patch does not alter it. Acceptance is limited to harness behaviour: it does not identify the historical round2 PID, relabel failed evidence, establish unobserved process/watchdog settlement, or constitute round3 API acceptance.

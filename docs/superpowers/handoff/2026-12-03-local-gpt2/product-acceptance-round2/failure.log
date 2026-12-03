@@ -1,0 +1,33 @@
+/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-axrlwnd5
+Traceback (most recent call last):
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 529, in execute
+    result[source['source_id']]=scenario(api,server,prepared,source['source_id'],40 if source['source_id']=='standard' else 3)
+                                ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 467, in scenario
+    original_config=stopped['config'];server.close();server.start()
+                                      ~~~~~~~~~~~~^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 343, in close
+    try:sampler.confirm_server_exit(self.starts)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 408, in confirm_server_exit
+    value=self.require_sampled_exits();value['native_lock']=probe_native_lock();value['server_sequence']=sequence
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 398, in require_sampled_exits
+    if process.create_time()==created and process.is_running():raise ValueError('Sampled process identity is still live')
+                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: Sampled process identity is still live
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 571, in <module>
+    if __name__=='__main__':raise SystemExit(main())
+                                             ~~~~^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 568, in main
+    return execute(args)
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 538, in execute
+    try:server.close()
+        ~~~~~~~~~~~~^^
+  File "/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/gpt2_product/acceptance.py", line 328, in close
+    if self._custody_unconfirmed:raise ValueError('Recorded process or native lock custody is unresolved')
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: Recorded process or native lock custody is unresolved

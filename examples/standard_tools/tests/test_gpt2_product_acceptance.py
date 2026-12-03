@@ -274,7 +274,7 @@ def test_sampled_identity_is_creation_bound_and_live_process_refuses(tmp_path):
             rows=[json.loads(line) for line in (root/'evidence/resources.jsonl').read_bytes().splitlines()]
             expected={'pid':process.pid,'created_at':psutil.Process(process.pid).create_time(),'role':'server'}
             assert expected in rows[-1]['process_identities']
-            with pytest.raises(ValueError,match='live'):sampler.require_sampled_exits()
+            with pytest.raises(ValueError,match='live'):sampler.require_sampled_exits(timeout=0)
     finally:process.terminate();process.wait(5)
     assert sampler.require_sampled_exits()['sampled_process_identities_exited'] is True
 
@@ -391,3 +391,61 @@ def test_sampler_cleanup_preserves_primary_api_error_separately(tmp_path,monkeyp
     assert result['execution_error']=={'type':'ValueError','message':'actual API failure'}
     assert result['sampler_cleanup_error']=={'type':'OSError','message':'sampler write failure'}
     assert result['acceptance_complete'] is False
+
+
+def test_delayed_harmless_exit_settles_within_bound(tmp_path):
+    from types import SimpleNamespace
+    import subprocess
+    import threading
+    import time
+    import sys
+    import psutil
+    a=module();process=subprocess.Popen([sys.executable,'-c','import time;time.sleep(.2)'])
+    sampler=a.Sampler(a.new_workspace(tmp_path),SimpleNamespace(process=None))
+    sampler.identities[(process.pid,psutil.Process(process.pid).create_time())]='child'
+    reaper=threading.Thread(target=process.wait);reaper.start();started=time.monotonic()
+    try:
+        proof=sampler.require_sampled_exits(timeout=1.)
+        assert proof['sampled_process_identities_exited'] is True
+        assert proof['settlement']['remaining_identities']==[]
+        assert .05<time.monotonic()-started<1.5
+    finally:
+        reaper.join(2)
+        if process.poll() is None:process.terminate();process.wait(5)
+    assert not reaper.is_alive()
+
+
+def test_live_harmless_child_times_out_without_signal_and_names_identity(tmp_path):
+    from types import SimpleNamespace
+    import subprocess
+    import sys
+    import time
+    import psutil
+    a=module();process=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'])
+    created=psutil.Process(process.pid).create_time();sampler=a.Sampler(a.new_workspace(tmp_path),SimpleNamespace(process=None))
+    sampler.identities[(process.pid,created)]='child';started=time.monotonic()
+    try:
+        with pytest.raises(ValueError,match='timeout'):sampler.require_sampled_exits(timeout=.1)
+        assert .08<=time.monotonic()-started<1.
+        assert process.poll() is None
+        assert sampler.settlement_evidence['remaining_identities']==[{'pid':process.pid,'created_at':created,'role':'child'}]
+    finally:process.terminate();process.wait(5)
+
+
+def test_unreadable_sampled_identity_refuses_immediately(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    import psutil
+    import time
+    a=module();sampler=a.Sampler(a.new_workspace(tmp_path),SimpleNamespace(process=None));sampler.identities[(123,1.)]='child'
+    def denied(pid):raise psutil.AccessDenied(pid)
+    monkeypatch.setattr(psutil,'Process',denied);started=time.monotonic()
+    with pytest.raises(ValueError,match='inspect'):sampler.require_sampled_exits(timeout=1.)
+    assert time.monotonic()-started<.5
+    assert sampler.settlement_evidence['unknown_identities'][0]['pid']==123
+
+
+@pytest.mark.parametrize('timeout',[-.1,5.01,float('nan'),True])
+def test_settlement_never_accepts_unbounded_wait(tmp_path,timeout):
+    from types import SimpleNamespace
+    a=module();sampler=a.Sampler(a.new_workspace(tmp_path),SimpleNamespace(process=None))
+    with pytest.raises(ValueError,match='bounded'):sampler.require_sampled_exits(timeout=timeout)
