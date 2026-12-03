@@ -1,0 +1,61 @@
+{
+  "files": {
+    "server/modellab/tuning/chat_evaluation.py": {
+      "before": "e2e6b4159f1d19c4a3ee54137bfce85f0256212c55dfe312005b11b8c76207c4",
+      "after": "47252fe595806939201926af56e1a1b87601cc649357ce0fac2cc368b6e5d1be"
+    },
+    "server/modellab/tuning/chat_device_probe.py": {
+      "before": "483dc2457159601b5852210ef9c41668dd0354b6c4d52ac3875f834b1cb2ea72",
+      "after": "b50b0e4fd7a0a12f16f5de3b9f8ef09882e6f1dce1e8d36667e36d9095791d9c"
+    },
+    "server/modellab/tuning/chat_custody.py": {
+      "before": null,
+      "after": "a7bd40f3c6115c0c04419e48978d65e13416e1b9c68a7cd581ecf2050ca2ccf4"
+    },
+    "runtime/chat_tuning_evaluator/source-hashes.json": {
+      "before": "6c286b27ff9cbfdab59673435b0c4ea91a4bfaa0dd7b5489471898e86b7b89c7",
+      "after": "c9063f0245afe1f60eea92f9c1ab6984167936b8cc9cb2031c5c4d4707cb997d"
+    },
+    "runtime/chat_tuning_device/source-hashes.json": {
+      "before": "8ddd5b875acdb8a408990c87c24675ee696e18291d03e41710215df03f040257",
+      "after": "b175af230e7a97f080f002230f89f4ba94e8c641c5b6b85f9ad781c8cbc67ce8"
+    },
+    "server/tests/test_chat_tuning_custody.py": {
+      "before": null,
+      "after": "2134430f23eb1f76aa2dca4568339ffffa6485b819cb376aa4343cbe57253aab"
+    }
+  },
+  "evaluator_revision": "f332ec8c456764d79f6ab0ab6cd84928373bd94f90a4d1d94b034b90ace7d0a7",
+  "probe_revision": "1fdb168a50d8bffea5117f01bdc10236b5943c29f166e908cc7a6e78c97e5769",
+  "training_revision": "63b4b7c3e8a971109635ba75bc737d913a1ec40b86260707825bb3e912c205c3",
+  "patch_sha256": "6701ea3b363fede073dfcac10d8927612b57357537e68b361953e62089ee893c",
+  "artifacts": {
+    "custody.patch": "6701ea3b363fede073dfcac10d8927612b57357537e68b361953e62089ee893c",
+    "report.md": "da7bc6ae76509c351592fe871ebd7a900457c1e83dadd74c067aa9a9ea3955bd",
+    "red.log": "0271d543059f48d811b15a39dfeb6627dd97600265eb00a76560d8473c2c85c0",
+    "green.log": "435d2a4d1b90904aa0b0148d473a049a37374b6ac5f128015bb42e286fa5205b",
+    "focused.log": "ec63a1283350c8c7e885a7bb8acf78aad8199c9bd8616f8ef437581b38cd51e6",
+    "service-custody.log": "37b860e01ea124ce592f2ed6f9bec097e4325937a720a3bfcf390b6512b5b02d",
+    "probe-results.json": "7dc0977bdfcf655c012904f7d1f8ff93cabe84f6fe7b37c2d25448aacb70be93",
+    "probes.log": "e815e1fabd3dd89259098815ed90864ed49742684bad0830115f78f0bd437cc0",
+    "cpu-real.log": "529633592847e0c82050c85e33b1e7782b52bd654b123d660515ba8a8f57df1c",
+    "mps-real.log": "503518b299034c819eeeb57e2a96c6e2f34a26d89c3b42b4a92e7dc45d407583",
+    "real/cpu/comparison.json": "e47b7402764dbef82896e3fc71720fde609b7ecbc8cf0a78cd1641001a78ef96",
+    "real/mps/comparison.json": "f50bedbdf7ac3a6cd012a13dceaf217ccdae884c42bf34d65fd0deddbeea18f0",
+    "verified-real-summary.json": "d023d893be12ea4c1355522adcbbd694ccdbc4a01546c3e15326176514b1306a",
+    "verification.log": "70066d3c88733cd090d597d34976d6862a370d7d5408a9a57c4debbc34cdcd72",
+    "passive.log": "b01b714907c8f83266d532a9e53b54a1af174d3466034f8f92c86d8485d81b6b",
+    "run_probes.py": "f8d7c7c3ea15bb4d7adf980a6e13e8a0df8845c8cf173f72b8c2320734b22035",
+    "run_real.py": "65aac1422092aac316e5f4886f08446bc0a2f288a55c60db54626d9a46083a12",
+    "verify_real.py": "ee912878fbcb2ab92ceb3e5b549ab4de0708f213a46e5b633a037ac37453ef67",
+    "verify_passive.py": "1b018564e74e30936c21e3faf2cebed6a97c8f70142e0ef54ed8992581e58ae4",
+    "probes/mps/probe-lbqatl62/completed-evidence.json": "f99a5178e4d2487c98439be72f6fa23228fdb5baaaa5e4368cdd6d4468211b5e",
+    "probes/cpu/probe-2sy4dexk/completed-evidence.json": "c1a2131dcd44a4bf6d12920095271add311f7a7c821438d0bb2b2ecfc193dc26",
+    "probes/mps/probe-lbqatl62/supervisor.json": "9e46098f5baee7a7b5af3f40f98ec5590fcbc19db3fd8d7216c49734ce368e98",
+    "probes/cpu/probe-2sy4dexk/supervisor.json": "f24f8112cc0f0876d426ea55d40b7f67b9be553df1f5a75e1dd7f87f7fe22b7f",
+    "real/mps/jobs/base-rg1ckoyt/supervisor.json": "d9a4c0b097d698074d7cba58a123197ea1ecaf800890394afe5e7deb0b6bba41",
+    "real/mps/jobs/tuned-0bb6pw3f/supervisor.json": "cc5f7a1ab5becbb9a44d0d66ac0ef5bc7a07964b3ef6d18cd908ad802f8f5132",
+    "real/cpu/jobs/base-9p_2o9hg/supervisor.json": "3bea7f54e37d0a24a62c0170d9e859af055697857f914bb86d7ed92142398a44",
+    "real/cpu/jobs/tuned-jj30da4p/supervisor.json": "08b819b8e85717d5e0b05314e919d66a31e173b06c137e694ccd638b63978582"
+  }
+}

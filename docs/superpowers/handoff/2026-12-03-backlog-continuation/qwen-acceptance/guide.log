@@ -1,0 +1,9 @@
+Device check: cpu float32 probe result 4.0
+Preparation: 4f266e8c698c47871093b8ca2abd8f95b00e543f94aa7a7756aa0c235baf56e8
+Training row IDs: ['cedar-sensor', 'birch-shelf', 'willow-label', 'juniper-tag']
+New run: adb530cba251
+Saved steps: [0, 1, 4, 8, 12]
+Comparison: complete None
+Saved comparison response: available None
+Exact comparison receipt: f8d0eb31e17e6338e0b986a33e2c3572e6722bdf41c42e3f3149ebfed46dde27
+Read this run: http://127.0.0.1:56016/train/chat-tuning?run=adb530cba251

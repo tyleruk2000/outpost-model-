@@ -1,0 +1,7 @@
+{
+  "server/modellab/training/worker.py": {
+    "before": "dc8b1a1c93398d5c0a7e35efc12111926a9a1333db821b9f9352ff8abb8fc04d",
+    "after": "09895ecce74012458fb778e1e5043bdac74910d4fe86d085bda280d53acb53da"
+  },
+  "patch": "5974142ee74380eaea279f502e0bc0b9c7fd7bf26f09d52039b6f34e86ee8524"
+}

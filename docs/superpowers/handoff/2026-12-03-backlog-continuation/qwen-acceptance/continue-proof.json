@@ -1,0 +1,14 @@
+{
+  "run_id": "477ead963295",
+  "step": 12,
+  "saved_steps": [
+    0,
+    1,
+    4,
+    8,
+    12
+  ],
+  "comparison_revision": "6aea728eedbe85af40e3c1de162864b8b9f94404a76bffda5121f48fe6328b7d",
+  "app_instance": "a0842c52d4db046f3452240be94585f6bbe21b0aa0b667a56e3d2abafa33b3fd",
+  "original_goal": 12
+}

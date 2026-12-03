@@ -1,0 +1,23 @@
+{
+  "tensor_counts": {
+    "0": 113,
+    "1": 449,
+    "4": 449,
+    "8": 449,
+    "12": 449
+  },
+  "all_tensor_bytes_identical": true,
+  "confirmed_exit_zero_jobs": [
+    "probe-2g0mhugs",
+    "worker-961abkpq",
+    "worker-s3rtmxl_",
+    "base-atd20hza",
+    "base-ty78n1i_",
+    "worker-a0k5zftb",
+    "probe-x7l762ug",
+    "tuned-mqlm24xv",
+    "probe-9sd3px9z",
+    "tuned-o3v4nl95",
+    "worker-qna48sx_"
+  ]
+}

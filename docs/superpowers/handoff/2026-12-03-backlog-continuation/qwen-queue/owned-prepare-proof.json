@@ -1,0 +1,93 @@
+{
+  "preparation_revision": "4f266e8c698c47871093b8ca2abd8f95b00e543f94aa7a7756aa0c235baf56e8",
+  "canonical_json_sha256": "3e591e60baa269265ed9ddedb9d4cfa579f4c9829bdd6b5139fcacadfa91242e",
+  "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/worker-x1l146q6",
+  "supervisor": {
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "signal_outcome": null,
+    "stop_reason": null,
+    "profile_revision": "9056ee7a4c588894077d47fb78d29b432717772107ff7c8e92304ffd5d448433",
+    "source_revision": "63b4b7c3e8a971109635ba75bc737d913a1ec40b86260707825bb3e912c205c3",
+    "hardware": "Apple M2 Max",
+    "wall_seconds": 2.3194602918811142,
+    "peak_sampled_child_rss_bytes": 466337792,
+    "rss_sample_count": 18,
+    "sample_interval_ms": 125,
+    "samples": [
+      {
+        "seconds": 0.018357666907832026,
+        "rss_bytes": 212992
+      },
+      {
+        "seconds": 0.018582124961540103,
+        "rss_bytes": 229376
+      },
+      {
+        "seconds": 0.06970345787703991,
+        "rss_bytes": 16957440
+      },
+      {
+        "seconds": 0.14890154195018113,
+        "rss_bytes": 33996800
+      },
+      {
+        "seconds": 0.2822314170189202,
+        "rss_bytes": 59670528
+      },
+      {
+        "seconds": 0.4173997500911355,
+        "rss_bytes": 138969088
+      },
+      {
+        "seconds": 0.5488922500517219,
+        "rss_bytes": 179355648
+      },
+      {
+        "seconds": 0.6822337920311838,
+        "rss_bytes": 198049792
+      },
+      {
+        "seconds": 0.8138713750522584,
+        "rss_bytes": 215007232
+      },
+      {
+        "seconds": 0.9490363749209791,
+        "rss_bytes": 253329408
+      },
+      {
+        "seconds": 1.0822417919989675,
+        "rss_bytes": 265568256
+      },
+      {
+        "seconds": 1.2173957079648972,
+        "rss_bytes": 266780672
+      },
+      {
+        "seconds": 1.351221957942471,
+        "rss_bytes": 269238272
+      },
+      {
+        "seconds": 1.4863704999443144,
+        "rss_bytes": 271613952
+      },
+      {
+        "seconds": 1.6215257078874856,
+        "rss_bytes": 293683200
+      },
+      {
+        "seconds": 1.7488638330250978,
+        "rss_bytes": 315457536
+      },
+      {
+        "seconds": 1.8840092080645263,
+        "rss_bytes": 410615808
+      },
+      {
+        "seconds": 2.01149645796977,
+        "rss_bytes": 466337792
+      }
+    ],
+    "checkpoint_observations": []
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "0": {
+    "tensor_count": 113,
+    "all_tensor_bytes_identical": true,
+    "tensor_map_sha256": "4e46079dec55b4d33895bb1d3eadb8a3494230fa58fae5f8b0cd26340983d070"
+  },
+  "1": {
+    "tensor_count": 449,
+    "all_tensor_bytes_identical": true,
+    "tensor_map_sha256": "88a15397db1bc295962913d29cec92198be8b2c146c52af42cf48707a823c8f9"
+  },
+  "4": {
+    "tensor_count": 449,
+    "all_tensor_bytes_identical": true,
+    "tensor_map_sha256": "a20a492416052bbede4e9c008f92d7d5e2c340cec679e83eebfc4fa1cba906c8"
+  },
+  "8": {
+    "tensor_count": 449,
+    "all_tensor_bytes_identical": true,
+    "tensor_map_sha256": "f3895033eb6464a8838d6bfad40a3b2348493144e24c89be80223bc58ce3fba8"
+  },
+  "12": {
+    "tensor_count": 449,
+    "all_tensor_bytes_identical": true,
+    "tensor_map_sha256": "e098f659a35a4cf91adc24e54269b051ae025b7a1c888fdf32dde5ff15c22a41"
+  }
+}

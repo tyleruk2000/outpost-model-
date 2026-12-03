@@ -178,8 +178,10 @@ export interface RefreshFilter {
  * every metric each time. Screens that show them append them from their own
  * `useLiveEvents` handler instead, and the layout patches what they carry into the
  * run list. A change of status refreshes everything about runs. A checkpoint
- * changes only the run's list of checkpoints, so it refreshes the list and that run
- * alone: its metrics (megabytes, for a long run) are kept live by the rows.
+ * changes the run's saved-step lists, including the authored lesson's bounded
+ * catalogue. Refresh those, not pinned lesson steps or metrics (megabytes for a
+ * long run). Metrics are kept live by the rows. Comparison publication must emit
+ * run.status after the durable record changes, even if the status value is unchanged.
  */
 export function queriesToRefresh(event: LabEvent): RefreshFilter[] {
   const type: string = event.type;
@@ -194,6 +196,11 @@ export function queriesToRefresh(event: LabEvent): RefreshFilter[] {
       { queryKey: ["runs"], exact: true },
       { queryKey: readOnlyRunsQuery.queryKey, exact: true },
       { queryKey: ["runs", event.run_id], exact: true },
+      // The authored Qwen lesson has a separate bounded saved-step catalogue.
+      // Do not refresh heavy metrics or silently reopen its pinned step evidence.
+      ...(event.type === "run.checkpoint"
+        ? [{ queryKey: ["runs", event.run_id, "chat-tuning"], exact: true }]
+        : []),
     ];
   }
   if (type.startsWith("run.")) return [{ queryKey: ["runs"] }];

@@ -1,0 +1,71 @@
+{
+  "run_id": "adb530cba251",
+  "checkpoint_revision": "10fb4d40e0de74eeb24bac5de4090aedd7d1f89ff38c140b2ba5ddeda9ca15a8",
+  "comparison_revision": "f8d0eb31e17e6338e0b986a33e2c3572e6722bdf41c42e3f3149ebfed46dde27",
+  "cases": [
+    {
+      "width": 1440,
+      "theme": "Light",
+      "mode": "Learn"
+    },
+    {
+      "width": 1440,
+      "theme": "Light",
+      "mode": "Explore"
+    },
+    {
+      "width": 1440,
+      "theme": "Light",
+      "mode": "Inspect"
+    },
+    {
+      "width": 1440,
+      "theme": "Dark",
+      "mode": "Learn"
+    },
+    {
+      "width": 1440,
+      "theme": "Dark",
+      "mode": "Explore"
+    },
+    {
+      "width": 1440,
+      "theme": "Dark",
+      "mode": "Inspect"
+    },
+    {
+      "width": 390,
+      "theme": "Light",
+      "mode": "Learn"
+    },
+    {
+      "width": 390,
+      "theme": "Light",
+      "mode": "Explore"
+    },
+    {
+      "width": 390,
+      "theme": "Light",
+      "mode": "Inspect"
+    },
+    {
+      "width": 390,
+      "theme": "Dark",
+      "mode": "Learn"
+    },
+    {
+      "width": 390,
+      "theme": "Dark",
+      "mode": "Explore"
+    },
+    {
+      "width": 390,
+      "theme": "Dark",
+      "mode": "Inspect"
+    }
+  ],
+  "replies_checked": 6,
+  "writes": [],
+  "outward": [],
+  "errors": []
+}

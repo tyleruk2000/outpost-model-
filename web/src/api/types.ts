@@ -205,6 +205,7 @@ export interface SystemInfo {
     downloads?: number;
     inspections?: { debugger: number; projections: number; token_frequencies: number; prompt: number; minilm?: number };
     busy?: boolean;
+    unsettled_chat_jobs?: boolean;
   };
   device: Device;
   devices: Device[];

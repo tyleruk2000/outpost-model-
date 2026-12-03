@@ -1,5 +1,9 @@
 [
   "/api/browse",
+  "/api/chat-tuning/runs/{run_id}",
+  "/api/chat-tuning/runs/{run_id}/comparison",
+  "/api/chat-tuning/runs/{run_id}/steps/{step}",
+  "/api/chat-tuning/setup",
   "/api/coding-runner/status",
   "/api/datasets",
   "/api/datasets/default-source",

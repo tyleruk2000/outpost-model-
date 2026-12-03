@@ -294,6 +294,9 @@ If you already have a saved lab GPT, **Train → Fine-tune a saved model** start
 a separate child on new text while preserving the original weights and
 dictionary. Preview actual coverage first, then compare the child's starting
 and later saved states. [Guide and executable Terminal exercise](docs/fine-tune-your-model.md).
+The separate **Fine-tune a chat model** lesson follows fixed authored Qwen examples
+through answer targets, saved adapter updates and held-back replies.
+[Read its measurement boundaries](docs/chat-model-fine-tuning.md).
 Downloaded GPT-2 and custom Qwen browser workflows remain in development.
 
 1. Open **Datasets → New dataset**. Name it, choose the built-in sample and

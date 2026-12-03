@@ -1,3 +1,4 @@
+import { chatTuningPath } from "../tuning/chatTuningPaths";
 /**
  * Every run, newest first: its status and place in the queue, how far it has got,
  * its last validation loss, the experiment it belongs to, any parts removed and the
@@ -95,6 +96,7 @@ function Status({ run }: { run: RunInfo }) {
 }
 
 function LastLoss({ run }: { run: RunInfo }) {
+  if (run.kind === "chat_tuning") return <Link to={chatTuningPath(run.id, run.checkpoints.at(-1))}>Open chat model lesson</Link>;
   if (isEncoderRun(run)) {
     const step = run.checkpoints.at(-1);
     return step === undefined || archiveOffline(run) ? <span className="data-table__meta">Evaluation unavailable</span> :
@@ -104,6 +106,7 @@ function LastLoss({ run }: { run: RunInfo }) {
 }
 
 function Model({ run, removed }: Pick<RowProps, "run" | "removed">) {
+  if (run.kind === "chat_tuning") return <>Qwen3 adapter lesson</>;
   if (isEncoderRun(run)) {
     const label = inputEvidence(run)?.corpus_label ?? miniLMInput(run)?.corpus_label;
     return <>{run.kind === "minilm" ? "MiniLM encoder" : "Scratch encoder"}{label && <span className="data-table__meta">{label}</span>}</>;

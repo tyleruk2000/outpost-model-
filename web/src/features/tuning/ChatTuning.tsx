@@ -1,0 +1,121 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router';
+import { ApiError } from '../../api/client';
+import { Page } from '../../components/Page';
+import { Empty, ErrorState, Loading } from '../../components/StateViews';
+import { ContextHelp } from '../../components/ContextHelp';
+import { RunStatusWord } from '../runs/RunStatusWord';
+import { isActive, RESUMABLE, runAction, runQuery, type RunAction } from '../runs/queries';
+import { checkDevice, comparisonQuery, deviceReady, digest, download, evidenceQuery, prepare, setupQuery, start, stepQuery, useLocal, type Device, type Preparation, type Setup } from './chatTuningApi';
+import { chatTuningPath, lessonSearch, lessonSelection } from './chatTuningPaths';
+import { ModelInventory, Replies, StepReadout, Tokens } from './ChatTuningEvidence';
+import './chatTuning.css';
+
+export default function ChatTuning({navigation}:{navigation?:ReactNode}){
+ const [params,setParams]=useSearchParams();const selection=lessonSelection(params);const setup=useQuery(setupQuery);
+ const select=(changes:Record<string,string>)=>setParams(lessonSearch(params,changes));
+ return <Page title='Fine-tune a chat model' lede='Can a small existing model learn to answer from a supplied passage? Follow one authored example into a real adapter update, then read saved held-back replies.'>
+ {navigation}<div className='chat-tuning'>
+ <LearningStages hasRun={!!selection.run}/>
+ <nav className='train-tabs' aria-label='Lesson depth'>{(['learn','explore','inspect'] as const).map(mode=><Link key={mode} className='train-tabs__tab' aria-current={selection.mode===mode?'page':undefined} to={'/train/chat-tuning?'+lessonSearch(params,{mode})}>{mode.charAt(0).toUpperCase()+mode.slice(1)}</Link>)}</nav>
+ <p>Learn follows the reason for each step. Explore separates the saved model parts. Inspect reads the exact recorded numbers. Changing depth or selection does not train or generate.</p>
+ {!selection.valid?<Empty title='Invalid lesson selection' hint='Run IDs must be 12 lowercase hexadecimal characters; steps 0–40 and positions 0–127 must be whole numbers. The requested URL has been preserved.' action={<Link to='/train/chat-tuning'>Open lesson setup</Link>}/>:<>
+ {setup.isPending?<Loading label='Checking local lesson readiness'/>:setup.isError?<ErrorState error={setup.error} retry={()=>void setup.refetch()}/>:<SetupPanel setup={setup.data} mode={selection.mode} selectedCase={selection.selectedCase} position={selection.position} onSelect={select}/>}
+ {selection.run&&<SavedRun key={selection.run} id={selection.run} selection={selection} select={select}/>}
+ </>}
+ </div></Page>;
+}
+
+const stages = [
+ {name:'Source passage', inputs:'The public authored passage and its source marker.', provenance:'Authored teaching text, not a model observation.', next:'The user message combines this passage with the question.', target:'chat-tuning-source', link:'Read the authored source'},
+ {name:'Chat messages', inputs:'The system instruction, passage, question and reference answer.', provenance:'Authored messages before preparation; exact template pieces are available only after the local tokeniser prepares them.', next:'Preparation records input IDs, byte sources and answer labels.', target:'chat-tuning-messages', link:'Read the message inputs'},
+ {name:'Answer targets', inputs:'Prepared token positions and the unshifted answer-only label vector.', provenance:'Measured local tokenisation with each token’s UTF-8 source intersections. Probabilities require a saved update; authored text alone supplies none.', next:'The prediction at j − 1 is scored against label j, then the optimiser receives the gradient.', target:'chat-tuning-targets', link:'Read the prepared target evidence'},
+ {name:'Adapter update', inputs:'The selected saved step’s answer targets and frozen base with its adapter.', provenance:'Saved gradient, clipping and AdamW operands are measured in the training child. Only the nominated captured step has coordinate evidence.', next:'The completed adapter and optimiser state become a verified save.', target:'chat-tuning-update', link:'Read the saved update evidence'},
+ {name:'Saved model', inputs:'The exact original base identity and the selected complete adapter checkpoint.', provenance:'Verified safetensors state and recorded identities. Counts and file bytes come only from saved native observations and completed-file receipts; missing records remain unavailable.', next:'Continue restores the latest verified save; the evaluator independently reopens the final adapter.', target:'chat-tuning-saved', link:'Read the saved model evidence'},
+ {name:'Held-back reply', inputs:'The same held-back passage and question, supplied to independently reopened base and tuned arms.', provenance:'Saved actual replies, input bytes/IDs, operational statuses and separate rubric judgements. An absent or failed result supplies no invented reply.', next:'Compare the recorded outcomes; completion alone does not prove improvement.', target:'chat-tuning-replies', link:'Read the held-back comparison'},
+] as const;
+function LearningStages({hasRun}:{hasRun:boolean}) {
+ const [index,setIndex]=useState(0);const stage=stages[index]!;const needsRun=index>=3;
+ return <>
+  <ol className='chat-tuning__flow' aria-label='From source to saved reply'>{stages.map((s,i)=><li key={s.name}><button type='button' className='chat-tuning__stage' aria-pressed={index===i} aria-controls='chat-tuning-stage-reading' onClick={()=>setIndex(i)}>{s.name}</button></li>)}</ol>
+  <section id='chat-tuning-stage-reading' className='chat-tuning__panel' aria-label='Selected learning stage'>
+   <h2>{stage.name}</h2><dl><dt>Inputs</dt><dd>{stage.inputs}</dd><dt>Where the numbers come from</dt><dd>{stage.provenance}</dd><dt>What uses the result next</dt><dd>{stage.next}</dd></dl>
+   {needsRun&&!hasRun?<p>Saved evidence for this stage is unavailable until you start and select a lesson run.</p>:<a href={'#'+stage.target}>{stage.link}</a>}
+  </section>
+ </>;
+}
+
+function SetupPanel({setup,mode,selectedCase,position,onSelect}:{setup:Setup;mode:'learn'|'explore'|'inspect';selectedCase:string;position:string;onSelect:(changes:Record<string,string>)=>void}){
+ const client=useQueryClient();const [prepared,setPrepared]=useState<Preparation|null>(null);const [device,setDevice]=useState<Device>('cpu');const [ack,setAck]=useState(false);
+ const [unverifiedDevices,setUnverifiedDevices]=useState<Device[]>([]);
+ const [pending,setPending]=useState(''),[error,setError]=useState<unknown>(null),[notice,setNotice]=useState('');const controller=useRef<AbortController|null>(null);
+ useEffect(()=>()=>{controller.current?.abort();},[]);
+ const preview=setup.fixture.rows.find(r=>r.id===selectedCase)??setup.fixture.rows[0];
+ const preparedRow=prepared?.rows.find(r=>r.id===(selectedCase||prepared.rows[0]?.id));
+ const revision=setup.assets.asset_revision;const assetsReady=setup.assets.status==='ready'&&revision!==null&&digest(revision);
+ const eligible=(d:Setup['devices'][number])=>assetsReady&&setup.training_tools==='ready'&&deviceReady(d)&&d.check?.asset_revision===revision&&!unverifiedDevices.includes(d.device);
+ const currentPreparation=prepared&&assetsReady&&prepared.asset_revision===revision&&prepared.fixture_revision===setup.fixture.revision;
+ const canStart=currentPreparation&&prepared.omitted.length===0&&prepared.rows.length===4&&setup.training_tools==='ready'&&setup.devices.some(d=>d.device===device&&eligible(d));
+ async function action(name:string,work:(signal:AbortSignal)=>Promise<void>){controller.current?.abort();const c=new AbortController();controller.current=c;setPending(name);setError(null);setNotice('');try{await work(c.signal);}catch(e){if(!c.signal.aborted){setError(e);if(e instanceof ApiError&&e.status===409)setPrepared(null);}}finally{if(controller.current===c){setPending('');controller.current=null;}}}
+ function cancel(){controller.current?.abort();controller.current=null;setPending('');setPrepared(null);setNotice('Stopped waiting for this request. The server may still be finishing an admitted job. Check local readiness or Downloads and tasks before retrying.');}
+ return <section className='chat-tuning__panel' aria-label='Lesson setup'>
+ <h2 id='chat-tuning-source' tabIndex={-1}>Public authored practice</h2><p>This passage, question and reference answer were written for teaching. The reference is a training target, not a model reply.</p>
+ {preview&&<dl><dt>Source passage</dt><dd>{preview.passages.map(p=><p key={p.marker}>[{p.marker}] <span>{p.text}</span></p>)}</dd><dt id='chat-tuning-messages' tabIndex={-1}>System message</dt><dd>{preview.system}</dd><dt>Question</dt><dd>{preview.question}</dd><dt>Authored reference answer</dt><dd>{preview.reference}</dd></dl>}
+ <p>The target labels tell the optimiser which answer pieces to learn. Without true answer labels, a plausible-looking update would not demonstrate learning this answer.</p>
+ <h3>The original training model</h3><p>Qwen/Qwen3-0.6B · {setup.assets.status}. Original training bundle: {setup.assets.bytes.toLocaleString('en-GB')} bytes · {setup.assets.licence}.</p>
+ <p className='chat-tuning__identity'>Source: Hugging Face, Qwen/Qwen3-0.6B, upstream revision {setup.assets.upstream_revision}.</p>
+ <p>This is the original training-model copy. An installed Ollama GGUF is a separate inference package and cannot replace it.</p>
+ {setup.assets.asset_revision&&<p className='chat-tuning__identity'>Verified asset content: {setup.assets.asset_revision}</p>}
+ <div className='chat-tuning__actions'><button className='button' disabled={!!pending} onClick={()=>void action('Verifying local model',async signal=>{const receipt=await useLocal(signal);if(signal.aborted)return;setPrepared(null);setAck(false);client.setQueryData<Setup>(setupQuery.queryKey,old=>old?{...old,assets:receipt}:old);await client.invalidateQueries({queryKey:setupQuery.queryKey});setNotice('Local asset verification finished. Readiness is shown above.');})}>Use a verified local copy</button>
+ <button className='button' disabled={!!pending} onClick={()=>void client.invalidateQueries({queryKey:setupQuery.queryKey})}>Refresh local readiness</button></div>
+ <label className='chat-tuning__ack'><input type='checkbox' checked={ack} disabled={!!pending} onChange={e=>setAck(e.target.checked)}/>Allow this fixed model download</label>
+ <button className='button' disabled={!!pending||!ack} onClick={()=>void action('Queueing model download',async signal=>{await download(signal);if(signal.aborted)return;setAck(false);setNotice('Nine model files queued. Follow their status in Downloads and tasks, then refresh local readiness.');})}>Download the training model</button>
+ <p><Link to='/downloads'>Downloads and tasks</Link> · Training tools: {setup.training_tools}. <Link to='/guides/standard-tools'>Fixed local installation guidance</Link></p>
+ <h3>Check a training device</h3><p>This explicit lightweight check tests queue eligibility. It does not open the model, train, or establish inference support. Model and resource admission are checked again in the shared training slot after Start.</p>
+ <label className='field'><span className='field__label'>Training device</span><select className='field__input' value={device} disabled={!!pending} onChange={e=>setDevice(e.target.value as Device)}>{setup.devices.map(d=><option key={d.device} value={d.device}>{d.device.toUpperCase()}</option>)}</select></label>
+ <button className='button' disabled={!!pending||!assetsReady||setup.training_tools!=='ready'} onClick={()=>void action(`Checking ${device.toUpperCase()} queue eligibility`,async signal=>{setUnverifiedDevices(previous=>[...new Set([...previous,device])]);await checkDevice(revision!,device,signal);if(signal.aborted)return;await client.invalidateQueries({queryKey:setupQuery.queryKey});if(!signal.aborted){setUnverifiedDevices(previous=>previous.filter(d=>d!==device));setNotice('Device check finished. Current queue eligibility is shown below.');}})}>Check training device</button>
+ <ul className='chat-tuning__devices'>{setup.devices.map(d=><li key={d.device}><strong>{d.device.toUpperCase()} · {eligible(d)?'eligible to queue':'unavailable'}</strong><p>{unverifiedDevices.includes(d.device)?'The latest requested check has not established queue eligibility. Check this device again.':d.reason}</p><p>{d.resource_scope}</p>{eligible(d)&&d.check&&<details><summary>{d.device.toUpperCase()} completed check provenance</summary><p>Historical check only · {d.check.dtype} · observed {d.check.observed_device} · lightweight probe result {d.check.probe_result}. No model was opened; no training or inference was performed.</p><dl className='chat-tuning__identity'>{[['Lightweight helper source',d.check.probe_revision],['Numerical worker source',d.check.source_revision],['Historical numerical proof',d.check.numerical_history_revision],['App instance',d.check.app_instance_revision],['Completed check evidence',d.check.evidence_revision],['Completed check profile',d.check.profile_revision],['Completed check session',d.check.session_revision],['Stable guard policy',d.check.guard_policy_revision],['Runtime',d.check.runtime_revision],['Asset',d.check.asset_revision]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></details>}</li>)}</ul>
+ <h3 id='chat-tuning-targets' tabIndex={-1}>Prepare the authored examples</h3><p>Preparation uses the local tokeniser to record exact pieces, roles and labels. It does not open the model for a reply.</p>
+ <button className='button' disabled={!!pending||!assetsReady||setup.training_tools!=='ready'} onClick={()=>void action('Preparing authored examples',async signal=>{setPrepared(null);const result=await prepare(revision!,signal);if(signal.aborted)return;if(result.asset_revision!==revision||result.fixture_revision!==setup.fixture.revision||!digest(result.preparation_revision))throw new Error('Preparation identity changed. Refresh readiness and prepare again.');setPrepared(result);})}>Prepare authored examples</button>
+ {!prepared?<p>Exact pieces, target labels and measured probabilities are unavailable until preparation and a saved update exist.</p>:<>
+ {!currentPreparation&&<p role='status'>The prepared source changed. Prepare again before starting; your selection is preserved.</p>}
+ <label className='field'><span className='field__label'>Prepared training case</span><select className='field__input' value={selectedCase||prepared.rows[0]?.id||''} onChange={e=>onSelect({case:e.target.value})}>{selectedCase&&!prepared.rows.some(r=>r.id===selectedCase)&&<option value={selectedCase}>{selectedCase} · not a prepared training case</option>}{prepared.rows.map(r=><option key={r.id} value={r.id}>{r.id}</option>)}</select></label>
+ {prepared.omitted.map(r=><p key={r.id}>{r.id} omitted: {r.reason}</p>)}
+ {mode==='inspect'&&preparedRow&&currentPreparation&&<Tokens row={preparedRow} position={position} onPosition={p=>onSelect({position:String(p)})}/>}
+
+ <p>The fixed recipe performs 12 updates with FP32, rank 8, alpha 16, no adapter dropout, and AdamW at 0.0002. Saves are at steps 0, 1, 4, 8 and 12. Quality is a measured outcome, not a promise.</p>
+ <button className='button button--primary' disabled={!!pending||!canStart} onClick={()=>void action('Starting training',async signal=>{const run=await start(prepared.preparation_revision,device,signal);if(signal.aborted)return;onSelect({run:run.id,step:'',case:'',position:''});await client.invalidateQueries({queryKey:['runs']});})}>Start training</button>
+ </>}
+ {pending&&<p role='status'>{pending}… <button className='button' onClick={cancel}>Stop waiting</button></p>}{error!==null&&<ErrorState error={error}/>} {notice&&<p role='status'>{notice}</p>}
+ </section>;
+}
+function SavedRun({id,selection,select}:{id:string;selection:ReturnType<typeof lessonSelection>;select:(changes:Record<string,string>)=>void}){
+ const client=useQueryClient(),meta=useQuery(evidenceQuery(id)),run=useQuery(runQuery(id));
+ const [pinned,setPinned]=useState<string|null>(null),[receipt,setReceipt]=useState<string|null>(null);const [busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null);
+ if(meta.data&&pinned===null)setPinned(meta.data.revision);
+ const stale=!!meta.data&&pinned!==null&&pinned!==meta.data.revision;
+ const step=selection.step===''?null:Number(selection.step),exists=step!==null&&meta.data?.saved_steps.includes(step);
+ const saved=useQuery({...stepQuery(id,step??0,pinned??'',meta.data?.identity),enabled:!!pinned&&!stale&&!!exists});
+ const comparison=useQuery({...comparisonQuery(id,meta.data?.identity),enabled:!!meta.data&&!stale});
+ const comparisonRevision=comparison.data?.result?.receipt_revision;
+ if(comparisonRevision&&receipt===null)setReceipt(comparisonRevision);
+ const changedComparison=!!comparisonRevision&&receipt!==null&&receipt!==comparisonRevision;
+ async function perform(action:RunAction){setBusy(true);setError(null);try{const info=await runAction(id,action);client.setQueryData(runQuery(id).queryKey,info);await client.invalidateQueries({queryKey:['runs',id]});}catch(e){setError(e);}finally{setBusy(false);}}
+ return <section id='chat-tuning-saved' tabIndex={-1} className='chat-tuning__saved' aria-label='Saved lesson run'><h2>Your training run</h2><p><Link to={'/runs/'+id}>Open run {id}</Link></p>
+ {run.isPending?<Loading label='Reading run status'/>:run.isError?<ErrorState error={run.error} retry={()=>void run.refetch()}/>:<><p><RunStatusWord status={run.data.status}/> · completed step {run.data.step}</p>{run.data.error&&<ErrorState error={new Error(run.data.error.message)}/>}<div className='chat-tuning__actions'>
+ {isActive(run.data)&&<button className='button' disabled={busy} onClick={()=>void perform('stop')}>Stop</button>}{run.data.status==='running'&&<button className='button' disabled={busy} onClick={()=>void perform('pause')}>Pause</button>}{run.data.status==='paused'&&<button className='button' disabled={busy} onClick={()=>void perform('resume')}>Resume paused training</button>}{RESUMABLE.has(run.data.status)&&<button className='button' disabled={busy} onClick={()=>void perform('continue')}>Continue from latest save</button>}</div><p>Stop takes effect at a completed update boundary. Continue uses the latest verified save; it does not start from the step selected for reading.</p></>}
+ {error!==null&&<ErrorState error={error}/>}
+ {meta.isPending?<Loading label='Reading saved lesson evidence'/>:meta.isError?<ErrorState error={meta.error} retry={()=>void meta.refetch()}/>:<>
+ {!stale&&selection.mode!=='learn'&&<ModelInventory observation={meta.data.model_observation} reason={meta.data.model_observation_unavailable_reason}/>}
+ <h3 id='chat-tuning-update' tabIndex={-1}>Read a saved update</h3><label className='field'><span className='field__label'>Saved step</span><select className='field__input' value={selection.step} onChange={e=>select({step:e.target.value})}><option value=''>Choose an exact saved step</option>{step!==null&&!exists&&<option value={selection.step}>{selection.step} · unavailable</option>}{meta.data.saved_steps.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
+ {!meta.data.saved_steps.length&&<p>No complete checkpoint has been published yet.</p>}
+ {stale?<p role='status'>Saved evidence changed. The requested selection is preserved. <button className='button' onClick={()=>{setPinned(meta.data.revision);setReceipt(null);void client.invalidateQueries({queryKey:['runs',id,'chat-tuning']});}}>Reopen current evidence</button></p>:<>
+ {step!==null&&!exists?<p role='status'>The selected step is unavailable. Choose a saved step explicitly.</p>:exists?(saved.isPending?<Loading label='Reading the exact saved step'/>:saved.isError?<><ErrorState error={saved.error}/><button className='button' onClick={()=>void meta.refetch().then(result=>{if(result.data){setPinned(result.data.revision);setReceipt(null);void client.invalidateQueries({queryKey:['runs',id,'chat-tuning','step']});}})}>Reopen current evidence</button></>:<StepReadout evidence={saved.data} mode={selection.mode} position={selection.position} onPosition={p=>select({position:String(p)})}/>):null}
+ <h3 id='chat-tuning-replies' tabIndex={-1}>Read the saved comparison</h3><ContextHelp term='saved comparisons'><p>Opening this record only reads saved evidence. Both replies must come from independent reopened model arms on the same exact question and passage. Failed evaluation does not erase verified training saves.</p></ContextHelp>
+ {comparison.isPending?<Loading label='Reading saved comparison status'/>:comparison.isError?<ErrorState error={comparison.error} retry={()=>void comparison.refetch()}/>:changedComparison?<p role='status'>Saved comparison changed. <button className='button' onClick={()=>setReceipt(comparisonRevision!)}>Reopen current comparison</button></p>:comparison.data.result?<Replies comparison={comparison.data.result} selectedCase={selection.selectedCase} mode={selection.mode} onCase={value=>select({case:value})}/>:<p role='status'>Comparison {comparison.data.status}: {comparison.data.reason}</p>}
+ </>}
+ </>}
+ <p><Link to={chatTuningPath(id)}>Return to this run’s saved step selection</Link> · <Link to='/train/chat-tuning'>Open setup without a run</Link></p>
+ </section>;
+}

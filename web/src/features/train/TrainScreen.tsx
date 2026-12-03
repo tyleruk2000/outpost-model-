@@ -4,7 +4,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useId } from "react";
+import { lazy, Suspense, useId } from "react";
 import { Link, NavLink, Route, Routes, useSearchParams } from "react-router";
 import type { KindInfo } from "../../api/types";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
@@ -29,12 +29,15 @@ import { TrainingLesson } from "./TrainingLesson";
 import "./train.css";
 import { NativeFineTuning } from "../fineTuning/NativeFineTuning";
 
+const ChatTuning = lazy(() => import("../tuning/ChatTuning"));
+
 function Tabs() {
   return (
     <nav className="train-tabs" aria-label="Train">
       <NavLink className="train-tabs__tab" to="/train" end>
         A run of your own
       </NavLink>
+      <NavLink className="train-tabs__tab" to="/train/chat-tuning">Fine-tune a chat model</NavLink>
       <NavLink className="train-tabs__tab" to="/train/fine-tune">Fine-tune a saved model</NavLink>
       <NavLink className="train-tabs__tab" to="/train/lesson">
         Short training experiment
@@ -49,6 +52,7 @@ function Tabs() {
 export function TrainScreen() {
   const admission = useEncoderAdmission();
   return <Routes>
+    <Route path="chat-tuning" element={<Suspense fallback={<Loading label="Loading the chat model lesson" />}><ChatTuning navigation={<Tabs />} /></Suspense>} />
     <Route path="fine-tune" element={<NativeFineTuning />} />
     <Route path="lesson" element={
       <Page title="Watch training change a model" lede="Train one small model and compare its actual starting numbers with what it saves later.">

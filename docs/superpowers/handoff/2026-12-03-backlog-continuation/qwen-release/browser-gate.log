@@ -1,0 +1,21 @@
+[WebServer] (node:97246) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:97272) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] INFO:     Started server process [97313]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:60641 (Press CTRL+C to quit)
+
+Running 2 tests using 1 worker
+
+(node:97327) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › chat-tuning.spec.ts:4:1 › fixed local chat training publishes exact readable saved evidence (2.2m)
+  ✓  2 [chromium] › native-fine-tuning.spec.ts:10:1 › real native child keeps the parent, shows actual original IDs and compares child zero with its final weights (7.1s)
+[WebServer] INFO:     Shutting down
+[WebServer] INFO:     Waiting for application shutdown.
+[WebServer] INFO:     Application shutdown complete.
+[WebServer] INFO:     Finished server process [97313]
+
+  2 passed (2.4m)

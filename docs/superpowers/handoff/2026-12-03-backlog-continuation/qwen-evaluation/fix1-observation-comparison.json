@@ -1,0 +1,66 @@
+{
+  "cpu": {
+    "actual_observation_differences": [],
+    "all_actual_scores_unchanged": true,
+    "supervisors": {
+      "base": {
+        "child_exit_confirmed": true,
+        "hardware": "Apple M2 Max",
+        "peak_sampled_child_rss_bytes": 4051517440,
+        "profile_revision": "e95ad93c92c1ed3b76844f2e7216df0fd4f4b59ad616a11d8fdc3b97ea9fa2ae",
+        "return_code": 0,
+        "rss_sample_count": 138,
+        "sample_interval_ms": 125,
+        "signal_outcome": null,
+        "source_revision": "63b4b7c3e8a971109635ba75bc737d913a1ec40b86260707825bb3e912c205c3",
+        "stop_reason": null,
+        "wall_seconds": 18.911167416954413
+      },
+      "tuned": {
+        "child_exit_confirmed": true,
+        "hardware": "Apple M2 Max",
+        "peak_sampled_child_rss_bytes": 4639178752,
+        "profile_revision": "f79780d844eb4e90c7703f6765bc40f4fba8fba816b8d91d8218c240db00aa34",
+        "return_code": 0,
+        "rss_sample_count": 127,
+        "sample_interval_ms": 125,
+        "signal_outcome": null,
+        "source_revision": "63b4b7c3e8a971109635ba75bc737d913a1ec40b86260707825bb3e912c205c3",
+        "stop_reason": null,
+        "wall_seconds": 17.74839804205112
+      }
+    }
+  },
+  "mps": {
+    "actual_observation_differences": [],
+    "all_actual_scores_unchanged": true,
+    "supervisors": {
+      "base": {
+        "child_exit_confirmed": true,
+        "hardware": "Apple M2 Max",
+        "peak_sampled_child_rss_bytes": 4768301056,
+        "profile_revision": "49ff042865929265ae32679116f15e294b2bd0aa909153e7b911070efc080471",
+        "return_code": -9,
+        "rss_sample_count": 84,
+        "sample_interval_ms": 125,
+        "signal_outcome": "delivered",
+        "source_revision": "63b4b7c3e8a971109635ba75bc737d913a1ec40b86260707825bb3e912c205c3",
+        "stop_reason": "ValueError",
+        "wall_seconds": 11.483110792003572
+      },
+      "tuned": {
+        "child_exit_confirmed": true,
+        "hardware": "Apple M2 Max",
+        "peak_sampled_child_rss_bytes": 4478009344,
+        "profile_revision": "1ec07470103083b965023cbcd44c24186372057bed5cd6a0ca08a78b7e284767",
+        "return_code": 0,
+        "rss_sample_count": 91,
+        "sample_interval_ms": 125,
+        "signal_outcome": null,
+        "source_revision": "63b4b7c3e8a971109635ba75bc737d913a1ec40b86260707825bb3e912c205c3",
+        "stop_reason": null,
+        "wall_seconds": 12.663105582818389
+      }
+    }
+  }
+}

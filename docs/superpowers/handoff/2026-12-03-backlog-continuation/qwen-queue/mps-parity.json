@@ -1,0 +1,37 @@
+{
+  "tensor_count": 450,
+  "all_tensors_exact": true,
+  "different_tensors": [],
+  "manifest_differences": [
+    {
+      "field": ".evidence.backward_seconds",
+      "uninterrupted": 0.09562433417886496,
+      "continued": 0.08299241587519646
+    },
+    {
+      "field": ".evidence.clip_and_optimizer_seconds",
+      "uninterrupted": 0.011003958992660046,
+      "continued": 0.010565459029749036
+    },
+    {
+      "field": ".evidence.forward_seconds",
+      "uninterrupted": 0.056217749835923314,
+      "continued": 0.08433854207396507
+    },
+    {
+      "field": ".evidence.forward_through_optimizer_seconds",
+      "uninterrupted": 0.16668458399362862,
+      "continued": 0.18183279200457036
+    },
+    {
+      "field": ".evidence.mps_observation.driver_bytes",
+      "uninterrupted": 3169452032,
+      "continued": 3167354880
+    },
+    {
+      "field": ".evidence.mps_observation.seconds",
+      "uninterrupted": 30.526069124927744,
+      "continued": 25.39126545889303
+    }
+  ]
+}

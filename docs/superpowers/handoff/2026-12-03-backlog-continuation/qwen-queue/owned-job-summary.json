@@ -1,0 +1,114 @@
+[
+  {
+    "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/worker-w2qainm3",
+    "sha256": "81a8341f81b3102e4a00b558e3b99bcef7eb89e2ffa60104c2cb6797423ca11c",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/worker-tcvh7627",
+    "sha256": "368f1e989d44e092a49f19aec8677665e8b57121d3744938326a22b4d2c7a7b8",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/worker-10napuvy",
+    "sha256": "f82f73f2f9520b52d8f25844183e54d08c4e60a7d55bfb164d546e5f4353293c",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/worker-zubew8jz",
+    "sha256": "38c0d77bfe137aea3784507be6865d3a7287253b6149eb82a5549397384bc64f",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/worker-23t5x6es",
+    "sha256": "506dce916ed4285ac83c13aec3fedf4720084a82cbad6c4b6347b8c3d8736c04",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/probe-7je1z2ab",
+    "sha256": "a5ed240cdcd54e49b65c61686e337610991f0a9b5ff77d73d8478024e139cdaf",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/worker-stwb129w",
+    "sha256": "96873fd18299292116040d553c0d8edd3e480ab5d91e63c10ea36a68210db948",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/probe-2d_4gclh",
+    "sha256": "b30e3852e699be5bc1cd009e8d05b67f7c1941d8e74d04b2078abda34d52f9ba",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/worker-nrmbvvgi",
+    "sha256": "dcf693d9e4f264f7d640097bbbd8b7b853ed498142f079f0db170a6ddcb87355",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/worker-wb2pn2yb",
+    "sha256": "e9ac39f42cb9755ae3e8f739651295bcbf10353a314c3c66ad1db87f9ab1faff",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/worker-x1l146q6",
+    "sha256": "a995daeab59c5da9dfaa195982a3864d70659b1dd92754bd02d22508a3ed96e1",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/probe-s4fg7pc7",
+    "sha256": "736b4aac48ef102cac159d20b411681e984c6a280d16ede913ff9eb2d16ffa9d",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/tmp/modellab-qwen-queue/api-data/chat-tuning-jobs/worker-8ttkx4i2",
+    "sha256": "9e69662a49f32d79fdf642a28cb0c3500362145fdaeb626872b4a24623cf203e",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-chat-9utv5tks/worker-lvbmz58s",
+    "sha256": "45c3152e7dda128263044a156249eedec2e7f25bcf3511798f597ab4808b97af",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-chat-6y36jktd/worker-ldcez74m",
+    "sha256": "9dc4b5753eead0213539a93455b513e2351a0011e954df4e072e5af62e1246a7",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  },
+  {
+    "job": "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-chat-c35dg15j/worker-444y85ws",
+    "sha256": "48ae3397fd61b11ee0872d302e10e4a469cf14fd7430a7ec05c32616306d6bf4",
+    "return_code": 0,
+    "child_exit_confirmed": true,
+    "stop_reason": null
+  }
+]

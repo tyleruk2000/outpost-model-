@@ -1,0 +1,13 @@
+
+> modellab-web@0.0.0 test /Users/tylerallen/Documents/projects/outpost-model-/web
+> vitest run
+
+
+ RUN  v5.1.2 /Users/tylerallen/Documents/projects/outpost-model-/web
+
+
+ Test Files  149 passed (149)
+      Tests  1775 passed (1775)
+   Start at  12:50:09
+   Duration  22.89s (tests 49%, environment 25%, import 9%, setup 9%, transform 7%)
+

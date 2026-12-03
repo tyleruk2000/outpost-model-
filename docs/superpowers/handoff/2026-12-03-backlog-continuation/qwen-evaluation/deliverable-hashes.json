@@ -1,0 +1,58 @@
+{
+  "base": "bb8bcf744252861233faf1c115c92d92d277b763",
+  "evaluator_revision": "5fa2c07cb28957bb26244932542420608cf7ab870ee0c21326260e93ab09f0b3",
+  "training_source_revision": "63b4b7c3e8a971109635ba75bc737d913a1ec40b86260707825bb3e912c205c3",
+  "files": {
+    "examples/standard_tools/chat_tuning/evaluate.py": {
+      "before": null,
+      "after": "6c80e63efc57597e572336b086f0ebf02f3a4f965fe5a54f306f5d2fe672db0b"
+    },
+    "examples/standard_tools/chat_tuning_evaluator/worker.py": {
+      "before": null,
+      "after": "ddb7bcb89b30df57952b9f406189ddc2fb1aa6e08f07653de3dabbfef068a32f"
+    },
+    "examples/standard_tools/tests/test_chat_tuning_evaluation.py": {
+      "before": null,
+      "after": "32e7f4843cc5d315c6cd37bf42ca95a161f2d0a855136b8d1bd62284db6e4ee2"
+    },
+    "server/modellab/tuning/chat_evaluation.py": {
+      "before": null,
+      "after": "e2e6b4159f1d19c4a3ee54137bfce85f0256212c55dfe312005b11b8c76207c4"
+    },
+    "server/modellab/tuning/chat_results.py": {
+      "before": null,
+      "after": "14094c9b95a0364028de82b00dc38c559b7fa0a7f5a8826139e021debecc8e13"
+    },
+    "server/modellab/tuning/chat_comparison_status.py": {
+      "before": null,
+      "after": "ecb6abf5990f93bfb78def47c17d13147906f13e814c363c495e786918fce169"
+    },
+    "server/tests/test_chat_tuning_evaluation.py": {
+      "before": null,
+      "after": "a8cc5232f93d2f4bf62d1c85ce0aded8da7d4146695974e973dcb01b968eb38c"
+    },
+    "runtime/chat_tuning_evaluator/source-hashes.json": {
+      "before": null,
+      "after": "6c286b27ff9cbfdab59673435b0c4ea91a4bfaa0dd7b5489471898e86b7b89c7"
+    }
+  },
+  "artifacts": {
+    "task-4.patch": "b84cf3125a7905c700c1e4afc3ce101a50515a0d779c0e7378709602b87075e2",
+    "focused.log": "8705cd1abd06f4b063bc67543bea31d019d284b22e6756529d41429f31f0ba4a",
+    "native-final.log": "674292c20a8a9b9728443a2b80e3af56f9f741fa68b003776c21d1a848a17523",
+    "verified-real-summary.json": "4b031611c974dcf8bfe660a7be4d801369891c25f83b7cfbaa0e7f10de10b1a7",
+    "real/cpu/comparison.json": "5e40a6a70dea25a197c7fddabfc86e03fdf58b19030056d77d6dc94886b7e826",
+    "real/mps/comparison.json": "605b2bcc19f623cd5f773e982338ffacd3203440ae37adad9d80cc45e9fbbe62",
+    "report.md": "ee8ae4213012267201718e184db17f845f703869bcd5fcc17138530ce592087a",
+    "mps-denial-paths.log": "307bc2c318bc59b7f821cfa9698ae2aabd0b2adea987f10ebedb82050274004b",
+    "passive.log": "b01b714907c8f83266d532a9e53b54a1af174d3466034f8f92c86d8485d81b6b",
+    "verify_passive.py": "33624a7079263bf1e468def91b353a40db27078b7d24a283bcdf7db3a2d1ca48",
+    "verify_real.py": "605a590077b74bdc1dec42da05da88678fe0924abee33931579a00f5f75a19f0",
+    "run_real.py": "6a34c3a79b4e2c15b645cca7607326826e044f1b5b1493da14de84c4f9567505",
+    "fix1.patch": "6a4a692ffc768b2ba3485818e83aa94c1009ddced5f9168d18b79feb41f39fd5",
+    "fix1-report.md": "0555867807162857d682643c07de4776da2a98c2344a4b1ab662a6ee88a974c0",
+    "fix1-red.log": "91847d8f2fe9794735c892b56592fcb0757e926cd8003914821558fb9c1983f3",
+    "fix1-green.log": "8705cd1abd06f4b063bc67543bea31d019d284b22e6756529d41429f31f0ba4a",
+    "fix1-observation-comparison.json": "0b095479697e957635372b25b914ffc7318c56d62f9823a1afd73a4f0caa2ae9"
+  }
+}

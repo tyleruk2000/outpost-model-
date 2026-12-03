@@ -1,0 +1,10 @@
+{
+  "targets": 11,
+  "mean_nll": 0.8829687548984979,
+  "native_loss": 0.8829687237739563,
+  "native_mean_error": 3.112454161069422e-08,
+  "adamw_expected": 0.00019999980507432922,
+  "adamw_observed": 0.00019999979122076184,
+  "adamw_error": 1.3853567381802434e-11,
+  "first_update": true
+}

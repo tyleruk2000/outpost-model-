@@ -55,11 +55,12 @@ describe("queriesToRefresh", () => {
     expect(queriesToRefresh({ type: "run.status", run_id: "r", status: "finished", error: null })).toEqual([{ queryKey: ["runs"] }]);
   });
 
-  it("refreshes only the run list and that run when it saves a checkpoint, not its metrics", () => {
+  it("refreshes run catalogues and that run when it saves a checkpoint, not metrics or pinned lesson steps", () => {
     expect(queriesToRefresh({ type: "run.checkpoint", run_id: "r", step: 50 })).toEqual([
       { queryKey: ["runs"], exact: true },
       { queryKey: ["runs", "read-only-catalogue"], exact: true },
       { queryKey: ["runs", "r"], exact: true },
+      { queryKey: ["runs", "r", "chat-tuning"], exact: true },
     ]);
   });
 

@@ -1,0 +1,70 @@
+{
+  "base_commit": "b3b2a91",
+  "original_patch_sha256": "c93104a57089f18b7a58d605bae57c6d90739348d03a58a31f0c0b00a7d43fdb",
+  "full_patch_sha256": "e2a0784a997fcce384e8b3674192cea8fe69b326dd93860707662be323519ec7",
+  "incremental_patch_sha256": "345780007d7e312bccdafd89cffe6f798c23cadbaadf3493e59c4c1720ef2a2e",
+  "files": {
+    "server/modellab/tuning/chat_admission.py": {
+      "before": null,
+      "after": "13d1fb09ae77408fd4241f21b912e9180999a031d18eaccdee2f61b8f1cd7986",
+      "bytes": 6687
+    },
+    "server/modellab/tuning/chat_run.py": {
+      "before": null,
+      "after": "97bd8dc7f5fc06311b26245131eb9a6f51dbaf55644afbce4a2ffd0a01a3f00e",
+      "bytes": 16322
+    },
+    "server/modellab/tuning/chat_saved.py": {
+      "before": null,
+      "after": "3c63c5576f8d22675e9cd5008288d07d5ec733544bff7c39bc553b45443cbf35",
+      "bytes": 9934
+    },
+    "server/modellab/tuning/chat_run_routes.py": {
+      "before": null,
+      "after": "dc424564dc74d9ab0db842c8cb47f46791b35cb01bdbe3cf43819a6155c1747c",
+      "bytes": 1784
+    },
+    "server/modellab/kinds/chat_tuning_kind.py": {
+      "before": null,
+      "after": "c848388083128d506ef28e7b9db9639a016bc3f7ff2b661409e904982c0edd3f",
+      "bytes": 1115
+    },
+    "server/modellab/kinds/base.py": {
+      "before": "2f697f6dd18084d3efe428939d092796042abdce2dec84a56f1a71af8ed98f28",
+      "after": "551f98c4ade6d646af6e96b5e9e2325bd8b0ef02dd04693588728812bf5dbded",
+      "bytes": 16335
+    },
+    "server/modellab/kinds/registry.py": {
+      "before": "d704b44ffbf490d64de6bbb2796c24e05ed0d0c8483148ed5d81b398aff52a6e",
+      "after": "a82b9da76a73529f0607800948324dfdea5758f1fe2e88bd07fde04a24b33387",
+      "bytes": 11377
+    },
+    "server/modellab/training/worker.py": {
+      "before": "3658bd402a0ad5f61dfb56abbd9c2769a8dc4d518f6b48d0be6d04e3af4b5181",
+      "after": "49cbc06e9648a4c74c4908d9a54e3bffb22b3a29a1bf217c832aee6215f3667e",
+      "bytes": 87467
+    },
+    "server/modellab/training/routes.py": {
+      "before": "1360f5e8aaa1786f59d446a6ee4de309fe3019d45c0d59dbbb13dbf4ce0d489f",
+      "after": "95ff49e9ea905277a96d1ee896c9e722c81645d66a0fa8c78c723acd42d77384",
+      "bytes": 16499
+    },
+    "server/tests/test_chat_tuning_runs.py": {
+      "before": null,
+      "after": "6b9b2c0f4e2db4bc19b028ab57dd19aa696b204d3eb68eb50033fd850dd9de40",
+      "bytes": 28743
+    }
+  },
+  "incremental_files": {
+    "server/modellab/tuning/chat_saved.py": {
+      "before": "4ef7ff29fc61cd9bdef2b4c914c508eb4c05ae4d54e697b63e05b8eb63406924",
+      "after": "3c63c5576f8d22675e9cd5008288d07d5ec733544bff7c39bc553b45443cbf35",
+      "bytes": 9934
+    },
+    "server/tests/test_chat_tuning_runs.py": {
+      "before": "553b87c262d37049061372380722aa188ee482281001daa7795cfe6f509324fd",
+      "after": "6b9b2c0f4e2db4bc19b028ab57dd19aa696b204d3eb68eb50033fd850dd9de40",
+      "bytes": 28743
+    }
+  }
+}

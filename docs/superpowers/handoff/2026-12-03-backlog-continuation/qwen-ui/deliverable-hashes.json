@@ -1,0 +1,72 @@
+{
+  "web/src/api/events.test.tsx": {
+    "root_before": "2188f365d508d885a3f6d021a2c25a8b00f7562f1f912941788b1f5366870127",
+    "accepted_ui_before": "2ae07b79a3080c6b2f0902018e5cf1b90fb3b30053b004ed689590440a48343f",
+    "after": "2ae07b79a3080c6b2f0902018e5cf1b90fb3b30053b004ed689590440a48343f"
+  },
+  "web/src/api/events.ts": {
+    "root_before": "55f0dc99a0af0f55c90531744e8586316c76534a725dfbfbcabc988da57c00fa",
+    "accepted_ui_before": "6c9635986368b6405ea0885392cdd801e50c063e962c24633c7587e8b0d251f2",
+    "after": "6c9635986368b6405ea0885392cdd801e50c063e962c24633c7587e8b0d251f2"
+  },
+  "web/src/features/runs/RunList.tsx": {
+    "root_before": "229b5c4169d6e1673566127bde177530e39ce1c34b7691aa17e80fdd6cd22331",
+    "accepted_ui_before": "deb86d254acdec85bf7db0e40209e7dfb9220f7deda142e17bd57b0c6f7110ee",
+    "after": "deb86d254acdec85bf7db0e40209e7dfb9220f7deda142e17bd57b0c6f7110ee"
+  },
+  "web/src/features/runs/RunView.tsx": {
+    "root_before": "910aadb8f507df0c4b3cb6cae961b8c95dde9803299cba191cb9b74fbbbfa24d",
+    "accepted_ui_before": "069d5d44b387e03613b2be977286769689f1d7bb038275809c52eb4610b73cb5",
+    "after": "069d5d44b387e03613b2be977286769689f1d7bb038275809c52eb4610b73cb5"
+  },
+  "web/src/features/train/TrainScreen.tsx": {
+    "root_before": "12d4025630fcde0b244587a2fbf0bcd56f09675376b6d5657e5f5988a6781cdd",
+    "accepted_ui_before": "752cf535ef3da595e91968243f0ca1971417d32aedebdbf92ade73912a19bc34",
+    "after": "752cf535ef3da595e91968243f0ca1971417d32aedebdbf92ade73912a19bc34"
+  },
+  "web/src/features/tuning/ChatTuning.test.tsx": {
+    "root_before": null,
+    "accepted_ui_before": "5d558f7d9655f1b6eb7f14603c2e9aab44d0e6c4cb2648e1251d836ac3c5f985",
+    "after": "ec8e637525a1c0efff4a11d819c1339a4ddee24a8ee2e29c1eb0c644e3cd1f90"
+  },
+  "web/src/features/tuning/ChatTuning.tsx": {
+    "root_before": null,
+    "accepted_ui_before": "79e1ec63765c67e79931cd86212cf8e6f44e09ff243346828e971ecc85b9d028",
+    "after": "0862ee3651eef1bbd7a2876ac72f2b9761baba9154aaad4809b3d993eeea829c"
+  },
+  "web/src/features/tuning/ChatTuningEvidence.tsx": {
+    "root_before": null,
+    "accepted_ui_before": "e2fb8cdb9a93060eb37ae687f14cbe00621902906654116ca320089be9f60dfd",
+    "after": "00ae0e30139be63041089913bf2d093f28049a8190cf9697ff2e0824fa8d3569"
+  },
+  "web/src/features/tuning/ChatTuningLinks.test.tsx": {
+    "root_before": null,
+    "accepted_ui_before": "a21ceb3634aa64fdb455a8383aab6bbaec1737792361dd3906cfae7c1d4e2675",
+    "after": "a21ceb3634aa64fdb455a8383aab6bbaec1737792361dd3906cfae7c1d4e2675"
+  },
+  "web/src/features/tuning/chatTuning.css": {
+    "root_before": null,
+    "accepted_ui_before": "20d2e092effecd250aed0a590bbd94e8369c701cb3342c2035b7729de1fc7c69",
+    "after": "20d2e092effecd250aed0a590bbd94e8369c701cb3342c2035b7729de1fc7c69"
+  },
+  "web/src/features/tuning/chatTuningApi.ts": {
+    "root_before": null,
+    "accepted_ui_before": "7c36c1c04cbe1ee93978ed9dc7b6492909ac09b442b0c854fbbfd1d26a2318a8",
+    "after": "244df2477492306bc167ccabbb9f9d0df0fffa1e527125e1fd06801f70b666b0"
+  },
+  "web/src/features/tuning/chatTuningPaths.ts": {
+    "root_before": null,
+    "accepted_ui_before": "dbce5c42c76e3e932e8949216305fe1f0de86d570ff67b9cc1160c621b67135f",
+    "after": "dbce5c42c76e3e932e8949216305fe1f0de86d570ff67b9cc1160c621b67135f"
+  },
+  "web/src/features/tuning/contractExamples.test.json": {
+    "root_before": null,
+    "accepted_ui_before": "841d2df2dd5cd9eb8d2bd16bab928107af15f91cd7436d421e829ee8b53cac66",
+    "after": "ddaeec0d69b7bbcf1e2f8c32036ab4722cf28931e66bcac225027a7a082bf981"
+  },
+  "web/src/features/tuning/nativeOpen.test.json": {
+    "root_before": null,
+    "accepted_ui_before": null,
+    "after": "8ac31bc45d1d38ea98ac9adc9156576116fead8d7cd7ec76faa51590cda71617"
+  }
+}

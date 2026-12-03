@@ -23,4 +23,3 @@ def close_assets(service, timeout: float = 5.0) -> None:
         if remaining <= 0:
             raise RuntimeError('Chat training assets are still stopping; writer ownership remains active.')
         time.sleep(min(0.01, remaining))
-
