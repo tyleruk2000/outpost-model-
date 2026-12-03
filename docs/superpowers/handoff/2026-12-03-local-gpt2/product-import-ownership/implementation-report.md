@@ -1,0 +1,9 @@
+# Non-heavy own-example import ownership
+
+Baseline 22e8807a084b3f046fc490991a6fe747270a1e62; private candidate `/private/tmp/qwen-own-task1/tree`. Two-file shared.patch only extends auxiliary.job's allowed kind set with `import` and makes both scan/import non-heavy. No alternate scheduler, pending native custody ticket, model-slot claim or changed heavy-kind behavior. Existing actual AuxiliaryLease registered owner / confirm_teardown / context release remain mandatory. No root changes or native/model jobs.
+
+Two new tests RED before implementation: unknown kind rejected entry. GREEN proves import reserves work_status/reset lifetime while leaving the heavy slot available, retains the actual writer object until callback confirms settlement, shutdown revokes new work but refuses to release unsettled writer, and explicit settled teardown releases the reservation. Initial shutdown test incorrectly expected shutdown to return with an unsettled owner; corrected to assert existing RuntimeError using timeout=0. No production shutdown change. Full existing auxiliary suite rerun in green.log.
+
+Command (candidate/server): `/Users/tylerallen/Documents/projects/outpost-model-/server/.venv/bin/python -m pytest tests/test_training_auxiliary.py -q -n 0`.
+
+The private Task1 service acquires this exact factory kind before upload/read, registers a strong I/O scope before writes, and confirms only after held descriptor stack closure. It does not issue GPT-2 PendingCustody or native owner claims. Service/import contracts remain a separate unfinished package; only this shared seam is proposed for early serial integration. Root must reconcile this pinned auxiliary source with current constructor work and refresh GPT-2 source identity before new actual proof. Independent review required. Exact old/new hashes in hashes.json.

@@ -33,7 +33,7 @@
   "server/modellab/fine_tuning/gpt2_services.py": "3546f86123cb91326b43a750692ec62761baaa773b35a2dc188a5bd873385b1e",
   "server/modellab/fine_tuning/gpt2_training.py": "e1c4121ebffccebac34a8b64c0fb52419c84ffdf19660f7fd779d358337182b5",
   "server/modellab/kinds/gpt2_kind.py": "45de6eeea4b085d55e19c0f5849a243ad2fe3439c5925857c3297c798bd7f33e",
-  "server/modellab/training/auxiliary.py": "6b0e9068dab72e4e83c74deb8810254321f54d9d999754308d0cf1092f8baef3",
+  "server/modellab/training/auxiliary.py": "2c7b150d9be7bae6e296a7763cf0d1515a30b2c22ac0fce837881e63e9775d7b",
   "server/modellab/training/custody.py": "8327255a3163cf978aef0b9aec486285f038f12e488dbe6befd42bec2d46351a",
   "server/modellab/training/gpt2_ownership.py": "bff839d5b85a7194b72080a30e480a0f450daf9101b2e85d7336860f017df03f",
   "server/modellab/training/worker.py": "92beef0a8f592e08b2e81f0edb760a59bdd333cbeea07850a3c71393f2e11cd8",

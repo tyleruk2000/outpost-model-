@@ -236,3 +236,28 @@ def test_reset_refuses_owned_auxiliary_without_relying_on_thread_names(lab, kind
             assert result.status_code == 409, result.text
         finally:
             lease.confirm_teardown()
+
+
+def test_import_is_nonheavy_but_owns_reset_and_writer_teardown(worker):
+    import_scope=worker.auxiliary_job(operation_id='import-one',kind='import',check_stop=lambda:None)
+    lease=import_scope.__enter__();settled=threading.Event();owner=object()
+    lease.register_owner(owner,settled.is_set)
+    assert worker.work_status()[2] and not worker._busy() and not lease.heavy
+    with worker.auxiliary_operation('training-progress',lambda:False) as heavy:
+        heavy.confirm_teardown()
+    with pytest.raises(RuntimeError):import_scope.__exit__(None,None,None)
+    assert worker.work_status()[2] and lease._owners[0][0] is owner
+    settled.set();lease.confirm_teardown();lease.release()
+    assert not worker.work_status()[2]
+
+
+def test_shutdown_revokes_import_but_retains_unsettled_writer(worker):
+    context=worker.auxiliary_job(operation_id='import-shutdown',kind='import',check_stop=lambda:None)
+    lease=context.__enter__();settled=threading.Event()
+    lease.register_owner(object(),settled.is_set)
+    with pytest.raises(RuntimeError,match='custody'):
+        worker.shutdown(timeout=0)
+    with pytest.raises(RuntimeError):lease.assert_active()
+    assert worker.work_status()[2]
+    settled.set();lease.confirm_teardown();context.__exit__(None,None,None)
+    assert not worker.work_status()[2]

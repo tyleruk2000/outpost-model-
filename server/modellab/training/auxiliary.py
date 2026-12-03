@@ -120,12 +120,12 @@ def operation(worker, operation_id, cancelled, *, heavy=True, kind=None):
 @contextmanager
 def job(worker, *, operation_id, kind, check_stop):
     """Bind an admitted job's identity and cancellation to the shared worker."""
-    if kind not in {'scan', 'admit', 'prepare', 'compare'}:
+    if kind not in {'scan', 'import', 'admit', 'prepare', 'compare'}:
         raise ValueError('Unknown auxiliary job kind')
     def cancelled():
         check_stop()
         return False
-    with operation(worker, operation_id, cancelled, heavy=kind != 'scan', kind=kind) as lease:
+    with operation(worker, operation_id, cancelled, heavy=kind not in {'scan', 'import'}, kind=kind) as lease:
         yield lease
 
 
