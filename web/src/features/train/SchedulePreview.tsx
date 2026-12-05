@@ -20,7 +20,9 @@ export function scheduleNotes(preview: SchedulePreview, learningRate: number, wa
   if (steps === 1) {
     notes.push(warmupSteps > 1
       ? `With one step and ${formatCount(warmupSteps)} warm-up steps, that single update uses ${lr(first.lr)}, 1/${formatCount(warmupSteps)} of the learning rate.`
-      : `With one step, that single update is the whole schedule.`);
+      : warmupSteps === 1
+        ? `With one step and one warm-up step, warm-up ends at that step, so it uses the full rate, ${lr(first.lr)}.`
+        : `With one step and no warm-up, the decay runs over that single step, so it uses ${lr(first.lr)}, a tenth of the learning rate.`);
   } else if (warmupSteps === 0) {
     notes.push("No warm-up: decay starts at once, so step 1 is already just below the full rate.");
   } else if (warmupSteps === steps) {
@@ -38,15 +40,19 @@ export function scheduleNotes(preview: SchedulePreview, learningRate: number, wa
  * before Start. The server computes every point with `lr_at`, the function the training
  * loop calls (`server/modellab/training/schedule.py`), so the preview cannot drift from the run.
  */
-export function SchedulePreviewChart({ learningRate, warmupSteps, steps }: {
+export function SchedulePreviewChart({ learningRate, warmupSteps, steps, problems = [] }: {
   learningRate: number | null; warmupSteps: number | null; steps: number | null;
+  /** The form's own messages for these three settings; any one means no schedule is drawn. */
+  problems?: string[];
 }) {
   const heading = useId();
-  const ready = learningRate !== null && warmupSteps !== null && steps !== null;
+  const ready = learningRate !== null && warmupSteps !== null && steps !== null && problems.length === 0;
   const query = useQuery({ ...schedulePreviewQuery(learningRate ?? 0, warmupSteps ?? 0, steps ?? 0), enabled: ready, placeholderData: keepPreviousData });
   let body;
   if (!ready) {
-    body = <Empty title="No schedule to draw yet" hint="Correct the learning rate, warm-up steps and training steps to draw the schedule they give." />;
+    body = <Empty title="No schedule to draw yet" hint={problems.length > 0
+      ? problems.join(" ")
+      : "Correct the learning rate, warm-up steps and training steps to draw the schedule they give."} />;
   } else if (query.isError) {
     body = <ErrorState error={query.error} retry={() => void query.refetch()} />;
   } else if (!query.data) {
