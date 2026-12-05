@@ -252,9 +252,10 @@ def test_terminal_write_failure_keeps_callback_false_until_durable_retry(tmp_pat
 
 def configure_harmless_supervisor(tmp_path,monkeypatch,module):
     import fcntl,os,sys
-    # OPTIONAL_PYTHON is an absolute path into the owner's own checkout. These tests
-    # never run it (Popen is replaced below), so the running interpreter stands in for
-    # it, as the platform, hardware, memory and disk facts below stand in for the Mac's.
+    # OPTIONAL_PYTHON is the optional examples interpreter inside this checkout, which
+    # may not exist here. These tests never run it (Popen is replaced below), so the
+    # running interpreter stands in for it, as the platform, hardware, memory and disk
+    # facts below stand in for the Mac's.
     monkeypatch.setattr(module,'OPTIONAL_PYTHON',Path(sys.executable))
     monkeypatch.setattr(module.platform,'system',lambda:module.POLICY['platform']['system'])
     monkeypatch.setattr(module.platform,'machine',lambda:module.POLICY['platform']['machine'])

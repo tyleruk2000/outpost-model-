@@ -25,7 +25,7 @@ from .execution import SessionBudget, validate_operation, stage_operation, canon
 ROOT=Path(__file__).resolve().parents[3]
 POLICY_PATH=ROOT/'runtime/gpt2_product/policy.json'
 POLICY=json.loads(POLICY_PATH.read_bytes())
-OPTIONAL_PYTHON=Path('/Users/tylerallen/Documents/projects/outpost-model-/examples/standard_tools/.venv/bin/python')
+OPTIONAL_PYTHON=ROOT/'examples/standard_tools/.venv/bin/python'
 class contract:
     STAGE_LIMITS={'training_seconds':POLICY['lifetime_seconds'],'sample_interval_ms':POLICY['sample_interval_ms'],
                   'sampled_child_rss_bytes':POLICY['child_rss_bytes']}
