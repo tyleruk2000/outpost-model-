@@ -149,6 +149,9 @@ test("reads exact native and imported replies, expiry and differently configured
   await expect(rss).toContainText(done.measurement.samples[0].rss_bytes.toLocaleString("en-GB"));
   await capture("actual-native-inference-measurements", measurement.locator("../.."));
   await main.getByRole("button", { name: "Explain this reply" }).press("Enter");
+  // Opening the explanation moves focus to its heading. Wait for that, as a keyboard
+  // user would, before the next key press.
+  await expect(main.getByRole("region", { name: "Inside this reply" }).getByRole("heading", { name: "Inside this reply" })).toBeFocused();
   await main.getByRole("button", { name: "Open this piece in Explore" }).press("Enter");
   const recorded = main.getByRole("region", { name: "Recorded reply", exact: true });
   await expect(main.getByLabel("Exact original message")).toHaveJSProperty("textContent", message);

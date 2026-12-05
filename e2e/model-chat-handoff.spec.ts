@@ -106,6 +106,9 @@ async function writeChat(page: Page, temperature: number, seed: number) {
   if (wire === undefined) throw new Error("The disposable lab did not return a Chat stream.");
   const stream = parseStream(wire);
   await page.getByRole("button", { name: "Explain this reply" }).press("Enter");
+  // Opening the explanation moves focus to its heading. Wait for that, as a keyboard
+  // user would, before the next key press.
+  await expect(page.getByRole("region", { name: "Inside this reply" }).getByRole("heading", { name: "Inside this reply" })).toBeFocused();
   return stream;
 }
 

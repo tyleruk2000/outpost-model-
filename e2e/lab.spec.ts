@@ -197,6 +197,9 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
     await messages.locator(".chat-measurements").screenshot({ path: testInfo.outputPath("chat-measurements-1440-dark.png") });
     await page.getByRole("button", { name: "Explain this reply" }).press("Enter");
     const path = page.getByRole("region", { name: "Inside this reply" });
+    // Opening the explanation moves focus to its heading. Wait for that, as a keyboard
+    // user would, before the next key press.
+    await expect(path.getByRole("heading", { name: "Inside this reply" })).toBeFocused();
     await path.getByRole("button", { name: "Calculate this token’s path" }).press("Enter");
     await expect(path.getByText("Reconstructed from the saved weights", { exact: true })).toBeVisible();
     await path.getByText("Follow each calculation", { exact: true }).press("Enter");
