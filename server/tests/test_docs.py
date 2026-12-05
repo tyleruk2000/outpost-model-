@@ -46,6 +46,22 @@ MARKDOWN = sorted(
     [REPO_ROOT / "README.md", REPO_ROOT / "CONTRIBUTING.md", REPO_ROOT / "THIRD-PARTY.md", *DOCS.rglob("*.md")]
 )
 
+# Archived hand-over evidence: working notes, reviews and receipts kept as they were
+# written. Its links are checked like the rest, with two exceptions. An absolute path
+# names a file on the machine the evidence was recorded on (`/private/tmp/...`, an SDK
+# manual page), never a file in this repository, so it cannot be checked here and is
+# allowed only in the archive. And the links below name evidence folders that were
+# never committed; they are listed so that any other broken link still fails.
+ARCHIVE = DOCS / "superpowers" / "handoff"
+ARCHIVE_EVIDENCE_NOT_IN_THE_REPOSITORY = {
+    ("docs/superpowers/handoff/2026-12-03-local-gpt2/product-fault-acceptance/README.md", "recovery-helper/"),
+    ("docs/superpowers/handoff/2026-12-03-local-gpt2/product-fault-acceptance/README.md", "successor/"),
+}
+
+
+def _archived(path: Path) -> bool:
+    return ARCHIVE in path.parents
+
 
 def _relative(path: Path) -> str:
     return path.relative_to(REPO_ROOT).as_posix()
@@ -181,6 +197,12 @@ def test_every_relative_link_in_the_docs_resolves():
             checked += 1
             if re.match(r"[a-z]+:", target):
                 continue  # a web address: not checked, and never fetched
+            if target.startswith("/"):
+                if not _archived(path):
+                    broken.append(f"{_relative(path)}: {target} (an absolute path works on one machine only)")
+                continue  # archived evidence naming a file on the machine it was recorded on
+            if (_relative(path), target) in ARCHIVE_EVIDENCE_NOT_IN_THE_REPOSITORY:
+                continue
             file, _, anchor = target.partition("#")
             resolved = (path.parent / file).resolve() if file else path
             if not resolved.exists():
@@ -196,11 +218,12 @@ def test_a_heading_slug_keeps_underscores_and_drops_punctuation():
 
 
 def test_every_screenshot_the_docs_show_exists_and_is_small():
+    # Absolute paths are left to the link test above: it allows them only in the archive.
     shown = {
         (path.parent / target).resolve()
         for path in MARKDOWN
         for target in _links(path)
-        if target.endswith(".png")
+        if target.endswith(".png") and not target.startswith("/")
     }
     assert shown, "the docs show no screenshots"
     for picture in sorted(shown):
