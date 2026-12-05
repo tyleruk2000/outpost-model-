@@ -227,6 +227,18 @@ def rerun(request: Request) -> dict:
     if paths is None:
         raise LabError("development_setup", "The pinned local comparison tools are unavailable.",
                        "Use the development evaluation instructions to configure them.", status=503)
+    # What runs unwrapped: the configured core Python running this repository's own
+    # examples/embeddings/evaluate.py, with the offline environment of run_command. It
+    # reads the operator's config (set by environment variable, never by the browser),
+    # fixtures and corpora it checks against pinned SHA-256 digests, the lab's own
+    # public scratch run (a private bundle is refused), and the bounded JSON the tools
+    # below write. It opens no connection. Every tool that loads outside model files
+    # (optional_python with base/tuned) or runs Outpost's code (node) is launched by
+    # evaluate.py _outside through sandbox-exec with runtime/embeddings/offline.sb,
+    # which denies all network access (it does not restrict files). That is why this
+    # route requires sandbox-exec but does not prefix its own command: macOS refuses
+    # to nest sandbox-exec, so a wrapped evaluate.py could not wrap its tools.
+    # tests/test_development_embedding_routes.py pins both halves.
     data = Path(request.app.state.data_dir)
     with MiniLMExportSession(data, "retrieval-development") as session:
         output = session.root / "receipt"
