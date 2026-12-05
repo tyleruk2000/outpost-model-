@@ -49,11 +49,11 @@ export function GenerationSpeedPanel({ steps, measurement, running = false }: {
       temperature and top-k, the random draw and appending the token. Tokenising the message, listing the candidates and sending the token to
       the browser are outside it. Later tokens per second divides the tokens after the first by the sum of their step times; nothing is estimated.
       {speed.measured
-        ? " The wall-clock rows come from the inference measurements you turned on: they start before the saved model is opened, so the time to the first token also includes opening the model and preparing the input tokens, and later tokens include any waits while each token was sent."
+        ? " The wall-clock rows come from the inference measurements you turned on: they start before the saved model is opened, so the time to the first token also includes opening the model and preparing the input tokens, and the wall-clock time for later tokens runs from the first token to the end of the reply's work, not to the last token: it includes any waits while each token was sent and decoding the reply's text after the last token."
         : " Time to the first token on the server's wall clock, which also counts opening the model and preparing the input tokens, is recorded only when inference measurements are on before the reply is sent."}</p>
     <p><strong>What to notice.</strong> The first step computes every prompt position it reads
       ({formatCount(speed.firstStepPositions)} here); a later step that uses the cache computes only the newest token, unless the cache is off
       or the text no longer fits the model's context. Compare the first step's time with the later steps' rate. The lab's chat runs on the CPU,
-      so these are this computer's CPU with this saved model; another machine, model or prompt length gives different numbers</p>
+      so these are this computer's CPU with this saved model; another machine, model or prompt length gives different numbers.</p>
   </details>;
 }

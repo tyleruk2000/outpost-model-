@@ -25,6 +25,8 @@ it("adds the wall-clock time to the first token when measurements were on", asyn
   await user.click(screen.getByText("Generation speed"));
   expect(screen.getByRole("row", { name: "Time to first token (wall clock) 300 ms" })).toBeInTheDocument();
   expect(screen.getByRole("row", { name: "Later tokens per second (wall clock) 5 tokens per second" })).toBeInTheDocument();
+  expect(screen.getByText(/runs from the first token to the end of the reply's work, not to the last token/)).toBeInTheDocument();
+  expect(screen.getByText(/gives different numbers\.$/)).toBeInTheDocument();
 });
 
 it("says there is no later rate for a one-token reply and draws nothing before a token", async () => {
