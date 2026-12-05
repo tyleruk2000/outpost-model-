@@ -36,6 +36,7 @@ import { LayerStats } from "./LayerStats";
 import { useRunMetrics } from "./metrics";
 import { describeShape, isActive, runQuery, shortId } from "./queries";
 import { latestSavedEvaluation, LearningRateChart, LossChart, SpeedCharts } from "./RunCharts";
+import { LossComparison } from "./LossComparison";
 import { RunHeader } from "./RunHeader";
 import { SampleViewer } from "./SampleViewer";
 import { timelinePath } from "./Timeline";
@@ -244,6 +245,7 @@ export function RunView() {
             snapshots={info.snapshots}
             selection={selection}
           />
+          {info.kind === "gpt" && <LossComparison steps={steps} evals={evals} vocabSize={tokeniser.data?.vocab_size ?? null} />}
         </RunSection>
         {steps.length > 0 && <>
           <RunSection title="Learning rate" topic="learning_rate">

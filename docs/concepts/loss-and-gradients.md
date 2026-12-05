@@ -109,6 +109,11 @@ batch loss without a layer evaluation. At that step, the layer table is
 unavailable. Try two recorded steps for one parameter and check the loss on the
 held-back split alongside its weight and gradient readings.
 
+Under a GPT run's loss chart, **What this loss measures** puts ln V for the run's own
+vocabulary (the loss of a uniform guess, calculated) beside the first losses the run
+recorded, and points to the [embedding lab](../embedding-training.md), which trains
+with a different loss: a contrastive loss over cosine scores divided by a temperature.
+
 **Runs**, a run's page:
 
 - **Loss** shows each step's batch as a faint line and the two split evaluations as

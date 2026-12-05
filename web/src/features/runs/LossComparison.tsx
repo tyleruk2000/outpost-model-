@@ -1,0 +1,44 @@
+import { Link } from "react-router";
+import type { RunEvalRow, RunStepRow } from "../../api/types";
+import { formatCount } from "../../components/format";
+import { formatLoss } from "./queries";
+
+/**
+ * What the run's loss measures, with its own numbers: the loss of a uniform guess over
+ * the run's vocabulary, ln V, beside the first losses the run recorded; and the other
+ * loss the lab trains with, in the embedding lab.
+ */
+export function LossComparison({ steps, evals, vocabSize }: {
+  steps: RunStepRow[]; evals: RunEvalRow[]; vocabSize: number | null;
+}) {
+  const uniform = vocabSize ? Math.log(vocabSize) : null;
+  const firstStep = steps[0];
+  const firstEval = evals[0];
+  return <section className="loss-comparison" aria-labelledby="loss-comparison-title">
+    <h3 id="loss-comparison-title">What this loss measures</h3>
+    <p>This run trains with cross-entropy for next-token prediction. At every position of every window, the model gives each
+      token in its vocabulary a probability; the penalty is minus the natural log of the probability it gave the token that actually
+      came next. The loss is the mean of those penalties, in nats per token (<code>F.cross_entropy</code> in
+      {" "}<code>server/modellab/model/gpt.py</code>, excerpt <code>loss</code>).</p>
+    <dl className="loss-comparison__numbers">
+      <div><dt>A uniform guess</dt><dd>{uniform === null
+        ? "The run's tokeniser is unavailable, so its vocabulary size, and ln V, are unknown."
+        : <>ln {formatCount(vocabSize!)} = {formatLoss(uniform)} nats: the loss of giving each of the {formatCount(vocabSize!)} tokens the same chance. This is calculated, not measured.</>}</dd></div>
+      <div><dt>First recorded update</dt><dd>{firstStep
+        ? <>{formatLoss(firstStep.loss)} nats: the practice batch of step {formatCount(firstStep.step)}, measured before that step's update.</>
+        : "No training step has been recorded yet."}</dd></div>
+      <div><dt>First evaluation</dt><dd>{firstEval
+        ? <>{formatLoss(firstEval.train_loss)} on sampled practice text and {formatLoss(firstEval.val_loss)} on held-back text, at step {formatCount(firstEval.step)}.</>
+        : "No evaluation has been recorded yet."}</dd></div>
+    </dl>
+    <p>Compare the first losses with ln V. The model starts from small random weights (standard deviation 0.02, <code>_init_weights</code> in <code>gpt.py</code>),
+      so its first probabilities are spread almost evenly and the first loss is usually close to ln V, a little above or below.
+      A run that starts from saved weights, as fine-tuning does, did not start from random weights, so this comparison does not apply to it. A loss under ln V means the model now gives
+      the actual next tokens more than an equal share on that text.</p>
+    <p>Cross-entropy is not the only loss in the lab. The <Link to="/embeddings">Embeddings</Link> lab trains a passage encoder
+      with a contrastive loss: it divides the cosine scores between each question and its allowed passages by a temperature, and the
+      penalty is minus the log of the probability share that falls on the question's useful passages
+      (<code>masked_contrastive_loss</code> in <code>server/modellab/training/embedding_math.py</code>).
+      {" "}<Link to="/guides/embedding-training#6-turn-scores-into-a-penalty-then-change-the-weights">Read how that loss is calculated</Link>.</p>
+  </section>;
+}

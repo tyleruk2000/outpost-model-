@@ -1084,3 +1084,11 @@
   max-block-size: 18rem;
   overflow: auto;
 }
+
+/* What the loss measures: ln V beside the run's first recorded losses. */
+.loss-comparison { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-sm); }
+.loss-comparison h3 { margin: 0; font-size: var(--text-md); }
+.loss-comparison p { margin: 0; }
+.loss-comparison__numbers { display: grid; gap: var(--space-2); margin: 0; }
+.loss-comparison__numbers dt { font-weight: var(--weight-medium); }
+.loss-comparison__numbers dd { margin: 0; }
