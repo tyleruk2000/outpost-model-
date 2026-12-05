@@ -1,6 +1,8 @@
 .training-measurements,
 .training-measurements__detail-body {
   display: grid;
+  /* One column no wider than the panel, so a wide chart row cannot widen the page at 390 px. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-4);
   min-inline-size: 0;
