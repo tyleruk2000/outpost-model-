@@ -29,28 +29,44 @@ described first.
   the glossary.
 - **The drift tests, per feature.** `web/src/content/controls/controls.test.ts` runs
   `scripts/settings_inventory.mjs` over `web/src` and, for each feature on its own
-  (`CONTROLS_FEATURE=<feature>` runs one), fails on a control or acting button that is
-  neither linked nor pending, an unlisted or unjustified `data-no-explain`, a missing or
-  empty field, a term missing from the glossary, a label that differs from the control's,
-  a lazy short line, a missing source file, a recorded number its document does not hold,
-  a default's reason with no source, an unused entry, or a stale
-  `registry/<feature>.json`. Each feature's entry file is loaded separately, so one that
-  does not compile fails only its own feature. `web/src/test/explained.ts`
-  (`expectEveryControlExplained`) is the render-time half: each screen's test checks that
-  every linked control on the page is described by its own drawn help.
-  `server/tests/test_controls_registry.py` checks every model kind's server-defined
-  fields against all `registry/*.json`: each is explained or pending, and the entry's
-  label, default, limits and choices agree with the server.
-- **The pending lists.** `web/src/content/controls/pending/<feature>.json` lists what is
-  not yet explained, by file, component, control type and label (no line numbers). Each
-  only shrinks: the test fails when a listed control no longer needs to be there, and
-  when a feature's count passes its ceiling in the test (its count on 5 December, which may only
-  be lowered). On 5 December 2026, after the Train GPT form (34 settings, the start
-  button and "About 20 across the run"), **963 controls and buttons and 22 server
-  fields** were pending. The count includes buttons that only navigate or show
-  something; each needs either an entry or a `data-no-explain` reason, listed in
-  `exempt/<feature>.json`. When a feature's list is empty its file is deleted and its
-  ceiling is 0.
+  (`CONTROLS_FEATURE=<feature>` runs one), holds one rule: every control and every
+  acting button is linked to a registry entry, or is a button exempted with a counted
+  reason in `exempt/<feature>.json`. It also fails on a missing or empty field, a term
+  missing from the glossary, a label that differs from the control's, a lazy short line,
+  a missing source file, a recorded number its document does not hold, a default's reason
+  with no source, an unused entry, or a stale `registry/<feature>.json`. Each feature's
+  entry file is loaded separately, so one that does not compile fails only its own
+  feature. `web/src/test/explained.ts` (`expectEveryControlExplained`) is the render-time
+  half: each screen's test checks that every linked control on the page is described by
+  its own drawn help and named as its entry (or, for one of several alike controls, as
+  its label followed by its row). `server/tests/test_controls_registry.py` checks every
+  model kind's server-defined fields against all `registry/*.json`: each is explained,
+  and the entry's label, default, limits and choices agree with the server.
+- **Shared components explained by their callers.** `TokenStrip`, `BarList` and
+  `SignedBars` mean something different on each screen, so a caller that lets a token or
+  row be chosen passes a literal id (`explain`, `action`) or, for a row that only selects,
+  `noExplain` with a reason. The script records each call site (`PASSED_LINKS`), so the
+  drift test checks every caller.
+- **What "acts" means to the script.** A button's click handler is read as code, without
+  comments or string text. It acts when a function it calls, or the handler itself, has
+  an acting verb in its name (save, start, delete, send, export, reset, mutate and the
+  like; a React state setter does not count, nor does what it is given), or another name
+  in it starts with one. A tab, disclosure or `navigate(` button is left out only when its
+  handler does not act and, for a disclosure or navigation, calls nothing but state
+  setters, `navigate` and focus; anything else needs an entry or a reason.
+- **Where it stands (5 December 2026, evening).** No control is pending: the pending lists,
+  their ceilings and the draft texts are gone. The registry holds **816 entries: 498
+  settings and 318 actions**, in 25 features. **311 buttons are exempt** (304 keys in
+  `exempt/*.json`): 82 view, 76 selection, 65 paging, 56 navigation, 32 disclosure. The
+  script finds 1,151 records (`--counts` gives the split by folder); 793 control and button
+  records are linked to an entry, 24 of them at the call site of a shared component. A
+  spot check of 45 exemptions across 14 features against their handlers found each only
+  shows, pages, selects, discloses or navigates; reading from the lab's own server to show
+  something (a status, a preview, a deletion preview) is counted as showing.
+- **Method, honestly.** Every entry was written from the source: the control, through
+  `web/src/api`, to the line in `server/modellab` where the value takes effect. No screen
+  has yet been walked in a browser against the entries; the screens' own tests and the
+  end-to-end suite draw them, which checks the wiring, not the wording.
 
 The rest of this record is the audit as read on 5 December, kept for the line-by-line
 findings that the remaining screens will be explained from. The help pattern names
@@ -2459,91 +2475,31 @@ The per-slice tallies above, written while reading, count "fully explained" slig
 differently in places (some readers did not count view-only controls). The figures in this
 summary come from the tables themselves, with one rule applied to every row.
 
-## Gaps by screen, in priority order
+## What is still true (5 December 2026, evening)
 
-**Training (`/train`, fine-tuning, chat tuning).**
-- No setting says why its default was chosen. The reason for the Tiny-preset defaults
-  exists only as a code comment (`server/modellab/kinds/gpt_kind.py:174-175`).
-- `SettingRow` shows H1 (`settingGuidance.ts`) *instead of* the server's own field text (H2)
-  whenever H1 has an entry (`features/train/SettingRow.tsx:57`), and H1 has an entry for
-  every GPT and encoder field. So the server text, the only place at the control with
-  measured numbers for context length and gradient clipping
-  (`kinds/gpt_kind.py:226-233`, `:286-292`), is never shown. Measured results for warm-up,
-  learning rate, heads, width, depth, tokeniser and dropout are in `docs/experiments.md`
-  and `docs/experiments-results.json` but not at the controls.
-- Ranges show as "min to max" but not what happens at each limit, except where H1 mentions 0.
-- Fine-tune (saved model and GPT-2): Updates, Learning rate and Seed have no explanation;
-  the limits are only HTML `min`/`max`, yet the copy refers to "the shown limits".
-- Labels hide the standard term: Width (`n_embd`, d_model), Questions per update (batch
-  size), Training data loading (memory mapping), Evaluate/Save/Snapshot every (intervals),
-  Training temperature (contrastive temperature).
-- The model download consent does not say on the control that it connects to Hugging Face;
-  private-use consents rarely say what the server will read. "Admit this model" does not
-  say what it does.
+The gap lists above describe the app before the registry. Every control now has an entry
+at the point of use, so those gaps (no default reason, limits unstated, no real name,
+undo and connecting out unsaid) are closed in the help text. Writing the entries from the
+code turned up behaviour the help now states but the code still does; these are product
+questions, not explanation gaps, and none is fixed yet:
 
-**Sampling (`GenerationSettings` on Chat and Explore Step through; the copies in the
-knowledge lab, N-gram lab and microscope prompt generation).**
-- Temperature, top-k, seed and maximum new tokens have no explanation of their own: no
-  up and down effects, no reason for the defaults 1, 0 and 0, no statement of the limits
-  (100, the vocabulary size, 500, the seed bound), and values are clamped silently as they
-  are typed. Temperature's mechanism (scores divided before softmax) is not named.
-- Three separate re-implementations (knowledge stage 3, N-gram, microscope "Pieces"/"Seed")
-  have different limits from the shared component and from the server.
-- The key-value cache switch does not state its memory cost or why it is on by default.
-
-**Dataset building (`/datasets`, embeddings corpus, knowledge stage 1).**
-- Cleaning number fields (minimum characters, near-duplicate threshold, writing-system
-  share) have no up and down, default or limit text; the measured memory cost of the
-  duplicate steps (`docs/data-pipeline.md`) is not shown.
-- The validation share is fixed at 10% in `server/modellab/datasets/store.py:43`; no screen
-  says so.
-- The Hub "Split" means something different from the lab's training/validation split; the
-  Hub Configuration and Split selects contact Hugging Face without saying so beside them.
-  Retry build re-fetches web sources without saying so.
-- Knowledge chunk size and overlap (600/80) and the embeddings maximum passage size (768)
-  give no effect of going up or down, no default reason and, for the embeddings field, not
-  the real name (chunk size); nothing says the scratch encoder reads only 64 pieces.
-- Glossary has no entry for NFC, near-duplicate detection (MinHash), script filter, web
-  crawl, Hugging Face Hub, text column, separator, file extension, storage location,
-  maximum passage size, retrieval top-k, context truncation, MiniLM, ONNX or quantisation.
-
-**Tokeniser options (`/tokenisers`, `/learn`, `/ngram`).**
-- Vocabulary size has no cost, no default reason and no measurement at the control,
-  although the cost text exists in Train's `tokeniserGuidance` and the GPT field text.
-- Tokeniser type: the byte-pair default is unexplained; the measured character against
-  byte-pair result (`docs/experiments.md`) is not shown.
-- N-gram smoothing: the field shows minimum 0 but 0 is refused; "add-k" and "alpha" are not
-  named. "Token storage" has its label only.
-
-**Settings, storage, network mode, retention.**
-- Retention limit form (`features/storage/RetentionPreview.tsx:176-180`): never says it is a
-  retention policy, what raising or lowering the limit does, why keep-all is the default, or
-  the limits.
-- Chat API switch (`/settings`): does not say what "off" does, why off is the default, or
-  name it the OpenAI-compatible API.
-- Download settings: no default reasons. "Clear archive folder" does not state its effect;
-  "Forget location" states it only afterwards. Per-download Resume/Retry connects out
-  without saying so.
-
-**The rest.**
-- Runs: "Continue from step N" (`features/runs/RunHeader.tsx:134`) discards rows and
-  snapshots after that checkpoint (`server/modellab/training/worker.py:995-997`) without
-  saying so. Matched validation fields give no cost or default reason. "Text for both
-  models" counts characters in the browser but the server limits bytes (4,096).
-- Tiny laboratory: "Planned updates" sets the run length, warm-up and the cosine schedule
-  (`server/modellab/tiny/service.py:169-170`) and says none of it; Initialise, Continue,
-  Stop and "Run one update and capture" do not say whether they can be undone.
-- Knowledge lab: stage 3 (new token budget, context policy, configured context, sampling)
-  has no a to d text; lasting buttons do not say results can be deleted under Saved
-  evidence.
-- Embeddings: no default is justified anywhere; limits appear only after they are broken;
-  the replay's alternate temperature (0.4) is not distinguished from the run's (0.2).
-- Explore and Follow: switch-off mode (zero or mean ablation) is a label only; probe
-  controls and "Start at token" give no limits or effects; "Build the index", "Stop
-  building", "Start again" and "Clear lesson" do not say whether they can be undone.
-- Microscope: the nine debugger capture fields have labels only, with client maxima fixed at
-  3, 63 and 511 whatever the saved build; prompt inspector Layer, Head and First MLP feature
-  have labels only; "Protect these saved steps" does not say it guards against retention.
+- **Limits that differ between copies of one setting.** The knowledge lab's temperature
+  allows 0 to 2 while Chat, Explore and the OpenAI-compatible route allow up to 100; the
+  N-gram temperature has no maximum. Top-k is capped at the vocabulary only in Step
+  through. Seed ceilings differ between Chat, Step through, the encoder forms (2^53 − 1)
+  and the server (2^62). Text boxes count characters where the server counts UTF-8 bytes
+  (4,096 for the microscope and saved-model prompts, 256 for the GPT-2 prompt).
+- **Fields that accept what the server refuses.** N-gram smoothing shows a minimum of 0,
+  which is refused. A coding-lab breakpoint on the empty last line passes the page and is
+  refused by the server. Out-of-range sampling values are clamped silently as typed.
+- **Effects that are now stated but may be unwanted.** Continue from a step drops later
+  loss rows and snapshots; changing or clearing the archive folder strands archived runs
+  until it is set again; chat tuning saves only at steps 0, 1, 4, 8 and 12; each Tiny
+  laboratory initialise makes a new dataset and tokeniser; Retry in Chat reuses the seed.
+- **Nothing to delete with.** Saved practice attempts, saved corpora, MiniLM exports, ONNX
+  comparisons and admitted GPT-2 copies can only be removed with Delete lab data.
+- **Not yet done:** a browser walk of every screen against its entries, and a reading pass
+  on the densest forms, where the always-visible short lines make long columns of text.
 
 ## Existing help patterns
 
