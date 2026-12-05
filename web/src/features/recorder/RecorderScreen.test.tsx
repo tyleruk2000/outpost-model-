@@ -172,10 +172,13 @@ it("keeps prior session responses out of the selected session even when exchange
   expect(await screen.findByText("New fixture reply")).toBeVisible();
   release();
   await waitFor(() => expect(screen.queryByText("Old fixture reply")).toBeNull());
-  const opened = vi.spyOn(window, "open").mockReturnValue(null);
+  const followed: string[] = [];
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    followed.push(`${this.getAttribute("href")} ${this.target} ${this.rel}`);
+  });
   await userEvent.click(screen.getByRole("button", { name: "Export exact capture" }));
-  expect(opened).toHaveBeenCalledWith(newPath + "/export", "_blank", "noopener,noreferrer");
-  opened.mockRestore();
+  expect(followed).toEqual([newPath + "/export _blank noreferrer"]);
+  click.mockRestore();
 });
 
 it("keeps the admitted turn's identity if another browser replaces the latest operation", async () => {

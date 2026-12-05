@@ -99,7 +99,7 @@ try {
           const bytes = await readFile(await file.path());
           assert.equal(createHash("sha256").update(bytes).digest("hex"), input[kind]);
         }
-        const archive = await download(page, main.getByRole("link", {name:"Export exact capture"}));
+        const archive = await download(page, main.getByRole("button", {name:"Export exact capture", exact:true}));
         assert.equal(archive.suggestedFilename(), "recorder-" + input.sid + ".zip");
         await archive.saveAs(join(root, "replay-" + theme + "-" + widthPx + ".zip"));
       }

@@ -182,7 +182,7 @@ for (const theme of ["light", "dark"] as const) {
         await fit();
         if (process.env.MODELLAB_LEARNING_SCREENSHOTS) await page.screenshot({ path: info.outputPath("recorder-replay.png") });
         const download = page.waitForEvent("download");
-        await press(main.getByRole("link", { name: "Export exact capture" }));
+        await press(main.getByRole("button", { name: "Export exact capture", exact: true }));
         const file = await download;
         expect(file.suggestedFilename()).toBe("fixture.zip");
         expect(await readFile((await file.path())!)).toEqual(exported);
