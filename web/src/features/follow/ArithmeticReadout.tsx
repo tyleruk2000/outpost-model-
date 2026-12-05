@@ -1,3 +1,4 @@
+import { Explained } from "../../components/ControlHelp";
 import { useState } from "react";
 import { TableScroll } from "../../components/TableScroll";
 import { Heatmap } from "../../components/Heatmap";
@@ -63,9 +64,9 @@ export function ArithmeticReadout({ record, technical = false }: { record: Arith
   return <section className="follow-arithmetic" aria-label="Actual attention and neuron arithmetic">
     <h3>Follow one attention connection</h3>
     <p>Multiply matching query and key values, then add the products to compare the two positions.</p>
-    <label className="field"><span>Position to compare with</span><select value={k} onChange={event => setKey(Number(event.target.value))}>
+    <Explained id="follow.arithmetic.key">{control => <label className="field"><span>Position to compare with</span><select {...control} value={k} onChange={event => setKey(Number(event.target.value))}>
       {trace.keys.map((_, index) => <option key={index} value={index}>{index} · {visibleText(record.prepare.pieces[index] ?? "")}</option>)}
-    </select></label>
+    </select></label>}</Explained>
     <ProductChart products={products} label="Signed query and key products" />
     <ol className="follow-arithmetic-flow" aria-label="From dot product to mixing weight">
       <li><span>Add products</span><strong>{formatValue(trace.dot_products[k]!)}</strong><small>Reconstructed dot product</small></li>

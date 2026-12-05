@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { expect, it } from "vitest";
 import { ArithmeticReadout } from "./ArithmeticReadout";
+import { expectEveryControlExplained } from "../../test/explained";
 import { PredictionChange } from "./PredictionReadout";
 import { StageEvidence } from "./StageEvidence";
 import type { Lesson } from "./session";
@@ -166,6 +167,7 @@ it("updates the product chart and mask for the selected recorded key", async () 
   expect(screen.getByText("Masked position")).toBeVisible();
   const user = userEvent.setup();
   await user.selectOptions(screen.getByLabelText("Position to compare with"), "1");
+  expectEveryControlExplained();
   await user.click(screen.getByText("Exact attention arithmetic"));
   expect(within(screen.getByRole("table", { name: "Query-key products" })).getByRole("row", { name: "1 -3 2 -6" })).toBeInTheDocument();
   expect(screen.getByText("Excluded by the mask")).toBeInTheDocument();

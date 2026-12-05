@@ -5,6 +5,7 @@ import { Link, MemoryRouter } from "react-router";
 import { beforeEach, expect, it } from "vitest";
 import { fakeFetch } from "../../test/fakes";
 import { FollowScreen } from "./FollowScreen";
+import { expectEveryControlExplained } from "../../test/explained";
 import { clearLesson, readLesson } from "./session";
 
 const run = { id: "abcdefabcdef", kind: "gpt", status: "stopped", checkpoints: [0], config: { dataset_id: "123456789abc" } };
@@ -43,6 +44,7 @@ it("follows one verified example through stages without another calculation on n
   await user.click(screen.getByRole("button", { name: "6. Build the initial model" }));
   expect(screen.getByText("1,040")).toBeInTheDocument();
   await user.selectOptions(screen.getByLabelText("Detail"), "technical");
+  expectEveryControlExplained();
   await user.click(screen.getByRole("button", { name: "Next stage" }));
   expect(readLesson()?.targets.rows[0]?.inputs).toEqual([1, 2]);
   expect(readLesson()?.stage).toBe(6);
@@ -96,6 +98,7 @@ it('uses draft head and weight choices only on explicit capture and keeps the dr
   await user.selectOptions(screen.getByLabelText('Attention head'), '1');
   await user.click(screen.getByRole('button', { name: 'Read saved weight names' }));
   await user.selectOptions(await screen.findByLabelText('Weight tensor'), 'blocks.1.attn.c_proj.weight');
+  expectEveryControlExplained();
   const column = screen.getByLabelText('First weight column'); await user.clear(column); await user.type(column, '3');
   expect(fetch.mock.calls.some(([url]) => url === '/api/model-debugger/start')).toBe(false);
   await user.click(screen.getByRole('button', { name: 'Capture one isolated update' }));
@@ -235,6 +238,7 @@ it("explains where a chosen window starts and identifies the reproduced next bat
   const user = userEvent.setup();
   await user.selectOptions(await screen.findByLabelText("Training run"), run.id);
   expect(screen.getByLabelText("Start at token")).toHaveAccessibleDescription(/0 starts at the first piece/);
+  expectEveryControlExplained();
   const example = screen.getByLabelText("Example");
   await user.selectOptions(example, "next_batch");
   expect(example).toHaveAccessibleDescription(/recreates the next batch from the checkpoint.*No training starts/);
@@ -246,4 +250,5 @@ it("explains where a chosen window starts and identifies the reproduced next bat
   await user.click(screen.getByRole("button", { name: "7. Look up a token vector" }));
   expect(screen.getByRole("button", { name: "Capture one isolated update" })).toHaveAccessibleDescription(/one update on a temporary copy/);
   expect(screen.getByRole("button", { name: "Calculate this prediction" })).toHaveAccessibleDescription(/uses the saved weights in evaluation mode/);
+  expectEveryControlExplained();
 });

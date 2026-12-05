@@ -4,6 +4,7 @@ import { Link, useLocation, useSearchParams } from "react-router";
 import { readOnlyRunsQuery } from "../../api/queries";
 import { ApiError } from "../../api/client";
 import type { SavedModelFormat } from "../../api/types";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
@@ -84,6 +85,11 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
   const [mode, setMode] = useState<"next_batch" | "stream_window">("stream_window");
   const [offset, setOffset] = useState("0");
   const help = useId();
+  const explain = {
+    example: useExplained("follow.setup.example"), start: useExplained("follow.setup.start"), begin: useExplained("follow.setup.begin", "action"),
+    clear: useExplained("follow.lesson.clear", "action"), pin: useExplained("follow.lesson.pin", "action"), unpin: useExplained("follow.lesson.unpin", "action"),
+    calculate: useExplained("follow.lesson.calculate", "action"), capture: useExplained("follow.lesson.capture", "action"), generate: useExplained("follow.lesson.generate", "action"),
+  };
   const [busy, setBusy] = useState(""); const [error, setError] = useState<unknown>();
   const pending = useRef<AbortController | null>(null);
   const [privateRefusal, setPrivateRefusal] = useState(false);
@@ -225,14 +231,14 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
       {runs.isPending ? <Loading label="Loading saved models" /> : runs.isError ? <ErrorState error={runs.error} />
         : !runs.data?.some(value => value.kind === "gpt" && savedSteps(value).length) ? <Empty title="No saved model yet" hint="Initialise a tiny model to see its numbers before any training."
           action={<Link to="/tiny-laboratory">Open the tiny laboratory</Link>} /> : <form className="follow-setup" onSubmit={event => { event.preventDefault(); void begin(); }}>
-          <label className="field"><span>Training run</span><select disabled={!!busy} value={runId} onChange={event => {
+          <Explained id="follow.setup.run">{control => <label className="field"><span>Training run</span><select {...control} disabled={!!busy} value={runId} onChange={event => {
             setRunId(event.target.value); setPrivateRefusal(false); const next = runs.data!.find(value => value.id === event.target.value); setStep(next ? savedSteps(next)[0] ?? 0 : 0);
           }}><option value="">Choose a saved GPT</option>{runs.data.filter(value => value.kind === "gpt" && savedSteps(value).length).map(value =>
-            <option key={value.id} value={value.id}>{value.id.slice(0, 6)} · {value.status}</option>)}</select></label>
-          <label className="field"><span>Saved step</span><select value={step} disabled={!run || !!busy} onChange={event => setStep(Number(event.target.value))}>
-            {(run ? savedSteps(run) : [0]).map(value => <option key={value} value={value}>{value === 0 ? "0 · before updates" : value}</option>)}</select></label>
+            <option key={value.id} value={value.id}>{value.id.slice(0, 6)} · {value.status}</option>)}</select></label>}</Explained>
+          <Explained id="follow.setup.step">{control => <label className="field"><span>Saved step</span><select {...control} value={step} disabled={!run || !!busy} onChange={event => setStep(Number(event.target.value))}>
+            {(run ? savedSteps(run) : [0]).map(value => <option key={value} value={value}>{value === 0 ? "0 · before updates" : value}</option>)}</select></label>}</Explained>
           <div className="field follow-example-choice"><label htmlFor={`${help}-example`}>Example</label>
-            <select id={`${help}-example`} aria-describedby={`${help}-example-hint`} disabled={!!busy} value={mode}
+            <select id={`${help}-example`} data-explain="follow.setup.example" aria-describedby={`${explain.example.help.describedId} ${help}-example-hint`} disabled={!!busy} value={mode}
               onChange={event => setMode(event.target.value as typeof mode)}>
               <option value="stream_window">Choose a short passage from training text</option>
               <option value="next_batch">Recreate the next training batch</option>
@@ -240,13 +246,16 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
             <p id={`${help}-example-hint`} className="field__help">{mode === "stream_window"
               ? "Read one stretch of the text used for practice, up to 24 input pieces."
               : "The lab recreates the next batch from the checkpoint’s saved position in training. A batch is a group of passages used for one update. No training starts here."}</p>
+            <ControlHelp {...explain.example.help} />
           </div>
           {mode === "stream_window" && <div className="field"><label htmlFor={`${help}-start`}>Start at token</label>
-            <input id={`${help}-start`} aria-describedby={`${help}-start-hint`} disabled={!!busy} type="number"
+            <input id={`${help}-start`} data-explain="follow.setup.start" aria-describedby={`${explain.start.help.describedId} ${help}-start-hint`} disabled={!!busy} type="number"
               min={0} max={8388608} step={1} required value={offset} onChange={event => setOffset(event.target.value)} />
             <p id={`${help}-start-hint`} className="field__help">0 starts at the first piece. 1 skips one piece. Each piece can be a letter, word, space or other token.</p>
+            <ControlHelp {...explain.start.help} />
           </div>}
-          {consent.notice}<button className="button button--primary" disabled={!permitted || !!busy}>Follow this example</button>
+          {consent.notice}<button className="button button--primary" data-action="follow.setup.begin" aria-describedby={explain.begin.help.describedId} disabled={!permitted || !!busy}>Follow this example</button>
+          <ControlHelp {...explain.begin.help} />
         </form>}
     </>}
     {busy && <Loading label={busy} />}{error !== undefined && <ErrorState error={error} />}
@@ -259,24 +268,27 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
         exercise={readingMode === "Learn" && lesson.stage === 0}
         source={`${sourceDescription}${sourceFormat}${sourcePosition}${sourceRow}`} />}
       <div className="follow-actions">
-        <button type="button" className="button" onClick={clear}>Clear lesson</button>
-        {row && <button type="button" className="button" onClick={() => changeLesson({pinned: {row: lesson.row, position: lesson.position,
+        <button type="button" className="button" data-action="follow.lesson.clear" aria-describedby={explain.clear.help.describedId} onClick={clear}>Clear lesson</button>
+        {row && <button type="button" className="button" data-action="follow.lesson.pin" aria-describedby={explain.pin.help.describedId} onClick={() => changeLesson({pinned: {row: lesson.row, position: lesson.position,
           token: row.inputs[lesson.position]!, target: row.targets[lesson.position]!, probability: lesson.capture?.record.prediction.target_probability,
           origin: lesson.capture ? `isolated capture ${lesson.capture.checksum}` : "verified training window"}})}>{lesson.pinned ? "Replace pinned example" : "Pin this example"}</button>}
       </div>
+      <ControlHelp {...explain.clear.help} />
+      {row && <ControlHelp {...explain.pin.help} />}
       {lesson.pinned && <aside className="learning-example" aria-label="Pinned example">
         <strong>Pinned at saved step {lesson.observation.selection.step}, row {lesson.pinned.row + 1}, position {lesson.pinned.position + 1}</strong>
         <p>Input ID {lesson.pinned.token} → expected ID {lesson.pinned.target}. Source: {lesson.pinned.origin}.
           {lesson.pinned.probability !== undefined && <> Recorded target probability {lesson.pinned.probability}.</>}</p>
-        <button className="button" type="button" onClick={() => changeLesson({pinned:undefined})}>Remove pin</button></aside>}
+        <button className="button" type="button" data-action="follow.lesson.unpin" aria-describedby={explain.unpin.help.describedId} onClick={() => changeLesson({pinned:undefined})}>Remove pin</button>
+        <ControlHelp {...explain.unpin.help} /></aside>}
       <div className="follow-controls">
-        <label>Detail <select value={lesson.depth} onChange={event => changeLesson({ depth: event.target.value as Lesson["depth"] })}>
-          <option value="beginner">Beginner · what, why and how</option><option value="technical">Technical · actual numbers</option><option value="developer">Developer · source and manual commands</option></select></label>
-        <label>Prediction position <select disabled={!!busy} value={lesson.position} onChange={event => selectLessonInput({ position: Number(event.target.value) })}>
-          {lesson.targets.rows[lesson.row]!.inputs.map((id, i) => <option key={i} value={i}>{i} · ID {id}</option>)}</select></label>
+        <Explained id="follow.lesson.detail">{control => <label>Detail <select {...control} value={lesson.depth} onChange={event => changeLesson({ depth: event.target.value as Lesson["depth"] })}>
+          <option value="beginner">Beginner · what, why and how</option><option value="technical">Technical · actual numbers</option><option value="developer">Developer · source and manual commands</option></select></label>}</Explained>
+        <Explained id="follow.lesson.position">{control => <label>Prediction position <select {...control} disabled={!!busy} value={lesson.position} onChange={event => selectLessonInput({ position: Number(event.target.value) })}>
+          {lesson.targets.rows[lesson.row]!.inputs.map((id, i) => <option key={i} value={i}>{i} · ID {id}</option>)}</select></label>}</Explained>
       </div>
       <div className="follow-workspace"><nav aria-label="Follow the data stages"><ol className="follow-stations">
-        {stages.map((entry, index) => <li key={entry.title}><button type="button" aria-current={index === lesson.stage ? "step" : undefined}
+        {stages.map((entry, index) => <li key={entry.title}><button type="button" data-no-explain="navigation" aria-current={index === lesson.stage ? "step" : undefined}
           onClick={() => visit(index)}>{index + 1}. {entry.title}</button></li>)}</ol></nav>
         <article className="follow-stage"><p>Stage {lesson.stage + 1} of {stages.length}</p><h2 ref={heading} tabIndex={-1}>{current.title}</h2>
           <p className="follow-what">{current.what}</p>
@@ -289,9 +301,9 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           <p><strong>What changes? </strong>{current.change}</p>
           {lesson.capture && <p><strong>Displayed recording:</strong> layer {lesson.capture.record.probe.layer + 1}, head {lesson.capture.record.probe.head + 1}, position {lesson.capture.record.probe.position + 1} (stored index {lesson.capture.record.probe.position}), weight <code>{lesson.capture.record.probe.name}</code>, row {lesson.capture.record.probe.row}, column {lesson.capture.record.probe.column}. Draft controls below affect only the next capture.</p>}
           {readingMode === "Explore" && lesson.stage !== 5 && <ArchitectureEvidence manifest={lesson.observation.manifest} inputIds={row!.inputs} technical={false} />}
-          {lesson.stage===0 && readingMode==="Learn" && <button className="button" type="button" onClick={()=>visit(6)}>Follow this piece into its embedding</button>}
+          {lesson.stage===0 && readingMode==="Learn" && <button className="button" type="button" data-no-explain="navigation" onClick={()=>visit(6)}>Follow this piece into its embedding</button>}
           <StageEvidence lesson={readingMode === "Inspect" ? {...lesson, depth:"technical"} : lesson} />
-          {readingMode === "Learn" && <button className="button" type="button" onClick={() => changeLesson({readingMode:"Inspect"})}>How was this calculated?</button>}
+          {readingMode === "Learn" && <button className="button" type="button" data-no-explain="view" onClick={() => changeLesson({readingMode:"Inspect"})}>How was this calculated?</button>}
           {lesson.stage >= 6 && lesson.stage <= 16 && <>{captureUnavailable ? <p>{captureUnavailable} You can still inspect saved predictions. <Link to="/tiny-laboratory">Initialise a Tiny model for a captured update</Link>.</p> :
             <ProbeControls lesson={lesson} busy={!!busy} load={() => void loadWeights(lesson)} />}</>}
           {lesson.previousCapture && <details><summary>Previous recording · its original selection</summary>
@@ -301,12 +313,15 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           {captureAvailable && <p id={`${help}-capture`} className="field__help">This runs one update on a temporary copy using {reproduced
             ? `the reproduced batch for update ${scheduled.update}` : "just this chosen passage and the run’s next learning rate"}. This action leaves the original run and its checkpoints alone.</p>}
           <div className="follow-actions">
-            {predictionAvailable && <button className="button" disabled={!!busy} aria-describedby={`${help}-prediction`}
+            {predictionAvailable && <button className="button" disabled={!!busy} data-action="follow.lesson.calculate" aria-describedby={`${explain.calculate.help.describedId} ${help}-prediction`}
               onClick={() => void calculate(lesson)}>Calculate this prediction</button>}
-            {captureAvailable && <button className="button" disabled={!!busy} aria-describedby={`${help}-capture`}
+            {captureAvailable && <button className="button" disabled={!!busy} data-action="follow.lesson.capture" aria-describedby={`${explain.capture.help.describedId} ${help}-capture`}
               onClick={() => void capture(lesson)}>{lesson.capture ? "Replace recording with selected probe" : "Capture one isolated update"}</button>}
-            {lesson.stage === 17 && <button className="button" disabled={!!busy} onClick={() => void generate(lesson)}>Generate three pieces</button>}
+            {lesson.stage === 17 && <button className="button" disabled={!!busy} data-action="follow.lesson.generate" aria-describedby={explain.generate.help.describedId} onClick={() => void generate(lesson)}>Generate three pieces</button>}
           </div>
+          {predictionAvailable && <ControlHelp {...explain.calculate.help} />}
+          {captureAvailable && <ControlHelp {...explain.capture.help} />}
+          {lesson.stage === 17 && <ControlHelp {...explain.generate.help} />}
           {(readingMode === "Inspect" || lesson.depth !== "beginner") && <details open><summary>Exact evidence and identity</summary>
             <p>This shows the verified input and any results you have deliberately run. A prediction uses fixed saved weights in evaluation mode. An isolated capture records a new update on a temporary copy.</p>
             <pre className="follow-raw" tabIndex={0}>{JSON.stringify({ source: lesson.observation.selection, tokeniser: lesson.targets.tokeniser,
@@ -316,8 +331,8 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
             <Link to="/guides/source/server/modellab/model/gpt.py">Read the native GPT implementation</Link></div>}
           <Link to={`/guides/${current.guide}`}>Read the detailed lesson</Link>
           <ReadingPlayback index={lesson.stage} count={stages.length} move={stage => changeLesson({stage})} />
-          <nav className="follow-actions" aria-label="Move through this example"><button className="button" disabled={lesson.stage === 0} onClick={() => visit(lesson.stage - 1)}>Previous stage</button>
-            <button className="button button--primary" disabled={lesson.stage === stages.length - 1} onClick={() => visit(lesson.stage + 1)}>Next stage</button></nav>
+          <nav className="follow-actions" aria-label="Move through this example"><button className="button" data-no-explain="navigation" disabled={lesson.stage === 0} onClick={() => visit(lesson.stage - 1)}>Previous stage</button>
+            <button className="button button--primary" data-no-explain="navigation" disabled={lesson.stage === stages.length - 1} onClick={() => visit(lesson.stage + 1)}>Next stage</button></nav>
         </article></div>
     </>}
     <Link to="/learn">Learning path</Link>

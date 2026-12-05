@@ -1,0 +1,280 @@
+{
+ "controls": {
+  "follow.setup.run": {
+   "kind": "setting",
+   "label": "Training run",
+   "short": "The saved GPT run whose weights and training text the lesson follows. Only GPT runs with at least one save are listed.",
+   "choices": [
+    [
+     "A saved GPT",
+     "Its saves, tokeniser and training split become the lesson's source. Choosing one resets Saved step to its first save."
+    ]
+   ],
+   "defaultValue": "The run a link named, or the current lesson's run, or none",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "GPT runs with saved steps. A private run or dataset asks for consent before anything is read.",
+   "term": "Run",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "web/src/features/follow/FollowScreen.tsx FollowWorkspace; web/src/features/explore/state.ts savedSteps"
+  },
+  "follow.setup.step": {
+   "kind": "setting",
+   "label": "Saved step",
+   "short": "Which save of the run the lesson reads: its weights, and for a full checkpoint, where training had got to.",
+   "choices": [
+    [
+     "0 · before updates",
+     "The starting weights, before any update."
+    ],
+    [
+     "A later step",
+     "Weights after that many updates. A weights-only snapshot cannot recreate the next batch or run an update."
+    ]
+   ],
+   "defaultValue": "The run's first save",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The run's saved steps.",
+   "term": "Checkpoint",
+   "notMeasured": "A choice of save, not an amount.",
+   "source": "web/src/features/follow/FollowScreen.tsx FollowWorkspace; web/src/features/microscope/modelState.ts observeStep"
+  },
+  "follow.setup.example": {
+   "kind": "setting",
+   "label": "Example",
+   "short": "Where the followed input comes from: a stretch of the training text you choose, or the exact batch the run would have trained on next.",
+   "choices": [
+    [
+     "Choose a short passage from training text",
+     "Reads up to 24 tokens of the training split from Start at token, no more than the context length."
+    ],
+    [
+     "Recreate the next training batch",
+     "Draws the batch the checkpoint's saved random state would give the next update. Needs a full checkpoint before the last step, and rows of at most 64 tokens."
+    ]
+   ],
+   "defaultValue": "Choose a short passage from training text",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "One of the two. If the batch cannot be recreated, the lesson says why and suggests a passage instead.",
+   "term": "Batch",
+   "notMeasured": "A choice of what to show, not an amount.",
+   "source": "server/modellab/inspect/model_targets.py (stream_window, next_batch); web/src/features/follow/inputs.ts readLessonInputs"
+  },
+  "follow.setup.start": {
+   "kind": "setting",
+   "label": "Start at token",
+   "short": "How many tokens into the training split the chosen passage begins. 0 is the first token.",
+   "up": "Starts further into the training text.",
+   "down": "Starts nearer its beginning.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 0 to 8,388,608. A start past the end of the training split is refused; near the end the passage is shorter.",
+   "term": "Token",
+   "notMeasured": "A position in the text, not something a measurement describes.",
+   "source": "server/modellab/inspect/model_targets.py WindowRequest (MAX_IDS), _stream_result"
+  },
+  "follow.setup.begin": {
+   "kind": "action",
+   "label": "Follow this example",
+   "does": "Checks the saved file and its training inputs on the server and reads the chosen example. The lesson then lives in this page for 15 minutes; nothing is trained or saved.",
+   "undo": "Clear lesson ends it. Your saved models are not changed.",
+   "connectsOut": false,
+   "source": "web/src/features/follow/FollowScreen.tsx FollowWorkspace begin; web/src/features/follow/session.ts createLesson"
+  },
+  "follow.lesson.clear": {
+   "kind": "action",
+   "label": "Clear lesson",
+   "does": "Ends the lesson in this page, stopping any request it is waiting on, and forgets its pin and recordings.",
+   "undo": "It cannot be brought back; follow the example again to start a new lesson. Saved models are not changed.",
+   "connectsOut": false,
+   "source": "web/src/features/follow/FollowScreen.tsx FollowWorkspace clear; web/src/features/follow/session.ts clearLesson"
+  },
+  "follow.lesson.pin": {
+   "kind": "action",
+   "label": "Pin this example",
+   "does": "Keeps the current row, position, input id, expected id and any recorded target probability on screen while you move on. Pressed again, it replaces the pin.",
+   "undo": "Remove pin takes it away. Only this page's lesson, which is kept in memory for at most 15 minutes and never saved.",
+   "connectsOut": false,
+   "source": "web/src/features/follow/FollowScreen.tsx FollowWorkspace"
+  },
+  "follow.lesson.unpin": {
+   "kind": "action",
+   "label": "Remove pin",
+   "does": "Takes the pinned example off the screen.",
+   "undo": "Pin the example again. Only this page's lesson, which is kept in memory for at most 15 minutes and never saved.",
+   "connectsOut": false,
+   "source": "web/src/features/follow/FollowScreen.tsx FollowWorkspace"
+  },
+  "follow.lesson.detail": {
+   "kind": "setting",
+   "label": "Detail",
+   "short": "How much each stage shows: the reasons only, the actual numbers as well, or also source code and commands to run yourself.",
+   "choices": [
+    [
+     "Beginner · what, why and how",
+     "Words first; How this operation works starts closed."
+    ],
+    [
+     "Technical · actual numbers",
+     "Opens the operation and the exact evidence and identity."
+    ],
+    [
+     "Developer · source and manual commands",
+     "Adds links to the source and a guide to run the update in a terminal."
+    ]
+   ],
+   "defaultValue": "Beginner · what, why and how",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The three levels.",
+   "term": null,
+   "noTermReason": "A reading level of this lab.",
+   "notMeasured": "A choice of what to show, not an amount.",
+   "source": "web/src/features/follow/FollowScreen.tsx FollowWorkspace"
+  },
+  "follow.lesson.position": {
+   "kind": "setting",
+   "label": "Prediction position",
+   "short": "Which input token the stages follow: the model predicts the next token from this position. Changing it sets aside the current recording.",
+   "choices": [
+    [
+     "A position",
+     "Its input id, and the expected next id beside it. Calculations and the next recording use this position."
+    ]
+   ],
+   "defaultValue": "0, the first position",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The positions of the chosen row, from 0. A new position moves the current recording to Previous recording and clears the prediction.",
+   "term": "Token",
+   "notMeasured": "A choice of what to show, not an amount.",
+   "source": "web/src/features/follow/session.ts selectLessonInput"
+  },
+  "follow.lesson.calculate": {
+   "kind": "action",
+   "label": "Calculate this prediction",
+   "does": "Runs the saved weights in evaluation mode on this input and records the scores for the next token at the chosen position. The weights do not change.",
+   "undo": "Nothing to undo: it changes no saved file.",
+   "connectsOut": false,
+   "source": "web/src/features/follow/FollowScreen.tsx FollowWorkspace calculate; web/src/features/microscope/prompt/promptApi.ts observePrompt"
+  },
+  "follow.lesson.capture": {
+   "kind": "action",
+   "label": "Capture one isolated update",
+   "does": "Runs one training update on a temporary CPU copy of the checkpoint, in a separate process, and records its numbers: inputs, forward pass, loss, gradients and the AdamW step for the chosen weights, layer and head. Pressed again, it replaces the recording.",
+   "undo": "The original run and its checkpoints are not changed, and the temporary copy is discarded.",
+   "connectsOut": false,
+   "source": "server/modellab/inspect/model_debugger_capture.py; web/src/features/microscope/debugger/debuggerApi.ts startCapture"
+  },
+  "follow.lesson.generate": {
+   "kind": "action",
+   "label": "Generate three pieces",
+   "does": "Continues this input by three tokens with the saved weights, always taking the highest-scoring token. The weights do not change.",
+   "undo": "Nothing to undo: it changes no saved file.",
+   "connectsOut": false,
+   "source": "web/src/features/follow/FollowScreen.tsx FollowWorkspace generate; web/src/features/microscope/prompt/promptApi.ts generatePrompt"
+  },
+  "follow.probe.layer": {
+   "kind": "setting",
+   "label": "Transformer layer",
+   "short": "Which transformer block's attention the next recording captures, numbered from 1 (stored index from 0).",
+   "choices": [
+    [
+     "A layer",
+     "It sets what the next recording captures; the recording already shown is unchanged."
+    ]
+   ],
+   "defaultValue": "1 · stored index 0",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to the model's number of layers.",
+   "term": "Layers",
+   "notMeasured": "A choice of what to show, not an amount.",
+   "source": "web/src/features/follow/ProbeControls.tsx ProbeControls; web/src/features/follow/ProbeControls.tsx lessonProbe"
+  },
+  "follow.probe.head": {
+   "kind": "setting",
+   "label": "Attention head",
+   "short": "Which attention head's query, key and value arithmetic the next recording captures, numbered from 1.",
+   "choices": [
+    [
+     "A head",
+     "It sets what the next recording captures; the recording already shown is unchanged."
+    ]
+   ],
+   "defaultValue": "1 · stored index 0",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to the model's number of heads.",
+   "term": "Attention heads",
+   "notMeasured": "A choice of what to show, not an amount.",
+   "source": "web/src/features/follow/ProbeControls.tsx ProbeControls"
+  },
+  "follow.probe.load": {
+   "kind": "action",
+   "label": "Read saved weight names",
+   "does": "Reads the names and shapes of the tensors in the saved file, so another weight can be chosen. It reads no values.",
+   "undo": "Nothing to undo: it only reads.",
+   "connectsOut": false,
+   "source": "web/src/features/microscope/tensors/tensorApi.ts readCatalogue"
+  },
+  "follow.probe.tensor": {
+   "kind": "setting",
+   "label": "Weight tensor",
+   "short": "Which saved weight tensor the next recording watches, showing its values before and after the update. Choosing one resets the row and column to 0.",
+   "choices": [
+    [
+     "A tensor",
+     "Listed with its shape, such as the token embedding table or a layer's projection."
+    ]
+   ],
+   "defaultValue": "tok_emb.weight, the token embedding table",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: its row is set to the chosen position's input token, so the recording shows that token's own embedding.",
+   "range": "The tensors in the saved file, after Read saved weight names.",
+   "term": "Tensor",
+   "notMeasured": "A choice of what to show, not an amount.",
+   "source": "web/src/features/follow/ProbeControls.tsx ProbeControls; web/src/features/follow/ProbeControls.tsx lessonProbe"
+  },
+  "follow.probe.row": {
+   "kind": "setting",
+   "label": "Weight row",
+   "short": "Which row of the chosen tensor the next recording reads, counting from 0. For the embedding table, a row is one token's vector.",
+   "up": "A later row of the tensor.",
+   "down": "An earlier row. A tensor with one dimension has only row 0, and the field is disabled.",
+   "defaultValue": "The input token's id, for tok_emb.weight",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: that row is the embedding the selected position reads.",
+   "range": "0 to the tensor's number of rows minus 1; a value outside is moved to the nearest limit.",
+   "term": null,
+   "noTermReason": "An index into a tensor, which has no wider name.",
+   "notMeasured": "A choice of what to show, not an amount.",
+   "source": "web/src/features/follow/ProbeControls.tsx ProbeControls"
+  },
+  "follow.probe.column": {
+   "kind": "setting",
+   "label": "First weight column",
+   "short": "The first column of the chosen row the next recording reads; it reads up to eight columns from there.",
+   "up": "Later columns; near the end, fewer than eight remain.",
+   "down": "Earlier columns.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "0 to the tensor's last column; a value outside is moved to the nearest limit.",
+   "term": null,
+   "noTermReason": "An index into a tensor, which has no wider name.",
+   "notMeasured": "A choice of what to show, not an amount.",
+   "source": "web/src/features/follow/ProbeControls.tsx ProbeControls"
+  },
+  "follow.arithmetic.key": {
+   "kind": "setting",
+   "label": "Position to compare with",
+   "short": "Which position's key the recorded query is compared with: the products, their sum, the scaled score, the mask and the softmax weight for that pair.",
+   "choices": [
+    [
+     "A position",
+     "A masked (later) position shows −∞ and takes no weight."
+    ]
+   ],
+   "defaultValue": "0, the first position",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The positions recorded in the capture.",
+   "term": "Key",
+   "notMeasured": "It shows recorded numbers; it measures nothing new.",
+   "source": "web/src/features/follow/ArithmeticReadout.tsx ArithmeticReadout; server/modellab/inspect/model_debugger_arithmetic.py"
+  }
+ },
+ "drafts": []
+}

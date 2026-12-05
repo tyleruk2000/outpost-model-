@@ -1,0 +1,27 @@
+{
+ "web/src/features/follow/FollowScreen.tsx :: FollowWorkspace :: button :: {index + 1} . {entry.title}": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves the lesson to that stage and focuses its heading. It reads, saves and starts nothing."
+ },
+ "web/src/features/follow/FollowScreen.tsx :: FollowWorkspace :: button :: Follow this piece into its embedding": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves the lesson to the embedding stage. It reads, saves and starts nothing."
+ },
+ "web/src/features/follow/FollowScreen.tsx :: FollowWorkspace :: button :: How was this calculated?": {
+  "count": 1,
+  "reason": "view",
+  "why": "Switches the reading mode to Inspect, which shows the exact numbers already read. It starts nothing."
+ },
+ "web/src/features/follow/FollowScreen.tsx :: FollowWorkspace :: button :: Previous stage": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves the lesson back one stage. It reads, saves and starts nothing."
+ },
+ "web/src/features/follow/FollowScreen.tsx :: FollowWorkspace :: button :: Next stage": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves the lesson on one stage. It reads, saves and starts nothing."
+ }
+}

@@ -34,7 +34,7 @@ test("one verified example stays connected through captured arithmetic and infer
   const example = page.getByRole('combobox', { name: 'Example', exact: true });
   await expect(page).toHaveTitle("Follow one example · Model lab");
   await expect(example).toHaveValue('stream_window');
-  const start = page.getByLabel("Start at token");
+  const start = page.getByLabel("Start at token", { exact: true });
   await expect(start).toHaveAccessibleDescription(/0 starts at the first piece/);
   for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
     await page.setViewportSize({ width, height: 900 });
@@ -46,7 +46,7 @@ test("one verified example stays connected through captured arithmetic and infer
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await start.fill("1");
-  const open = page.getByRole('button', { name: 'Follow this example' });
+  const open = page.getByRole('button', { name: 'Follow this example', exact: true });
   expect(posts).toEqual([]);
   const read = () => page.waitForResponse(response => new URL(response.url()).pathname === "/api/model-targets/read");
   const windowRead = read();
@@ -56,7 +56,7 @@ test("one verified example stays connected through captured arithmetic and infer
   const trainingExample = page.getByRole("region", { name: "Training example" });
   await expect(trainingExample).toContainText("Chosen passage from the training split · saved step 0 · starts at token 1");
   await expect(page.getByLabel("Decoded training window")).toHaveText(chosen.rows[0]!.decoded_text);
-  await page.getByRole("button", { name: "Clear lesson" }).press("Enter");
+  await page.getByRole("button", { name: "Clear lesson", exact: true }).press("Enter");
   const beforeSelection = posts.length;
   await example.selectOption('next_batch');
   await expect(example).toHaveAccessibleDescription(/recreates the next batch from the checkpoint/);
@@ -73,7 +73,7 @@ test("one verified example stays connected through captured arithmetic and infer
   await page.getByRole('button', { name: '10. Mix and transform information', exact: true }).click();
   const recording = page.waitForResponse(async response => new URL(response.url()).pathname === "/api/model-debugger/status"
     && response.ok() && (await response.json()).phase === "ready");
-  const capture = page.getByRole('button', { name: 'Capture one isolated update' });
+  const capture = page.getByRole('button', { name: 'Capture one isolated update', exact: true });
   await expect(capture).toHaveAccessibleDescription(/one update on a temporary copy.*reproduced batch for update 1/);
   await capture.press("Enter");
   const { record } = (await (await recording).json()).capture as CapturedStep;
@@ -103,7 +103,7 @@ test("one verified example stays connected through captured arithmetic and infer
   expect(posts.length).toBe(readOnly);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('button', { name: '10. Mix and transform information', exact: true }).press("Enter");
-  await page.getByRole('combobox', { name: 'Position to compare with' }).selectOption('1');
+  await page.getByRole('combobox', { name: 'Position to compare with', exact: true }).selectOption('1');
   await page.getByText("Exact attention arithmetic", {exact:true}).click();
   await expect(page.getByRole("table", { name: "Query-key products", exact:true })).toBeVisible();
   if (process.env.MODELLAB_SCREENSHOTS_DIR) {
@@ -113,13 +113,13 @@ test("one verified example stays connected through captured arithmetic and infer
     await page.getByRole("region", {name:"Actual attention and neuron arithmetic"}).screenshot({ path: `${process.env.MODELLAB_SCREENSHOTS_DIR}/follow-example-dark.png` });
   }
   await page.getByText('Choose a layer, attention head and weight to capture', { exact: true }).click();
-  await page.getByRole('button', { name: 'Read saved weight names' }).click();
+  await page.getByRole('button', { name: 'Read saved weight names', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Weight tensor', exact: true })).toBeVisible();
   await page.getByLabel('First weight column', { exact: true }).fill('2');
   expectedRefusal = true;
   await page.route('**/api/model-debugger/start', route => route.fulfill({ status: 409, contentType: 'application/json',
     body: JSON.stringify({ error: { code: 'debugger_busy', message: 'A replacement cannot start yet.' } }) }));
-  await page.getByRole('button', { name: 'Replace recording with selected probe' }).click();
+  await page.getByRole('button', { name: 'Replace recording with selected probe', exact: true }).click();
   await expect(page.getByText('A replacement cannot start yet.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Follow one attention connection' })).toBeVisible();
   await expect(page.locator('p').filter({ has: page.getByText('Displayed recording:', { exact: true }) })).toContainText('column 0');
@@ -128,7 +128,7 @@ test("one verified example stays connected through captured arithmetic and infer
   await page.getByRole('button', { name: '15. Make an AdamW update', exact: true }).click();
   await expect(page.getByText(/AdamW uses|optimiser/i).first()).toBeVisible();
   await page.getByRole('button', { name: '18. Generate with saved weights', exact: true }).click();
-  await page.getByRole('button', { name: 'Generate three pieces' }).click();
+  await page.getByRole('button', { name: 'Generate three pieces', exact: true }).click();
   await page.getByText('Exact generation decisions', {exact:true}).click();
   await expect(page.getByRole('table', { name: 'Actual greedy decisions from the named saved model' })).toBeVisible();
   const detail = await (await request.get(`/api/tiny-laboratory/runs/${id}`)).json();
@@ -155,7 +155,7 @@ test("one verified example stays connected through captured arithmetic and infer
   expect(finalRun.ok(), await finalRun.text()).toBeTruthy();
   await expect.poll(async () => (await (await request.get(`/api/tiny-laboratory/runs/${id}`)).json()).step).toBe(3);
   await page.goto(`/learn/follow?run=${id}&step=3`);
-  await expect(page.getByLabel("Saved step")).toHaveValue("3");
+  await expect(page.getByRole("combobox", { name: "Saved step", exact: true })).toHaveValue("3");
   await example.selectOption("next_batch");
   await open.press("Enter");
   await expect(page.getByRole("alert")).toContainText("There is no next batch. Choose a short passage");
@@ -163,8 +163,8 @@ test("one verified example stays connected through captured arithmetic and infer
   await open.press("Enter");
   await expect(trainingExample).toContainText("Chosen passage from the training split · saved step 3");
   await page.getByRole("button", { name: "7. Look up a token vector" }).press("Enter");
-  await expect(page.getByRole("button", { name: "Capture one isolated update" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Calculate this prediction" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Capture one isolated update", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Calculate this prediction", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(failures).toEqual([]);
 });
