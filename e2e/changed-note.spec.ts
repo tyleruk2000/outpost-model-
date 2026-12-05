@@ -70,7 +70,7 @@ test("edits a real note and compares old, refreshed and deletion snapshots with 
   await press("Pin answer model");
   await trial("Original index","Falcon has 3 servers.");
   await press("Draft the edited edition"); await press("Import lesson notes and preview");
-  await expect(page.getByRole("button",{name:"Publish edited edition"})).toBeDisabled();
+  await expect(page.getByRole("button",{name:"Publish edited edition",exact:true})).toBeDisabled();
   await trial("Stale index","Falcon has 3 servers.");
   await press("Publish edited edition");
   await trial("Refreshed index","Falcon has 5 servers.");
