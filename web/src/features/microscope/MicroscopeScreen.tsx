@@ -7,6 +7,7 @@ import { Link, useLocation, useNavigationType, useSearchParams } from "react-rou
 import { ApiError } from "../../api/client";
 import { readOnlyRunsQuery } from "../../api/queries";
 import type { PrivateModelWarning, RunInfo, SavedModelFormat } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { Page } from "../../components/Page";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -80,37 +81,43 @@ function ChooseModel({ runs, steps, selection, onChange, onStep }: {
   const validStep = typeof step === "number" && steps.includes(step);
   const validComparison = typeof compare === "number" && steps.includes(compare);
   return <div className="microscope-selectors" role="group" aria-label="Choose saved weights">
-    <label className="field">
-      <span className="field__label">Training run</span>
-      <select className="field__input" value={runId ?? ""} onChange={event => onChange({
-        runId: event.target.value || undefined, panel: selection.panel, view: selection.view,
-      })}>
-        <option value="">Choose a training run</option>
-        {runId && !run && <option value={runId} disabled>Requested run unavailable</option>}
-        {runs.map(entry => <option key={entry.id} value={entry.id}>
-          {shortId(entry.id)} · {entry.kind === "gpt" ? "GPT" : entry.kind === "embedding" ? "Scratch encoder" : entry.kind === "minilm" ? "MiniLM encoder" : entry.kind} · {RUN_STATUS_LABELS[entry.status]}
-        </option>)}
-      </select>
-    </label>
+    <Explained id="microscope.choose.run">
+      {control => <label className="field">
+        <span className="field__label">Training run</span>
+        <select {...control} className="field__input" value={runId ?? ""} onChange={event => onChange({
+          runId: event.target.value || undefined, panel: selection.panel, view: selection.view,
+        })}>
+          <option value="">Choose a training run</option>
+          {runId && !run && <option value={runId} disabled>Requested run unavailable</option>}
+          {runs.map(entry => <option key={entry.id} value={entry.id}>
+            {shortId(entry.id)} · {entry.kind === "gpt" ? "GPT" : entry.kind === "embedding" ? "Scratch encoder" : entry.kind === "minilm" ? "MiniLM encoder" : entry.kind} · {RUN_STATUS_LABELS[entry.status]}
+          </option>)}
+        </select>
+      </label>}
+    </Explained>
     {run && run.kind === "gpt" && <>
-      <label className="field">
-        <span className="field__label">Saved step</span>
-        <select className="field__input" value={step ?? ""} disabled={steps.length === 0}
-          onChange={event => onStep(Number(event.target.value))}>
-          {!validStep && <option value={step ?? ""} disabled>{step === undefined ? "Waiting for a save" : "Requested step unavailable"}</option>}
-          {steps.map(saved => <option key={saved} value={saved}>{stepTitle(run, saved)}</option>)}
-        </select>
-      </label>
-      <label className="field">
-        <span className="field__label">Compare with</span>
-        <select className="field__input" value={compare ?? ""} disabled={compare === undefined && (!validStep || steps.length < 2)}
-          onChange={event => onChange({ ...selection, compare: event.target.value === "" ? undefined : Number(event.target.value) })}>
-          <option value="">No comparison</option>
-          {compare !== undefined && !validComparison && <option value={compare} disabled>Requested comparison unavailable</option>}
-          {validComparison && compare === step && <option value={compare}>Same save as primary</option>}
-          {steps.filter(saved => saved !== step).map(saved => <option key={saved} value={saved}>{stepTitle(run, saved)}</option>)}
-        </select>
-      </label>
+      <Explained id="microscope.choose.step">
+        {control => <label className="field">
+          <span className="field__label">Saved step</span>
+          <select {...control} className="field__input" value={step ?? ""} disabled={steps.length === 0}
+            onChange={event => onStep(Number(event.target.value))}>
+            {!validStep && <option value={step ?? ""} disabled>{step === undefined ? "Waiting for a save" : "Requested step unavailable"}</option>}
+            {steps.map(saved => <option key={saved} value={saved}>{stepTitle(run, saved)}</option>)}
+          </select>
+        </label>}
+      </Explained>
+      <Explained id="microscope.choose.compare">
+        {control => <label className="field">
+          <span className="field__label">Compare with</span>
+          <select {...control} className="field__input" value={compare ?? ""} disabled={compare === undefined && (!validStep || steps.length < 2)}
+            onChange={event => onChange({ ...selection, compare: event.target.value === "" ? undefined : Number(event.target.value) })}>
+            <option value="">No comparison</option>
+            {compare !== undefined && !validComparison && <option value={compare} disabled>Requested comparison unavailable</option>}
+            {validComparison && compare === step && <option value={compare}>Same save as primary</option>}
+            {steps.filter(saved => saved !== step).map(saved => <option key={saved} value={saved}>{stepTitle(run, saved)}</option>)}
+          </select>
+        </label>}
+      </Explained>
     </>}
   </div>;
 }
@@ -154,7 +161,9 @@ function OffOrMissing({ run, selection, steps, refresh }: {
     hint="Choose a saved step, or return to the run to open an available file." action={openRun} />;
   if (step !== undefined) return <Empty title="Requested step unavailable"
     hint="The requested step does not name a saved checkpoint or snapshot for this run. Choose a different saved step or refresh the list."
-    action={<button className="button button--small" type="button" onClick={refresh}>Refresh saved steps</button>} />;
+    action={<Explained action="microscope.saved.refresh">
+      {control => <button {...control} className="button button--small" type="button" onClick={refresh}>Refresh saved steps</button>}
+    </Explained>} />;
   return <Empty title="No saved weights yet"
     hint={run.status === "queued" ? "This run is queued. Saved weights appear here once the run makes its first save."
       : run.status === "running" || run.status === "paused" ? "The run has not made a save yet. Earlier saves can be opened here as soon as they appear."
@@ -177,11 +186,15 @@ function ObservationError({ error, step, retry, reopen }: {
     <ErrorState error={error} retry={busy || needsReopen ? undefined : retry} />
     {busy && <div className="microscope-reopen">
       <p>The earlier read can finish after you leave its view. Try the same saved selection again in a moment.</p>
-      <button className="button button--small" type="button" onClick={retry}>Try selected save again</button>
+      <Explained action="microscope.saved.retry">
+        {control => <button {...control} className="button button--small" type="button" onClick={retry}>Try selected save again</button>}
+      </Explained>
     </div>}
     {needsReopen && reopen && <div className="microscope-reopen">
       <p>Reopen this step to check the currently available file, or choose a different save.</p>
-      <button className="button button--small" type="button" onClick={() => reopen(step)}>Reopen step {step}</button>
+      <Explained action="microscope.saved.reopen">
+        {control => <button {...control} className="button button--small" type="button" onClick={() => reopen(step)}>{`Reopen step ${step}`}</button>}
+      </Explained>
     </div>}
   </div>;
 }
@@ -537,7 +550,7 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
         prompt={promptDraft.current && promptDraft.current.expires > Date.now() &&
           promptDraft.current.observation?.source === JSON.stringify([selection?.primary,selection?.comparison])
           ? promptDraft.current.observation.value : undefined}/>
-      {view === "architecture" && readingMode !== "Inspect" && <p><button className="button" type="button"
+      {view === "architecture" && readingMode !== "Inspect" && <p><button className="button" type="button" data-no-explain="view"
         onClick={() => setReadingChoice({ view, mode: "Inspect" })}>Show the saved architecture map</button></p>}
     </>}
     {!recorded && view && canInspectSave && <StageConnections stage={stage} manifest={primary.manifest}
@@ -785,8 +798,10 @@ function SavedMicroscope() {
             manualStep={manualStep} move={moveStep}
             reopenSelection={step => change(selection, { reopen: step })} />
             : <Empty title="Saved history entry expired" hint="Reopen this step to check the currently available file."
-              action={<button className="button button--small" type="button" onClick={() => change(selection, { reopen: step })}>
-                Reopen step {step}</button>} />}
+              action={<Explained action="microscope.saved.reopen">
+                {control => <button {...control} className="button button--small" type="button" onClick={() => change(selection, { reopen: step })}>
+                  {`Reopen step ${step}`}</button>}
+              </Explained>} />}
         </> : <>
           {run ? <OffOrMissing run={run} selection={selection} steps={steps} refresh={() => void catalogue.refetch()} />
             : requested.runId ? <Empty title="Requested run unavailable" hint="Choose a run from the list, or train a new model."

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { readOnlyRunsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import {
@@ -101,20 +102,24 @@ function Active({ receipt, Workspace }: { receipt: ChatHandoff; Workspace: Compo
           : !run || !steps.includes(point.step) || archiveOffline(run) || run.checkpoint_operation_pending
             ? <Empty title="Original saved step unavailable"
               hint="The recorded choice stays above. New calculations need the original saved weights."
-              action={<button className="button button--small" type="button" onClick={() => void catalogue.refetch()}>Refresh saved steps</button>} />
+              action={<Explained action="microscope.saved.refresh">
+                {control => <button {...control} className="button button--small" type="button" onClick={() => void catalogue.refetch()}>Refresh saved steps</button>}
+              </Explained>} />
             : run.kind !== "gpt" ? <Empty title="This model kind cannot be reconstructed here"
               hint="These microscope views open GPT saves. The recorded choice stays above." /> : <>
               <div className="microscope-selectors">
                 <p>A is fixed to the original saved weights. Leave the recorded reply to choose a different primary save or use playback.</p>
-                <label className="field">
-                  <span className="field__label">Compare with</span>
-                  <select className="field__input" value={requested.compare ?? ""} disabled={!other.length && !invalidB}
-                    onChange={event => selectComparison(event.target.value === "" ? undefined : Number(event.target.value))}>
-                    <option value="">No comparison</option>
-                    {invalidB && <option value={requested.compare} disabled>Requested comparison unavailable</option>}
-                    {other.map(step => <option key={step} value={step}>{stepTitle(run, step)}</option>)}
-                  </select>
-                </label>
+                <Explained id="microscope.recorded.compare">
+                  {control => <label className="field">
+                    <span className="field__label">Compare with</span>
+                    <select {...control} className="field__input" value={requested.compare ?? ""} disabled={!other.length && !invalidB}
+                      onChange={event => selectComparison(event.target.value === "" ? undefined : Number(event.target.value))}>
+                      <option value="">No comparison</option>
+                      {invalidB && <option value={requested.compare} disabled>Requested comparison unavailable</option>}
+                      {other.map(step => <option key={step} value={step}>{stepTitle(run, step)}</option>)}
+                    </select>
+                  </label>}
+                </Explained>
                 <p>If you choose B, its prediction answers a new question about the same input IDs. The recorded choice stays with A.</p>
               </div>
               <nav className="microscope-views" aria-label="Microscope views">

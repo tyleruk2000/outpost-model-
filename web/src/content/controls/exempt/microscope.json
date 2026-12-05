@@ -1,0 +1,5 @@
+{
+ "web/src/features/microscope/MicroscopeScreen.tsx :: VerifiedWorkspace :: button :: Show the saved architecture map": { "count": 1, "reason": "view", "why": "Switches the reading mode to Inspect so the architecture map already loaded for this save is shown. It reads and saves nothing." },
+ "web/src/features/microscope/timeline/SavedPlayback.tsx :: SavedPlayback :: button :: Previous saved step": { "count": 1, "reason": "navigation", "why": "Moves to the previous saved step, the same as choosing it in Saved step; the open view then reads that save. Nothing is saved or changed." },
+ "web/src/features/microscope/timeline/SavedPlayback.tsx :: SavedPlayback :: button :: Next saved step": { "count": 1, "reason": "navigation", "why": "Moves to the next saved step, the same as choosing it in Saved step; the open view then reads that save. Nothing is saved or changed." }
+}

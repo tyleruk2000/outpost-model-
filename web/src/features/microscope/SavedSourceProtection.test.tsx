@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fakeFetch, jsonResponse } from "../../test/fakes";
 import { SavedSourceProtection } from "./SavedSourceProtection";
+import { expectEveryControlExplained } from "../../test/explained";
 
 const source = { runId: "123456789abc", step: 2, format: "snapshot" as const, revision: "a".repeat(64), confirmPrivate: true };
 const lease = "l".repeat(32);
@@ -21,6 +22,7 @@ it("does not show the selection as protected after a short final server lifetime
   });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance"] });
   render(<SavedSourceProtection sources={[source]} />);
+  expectEveryControlExplained();
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" })); });
   expect(screen.getByText(label)).toBeVisible();
   await act(() => vi.advanceTimersByTimeAsync(1001));

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import type { SavedModelFormat } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { runPath } from "../runs/queries";
 import { canReadSavedEvidence, type MicroscopeSelection } from "./selection";
 
@@ -238,10 +239,14 @@ export function SavedSourceProtection({ sources, authorise }: { sources: readonl
   if (sources.length > maxProtectedSources) return <p role="status">Choose up to six saved steps to protect together.</p>;
   return <section aria-label="Saved step protection" className="prompt-actions">
     {phase === "idle" || phase === "unavailable"
-      ? <button className="button button--small" type="button" onClick={() => void protect()}>Protect these saved steps</button>
-      : <button className="button button--small" type="button" onClick={() => { discard(); setPhase("idle"); }}>
-        {phase === "checking" && !live.current ? "Cancel protection" : "Release protection"}
-      </button>}
+      ? <Explained action="microscope.protection.protect">
+        {control => <button {...control} className="button button--small" type="button" onClick={() => void protect()}>Protect these saved steps</button>}
+      </Explained>
+      : <Explained action="microscope.protection.release">
+        {control => <button {...control} className="button button--small" type="button" onClick={() => { discard(); setPhase("idle"); }}>
+          {phase === "checking" && !live.current ? "Cancel protection" : "Release protection"}
+        </button>}
+      </Explained>}
     {phase !== "idle" && <span role="status">{phase === "protected"
       ? `${sources.length} saved ${sources.length === 1 ? "step" : "steps"} protected while this tab is active.`
       : phase === "paused" ? "Protection renewal paused. The next check runs while this view is active."

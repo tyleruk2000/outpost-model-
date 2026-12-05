@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import type { RunInfo, SavedModelFormat } from "../../api/types";
 import { ContextHelp } from "../../components/ContextHelp";
+import { Explained } from "../../components/ControlHelp";
 import { formatCount } from "../../components/format";
 import { TableScroll } from "../../components/TableScroll";
 import { guideHref } from "../guides/guideSlugs";
@@ -36,7 +37,9 @@ export function SavedState({ run, manifest, onRefresh }: { run: RunInfo; manifes
         <p>{manifest.step === 0 ? "These are the weights the run saved before its first update."
           : "These are the weights saved after the selected number of training updates."}</p>
       </div>
-      {onRefresh && <button type="button" className="button button--small" onClick={onRefresh}>Verify saved state again</button>}
+      {onRefresh && <Explained action="microscope.saved.verify">
+        {control => <button {...control} type="button" className="button button--small" onClick={onRefresh}>Verify saved state again</button>}
+      </Explained>}
     </div>
     <dl className="microscope-state__facts">
       <StateFact label="Saved format" value={format(manifest)}

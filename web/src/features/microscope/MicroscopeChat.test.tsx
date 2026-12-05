@@ -12,6 +12,7 @@ import { clearChatHandoff, getChatHandoff, openChatHandoff } from "../chat/chatH
 import { RecordedChatEvidence } from "../chat/RecordedChatEvidence";
 import type { Reply } from "../chat/conversation";
 import type { ModelManifest } from "./modelState";
+import { expectEveryControlExplained } from "../../test/explained";
 
 const id = "121212ababab";
 const rev = "a".repeat(64);
@@ -110,6 +111,7 @@ it("uses the actual pre-choice IDs only on explicit CPU action, then revokes a l
     return pending.response;
   } });
   const calculate = await screen.findByRole("button", { name: "Calculate recorded input" });
+  expectEveryControlExplained();
   expect(operations).toEqual([]);
   expect(screen.queryByRole("textbox", { name: "Text for the model" })).toBeNull();
   expect(screen.queryByRole("spinbutton", { name: "Token position" })).toBeNull();

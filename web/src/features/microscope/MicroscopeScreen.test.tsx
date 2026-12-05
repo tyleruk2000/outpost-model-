@@ -9,6 +9,7 @@ import { fakeEventSource, fakeFetch, type Route, type Routes } from "../../test/
 import { testQueryClient } from "../../test/render";
 import { catalogueFixture } from "./architecture/architectureFixtures";
 import { BUSY_RETRY_DELAYS_MS, useSavedObservations } from "./useSavedObservations";
+import { expectEveryControlExplained } from "../../test/explained";
 
 const id = "0123456789ab";
 const otherId = "123456789abc";
@@ -182,6 +183,7 @@ describe("the microscope route", () => {
     const { router } = setup(route, [run()]);
     expect(await screen.findByRole("heading", { name: "Finished model — saved step 6" })).toBeVisible();
     expect(within(summary()).getByText("120,006 bytes")).toBeVisible();
+    expectEveryControlExplained();
     const help = screen.getByRole("button", { name: "Help with unique parameters" });
     await user.click(help);
     expect(screen.getByRole("region", { name: "About unique parameters" })).toHaveTextContent(/adjustable numbers.*A table shared by two parts counts once/);
@@ -1115,6 +1117,7 @@ it("protects the two exact saved formats only after a deliberate action", async 
     "POST /api/saved-source-protection/release": { body: { released: true } },
   });
   const protect = await screen.findByRole("button", { name: "Protect these saved steps" });
+  expectEveryControlExplained();
   expect(fetch.mock.calls.some(([url]) => String(url).includes("protection"))).toBe(false);
   await user.click(protect);
   expect(await screen.findByText("2 saved steps protected while this tab is active.")).toBeVisible();

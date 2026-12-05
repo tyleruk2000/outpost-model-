@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { SavedPlayback } from "./SavedPlayback";
+import { expectEveryControlExplained } from "../../../test/explained";
 
 const labels = [{ step: 0, label: "Before training — saved step 0" }, { step: 2, label: "Saved step 2" },
   { step: 7, label: "Finished model — saved step 7" }];
@@ -12,6 +13,7 @@ it("moves only to saved indices with readable accessible labels and gaps", async
   const toggle = vi.fn();
   render(<SavedPlayback frames={labels} step={2} onStep={onStep} toggle={toggle} playing={false} />);
   const slider = screen.getByRole("slider", { name: "Saved step timeline" });
+  expectEveryControlExplained();
   expect(slider).toHaveAttribute("aria-valuetext", "Saved step 2, 2 of 3");
   expect(screen.getByText(/Steps 3–6 have no saved weights here./)).toBeVisible();
   fireEvent.change(slider, { target: { value: "2" } });
