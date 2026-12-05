@@ -58,6 +58,8 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
     else previewBlock = "Check the reply limit and sampling settings.";
   }
   const invalidate = () => { preview.reset(); generate.reset(); onInputsChanged(); };
+  const readModels = () => { invalidate(); connect.mutate(); };
+  const startGeneration = () => { if (requested && reviewed && valid) generate.mutate({ ...requested, expected_prompt_digest: reviewed.digest }); };
   const useModel = (next: Model | null) => { onModel(next); invalidate(); setConsentKey(""); };
   const set = (key: keyof typeof defaults, value: string) => { setSettings(old => ({ ...old, [key]: value })); invalidate(); };
   const agree = (event: ChangeEvent<HTMLInputElement>) => { setConsentKey(event.target.checked ? consentIdentity : ""); invalidate(); };
@@ -85,11 +87,11 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
           {capacity && ` · ${capacity} context tokens`}</p>}
       </> : <>
         <p className="section__note">Connect to the Ollama service configured by the operator on this lab machine. Only installed local models are listed.</p>
-        <div className="kb-actions"><Explained action="knowledge.input.connect">
-          {control => <button {...control} className="button" type="button" disabled={locked} onClick={() => {
-            invalidate(); connect.mutate();
-          }}>{connection ? "Refresh local Ollama models" : "Connect to local Ollama"}</button>}
-        </Explained></div>
+        <div className="kb-actions">{connection ? <Explained action="knowledge.input.refresh">
+          {control => <button {...control} className="button" type="button" disabled={locked} onClick={readModels}>Refresh local Ollama models</button>}
+        </Explained> : <Explained action="knowledge.input.connect">
+          {control => <button {...control} className="button" type="button" disabled={locked} onClick={readModels}>Connect to local Ollama</button>}
+        </Explained>}</div>
         {connect.isPending && <Loading label="Connecting to the configured Ollama service" />}
         {connect.isError && <><ErrorState error={connect.error} />
           <p className="section__note">Start Ollama on the lab machine. The operator may set <code>MODELLAB_OLLAMA_URL</code> before starting Model lab.</p></>}
@@ -171,11 +173,11 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
           <li>
             <strong>Generate and check the reply</strong>
             <p className="section__note">A generation attempt saves the question, supplied passages and output as a private copy. The model’s weights stay fixed.</p>
-            <Explained action="knowledge.input.generate">
-              {control => <button {...control} className={reviewed ? "button button--primary" : "button"} type="button" disabled={!valid || !reviewed || locked} onClick={() => {
-                if (requested && reviewed && valid) generate.mutate({ ...requested, expected_prompt_digest: reviewed.digest });
-              }}>{mode === "model_only" ? "Generate model-only answer" : "Compare answers"}</button>}
-            </Explained>
+            {mode === "model_only" ? <Explained action="knowledge.input.generate_model_only">
+              {control => <button {...control} className={reviewed ? "button button--primary" : "button"} type="button" disabled={!valid || !reviewed || locked} onClick={startGeneration}>Generate model-only answer</button>}
+            </Explained> : <Explained action="knowledge.input.generate">
+              {control => <button {...control} className={reviewed ? "button button--primary" : "button"} type="button" disabled={!valid || !reviewed || locked} onClick={startGeneration}>Compare answers</button>}
+            </Explained>}
             {valid && !locked && <p className="section__note">{reviewed ?
               mode === "model_only" ? "Input checked. Generate the answer when ready." : "Input checked. Compare answers when ready." :
               "Preview this input first."}</p>}

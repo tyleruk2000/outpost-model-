@@ -61,6 +61,16 @@ export function EditionPanel({ edition, previous, canPublish, onDraft, onPublish
       setDraft(snapshot); onDraft();
     });
   }
+  async function publish(draft: Snapshot) {
+    await action.run("Publishing this edition", async a => {
+      const job = await knowledge.prepare({ dataset_id: draft.dataset.id, recipe, confirm_private: consent, expected_digest: draft.digest });
+      const { item, finishedAt } = await finished(job, "snapshots", a);
+      if (item.id !== draft.id || item.digest !== draft.digest || item.dataset.id !== draft.dataset.id)
+        throw new Error("The saved snapshot does not match this draft. The active snapshot is unchanged.");
+      void client.invalidateQueries({ queryKey: catalogueKey });
+      onPublished({ snapshot: item, finishedAt });
+    });
+  }
   return <section className="kb-panel" aria-label={label}><h3>{label}</h3>
     <p>{edition === "original" ? "Import a copy of the notes, then publish their searchable snapshot." :
       edition === "revised" ? "Import the edited note into a new dataset. The last published snapshot still holds the earlier words." :
@@ -84,26 +94,26 @@ export function EditionPanel({ edition, previous, canPublish, onDraft, onPublish
         {control => <label><input {...control} type="checkbox" checked={consent} disabled={!!action.busy} onChange={e => setConsent(e.target.checked)} />
           I agree to copy this private dataset into the local lesson.</label>}
       </Explained>}
-      <Explained action="knowledge.note.preview">
-        {control => <button {...control} className="button" disabled={!!action.busy || (!!selected?.private && !consent) || (!!datasetId && !selected)}
-          onClick={() => void preview()}>{datasetId ? "Preview imported edition" : "Import lesson notes and preview"}</button>}
-      </Explained>
+      {datasetId ? <Explained action="knowledge.note.preview_imported">
+        {control => <button {...control} className="button" disabled={!!action.busy || (!!selected?.private && !consent) || !selected}
+          onClick={() => void preview()}>Preview imported edition</button>}
+      </Explained> : <Explained action="knowledge.note.preview">
+        {control => <button {...control} className="button" disabled={!!action.busy}
+          onClick={() => void preview()}>Import lesson notes and preview</button>}
+      </Explained>}
     </>}
     {draft && <>
       <p>Draft dataset <code>{draft.dataset.id}</code> · {draft.totals.records} source records · {draft.totals.chunks} searchable passages.
         The lab splits each document into training and validation text and indexes both.</p>
       {previous && <SourceDiff before={previous} after={draft} />}
       {!canPublish && <p role="status">Search the old snapshot below before publishing the edited edition.</p>}
-      <Explained action="knowledge.note.publish">
-      {control => <button {...control} className="button button--primary" disabled={!!action.busy || !canPublish} onClick={() => void action.run("Publishing this edition", async a => {
-        const job = await knowledge.prepare({ dataset_id: draft.dataset.id, recipe, confirm_private: consent, expected_digest: draft.digest });
-        const { item, finishedAt } = await finished(job, "snapshots", a);
-        if (item.id !== draft.id || item.digest !== draft.digest || item.dataset.id !== draft.dataset.id)
-          throw new Error("The saved snapshot does not match this draft. The active snapshot is unchanged.");
-        void client.invalidateQueries({ queryKey: catalogueKey });
-        onPublished({ snapshot: item, finishedAt });
-      })}>{`Publish ${label.toLowerCase()}`}</button>}
-      </Explained>
+      {edition === "original" ? <Explained action="knowledge.note.publish">
+        {control => <button {...control} className="button button--primary" disabled={!!action.busy || !canPublish} onClick={() => void publish(draft)}>Publish original edition</button>}
+      </Explained> : edition === "revised" ? <Explained action="knowledge.note.publish_edited">
+        {control => <button {...control} className="button button--primary" disabled={!!action.busy || !canPublish} onClick={() => void publish(draft)}>Publish edited edition</button>}
+      </Explained> : <Explained action="knowledge.note.publish_deletion">
+        {control => <button {...control} className="button button--primary" disabled={!!action.busy || !canPublish} onClick={() => void publish(draft)}>Publish deletion edition</button>}
+      </Explained>}
     </>}
     <ActionStatus action={action} />
     {previous && <p>Last published copy available in <Link to={knowledgePath("snapshots", previous.id)}>snapshot {previous.id.slice(0,8)}</Link>.</p>}

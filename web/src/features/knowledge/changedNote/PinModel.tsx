@@ -30,7 +30,7 @@ export function PinModel({ onPinned }: { onPinned: (model: Model) => void }) {
         {result && !result.models.length && <Empty title="No eligible installed models" hint="Choose a saved lab GPT or connect again after installing a local model yourself." />}
         {result?.local_only_attested && !!result.models.length && <ControlHelp {...pin.help} />}
         {result?.local_only_attested && result.models.map(item => <button key={item.model} className="button" {...pin.control} data-action="knowledge.note.pin_ollama"
-          onClick={() => onPinned({kind:"ollama", model:item.model, digest:item.digest})}>{`Pin ${item.model} · ${short(item.digest)}`}</button>)}
+          onClick={() => onPinned({kind:"ollama", model:item.model, digest:item.digest})}>{`Pin model ${item.model} · ${short(item.digest)}`}</button>)}
       </>}
   </section>;
 }
