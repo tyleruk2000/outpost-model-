@@ -7,6 +7,13 @@ part of that site and lets the page read the lab's answers, the person's files a
 them. Such a request still names the site in its `Host` header (and, from a script, in
 its `Origin` header), so every request whose `Host` or `Origin` is not one of the lab's
 own names is refused before any route sees it.
+
+A request that carries an `Origin` must also come from the lab's own origin: the same
+scheme the request arrived on, and the same name and port as its `Host`. Comparing
+names alone would let another web service on this machine, at another port, send the
+browser's cookies to the lab (SameSite cookies ignore ports). Matching the `Host`
+rather than the listening port keeps the Vite dev server (which forwards the browser's
+own `Host`), SSH tunnels and Docker port mappings working without configuration.
 """
 
 import json
@@ -53,9 +60,39 @@ def origin_name(origin: str) -> str | None:
     return parts.hostname.removesuffix(".")
 
 
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+_WEB_SCHEMES = {"http": "http", "https": "https", "ws": "http", "wss": "https"}
+
+
+def _host_port(host: str) -> int | None:
+    """The port in a `Host` header, or None when it names none."""
+    host = host.strip()
+    if host.startswith("["):
+        rest = host.partition("]")[2]
+    else:
+        _, colon, port = host.partition(":")
+        rest = colon + port
+    return int(rest[1:]) if rest.startswith(":") and rest[1:].isdecimal() else None
+
+
+def same_origin(scheme: str, host: str, origin: str) -> bool:
+    """Whether `origin` is exactly the origin this request was addressed to: the scheme
+    it arrived on (a WebSocket's ws/wss counts as http/https) and its `Host`'s name and
+    port, an absent port meaning the scheme's default."""
+    scheme = _WEB_SCHEMES.get(scheme)
+    name = host_name(host)
+    if scheme is None or name is None or origin_name(origin) is None:
+        return False
+    parts = urlsplit(origin.strip())
+    if parts.scheme != scheme or parts.hostname.removesuffix(".") != name:
+        return False
+    return (parts.port or _DEFAULT_PORTS[scheme]) == (_host_port(host) or _DEFAULT_PORTS[scheme])
+
+
 class TrustedHostMiddleware:
     """Refuse any request (HTTP or WebSocket) whose `Host` is not one of `allowed`, with
-    or without a port, and any request carrying an `Origin` whose host is not one of them.
+    or without a port, and any request carrying an `Origin` other than its own: the
+    scheme it arrived on with the `Host`'s name and port (see `same_origin`).
 
     Starlette's own TrustedHostMiddleware is not used: it cuts the port off at the
     first colon, which turns `[::1]:8321` into `[`, and it does not look at `Origin`.
@@ -84,7 +121,7 @@ class TrustedHostMiddleware:
             )
             return
         origin = origins[0] if origins else None
-        if len(origins) > 1 or (origin is not None and origin_name(origin) not in self.allowed):
+        if len(origins) > 1 or (origin is not None and not same_origin(scope.get("scheme", "http"), host, origin)):
             await refuse(
                 scope,
                 send,

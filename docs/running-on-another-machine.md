@@ -51,6 +51,8 @@ The server keeps the token in `access-token` inside its data folder, readable an
 
 With a direct `http://` connection, the token, sign-in cookie, prompts, replies and files travel without encryption. Someone able to observe or change that traffic could read it or gain access. Use this mode only on a network you trust. Keep the lab off the public internet and leave router port forwarding disabled. For access away from home, use the SSH tunnel above or an encrypted private network such as Tailscale with access restricted to the people who should use the lab.
 
+The lab accepts a browser request only from a page at the address the request was sent to: the same scheme, name and port. A web page from another program on the lab computer, served on another port, cannot use your sign-in. This works through the SSH tunnel's port and through a Docker port mapping without extra settings. A proxy that receives `https://` and forwards plain `http://` to the lab is refused, because the page and the lab then see different schemes. Over a private network such as Tailscale, open the lab's own address and port.
+
 A local forwarding service can make remote traffic appear to come from the lab computer itself. Keep such a service private and authenticated. The lab uses the address of the actual connection for its local exemption.
 
 ## Choose whether this deployment requires an access token

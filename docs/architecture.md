@@ -507,7 +507,11 @@ it starts nothing and does not import the app.
   server that supplied only text identifies the re-encoding. With a character tokeniser ids and text give the same tokens.
 - **Local access by default.** The server checks Host and Origin before
   serving pages or APIs. The loopback listener accepts loopback names, for
-  example `127.0.0.1` or `localhost`. In opt-in network mode the configured
+  example `127.0.0.1` or `localhost`. A request that names an Origin must come
+  from the address it was sent to: the same scheme, name and port as its Host.
+  A page served by another program on the same computer, on another port, is
+  refused. A request with no Origin, such as one from curl, is checked on its
+  Host alone. In opt-in network mode the configured
   addresses and shared roots define what can be reached. The browser signs
   in with a session cookie and non-loopback chat API calls use a Bearer token.
   The Settings API switch controls availability. The listener, request and
