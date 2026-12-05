@@ -22,13 +22,25 @@ TEST_HOSTS = (*LOOPBACK_HOSTS, "testserver")
 
 def pytest_configure(config):
     if hasattr(config, "workerinput"):
-        # Tiny models fit on one thread. Leave a CPU for the other worker and its
+        # Tiny models fit on one thread. Leave CPUs for the other workers and their
         # children. Respect thread counts the person running the suite chose.
         from modellab.config import apply_torch_threads, torch_threads
 
         for name in ("MODELLAB_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
             os.environ.setdefault(name, "1")
         apply_torch_threads(torch_threads())
+
+
+def pytest_xdist_auto_num_workers(config):
+    """One worker per two CPUs, and at least two.
+
+    Each worker trains tiny models on one thread; the second CPU is for the child
+    processes many tests start (dataset readers, tokeniser fits, model jobs). Two
+    workers on a four-CPU machine was the original measured choice; on a Mac with
+    twelve CPUs six workers took the suite from about 530 to about 230 seconds.
+    """
+    count = os.process_cpu_count() if hasattr(os, "process_cpu_count") else os.cpu_count()
+    return max(2, (count or 2) // 2)
 
 
 @pytest.hookimpl(wrapper=True)

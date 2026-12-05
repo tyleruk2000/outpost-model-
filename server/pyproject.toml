@@ -54,8 +54,10 @@ explicit = true
 testpaths = ["tests"]
 # Slow tests (several minutes of real training) are left out unless asked for:
 # `uv run pytest -m slow`. A later `-m` on the command line replaces this one.
-# Keep each module on one worker so its app and trained files are reused.
-addopts = "-n 2 --dist=loadfile -m 'not slow'"
+# Keep each module on one worker so its app and trained files are reused. `auto`
+# starts one worker per two CPUs, at least two (see `pytest_xdist_auto_num_workers`
+# in tests/conftest.py); `-n 2` on the command line still chooses a fixed number.
+addopts = "-n auto --dist=loadfile -m 'not slow'"
 markers = [
     "serial: requires the other test workers to be idle for its timing measurement",
     "slow: trains real models for minutes; excluded by default, run with -m slow",
