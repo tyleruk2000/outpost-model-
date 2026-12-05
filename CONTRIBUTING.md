@@ -7,8 +7,10 @@ the explanations clear and correct, as well as on whether it works. Read the
 
 ## Set-up
 
-You need Python 3.13 through [uv](https://docs.astral.sh/uv/), Node.js 22 or later, and
-[pnpm](https://pnpm.io/). On a Mac: `brew install uv node pnpm`.
+You need Python 3.13 through [uv](https://docs.astral.sh/uv/), Node.js and
+[pnpm](https://pnpm.io/). On a Mac: `brew install uv node pnpm`. No minimum Node.js
+version is enforced; the checks on GitHub (`.github/workflows/gates.yml`) use Node.js 24
+and pnpm 9.15.9.
 
 ```bash
 (cd server && uv sync)              # the server's virtual environment, with PyTorch
@@ -35,7 +37,14 @@ Python server on <http://127.0.0.1:8321>; with it, `PORT` serves on another port
 The server suite runs two pytest workers, one module at a time per worker. Tests
 marked `serial` have both workers’ test time to themselves while they measure CPU
 performance. Use `uv run pytest -n 0` for a single process, including when debugging
-one test. The default suite budget is 240 seconds.
+one test. Tests marked `slow` train real models for minutes and are left out unless
+you ask for them with `uv run pytest -m slow`. Nothing in the configuration limits how
+long the suite may take.
+
+Measured on the owner's Mac on 5 December 2026: the server suite passed 4,894 tests and
+skipped 21 in 8 minutes 27 seconds; the web suite has about 1,800 tests in about 150
+files; the end-to-end suite has 108 tests, of which 98 passed and 10 were skipped
+without their optional prerequisites, in about 7 minutes.
 
 The end-to-end suite builds the web app,
 starts the server on a spare port with a temporary data folder, and trains Tiny models
