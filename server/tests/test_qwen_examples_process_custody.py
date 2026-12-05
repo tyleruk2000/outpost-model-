@@ -58,3 +58,49 @@ def test_launch_marker_prevents_no_launch_settlement_even_after_constructor_fail
             child.mark_launch_attempted()
             assert not native.settled_without_launch()
             with pytest.raises(RuntimeError):child.finish_without_launch()
+
+
+def _payload_owner(p,raw,monkeypatch):
+    """A NativeOwner reduced to its command/output step, with stand-ins for custody.
+
+    Only the bytes of the child's preparation.json vary; every other check
+    in _run is satisfied, so a refusal comes from the payload itself.
+    """
+    import hashlib
+    from types import SimpleNamespace
+    from modellab.fine_tuning.qwen_contracts import canonical
+    rows=[{'id':'one','split':'train'}]
+    monkeypatch.setattr(p,'partition_inputs',lambda _:{'train':rows})
+    closed=canonical({'status':'closed'})
+    outputs={'preparation.json':raw,'close.json':closed}
+    replies={'prepare':dict(bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest(),row_count=1),
+             'close':dict(bytes=len(closed),sha256=hashlib.sha256(closed).hexdigest())}
+    owner=p.NativeOwner.__new__(p.NativeOwner)
+    owner.initialised=True;owner.commands_completed=False;owner.closed=False
+    owner.failed=False;owner.cleanup_failed=False;owner.output_sha256=None
+    owner.check=lambda:None
+    owner.child=SimpleNamespace(role='prepare-train',parent=SimpleNamespace(
+        operation={'operation_id':'12345678-1234-4234-8234-123456789abc'},
+        binding=SimpleNamespace(examples=SimpleNamespace(document=SimpleNamespace(rows=rows)))))
+    owner.backend=SimpleNamespace(command=lambda name,_:replies[name])
+    owner.files=SimpleNamespace(read_output=lambda name,_:outputs[name])
+    return owner
+
+
+def test_child_payload_must_be_exactly_the_canonical_encoding_of_its_outcomes(monkeypatch):
+    # The child writes canonical(outcomes). Bytes that decode to the same
+    # outcomes but are not that encoding (a repeated key, spacing, an escape)
+    # do not match the producer's contract and are refused.
+    p=process_api()
+    from modellab.fine_tuning.qwen_contracts import canonical
+    outcome={'id':'one','reason':'token_boundary','row':None,'split':'train'}
+    good=canonical([outcome])
+    owner=_payload_owner(p,good,monkeypatch)
+    assert owner.run()==[outcome] and owner.commands_completed
+    for raw in (b'[{"id":"one","id":"one","reason":"token_boundary","row":null,"split":"train"}]',
+                b'[ {"id":"one","reason":"token_boundary","row":null,"split":"train"} ]',
+                b'[{"id":"\\u006fne","reason":"token_boundary","row":null,"split":"train"}]',
+                b'[{"split":"train","row":null,"reason":"token_boundary","id":"one"}]'):
+        owner=_payload_owner(p,raw,monkeypatch)
+        with pytest.raises(ValueError,match='worker_failed'):owner.run()
+        assert owner.failed and not owner.commands_completed and owner.output_sha256 is None

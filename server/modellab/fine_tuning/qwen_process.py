@@ -114,6 +114,9 @@ class NativeOwner:
         raw=self.files.read_output('preparation.json',8*1024*1024)
         require(len(raw)==reply['bytes'] and hashlib.sha256(raw).hexdigest()==reply['sha256'])
         outcomes=json.loads(raw)
+        # The child writes canonical(outcomes); any other encoding of the same
+        # values (a repeated key, spacing, escapes, key order) is refused.
+        require(canonical(outcomes)==raw)
         require(type(outcomes) is list and len(outcomes)==len(rows)==reply['row_count'])
         for outcome,row in zip(outcomes,rows):
             self.check()
