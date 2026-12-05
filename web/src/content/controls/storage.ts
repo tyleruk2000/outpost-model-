@@ -84,7 +84,8 @@ export const storageControls = {
   "storage.locations.test_speed": {
     kind: "action",
     label: "Test speed",
-    does: "In the background, writes one temporary 256 MB file of random bytes to the folder, flushes it to the disk, reads it back in order, then makes 128 reads of 4 kB at random positions, deletes the file and saves the timings. Both reads follow the write at once, so the system may answer them from its memory cache: the read figures can be far above the drive's own speed (the code's comment says so). Refused if the folder has less than 256 MB free.",
+    does: "In the background, writes one temporary 256 MB file of random bytes to the folder, reads it back, deletes it and saves the timings. Refused if the folder has less than 256 MB free.",
+    technical: "The file is flushed to the disk, read back in order, then read 128 times in 4 kB pieces at random positions. Both reads follow the write at once, so the system may answer them from its memory cache: the read figures can be far above the drive's own speed (the code's comment says so).",
     undo: "The temporary file is deleted at the end. The new result replaces the folder's earlier one.",
     connectsOut: "Only if the folder is a mounted network share: the file goes over that connection.",
     source: "server/modellab/locations.py start_benchmark, measure, BENCHMARK_BYTES",
