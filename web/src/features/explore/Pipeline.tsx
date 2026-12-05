@@ -122,7 +122,7 @@ export function Pipeline({ arch, panels, current, onGo, tokens, position, onSele
       </nav>
       {token ? (
         <div className="pipeline__token" role="group" aria-label="Chosen token">
-          <button type="button" className="button button--small" data-no-explain="selection" onClick={() => onSelectPosition(position - 1)} disabled={position === 0} aria-label="Previous token">
+          <button type="button" className="button button--small" data-no-explain="selection" onClick={() => onSelectPosition(position - 1)} disabled={position === 0} aria-label="Choose the previous prompt token">
             ‹
           </button>
           <span className="pipeline__token-text">
@@ -134,7 +134,7 @@ export function Pipeline({ arch, panels, current, onGo, tokens, position, onSele
             data-no-explain="selection"
             onClick={() => onSelectPosition(position + 1)}
             disabled={position === tokens.length - 1}
-            aria-label="Next token"
+            aria-label="Choose the next prompt token"
           >
             ›
           </button>

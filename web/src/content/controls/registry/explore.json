@@ -6,7 +6,7 @@
    "short": "The text every panel runs through the saved model. It is cut into the model's own tokens, and only the last context-length tokens are read.",
    "up": "More tokens for attention to look back over, up to the context length. Anything before the last context-length tokens is dropped, and the panels say so.",
    "down": "Fewer tokens: less for each position to look back at. At least one character is needed.",
-   "defaultValue": "The run's sample prompt if it has words in it, else the first six words of the training text, else \"The\"",
+   "defaultValue": "The run's sample prompt unless it is only spaces, else up to the first six words of the training text's first non-blank line, else \"The\"",
    "defaultWhy": "The code says it is chosen \"so the page is never blank\", and that the training text's characters are ones \"the tokeniser is sure to know\" (web/src/features/explore/state.ts defaultPrompt).",
    "range": "Any non-empty text. Enter runs it and Shift+Enter starts a new line. A prompt longer than the context keeps its last context-length tokens (server/modellab/inspect/service.py resolve_prompt).",
    "term": "Prompt",
@@ -28,7 +28,7 @@
    "choices": [
     [
      "Run",
-     "The run every panel (or, on Chat, every reply) uses. Changing it opens that run's latest save; on Explore the prompt is sent as text, since token ids belong to one run's vocabulary."
+     "The run every panel (or, on Chat, every reply) uses. Changing it opens that run's latest save; on Explore the prompt is sent as text, since token ids belong to one run's vocabulary. On Chat, with a conversation on screen, it first asks, then clears the conversation."
     ],
     [
      "First run",
@@ -36,10 +36,10 @@
     ],
     [
      "Second run",
-     "The run on the second side of Compare, or the run Surprise compares against."
+     "The run on the second side of Compare (its latest save), or the run Surprise compares against (its latest save, or its earliest when it is the same run, so the first comparison spans the whole of training)."
     ]
    ],
-   "defaultValue": "The run in the page's address; on Explore without one, the newest run with saved weights on a connected disk",
+   "defaultValue": "The run in the page's address; on Explore and Chat without one, the newest run with a saved step whose archive is not disconnected, else the newest run with a saved step",
    "defaultWhy": "The code records no reason for this default.",
    "range": "Runs with at least one saved step. A run whose archive is disconnected is marked; Surprise leaves those out.",
    "term": "Run",
@@ -53,7 +53,7 @@
    "choices": [
     [
      "Checkpoint",
-     "The saved step every panel (or Chat) uses. Listed newest first."
+     "The saved step every panel (or Chat) uses. Listed newest first. On Chat, with a conversation on screen, changing it first asks, then clears the conversation."
     ],
     [
      "Checkpoint or snapshot",
@@ -256,7 +256,7 @@
   "explore.surprise.text": {
    "kind": "setting",
    "label": "Text to score",
-   "short": "The text scored token by token: each token's loss, in nats, given the tokens before it at the chosen checkpoint.",
+   "short": "The text scored token by token: each token's loss, in nats, at the chosen checkpoint, given up to one context length of the tokens before it.",
    "up": "More tokens scored. Longer than the context, it is read in overlapping windows that start every half context. More than 20,000 tokens is refused (10,000 when comparing two checkpoints).",
    "down": "Fewer tokens; the mean rests on fewer predictions. The first token has nothing before it and gets no score.",
    "defaultValue": "The opening of the stored validation split, or the prompt if the run's dataset is gone",
@@ -294,7 +294,7 @@
   "explore.surprise.use_prompt": {
    "kind": "action",
    "label": "Use the prompt",
-   "does": "Scores the prompt the other panels show, as the same token ids they read.",
+   "does": "Scores the prompt the other panels show, as the same token ids they read when the page holds them, otherwise as its text.",
    "undo": "Nothing to undo: it only reads the saved model.",
    "connectsOut": false,
    "source": "web/src/features/explore/Surprise.tsx"
@@ -352,7 +352,7 @@
    "down": "A lower-numbered neuron.",
    "defaultValue": "Empty; the neuron most active at the chosen token is open until you choose",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "Whole numbers from 0 to the MLP width − 1 (four times the model's width). Open stays unavailable for anything else.",
+   "range": "Whole numbers from 0 to the MLP width − 1 (four times the model's width). Open stays unavailable for anything else. When the model does not report its MLP width, the box accepts any whole number from 0, and the server refuses a neuron the layer does not have (bad_neuron).",
    "term": "Neuron index",
    "notMeasured": "A choice of neuron, not an amount.",
    "source": "web/src/features/explore/Neurons.tsx NeuronPicker (neuronsPerLayer)"
@@ -400,7 +400,7 @@
      "Active on few positions, or none (a dead neuron)."
     ]
    ],
-   "defaultValue": "The neuron in the page's address, else none chosen",
+   "defaultValue": "The neuron in the page's address, else the neuron most active at the chosen token",
    "defaultWhy": "The code records no reason for this default.",
    "range": "The neurons the index holds for this layer.",
    "term": "Neuron",
@@ -493,7 +493,7 @@
    "choices": [
     [
      "On",
-     "After the first step each step computes one position and reuses the rest; the kept keys and values take memory that grows with the text. Once the text is longer than the context the window slides, and the cache is cleared and the window recomputed."
+     "After the first step each step computes one position and reuses the rest; the kept keys and values take memory that grows with the text, up to one context length. Once the text is longer than the context the window slides, and every step clears the cache and recomputes the window."
     ],
     [
      "Off",
@@ -502,7 +502,7 @@
    ],
    "defaultValue": "On",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "On or off. A model trained without a causal mask always recomputes, since a new token can change earlier positions, and the switch is unavailable.",
+   "range": "On or off. A model trained without a causal mask always recomputes, since a new token can change earlier positions, and the switch is unavailable. With any part switched off, Step through always runs without the cache; the race uses the whole model.",
    "term": "Key-value cache",
    "notMeasured": "No repository experiment measures it. The race below times both on this computer for your prompt.",
    "source": "web/src/features/explore/InferenceView.tsx; server/modellab/model/sampling.py generate, _next_logits"
@@ -531,7 +531,7 @@
   "explore.race.start": {
    "kind": "action",
    "label": "Race: cache on against cache off",
-   "does": "Writes the same tokens twice on the server, with the same prompt, settings and seed: first with the cache, then without, timing every step.",
+   "does": "Asks the server twice for the same continuation, with the same prompt, settings and seed: first with the cache, then without, timing every step. The result says whether the two laps wrote identical tokens.",
    "undo": "Nothing to undo: it only reads the saved model.",
    "connectsOut": false,
    "source": "web/src/features/explore/InferenceView.tsx Race; server/modellab/model/sampling.py generate"
@@ -547,7 +547,7 @@
   "explore.compare.first_last": {
    "kind": "action",
    "label": "First checkpoint against the last of this run",
-   "does": "Sets the first side to the run's earliest save and the second to its latest, so the panels compare the whole of training.",
+   "does": "Sets the first side to the run's earliest save and the second to its latest, so the panels compare the whole of training. Both sides go back to the last token of the prompt. Named First saved step against the last of this run when the run has snapshots.",
    "undo": "Choose other checkpoints in the two pickers.",
    "connectsOut": false,
    "source": "web/src/features/explore/Compare.tsx"
@@ -579,7 +579,7 @@
   "explore.prompt.token": {
    "kind": "setting",
    "label": "Tokens of the prompt",
-   "short": "Chooses the token every panel reads: the odds, attention, layers and the other panels are worked out by the lab's server for the next token after this one. The choice is kept in the address.",
+   "short": "Chooses the token the panels read: attention, layers, neurons and the walkthrough are worked out by the lab's server at this token, and the odds are for the token that follows it. The choice is kept in the address.",
    "choices": [
     [
      "Choose a token (click, Enter or Space)",
@@ -679,7 +679,7 @@
   "explore.attribution.switch_off": {
    "kind": "action",
    "label": "Switch off a part from its bar",
-   "does": "Marks the head, MLP or block of the bar you press as switched off, the same as its switch below. The next-token odds and Step through then run the model with it replaced; the address keeps the choice. Press again to switch it back on.",
+   "does": "Marks the head or MLP of the bar you press as switched off, the same as its switch below. Embedding and attention-bias bars cannot be switched off. The next-token odds and Step through then run the model with it replaced; the address keeps the choice. Press again to switch it back on.",
    "undo": "Press the bar again, or Put everything back.",
    "connectsOut": false,
    "source": "web/src/features/explore/Attribution.tsx; web/src/features/explore/SwitchOff.tsx; server/modellab/inspect/service.py switch_off"

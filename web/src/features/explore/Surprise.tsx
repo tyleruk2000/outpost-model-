@@ -404,6 +404,7 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, vocabSize, block
 }
 
 function History({ history, onOpen }: { history: Scored[]; onOpen: (entry: Scored) => void }) {
+  const rowId = useId();
   return (
     <section className="surprise__history">
       <h3 className="explore-panel__subtitle">Texts scored here</h3>
@@ -433,16 +434,18 @@ function History({ history, onOpen }: { history: Scored[]; onOpen: (entry: Score
             </tr>
           </thead>
           <tbody>
-            {history.map((entry) => (
+            {history.map((entry, index) => (
               <tr key={entry.key}>
-                <td className="data-table__mono surprise__history-text">{entry.text.slice(0, 60)}</td>
+                <td className="data-table__mono surprise__history-text" id={`${rowId}-text-${index}`}>{entry.text.slice(0, 60)}</td>
                 <td>{SOURCE_NAMES[entry.source]}</td>
                 <td className="data-table__num">step {formatCount(entry.step)}</td>
                 <td className="data-table__num">{formatCount(entry.ids.length)}</td>
                 <td className="data-table__num">{entry.mean === null ? "–" : `${formatNats(entry.mean)} nats`}</td>
                 <td>
+                  <span hidden id={`${rowId}-open-${index}`}>Open</span>
                   <Explained action="explore.surprise.open_history">
-                    {control => <button {...control} type="button" className="button button--small" onClick={() => onOpen(entry)}>
+                    {control => <button {...control} type="button" className="button button--small"
+                      aria-labelledby={`${rowId}-open-${index} ${rowId}-text-${index}`} onClick={() => onOpen(entry)}>
                       Open
                     </button>}
                   </Explained>

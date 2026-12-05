@@ -407,7 +407,7 @@ describe("Surprise", () => {
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Checkpoint" }), "100");
     const view = within(await panel());
     const old = within(await view.findByRole("table", { name: /Texts scored here/ })).getByRole("row", { name: /^ab / });
-    await userEvent.click(within(old).getByRole("button", { name: "Open" }));
+    await userEvent.click(within(old).getByRole("button", { name: "Open ab" }));
     await waitFor(() => expect(requests.at(-1)).toEqual({ run_id: NEW, step: 100, ids: [6, 7] }));
     expect(view.getByLabelText("Text to score")).toHaveValue("ab");
     expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveValue("Hello");
