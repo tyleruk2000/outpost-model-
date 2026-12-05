@@ -105,7 +105,7 @@ test("shows complete native training and validation counts in the two browser th
   await expect(panel.getByRole("heading", { name: "Choose a split to count" })).toBeVisible();
   await panel.getByText("Why count tokens?", { exact: true }).press("Enter");
   expect(actions).toEqual([]);
-  const button = panel.getByRole("button", { name: "Count tokens" });
+  const button = panel.getByRole("button", { name: "Count tokens", exact: true });
 
   for (const split of ["train", "val"] as const) {
     if (split === "val") {
@@ -178,17 +178,17 @@ test("private consent gates counts and an unavailable comparison suppresses the 
   await page.getByRole("checkbox", { name: "Use this private model" }).press("Space");
   await expect(page.getByRole("region", { name: "Saved model state" })).toBeVisible();
   await expect(page.getByRole("link", { name: stageLink })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Count tokens" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Count tokens", exact: true })).toHaveCount(0);
   expect(actions).toEqual([]);
 
   await page.goto(`/microscope?run=${run.id}&step=0&panel=tokeniser`);
   const consent = page.getByRole("checkbox", { name: "Use this private model" });
   await expect(consent).not.toBeChecked();
   await expect(page.getByRole("link", { name: stageLink })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Count tokens" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Count tokens", exact: true })).toHaveCount(0);
   await consent.press("Space");
   await page.getByRole("tabpanel", { name: "Tokeniser" }).getByRole("link", { name: stageLink }).press("Enter");
-  const button = page.getByRole("button", { name: "Count tokens" });
+  const button = page.getByRole("button", { name: "Count tokens", exact: true });
   await expect(button).toBeVisible();
   expect(actions).toEqual([]);
   const pending = count();

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fakeFetch, type Routes } from "../../../test/fakes";
 import { MicroscopeSelectionContext, type MicroscopeSelectionPair } from "../selection";
 import { TokenFrequencyPanel } from "./TokenFrequencyPanel";
+import { expectEveryControlExplained } from "../../../test/explained";
 
 const base = "/api/model-token-frequencies";
 const token = "c".repeat(32);
@@ -66,6 +67,7 @@ describe("exact token frequencies", () => {
 
     const table = screen.getByRole("table", { name: "Frozen vocabulary counts" });
     expect(within(table).getAllByRole("row")).toHaveLength(7);
+    expectEveryControlExplained();
     await user.type(screen.getByRole("searchbox", { name: "Find by text or ID" }), "1");
     const rows = within(table).getAllByRole("row");
     expect(rows).toHaveLength(2);

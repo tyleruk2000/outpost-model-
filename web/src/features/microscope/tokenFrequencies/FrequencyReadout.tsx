@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "react";
+import { Explained } from "../../../components/ControlHelp";
 import { formatCount, formatProbability } from "../../../components/format";
 import { TableScroll } from "../../../components/TableScroll";
 import { exactText, visibleText } from "../../../components/TokenStrip";
@@ -47,7 +48,7 @@ function Bars({ title, entries, selected, select }: {
     <h3 id={heading}>{title}</h3>
     <ul>
       {entries.map(entry => <li key={entry.id}>
-        <button className="token-frequency-bar" type="button" aria-pressed={selected === entry.id}
+        <button className="token-frequency-bar" type="button" data-no-explain="selection" aria-pressed={selected === entry.id}
           aria-label={`ID ${entry.id}, ${caption(entry)}, ${occurrences(entry.count)}`}
           onClick={() => select(entry.id)}>
           <code>{caption(entry)}</code>
@@ -138,13 +139,15 @@ export function FrequencyReadout({ result }: { result: FrequencyResult }) {
     <OccurrenceBands entries={entries} />
     {chosen && <SelectedPiece entry={chosen} total={total} />}
     <div className="token-frequency-controls">
-      <label className="field">
-        <span className="field__label">Find by text or ID</span>
-        <input className="field__input" type="search" value={search} spellCheck={false} onChange={event => {
-          setSearch(event.currentTarget.value);
-          setPage(0);
-        }} />
-      </label>
+      <Explained id="microscope.frequencies.find">
+        {control => <label className="field">
+          <span className="field__label">Find by text or ID</span>
+          <input {...control} className="field__input" type="search" value={search} spellCheck={false} onChange={event => {
+            setSearch(event.currentTarget.value);
+            setPage(0);
+          }} />
+        </label>}
+      </Explained>
       <p role="status">{formatCount(matching.length)} matching {matching.length === 1 ? "entry" : "entries"}</p>
     </div>
     {shown.length > 0 ? <TableScroll label="Frozen vocabulary count table">
@@ -152,7 +155,7 @@ export function FrequencyReadout({ result }: { result: FrequencyResult }) {
         <caption className="visually-hidden">Frozen vocabulary counts</caption>
         <thead><tr><th scope="col">ID</th><th scope="col">Piece</th><th scope="col">Occurrences</th><th scope="col">Share of stored IDs</th></tr></thead>
         <tbody>{shown.map(entry => <tr key={entry.id}>
-          <td><button className="button button--small" type="button" aria-label={`Inspect vocabulary ID ${entry.id}`}
+          <td><button className="button button--small" type="button" data-no-explain="selection" aria-label={`Inspect vocabulary ID ${entry.id}`}
             aria-pressed={entry.id === selected} onClick={() => setSelected(entry.id)}>{entry.id}</button></td>
           <td><code>{caption(entry)}</code>{entry.partial && <small className="token-frequency-note">UTF-8 preview</small>}</td>
           <td>{formatCount(entry.count)}</td>
@@ -163,10 +166,10 @@ export function FrequencyReadout({ result }: { result: FrequencyResult }) {
       </table>
     </TableScroll> : <p>No vocabulary entries match this search.</p>}
     {pages > 1 && <div className="token-frequency-actions" role="group" aria-label="Vocabulary pages">
-      <button className="button button--small" type="button" disabled={page === 0}
+      <button className="button button--small" type="button" data-no-explain="paging" disabled={page === 0}
         onClick={() => setPage(current => current - 1)}>Previous entries</button>
       <span>Page {page + 1} of {pages}</span>
-      <button className="button button--small" type="button" disabled={page + 1 === pages}
+      <button className="button button--small" type="button" data-no-explain="paging" disabled={page + 1 === pages}
         onClick={() => setPage(current => current + 1)}>Next entries</button>
     </div>}
     <details className="token-frequency-details">

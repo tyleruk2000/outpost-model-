@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Explained } from "../../../components/ControlHelp";
 import { Link } from "react-router";
 import { ApiError } from "../../../api/client";
 import { formatCount } from "../../../components/format";
@@ -123,18 +124,24 @@ function Workspace({ selection, onReopen, onPrivateRefusal }: PanelProps & { sel
       <p>Count every ID in one verified input split recorded with the primary saved model.</p>
     </header>
     <form className="token-frequency-actions" onSubmit={submit}>
-      <label className="field">
-        <span className="field__label">Dataset split</span>
-        <select className="field__input" value={split} onChange={event => {
-          clear();
-          setSplit(event.currentTarget.value === "val" ? "val" : "train");
-        }}>
-          <option value="train">Training</option>
-          <option value="val">Validation</option>
-        </select>
-      </label>
-      <button type="submit" className="button button--primary" disabled={busy}>Count tokens</button>
-      {busy && <button type="button" className="button" onClick={clear}>Cancel count</button>}
+      <Explained id="microscope.frequencies.split">
+        {control => <label className="field">
+          <span className="field__label">Dataset split</span>
+          <select {...control} className="field__input" value={split} onChange={event => {
+            clear();
+            setSplit(event.currentTarget.value === "val" ? "val" : "train");
+          }}>
+            <option value="train">Training</option>
+            <option value="val">Validation</option>
+          </select>
+        </label>}
+      </Explained>
+      <Explained action="microscope.frequencies.count">
+        {control => <button {...control} type="submit" className="button button--primary" disabled={busy}>Count tokens</button>}
+      </Explained>
+      {busy && <Explained action="microscope.frequencies.cancel">
+        {control => <button {...control} type="button" className="button" onClick={clear}>Cancel count</button>}
+      </Explained>}
     </form>
     <details className="token-frequency-details">
       <summary>Why count tokens?</summary>
@@ -150,9 +157,11 @@ function Workspace({ selection, onReopen, onPrivateRefusal }: PanelProps & { sel
     {busy && <Loading label={progressLabel(status)} />}
     {failure !== undefined && <>
       <ErrorState error={failure} retry={reopen || code === "private_training_data" ? undefined : () => void run()} />
-      {reopen && <button className="button" type="button" onClick={() => onReopen(selection.step)}>
-        Reopen step {selection.step}
-      </button>}
+      {reopen && <Explained action="microscope.saved.reopen">
+        {control => <button {...control} className="button" type="button" onClick={() => onReopen(selection.step)}>
+          {`Reopen step ${selection.step}`}
+        </button>}
+      </Explained>}
     </>}
     {!busy && failure === undefined && !result && <Empty title="Choose a split to count"
       hint="Counting starts when you select Count tokens. The result includes every ID in the frozen vocabulary." />}

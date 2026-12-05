@@ -33,15 +33,6 @@
   "web/src/features/microscope/embeddings/EmbeddingsPanel.tsx :: SelectedEmbeddings :: button :: {`Remove step ${step} from playback`}": 1,
   "web/src/features/microscope/embeddings/EmbeddingsPanel.tsx :: SelectedEmbeddings :: button :: {service.status.phase === \"ready\" ? \"Clear analysis\" : \"Cance}": 1,
   "web/src/features/microscope/embeddings/EmbeddingsPanel.tsx :: SelectedEmbeddings :: select :: Another saved frame": 1,
-  "web/src/features/microscope/embeddings/EmbeddingsPanel.tsx :: SelectedEmbeddings :: select :: Reference saved step": 1,
-  "web/src/features/microscope/tokenFrequencies/FrequencyReadout.tsx :: Bars :: button :: {`ID ${entry.id}, ${caption(entry)}, ${occurrences(entry.count)}`}": 1,
-  "web/src/features/microscope/tokenFrequencies/FrequencyReadout.tsx :: FrequencyReadout :: button :: Next entries": 1,
-  "web/src/features/microscope/tokenFrequencies/FrequencyReadout.tsx :: FrequencyReadout :: button :: Previous entries": 1,
-  "web/src/features/microscope/tokenFrequencies/FrequencyReadout.tsx :: FrequencyReadout :: button :: {`Inspect vocabulary ID ${entry.id}`}": 1,
-  "web/src/features/microscope/tokenFrequencies/FrequencyReadout.tsx :: FrequencyReadout :: input:search :: Find by text or ID": 1,
-  "web/src/features/microscope/tokenFrequencies/TokenFrequencyPanel.tsx :: Workspace :: button :: Cancel count": 1,
-  "web/src/features/microscope/tokenFrequencies/TokenFrequencyPanel.tsx :: Workspace :: button :: Count tokens": 1,
-  "web/src/features/microscope/tokenFrequencies/TokenFrequencyPanel.tsx :: Workspace :: button :: Reopen step {selection.step}": 1,
-  "web/src/features/microscope/tokenFrequencies/TokenFrequencyPanel.tsx :: Workspace :: select :: Dataset split": 1
+  "web/src/features/microscope/embeddings/EmbeddingsPanel.tsx :: SelectedEmbeddings :: select :: Reference saved step": 1
  }
 }
