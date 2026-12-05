@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import type { Download } from "../../api/types";
 import { fakeFetch } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { DownloadControls } from "./DownloadControls";
 
@@ -24,6 +25,7 @@ it.each([
   const fetch = fakeFetch({ [`POST ${path}`]: { body: { download: { ...download, state: result } } } });
   renderWithApp(<DownloadControls download={{ ...download, state }} />);
   const button = screen.getByRole("button", { name: label });
+  expectEveryControlExplained();
   await userEvent.click(button);
   await waitFor(() => expect(button).toBeEnabled());
   expect(fetch.mock.calls).toEqual([[path, expect.objectContaining({ method: "POST" })]]);
@@ -69,6 +71,7 @@ it("asks before removing an entry from history and calls onRemoved after the ser
   await userEvent.click(screen.getByRole("button", { name: "Remove from history" }));
   const confirmation = screen.getByRole("group", { name: "Remove this download from history?" });
   expect(within(confirmation).getByText(/deletes the file if it is still in the downloads folder/i)).toBeVisible();
+  expectEveryControlExplained();
   expect(fetch).not.toHaveBeenCalled();
   await userEvent.click(within(confirmation).getByRole("button", { name: "Remove from history" }));
   await waitFor(() => expect(onRemoved).toHaveBeenCalledOnce());

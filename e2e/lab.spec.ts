@@ -588,8 +588,8 @@ test("reads a folder in place and chooses a download drive at phone width", asyn
     await expect(page.getByText(/originals stay on their registered drive/)).toBeVisible();
     await checkPhoneWidth(page);
     await page.goto("/downloads");
-    await page.getByLabel("Location for new downloads").selectOption(locationId);
-    await page.getByRole("button", { name: "Save settings" }).focus();
+    await page.getByRole("combobox", { name: "Location for new downloads", exact: true }).selectOption(locationId);
+    await page.getByRole("button", { name: "Save settings", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByText("Download settings saved.")).toBeVisible();
     await checkPhoneWidth(page);

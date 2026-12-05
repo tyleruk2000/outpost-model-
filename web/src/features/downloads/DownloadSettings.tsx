@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../../api/client";
 import type { DownloadLists, DownloadSettings } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { locationsQuery } from "../storage/locations";
 import { planKey, settingsKey, useSettings } from "./queries";
@@ -34,28 +35,36 @@ function SettingsForm({ settings }: { settings: DownloadSettings }) {
     if (destination !== undefined) fields.download_location_id = destination;
     change.mutate(fields);
   }}>
-    <label className="field"><span className="field__label">Location for new downloads</span>
-      <select className="field__input" value={destination ?? settings.download_location_id ?? "local"} disabled={change.isPending}
-        onChange={event => setDestination(event.target.value)}>
-        <option value="local">Lab data folder</option>
-        {locations.data?.locations.filter(item => item.id !== "local").map(item =>
-          <option key={item.id} value={item.id} disabled={!item.connected}>{item.name}{item.connected ? "" : " (disconnected)"}</option>)}
-      </select></label>
+    <Explained id="downloads.settings.location">
+      {control => <label className="field"><span className="field__label">Location for new downloads</span>
+        <select {...control} className="field__input" value={destination ?? settings.download_location_id ?? "local"} disabled={change.isPending}
+          onChange={event => setDestination(event.target.value)}>
+          <option value="local">Lab data folder</option>
+          {locations.data?.locations.filter(item => item.id !== "local").map(item =>
+            <option key={item.id} value={item.id} disabled={!item.connected}>{item.name}{item.connected ? "" : " (disconnected)"}</option>)}
+        </select></label>}
+    </Explained>
     {locations.isPending && <p role="status">Loading download locations…</p>}
-    {locations.isError && <p className="dl-meta">Could not read download locations. <button className="button" type="button" onClick={() => void locations.refetch()}>Try locations again</button></p>}
+    {locations.isError && <p className="dl-meta">Could not read download locations. <button className="button" type="button" data-no-explain="view" onClick={() => void locations.refetch()}>Try locations again</button></p>}
     <p className="dl-meta">New downloads write their partial and checked files here. Existing transfers keep their original location.
       Add a mounted drive on Storage to list it here.</p>
-    <label className="field"><span className="field__label">Downloads at once</span>
-      <select className="field__input num" value={concurrency ?? settings.concurrency} disabled={change.isPending}
-        aria-describedby="download-slots-help" onChange={(event) => setConcurrency(Number(event.target.value))}>
-        {Array.from({ length: 8 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}
-      </select>
-    </label>
-    <label className="field"><span className="field__label">Shared speed limit (kB/s)</span>
-      <input className="field__input num" type="number" min="16" step="0.001" value={rateText} disabled={change.isPending}
-        aria-describedby="download-rate-help" onChange={(event) => setRate(event.target.value)} />
-    </label>
-    <button type="submit" className="button" disabled={!dirty || change.isPending}>Save settings</button>
+    <Explained id="downloads.settings.concurrency">
+      {control => <label className="field"><span className="field__label">Downloads at once</span>
+        <select {...control} className="field__input num" value={concurrency ?? settings.concurrency} disabled={change.isPending}
+          aria-describedby={`download-slots-help ${control["aria-describedby"]}`} onChange={(event) => setConcurrency(Number(event.target.value))}>
+          {Array.from({ length: 8 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}
+        </select>
+      </label>}
+    </Explained>
+    <Explained id="downloads.settings.rate">
+      {control => <label className="field"><span className="field__label">Shared speed limit (kB/s)</span>
+        <input {...control} className="field__input num" type="number" min="16" step="0.001" value={rateText} disabled={change.isPending}
+          aria-describedby={`download-rate-help ${control["aria-describedby"]}`} onChange={(event) => setRate(event.target.value)} />
+      </label>}
+    </Explained>
+    <Explained action="downloads.settings.save">
+      {control => <button type="submit" className="button" {...control} disabled={!dirty || change.isPending}>Save settings</button>}
+    </Explained>
     <p className="dl-meta" id="download-slots-help">This sets the number of transfer slots. Extra downloads wait in the queue until a slot opens.</p>
     <p className="dl-meta" id="download-rate-help">The limit caps the combined rate of all active transfers. Leave it blank for unlimited speed, or enter at least 16 kB/s.</p>
     {change.isError && <ErrorState error={change.error} />}
@@ -81,8 +90,12 @@ export function DownloadSettingsPanel({ lists }: { lists: DownloadLists }) {
     {lists.in_progress.some((d) => d.state === "paused") &&
       <p className="dl-meta">Resuming contacts the sources listed under In progress to fetch the rest of the paused files.</p>}
     <div className="dl-actions">
-      <button type="button" className="button" disabled={bulk.isPending || !lists.in_progress.some((d) => d.state !== "paused")} onClick={() => bulk.mutate("pause")}>Pause all</button>
-      <button type="button" className="button" disabled={bulk.isPending || !lists.in_progress.some((d) => d.state === "paused")} onClick={() => bulk.mutate("resume")}>Resume all</button>
+      <Explained action="downloads.bulk.pause">
+        {control => <button type="button" className="button" {...control} disabled={bulk.isPending || !lists.in_progress.some((d) => d.state !== "paused")} onClick={() => bulk.mutate("pause")}>Pause all</button>}
+      </Explained>
+      <Explained action="downloads.bulk.resume">
+        {control => <button type="button" className="button" {...control} disabled={bulk.isPending || !lists.in_progress.some((d) => d.state === "paused")} onClick={() => bulk.mutate("resume")}>Resume all</button>}
+      </Explained>
     </div>
     {bulk.isError && <ErrorState error={bulk.error} />}
     {bulk.data && <p role="status">{bulk.data.paused !== undefined ? `Downloads paused: ${bulk.data.paused}` : `Downloads resumed: ${bulk.data.resumed}`}.</p>}

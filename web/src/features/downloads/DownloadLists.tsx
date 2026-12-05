@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api } from "../../api/client";
 import type { Download, DownloadHistory, DownloadLists } from "../../api/types";
 import { formatBytes, formatDate } from "../../components/format";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { DownloadControls } from "./DownloadControls";
 import { speedLabel, stateLabel, timeLeft } from "./format";
@@ -45,15 +46,17 @@ function SetAsideRow({ item, onRemoved }: { item: DownloadLists["set_aside"][num
     },
   });
   return <li><h3 className="num">{item.id}</h3><p>{item.reason}</p>
-    <button type="button" className="button" ref={trigger} disabled={confirm} onClick={() => setConfirm(true)}>Remove set-aside record</button>
+    <button type="button" className="button" ref={trigger} data-no-explain="disclosure" disabled={confirm} onClick={() => setConfirm(true)}>Remove set-aside record</button>
     {confirm && <div className="dl-confirm" role="group" aria-label={`Remove ${item.id}?`}>
       <p>This removes the set-aside record and its download folder, including any partial file.</p>
       <div className="dl-actions">
-        <button type="button" autoFocus className="button" disabled={remove.isPending} onClick={() => {
+        <button type="button" autoFocus data-no-explain="disclosure" className="button" disabled={remove.isPending} onClick={() => {
           setConfirm(false);
           requestAnimationFrame(() => trigger.current?.focus());
         }}>Keep record</button>
-        <button type="button" className="button" disabled={remove.isPending} onClick={() => remove.mutate()}>Confirm removal</button>
+        <Explained action="downloads.set_aside.remove">
+          {control => <button type="button" className="button" {...control} disabled={remove.isPending} onClick={() => remove.mutate()}>Confirm removal</button>}
+        </Explained>
       </div>
     </div>}
     {remove.isError && <ErrorState error={remove.error} />}
@@ -78,9 +81,9 @@ function History({ lists }: { lists: DownloadLists }) {
     {offset > 0 && query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
     {downloads && <Rows downloads={downloads} empty="No completed or cancelled downloads." onLeaveGroup={() => heading.current?.focus()} />}
     {(offset > 0 || total > size) && <div className="dl-actions">
-      <button type="button" className="button" disabled={offset === 0} onClick={() => setOffset(offset - size)}>Newer downloads</button>
+      <button type="button" className="button" data-no-explain="paging" disabled={offset === 0} onClick={() => setOffset(offset - size)}>Newer downloads</button>
       {downloads && downloads.length > 0 && <span className="num">{offset + 1}–{offset + downloads.length} of {total}</span>}
-      <button type="button" className="button" disabled={offset + size >= total} onClick={() => setOffset(offset + size)}>Older downloads</button>
+      <button type="button" className="button" data-no-explain="paging" disabled={offset + size >= total} onClick={() => setOffset(offset + size)}>Older downloads</button>
     </div>}
   </section>;
 }

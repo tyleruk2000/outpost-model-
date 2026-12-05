@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../../api/client";
 import type { Download, DownloadState } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import "./download-controls.css";
 
@@ -74,11 +75,15 @@ export function DownloadControls({ download, onRemoved, onLeaveGroup }: ControlP
   return (
     <div className="download-controls">
       <div className="download-controls__buttons">
-        {primary ? (
-          <button type="button" className="button button--small" disabled={busy || confirming !== null} onClick={() => mutation.mutate(primary)}>
-            {labels[primary]}
-          </button>
-        ) : null}
+        {primary === "pause" && <Explained action="downloads.item.pause">
+          {control => <button type="button" className="button button--small" {...control} disabled={busy || confirming !== null} onClick={() => mutation.mutate("pause")}>Pause</button>}
+        </Explained>}
+        {primary === "resume" && <Explained action="downloads.item.resume">
+          {control => <button type="button" className="button button--small" {...control} disabled={busy || confirming !== null} onClick={() => mutation.mutate("resume")}>Resume</button>}
+        </Explained>}
+        {primary === "retry" && <Explained action="downloads.item.retry">
+          {control => <button type="button" className="button button--small" {...control} disabled={busy || confirming !== null} onClick={() => mutation.mutate("retry")}>Retry</button>}
+        </Explained>}
         <button
           ref={opener}
           type="button"
@@ -107,10 +112,12 @@ export function DownloadControls({ download, onRemoved, onLeaveGroup }: ControlP
               : "Removing this entry deletes the file if it is still in the downloads folder."}
           </p>
           <div className="download-controls__buttons">
-            <button type="button" className="button button--small download-controls__destructive" disabled={busy} onClick={() => mutation.mutate(confirming)}>
-              {labels[confirming]}
-            </button>
-            <button type="button" className="button button--small" disabled={busy} onClick={dismiss}>Keep this download</button>
+            {confirming === "cancel" ? <Explained action="downloads.item.cancel">
+              {control => <button type="button" className="button button--small download-controls__destructive" {...control} disabled={busy} onClick={() => mutation.mutate("cancel")}>Cancel download</button>}
+            </Explained> : <Explained action="downloads.item.remove">
+              {control => <button type="button" className="button button--small download-controls__destructive" {...control} disabled={busy} onClick={() => mutation.mutate("remove")}>Remove from history</button>}
+            </Explained>}
+            <button type="button" className="button button--small" data-no-explain="disclosure" disabled={busy} onClick={dismiss}>Keep this download</button>
           </div>
           {busy ? <p role="status">{confirming === "cancel" ? "Cancelling…" : "Removing…"}</p> : null}
         </div>

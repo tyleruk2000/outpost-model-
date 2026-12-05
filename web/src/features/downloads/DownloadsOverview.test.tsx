@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { eventSources, fakeEventSource, fakeFetch, type Routes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { DownloadsOverview } from "./DownloadsOverview";
 
@@ -104,6 +105,7 @@ describe("Downloads and tasks", () => {
     const rate = screen.getByLabelText("Shared speed limit (kB/s)");
     expect(slots).toHaveAccessibleDescription(/transfer slots.*wait in the queue/i);
     expect(rate).toHaveAccessibleDescription(/combined rate.*active transfers/i);
+    expectEveryControlExplained();
     await user.selectOptions(slots, "3");
     await user.type(rate, "32");
     const help = screen.getByRole("button", { name: "Help with downloads and tasks" });
@@ -142,6 +144,7 @@ describe("Downloads and tasks", () => {
     expect(await screen.findByRole("link", { name: "An older text" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Remove set-aside record" }));
     expect(requests.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+    expectEveryControlExplained();
     await user.click(screen.getByRole("button", { name: "Confirm removal" }));
     await waitFor(() => expect(requests.mock.calls.some(([url, init]) => url === "/api/downloads/set-aside/broken" && init?.method === "DELETE")).toBe(true));
   });

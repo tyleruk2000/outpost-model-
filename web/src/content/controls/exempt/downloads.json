@@ -1,0 +1,9 @@
+{
+ "web/src/features/downloads/DownloadControls.tsx :: DownloadControls :: button :: Keep this download": { "count": 1, "reason": "disclosure", "why": "Closes the cancel or remove question without sending anything." },
+ "web/src/features/downloads/DownloadLists.tsx :: History :: button :: Newer downloads": { "count": 1, "reason": "paging", "why": "Shows the previous 20 finished downloads." },
+ "web/src/features/downloads/DownloadLists.tsx :: History :: button :: Older downloads": { "count": 1, "reason": "paging", "why": "Shows the next 20 finished downloads." },
+ "web/src/features/downloads/DownloadLists.tsx :: SetAsideRow :: button :: Remove set-aside record": { "count": 1, "reason": "disclosure", "why": "Opens the question that asks for Confirm removal; it removes nothing itself." },
+ "web/src/features/downloads/DownloadLists.tsx :: SetAsideRow :: button :: Keep record": { "count": 1, "reason": "disclosure", "why": "Closes the removal question without sending anything." },
+ "web/src/features/downloads/DownloadPlan.tsx :: QueueTimeline :: button :: {`Select ${title}`}": { "count": 1, "reason": "selection", "why": "Chooses which queued download the plan describes; it changes nothing saved." },
+ "web/src/features/downloads/DownloadSettings.tsx :: SettingsForm :: button :: Try locations again": { "count": 1, "reason": "view", "why": "Reads the list of storage locations again after a failure; it changes nothing." }
+}

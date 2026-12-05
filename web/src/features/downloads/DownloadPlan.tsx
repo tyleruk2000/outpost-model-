@@ -44,7 +44,7 @@ function QueueTimeline({ queue }: { queue: QueueItem[] }) {
           const expectedEnd = outside ? "Outside forecast" : verifying ? "Transfer finished" : secondsFromNow(finishes);
           return <tr key={item.id} aria-current={current ? "true" : undefined}>
             <th scope="row">
-              <button type="button" className="button button--small dl-forecast-pick" aria-label={`Select ${title}`}
+              <button type="button" className="button button--small dl-forecast-pick" data-no-explain="selection" aria-label={`Select ${title}`}
                 aria-pressed={current} onClick={() => select(item.id)}>
                 <span>{title}{current && <small className="dl-forecast-selected">Selected
                   {!outside && !verifying && ` · ${expectedStart} → ${expectedEnd}`}</small>}</span>
