@@ -221,6 +221,17 @@ A saved copy of a run at one step: the weights, the optimiser's running averages
 where the random batches had got to. Explore and Chat open checkpoints. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
+### Checkpoint retention policy (retention policy, save_total_limit)
+
+A rule for which saved checkpoints of a training run to keep and which to delete, so
+the saves do not fill the disk. Hugging Face's `Trainer` has one as
+`save_total_limit`: "Maximum number of checkpoints to keep. Deletes older checkpoints
+in `output_dir`." The lab's preview limits the total bytes instead of the number of
+files, keeps the newest saves first, and only proposes: it deletes nothing. Source:
+Hugging Face Transformers documentation, Trainer, TrainingArguments
+(https://huggingface.co/docs/transformers/main_classes/trainer); the lab's side is
+`server/modellab/training/checkpoint_retention.py`.
+
 ### Checkpoint revision
 
 An identifier for the particular saved model file version and frozen tokeniser
@@ -257,6 +268,15 @@ The passage counts before and after each selected cleaning step, in the order th
 
 The processing resources that execute a program: for example CPU cores, memory or GPUs. A hosted platform can provide and manage these resources for a job. See [data platforms](real-world/data-platforms.md).
 
+### Concurrent downloads (downloads at once, max-concurrent-downloads)
+
+The most downloads a program transfers at the same time; the rest wait in a queue.
+The download program aria2 calls this `--max-concurrent-downloads` ("Set the maximum
+number of parallel downloads for every queue item", default 5). The lab's setting is
+Downloads at once, from 1 to 8, default 2. Source: the aria2c manual
+(https://aria2.github.io/manual/en/html/aria2c.html); the lab's side is
+`server/modellab/downloads/service.py`.
+
 ### Configuration (configurations)
 
 One version of a dataset on the Hugging Face Hub, such as one language of a
@@ -283,6 +303,14 @@ context is everything the model can see when it picks the next token, and it has
 other memory. The scratch passage encoder instead keeps the first 64 character
 IDs; its trace records the retained prefix. See [context](concepts/context.md),
 [embeddings](concepts/embeddings.md) and [encoder inputs](embedding-training.md).
+
+### Control character (Cc)
+
+A character in Unicode's general category Cc, "a C0 or C1 control code": codes such as
+the tab, line breaks and other invisible device controls left in some files. The lab's
+cleaning step `control_characters` removes them except the tab and line breaks.
+Source: Unicode Standard Annex #44, Unicode Character Database, General_Category values
+(https://www.unicode.org/reports/tr44/).
 
 ### Cosine similarity
 
@@ -411,6 +439,17 @@ The driver coordinates a Spark application. Executors perform assigned work. Loc
 lean on any single one; it is off when evaluating and generating. See
 [the residual stream](concepts/residual-stream.md).
 
+### Dynamic quantisation (quantisation, q8, per-channel quantisation)
+
+Storing selected weights of a model as 8-bit integers with scales, while scales for the
+values that arrive are chosen as the model runs. With one scale per
+[output channel](#output-channel) each channel of a matrix has its own scale; with one
+scale per matrix all its channels share one, and the MiniLM lab compares the two. Its
+ONNX export calls `quantize_dynamic` from ONNX Runtime's `onnxruntime.quantization`
+module with `weight_type=QuantType.QInt8` and its `per_channel` argument
+(`examples/embeddings/minilm/export.py`). See the
+[worker comparison](embedding-training.md#check-the-exported-encoder-in-the-worker).
+
 ### Embedding
 
 A vector of `C` numbers standing for a token or a position, looked up from a learned
@@ -490,6 +529,15 @@ cloud near the middle close to 1 whatever its shape. See [embeddings](concepts/e
 
 A token chosen by you for a step instead of the one drawn. The random draw is still
 made, so later steps draw as they would have. See [sampling](concepts/sampling.md).
+
+### Format character (Cf, byte-order mark, zero-width space)
+
+A character in Unicode's general category Cf, "a format control character": invisible
+marks that affect layout or encoding, such as the byte-order mark (U+FEFF), the
+zero-width space (U+200B) and the word joiner (U+2060). The lab's cleaning step
+`invisible_characters` removes those three and keeps the zero-width joiner and
+non-joiner. Source: Unicode Standard Annex #44, General_Category values
+(https://www.unicode.org/reports/tr44/).
 
 ### Frontend
 
@@ -580,6 +628,14 @@ A chart that groups measurements into ranges and shows how many fall in each ran
 ### Host (host computer)
 
 The computer running a service or container. A browser may be on a different computer. In an HTTP request, the Host header names the server the request is intended for; it is not a sign-in credential. See [running on another machine](running-on-another-machine.md).
+
+### Hugging Face Hub
+
+A website that hosts machine-learning datasets, models and demos. Each dataset is a
+Git repository holding the files for its splits, often with a dataset card and a
+dataset viewer. The lab searches it and reads chosen splits only when you press a
+button that says so. Source: Hugging Face Hub documentation, Datasets Overview
+(https://huggingface.co/docs/hub/datasets-overview).
 
 ### Hyperparameter (training setting)
 
@@ -729,6 +785,17 @@ token with id `256 + i`. See [tokens](concepts/tokens.md).
 
 A recorded measurement, such as loss or a search success rate. Its meaning depends on the evaluation examples, calculation and denominator. See [data platforms](real-world/data-platforms.md).
 
+### MinHash (shingle, Jaccard similarity, near-duplicate detection)
+
+A way to estimate how much two sets overlap without comparing them whole. Jaccard
+similarity is the number of shared items divided by the number of distinct items in
+both. MinHash keeps, for each of several hash functions, the smallest hash of any item;
+two sets agree in each position with probability equal to their Jaccard similarity, so
+the share of agreeing positions estimates it. For text the items are shingles, runs of
+words in a row. The lab's `near_duplicates` step uses five-word shingles and 64 hash
+functions (`server/modellab/datasets/cleaning.py`). Source: datasketch, MinHash
+(https://ekzhu.com/datasketch/minhash.html).
+
 ### MLflow
 
 Open-source tools for recording experiments, evaluating models and managing model-related information. It can run locally or as part of a hosted service. See [data platforms](real-world/data-platforms.md).
@@ -761,6 +828,16 @@ the hand-written GPT is the first. See [adding a model kind](adding-a-model-kind
 
 Making a loaded model available to other programs. With the lab’s chat API enabled, another program can send a prompt to a saved model and receive the text it generates.
 
+### Model tag (Ollama tag, model:tag)
+
+The name Ollama gives one version of a model, written `model:tag`, such as
+`qwen3:0.6b`. Ollama's API documentation says: "Model names follow a `model:tag`
+format, where `model` can have an optional namespace such as `example/model`", and
+"The tag is optional and, if not provided, will default to `latest`." The recorder
+requires the tag. Source: Ollama API documentation
+(https://raw.githubusercontent.com/ollama/ollama/main/docs/api.md); the lab's side is
+`server/modellab/recorder/worker.py`.
+
 ### MPS
 
 The PyTorch backend for supported Apple GPUs. A device being detected does not establish that every operation or configuration works on it. See [the learning path](learning-path.md).
@@ -768,6 +845,16 @@ The PyTorch backend for supported Apple GPUs. A device being detected does not e
 ### Multimodal model
 
 A model with more than one kind of input or output, such as text and images. The current scratch lab models text only. See [the learning path](learning-path.md).
+
+### Multinomial sampling (seeded draw)
+
+Choosing the next token at random in proportion to its probability, so that every
+token with a probability above zero can be chosen, as opposed to greedy search,
+which always takes the most likely one. The lab's Seeded draw does this with a fixed
+seed so the draw can be repeated (`server/modellab/model/sampling.py` `sample`).
+Source: Hugging Face Transformers documentation, "Generation strategies"
+(https://huggingface.co/docs/transformers/main/en/generation_strategies), section
+"Sampling".
 
 ### Multiply-accumulate (multiply-accumulates)
 
@@ -843,6 +930,16 @@ A word-processing document format. The lab reads headings and paragraphs in its 
 ### Ollama
 
 A program for running supported models on your computer. The [export experiment](export-for-ollama.md) checked the lab’s checkpoints with a separate model runtime.
+
+### OpenAI-compatible API
+
+A set of web routes that take and return the same request and reply shapes as
+OpenAI's chat completions endpoint (`POST /chat/completions`), so a program written
+for that API can talk to another server by changing its address. The lab's routes
+are under `/v1` and honour only some fields: its `temperature` accepts 0 to 100,
+where OpenAI's accepts 0 to 2. Source: OpenAI API reference, Chat Completions
+(https://developers.openai.com/api/reference/resources/chat); the lab's side is
+`server/modellab/openai/routes.py`.
 
 ### Orchestration
 
@@ -935,6 +1032,16 @@ run: it times each step's data, transfer, forward, backward, optimiser, evaluati
 saving phases and shows them on the run's page. See
 [storage and timing](storage-and-timing.md).
 
+### Prompt
+
+The text a language model is given to read before it predicts or writes what comes
+next. In this lab a prompt longer than the model's context length is cut to its last
+tokens (`server/modellab/inspect/service.py` `resolve_prompt`); in the model microscope
+it is the text in "Text for the model", turned into token IDs by the run's tokeniser.
+Source: Hugging Face Transformers documentation, "Text generation"
+(https://huggingface.co/docs/transformers/llm_tutorial): "A LLM is trained to generate
+the next word (token) given some initial text (prompt)".
+
 ### PySpark
 
 The Python interface to Apache Spark. Python describes the operations; Spark executes the data-processing work. See [data platforms](real-world/data-platforms.md).
@@ -985,6 +1092,18 @@ makes each layer's output replace the stream instead. See
 ### Retrieval
 
 Finding stored material that is relevant to a query. A retrieval system can compare a query vector with vectors for passages to choose passages to include in a prompt.
+
+### Retrieval top-k (top passages, top-k results, `top_k`)
+
+The number of highest-ranked passages a search keeps. Every candidate is still scored
+and ranked; `k` only limits how many of the first ranked passages are kept. In the
+knowledge-base lab it is the **Top passages** field (1 to 10), sent as `top_k` in the
+search request (`server/modellab/knowledge/retrieval.py` `search_snapshot`,
+`server/modellab/knowledge/retrieval_types.py` `SearchInput`). In the scratch encoder's
+saved-rank comparison it is the `top_k` field of the evaluation request, also 1 to 10
+(`server/modellab/embeddings/scratch_inspect.py`). Sampling's [top-k](#top-k) is a
+different setting with the same letter: it limits the candidate tokens when generating.
+Defined here from this repository's code.
 
 ### Run
 
@@ -1215,6 +1334,12 @@ tied, to score next tokens at the end. See [embeddings](concepts/embeddings.md).
 The whole number a tokeniser gives each distinct token; the model only ever sees ids.
 See [tokens](concepts/tokens.md).
 
+### Token position
+
+The place of a token in one input sequence, counted from 0. In MiniLM's trace,
+position 0 is the `[CLS]` marker and the word pieces start at 1, within a stretch of
+up to 256 positions (`server/modellab/embeddings/minilm_routes.py` `TracePosition`).
+
 ### Token shard
 
 One file in a sequence of files containing token IDs. A shard uses a fixed number of bytes for each ID. The Pipeline view shows the bytes of the first available example beside their decoded IDs.
@@ -1269,6 +1394,17 @@ Also called the uniform reference. Giving every token equal probability scores
 `ln V`, where `V` is the vocabulary size. A lower loss beats that reference on the
 measured positions. See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Truncation (context truncation)
+
+Cutting an input that is longer than a model's context window so that it fits.
+The lab GPT keeps the last `block_size` tokens of a longer input, so the start
+is dropped (`server/modellab/model/sampling.py`, `generate`). The knowledge-base
+lab's **Keep input through output** policy avoids this by leaving out passages
+that would not fit. For Ollama, the lab sends the request option `truncate`
+set to false for the model and Ollama version it has checked
+(`server/modellab/knowledge/ollama.py`, `_chat_payload`), so an input that is
+too long is refused rather than cut.
+
 ### Unigram tokeniser
 
 A method that learns a probability for each piece in its vocabulary. It can score alternative ways to split the same text by multiplying the probabilities of the pieces in each split. [Original paper](https://aclanthology.org/P18-1007/)
@@ -1280,6 +1416,15 @@ a hexadecimal number. The letter `h` is U+0068; UTF-8 stores it as byte 104.
 A visible character can involve more than one code point, such as a letter
 followed by a combining accent. A Unicode number, a byte value and a learned
 token ID are different labels even when some of their numbers coincide.
+
+### Unicode normalisation (NFC)
+
+Rewriting text so that characters which look the same are stored the same way. Normal
+form C (NFC) decomposes each character and then composes it again, so an accented
+letter becomes one code point whether it was typed as one or as a letter followed by a
+combining accent. The lab's cleaning step `nfc` uses Python's `unicodedata.normalize`.
+Source: Unicode Standard Annex #15, Unicode Normalization Forms
+(https://unicode.org/reports/tr15/).
 
 ### Unity Catalog
 
@@ -1353,6 +1498,15 @@ drawn as a point. See [embeddings](concepts/embeddings.md).
 *(setting)* For how many steps the learning rate climbs from 0 to its full size; 0
 switches warm-up off. See
 [the optimiser](concepts/optimiser-and-learning-rate.md).
+
+### Web crawler (crawl, robots.txt)
+
+A program that reads web pages and follows their links. Sites publish rules for
+crawlers in a file named `/robots.txt` at the top of the site, saying which paths may
+be read; the rules are not access control. The lab's Website pages source reads that
+file first, obeys it and stays on one site under a path prefix
+(`server/modellab/datasets/site.py`). Source: RFC 9309, Robots Exclusion Protocol
+(https://www.rfc-editor.org/rfc/rfc9309.html).
 
 ### Weight data
 
@@ -2175,13 +2329,6 @@ A portable description of the operations a runtime executes, together with the
 weights or references it needs. The MiniLM export keeps its weights in the same
 graph file and returns one floating-point row per input position. See the
 [worker comparison](embedding-training.md#check-the-exported-encoder-in-the-worker).
-
-## Dynamic quantisation
-
-A calculation that stores selected weights using a smaller integer type and
-chooses scales for values that arrive during inference. The MiniLM lab compares
-one scale for each quantised weight matrix with one scale per output channel.
-See the [worker comparison](embedding-training.md#check-the-exported-encoder-in-the-worker).
 
 ## Output channel
 
