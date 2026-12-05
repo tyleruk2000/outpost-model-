@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +8,7 @@ import { appRoutes } from "../../app/routes";
 import { fakeEventSource, fakeFetch, type Route, type Routes } from "../../test/fakes";
 import { testQueryClient } from "../../test/render";
 import { catalogueFixture } from "./architecture/architectureFixtures";
-import { BUSY_RETRY_DELAYS_MS } from "./useSavedObservations";
+import { BUSY_RETRY_DELAYS_MS, useSavedObservations } from "./useSavedObservations";
 
 const id = "0123456789ab";
 const otherId = "123456789abc";
@@ -502,6 +502,41 @@ describe("the microscope route", () => {
       expect(screen.getByRole("heading", { name: "Before training — saved step 0" })).toBeVisible();
       expect(screen.queryByText("Another inspection is in progress.")).not.toBeInTheDocument();
     });
+  });
+
+  it("keeps one selection's retry budget and back-off when a callback changes identity mid-wait", async () => {
+    vi.useFakeTimers();
+    try {
+      const reads: number[] = [];
+      fakeFetch({ [endpoint]: () => {
+        reads.push(Date.now());
+        return refusal("model_state_busy", "Another inspection is in progress.");
+      } });
+      const pins = new Map<string, string>();
+      const props = (onPrivateRefusal: (value: boolean) => void) => ({
+        runId: id, step: 6, confirmPrivate: false, pins, onPrivateRefusal, entry: "entry", catalogueFormats: "",
+      });
+      const { rerender, result } = renderHook(useSavedObservations, { initialProps: props(() => {}) });
+      await flush();
+      expect(reads).toHaveLength(1);
+      // Each new identity lands part-way through a pause; the selection is the same.
+      for (let change = 0; change < 12; change += 1) {
+        const before = reads.length;
+        rerender(props(() => {}));
+        await flush();
+        expect(reads).toHaveLength(before);
+        await flush(150);
+      }
+      await flush(BUSY_WAIT_MS * 2);
+      expect(reads).toHaveLength(BUSY_READS);
+      reads.slice(1).forEach((at, index) => expect(at - (reads[index] ?? 0)).toBeGreaterThanOrEqual(BUSY_RETRY_DELAYS_MS[index] ?? 0));
+      expect(result.current.progress?.primary).toHaveProperty("error.code", "model_state_busy");
+      act(() => result.current.verifyAgain());
+      await flush();
+      expect(reads).toHaveLength(BUSY_READS + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows a deleted comparison as a failure without moving the verified primary", async () => {
@@ -1041,7 +1076,6 @@ it("keeps playing an explicitly pinned snapshot when a full save also occupies t
 }, 6000);
 
 it("pauses playback when the person chooses another stage, so the stage they read holds still", async () => {
-  const user = userEvent.setup();
   const reads: number[] = [];
   setup(`${route}&step=0`, [run()], init => {
     reads.push(body(init).step);
@@ -1051,16 +1085,23 @@ it("pauses playback when the person chooses another stage, so the stage they rea
   } });
   const play = await screen.findByRole("button", { name: "Play saved steps" });
   await waitFor(() => expect(play).toBeEnabled());
-  await user.click(play);
-  expect(await screen.findByRole("button", { name: "Pause playback" })).toBeVisible();
-  await user.click(screen.getByRole("tab", { name: "Token IDs" }));
-  expect(screen.getByRole("tab", { name: "Token IDs" })).toHaveAttribute("aria-selected", "true");
-  expect(await screen.findByRole("button", { name: "Play saved steps" })).toBeVisible();
-  const shown = reads.length;
-  await new Promise(resolve => setTimeout(resolve, 2_500));
-  expect(reads).toHaveLength(shown);
-  expect(screen.getByRole("tab", { name: "Token IDs" })).toHaveAttribute("aria-selected", "true");
-}, 6000);
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(play);
+    await flush();
+    expect(screen.getByRole("button", { name: "Pause playback" })).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Token IDs" }));
+    await flush();
+    expect(screen.getByRole("tab", { name: "Token IDs" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Play saved steps" })).toBeVisible();
+    const shown = reads.length;
+    await flush(2_500);
+    expect(reads).toHaveLength(shown);
+    expect(screen.getByRole("tab", { name: "Token IDs" })).toHaveAttribute("aria-selected", "true");
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it("protects the two exact saved formats only after a deliberate action", async () => {
   const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
