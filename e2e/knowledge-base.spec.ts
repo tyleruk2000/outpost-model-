@@ -86,9 +86,9 @@ test("follows real notes through search, exact native input and saved RAG answer
   await expect(searchOnly.getByText(/The search matched .* in this passage/)).toBeVisible();
   // Change the RAG selection while holding the original search and its top-three baseline fixed.
   await page.getByRole("table", { name: "Ranked passage scores" }).getByRole("row").filter({ has: page.getByRole("rowheader", { name: "1", exact: true }) })
-    .getByRole("checkbox", { name: "Include in model input", exact: true }).press("Space");
+    .getByRole("checkbox", { name: /^Include in model input / }).press("Space");
   await page.getByRole("table", { name: "Ranked passage scores" }).getByRole("row").filter({ has: page.getByRole("rowheader", { name: "4", exact: true }) })
-    .getByRole("checkbox", { name: "Include in model input", exact: true }).press("Space");
+    .getByRole("checkbox", { name: /^Include in model input / }).press("Space");
   const excludedRank = searchReceipt.candidates[0];
   const includedRank = searchReceipt.candidates[3];
   await captureStage("search");

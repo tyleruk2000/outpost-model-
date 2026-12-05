@@ -146,7 +146,7 @@ test("whole-word Tiny leads with each step's evidence and keeps the model diagra
   const runInfo=await (await page.request.get(`/api/tiny-laboratory/runs/${runId}`)).json();
   expect(runInfo.tokeniser_type).toBe("word");
   await page.goto(`/tokenisers/${runInfo.tokeniser_id}`);
-  await page.getByLabel("Text to tokenise").fill("the spacecraft");
+  await page.getByRole("textbox", { name: "Text to tokenise", exact: true }).fill("the spacecraft");
   await expect(page.getByRole("listbox",{name:"Tokens of the text"})).toContainText("the");
   await expect(page.locator(".counts")).toContainText("3 tokens");
   await expect(page.locator(".counts")).toContainText("1 unknown");

@@ -136,11 +136,11 @@ test("compares real saved GPTs and keeps validation and unrelated tasks honest",
   const arrayB = group.getByRole("region", { name: "Saved arrays for B" });
   expect(numerical).toHaveLength(2);
   await arrayA.getByRole("button", { name: "Read array catalogue for A" }).press("Enter");
-  await expect(arrayA.getByRole("button", { name: "Show values" })).toBeVisible();
+  await expect(arrayA.getByRole("button", { name: "Show values", exact: true })).toBeVisible();
   await arrayB.getByRole("button", { name: "Read array catalogue for B" }).press("Enter");
-  await expect(arrayB.getByRole("button", { name: "Show values" })).toBeVisible();
+  await expect(arrayB.getByRole("button", { name: "Show values", exact: true })).toBeVisible();
   expect(numerical.slice(2)).toEqual(["/api/model-tensors/catalogue", "/api/model-tensors/catalogue"]);
-  await arrayA.getByRole("button", { name: "Show values" }).press("Enter");
+  await arrayA.getByRole("button", { name: "Show values", exact: true }).press("Enter");
   await expect(arrayA.getByText("Exact window values", { exact: true })).toBeVisible();
   await expect(group.getByText("Difference · B − A", { exact: true })).toHaveCount(0);
 

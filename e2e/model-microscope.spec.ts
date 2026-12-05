@@ -116,7 +116,10 @@ for (const isPrivate of [false, true]) test(`follows real saved ${isPrivate ? "p
     const consent = page.getByRole("checkbox", { name: "Use this private model" });
     await expect(consent).not.toBeChecked();
     await expect(consent).toHaveAccessibleDescription(
-      `This run uses the private dataset “${datasetName}”. Any weights trained on it may retain parts of its writing.`,
+      // The run's own warning, then the consent's explanation from the controls registry.
+      `This run uses the private dataset “${datasetName}”. Any weights trained on it may retain parts of its writing. `
+        + "Confirms that you want to use a model trained on a dataset marked private, which may repeat parts of that writing word for word. "
+        + "Until it is ticked, the screen sends no request to that model.",
     );
     await expect(summary).toHaveCount(0);
     expect(modelReads).toEqual([]);

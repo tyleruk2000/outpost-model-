@@ -319,7 +319,7 @@ test("compares real BM25, scratch and MiniLM ranks and rotates the MiniLM map by
 
   await page.getByText("Saved evidence and model comparisons", { exact: true }).press("Enter");
   for (const id of [bm25Id, scratch.id, miniId]) {
-    await page.getByRole("listitem").filter({ hasText: id.slice(0, 8) }).getByRole("checkbox", { name: "Compare this search", exact: true }).check();
+    await page.getByRole("listitem").filter({ hasText: id.slice(0, 8) }).getByRole("checkbox", { name: /^Compare this search / }).check();
   }
   await page.getByRole("button", { name: "Compare three saved searches" }).press("Enter");
   const comparison = page.getByRole("region", { name: "Compare retrieval methods" });
@@ -327,7 +327,7 @@ test("compares real BM25, scratch and MiniLM ranks and rotates the MiniLM map by
   await expect(scoring.getByRole("row", { name: /Local base MiniLM/ })).toContainText(mini.retrieval.revision);
   await expect(scoring.getByRole("row", { name: /scratch encoder/i })).toContainText(scratch.retrieval.revision);
   const supporting = snapshot.chunks.find(chunk => chunk.text.includes("warning lamp"))!;
-  await comparison.getByRole("row").filter({ hasText: supporting.id.slice(0, 8) }).getByRole("combobox", { name: "Relevance for this passage", exact: true }).selectOption("2");
+  await comparison.getByRole("row").filter({ hasText: supporting.id.slice(0, 8) }).getByRole("combobox", { name: /^Relevance for this passage / }).selectOption("2");
   await comparison.getByRole("checkbox", { name: "Question was held back before choosing search settings", exact: true }).check();
   await comparison.getByRole("button", { name: "Reveal ranks and evaluate", exact: true }).press("Enter");
   const evaluation = comparison.getByRole("table", { name: "Held-back question evaluation" });

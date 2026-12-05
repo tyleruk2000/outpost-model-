@@ -46,7 +46,7 @@ test("ZIP selection makes a real dataset and Settings offers safe deletion previ
     await page.screenshot({ path: info.outputPath("zip-uploader-focused-390-dark.png") });
   }
   await files.setInputFiles({ name: 'Notion.zip', mimeType: 'application/zip', buffer: zip });
-  await expect(page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Notes/Radio.md', exact: true }) }).getByRole('checkbox', { name: 'Include', exact: true })).toBeChecked();
+  await expect(page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Notes/Radio.md', exact: true }) }).getByRole('checkbox', { name: 'Include Notes/Radio.md', exact: true })).toBeChecked();
   await expect(page.getByText('Unsupported attachment; no text is extracted from this file.')).toBeVisible();
   for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -57,7 +57,7 @@ test("ZIP selection makes a real dataset and Settings offers safe deletion previ
       await page.screenshot({ path: info.outputPath(`zip-contents-${width}-${theme.toLowerCase()}.png`) });
     }
   }
-  await page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Other/Radio.md', exact: true }) }).getByRole('checkbox', { name: 'Include', exact: true }).press('Space');
+  await page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Other/Radio.md', exact: true }) }).getByRole('checkbox', { name: 'Include Other/Radio.md', exact: true }).press('Space');
   await page.getByRole('button', { name: 'Add 1 selected file', exact: true }).press('Enter');
   await expect(page.getByText('Notion.zip / Notes/Radio.md', { exact: true })).toBeVisible();
   await page.getByLabel('Name', { exact: true }).fill('ZIP notes fixture');

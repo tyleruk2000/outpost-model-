@@ -115,7 +115,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   }
 
   const exactRequest = page.waitForRequest(request => request.url().endsWith(`/datasets/${datasetId}/search`));
-  await inspector.getByRole("button", { name: "Find this text in the current training split" }).press("Enter");
+  await inspector.getByRole("button", { name: "Find this text in the current training split", exact: true }).press("Enter");
   expect((await exactRequest).postDataJSON()).toEqual({ query: " ab", split: "train", match_case: true });
   await expect(inspector.getByText(/field-notes\.txt.*Source 1.*Document 1/).last()).toBeVisible();
   await expect(inspector.getByText(/field-notes\.txt.*Source 2.*Document 2/).first()).toBeVisible();
@@ -156,7 +156,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
 
   await input.fill("Z");
   await newPieces.getByRole("option", { name: "Z 90", exact: true }).press("Enter");
-  await inspector.getByRole("button", { name: "Find this text in the current training split" }).press("Enter");
+  await inspector.getByRole("button", { name: "Find this text in the current training split", exact: true }).press("Enter");
   await expect(inspector.getByText(/No exact matches in this part/)).toBeVisible();
 
   await input.fill("é");
@@ -165,7 +165,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   await expect(inspector.getByLabel("Enclosing input characters", { exact: true }).locator("mark")).toHaveText("é");
   await expect(inspector.getByText(/Selected UTF-8 bytes 1–1/)).toBeVisible();
   await expect(inspector.getByLabel("Bytes in the enclosing input characters").locator("mark")).toHaveText("c3");
-  await expect(inspector.getByRole("button", { name: "Find this text in the current training split" })).toHaveCount(0);
+  await expect(inspector.getByRole("button", { name: "Find this text in the current training split", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Light", exact: true }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
@@ -176,6 +176,6 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   await newPieces.getByRole("option", { name: /0.*unknown token/ }).press("Enter");
   await expect(inspector.getByRole("heading", { name: "Saved ID 0" })).toBeVisible();
   await expect(inspector.getByLabel("Matching input characters").locator("mark")).toHaveText("🌙");
-  await expect(inspector.getByRole("button", { name: "Find this text in the current training split" })).toHaveCount(0);
+  await expect(inspector.getByRole("button", { name: "Find this text in the current training split", exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

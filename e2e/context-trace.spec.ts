@@ -156,6 +156,9 @@ test("follows real earlier Chat text and a generated marker to its saved passage
   const contextEntry = conversation.getByText("Explore context", { exact: true });
   const inspect = conversation.getByRole("checkbox", { name: "Inspect reply tokens" });
   await inspect.focus();
+  // The switch's own help comes straight after it, then the context entry.
+  await page.keyboard.press("Tab");
+  await expect(conversation.getByRole("button", { name: "Help with Inspect reply tokens", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(contextEntry).toBeFocused();
   await page.keyboard.press("Enter");

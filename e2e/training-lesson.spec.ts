@@ -102,6 +102,9 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
     await page.setViewportSize({ width: 1440, height: 1080 });
     const admission = waitForPost(startPath);
     await savedTokeniser.focus();
+    // The field's help comes straight after it, then the start button.
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Help with Saved tokeniser", exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(start).toBeFocused();
     await page.keyboard.press("Enter");
@@ -272,6 +275,9 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
 
   await test.step("change the pair and edit the prompt without leaving earlier evidence visible", async () => {
     await panel.getByRole("combobox", { name: "Earlier checkpoint" }).focus();
+    // Each checkpoint field is followed by its own help.
+    await page.keyboard.press("Tab");
+    await expect(panel.getByRole("button", { name: "Help with Earlier checkpoint", exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(later).toBeFocused();
     await later.selectOption("12");

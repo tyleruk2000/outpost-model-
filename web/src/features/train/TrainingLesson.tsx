@@ -96,6 +96,8 @@ function LessonInputs({ datasets, tokenisers, initial }: {
 
   return <form className="training-lesson__input" onSubmit={start}>
     <div className="training-lesson__fields">
+      {/* Each field is followed by its own help, so Tab reaches a field and then its help. */}
+      <div className="explained">
       <label className="field">
         <span className="field__label">Saved dataset</span>
         <select className="field__input" value={dataset?.id ?? ""} disabled={pending} data-explain="train.lesson.dataset"
@@ -105,6 +107,9 @@ function LessonInputs({ datasets, tokenisers, initial }: {
           {datasets.map(item => <option key={item.id} value={item.id}>{item.name}{item.private ? " (private)" : ""}</option>)}
         </select>
       </label>
+      <ControlHelp {...datasetHelp.help} />
+      </div>
+      <div className="explained">
       <label className="field">
         <span className="field__label">Saved tokeniser</span>
         <select className="field__input" value={tokeniser?.id ?? ""} disabled={pending || matching.length === 0}
@@ -114,9 +119,9 @@ function LessonInputs({ datasets, tokenisers, initial }: {
           {matching.map(item => <option key={item.id} value={item.id}>{typeLabel(item.type)} · {item.vocab_size} pieces · {item.id}</option>)}
         </select>
       </label>
+      <ControlHelp {...tokeniserHelp.help} />
+      </div>
     </div>
-    <ControlHelp {...datasetHelp.help} />
-    <ControlHelp {...tokeniserHelp.help} />
     <p id={`${helpId}-dataset`} className="field__help">Choose the text to practise on. Start with the built-in sample for a short comparison between starting and trained weights.</p>
     {unavailable && <p className="field__help" role="status">The saved selection is unavailable. Choose a ready dataset and one of its own ready tokenisers.</p>}
     <p id={helpId} className="field__help">

@@ -29,6 +29,9 @@ for (const theme of ["light", "dark"] as const) {
     const search = page.getByRole("searchbox", { name: "Search guides" });
     await search.focus();
     await page.keyboard.type("MODELLAB_THREADS");
+    // The search field's help comes straight after it, then the guide contents.
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Help with Search guides", exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
     const readme = page.getByRole("navigation", { name: "Guide contents" }).getByRole("link", { name: "Model lab", exact: true });
     await expect(readme).toBeFocused();

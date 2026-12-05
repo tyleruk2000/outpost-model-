@@ -359,7 +359,7 @@ async function followIntoKnowledge(page: Page, request: APIRequestContext, compa
     }
     if (match === source) chosen = item.chunk_id;
     else if (item.rank !== null) await ranked.getByRole("row").filter({ has: page.getByRole("rowheader", { name: String(item.rank), exact: true }) })
-      .getByRole("checkbox", { name: "Include in model input", exact: true }).uncheck();
+      .getByRole("checkbox", { name: /^Include in model input / }).uncheck();
   }
   expect(matched).toBe(4);
   expect(chosen).not.toBe("");

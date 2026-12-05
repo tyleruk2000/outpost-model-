@@ -38,15 +38,15 @@ test('real native child keeps the parent, shows actual original IDs and compares
  await page.goto(`/train/fine-tune?child=${child.id}`);const afterNavigation=writes.length;
  await expect(page.getByRole('button',{name:'Verify before and after',exact:true})).toBeVisible();expect(writes.length).toBe(afterNavigation);
  await page.getByRole('button',{name:'Verify before and after',exact:true}).press('Enter');
- await page.getByLabel('Maximum held-back targets').fill('8');
+ await page.getByLabel('Maximum held-back targets',{exact:true}).fill('8');
  const matchedResponse=page.waitForResponse(r=>r.url().endsWith('/api/model-prompt/score-matched'));
- await page.getByRole('button',{name:'Score the matched validation prefix'}).press('Enter');const matched=await(await matchedResponse).json();
+ await page.getByRole('button',{name:'Score the matched validation prefix',exact:true}).press('Enter');const matched=await(await matchedResponse).json();
  expect(matched.primary.source.step).toBe(0);expect(matched.comparison.source.step).toBe(4);expect(matched.primary.source.run_id).toBe(child.id);
  await expect(page.getByRole('region',{name:'Validation score A'})).toContainText(String(Number(matched.primary.mean_nats_per_target.toPrecision(6))));
  for(const width of [1440,390])for(const theme of ['Light','Dark']){await page.setViewportSize({width,height:1000});await page.getByRole('button',{name:theme,exact:true}).press('Enter');await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:info.outputPath(`comparison-${width}-${theme}.png`),fullPage:true});}
- await page.getByLabel('Text for both models').fill('abc');
+ await page.getByLabel('Text for both models', { exact: true }).fill('abc');
  const promptResponses:unknown[]=[];page.on('response',async response=>{if(response.url().endsWith('/api/model-prompt/observe'))promptResponses.push(await response.json());});
- await page.getByRole('button',{name:'Compare this input'}).press('Enter');await expect.poll(()=>promptResponses.length).toBe(2);
+ await page.getByRole('button',{name:'Compare this input',exact:true}).press('Enter');await expect.poll(()=>promptResponses.length).toBe(2);
  expect(writes.some(path=>path.endsWith('/generate'))).toBe(false);
  await page.goto(`/train/fine-tune?run=${parent.id}&step=1&format=snapshot&dataset=${notes.id}`);
  await page.getByRole('button',{name:'Preview new text',exact:true}).press('Enter');await page.getByLabel('Updates',{exact:true}).fill('1000');
