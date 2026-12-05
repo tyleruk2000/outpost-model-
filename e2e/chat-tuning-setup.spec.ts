@@ -17,11 +17,11 @@ test('chat lesson opens passively through the real API at both widths and themes
   });
   await page.goto('/train/chat-tuning');
   await expect(page).toHaveTitle('Fine-tune a chat model · Model lab');
-  await expect(page.getByRole('button', { name: 'Refresh local readiness' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Refresh local readiness', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start training', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Prepare authored examples' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Check training device' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Download the training model' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Prepare authored examples', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Check training device', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Download the training model', exact: true })).toBeDisabled();
   for (const width of [1440, 390]) for (const theme of ['Light', 'Dark']) {
     await page.setViewportSize({ width, height: 1000 });
     await page.getByRole('button', { name: theme, exact: true }).press('Enter');
@@ -33,7 +33,7 @@ test('chat lesson opens passively through the real API at both widths and themes
     await page.screenshot({ path: info.outputPath(`chat-setup-${width}-${theme}.png`), fullPage: true });
   }
   const setup = page.waitForResponse(response => response.url().endsWith('/api/chat-tuning/setup'));
-  await page.getByRole('button', { name: 'Refresh local readiness' }).press('Enter');
+  await page.getByRole('button', { name: 'Refresh local readiness', exact: true }).press('Enter');
   expect((await setup).status()).toBe(200);
   expect(writes).toEqual([]);
   expect(outward).toEqual([]);

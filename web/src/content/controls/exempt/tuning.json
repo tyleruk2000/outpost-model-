@@ -1,0 +1,22 @@
+{
+ "web/src/features/tuning/ChatTuning.tsx :: LearningStages :: button :: {s.name}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Chooses which stage's description the panel beside the list shows. It reads, saves and starts nothing."
+ },
+ "web/src/features/tuning/ChatTuning.tsx :: SetupPanel :: button :: Refresh local readiness": {
+  "count": 1,
+  "reason": "view",
+  "why": "Reads the setup status (model copy, tools and device checks) again. It changes and starts nothing."
+ },
+ "web/src/features/tuning/ChatTuning.tsx :: SavedRun :: button :: Reopen current evidence": {
+  "count": 2,
+  "reason": "view",
+  "why": "Reads the run's saved evidence again after it changed, keeping the chosen step and position. It changes no saved file."
+ },
+ "web/src/features/tuning/ChatTuning.tsx :: SavedRun :: button :: Reopen current comparison": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows the saved comparison's newer version, which was already read. It changes no saved file."
+ }
+}

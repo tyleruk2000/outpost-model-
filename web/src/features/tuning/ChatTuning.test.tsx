@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { Routes, Route, useLocation } from 'react-router';
 import { renderWithApp } from '../../test/render';
+import { expectEveryControlExplained } from '../../test/explained';
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from '../../test/fakes';
 import { TrainScreen } from '../train/TrainScreen';
 import f from './contractExamples.test.json';
@@ -37,6 +38,7 @@ it('prepares and selects the exact role and label positions by keyboard without 
  options[0]!.focus();await user.keyboard('{ArrowRight}{ArrowRight}{Enter}');
  expect(options[2]).toHaveAttribute('aria-selected','true');expect(screen.getByText('Predictor 1 → target 2')).toBeVisible();
  expect(screen.getByText('Scored label: 42')).toBeVisible();expect(screen.getByText(/assistant · reference/)).toBeVisible();
+ expectEveryControlExplained();
  expect(writes(fetch)).toHaveLength(1);expect(JSON.parse(String(writes(fetch)[0]![1]?.body))).toEqual({asset_revision:f.local_verified.asset_revision});
 });
 it('reopens the same run step and case across modes without mutation',async()=>{
@@ -48,7 +50,7 @@ it('reopens the same run step and case across modes without mutation',async()=>{
 });
 it('stop and continue use exact existing lifecycle',async()=>{
  let stopped=false;const {fetch}=setup({['/api/runs/'+id]:()=>({body:{...run,status:stopped?'stopped':'running'}}),['POST /api/runs/'+id+'/stop']:()=>{stopped=true;return {body:{...run,status:'stopped'}}},['POST /api/runs/'+id+'/continue']:{body:{...run,status:'queued'}}},`?run=${id}&step=1`);
- const user=userEvent.setup();await user.click(await screen.findByRole('button',{name:'Stop'}));await user.click(await screen.findByRole('button',{name:'Continue from latest save'}));
+ const user=userEvent.setup();await screen.findByRole('button',{name:'Stop'});expectEveryControlExplained();await user.click(screen.getByRole('button',{name:'Stop'}));await user.click(await screen.findByRole('button',{name:'Continue from latest save'}));
  await waitFor(()=>expect(writes(fetch).map(([url])=>url)).toEqual(['/api/runs/'+id+'/stop','/api/runs/'+id+'/continue']));
 });
 it('compares unavailable and wrong replies distinctly',async()=>{
@@ -57,6 +59,7 @@ it('compares unavailable and wrong replies distinctly',async()=>{
  Object.assign(c.tuned,{status:'unavailable',reply:null,reason:'No reply was produced.',loss:null,valid_labels:0,scores:null,scores_unavailable_reason:'No reply to assess.',loss_unavailable_reason:'No loss was measured.'});
  setup({[`${root}/runs/${id}/comparison`]:{body:comparison}},`?run=${id}&step=1&case=${c.id}&mode=inspect`);
  await screen.findByText('No reply was produced.');expect(screen.getByText('fact supported: fail')).toBeVisible();expect(screen.getByText('No reply to assess.')).toBeVisible();expect(screen.getByLabelText('Held-back case')).toHaveValue(c.id);
+ expectEveryControlExplained();
 });
 it('invalid run and step selections remain visible and make no evidence requests',async()=>{
  const {fetch}=setup({},'?run=ABC&step=1.5&mode=inspect');await screen.findByText(/Invalid lesson selection/);
