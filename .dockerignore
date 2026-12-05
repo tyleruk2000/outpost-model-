@@ -17,7 +17,10 @@
 **/dist
 **/__pycache__
 **/.pytest_cache
-data
+**/.coding-runner-state
+**/*.gate.lock*
+**/*.db
+**/data
 e2e
 
 # Only include working documents linked by learner-facing guides.

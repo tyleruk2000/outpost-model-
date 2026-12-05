@@ -58,7 +58,27 @@ def test_runtime_stage_has_the_policy_the_server_checks_at_start_up():
 
 def test_build_context_excludes_local_data_and_packages():
     patterns = set((ROOT / ".dockerignore").read_text().splitlines())
-    assert {"data", "**/node_modules", "**/.venv", ".git", "**/.beads-credential-key"} <= patterns
+    assert {"**/data", "**/node_modules", "**/.venv", ".git", "**/.beads-credential-key"} <= patterns
+
+
+# .gitignore patterns that name the owner's data or local state, each with a file it
+# would catch. The build context must leave these out at any depth, as git does.
+_LOCAL_STATE = {
+    "data/": "data/runs/run.json",
+    "*.db": "beads.db",
+    ".coding-runner-state/": ".coding-runner-state/state.json",
+    ".venv/": ".venv/bin/python",
+    "node_modules/": "node_modules/react/index.js",
+    "*.gate.lock*": "server.gate.lock",
+}
+
+
+@pytest.mark.parametrize("pattern", sorted(_LOCAL_STATE))
+def test_build_context_leaves_out_local_state_at_any_depth(pattern):
+    assert pattern in (ROOT / ".gitignore").read_text().splitlines()
+    example = _LOCAL_STATE[pattern]
+    for folder in ("", "server/", "web/src/"):
+        assert _dockerignore_excludes(folder + example), folder + example
 
 
 def _expand_braces(pattern):
