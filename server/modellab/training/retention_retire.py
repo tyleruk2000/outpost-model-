@@ -10,6 +10,7 @@ import stat
 import uuid
 from contextlib import ExitStack, contextmanager, suppress
 from dataclasses import dataclass
+from time import monotonic
 from typing import Annotated, Literal
 from weakref import WeakKeyDictionary
 
@@ -22,6 +23,7 @@ from modellab.settings import read_settings
 from modellab.training import placed_weights, retention_browser, retention_publication, retention_sources
 from modellab.training.checkpoint_retention import LimitingPolicy, SaveIdentity, read_policy
 from modellab.training.lesson import is_training_lesson
+from modellab.training.retention_continue import ContinuationProof
 from modellab.training.retention_preview import MAX_ENTRIES, _step
 from modellab.training.retention_staging import Stage, _checked_file, _identity, _owned_directory, _sync, _version
 
@@ -42,21 +44,28 @@ class _Exact(BaseModel):
 
 
 class Approval(_Exact):
-    """An exact snapshot decision and the policy and protections under which it was made."""
+    """An exact retirement decision under the recorded policy and protections."""
 
     source: SaveIdentity
     published: SaveIdentity
     policy_sha256: _Digest
     operation_generation: _Generation
     browser_generation: _Generation
+    usable_full: SaveIdentity | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def qualified(self):
-        """Require a distinct, measured snapshot and publication from this one run."""
-        if (self.source.format != "snapshot" or self.source.step <= 0 or self.source.version is None
-                or self.published.version is None or self.source.run_id != self.published.run_id
-                or self.source == self.published):
-            raise ValueError("A retirement needs a distinct exact snapshot and publication.")
+        """Require exact saved versions and a newer full for any older full."""
+        source, published, keeper = self.source, self.published, self.usable_full
+        if (source.step <= 0 or source.version is None or published.version is None
+                or source.run_id != published.run_id or source == published):
+            raise ValueError("A retirement needs a distinct exact save and publication.")
+        if source.format == "checkpoint":
+            if (keeper is None or keeper.format != "checkpoint" or keeper.version is None
+                    or keeper.run_id != source.run_id or not source.step < keeper.step <= published.step):
+                raise ValueError("Full checkpoint retirement needs an exact newer full save.")
+        elif keeper is not None:
+            raise ValueError("A snapshot retirement has no continuation dependency.")
         return self
 
 
@@ -261,9 +270,7 @@ def _check_protections(host, approval, *, fresh_owner=False):
         raise _refused()
 
 
-def _check_approval(host, target, approval, *, fresh_owner=False):
-    _check_protections(host, approval, fresh_owner=fresh_owner)
-    publication = approval.published
+def _check_owned_publication(target, publication):
     with (_checked_publication_folder(target.owner, publication.format) as folder,
           folder.open(_name(publication), "rb") as file):
         _checked_file(folder, _name(publication), file, publication.version)
@@ -272,6 +279,14 @@ def _check_approval(host, target, approval, *, fresh_owner=False):
             raise _refused()
     elif target.placed["files"][publication.format + "s"].get(_name(publication)) != list(publication.version):
         raise _refused()
+
+
+def _check_approval(host, target, approval, *, fresh_owner=False):
+    _check_protections(host, approval, fresh_owner=fresh_owner)
+    publication = approval.published
+    _check_owned_publication(target, publication)
+    if approval.usable_full is not None and approval.usable_full != publication:
+        _check_owned_publication(target, approval.usable_full)
     _require_current_publication(target, publication)
     raw = retention_runtime.read_bytes(target.local, _POLICY, 4096)
     if (hashlib.sha256(raw).hexdigest() != approval.policy_sha256
@@ -347,7 +362,16 @@ def _check_intent_and_target(host, catalogue, control, intent, raw, current, *, 
     _check_approval(host, current, intent.approval, fresh_owner=fresh_owner)
 
 
-def _complete(host, catalogue, control, intent, raw, target, stage, *, recovering=False):
+def _check_full_proof(approval, proof):
+    keeper = approval.usable_full
+    if keeper is None:
+        return
+    if not isinstance(proof, ContinuationProof) or proof.source != keeper or proof.next_update != keeper.step + 1:
+        raise _refused()
+    proof.check()
+
+
+def _complete(host, catalogue, control, intent, raw, target, stage, *, proof=None, recovering=False):
     source = intent.approval.source
     source_name = _name(source)
     digest = hashlib.sha256(raw).hexdigest()
@@ -369,6 +393,7 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, recoverin
                 raise _refused()
 
     def current_authority(*, present):
+        _check_full_proof(intent.approval, proof)
         with _target(host, catalogue, source) as current:
             _check_intent_and_target(host, catalogue, control, intent, raw, current, fresh_owner=fresh_owner)
             _check_source_owner(current, source)
@@ -376,6 +401,8 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, recoverin
 
     def current_protections():
         _check_protections(host, intent.approval, fresh_owner=fresh_owner)
+        if intent.approval.usable_full is not None and monotonic() >= proof.expires:
+            raise _refused()
 
     if original is not None:
         if phase is not None or staged is not None or _version(original) != source.version:
@@ -418,36 +445,44 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, recoverin
     return source.version[2]
 
 
+def _retire(host, catalogue, approval: Approval, *, proof=None):
+    # The caller's real worker, owner and storage guards remain held through settlement.
+    _check_full_proof(approval, proof)
+    with _control(catalogue) as control:
+        if _read_intent(control) is not None:
+            raise _move_busy()
+    with _target(host, catalogue, approval.source) as target:
+        _check_approval(host, target, approval)
+        _check_source_owner(target, approval.source)
+        with target.payload.open(_name(approval.source), "rb") as original:
+            _checked_file(target.payload, _name(approval.source), original, approval.source.version)
+        with Stage.create(target.payload, parent=target.owner) as stage, _control(catalogue, create=True) as control:
+            intent = target.intent(approval, stage, host)
+            try:
+                raw = _write_intent(catalogue, control, intent)
+            except (LabError, OSError):
+                # No canonical payload has moved. A visible intent is left
+                # for exact recovery even if its publication did not finish.
+                if control.lstat(_INTENT) is None:
+                    with suppress(LabError, OSError):
+                        stage.discard_empty()
+                raise
+            try:
+                return _complete(host, catalogue, control, intent, raw, target, stage, proof=proof)
+            except OSError as error:
+                raise _interrupted() from error
+
+
+
 def retire_snapshot(data_dir, approval: Approval):
     """Retire one already approved snapshot under the caller's worker mutation guard."""
+    if approval.source.format != "snapshot":
+        raise _refused()
     host = _host(data_dir)
     with host.exclusive(), storage.transfer_lock, host.folder() as catalogue:
-        with _control(catalogue) as control:
-            if _read_intent(control) is not None:
-                raise _move_busy()
-        with _target(host, catalogue, approval.source) as target:
-            _check_approval(host, target, approval)
-            _check_source_owner(target, approval.source)
-            with target.payload.open(_name(approval.source), "rb") as original:
-                _checked_file(target.payload, _name(approval.source), original, approval.source.version)
-            with Stage.create(target.payload, parent=target.owner) as stage, _control(catalogue, create=True) as control:
-                intent = target.intent(approval, stage, host)
-                try:
-                    raw = _write_intent(catalogue, control, intent)
-                except (LabError, OSError):
-                    # No canonical payload has moved. A visible intent is left
-                    # for exact recovery even if its publication did not finish.
-                    if control.lstat(_INTENT) is None:
-                        with suppress(LabError, OSError):
-                            stage.discard_empty()
-                    raise
-                try:
-                    return _complete(host, catalogue, control, intent, raw, target, stage)
-                except OSError as error:
-                    raise _interrupted() from error
+        return _retire(host, catalogue, approval)
 
-
-def recover(data_dir):
+def recover(data_dir, *, proof=None):
     """Settle one exact existing intent under startup's exclusive managed authority."""
     host = _host(data_dir)
     with host.exclusive(), storage.transfer_lock, host.folder() as catalogue, _control(catalogue) as control:
@@ -455,11 +490,12 @@ def recover(data_dir):
         if found is None:
             return False
         intent, raw = found
+        _check_full_proof(intent.approval, proof)
         with _target(host, catalogue, intent.approval.source) as target:
             _sync(control)
             with Stage.reopen(target.payload, intent.stage_name, intent.stage, parent=target.owner) as stage:
                 try:
-                    _complete(host, catalogue, control, intent, raw, target, stage, recovering=True)
+                    _complete(host, catalogue, control, intent, raw, target, stage, proof=proof, recovering=True)
                 except OSError as error:
                     raise _interrupted() from error
         return True
