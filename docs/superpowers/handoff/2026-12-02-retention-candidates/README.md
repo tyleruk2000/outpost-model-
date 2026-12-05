@@ -1,5 +1,8 @@
 # Inactive retention candidates
 
+> The patches named below were applied to the source tree in December 2026 and are in the Git
+> history (commits titled "Apply Codex's parked ... for lab-g3c.11.8"). The patch files were removed.
+
 These patches preserve the private work for lab-g3c.11.8. They are review
 artifacts, not active application source. The released app only previews
 retention and protects open sources. No policy activation or deletion is wired.

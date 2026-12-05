@@ -1,5 +1,8 @@
 # Resume the inert retention candidate
 
+> The patches named below were applied to the source tree in December 2026 and are in the Git
+> history (commits titled "Apply Codex's parked ... for lab-g3c.11.8"). The patch files were removed.
+
 No retirement code from this candidate is active in the product. Root preserved
 the independently accepted narrow correction so it does not depend on temporary
 files surviving. Recovery and runtime integration remain unimplemented; their
