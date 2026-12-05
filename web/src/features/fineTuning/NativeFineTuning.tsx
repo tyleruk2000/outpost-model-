@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { readOnlyRunsQuery } from '../../api/queries';
 import type { DatasetInfo, RunInfo } from '../../api/types';
+import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
 import { Page } from '../../components/Page';
 import { Loading, Empty, ErrorState } from '../../components/StateViews';
 import { TableScroll } from '../../components/TableScroll';
@@ -38,9 +39,9 @@ export function NativeFineTuning() {
  {!runs.data.length && <Empty title="No saved model yet" hint="Train a lab GPT and save a step before fine-tuning."/>}
  {!datasets.data.length && <Empty title="No new text yet" action={<Link to="/datasets">Make a dataset</Link>}/>}
  <div className="native-fields">
- <label className="field"><span className="field__label">Parent run</span><select className="field__input" value={runId} onChange={e=>change('run',e.target.value)}><option value="">Choose a saved run</option>{runId&&!run&&<option value={runId}>Requested run unavailable</option>}{runs.data.map(r=><option key={r.id} value={r.id}>{r.id} · {r.kind}</option>)}</select></label>
- <label className="field"><span className="field__label">Saved step</span><select className="field__input" value={step} onChange={e=>change('step',e.target.value)}><option value="">Choose a saved step</option>{step&&!choice&&<option value={step}>Requested step unavailable</option>}{choices.map(s=><option key={s.step} value={s.step}>Step {s.step} · {choice?.step===s.step?choice.format:s.format}</option>)}</select></label>
- <label className="field"><span className="field__label">New dataset</span><select className="field__input" value={datasetId} onChange={e=>change('dataset',e.target.value)}><option value="">Choose new text</option>{datasetId&&!dataset&&<option value={datasetId}>Requested dataset unavailable</option>}{datasets.data.map(d=><option key={d.id} value={d.id} disabled={!datasetIsUsable(d)}>{d.name}{d.private?' · private':''}{!datasetIsUsable(d)?' · unavailable':''}</option>)}</select></label>
+ <Explained id="fineTuning.native.parent_run">{control=><label className="field"><span className="field__label">Parent run</span><select className="field__input" {...control} value={runId} onChange={e=>change('run',e.target.value)}><option value="">Choose a saved run</option>{runId&&!run&&<option value={runId}>Requested run unavailable</option>}{runs.data.map(r=><option key={r.id} value={r.id}>{r.id} · {r.kind}</option>)}</select></label>}</Explained>
+ <Explained id="fineTuning.native.saved_step">{control=><label className="field"><span className="field__label">Saved step</span><select className="field__input" {...control} value={step} onChange={e=>change('step',e.target.value)}><option value="">Choose a saved step</option>{step&&!choice&&<option value={step}>Requested step unavailable</option>}{choices.map(s=><option key={s.step} value={s.step}>Step {s.step} · {choice?.step===s.step?choice.format:s.format}</option>)}</select></label>}</Explained>
+ <Explained id="fineTuning.native.dataset">{control=><label className="field"><span className="field__label">New dataset</span><select className="field__input" {...control} value={datasetId} onChange={e=>change('dataset',e.target.value)}><option value="">Choose new text</option>{datasetId&&!dataset&&<option value={datasetId}>Requested dataset unavailable</option>}{datasets.data.map(d=><option key={d.id} value={d.id} disabled={!datasetIsUsable(d)}>{d.name}{d.private?' · private':''}{!datasetIsUsable(d)?' · unavailable':''}</option>)}</select></label>}</Explained>
  </div>
  {locked?<Empty title="Access required" hint="Unlock the lab before previewing or starting."/>:<Preparation key={JSON.stringify([runId,step,choice?.format,datasetId,unavailable,run&&runPrivacyWarning(run),dataset?.private,sessionGeneration()])}
  run={run} choice={choice} dataset={dataset} unavailable={unavailable} onStarted={id=>{const next=new URLSearchParams(params);next.set('child',id);setParams(next);}}/>}
@@ -56,6 +57,11 @@ function Preparation({run,choice,dataset,unavailable,onStarted}:{run?:RunInfo;ch
  const [steps,setSteps]=useState('25'),[rate,setRate]=useState('0.001'),[seed,setSeed]=useState('0');
  const active=useRef<AbortController|null>(null);const generation=sessionGeneration();
  useEffect(()=>()=>active.current?.abort(),[]);
+ const previewHelp=useExplained('fineTuning.native.preview','action'),startHelp=useExplained('fineTuning.native.start','action');
+ const stepsHelp=useExplained('fineTuning.native.steps'),rateHelp=useExplained('fineTuning.native.learning_rate'),seedHelp=useExplained('fineTuning.native.seed');
+ const previewConsentHelp=useExplained('fineTuning.native.preview_private'),startConsentHelp=useExplained('fineTuning.native.start_private');
+ const number=(value:string,set:(value:string)=>void,bounds:{min:number;max:number},step:number|'any')=>({className:'field__input',type:'number',value,min:bounds.min,max:bounds.max,step,required:true,disabled:busy,
+  onChange:(e:ChangeEvent<HTMLInputElement>)=>{set(e.target.value);setStartConsent(false);}});
  const privateSource=!!(run&&runPrivacyWarning(run))||dataset?.private===true||refused;
  const needsStartConsent=privateSource||prepared?.result.privacy.private;
  const valid=!!prepared&&[[steps,prepared.result.recipe.steps,true],[rate,prepared.result.recipe.learning_rate,false],[seed,prepared.result.recipe.seed,true]].every(([v,b,integer])=>{
@@ -83,20 +89,22 @@ function Preparation({run,choice,dataset,unavailable,onStarted}:{run?:RunInfo;ch
  }
  return <section className="section native-stack" aria-label="Prepare a new learning run">
  {unavailable&&<p role="status">{unavailable}</p>}
- {privateSource&&<label className="choice"><input type="checkbox" checked={previewConsent} disabled={busy} onChange={e=>{setPreviewConsent(e.target.checked);setPrepared(undefined);setStartConsent(false);}}/>Allow private text for this preview</label>}
+ {privateSource&&<><label className="choice"><input type="checkbox" checked={previewConsent} disabled={busy} data-explain="fineTuning.native.preview_private" aria-describedby={previewConsentHelp.help.describedId} onChange={e=>{setPreviewConsent(e.target.checked);setPrepared(undefined);setStartConsent(false);}}/>Allow private text for this preview</label><ControlHelp {...previewConsentHelp.help}/></>}
  {privateSource&&<p>The parent or new text is private. Preview reads the selected weights and text. A child inherits privacy and may repeat private writing.</p>}
- <button className="button" disabled={busy||!!unavailable||(privateSource&&!previewConsent)} onClick={()=>void operate(false)}>Preview new text</button>
+ <button className="button" data-action="fineTuning.native.preview" aria-describedby={previewHelp.help.describedId} disabled={busy||!!unavailable||(privateSource&&!previewConsent)} onClick={()=>void operate(false)}>Preview new text</button><ControlHelp {...previewHelp.help}/>
  {busy&&<Loading label="Checking the exact sources"/>}{error!==undefined&&<ErrorState error={error}/>}
  {prepared&&<>
  <PreviewReadout result={prepared.result}/>
  {prepared.result.available&&<>
- <div className="native-fields">{([
- ['Updates',steps,setSteps,prepared.result.recipe.steps,1],['Learning rate',rate,setRate,prepared.result.recipe.learning_rate,'any'],['Seed',seed,setSeed,prepared.result.recipe.seed,1]
- ] as const).map(([label,value,set,bounds,step])=><label className="field" key={label}><span className="field__label">{label}</span><input className="field__input" type="number" value={value} min={bounds.min} max={bounds.max} step={step} required disabled={busy} onChange={e=>{set(e.target.value);setStartConsent(false);}}/></label>)}</div>
+ <div className="native-fields">
+ <div className="explained"><label className="field"><span className="field__label">Updates</span><input {...number(steps,setSteps,prepared.result.recipe.steps,1)} data-explain="fineTuning.native.steps" aria-describedby={stepsHelp.help.describedId}/></label><ControlHelp {...stepsHelp.help}/></div>
+ <div className="explained"><label className="field"><span className="field__label">Learning rate</span><input {...number(rate,setRate,prepared.result.recipe.learning_rate,'any')} data-explain="fineTuning.native.learning_rate" aria-describedby={rateHelp.help.describedId}/></label><ControlHelp {...rateHelp.help}/></div>
+ <div className="explained"><label className="field"><span className="field__label">Seed</span><input {...number(seed,setSeed,prepared.result.recipe.seed,1)} data-explain="fineTuning.native.seed" aria-describedby={seedHelp.help.describedId}/></label><ControlHelp {...seedHelp.help}/></div>
+ </div>
  {!valid&&<p role="status">Use whole updates and seed values and a finite learning rate within the shown limits.</p>}
  <p>CPU · {prepared.result.recipe.batch_size} windows per batch. Learn the next piece throughout the prose; this is not answer-only chat training. Saved weights belong to a new child run in Runs. The parent stays unchanged.</p>
- {needsStartConsent&&<label className="choice"><input type="checkbox" disabled={busy} checked={startConsent} onChange={e=>setStartConsent(e.target.checked)}/>Allow private sources for this new run</label>}
- <button className="button button--primary" disabled={busy||!valid||(!!needsStartConsent&&!startConsent)} onClick={()=>void operate(true)}>Start new learning run</button>
+ {needsStartConsent&&<><label className="choice"><input type="checkbox" disabled={busy} checked={startConsent} data-explain="fineTuning.native.start_private" aria-describedby={startConsentHelp.help.describedId} onChange={e=>setStartConsent(e.target.checked)}/>Allow private sources for this new run</label><ControlHelp {...startConsentHelp.help}/></>}
+ <button className="button button--primary" data-action="fineTuning.native.start" aria-describedby={startHelp.help.describedId} disabled={busy||!valid||(!!needsStartConsent&&!startConsent)} onClick={()=>void operate(true)}>Start new learning run</button><ControlHelp {...startHelp.help}/>
  </>}
  </>}
  </section>;

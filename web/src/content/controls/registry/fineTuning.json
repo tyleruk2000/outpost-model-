@@ -1,0 +1,595 @@
+{
+ "controls": {
+  "fineTuning.native.parent_run": {
+   "kind": "setting",
+   "label": "Parent run",
+   "short": "The saved lab run whose weights the new child starts from. The parent's files are only read; its runs and saves stay as they are.",
+   "choices": [
+    [
+     "A GPT run",
+     "The only kind this recipe accepts. Its tokeniser, shape, weight decay and gradient clipping carry over to the child."
+    ],
+    [
+     "An encoder run",
+     "Listed, but refused: encoders cannot use this recipe."
+    ]
+   ],
+   "defaultValue": "None: you choose one",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: a run's page can link here with the run filled in.",
+   "range": "Saved runs. Only a GPT trained with the causal mask can be fine-tuned (\"native_non_causal_source\"). Its saves must be connected and not mid-move.",
+   "term": "Base model",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "server/modellab/fine_tuning/native.py _config, _unavailable"
+  },
+  "fineTuning.native.saved_step": {
+   "kind": "setting",
+   "label": "Saved step",
+   "short": "Which save of the parent is copied into the child's step 0. A checkpoint or a snapshot both work: the child starts a fresh AdamW optimiser either way.",
+   "choices": [
+    [
+     "An early step",
+     "Starts from a model that has learnt less."
+    ],
+    [
+     "A later step",
+     "Starts from the parent's most trained weights."
+    ]
+   ],
+   "defaultValue": "None: you choose one",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: a run's page can link here with a step filled in.",
+   "range": "The parent's saved checkpoints and snapshots. Changing the parent run clears it.",
+   "term": "Checkpoint",
+   "notMeasured": "A choice of starting point, not an amount.",
+   "source": "server/modellab/fine_tuning/native.py preview, start; web/src/features/runs/savedComparison.ts savedChoices"
+  },
+  "fineTuning.native.dataset": {
+   "kind": "setting",
+   "label": "New dataset",
+   "short": "The new text the child learns from, read with the parent's own tokeniser: the dictionary and its ids stay fixed, and unknown pieces stay unknown in inputs and targets.",
+   "choices": [
+    [
+     "Text the parent did not train on",
+     "Required: a dataset with the parent's recorded split text is refused (\"native_same_data\")."
+    ],
+    [
+     "A private dataset",
+     "The child is marked private too, and may repeat that writing."
+    ]
+   ],
+   "defaultValue": "None: you choose one",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Ready, connected datasets. Each split needs more tokens than the parent's context length, and at least that many known next-token targets, or Preview reports it unavailable (\"native_too_few_usable_tokens\").",
+   "term": "Dataset",
+   "notMeasured": "A choice of text, not an amount.",
+   "source": "server/modellab/fine_tuning/native.py _unavailable, _split_preview"
+  },
+  "fineTuning.native.preview_private": {
+   "kind": "setting",
+   "label": "Allow private text for this preview",
+   "short": "Allows the preview to read a private parent's weights or private new text. It applies to this one preview, then clears.",
+   "choices": [
+    [
+     "Ticked",
+     "Preview new text becomes available."
+    ],
+    [
+     "Clear",
+     "Preview stays unavailable while either source is private."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code clears it after each preview and refuses private sources without it (web/src/features/fineTuning/NativeFineTuning.tsx Preparation; the server's \"private_training_data\" refusal).",
+   "range": "Ticked or clear. Shown only when the parent or the new text is private.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "web/src/features/fineTuning/NativeFineTuning.tsx Preparation; server/modellab/fine_tuning/native.py PreviewRequest"
+  },
+  "fineTuning.native.preview": {
+   "kind": "action",
+   "label": "Preview new text",
+   "does": "Checks the parent's save, encodes the new text with the parent's tokeniser and shows the first 16 input and next-piece pairs of each split, the token counts and the child's fixed recipe. It saves no run.",
+   "undo": "Nothing to undo: no run is made.",
+   "connectsOut": false,
+   "source": "server/modellab/fine_tuning/native.py preview, _prepare"
+  },
+  "fineTuning.native.steps": {
+   "kind": "setting",
+   "label": "Updates",
+   "short": "How many weight updates the child makes on the new text. The child saves and measures at step 0, every 25 updates and the last.",
+   "up": "Moves the copy further towards the new text, taking proportionally longer on the CPU. The learning rate's decay stretches over all of them.",
+   "down": "A quicker run that stays closer to the parent's weights.",
+   "defaultValue": "25",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: 25 is also the child's save interval, so the default run saves at steps 0 and 25.",
+   "range": "Whole numbers from 1 to 1,000. Others are refused.",
+   "term": "Training steps",
+   "measured": {
+    "recorded": "In one disposable CPU acceptance fixture with a 3,568-parameter parent, four updates changed the child's weights and left the parent byte-identical; mean loss on eight matched validation targets went from 2.0831648391 to 2.0862431674 nats per target, a small increase. Not this computer, and the guide does not record that run's learning rate or seed.",
+    "where": "docs/fine-tune-your-model.md: \"Check what changed\""
+   },
+   "source": "server/modellab/fine_tuning/native.py StartRequest (MIN_STEPS, MAX_STEPS), _config (SAVE_INTERVAL)"
+  },
+  "fineTuning.native.learning_rate": {
+   "kind": "setting",
+   "label": "Learning rate",
+   "short": "The child's peak AdamW learning rate. With no warm-up, it starts at almost this value and follows a cosine curve down to a tenth of it at the last update.",
+   "up": "Moves further from the parent's weights each update; too far and the loss jumps about or what the parent learnt is lost.",
+   "down": "Smaller changes; the child may end close to the parent.",
+   "defaultValue": "0.001",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "From 0.00001 to 0.01. Others are refused.",
+   "term": "Learning rate",
+   "notMeasured": "No experiment in the repository changes the fine-tuning rate.",
+   "source": "server/modellab/fine_tuning/native.py _config (warmup_steps 0); server/modellab/training/schedule.py lr_at"
+  },
+  "fineTuning.native.seed": {
+   "kind": "setting",
+   "label": "Seed",
+   "short": "Fixes which random training windows the child draws, and any dropout. The starting weights are the parent's, whatever the seed.",
+   "choices": [
+    [
+     "Keep it",
+     "Compare one change with the same windows."
+    ],
+    [
+     "Change it",
+     "See how much of a result comes from which windows were drawn."
+    ]
+   ],
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 0 to 2,147,483,647 (2³¹ − 1). Others are refused.",
+   "term": "Seed",
+   "notMeasured": "No experiment compares seeds for fine-tuning.",
+   "source": "server/modellab/fine_tuning/native.py StartRequest (MAX_SEED); server/modellab/training/loop.py train_gpt"
+  },
+  "fineTuning.native.start_private": {
+   "kind": "setting",
+   "label": "Allow private sources for this new run",
+   "short": "Allows the new child to train on a private parent or private text. The child is then private too, and may repeat that writing.",
+   "choices": [
+    [
+     "Ticked",
+     "Start new learning run becomes available."
+    ],
+    [
+     "Clear",
+     "Start stays unavailable while a source is private."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code clears it after every start and whenever a setting changes (web/src/features/fineTuning/NativeFineTuning.tsx Preparation).",
+   "range": "Ticked or clear. Shown only when a source is private.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "web/src/features/fineTuning/NativeFineTuning.tsx Preparation; server/modellab/fine_tuning/native.py StartRequest"
+  },
+  "fineTuning.native.start": {
+   "kind": "action",
+   "label": "Start new learning run",
+   "does": "Checks the preview is unchanged, then saves a new child run and starts it, or queues it behind the run that is training: CPU, the parent's batch size up to 8, random windows, no warm-up, and saves at step 0, every 25 updates and the last. The parent is not changed.",
+   "undo": "Starting cannot be undone. The child can be stopped, or deleted from Runs with its files.",
+   "connectsOut": false,
+   "source": "server/modellab/fine_tuning/native.py start, _config"
+  },
+  "fineTuning.native.stop": {
+   "kind": "action",
+   "label": "Stop child run",
+   "does": "Asks the child to save a checkpoint and stop after the update it is on; a queued child leaves the queue.",
+   "undo": "Stopping cannot be undone, but what was saved is kept. Continue in Runs carries the child on from its last checkpoint.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/queries.ts runAction; server/modellab/training/worker.py stop"
+  },
+  "fineTuning.native.later_save": {
+   "kind": "setting",
+   "label": "Later child save",
+   "short": "Which of the child's later saves is compared with its step 0, the parent's exact weights before any update.",
+   "choices": [
+    [
+     "A save",
+     "B in the comparison. Both are measured on the new dataset's validation split."
+    ]
+   ],
+   "defaultValue": "The child's latest save",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the list's last entry is the newest save.",
+   "range": "The child's saves after step 0, checkpoints and snapshots.",
+   "term": "Checkpoint",
+   "notMeasured": "A choice of what to compare.",
+   "source": "web/src/features/fineTuning/NativeFineTuningResult.tsx NativeFineTuningResult"
+  },
+  "fineTuning.native.compare_private": {
+   "kind": "setting",
+   "label": "Allow private child weights for this comparison",
+   "short": "Allows a private child's two saves to be read for this comparison. It clears if either save changes.",
+   "choices": [
+    [
+     "Ticked",
+     "Verify before and after becomes available."
+    ],
+    [
+     "Clear",
+     "Verify stays unavailable for a private child."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code asks again for each comparison and clears the record when anything changes (web/src/features/fineTuning/NativeFineTuningResult.tsx ChildComparison).",
+   "range": "Ticked or clear. Shown only for a private child.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "web/src/features/fineTuning/NativeFineTuningResult.tsx ChildComparison"
+  },
+  "fineTuning.native.verify": {
+   "kind": "action",
+   "label": "Verify before and after",
+   "does": "Reads and checks the child's step 0 and the chosen later save. The checked pair stays usable for 15 minutes for the prompt and validation comparisons below; it generates and scores nothing itself.",
+   "undo": "Nothing to undo: it only reads.",
+   "connectsOut": false,
+   "source": "web/src/features/fineTuning/NativeFineTuningResult.tsx ChildComparison; web/src/features/microscope/modelState.ts observeStep"
+  },
+  "fineTuning.gpt2.source": {
+   "kind": "setting",
+   "label": "Local model source",
+   "short": "The GPT-2 folder an operator configured on this computer. The original files are never changed; Admit copies them into the lab.",
+   "choices": [
+    [
+     "A configured source",
+     "GPT-2 configuration, one model.safetensors file and its tokeniser, at most 512 MiB. Choosing it reads nothing."
+    ]
+   ],
+   "defaultValue": "None: you choose one",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Only sources the operator configured; the page cannot browse other folders or download a model.",
+   "term": "Pretrained model",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "server/modellab/fine_tuning/gpt2_assets.py scan_source, admit_asset"
+  },
+  "fineTuning.gpt2.dataset": {
+   "kind": "setting",
+   "label": "Prose dataset",
+   "short": "The text the adapter learns to continue. Preparation splits it by whole documents, so this is not the usual 90/10 text split.",
+   "choices": [
+    [
+     "A ready dataset",
+     "Up to 256 documents and 262,144 targets in all. Choosing it prepares nothing."
+    ]
+   ],
+   "defaultValue": "None: you choose one",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Ready datasets with a fingerprint; others are listed as unavailable.",
+   "term": "Dataset",
+   "notMeasured": "A choice of text, not an amount.",
+   "source": "server/modellab/fine_tuning/gpt2_preparation.py; server/modellab/fine_tuning/gpt2_contracts.py PreparationInfo"
+  },
+  "fineTuning.gpt2.refresh": {
+   "kind": "action",
+   "label": "Refresh source status",
+   "does": "Reads the configured sources and datasets again, and clears this page's scan, admission and preparation results, so those steps must be pressed again.",
+   "undo": "Nothing on the server changes; an admitted model stays admitted.",
+   "connectsOut": false,
+   "source": "web/src/features/fineTuning/Gpt2FineTuning.tsx Gpt2FineTuning (visit)"
+  },
+  "fineTuning.gpt2.scan_private": {
+   "kind": "setting",
+   "label": "Allow private files for this scan",
+   "short": "Allows the scan to read a model source marked private. It applies to this one scan.",
+   "choices": [
+    [
+     "Ticked",
+     "Scan local model becomes available."
+    ],
+    [
+     "Clear",
+     "Scan stays unavailable for a private source."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code asks for each action separately and clears every confirmation when an action begins (web/src/features/fineTuning/Gpt2FineTuning.tsx Operations).",
+   "range": "Ticked or clear. Shown only for a private source.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "server/modellab/fine_tuning/gpt2_contracts.py ScanRequest"
+  },
+  "fineTuning.gpt2.admit_private": {
+   "kind": "setting",
+   "label": "Allow private files for this admission",
+   "short": "Allows a private model source to be copied into the lab and checked. It applies to this one admission.",
+   "choices": [
+    [
+     "Ticked",
+     "Admit this model becomes available."
+    ],
+    [
+     "Clear",
+     "Admit stays unavailable for a private source."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code asks for each action separately and clears every confirmation when an action begins (web/src/features/fineTuning/Gpt2FineTuning.tsx Operations).",
+   "range": "Ticked or clear. Shown only for a private source.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "server/modellab/fine_tuning/gpt2_contracts.py AdmissionRequest"
+  },
+  "fineTuning.gpt2.prepare_private": {
+   "kind": "setting",
+   "label": "Allow private files for this preparation",
+   "short": "Allows a private model or private dataset to be read to prepare training targets. It applies to this one preparation.",
+   "choices": [
+    [
+     "Ticked",
+     "Prepare prose targets becomes available."
+    ],
+    [
+     "Clear",
+     "Prepare stays unavailable while a source is private."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code asks for each action separately and clears every confirmation when an action begins (web/src/features/fineTuning/Gpt2FineTuning.tsx Operations).",
+   "range": "Ticked or clear. Shown only when the model or the dataset is private.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "server/modellab/fine_tuning/gpt2_contracts.py PrepareRequest"
+  },
+  "fineTuning.gpt2.start_private": {
+   "kind": "setting",
+   "label": "Allow private files for this new run",
+   "short": "Allows the new adapter run to train on a private model or private text. It applies to this one start.",
+   "choices": [
+    [
+     "Ticked",
+     "Start new GPT-2 run becomes available."
+    ],
+    [
+     "Clear",
+     "Start stays unavailable while a source is private."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code asks for each action separately and clears every confirmation when an action begins or a setting changes (web/src/features/fineTuning/Gpt2FineTuning.tsx Operations).",
+   "range": "Ticked or clear. Shown only when the model or the dataset is private.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "server/modellab/fine_tuning/gpt2_contracts.py StartRequest"
+  },
+  "fineTuning.gpt2.scan": {
+   "kind": "action",
+   "label": "Scan local model",
+   "does": "Lists and hashes the files in the configured folder, on this computer. The scan is an inventory, not proof the model can train, and Admit must use it within 15 minutes.",
+   "undo": "Nothing to undo: it only reads the folder.",
+   "connectsOut": false,
+   "source": "server/modellab/fine_tuning/gpt2_assets.py scan_source"
+  },
+  "fineTuning.gpt2.admit": {
+   "kind": "action",
+   "label": "Admit this model",
+   "does": "Copies the scanned files into the lab's gpt2-assets folder and runs a guarded check of the model in a separate process. Training uses this copy; the original folder is not changed.",
+   "undo": "There is no button to remove only this copy. Settings → Delete lab data removes it, together with all the lab's other data.",
+   "connectsOut": false,
+   "source": "server/modellab/fine_tuning/gpt2_assets.py admit_asset"
+  },
+  "fineTuning.gpt2.prepare": {
+   "kind": "action",
+   "label": "Prepare prose targets",
+   "does": "Splits the dataset into training and held-back documents, encodes them with the model's own tokeniser into windows of at most 64 positions, and saves that preparation.",
+   "undo": "It changes no model. There is no button to remove only this preparation; Settings → Delete lab data removes it with all the lab's other data.",
+   "connectsOut": false,
+   "source": "server/modellab/fine_tuning/gpt2_preparation.py"
+  },
+  "fineTuning.gpt2.steps": {
+   "kind": "setting",
+   "label": "Updates",
+   "short": "How many LoRA updates the new adapter makes. Each update reopens the last save in a separate process, trains on four windows, and saves again.",
+   "up": "More change, at more time: every update is its own save, up to 41 saved states. All the work must fit in the 900-second session limit.",
+   "down": "Quicker and closer to the original model.",
+   "defaultValue": "3",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 1 to 40. Others are refused. A run that hits the 900-second limit keeps the states it saved.",
+   "term": "Training steps",
+   "measured": {
+    "recorded": "In the isolated acceptance lab, an authored 124-million-parameter model whose weights started randomly completed 40 updates; its mean held-back loss went from 10.9130009309 at step 0 to 5.6635230264 at step 40. Not this computer, and not a pretrained model.",
+    "where": "docs/fine-tune-your-model.md: \"Read a recorded GPT-2 comparison\""
+   },
+   "source": "server/modellab/fine_tuning/gpt2_contracts.py StartRequest; server/modellab/fine_tuning/gpt2_training.py _segment"
+  },
+  "fineTuning.gpt2.learning_rate": {
+   "kind": "setting",
+   "label": "Learning rate",
+   "short": "The AdamW learning rate for the adapter's weights only, the same at every update: no warm-up, no decay and no gradient clipping. The original weights stay fixed.",
+   "up": "The adapter changes more each update; too large and the loss jumps about.",
+   "down": "Smaller changes; a short run may change little.",
+   "defaultValue": "0.005",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "From 0.000001 to 0.01. Others are refused.",
+   "term": "Learning rate",
+   "notMeasured": "No experiment in the repository changes the GPT-2 learning rate.",
+   "source": "server/modellab/fine_tuning/gpt2_contracts.py StartRequest; examples/standard_tools/gpt2_tuning/recipe.py Recipe",
+   "technical": "Weight decay is fixed at 0.01. The adapter is LoRA of rank 4 and alpha 8 on each block's combined query, key and value projection (c_attn)."
+  },
+  "fineTuning.gpt2.seed": {
+   "kind": "setting",
+   "label": "Seed",
+   "short": "Fixes the adapter's random starting matrix, which training windows are drawn (with replacement) and the model's own dropout draws.",
+   "choices": [
+    [
+     "Keep it",
+     "Compare one change with the same draws."
+    ],
+    [
+     "Change it",
+     "See how much of a result comes from the draws."
+    ]
+   ],
+   "defaultValue": "42",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 0 to 2,147,483,647 (2³¹ − 1). Others are refused.",
+   "term": "Seed",
+   "notMeasured": "No experiment compares seeds for GPT-2.",
+   "source": "server/modellab/fine_tuning/gpt2_contracts.py StartRequest; examples/standard_tools/gpt2_tuning/recipe.py Recipe"
+  },
+  "fineTuning.gpt2.start": {
+   "kind": "action",
+   "label": "Start new GPT-2 run",
+   "does": "Creates a new child run with a fresh adapter and a fresh AdamW optimiser and starts or queues it. Step 0 is saved first and has no adapter effect. The original model is not changed.",
+   "undo": "Starting cannot be undone. The run can be stopped, or deleted from Runs.",
+   "connectsOut": false,
+   "source": "server/modellab/fine_tuning/gpt2_training.py; server/modellab/fine_tuning/gpt2_run_routes.py"
+  },
+  "fineTuning.gpt2.stop_job": {
+   "kind": "action",
+   "label": "Stop job",
+   "does": "Asks the server to cancel the scan, admission or preparation that is running, and to confirm its working files were cleaned up.",
+   "undo": "Press the same action again to start it afresh.",
+   "connectsOut": false,
+   "source": "server/modellab/fine_tuning/gpt2_routes.py stop"
+  },
+  "fineTuning.gpt2.stop_run": {
+   "kind": "action",
+   "label": "Stop GPT-2 run",
+   "does": "Asks the run to stop. Each completed update was saved as it finished; only committed saved states can be reopened.",
+   "undo": "Stopping cannot be undone, but what was saved is kept. Continue, below, carries the run on towards its goal.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/queries.ts runAction; server/modellab/training/worker.py stop"
+  },
+  "fineTuning.gpt2.read_private": {
+   "kind": "setting",
+   "label": "Allow private saved files for this read",
+   "short": "Allows this private child's saved states to be listed. It applies to this one read.",
+   "choices": [
+    [
+     "Ticked",
+     "Read saved states becomes available."
+    ],
+    [
+     "Clear",
+     "Read stays unavailable for a private child."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code asks for each action separately and clears every confirmation when one begins (web/src/features/fineTuning/Gpt2FineTuningResult.tsx SavedActions).",
+   "range": "Ticked or clear. Shown only for a private child.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "web/src/features/fineTuning/Gpt2FineTuningResult.tsx SavedActions"
+  },
+  "fineTuning.gpt2.read": {
+   "kind": "action",
+   "label": "Read saved states",
+   "does": "Lists the child's committed saved states and checks they belong to its recorded lineage.",
+   "undo": "Nothing to undo: it only reads.",
+   "connectsOut": false,
+   "source": "web/src/features/fineTuning/gpt2Api.ts saved; server/modellab/fine_tuning/gpt2_run_routes.py"
+  },
+  "fineTuning.gpt2.saved_state": {
+   "kind": "setting",
+   "label": "Saved state to compare",
+   "short": "Which of the child's saved states is measured against step 0, where the adapter has no effect yet.",
+   "choices": [
+    [
+     "A later step",
+     "Compared on the same held-back targets and the same prompt."
+    ]
+   ],
+   "defaultValue": "None: you choose one",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The child's committed states after step 0.",
+   "term": "Checkpoint",
+   "notMeasured": "A choice of what to compare.",
+   "source": "server/modellab/fine_tuning/gpt2_contracts.py CompareRequest"
+  },
+  "fineTuning.gpt2.prompt": {
+   "kind": "setting",
+   "label": "Fixed prompt",
+   "short": "The text both saved states read before the comparison shows their most likely next pieces. Nothing is generated, and it does not change training.",
+   "choices": [
+    [
+     "Your text",
+     "Both states read exactly the same token ids."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: Compare stays unavailable until you write one.",
+   "range": "Not empty, at most 256 characters and 256 bytes of UTF-8. The box does not count them; the server refuses a longer prompt.",
+   "term": null,
+   "noTermReason": "The lab's own name. Elsewhere the text a model reads before predicting is simply called a prompt.",
+   "notMeasured": "It sets what is measured, not how the model learns.",
+   "source": "server/modellab/fine_tuning/gpt2_contracts.py CompareRequest; server/modellab/fine_tuning/gpt2_comparison.py"
+  },
+  "fineTuning.gpt2.compare_private": {
+   "kind": "setting",
+   "label": "Allow private sources for this comparison",
+   "short": "Allows this private child's states and held-back text to be read for one comparison.",
+   "choices": [
+    [
+     "Ticked",
+     "Compare saved states becomes available."
+    ],
+    [
+     "Clear",
+     "Compare stays unavailable for a private child."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code asks for each action separately and clears it when the state or prompt changes (web/src/features/fineTuning/Gpt2FineTuningResult.tsx SavedActions).",
+   "range": "Ticked or clear. Shown only for a private child.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "web/src/features/fineTuning/Gpt2FineTuningResult.tsx SavedActions"
+  },
+  "fineTuning.gpt2.compare": {
+   "kind": "action",
+   "label": "Compare saved states",
+   "does": "Runs a job that measures mean next-piece loss on the held-back targets, and the next-piece probabilities after the prompt, at step 0 and at the chosen state.",
+   "undo": "Nothing to undo: it changes no saved state.",
+   "connectsOut": false,
+   "source": "server/modellab/fine_tuning/gpt2_comparison.py; server/modellab/fine_tuning/gpt2_routes.py compare"
+  },
+  "fineTuning.gpt2.stop_comparison": {
+   "kind": "action",
+   "label": "Stop comparison",
+   "does": "Asks the server to cancel the comparison job that is running.",
+   "undo": "Press Compare saved states again to start it afresh.",
+   "connectsOut": false,
+   "source": "server/modellab/fine_tuning/gpt2_routes.py stop"
+  },
+  "fineTuning.gpt2.continue_private": {
+   "kind": "setting",
+   "label": "Allow private sources for this continuation",
+   "short": "Allows a private child to be reopened and trained further. It applies to this one continuation.",
+   "choices": [
+    [
+     "Ticked",
+     "Continue becomes available."
+    ],
+    [
+     "Clear",
+     "Continue stays unavailable for a private child."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code asks for each action separately and clears every confirmation when one begins (web/src/features/fineTuning/Gpt2FineTuningResult.tsx SavedActions).",
+   "range": "Ticked or clear. Shown only for a private child.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "web/src/features/fineTuning/Gpt2FineTuningResult.tsx SavedActions"
+  },
+  "fineTuning.gpt2.continue": {
+   "kind": "action",
+   "label": "Continue towards the goal",
+   "does": "Restores the latest committed state, with its optimiser and random state, and queues the remaining updates towards the run's original goal, with its original settings.",
+   "undo": "Continuing cannot be undone; the run can be stopped again, and its earlier saved states are kept.",
+   "connectsOut": false,
+   "source": "web/src/features/fineTuning/gpt2Api.ts continue; server/modellab/fine_tuning/gpt2_training.py"
+  }
+ },
+ "drafts": []
+}

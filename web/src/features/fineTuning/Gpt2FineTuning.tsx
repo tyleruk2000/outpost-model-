@@ -1,7 +1,8 @@
 import { Gpt2AcceptanceNotice } from './Gpt2FineTuningResult';
-import { useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
+import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
 import { Page } from '../../components/Page';
 import { Loading, Empty, ErrorState } from '../../components/StateViews';
 import { ApiError } from '../../api/client';
@@ -20,6 +21,7 @@ export function Gpt2FineTuning(){
  const locked=useAccessRequired();const sources=useQuery({queryKey:['gpt2-sources'],queryFn:({signal})=>gpt2Api.sources(signal),staleTime:0});
  const datasets=useQuery(datasetsQuery);const [sourceId,setSourceId]=useState(''),[datasetId,setDatasetId]=useState(''),[visit,setVisit]=useState(0);
  const source=sources.data?.find(s=>s.source_id===sourceId),dataset=datasets.data?.find(d=>d.id===datasetId);
+ const refreshHelp=useExplained('fineTuning.gpt2.refresh','action');
  return <Page title="Fine-tune a local GPT-2 model" lede="Keep the original model. Train a separate adapter on your prose, then measure two saved states on the same held-back text."><div className="gpt2-fine-tuning"><Gpt2AcceptanceNotice mode={sources.data?.some(s=>s.activation_mode==='isolated_acceptance')?'isolated_acceptance':undefined}/>
  <ol className="gpt2-flow"><li>Scan and admit the original</li><li>Prepare your prose</li><li>Train a new adapter</li><li>Compare saved states</li></ol>
  <p>This recipe learns next pieces throughout prose. It is not answer-only chat training. Own Qwen chat examples are still pending. GGUF and Ollama files are not supported.</p>
@@ -27,9 +29,9 @@ export function Gpt2FineTuning(){
  {sources.isPending||datasets.isPending?<Loading label="Loading local sources and datasets"/>:sources.isError||datasets.isError?<ErrorState error={sources.error??datasets.error} retry={()=>{void sources.refetch();void datasets.refetch();}}/>:<>
  {!sources.data.length&&<Empty title="No configured local model sources" hint="Ask the operator to configure an existing supported GPT-2 bundle. This page cannot browse arbitrary paths or download a model."/>}
  {!datasets.data.length&&<Empty title="No prose dataset yet" action={<Link to="/datasets">Make a dataset</Link>}/>}
- <div className="gpt2-fields"><label className="field"><span className="field__label">Local model source</span><select className="field__input" value={sourceId} onChange={e=>setSourceId(e.target.value)}><option value="">Choose a local source</option>{sources.data.map(s=><option key={s.source_id} value={s.source_id}>{s.display_name}{s.effective_private?' · private':''}</option>)}</select></label>
- <label className="field"><span className="field__label">Prose dataset</span><select className="field__input" value={datasetId} onChange={e=>setDatasetId(e.target.value)}><option value="">Choose prose</option>{datasets.data.map(d=><option key={d.id} value={d.id} disabled={!datasetIsUsable(d)||!d.fingerprint}>{d.name}{d.private?' · private':''}{!datasetIsUsable(d)||!d.fingerprint?' · unavailable':''}</option>)}</select></label></div>
- <button className="button" onClick={()=>{setVisit(v=>v+1);void sources.refetch();void datasets.refetch();}}>Refresh source status</button>
+ <div className="gpt2-fields"><Explained id="fineTuning.gpt2.source">{control=><label className="field"><span className="field__label">Local model source</span><select className="field__input" {...control} value={sourceId} onChange={e=>setSourceId(e.target.value)}><option value="">Choose a local source</option>{sources.data.map(s=><option key={s.source_id} value={s.source_id}>{s.display_name}{s.effective_private?' · private':''}</option>)}</select></label>}</Explained>
+ <Explained id="fineTuning.gpt2.dataset">{control=><label className="field"><span className="field__label">Prose dataset</span><select className="field__input" {...control} value={datasetId} onChange={e=>setDatasetId(e.target.value)}><option value="">Choose prose</option>{datasets.data.map(d=><option key={d.id} value={d.id} disabled={!datasetIsUsable(d)||!d.fingerprint}>{d.name}{d.private?' · private':''}{!datasetIsUsable(d)||!d.fingerprint?' · unavailable':''}</option>)}</select></label>}</Explained></div>
+ <button className="button" data-action="fineTuning.gpt2.refresh" aria-describedby={refreshHelp.help.describedId} onClick={()=>{setVisit(v=>v+1);void sources.refetch();void datasets.refetch();}}>Refresh source status</button><ControlHelp {...refreshHelp.help}/>
  {locked?<Empty title="Access required" hint="Unlock the lab before reading or starting private work."/>:<Operations key={JSON.stringify([source,dataset?.id,dataset?.fingerprint,dataset?.private,dataset?.status,dataset?.source_availability?.connected,visit,sessionGeneration()])} source={source} dataset={dataset} onStarted={id=>{const next=new URLSearchParams(params);next.set('gpt2_run',id);setParams(next);}}/>}
  </>}
  {savedRun&&<Gpt2SavedRun key={savedRun} id={savedRun}/>}
@@ -44,6 +46,16 @@ function Operations({source,dataset,onStarted}:{source?:SourceInfo;dataset?:Data
  useEffect(()=>{if(child)childLink.current?.focus();},[child]);
  const active=useRef<AbortController|null>(null),mounted=useRef(true),operation=useRef<{key:string;id:string}|undefined>(undefined);const stopping=useRef(false),activeConfirmation=useRef(false);const generation=sessionGeneration();
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;active.current?.abort();};},[]);
+ const help={
+  scan:useExplained('fineTuning.gpt2.scan','action'),admit:useExplained('fineTuning.gpt2.admit','action'),
+  prepare:useExplained('fineTuning.gpt2.prepare','action'),start:useExplained('fineTuning.gpt2.start','action'),
+ };
+ const consentHelp={
+  scan:useExplained('fineTuning.gpt2.scan_private'),admit:useExplained('fineTuning.gpt2.admit_private'),
+  prepare:useExplained('fineTuning.gpt2.prepare_private'),start:useExplained('fineTuning.gpt2.start_private'),
+ };
+ const stepsHelp=useExplained('fineTuning.gpt2.steps'),rateHelp=useExplained('fineTuning.gpt2.learning_rate'),seedHelp=useExplained('fineTuning.gpt2.seed');
+ const stopHelp=useExplained('fineTuning.gpt2.stop_job','action');
  const privateSource=source?.effective_private||asset?.effective_private||false;
  const privateData=privateSource||dataset?.private||prepared?.effective_private||false;
  const assetId=asset?.asset_id??source?.asset_id,assetRevision=asset?.revision??source?.revision;
@@ -92,21 +104,33 @@ function Operations({source,dataset,onStarted}:{source?:SourceInfo;dataset?:Data
   if(!job||!active.current||stopping.current)return;stopping.current=true;const controller=active.current;
   try{await gpt2Api.stopJob(job.job_id,activeConfirmation.current,controller.signal);}catch(e){if(live(controller))setError(e);}finally{stopping.current=false;}
  }
- function button(action:Action,title:string,disabled=false){return <div className="gpt2-stack">{needs(action)&&<label className="choice"><input type="checkbox" checked={!!consent[action]} disabled={busy} onChange={e=>setConsent(v=>({...v,[action]:e.target.checked}))}/>{`Allow private files for this ${labels[action]}`}</label>}<button className={`button${action==='start'?' button--primary':''}`} disabled={busy||disabled||!!needs(action)&&!consent[action]} onClick={()=>void perform(action)}>{title}</button></div>;}
+ // Each action's checkbox and button carry their own registry ids, written out so the
+ // controls inventory can see them.
+ const box=(action:Action)=>({type:'checkbox',checked:!!consent[action],disabled:busy,'aria-describedby':consentHelp[action].help.describedId,
+  onChange:(e:ChangeEvent<HTMLInputElement>)=>setConsent(v=>({...v,[action]:e.target.checked}))});
+ const press=(action:Action,disabled:boolean)=>({className:`button${action==='start'?' button--primary':''}`,'aria-describedby':help[action].help.describedId,
+  disabled:busy||disabled||!!needs(action)&&!consent[action],onClick:()=>void perform(action)});
+ const number=(value:string,set:(value:string)=>void,min:number,max:number,increment:number|'any')=>({className:'field__input',type:'number',value,min,max,step:increment,disabled:busy,
+  onChange:(e:ChangeEvent<HTMLInputElement>)=>{set(e.target.value);setConsent({});}});
+ function step(action:Action,checkbox:ReactNode,control:ReactNode){return <div className="gpt2-stack">{needs(action)&&<><label className="choice">{checkbox}{`Allow private files for this ${labels[action]}`}</label><ControlHelp {...consentHelp[action].help}/></>}{control}<ControlHelp {...help[action].help}/></div>;}
  return <section className="gpt2-stack" aria-label="Explicit GPT-2 actions">
  {!source?<p role="status">Choose a configured model source first.</p>:<>
  {source.reasons.map((r,i)=><p role="status" key={`${r.code}-${i}`}>{r.message}</p>)}
  {source.status==='unavailable'&&<p role="status">This source is unavailable for training. Admission cannot bypass missing approval or an unsupported runtime.</p>}
- {button('scan','Scan local model')}{scan&&<><p>Scanned {scan.files.length} files · {scan.bundle_bytes} bytes. A scan is an inventory, not proof the model can train.</p>{button('admit','Admit this model',Date.parse(scan.expires_at)<=Date.now())}</>}
+ {step('scan',<input {...box('scan')} data-explain="fineTuning.gpt2.scan_private"/>,<button {...press('scan',false)} data-action="fineTuning.gpt2.scan">Scan local model</button>)}{scan&&<><p>Scanned {scan.files.length} files · {scan.bundle_bytes} bytes. A scan is an inventory, not proof the model can train.</p>{step('admit',<input {...box('admit')} data-explain="fineTuning.gpt2.admit_private"/>,<button {...press('admit',Date.parse(scan.expires_at)<=Date.now())} data-action="fineTuning.gpt2.admit">Admit this model</button>)}</>}
  {asset?<><h2>Admitted model evidence</h2><p>GPT-2 · {asset.parameter_count} parameters · {asset.weight_bytes} weight bytes · {asset.bundle_bytes} bundle bytes.</p><p>Original dictionary <code>{asset.tokeniser_revision}</code>. Model context {asset.context_limit}; this prose recipe uses at most 64 positions. CPU FP32 eligibility is separately checked; a size limit is not a memory measurement.</p>{asset.reasons.map((r,i)=><p role="status" key={`${r.code}-${i}`}>{r.message}</p>)}</>:source.asset_id&&<p>Model details are not loaded in this visit.</p>}
- {assetId&&<>{button('prepare','Prepare prose targets',!canPrepare)}{!dataset&&<p>Choose a ready prose dataset before preparation.</p>}</>}
+ {assetId&&<>{step('prepare',<input {...box('prepare')} data-explain="fineTuning.gpt2.prepare_private"/>,<button {...press('prepare',!canPrepare)} data-action="fineTuning.gpt2.prepare">Prepare prose targets</button>)}{!dataset&&<p>Choose a ready prose dataset before preparation.</p>}</>}
  {prepared&&<><Gpt2PreparationReadout preparation={prepared}/><p>Start creates a new child adapter with a fresh AdamW optimiser. Step 0 has no adapter effect; the original model stays unchanged. Continue restores this child’s saved optimiser and random state towards its original goal.</p>
- <div className="gpt2-fields">{([['Updates',steps,setSteps,1,40],['Learning rate',rate,setRate,.000001,.01],['Seed',seed,setSeed,0,2147483647]] as const).map(([name,value,set,min,max])=><label className="field" key={name}><span className="field__label">{name}</span><input className="field__input" type="number" value={value} min={min} max={max} step={name==='Learning rate'?'any':1} disabled={busy} onChange={e=>{set(e.target.value);setConsent({});}}/></label>)}</div>
+ <div className="gpt2-fields">
+ <div className="explained"><label className="field"><span className="field__label">Updates</span><input {...number(steps,setSteps,1,40,1)} data-explain="fineTuning.gpt2.steps" aria-describedby={stepsHelp.help.describedId}/></label><ControlHelp {...stepsHelp.help}/></div>
+ <div className="explained"><label className="field"><span className="field__label">Learning rate</span><input {...number(rate,setRate,.000001,.01,'any')} data-explain="fineTuning.gpt2.learning_rate" aria-describedby={rateHelp.help.describedId}/></label><ControlHelp {...rateHelp.help}/></div>
+ <div className="explained"><label className="field"><span className="field__label">Seed</span><input {...number(seed,setSeed,0,2147483647,1)} data-explain="fineTuning.gpt2.seed" aria-describedby={seedHelp.help.describedId}/></label><ControlHelp {...seedHelp.help}/></div>
+ </div>
  <p>Save step 0 and every completed update, up to 41 states. The 900-second session limit includes reopening each saved state; it does not guarantee every dataset can finish 40 updates.</p>
- {button('start','Start new GPT-2 run',!prepared.available||!valid)}</>}
+ {step('start',<input {...box('start')} data-explain="fineTuning.gpt2.start_private"/>,<button {...press('start',!prepared.available||!valid)} data-action="fineTuning.gpt2.start">Start new GPT-2 run</button>)}</>}
  </>}
  {busy&&<Loading label={job?`GPT-2 job ${job.status}`:'Submitting explicit action'}/>}
- {busy&&job&&(job.status==='queued'||job.status==='running')&&<><button className="button" onClick={()=>void stopJob()}>Stop job</button><p>Changing selection stops waiting on this page; it does not stop server work. Stop job asks the server to cancel and confirm cleanup.</p></>}
+ {busy&&job&&(job.status==='queued'||job.status==='running')&&<><button className="button" data-action="fineTuning.gpt2.stop_job" aria-describedby={stopHelp.help.describedId} onClick={()=>void stopJob()}>Stop job</button><ControlHelp {...stopHelp.help}/><p>Changing selection stops waiting on this page; it does not stop server work. Stop job asks the server to cancel and confirm cleanup.</p></>}
  {job?.status==='complete'&&<p role="status">{job.kind} completed. The checked result is shown above.</p>}
  {error!==undefined&&<ErrorState error={error}/>}{child&&<p role="status">New run created: <Link ref={childLink} to={`/runs/${encodeURIComponent(child)}`}>{child}</Link>. </p>}
  </section>;

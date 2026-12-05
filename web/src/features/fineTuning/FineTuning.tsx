@@ -7,5 +7,5 @@ import './gpt2FineTuning.css';
 export function FineTuning(){
  const [params,setParams]=useSearchParams();const local=params.get('origin')==='local';
  function choose(next:boolean){const query=new URLSearchParams(params);if(next)query.set('origin','local');else query.delete('origin');setParams(query);}
- return <div className="gpt2-stack"><nav className="gpt2-origin" aria-label="Model origin"><button className="button" aria-pressed={!local} onClick={()=>choose(false)}>Saved lab model</button><button className="button" aria-pressed={local} onClick={()=>choose(true)}>Supported local pretrained model</button></nav>{local?<Gpt2FineTuning/>:<NativeFineTuning/>}</div>;
+ return <div className="gpt2-stack"><nav className="gpt2-origin" aria-label="Model origin"><button className="button" data-no-explain="navigation" aria-pressed={!local} onClick={()=>choose(false)}>Saved lab model</button><button className="button" data-no-explain="navigation" aria-pressed={local} onClick={()=>choose(true)}>Supported local pretrained model</button></nav>{local?<Gpt2FineTuning/>:<NativeFineTuning/>}</div>;
 }

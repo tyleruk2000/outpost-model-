@@ -15,8 +15,8 @@ test('local model page stays passive and shows the fresh-server empty state', as
   await page.goto('/train/fine-tune?origin=local');
   await expect(page.getByRole('heading', { name: 'Fine-tune a local GPT-2 model', exact: true })).toBeVisible();
   await expect(page.getByText('No configured local model sources')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Scan local model' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Refresh source status' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Scan local model', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Refresh source status', exact: true }).press('Enter');
   await expect(page.getByText('No configured local model sources')).toBeVisible();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });

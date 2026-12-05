@@ -6,6 +6,7 @@ import { renderWithApp } from "../../test/render";
 import { fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { TrainScreen } from "../train/TrainScreen";
 import { nativeFixture as f } from "./nativeFixtures";
+import { expectEveryControlExplained } from "../../test/explained";
 const P = 'POST /api/fine-tuning/native/preview';
 const S = 'POST /api/fine-tuning/native/runs';
 const parent = { ...f.start_response, id:f.preview_request.run_id, config:{}, checkpoints:[1], snapshots:[] };
@@ -24,6 +25,7 @@ it('entry and selection are passive; Preview pins the verified source and Start 
  await user.click(screen.getByRole('button',{name:'Preview new text'}));
  await screen.findByRole('table',{name:'Training input and next pieces'});
  expect(screen.getByText(/22 unknown/)).toBeVisible();
+ expectEveryControlExplained();
  await user.click(screen.getByRole('button',{name:'Start new learning run'}));
  await waitFor(()=>expect(fetch.mock.calls.some(([url])=>url==='/api/fine-tuning/native/runs')).toBe(true));
  const body=JSON.parse(String(fetch.mock.calls.find(([url])=>url==='/api/fine-tuning/native/runs')![1]!.body));
@@ -43,6 +45,7 @@ it('private access is separate for Preview and Start and reset on selection',asy
  await user.click(screen.getByLabelText('Allow private text for this preview'));await user.click(preview);
  const start=await screen.findByRole('button',{name:'Start new learning run'});expect(start).toBeDisabled();
  await user.click(screen.getByLabelText('Allow private sources for this new run'));expect(start).toBeEnabled();
+ expectEveryControlExplained();
  await user.selectOptions(screen.getByLabelText('New dataset'),'aaaaaaaaaaaa');
  expect(screen.getByLabelText('Allow private text for this preview')).not.toBeChecked();
 });
@@ -79,6 +82,7 @@ it('reopened child is passive and explicitly verifies child zero and its later s
  expect(fetch.mock.calls.filter(([,init])=>init?.method==='POST')).toHaveLength(0);
  await user.click(screen.getByRole('button',{name:'Verify before and after'}));
  await screen.findByRole('button',{name:'Score the matched validation prefix'});
+ expectEveryControlExplained();
  expect(calls).toEqual([0,4]);
  expect(fetch.mock.calls.some(([url])=>String(url).includes('score-matched'))).toBe(false);
 });

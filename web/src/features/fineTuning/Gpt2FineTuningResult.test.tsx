@@ -26,6 +26,7 @@ import { fireEvent, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import { fakeFetch } from '../../test/fakes';
 import { Gpt2SavedRun } from './Gpt2FineTuningResult';
+import { expectEveryControlExplained } from '../../test/explained';
 const run={id:'0123456789ab',kind:'gpt2_lora',status:'stopped',step:1,total_steps:3,checkpoints:[0,1],config:{gpt2_product:{identity:{lineage_revision:'c'.repeat(64)},effective_private:false}}};
 it('saved state access and comparison are explicit and send exact publication revisions',async()=>{
  const fetch=fakeFetch({'/api/runs?read_only=true':{body:[run]},
@@ -33,7 +34,7 @@ it('saved state access and comparison are explicit and send exact publication re
  'POST /api/fine-tuning/gpt2/compare':{body:{...f.JobInfo,kind:'compare',status:'complete',result:{...f.ComparisonInfo,run_id:run.id,step:1,zero_revision:'d'.repeat(64),revision:'e'.repeat(64)}}}});
  renderWithApp(<Gpt2SavedRun id={run.id}/>);
  const read=await screen.findByRole('button',{name:'Read saved states'});expect(fetch.mock.calls.filter(([,i])=>i?.method==='POST')).toHaveLength(0);
- fireEvent.click(read);await screen.findByRole('option',{name:'Step 1'});fireEvent.change(screen.getByLabelText('Saved state to compare'),{target:{value:'1'}});fireEvent.change(screen.getByLabelText('Fixed prompt'),{target:{value:'Rain falls'}});
+ expectEveryControlExplained();fireEvent.click(read);await screen.findByRole('option',{name:'Step 1'});expectEveryControlExplained();fireEvent.change(screen.getByLabelText('Saved state to compare'),{target:{value:'1'}});fireEvent.change(screen.getByLabelText('Fixed prompt'),{target:{value:'Rain falls'}});
  expect(fetch.mock.calls.some(([u])=>u==='/api/fine-tuning/gpt2/compare')).toBe(false);fireEvent.click(screen.getByRole('button',{name:'Compare saved states'}));
  await screen.findByRole('table',{name:'Same held-back text, two saved states'});
  const req=fetch.mock.calls.find(([u])=>u==='/api/fine-tuning/gpt2/compare')!;expect(JSON.parse(String(req[1]?.body))).toMatchObject({zero_revision:'d'.repeat(64),expected_revision:'e'.repeat(64),step:1,prompt:'Rain falls'});
@@ -59,7 +60,7 @@ it('keeps private saved reading and continuation separately gated',async()=>{
  renderWithApp(<Gpt2SavedRun id={run.id}/>);expect(await screen.findByRole('button',{name:'Read saved states'})).toBeDisabled();expect(screen.queryByRole('button',{name:'Continue towards 3 updates'})).not.toBeInTheDocument();
  fireEvent.click(screen.getByLabelText('Allow private saved files for this read'));expect(fetch.mock.calls.filter(([,i])=>i?.method==='POST')).toHaveLength(0);
  fireEvent.click(screen.getByRole('button',{name:'Read saved states'}));expect(await screen.findByRole('button',{name:'Continue towards 3 updates'})).toBeDisabled();
- fireEvent.click(screen.getByLabelText('Allow private sources for this continuation'));expect(screen.getByRole('button',{name:'Continue towards 3 updates'})).toBeEnabled();vi.restoreAllMocks();
+ fireEvent.click(screen.getByLabelText('Allow private sources for this continuation'));expect(screen.getByRole('button',{name:'Continue towards 3 updates'})).toBeEnabled();expectEveryControlExplained();vi.restoreAllMocks();
 });
 it.each(['failed','stopped','interrupted'])('offers %s recovery from committed state despite goal progress',async status=>{
  fakeFetch({'/api/runs?read_only=true':{body:[{...run,status,step:3}]},'POST /api/fine-tuning/gpt2/runs/0123456789ab/saved':{body:{run_id:run.id,lineage_revision:'c'.repeat(64),effective_private:false,states:[{step:0,revision:'d'.repeat(64)},{step:1,revision:'e'.repeat(64)},{step:2,revision:'f'.repeat(64)}]}}});

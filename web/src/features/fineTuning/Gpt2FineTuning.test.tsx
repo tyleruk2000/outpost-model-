@@ -6,6 +6,7 @@ import { fakeFetch, type Routes } from '../../test/fakes';
 import { requireAccess } from '../access/session';
 import { gpt2ContractFixtures as f } from './gpt2Types';
 import { Gpt2FineTuning } from './Gpt2FineTuning';
+import { expectEveryControlExplained } from '../../test/explained';
 const source={...f.SourceInfo,source_id:'local',display_name:'My local model'};
 const dataset={id:'0123456789ab',name:'My notes',status:'ready',private:false,fingerprint:'a'.repeat(64)};
 const done=(kind:'scan'|'admit'|'prepare',result:unknown)=>({...f.JobInfo,kind,status:'complete',result});
@@ -36,6 +37,7 @@ it('private scan, admission, preparation and Start each require their own acknow
  expect(await screen.findByRole('button',{name:'Admit this model'})).toBeDisabled();await u.click(screen.getByLabelText('Allow private files for this admission'));await u.click(screen.getByRole('button',{name:'Admit this model'}));
  expect(await screen.findByRole('button',{name:'Prepare prose targets'})).toBeDisabled();await u.click(screen.getByLabelText('Allow private files for this preparation'));await u.click(screen.getByRole('button',{name:'Prepare prose targets'}));
  expect(await screen.findByRole('button',{name:'Start new GPT-2 run'})).toBeDisabled();
+ expectEveryControlExplained();
 });
 it('synchronously blocks duplicate actions and discards a late result after selection changes',async()=>{
  let release!:(value:{body:unknown})=>void;const fetch=setup({'POST /api/fine-tuning/gpt2/scan':()=>new Promise(resolve=>{release=resolve;})});await select();const scan=screen.getByRole('button',{name:'Scan local model'});fireEvent.click(scan);fireEvent.click(scan);
@@ -59,7 +61,7 @@ it('reports a failed action and retains its operation ID for an identical retry'
 it('Stop uses the active action consent, not the unrelated selected dataset',async()=>{
  const job={...f.JobInfo,job_id:'scan_job',kind:'scan',status:'running',result:null};
  const fetch=setup({'/api/datasets':{body:[{...dataset,private:true}]},'POST /api/fine-tuning/gpt2/scan':{body:job},'POST /api/fine-tuning/gpt2/jobs/scan_job/stop?confirm_private=false':{body:{...job,status:'cancelled'}},'/api/fine-tuning/gpt2/jobs/scan_job?confirm_private=false':{body:{...job,status:'cancelled'}}});const u=await select();
- await u.click(screen.getByRole('button',{name:'Scan local model'}));await u.click(await screen.findByRole('button',{name:'Stop job'}));
+ await u.click(screen.getByRole('button',{name:'Scan local model'}));expectEveryControlExplained();await u.click(await screen.findByRole('button',{name:'Stop job'}));
  expect(fetch.mock.calls.some(([url])=>url==='/api/fine-tuning/gpt2/jobs/scan_job/stop?confirm_private=false')).toBe(true);
 });
 it('starts only the prepared identity and returns keyboard focus to the new child link',async()=>{

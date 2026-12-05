@@ -1,0 +1,22 @@
+{
+ "web/src/features/fineTuning/FineTuning.tsx :: FineTuning :: button :: Saved lab model": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Shows the saved lab model form by removing origin=local from the address. It saves, reads and starts nothing."
+ },
+ "web/src/features/fineTuning/FineTuning.tsx :: FineTuning :: button :: Supported local pretrained model": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Shows the local GPT-2 form by adding origin=local to the address. It saves, reads and starts nothing."
+ },
+ "web/src/features/fineTuning/NativeFineTuningResult.tsx :: NativeFineTuningResult :: button :: Refresh child record": {
+  "count": 1,
+  "reason": "view",
+  "why": "Reads the run list again to find the child. It changes and starts nothing."
+ },
+ "web/src/features/fineTuning/Gpt2FineTuningResult.tsx :: Gpt2SavedRun :: button :: Refresh child metadata": {
+  "count": 1,
+  "reason": "view",
+  "why": "Reads the run list again to find the GPT-2 child. It changes and starts nothing."
+ }
+}

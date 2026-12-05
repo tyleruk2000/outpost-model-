@@ -31,12 +31,13 @@ export function Gpt2FineTuningResult({result:r}:{result:ComparisonInfo}) {
  </section>;
 }
 
-import { useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { ApiError } from '../../api/client';
 import type { RunInfo } from '../../api/types';
 import { readOnlyRunsQuery } from '../../api/queries';
+import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
 import { Loading, Empty, ErrorState } from '../../components/StateViews';
 import { accessRequired, sessionGeneration, useAccessRequired } from '../access/session';
 import { isActive, runAction } from '../runs/queries';
@@ -48,7 +49,7 @@ export function Gpt2SavedRun({id}:{id:string}){
  const locked=useAccessRequired();const run=catalogue.data?.find(r=>r.id===id);
  if(catalogue.isPending)return <Loading label="Loading GPT-2 child metadata"/>;
  if(catalogue.isError)return <ErrorState error={catalogue.error} retry={()=>void catalogue.refetch()}/>;
- if(!run||run.kind!=='gpt2_lora')return <Empty title="GPT-2 child unavailable" action={<button className="button" onClick={()=>void catalogue.refetch()}>Refresh child metadata</button>}/>;
+ if(!run||run.kind!=='gpt2_lora')return <Empty title="GPT-2 child unavailable" action={<button className="button" data-no-explain="view" onClick={()=>void catalogue.refetch()}>Refresh child metadata</button>}/>;
  const marker=run.config.gpt2_product as {identity?:{lineage_revision?:unknown};effective_private?:unknown}|undefined;
  const lineage=marker?.identity?.lineage_revision;
  if(typeof lineage!=='string'||!/^[a-f0-9]{64}$/.test(lineage))return <Empty title="Verified child lineage unavailable" hint="No saved state or continuation can be requested without the recorded lineage."/>;
@@ -62,6 +63,9 @@ function SavedActions({run,lineage,privateSource,refresh}:{run:RunInfo;lineage:s
  const [consent,setConsent]=useState({read:false,compare:false,continue:false}),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(),[job,setJob]=useState<JobInfo>();
  const controller=useRef<AbortController|null>(null),mounted=useRef(true),retry=useRef<{key:string;id:string}|undefined>(undefined),stopPending=useRef(false);const generation=sessionGeneration();
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;controller.current?.abort();};},[]);
+ const help={read:useExplained('fineTuning.gpt2.read','action'),compare:useExplained('fineTuning.gpt2.compare','action'),continue:useExplained('fineTuning.gpt2.continue','action')};
+ const consentHelp={read:useExplained('fineTuning.gpt2.read_private'),compare:useExplained('fineTuning.gpt2.compare_private'),continue:useExplained('fineTuning.gpt2.continue_private')};
+ const stopRunHelp=useExplained('fineTuning.gpt2.stop_run','action'),stopComparisonHelp=useExplained('fineTuning.gpt2.stop_comparison','action');
  const later=saved?.states.find(s=>String(s.step)===selected),zero=saved?.states.find(s=>s.step===0);
  const privateRead=privateSource||saved?.effective_private===true;
  const live=(c:AbortController)=>mounted.current&&!c.signal.aborted&&controller.current===c&&!accessRequired()&&generation===sessionGeneration();
@@ -95,21 +99,24 @@ function SavedActions({run,lineage,privateSource,refresh}:{run:RunInfo;lineage:s
   finally{if(live(c)){setBusy(false);controller.current=null;}}
  }
  async function stop(){if(stopPending.current||accessRequired())return;stopPending.current=true;try{if(job&&controller.current)await gpt2Api.stopJob(job.job_id,privateRead,controller.current.signal);else await runAction(run.id,'stop');if(mounted.current)refresh();}catch(e){if(mounted.current)setError(e);}finally{stopPending.current=false;}}
- function acknowledgement(action:'read'|'compare'|'continue',label:string){return privateRead?<label className="choice"><input type="checkbox" checked={consent[action]} disabled={busy} onChange={e=>setConsent(v=>({...v,[action]:e.target.checked}))}/>{label}</label>:null;}
+ // Each acknowledgement's checkbox carries its own registry id, written out where it is used.
+ const box=(action:'read'|'compare'|'continue')=>({type:'checkbox',checked:consent[action],disabled:busy,'aria-describedby':consentHelp[action].help.describedId,
+  onChange:(e:ChangeEvent<HTMLInputElement>)=>setConsent(v=>({...v,[action]:e.target.checked}))});
+ function acknowledgement(action:'read'|'compare'|'continue',label:string,checkbox:ReactNode){return privateRead?<><label className="choice">{checkbox}{label}</label><ControlHelp {...consentHelp[action].help}/></>:null;}
  return <div className="gpt2-stack">
- {isActive(run)&&<button className="button" onClick={()=>void stop()}>Stop GPT-2 run</button>}
+ {isActive(run)&&<><button className="button" data-action="fineTuning.gpt2.stop_run" aria-describedby={stopRunHelp.help.describedId} onClick={()=>void stop()}>Stop GPT-2 run</button><ControlHelp {...stopRunHelp.help}/></>}
  {run.error&&<p role="alert">{run.error.message}</p>}
  {unavailable?<Empty title="Saved weights unavailable" hint="Reconnect storage and resolve the pending publication before reading or continuing."/>:<>
- {acknowledgement('read','Allow private saved files for this read')}<button className="button" disabled={busy||privateRead&&!consent.read} onClick={()=>void perform('read')}>Read saved states</button>
+ {acknowledgement('read','Allow private saved files for this read',<input {...box('read')} data-explain="fineTuning.gpt2.read_private"/>)}<button className="button" data-action="fineTuning.gpt2.read" aria-describedby={help.read.help.describedId} disabled={busy||privateRead&&!consent.read} onClick={()=>void perform('read')}>Read saved states</button><ControlHelp {...help.read.help}/>
  {saved&&<><p>{saved.states.length?`Last committed step: ${saved.states.at(-1)!.step}. ${Math.max(0,run.total_steps-saved.states.at(-1)!.step)} updates remain towards the original goal.`:'No state is committed yet. No update is recorded in a saved state.'}</p>
- <label className="field"><span className="field__label">Saved state to compare</span><select className="field__input" disabled={busy} value={selected} onChange={e=>{setSelected(e.target.value);setResult(undefined);setConsent(v=>({...v,compare:false}));}}><option value="">Choose an exact saved state</option>{saved.states.filter(s=>s.step>0).map(s=><option key={s.step} value={s.step}>Step {s.step}</option>)}</select></label>
- <label className="field"><span className="field__label">Fixed prompt</span><textarea className="field__input" disabled={busy} value={prompt} onChange={e=>{setPrompt(e.target.value);setResult(undefined);setConsent(v=>({...v,compare:false}));}}/></label>
- <p>This prompt is used to measure next-token probabilities in both states. No reply is generated.</p>{acknowledgement('compare','Allow private sources for this comparison')}
- <button className="button" disabled={busy||!later||!zero||!prompt.trim()||privateRead&&!consent.compare} onClick={()=>void perform('compare')}>Compare saved states</button></>}
+ <Explained id="fineTuning.gpt2.saved_state">{control=><label className="field"><span className="field__label">Saved state to compare</span><select className="field__input" {...control} disabled={busy} value={selected} onChange={e=>{setSelected(e.target.value);setResult(undefined);setConsent(v=>({...v,compare:false}));}}><option value="">Choose an exact saved state</option>{saved.states.filter(s=>s.step>0).map(s=><option key={s.step} value={s.step}>Step {s.step}</option>)}</select></label>}</Explained>
+ <Explained id="fineTuning.gpt2.prompt">{control=><label className="field"><span className="field__label">Fixed prompt</span><textarea className="field__input" {...control} disabled={busy} value={prompt} onChange={e=>{setPrompt(e.target.value);setResult(undefined);setConsent(v=>({...v,compare:false}));}}/></label>}</Explained>
+ <p>This prompt is used to measure next-token probabilities in both states. No reply is generated.</p>{acknowledgement('compare','Allow private sources for this comparison',<input {...box('compare')} data-explain="fineTuning.gpt2.compare_private"/>)}
+ <button className="button" data-action="fineTuning.gpt2.compare" aria-describedby={help.compare.help.describedId} disabled={busy||!later||!zero||!prompt.trim()||privateRead&&!consent.compare} onClick={()=>void perform('compare')}>Compare saved states</button><ControlHelp {...help.compare.help}/></>}
  {recoverable&&!saved&&<p>Read saved states to check whether this child has a committed state to continue from.</p>}
- {canContinue&&<><p>Continue restores the latest committed state towards the same {run.total_steps}-update goal. It does not use the reader’s selected step or change the settings.</p>{acknowledgement('continue','Allow private sources for this continuation')}<button className="button" disabled={busy||privateRead&&!consent.continue} onClick={()=>void perform('continue')}>Continue towards {run.total_steps} updates</button></>}
+ {canContinue&&<><p>Continue restores the latest committed state towards the same {run.total_steps}-update goal. It does not use the reader’s selected step or change the settings.</p>{acknowledgement('continue','Allow private sources for this continuation',<input {...box('continue')} data-explain="fineTuning.gpt2.continue_private"/>)}<button className="button" data-action="fineTuning.gpt2.continue" aria-describedby={help.continue.help.describedId} disabled={busy||privateRead&&!consent.continue} onClick={()=>void perform('continue')}>{`Continue towards ${run.total_steps} updates`}</button><ControlHelp {...help.continue.help}/></>}
  </>}
- {busy&&<Loading label={job?`Comparison ${job.status}`:'Checking the exact saved operation'}/>}{busy&&job&&(job.status==='queued'||job.status==='running')&&<button className="button" onClick={()=>void stop()}>Stop comparison</button>}
+ {busy&&<Loading label={job?`Comparison ${job.status}`:'Checking the exact saved operation'}/>}{busy&&job&&(job.status==='queued'||job.status==='running')&&<><button className="button" data-action="fineTuning.gpt2.stop_comparison" aria-describedby={stopComparisonHelp.help.describedId} onClick={()=>void stop()}>Stop comparison</button><ControlHelp {...stopComparisonHelp.help}/></>}
  {error!==undefined&&<ErrorState error={error}/>}{result&&<Gpt2FineTuningResult result={result}/>}
  </div>;
 }
