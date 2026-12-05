@@ -10,6 +10,7 @@ import { renderWithApp } from "../../test/render";
 import { trainControls as controls } from "../../content/controls/train";
 import kindsFixture from "./fixtures/kinds.json";
 import { TrainScreen } from "./TrainScreen";
+import scheduleCases from "./fixtures/schedule-preview.json";
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -91,8 +92,16 @@ function estimateRoute(best: SystemInfo["device"] = "cpu", seen: RunConfig[] = [
   };
 }
 
+/** Any schedule preview answers with one of the server's own schedules; SchedulePreview.test.tsx checks the drawing. */
+function withSchedule(table: FakeRoutes): FakeRoutes {
+  return new Proxy(table, {
+    get: (target, key) => typeof key === "string" && key.startsWith("/api/schedule/preview?") && !(key in target)
+      ? { body: scheduleCases[0]!.preview } : target[key as string],
+  });
+}
+
 function routes(overrides: FakeRoutes = {}): FakeRoutes {
-  return {
+  return withSchedule({
     ...excerpts,
     "/api/kinds": { body: kinds },
     "/api/datasets": { body: [dataset, otherDataset] },
@@ -107,7 +116,7 @@ function routes(overrides: FakeRoutes = {}): FakeRoutes {
     "/api/runs": { body: [] },
     "POST /api/kinds/gpt/estimate": estimateRoute(),
     ...overrides,
-  };
+  });
 }
 
 function RunPage() {

@@ -52,3 +52,23 @@ export function startExperiment(body: NewExperiment): Promise<ExperimentRecord> 
 export function experimentPath(id: string): string {
   return `/experiments/${id}`;
 }
+
+/** The learning rate at each step for these settings, from the server's `lr_at`: the function the run itself calls. */
+export interface SchedulePreview {
+  points: { step: number; lr: number }[];
+  /** True when a long run is drawn from evenly spaced steps plus its turning points. */
+  sampled: boolean;
+  /** Where the decay ends, as a fraction of the learning rate (`schedule.py` `FINAL_FRACTION`). */
+  final_fraction: number;
+}
+
+export function schedulePreviewQuery(learningRate: number, warmupSteps: number, steps: number) {
+  const search = new URLSearchParams({ learning_rate: String(learningRate), warmup_steps: String(warmupSteps), steps: String(steps) });
+  return {
+    queryKey: ["train", "schedule", learningRate, warmupSteps, steps] as const,
+    queryFn: ({ signal }: Signal) => api.get<SchedulePreview>(`/api/schedule/preview?${search}`, { signal }),
+    // The same settings always give the same schedule.
+    staleTime: Infinity,
+    retry: false,
+  };
+}

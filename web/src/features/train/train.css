@@ -512,3 +512,20 @@
 @media (max-width: 64rem) {
   .train__aside { grid-column: 1; grid-row: auto; position: static; }
 }
+
+/* The learning-rate schedule preview, beside the settings that shape it. */
+.train__schedule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  min-inline-size: 0;
+}
+
+.train__schedule > h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+}

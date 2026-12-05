@@ -75,6 +75,13 @@ The presets pair each size with a learning rate: Tiny `3e-3`, Small `1e-3`, Medi
   step: the ramp, then the cosine fall to a tenth.
 - **Train**: the learning rate, warm-up steps and weight decay fields, each with what
   happens when it is too low or too high.
+- **Train**, **Learning-rate schedule, calculated from these settings**: the schedule a
+  run with the form's current learning rate, warm-up steps and training steps would
+  follow, drawn before Start. The lab server calculates every point with the same
+  `lr_at` the loop calls (`GET /api/schedule/preview`), so the preview and the run
+  cannot disagree. Try warm-up 0, warm-up equal to the steps (the peak comes only at the
+  last step and there is no decay) and warm-up longer than the steps (the peak is never
+  reached).
 
 Try the guided experiments that vary the learning rate. Look at the loss for both
 runs and compare it with the result measured in the lab's reference experiment. A run

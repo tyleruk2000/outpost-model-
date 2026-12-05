@@ -4,7 +4,7 @@ continue and delete), one training step taken apart, and guided experiments."""
 from dataclasses import asdict
 from typing import Any, Literal
 
-from fastapi import APIRouter, Request, Body
+from fastapi import APIRouter, Request, Body, Query
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from fastapi.exceptions import RequestValidationError
 from modellab.fine_tuning.gpt2_run_routes import RunActionRoute
@@ -19,6 +19,7 @@ from modellab.training import experiments, one_step
 from modellab.training.experiments import ExperimentStore
 from modellab.training.lesson import LESSON_MARKER, LESSON_VERSION
 from modellab.training.runs import RunStore
+from modellab.training.schedule import FINAL_FRACTION, lr_at
 from modellab.training.worker import NewRun as WorkerRun
 from modellab.training.worker import TrainingWorker, admit_run, check_can_train
 
@@ -211,6 +212,35 @@ def run_hardware(run_id: str, request: Request) -> list[dict]:
 def run_phases(run_id: str, request: Request) -> list[dict]:
     """Every measured interval. Keep all durations so shares and step averages are exact."""
     return _store(request).read_hardware(run_id, "run.phases")
+
+
+# More steps than this are drawn from evenly spaced steps plus the schedule's turning
+# points; a chart a few hundred pixels wide cannot show more.
+PREVIEW_POINTS = 1_000
+
+
+@router.get("/api/schedule/preview")
+def schedule_preview(
+    learning_rate: float = Query(gt=0, le=1),
+    warmup_steps: int = Query(ge=0, le=100_000),
+    steps: int = Query(ge=1, le=100_000),
+) -> dict:
+    """The learning rate a run with these settings would use at each training step, from
+    `lr_at`, the function the training loop calls, so a preview cannot drift from a run.
+
+    Steps run from 1, as in the loop. Up to `PREVIEW_POINTS` steps every step is given;
+    beyond that, evenly spaced steps plus step 1, the end of warm-up, the step after it
+    and the last step (`sampled` is then true). Reads nothing and changes nothing.
+    """
+    if steps <= PREVIEW_POINTS:
+        chosen = range(1, steps + 1)
+    else:
+        spaced = {1 + round(i * (steps - 1) / (PREVIEW_POINTS - 1)) for i in range(PREVIEW_POINTS)}
+        turning = {step for step in (1, warmup_steps, warmup_steps + 1, steps) if 1 <= step <= steps}
+        chosen = sorted(spaced | turning)
+    points = [{"step": step, "lr": lr_at(step, base_lr=learning_rate, warmup_steps=warmup_steps, total_steps=steps)}
+              for step in chosen]
+    return {"points": points, "sampled": steps > PREVIEW_POINTS, "final_fraction": FINAL_FRACTION}
 
 
 @router.get("/api/hardware")

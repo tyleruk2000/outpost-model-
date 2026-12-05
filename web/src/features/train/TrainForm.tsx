@@ -26,6 +26,7 @@ import { ControlHelp, Explained, useExplained } from "../../components/ControlHe
 import { trainControlId } from "../../content/controls";
 import { Estimate } from "./Estimate";
 import { RuntimeMemorySummary } from "./MemoryEstimate";
+import { SchedulePreviewChart } from "./SchedulePreview";
 import { TrainingDiagrams, TrainingShapeFlow } from "./TrainingDiagrams";
 import { autoReason, type TrainingShape } from "./estimateHelpers";
 import { buildConfig, type FormValues, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField, trainFieldId, twentySnapshots } from "./form";
@@ -407,6 +408,8 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
       <div className="train__groups">
         {kind.id === "gpt" && <TrainingDiagrams layers={shapeValues.n_layer} heads={number("n_head")} width={shapeValues.n_embd} context={shapeValues.block_size} steps={shapeValues.steps} vocabSize={tokeniser?.vocab_size} values={values} />}
         {groups.filter(group => group !== inputGroup).map(fieldGroup)}
+        {["learning_rate", "warmup_steps", "steps"].every(name => fields.some(field => field.name === name)) &&
+          <SchedulePreviewChart learningRate={number("learning_rate")} warmupSteps={number("warmup_steps")} steps={number("steps")} />}
         <BreakIt fields={switches} values={values} onChange={change} idPrefix={formId} />
       </div>
     </form>

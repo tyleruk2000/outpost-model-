@@ -71,6 +71,7 @@
   "/api/runs/{run_id}/trained-on",
   "/api/runs/{run_id}/vocab",
   "/api/runs/{run_id}/vocab-map",
+  "/api/schedule/preview",
   "/api/settings",
   "/api/settings/chat/models",
   "/api/settings/reset-preview",
