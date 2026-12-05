@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../../api/client";
+import { Explained } from "../../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { guideHref } from "../../guides/guideSlugs";
 import { useMicroscopeSelection, type MicroscopeSelection } from "../selection";
@@ -18,15 +19,6 @@ function wholeNumber(value: string, min: number, max: number) {
   return /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max;
 }
 
-function NumberField({ label, value, onChange, min = 0, max }: {
-  label: string; value: string; onChange: (value: string) => void; min?: number; max: number;
-}) {
-  return <label className="field">
-    <span className="field__label">{label}</span>
-    <input type="number" className="field__input" value={value} min={min} max={max} inputMode="numeric"
-      step={1} required onChange={event => onChange(event.target.value)} />
-  </label>;
-}
 
 function Lesson() {
   return <details className="targets-disclosure targets-lesson">
@@ -137,40 +129,85 @@ function Workspace({ selection, onReopen, onPrivateRefusal }: PanelProps & { sel
       <p>Follow stored pieces into a model input and its expected next piece.</p>
     </header>
     <form className="targets-form" onSubmit={submit}>
-      <label className="field">
-        <span className="field__label">Data to inspect</span>
-        <select className="field__input" value={evidence} onChange={event => {
-          clear(); setEvidence(event.target.value as typeof evidence); setStart("0");
-        }}>
-          <option value="excerpt">Selected text example</option><option value="stream">Verified token stream</option>
-        </select>
-      </label>
-      {evidence === "stream" && <label className="field">
-        <span className="field__label">Read from the stream</span>
-        <select className="field__input" value={streamMode} onChange={event => {
-          clear(); setStreamMode(event.target.value as typeof streamMode);
-        }}>
-          <option value="stream_window">Selected window</option><option value="next_batch">Next training batch</option>
-        </select>
-      </label>}
-      {mode !== "next_batch" ? <>
-        <label className="field">
-          <span className="field__label">Split</span>
-          <select className="field__input" value={split} onChange={event => {
-            clear(); setSplit(event.target.value as typeof split); setStart("0");
+      <Explained id="microscope.targets.data">
+        {control => <label className="field">
+          <span className="field__label">Data to inspect</span>
+          <select {...control} className="field__input" value={evidence} onChange={event => {
+            clear(); setEvidence(event.target.value as typeof evidence); setStart("0");
           }}>
-            <option value="train">Training</option><option value="val">Validation</option>
+            <option value="excerpt">Selected text example</option><option value="stream">Verified token stream</option>
           </select>
-        </label>
-        <NumberField label={mode === "excerpt" ? "First character offset" : "First token offset"}
-          value={start} max={maxStart} onChange={update(setStart)} />
-        {mode === "excerpt" && <NumberField label="Characters" value={count} min={1} max={256} onChange={update(setCount)} />}
-        <NumberField label="Prediction positions" value={width} min={1} max={24} onChange={update(setWidth)} />
+        </label>}
+      </Explained>
+      {evidence === "stream" && <Explained id="microscope.targets.stream">
+        {control => <label className="field">
+          <span className="field__label">Read from the stream</span>
+          <select {...control} className="field__input" value={streamMode} onChange={event => {
+            clear(); setStreamMode(event.target.value as typeof streamMode);
+          }}>
+            <option value="stream_window">Selected window</option><option value="next_batch">Next training batch</option>
+          </select>
+        </label>}
+      </Explained>}
+      {mode !== "next_batch" ? <>
+        <Explained id="microscope.targets.split">
+          {control => <label className="field">
+            <span className="field__label">Split</span>
+            <select {...control} className="field__input" value={split} onChange={event => {
+              clear(); setSplit(event.target.value as typeof split); setStart("0");
+            }}>
+              <option value="train">Training</option><option value="val">Validation</option>
+            </select>
+          </label>}
+        </Explained>
+        {mode === "excerpt"
+          ? <Explained id="microscope.targets.char_start">
+          {control => <label className="field">
+            <span className="field__label">First character offset</span>
+            <input {...control} type="number" className="field__input" value={start} min={0} max={maxStart} inputMode="numeric"
+              step={1} required onChange={event => update(setStart)(event.target.value)} />
+          </label>}
+        </Explained>
+          : <Explained id="microscope.targets.token_start">
+          {control => <label className="field">
+            <span className="field__label">First token offset</span>
+            <input {...control} type="number" className="field__input" value={start} min={0} max={maxStart} inputMode="numeric"
+              step={1} required onChange={event => update(setStart)(event.target.value)} />
+          </label>}
+        </Explained>}
+        {mode === "excerpt" && <Explained id="microscope.targets.characters">
+          {control => <label className="field">
+            <span className="field__label">Characters</span>
+            <input {...control} type="number" className="field__input" value={count} min={1} max={256} inputMode="numeric"
+              step={1} required onChange={event => update(setCount)(event.target.value)} />
+          </label>}
+        </Explained>}
+        <Explained id="microscope.targets.width">
+          {control => <label className="field">
+            <span className="field__label">Prediction positions</span>
+            <input {...control} type="number" className="field__input" value={width} min={1} max={24} inputMode="numeric"
+              step={1} required onChange={event => update(setWidth)(event.target.value)} />
+          </label>}
+        </Explained>
       </> : <>
-        <NumberField label="Batch row offset" value={row} max={65_535} onChange={update(setRow)} />
-        <NumberField label="Input position offset" value={column} max={1023} onChange={update(setColumn)} />
+        <Explained id="microscope.targets.row">
+          {control => <label className="field">
+            <span className="field__label">Batch row offset</span>
+            <input {...control} type="number" className="field__input" value={row} min={0} max={65_535} inputMode="numeric"
+              step={1} required onChange={event => update(setRow)(event.target.value)} />
+          </label>}
+        </Explained>
+        <Explained id="microscope.targets.column">
+          {control => <label className="field">
+            <span className="field__label">Input position offset</span>
+            <input {...control} type="number" className="field__input" value={column} min={0} max={1023} inputMode="numeric"
+              step={1} required onChange={event => update(setColumn)(event.target.value)} />
+          </label>}
+        </Explained>
       </>}
-      <button type="submit" className="button button--primary" disabled={!valid || busy}>{action}</button>
+      <Explained action="microscope.targets.read">
+        {control => <button {...control} type="submit" className="button button--primary" disabled={!valid || busy}>{action}</button>}
+      </Explained>
     </form>
     <p className="targets-muted">Offsets start at 0. {mode === "next_batch" ? "Each read shows up to 4 rows and 24 positions."
       : mode === "excerpt" ? "The example uses up to 256 characters and shows up to 24 predictions."
@@ -186,10 +223,14 @@ function Workspace({ selection, onReopen, onPrivateRefusal }: PanelProps & { sel
     {failure && (changedPrivate
       ? <div className="targets-private">
         <p>The current dataset contains private text. This read can show its actual writing and encoded pieces.</p>
-        <button className="button" type="button" onClick={() => void load(failure.query, true)}>Read the current private data</button>
+        <Explained action="microscope.targets.private">
+          {control => <button {...control} className="button" type="button" onClick={() => void load(failure.query, true)}>Read the current private data</button>}
+        </Explained>
       </div> : <>
         <ErrorState error={failure.error} retry={stale || code === "private_training_data" ? undefined : () => void load(failure.query)} />
-        {stale && <button className="button" type="button" onClick={() => onReopen(selection.step)}>Reopen step {selection.step}</button>}
+        {stale && <Explained action="microscope.saved.reopen">
+          {control => <button {...control} className="button" type="button" onClick={() => onReopen(selection.step)}>{`Reopen step ${selection.step}`}</button>}
+        </Explained>}
       </>)}
     {!busy && !failure && !result && <Empty title="Choose the data to read"
       hint={mode === "excerpt" ? "Choose a split and an excerpt of its prepared text."
@@ -198,15 +239,15 @@ function Workspace({ selection, onReopen, onPrivateRefusal }: PanelProps & { sel
     {result && <TargetReadout result={result} selectWindow={() => { clear(); setStreamMode("stream_window"); }} />}
     {fullBatch && query.mode === "next_batch" && <div className="targets-controls" role="group" aria-label="Page through the saved batch">
       {fullBatch[0] > 4 && <>
-        <button type="button" className="button button--small" disabled={query.row === 0}
+        <button type="button" className="button button--small" data-no-explain="paging" disabled={query.row === 0}
           onClick={() => moveBatch({ ...query, row: Math.max(0, query.row - 4) })}>Previous batch rows</button>
-        <button type="button" className="button button--small" disabled={query.row + 4 >= fullBatch[0]}
+        <button type="button" className="button button--small" data-no-explain="paging" disabled={query.row + 4 >= fullBatch[0]}
           onClick={() => moveBatch({ ...query, row: query.row + 4 })}>Next batch rows</button>
       </>}
       {fullBatch[1] > 24 && <>
-        <button type="button" className="button button--small" disabled={query.column === 0}
+        <button type="button" className="button button--small" data-no-explain="paging" disabled={query.column === 0}
           onClick={() => moveBatch({ ...query, column: Math.max(0, query.column - 24) })}>Previous input positions</button>
-        <button type="button" className="button button--small" disabled={query.column + 24 >= fullBatch[1]}
+        <button type="button" className="button button--small" data-no-explain="paging" disabled={query.column + 24 >= fullBatch[1]}
           onClick={() => moveBatch({ ...query, column: query.column + 24 })}>Next input positions</button>
       </>}
     </div>}

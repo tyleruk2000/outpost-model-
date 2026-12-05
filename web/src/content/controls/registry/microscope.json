@@ -788,6 +788,165 @@
    "undo": "The lab cannot remove the downloaded file; delete it from your downloads folder.",
    "connectsOut": false,
    "source": "web/src/features/microscope/tensors/tensorApi.ts downloadWindow; server/modellab/inspect/model_tensor_routes.py export_tensor"
+  },
+  "microscope.targets.data": {
+   "kind": "setting",
+   "label": "Data to inspect",
+   "short": "Chooses where the training text is read from: a stretch of the dataset's prepared text, encoded now with the run's tokeniser, or the token files the run trained on, checked against the fingerprints the run recorded.",
+   "choices": [
+    [
+     "Selected text example",
+     "Reads up to 256 characters of the dataset's prepared text as it is now and encodes them. Not checked against the run's record."
+    ],
+    [
+     "Verified token stream",
+     "Reads the saved token IDs of a split after checking them against the run's recorded digest, then a window of them or the next training batch."
+    ]
+   ],
+   "defaultValue": "Selected text example",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it shows readable text before token IDs.",
+   "range": "Two choices. Changing it clears the last result and resets the offset to 0.",
+   "term": "Teacher forcing",
+   "notMeasured": "A choice of source, not an amount.",
+   "source": "server/modellab/inspect/model_targets.py _excerpt, _verified_source, _stream_result"
+  },
+  "microscope.targets.stream": {
+   "kind": "setting",
+   "label": "Read from the stream",
+   "short": "Chooses whether to read a window of the verified token stream at an offset you pick, or to rebuild the exact batch the next training update would use after this save.",
+   "choices": [
+    [
+     "Selected window",
+     "Inputs and their shifted targets from the offset you choose, in the split you choose."
+    ],
+    [
+     "Next training batch",
+     "Rebuilds the batch for the next update from the save's batch state (random windows or the epoch order). Needs a full checkpoint before the last step; training split only."
+    ]
+   ],
+   "defaultValue": "Selected window",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it works for every save, while the next batch needs a full checkpoint.",
+   "range": "Two choices. Next training batch is unavailable for a snapshot or a save at the run's last step, and when the saved batch has more than 65,536 rows or an epoch pass more than 1,048,576 windows.",
+   "term": "Sampling",
+   "notMeasured": "A choice of read, not an amount.",
+   "source": "server/modellab/inspect/model_targets.py _next_plan, _next_starts; server/modellab/training/loop.py batch_starts"
+  },
+  "microscope.targets.split": {
+   "kind": "setting",
+   "label": "Split",
+   "short": "Which part of the dataset is read: the training split the updates learn from, or the validation split that is only measured.",
+   "choices": [
+    [
+     "Training",
+     "The text the model's batches were cut from."
+    ],
+    [
+     "Validation",
+     "Held-back text the run used only to measure loss."
+    ]
+   ],
+   "defaultValue": "Training",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is the text the model learned from.",
+   "range": "Two choices. Changing it resets the offset to 0. Not shown for the next training batch, which always comes from the training split.",
+   "term": "Split",
+   "notMeasured": "A choice of split, not an amount.",
+   "source": "server/modellab/inspect/model_targets.py ExcerptRequest, WindowRequest (split)"
+  },
+  "microscope.targets.char_start": {
+   "kind": "setting",
+   "label": "First character offset",
+   "short": "Where in the split's prepared text the example starts, counted in characters from 0.",
+   "up": "Later in the text.",
+   "down": "Earlier, down to the first character.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the example starts at the beginning of the split.",
+   "range": "0 to 16,777,216, and no further than the end of the split's text; the server refuses a start past it.",
+   "term": null,
+   "noTermReason": "An offset into the text; it has no wider name.",
+   "notMeasured": "A position, not an amount.",
+   "source": "server/modellab/inspect/model_targets.py ExcerptRequest (start), _excerpt"
+  },
+  "microscope.targets.token_start": {
+   "kind": "setting",
+   "label": "First token offset",
+   "short": "Where in the split's verified token stream the window starts, counted in token IDs from 0.",
+   "up": "Later in the stream.",
+   "down": "Earlier, down to the first token.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the window starts at the beginning of the split.",
+   "range": "0 to 8,388,608, and before the stream's last token; the server refuses a start past it. Splits of more than 8,388,608 IDs cannot be verified here.",
+   "term": "Token id",
+   "notMeasured": "A position, not an amount.",
+   "source": "server/modellab/inspect/model_targets.py WindowRequest (start), _stream_result"
+  },
+  "microscope.targets.characters": {
+   "kind": "setting",
+   "label": "Characters",
+   "short": "How many characters of prepared text the example reads before encoding it.",
+   "up": "A longer example with more tokens, though only the prediction positions are shown.",
+   "down": "A shorter example. The text must hold at least two tokens for one prediction.",
+   "defaultValue": "96",
+   "defaultWhy": "It is the server's default count for an excerpt (server/modellab/inspect/model_targets.py ExcerptRequest). The code records no reason for that number.",
+   "range": "1 to 256 characters; the server also refuses an excerpt over 1,024 bytes in UTF-8.",
+   "term": null,
+   "noTermReason": "A length of text; it has no wider name.",
+   "notMeasured": "A length, not a measured effect.",
+   "source": "server/modellab/inspect/model_targets.py ExcerptRequest (count), _excerpt; server/modellab/inspect/model_target_text.py MAX_CHARS"
+  },
+  "microscope.targets.width": {
+   "kind": "setting",
+   "label": "Prediction positions",
+   "short": "How many input tokens are shown, each with the target the model is trained to predict there: the token one place later.",
+   "up": "More input and target pairs in one view.",
+   "down": "Fewer pairs, easier to follow one at a time.",
+   "defaultValue": "12",
+   "defaultWhy": "It is the server's default width (server/modellab/inspect/model_targets.py ExcerptRequest, WindowRequest). The code records no reason for that number.",
+   "range": "1 to 24. The server also stops at the model's context length and at the end of the tokens read.",
+   "term": "Target",
+   "notMeasured": "A count of positions shown, not a measured effect.",
+   "source": "server/modellab/inspect/model_targets.py (MAX_COLUMNS), _excerpt, _stream_result"
+  },
+  "microscope.targets.row": {
+   "kind": "setting",
+   "label": "Batch row offset",
+   "short": "The first of the up to 4 rows (sequences) of the rebuilt next batch that are shown, counted from 0.",
+   "up": "Later rows of the same batch.",
+   "down": "Earlier rows, down to row 0.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the view starts at the batch's first row.",
+   "range": "0 to 65,535 in the field; the server also refuses a row at or past the run's batch size.",
+   "term": "Batch",
+   "notMeasured": "A position, not an amount.",
+   "source": "server/modellab/inspect/model_targets.py BatchRequest (row), _next_plan"
+  },
+  "microscope.targets.column": {
+   "kind": "setting",
+   "label": "Input position offset",
+   "short": "The first of the up to 24 positions of each batch row that are shown, counted from 0.",
+   "up": "Later positions in each row.",
+   "down": "Earlier positions, down to 0.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the view starts at each row's first position.",
+   "range": "0 to 1,023 in the field; the server also refuses a position at or past the model's context length.",
+   "term": "Context length",
+   "notMeasured": "A position, not an amount.",
+   "source": "server/modellab/inspect/model_targets.py BatchRequest (column), _next_plan"
+  },
+  "microscope.targets.read": {
+   "kind": "action",
+   "label": "Read excerpt",
+   "does": "Asks the lab's server to read the chosen text or tokens, pair each input with its next-token target, and show the causal mask. Read stream window and Reproduce next batch do the same for the stream.",
+   "undo": "Nothing to undo: it only reads. The saved model and its files are unchanged.",
+   "connectsOut": false,
+   "source": "web/src/features/microscope/targets/targetsApi.ts readTargets; server/modellab/inspect/model_target_routes.py"
+  },
+  "microscope.targets.private": {
+   "kind": "action",
+   "label": "Read the current private data",
+   "does": "Repeats the read after you confirm it may show text from a dataset that is now private, unlike when the run recorded it. Its writing and token pieces appear on this page.",
+   "undo": "Nothing is changed or saved. What was shown on screen cannot be unseen; leave the page to clear it.",
+   "connectsOut": false,
+   "source": "web/src/features/microscope/targets/TargetPanel.tsx load (confirm_current_private); server/modellab/inspect/model_targets.py (private_target_dataset)"
   }
  },
  "drafts": []

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fakeFetch, type Route } from "../../../test/fakes";
 import { MicroscopeSelectionContext, type MicroscopeSelection } from "../selection";
 import { TargetPanel } from "./TargetPanel";
+import { expectEveryControlExplained } from "../../../test/explained";
 
 const path = "/api/model-targets/read";
 const revision = "1".repeat(64);
@@ -84,6 +85,8 @@ describe("training data and targets", () => {
     render(view());
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Read excerpt" }));
+    await screen.findByRole("button", { name: "Read the current private data" });
+    expectEveryControlExplained();
     await user.click(await screen.findByRole("button", { name: "Read the current private data" }));
     expect(await screen.findByText("The current split matches the run’s recorded text hash.")).toBeVisible();
     expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body)).confirm_current_private).toBe(true);
@@ -97,6 +100,7 @@ describe("training data and targets", () => {
     const user = userEvent.setup();
     await user.selectOptions(screen.getByRole("combobox", { name: "Data to inspect" }), "stream");
     await user.selectOptions(screen.getByRole("combobox", { name: "Read from the stream" }), "next_batch");
+    expectEveryControlExplained();
     await user.click(screen.getByRole("button", { name: "Reproduce next batch" }));
     expect(await screen.findByText(/This weights-only snapshot has no saved batch generator/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Select a stream window" }));

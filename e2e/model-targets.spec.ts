@@ -64,15 +64,15 @@ test("private authored training data requires consent and preserves the real mas
   await expect(page).toHaveTitle("Model microscope · Model lab");
   const consent = page.getByRole("checkbox", { name: "Use this private model" });
   await expect(consent).not.toBeChecked();
-  await expect(page.getByRole("button", { name: "Read excerpt" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Read excerpt", exact: true })).toHaveCount(0);
   expect(reads).toHaveLength(0);
   await consent.press("Space");
   const panel = page.getByRole("region", { name: title });
-  await expect(panel.getByRole("button", { name: "Read excerpt" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Read excerpt", exact: true })).toBeVisible();
   expect(reads).toHaveLength(0);
 
   const waiting = wait();
-  await panel.getByRole("button", { name: "Read excerpt" }).press("Enter");
+  await panel.getByRole("button", { name: "Read excerpt", exact: true }).press("Enter");
   const reply = await waiting;
   expect(reply.ok(), await reply.text()).toBeTruthy();
   const evidence: TargetData = await reply.json();
@@ -124,7 +124,7 @@ test("real saved steps show native shifted batches, a snapshot window and access
   await mode.selectOption("stream");
   await stream.selectOption("next_batch");
   const initial = wait();
-  await panel.getByRole("button", { name: "Reproduce next batch" }).press("Enter");
+  await panel.getByRole("button", { name: "Reproduce next batch", exact: true }).press("Enter");
   await expect(panel.getByText("Checking recorded input files…")).toBeVisible();
   const first = await initial;
   expect(first.ok(), await first.text()).toBeTruthy();
@@ -181,20 +181,20 @@ test("real saved steps show native shifted batches, a snapshot window and access
   await expect(panel.getByRole("heading", { name: "Batch for update 1" })).toHaveCount(0);
   await mode.selectOption("stream");
   await stream.selectOption("next_batch");
-  await panel.getByRole("button", { name: "Reproduce next batch" }).press("Enter");
+  await panel.getByRole("button", { name: "Reproduce next batch", exact: true }).press("Enter");
   await expect(panel.getByText(/This weights-only snapshot has no saved batch generator/)).toBeVisible();
   await panel.getByRole("button", { name: "Select a stream window" }).press("Enter");
-  await panel.getByRole("button", { name: "Read stream window" }).press("Enter");
+  await panel.getByRole("button", { name: "Read stream window", exact: true }).press("Enter");
   await expect(panel.getByText(/verified stored IDs/)).toBeVisible();
 
   await page.getByRole("combobox", { name: "Saved step" }).selectOption("3");
   await expect(panel.getByText(/verified stored IDs/)).toHaveCount(0);
   await panel.getByRole("spinbutton", { name: "Characters", exact: true }).fill("1");
-  await panel.getByRole("button", { name: "Read excerpt" }).press("Enter");
+  await panel.getByRole("button", { name: "Read excerpt", exact: true }).press("Enter");
   await expect(panel.getByRole("heading", { name: "No next piece in this selection" })).toBeVisible();
   await mode.selectOption("stream");
   await panel.getByRole("spinbutton", { name: "First token offset" }).fill(String(native.tokens + 1));
-  await panel.getByRole("button", { name: "Read stream window" }).press("Enter");
+  await panel.getByRole("button", { name: "Read stream window", exact: true }).press("Enter");
   await expect(panel.getByRole("alert")).toContainText("The requested position is outside the saved data.");
   expect(problems).toEqual([]);
 });

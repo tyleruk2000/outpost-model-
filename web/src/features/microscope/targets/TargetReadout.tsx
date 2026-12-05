@@ -106,14 +106,14 @@ function PredictionStrip({ row, mask, position, onPosition }: { row: TargetRow; 
         <p className="targets-muted">{mask.enabled ? "Causal mask on" : "Causal mask off · later inputs are also visible"}</p>
       </div>
       <div className="targets-controls" role="group" aria-label="Step through prediction positions">
-        <button className="button button--small" type="button" disabled={selected === 0} onClick={() => setSelected(selected - 1)}>Previous prediction</button>
-        <button className="button button--small" type="button" disabled={selected === limit} onClick={() => setSelected(selected + 1)}>Next prediction</button>
+        <button className="button button--small" type="button" data-no-explain="selection" disabled={selected === 0} onClick={() => setSelected(selected - 1)}>Previous prediction</button>
+        <button className="button button--small" type="button" data-no-explain="selection" disabled={selected === limit} onClick={() => setSelected(selected + 1)}>Next prediction</button>
       </div>
     </div>
     <div className="targets-rail-layout">
       <div className="targets-rail-labels" aria-hidden="true"><small>Position</small><b>Input X</b><span>↓</span><b>Target Y</b></div>
       <div className="targets-rail" role="group" aria-label="Prediction positions" onKeyDown={keys} ref={track}>
-        {row.inputs.map((id, index) => <button key={`${index}:${id}`} className="targets-position"
+        {row.inputs.map((id, index) => <button key={`${index}:${id}`} className="targets-position" data-no-explain="selection"
           type="button" data-index={index} tabIndex={index === selected ? 0 : -1} aria-pressed={index === selected}
           aria-label={`Prediction at position ${mask.positions[index]! + 1}`} onClick={() => setSelected(index)}>
           <small>{mask.positions[index]! + 1}</small>
@@ -203,7 +203,7 @@ export function TargetReadout({ result, selectWindow, row: controlledRow, onRow,
   const batch = result.next_batch;
   if (batch.status === "unavailable") {
     return <Empty title="Next batch unavailable" hint={batch.reason ? explanations[batch.reason] : undefined}
-      action={<button className="button" type="button" onClick={selectWindow}>Select a stream window</button>} />;
+      action={<button className="button" type="button" data-no-explain="view" onClick={selectWindow}>Select a stream window</button>} />;
   }
 
   return <div className="targets-readout">
@@ -217,7 +217,7 @@ export function TargetReadout({ result, selectWindow, row: controlledRow, onRow,
             The saved batch is {result.saved_shape[0]} × {result.saved_shape[1]}. This view shows {result.shown_shape[0]} × {result.shown_shape[1]}.</p>
         </div>
         <div className="targets-controls" role="group" aria-label="Displayed batch rows">
-          {result.rows.map((row, index) => <button type="button" className="button button--small" key={row.batch_row}
+          {result.rows.map((row, index) => <button type="button" className="button button--small" data-no-explain="selection" key={row.batch_row}
             aria-pressed={index === selectedRow} onClick={() => setSelectedRow(index)}>Row {row.batch_row! + 1}</button>)}
         </div>
         <p className="targets-muted">Selected row starts at token offset {formatCount(active.stream_start!)}.
