@@ -16,17 +16,7 @@ from modellab.datasets.store import create_dataset, read_dataset
 from modellab.errors import LabError
 from modellab.training.runs import RunStore
 from test_datasets import make_source, snapshot, upload, wait_built
-from test_sources import make_pdf
-
-
-class Recorder:
-    """A bus that keeps what is published."""
-
-    def __init__(self) -> None:
-        self.events: list[dict] = []
-
-    def publish(self, event: dict) -> None:
-        self.events.append(event)
+from test_sources import Recorder, make_pdf
 
 
 def leftovers(lab) -> list[str]:
@@ -74,7 +64,7 @@ def test_a_build_reads_in_a_child_process(lab, tmp_path, child_reads):
     assert [(f["path"], f["chars"]) for f in info.files] == [("a.html", 9), ("doc.pdf", 9)]
     reads = [event for event in bus.events if event.get("stage") == "read"]
     assert [(event["done"], event["total"], event["label"]) for event in reads] == [(1, 2, "a.html"), (2, 2, "doc.pdf")]
-    assert bus.events[-1] == {"type": "dataset.ready", "dataset_id": made.id}
+    assert bus.wait_finished() == {"type": "dataset.ready", "dataset_id": made.id}
     assert leftovers(lab) == []
 
 
