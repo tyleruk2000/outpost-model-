@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatasetInfo, KindEstimate, KindInfo, RunConfig, RunInfo, SystemInfo, TokeniserInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
-import { controls } from "../../content/controls";
+import { trainControls as controls } from "../../content/controls/train";
 import kindsFixture from "./fixtures/kinds.json";
 import { TrainScreen } from "./TrainScreen";
 

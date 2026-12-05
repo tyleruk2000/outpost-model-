@@ -18,7 +18,9 @@
 import { type ReactNode, useId } from "react";
 import { Link } from "react-router";
 import { explanationFor, type Explanation, type Measured } from "../content/controls";
-import { glossaryAnchor } from "../features/guides/guideGlossary";
+// Each term's glossary heading id, kept up to date by the drift test, so that this
+// component does not carry the glossary itself into every screen's code.
+import glossaryAnchors from "../content/controls/glossaryAnchors.json";
 import { guideHref } from "../features/guides/guideSlugs";
 import { ContextHelp } from "./ContextHelp";
 import "./ControlHelp.css";
@@ -79,7 +81,7 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
 }
 
 function Term({ term }: { term: string }) {
-  const anchor = glossaryAnchor(term);
+  const anchor = (glossaryAnchors as Record<string, string>)[term];
   return anchor ? <Link to={guideHref("docs/glossary.md", anchor)}>{term}</Link> : <>{term}</>;
 }
 

@@ -21,6 +21,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
+import { glossaryAnchor } from "../../features/guides/guideGlossary";
 import { controls, drafts } from "../controls";
 import type { ControlExplanation } from "./types";
 
@@ -28,6 +29,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../../../..");
 const PENDING = path.join(here, "pending.json");
 const REGISTRY = path.join(here, "registry.json");
+const ANCHORS = path.join(here, "glossaryAnchors.json");
 
 interface InventoryRecord {
   file: string; line: number; component: string; type: string; label: string;
@@ -82,7 +84,7 @@ function glossaryNames(): Set<string> {
 }
 
 const records = inventory();
-const registry = controls as Record<string, ControlExplanation>;
+const registry: Readonly<Record<string, ControlExplanation>> = controls;
 const pending = JSON.parse(fs.readFileSync(PENDING, "utf8")) as Pending;
 
 /** Every string in an entry, with where it is, so an empty one can be named. */
@@ -143,7 +145,8 @@ it("links every control and acting button to the registry, or lists it as pendin
     if (listed > count) stale.push(`${key} (${listed - count} no longer pending: remove from pending.json)`);
   }
   const remaining = [...waiting.values()].reduce((sum, count) => sum + count, 0);
-  console.info(`Controls registry: ${Object.keys(registry).length} entries; ${remaining} controls and buttons still pending, and ${pending.serverFields.length} server fields.`);
+  // Printed directly: Vitest keeps console output of passing tests to itself.
+  process.stdout.write(`Controls registry: ${Object.keys(registry).length} entries; ${remaining} controls and buttons still pending, and ${pending.serverFields.length} server fields.\n`);
   expect(problems).toEqual([]);
   // A control here is new or changed: add a registry entry and link it (see README.md).
   expect(unlisted).toEqual([]);
@@ -171,9 +174,21 @@ it("uses every entry and every draft", () => {
   expect(twice).toEqual([]);
 });
 
-it("keeps registry.json, the copy the server test reads, up to date", () => {
-  const current = `${JSON.stringify({ controls: registry, drafts: Object.keys(drafts).sort() }, null, 1)}\n`;
-  if (process.env.UPDATE_CONTROLS_REGISTRY === "1") fs.writeFileSync(REGISTRY, current);
+/** Write `file` from the registry when asked, else check it matches. */
+function generated(file: string, value: unknown) {
+  const current = `${JSON.stringify(value, null, 1)}\n`;
+  if (process.env.UPDATE_CONTROLS_REGISTRY === "1") fs.writeFileSync(file, current);
   // Regenerate with: UPDATE_CONTROLS_REGISTRY=1 pnpm vitest run src/content/controls
-  expect(fs.existsSync(REGISTRY) ? fs.readFileSync(REGISTRY, "utf8") : "").toBe(current);
+  expect(fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "", path.basename(file)).toBe(current);
+}
+
+it("keeps registry.json, the copy the server test reads, up to date", () => {
+  generated(REGISTRY, { controls: registry, drafts: Object.keys(drafts).sort() });
+});
+
+it("keeps glossaryAnchors.json, the glossary link for each term, up to date", () => {
+  const terms = [...new Set(Object.values(registry).flatMap(entry => "term" in entry && entry.term ? [entry.term] : []))].sort();
+  const anchors = Object.fromEntries(terms.map(term => [term, glossaryAnchor(term) ?? ""]));
+  expect(Object.entries(anchors).filter(([, anchor]) => !anchor).map(([term]) => term)).toEqual([]);
+  generated(ANCHORS, anchors);
 });

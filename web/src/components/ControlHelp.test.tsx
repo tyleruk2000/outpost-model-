@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
-import { controls } from "../content/controls";
+import { trainControls as controls } from "../content/controls/train";
 import { fakeFetch } from "../test/fakes";
 import { renderWithApp } from "../test/render";
 import { ControlHelp, Explained } from "./ControlHelp";
