@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { writeFile } from "node:fs/promises";
+import { lstat, realpath, rm, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type APIResponse, type Locator, type Page, type TestInfo } from "@playwright/test";
 import type { ChatRequest, ChatStepEvent, DoneEvent, PromptEvent } from "../web/src/api/types";
@@ -301,13 +302,17 @@ for item in trace["exchanges"]:
     exchange.finish("complete", None, {"terminal_observed": terminal["done"], "stop_reason": terminal["done_reason"]})
     session.detach(connection)
 session.finish("followup", "complete")
-print(json.dumps({"trace": trace, "history": store.list()}))
+node = (Path(folder) / "captures" / sid).stat()
+print(json.dumps({"trace": trace, "history": store.list(), "capture_identity": [node.st_dev, node.st_ino]}))
 `;
 
 test("reads the two authored tool exchanges from Recorder without a live provider", async ({ page, context, request, baseURL }, info) => {
   page.setDefaultTimeout(15_000);
   const folder = assertDisposableDataDir(process.env.MODELLAB_E2E_DATA);
-  const sid = "authored-context-trace";
+  const sid = `authored-context-${randomUUID()}`;
+  const captureRoot = resolve(folder, "captures");
+  const capture = resolve(captureRoot, sid);
+  let captureIdentity: [number, number] | undefined;
   const origin = new URL(baseURL!).origin;
   const errors: string[] = [];
   const writes: string[] = [];
@@ -318,60 +323,75 @@ test("reads the two authored tool exchanges from Recorder without a live provide
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
   page.on("request", outgoing => { if (outgoing.method() !== "GET") writes.push(outgoing.url()); });
-  const { trace, history } = JSON.parse(execFileSync(python, [
-    "-B", "-c", recordFixture, folder, sid, resolve("../examples/context/request_trace.py"),
-  ], { cwd: server, env: { ...process.env, PYTHONPATH: server }, encoding: "utf8" }));
+  try {
+    const { trace, history, capture_identity } = JSON.parse(execFileSync(python, [
+      "-B", "-c", recordFixture, folder, sid, resolve("../examples/context/request_trace.py"),
+    ], { cwd: server, env: { ...process.env, PYTHONPATH: server }, encoding: "utf8" }));
+    captureIdentity = capture_identity;
 
-  // Setup status alone is inert. The real detail and raw bodies come from the
-  // disposable CaptureStore, with no setup probe into the owner's model store.
-  await context.route(url => url.origin === origin && url.pathname === "/api/recorder", route => {
-    expect(route.request().method()).toBe("GET");
-    return route.fulfill({ json: { setup: { source_revision: "Authored protocol example", capture_root: resolve(folder, "captures"),
-      prepared: {}, missing_prepared_assets: ["outpost", "helper"] }, runtime: { state: "stopped", session_id: null },
-    history, operation: null } });
-  });
+    // Setup status alone is inert. The real detail and raw bodies come from the
+    // disposable CaptureStore, with no setup probe into the owner's model store.
+    await context.route(url => url.origin === origin && url.pathname === "/api/recorder", route => {
+      expect(route.request().method()).toBe("GET");
+      return route.fulfill({ json: { setup: { source_revision: "Authored protocol example", capture_root: resolve(folder, "captures"),
+        prepared: {}, missing_prepared_assets: ["outpost", "helper"] }, runtime: { state: "stopped", session_id: null },
+      history, operation: null } });
+    });
 
-  await page.goto(`/guides/concepts-context#${section}`);
-  await expect(page.getByRole("heading", { name: "Follow one question through saved inputs", exact: true })).toBeVisible();
-  await expect(page.getByText(/Authored protocol example with scripted replies/)).toBeVisible();
-  await checkLayouts(page, info, "context-guide", page.getByRole("heading", { name: "Follow one question through saved inputs", exact: true }));
-  await page.getByRole("link", { name: "Read the offline example’s source", exact: true }).press("Enter");
-  await expect(page.getByRole("heading", { name: "request_trace.py", exact: true })).toBeVisible();
+    await page.goto(`/guides/concepts-context#${section}`);
+    await expect(page.getByRole("heading", { name: "Follow one question through saved inputs", exact: true })).toBeVisible();
+    await expect(page.getByText(/Authored protocol example with scripted replies/)).toBeVisible();
+    await checkLayouts(page, info, "context-guide", page.getByRole("heading", { name: "Follow one question through saved inputs", exact: true }));
+    await page.getByRole("link", { name: "Read the offline example’s source", exact: true }).press("Enter");
+    await expect(page.getByRole("heading", { name: "request_trace.py", exact: true })).toBeVisible();
 
-  await page.goto(`/recorder?session=${sid}&turn=followup&stage=messages`);
-  await expect(page.getByText("Scripted replies and a local register read", { exact: true })).toBeVisible();
-  const openMessage = async (name: string) => page.locator("summary").filter({ hasText: name }).press("Enter");
-  await openMessage("Message 2 · user");
-  await expect(page.getByLabel("Message 2 content")).toHaveText("Use the Falcon note for the next question.");
-  await openMessage("Message 3 · assistant");
-  await expect(page.getByLabel("Message 3 content")).toHaveText("The next question is about Falcon.");
-  await page.getByRole("button", { name: /Ollama exchanges/ }).press("Enter");
-  await expect(page.getByRole("heading", { name: "Model tool-call fields in order" })).toBeVisible();
-  await expect(page.getByText(/Per-message token counts, hidden reasoning/)).toBeVisible();
+    await page.goto(`/recorder?session=${sid}&turn=followup&stage=messages`);
+    await expect(page.getByText("Scripted replies and a local register read", { exact: true })).toBeVisible();
+    const openMessage = async (name: string) => page.locator("summary").filter({ hasText: name }).press("Enter");
+    await openMessage("Message 2 · user");
+    await expect(page.getByLabel("Message 2 content")).toHaveText("Use the Falcon note for the next question.");
+    await openMessage("Message 3 · assistant");
+    await expect(page.getByLabel("Message 3 content")).toHaveText("The next question is about Falcon.");
+    await page.getByRole("button", { name: /Ollama exchanges/ }).press("Enter");
+    await expect(page.getByRole("heading", { name: "Model tool-call fields in order" })).toBeVisible();
+    await expect(page.getByText(/Per-message token counts, hidden reasoning/)).toBeVisible();
 
-  for (const [index, item] of trace.exchanges.entries()) {
-    await enter(page, `Exchange ${index + 1} · POST /api/chat`);
-    for (const kind of ["request", "response"] as const) {
-      await page.getByText(`Raw ${kind} body · ${item[`${kind}_bytes`]} bytes`, { exact: true }).press("Enter");
-      const download = page.getByRole("link", { name: `Download exact ${kind} bytes`, exact: true });
-      const href = await download.getAttribute("href");
-      const original = await request.get(href!);
-      expect(original.ok()).toBeTruthy();
-      expect(await original.body()).toEqual(Buffer.from(item[kind]));
+    for (const [index, item] of trace.exchanges.entries()) {
+      await enter(page, `Exchange ${index + 1} · POST /api/chat`);
+      for (const kind of ["request", "response"] as const) {
+        await page.getByText(`Raw ${kind} body · ${item[`${kind}_bytes`]} bytes`, { exact: true }).press("Enter");
+        const download = page.getByRole("link", { name: `Download exact ${kind} bytes`, exact: true });
+        const href = await download.getAttribute("href");
+        const original = await request.get(href!);
+        expect(original.ok()).toBeTruthy();
+        expect(await original.body()).toEqual(Buffer.from(item[kind]));
+      }
+    }
+    await expect(page.getByLabel("Model reply text")).toHaveText("Falcon uses three servers [1].");
+
+    const messageStage = page.getByRole("button", { name: /Messages and tools/ });
+    await messageStage.press("Enter");
+    await expect(messageStage).toHaveAttribute("aria-current", "step");
+    await enter(page, "Exchange 2 · POST /api/chat");
+    await openMessage("Message 5 · assistant");
+    await expect(page.getByRole("heading", { name: "Tool calls carried in this message" })).toBeVisible();
+    await openMessage("Message 6 · tool");
+    await expect(page.getByLabel("Message 6 content")).toHaveText(JSON.parse(trace.exchanges[1].request).messages[5].content);
+    await checkLayouts(page, info, "recorded-tool-result", page.getByLabel("Message 6 content"));
+    await writeFile(info.outputPath("authored-tool-trace.json"), JSON.stringify(trace, null, 2));
+    expect(writes).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {
+    // The fixture process has exited. Remove only its uniquely named capture;
+    // never manufacture runtime pairing or clear another session's evidence.
+    assertDisposableDataDir(folder);
+    if (captureIdentity) {
+      if (await realpath(captureRoot) !== captureRoot) throw new Error("Capture root changed before fixture cleanup");
+      const node = await lstat(capture);
+      if (!node.isDirectory() || node.dev !== captureIdentity[0] || node.ino !== captureIdentity[1]) {
+        throw new Error("Authored capture identity changed; preserve it for review");
+      }
+      await rm(capture, { recursive: true });
     }
   }
-  await expect(page.getByLabel("Model reply text")).toHaveText("Falcon uses three servers [1].");
-
-  const messageStage = page.getByRole("button", { name: /Messages and tools/ });
-  await messageStage.press("Enter");
-  await expect(messageStage).toHaveAttribute("aria-current", "step");
-  await enter(page, "Exchange 2 · POST /api/chat");
-  await openMessage("Message 5 · assistant");
-  await expect(page.getByRole("heading", { name: "Tool calls carried in this message" })).toBeVisible();
-  await openMessage("Message 6 · tool");
-  await expect(page.getByLabel("Message 6 content")).toHaveText(JSON.parse(trace.exchanges[1].request).messages[5].content);
-  await checkLayouts(page, info, "recorded-tool-result", page.getByLabel("Message 6 content"));
-  await writeFile(info.outputPath("authored-tool-trace.json"), JSON.stringify(trace, null, 2));
-  expect(writes).toEqual([]);
-  expect(errors).toEqual([]);
 });

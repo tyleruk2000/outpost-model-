@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { lstat, realpath, rm } from "node:fs/promises";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type Locator, type Page, type TestInfo } from "@playwright/test";
@@ -136,7 +138,6 @@ test("opens the real neuron index and executes the programmes from Explore's A a
   expect(problems).toEqual([]);
 });
 
-const sid = "authored-recorder-teaching";
 const fixture = `from pathlib import Path
 import json, sys
 from modellab.recorder.capture import CaptureStore
@@ -163,11 +164,16 @@ write('one', 'Café hours?', '/api/chat', first + b' ' * 65536 + b'\\n' + last, 
 write('two', 'Continue?', '/v1/chat/completions', b'data: {"choices":[{"delta":{"content":"Half"}}]}\\n\\n', 'partial', {})
 session.begin('three', 'Absent reading?')
 session.finish('three', 'complete', {'message': {'state': 'nothing-found', 'blocks': [], 'sources': []}})
-print(json.dumps(store.list()))
+node = (Path(sys.argv[1]) / "captures" / sys.argv[2]).stat()
+print(json.dumps({"history": store.list(), "capture_identity": [node.st_dev, node.st_ino]}))
 `;
 
 test("reads real Recorder capture files and follows the fixture-first guide without an Outpost session", async ({ page, context, baseURL }, info) => {
   const data = assertDisposableDataDir(process.env.MODELLAB_E2E_DATA);
+  const sid = `authored-teaching-${randomUUID()}`;
+  const captureRoot = resolve(data, "captures");
+  const capture = resolve(captureRoot, sid);
+  let captureIdentity: [number, number] | undefined;
   const problems = health(page, baseURL!);
   const mutations: string[] = [];
   const origin = new URL(baseURL!).origin;
@@ -176,48 +182,62 @@ test("reads real Recorder capture files and follows the fixture-first guide with
     const path = new URL(outgoing.url()).pathname;
     if (outgoing.method() !== "GET" && path.startsWith("/api/recorder")) mutations.push(path);
   });
-  const script = resolve(mkdtempSync(resolve(data, "recorder-test-")), "make-capture.py");
-  writeFileSync(script, fixture, { mode: 0o600 });
-  const history = JSON.parse(runPython(script, [data, sid]));
-  // Only setup status is supplied here, so the app never probes the user's model store.
-  // The selected capture, messages and bodies are read through the actual lab endpoints.
-  await context.route(url => url.origin === origin && url.pathname === "/api/recorder", route => {
-    expect(route.request().method()).toBe("GET");
-    return route.fulfill({ json: { setup: { source_revision: "Authored fixture", capture_root: resolve(data, "captures"),
-      prepared: {}, missing_prepared_assets: ["outpost", "helper"] }, runtime: { state: "stopped", session_id: null },
-    history, operation: null } });
-  });
+  try {
+    const script = resolve(mkdtempSync(resolve(data, "recorder-test-")), "make-capture.py");
+    writeFileSync(script, fixture, { mode: 0o600 });
+    const { history, capture_identity } = JSON.parse(runPython(script, [data, sid]));
+    captureIdentity = capture_identity;
+    // Only setup status is supplied here, so the app never probes the user's model store.
+    // The selected capture, messages and bodies are read through the actual lab endpoints.
+    await context.route(url => url.origin === origin && url.pathname === "/api/recorder", route => {
+      expect(route.request().method()).toBe("GET");
+      return route.fulfill({ json: { setup: { source_revision: "Authored fixture", capture_root: resolve(data, "captures"),
+        prepared: {}, missing_prepared_assets: ["outpost", "helper"] }, runtime: { state: "stopped", session_id: null },
+      history, operation: null } });
+    });
 
-  await page.goto("/recorder?view=ask");
-  const askGuide = page.getByRole("link", { name: "Run a question from a terminal" });
-  await expect(askGuide).toBeVisible();
-  await askGuide.press("Enter");
-  await expect(page).toHaveURL(/\/guides\/outpost-recorder#run-a-question-from-a-terminal$/);
-  await expect(page.getByRole("heading", { name: "Run a question from a terminal" })).toBeVisible();
+    await page.goto("/recorder?view=ask");
+    const askGuide = page.getByRole("link", { name: "Run a question from a terminal" });
+    await expect(askGuide).toBeVisible();
+    await askGuide.press("Enter");
+    await expect(page).toHaveURL(/\/guides\/outpost-recorder#run-a-question-from-a-terminal$/);
+    await expect(page.getByRole("heading", { name: "Run a question from a terminal" })).toBeVisible();
 
-  await page.goto(`/recorder?session=${sid}&turn=one&stage=messages`);
-  await expect(page).toHaveTitle(/Model lab/);
-  await page.locator("summary").filter({ hasText: "Message 1 · system" }).press("Enter");
-  await expect(page.getByText("Use the manual.", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: /Supplied passages/ }).press("Enter");
-  await expect(page.getByText(/No unique passage pack could be classified/)).toBeVisible();
-  await page.getByRole("button", { name: /Ollama exchanges/ }).press("Enter");
-  await expect(page.getByText(/Only complete events in this preview/)).toBeVisible();
-  await page.getByText(/Raw response body/).press("Enter");
-  await expect(page.getByRole("link", { name: "Download exact response bytes" })).toHaveAttribute("href", /\/response\?download=true$/);
-  const guide = page.getByRole("link", { name: "Check one native exchange from its saved bodies" });
-  await proveLayouts(page, guide.locator(".."), "recorder-native-body-pair", info);
-  await guide.press("Enter");
-  await expect(page).toHaveURL(/\/guides\/outpost-recorder#check-one-native-exchange-from-its-saved-bodies$/);
-  await expect(page.getByRole("heading", { name: "Check one native exchange from its saved bodies" })).toBeVisible();
+    await page.goto(`/recorder?session=${sid}&turn=one&stage=messages`);
+    await expect(page).toHaveTitle(/Model lab/);
+    await page.locator("summary").filter({ hasText: "Message 1 · system" }).press("Enter");
+    await expect(page.getByText("Use the manual.", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /Supplied passages/ }).press("Enter");
+    await expect(page.getByText(/No unique passage pack could be classified/)).toBeVisible();
+    await page.getByRole("button", { name: /Ollama exchanges/ }).press("Enter");
+    await expect(page.getByText(/Only complete events in this preview/)).toBeVisible();
+    await page.getByText(/Raw response body/).press("Enter");
+    await expect(page.getByRole("link", { name: "Download exact response bytes" })).toHaveAttribute("href", /\/response\?download=true$/);
+    const guide = page.getByRole("link", { name: "Check one native exchange from its saved bodies" });
+    await proveLayouts(page, guide.locator(".."), "recorder-native-body-pair", info);
+    await guide.press("Enter");
+    await expect(page).toHaveURL(/\/guides\/outpost-recorder#check-one-native-exchange-from-its-saved-bodies$/);
+    await expect(page.getByRole("heading", { name: "Check one native exchange from its saved bodies" })).toBeVisible();
 
-  await page.goto(`/recorder?session=${sid}&turn=two&stage=rounds`);
-  await expect(page.getByText(/uses the compatibility format/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Practise with the authored native body pair" })).toBeVisible();
-  await page.getByLabel("Recorded turn").selectOption("three");
-  await page.getByRole("button", { name: /Outpost answer/ }).press("Enter");
-  await expect(page.getByText(/Zero recorded generation exchanges/)).toBeVisible();
-  await expect(page.getByText(/It made zero model calls/)).toBeVisible();
-  expect(mutations).toEqual([]);
-  expect(problems).toEqual([]);
+    await page.goto(`/recorder?session=${sid}&turn=two&stage=rounds`);
+    await expect(page.getByText(/uses the compatibility format/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Practise with the authored native body pair" })).toBeVisible();
+    await page.getByLabel("Recorded turn").selectOption("three");
+    await page.getByRole("button", { name: /Outpost answer/ }).press("Enter");
+    await expect(page.getByText(/Zero recorded generation exchanges/)).toBeVisible();
+    await expect(page.getByText(/It made zero model calls/)).toBeVisible();
+    expect(mutations).toEqual([]);
+    expect(problems).toEqual([]);
+  } finally {
+    // This offline fixture owns no runtime pairing or other capture session.
+    assertDisposableDataDir(data);
+    if (captureIdentity) {
+      if (await realpath(captureRoot) !== captureRoot) throw new Error("Capture root changed before fixture cleanup");
+      const node = await lstat(capture);
+      if (!node.isDirectory() || node.dev !== captureIdentity[0] || node.ino !== captureIdentity[1]) {
+        throw new Error("Authored capture identity changed; preserve it for review");
+      }
+      await rm(capture, { recursive: true });
+    }
+  }
 });

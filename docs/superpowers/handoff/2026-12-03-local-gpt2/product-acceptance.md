@@ -1,7 +1,8 @@
 # Local GPT-2 product acceptance
 
-Status: normal API and browser components independently accepted; fault recovery
-and final production approval remain pending. This is not a release receipt.
+Status: normal API, browser and fault recovery components independently accepted;
+queue replacement and final production approval remain pending. This is not a
+release receipt.
 
 ## Exact execution boundary
 
@@ -48,9 +49,12 @@ prefix and settled cleanup. The subsequent storage stage failed its assertion
 because it counted `launch.json` metadata as actual process launch. Raw records
 show an additional registered constructor that explicitly never attempted launch;
 an independent audit confirmed that prelaunch boundary and preserved prefix. A
-separately reviewed recovery helper is being prepared. The failed stage
-record remains intact. Changed owned-base refusal and unchanged-goal recovery
-have not run yet.
+separately reviewed successor helper recorded an explicit reconciliation while
+retaining the failed stage. Actual changed-owned-base refusal and subsequent
+unchanged-goal40 recovery passed. Independent audit matched all41 saved states
+to the control, verified unchanged sources/bases/prefix and confirmed recorded
+process cleanup and the current settlement guard. See the archived successor
+evidence linked below.
 
 The queue-replacement helper is reviewed but not executed. The harmless scheduler
 custody test passed, and nine existing cancellation/injected-memory checks passed;

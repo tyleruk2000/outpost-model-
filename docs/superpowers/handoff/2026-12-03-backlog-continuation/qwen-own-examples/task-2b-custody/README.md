@@ -38,3 +38,10 @@ The author recorded180 joined checks; independent review passed51 focused
 checks and three further substitution probes. Actual process ownership and
 native execution remain the next separate component; synthetic records do not
 establish those outcomes.
+
+Component3b4b is accepted only for retained parent construction and confirmed
+cleanup before launch. Independent review passed23 focused checks and two
+further scheduler probes. The positive command/output bridge is unexecuted;
+canonical output parsing and dependency retention remain explicit requirements
+before that path can be accepted. The supervisor and shared admission hook are
+still absent, so this component grants no execution readiness.

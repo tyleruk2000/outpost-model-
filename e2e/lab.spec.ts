@@ -117,7 +117,7 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
   });
 
   await test.step("the loss chart has points and a sample is shown", async () => {
-    await expectLossChartFromStep1To40(page);
+    await expectLossChartFromStep0To40(page);
     const samples = page.getByRole("region", { name: "Samples" });
     await expect(samples.getByText(/Step 40 · validation loss/)).toBeVisible();
     await expect(samples.getByRole("slider", { name: "Sample at evaluation" })).toBeVisible();
@@ -126,7 +126,7 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
   await test.step("after a reload the run still shows its loss chart, read from disk", async () => {
     await page.reload();
     await expect(page.getByRole("region", { name: "Run status" }).getByText("Finished", { exact: true })).toBeVisible();
-    await expectLossChartFromStep1To40(page);
+    await expectLossChartFromStep0To40(page);
   });
 
   await test.step("open it in Explore, run a prompt, and see a 2 by 2 grid of heads", async () => {
@@ -245,13 +245,15 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
   });
 });
 
-/** The loss chart reads, with the keyboard, from step 1 to step 40. */
-async function expectLossChartFromStep1To40(page: Page): Promise<void> {
+/** The loss chart reads, with the keyboard, from starting step 0 to step 40. */
+async function expectLossChartFromStep0To40(page: Page): Promise<void> {
   const loss = page.getByRole("region", { name: "Loss" });
   const chart = loss.getByRole("group", { name: "Loss against step: use the arrow keys to read the values" });
   await expect(chart).toBeVisible();
   await expect(loss.getByRole("list", { name: "Latest values" })).toContainText("Validation loss");
   await chart.press("Home");
+  await expect(loss.getByText("Step 0: Selected step. No measurement at this step.", { exact: true })).toBeVisible();
+  await chart.press("ArrowRight");
   await expect(loss.getByText(/^Step 1: (?:Selected step\. )?Update batch loss \d/)).toBeVisible();
   await chart.press("End");
   await expect(loss.getByText(/^Step 40: (?:Selected step\. )?Update batch loss \d/)).toBeVisible();
@@ -409,6 +411,8 @@ test("previews and confirms a local data reset without accidental keyboard submi
   const made = await request.post("/api/datasets", { data: { name: "Reset check", sources: [{ type: "sample" }] } });
   expect(made.ok()).toBeTruthy();
   const id = (await made.json()).id;
+  await expect.poll(async () => (await (await request.get(`/api/datasets/${id}`)).json()).status).toBe("ready");
+  await expect.poll(async () => (await (await request.get("/api/tasks")).json()).tasks).toEqual([]);
   await expect.poll(async () => {
     const runs = await (await request.get("/api/runs")).json();
     return runs.some((run: { status: string }) => ["running", "queued", "paused"].includes(run.status));
@@ -423,7 +427,10 @@ test("previews and confirms a local data reset without accidental keyboard submi
   await confirmation.fill("DELETE MODEL LAB DATA");
   await page.keyboard.press("Enter");
   expect((await request.get(`/api/datasets/${id}`)).ok()).toBeTruthy();
+  const resetResponse = page.waitForResponse(response => new URL(response.url()).pathname === "/api/settings/reset" && response.request().method() === "POST");
   await remove.click();
+  const resetResult = await resetResponse;
+  expect(resetResult.ok(), resetResult.ok() ? undefined : await resetResult.text()).toBeTruthy();
   await expect.poll(async () => (await (await request.get("/api/datasets")).json()).length).toBe(0);
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await expect(section.getByRole("button", { name: "Preview deletion" })).toBeVisible();
