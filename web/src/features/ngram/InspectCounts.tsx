@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, streamPost } from "../../api/client";
 import { VisualReading } from "../../components/VisualReading";
 import { BarList } from "../../components/BarList";
+import { Explained } from "../../components/ControlHelp";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { LearningFlow } from "../../components/LearningFlow";
 import { usePrivateModelConsent } from "../../components/PrivateModelConsent";
@@ -165,11 +166,11 @@ export function InspectCounts({ model, limits }: { model: Model; limits: Limits 
     <section className="ngram-section" aria-labelledby="counts-heading"><h2 id="counts-heading">Fitted counts</h2>
       <p>A lookup reads one saved row. Enter the start of some text and ask which token might follow. This model uses up to {model.order - 1} preceding {model.order === 2 ? "token" : "tokens"}.</p>
       {model.order === 3 && <p>A one-token prompt uses the saved one-token row. An unseen two-token history gives every token an equal chance, even if its last token has a familiar row.</p>}
-      <label>Prompt<textarea value={prompt} onChange={e => edit(e.target.value)} rows={3} /></label>
+      <Explained id="ngram.counts.prompt">{control => <label>Prompt<textarea {...control} value={prompt} onChange={e => edit(e.target.value)} rows={3} /></label>}</Explained>
       <p>{prompt.length === 0 ? "Enter some text to look up a history." : !fitsPrompt ? `Shorten the prompt to ${limits.max_prompt_bytes.toLocaleString()} UTF-8 bytes.` : transcript ? "Further lookups and draws use the exact IDs of your completed text. Editing the prompt starts a new sequence." : "The model reads the tokens of your prompt directly."}</p>
-      <label>Candidate token ID<input type="number" min="0" max={model.vocab_size - 1} value={candidate} onChange={e => { setCandidate(e.target.value); setResult(undefined); setFailure(undefined); }} disabled={!!mode} /></label>
+      <Explained id="ngram.counts.candidate">{control => <label>Candidate token ID<input {...control} type="number" min="0" max={model.vocab_size - 1} value={candidate} onChange={e => { setCandidate(e.target.value); setResult(undefined); setFailure(undefined); }} disabled={!!mode} /></label>}</Explained>
       <p>Leave blank for the likeliest token, or enter any ID from 0 to {model.vocab_size - 1}, including one absent from the chart.</p>
-      <button className="button" disabled={!fitsPrompt || !validCandidate || !!mode} onClick={() => void inspect()}>Inspect counts</button>
+      <Explained action="ngram.counts.inspect">{control => <button {...control} className="button" disabled={!fitsPrompt || !validCandidate || !!mode} onClick={() => void inspect()}>Inspect counts</button>}</Explained>
       {mode === "inspect" && <p role="status">Looking up the saved row…</p>}
       {failure?.action === "inspect" && <ErrorState error={failure.cause} retry={() => void inspect(failure.draw)} />}
       {result && transcript && transcript.ids.length > limits.max_prompt_ids && <p>For this long sequence the lookup can submit up to {limits.max_prompt_ids.toLocaleString()} ending IDs. The complete history used by this model fits inside that ending.</p>}
@@ -179,28 +180,28 @@ export function InspectCounts({ model, limits }: { model: Model; limits: Limits 
     <section className="ngram-section" aria-labelledby="continue-heading"><h2 id="continue-heading">Continue the text</h2>
       <p>Draw a next token, append its ID, then use the new ending as the next history. This repeats patterns in the training text. Following instructions would require different training.</p>
       <fieldset className="ngram-fields" disabled={!!mode}><legend>Sampling controls</legend>
-        <label>Seed<input type="number" step="1" value={seed} onChange={e => setSeed(e.target.value)} /></label>
-        <label>Temperature<input type="number" min="0" step="any" value={temperature} onChange={e => setTemperature(e.target.value)} /></label>
-        <label>Top-k<input type="number" min="0" max={model.vocab_size} value={topK} onChange={e => setTopK(e.target.value)} /></label>
-        <label>New tokens<input type="number" min="1" max={limits.max_new_tokens} value={budget} onChange={e => setBudget(e.target.value)} /></label>
+        <Explained id="ngram.draw.seed">{control => <label>Seed<input {...control} type="number" step="1" value={seed} onChange={e => setSeed(e.target.value)} /></label>}</Explained>
+        <Explained id="ngram.draw.temperature">{control => <label>Temperature<input {...control} type="number" min="0" step="any" value={temperature} onChange={e => setTemperature(e.target.value)} /></label>}</Explained>
+        <Explained id="ngram.draw.top_k">{control => <label>Top-k<input {...control} type="number" min="0" max={model.vocab_size} value={topK} onChange={e => setTopK(e.target.value)} /></label>}</Explained>
+        <Explained id="ngram.draw.new_tokens">{control => <label>New tokens<input {...control} type="number" min="1" max={limits.max_new_tokens} value={budget} onChange={e => setBudget(e.target.value)} /></label>}</Explained>
       </fieldset>
       <p>At temperature 1 the draw uses the fitted chances unless top-k removes candidates. Lower temperatures favour likely tokens. Zero chooses a likeliest token. Leave top-k blank to keep all candidates. Each request starts its own sequence of random draws from the seed.</p>
       <p>The request limit is {limits.max_new_tokens.toLocaleString()} new tokens per request, bounding CPU work and the stream size. Try 1 first to see one decision. These controls leave the table and its held-back score unchanged.</p>
       <fieldset disabled={!!mode} className="ngram-consent">{consent.notice}</fieldset>
-      <div className="ngram-actions"><button ref={continueButton} className="button button--primary" disabled={!fitsPrompt || !validSampling || consent.blocked || !!mode} onClick={() => void generate()}>Continue text</button>
-        {mode === "generate" && <button className="button" onClick={stop}>Stop</button>}
+      <div className="ngram-actions"><Explained action="ngram.draw.continue">{control => <button {...control} ref={continueButton} className="button button--primary" disabled={!fitsPrompt || !validSampling || consent.blocked || !!mode} onClick={() => void generate()}>Continue text</button>}</Explained>
+        {mode === "generate" && <Explained action="ngram.draw.stop">{control => <button {...control} className="button" onClick={stop}>Stop</button>}</Explained>}
       </div>
       <p role="status">{mode === "generate" ? `${count} tokens drawn in this batch…` : status}</p>
       {failure?.action === "generate" && <ErrorState error={failure.cause} retry={validSampling && !consent.blocked ? () => void generate() : undefined} />}
       {transcript && <div className="ngram-result"><h3>Decoded text</h3>
         <pre aria-label="Decoded text">{transcript.text}</pre>
         <details><summary>Exact token IDs ({transcript.ids.length})</summary><p>{transcript.ids.join(", ")}</p></details>
-        {draw && <><label>Draw in the last batch<input type="number" min={1} max={draws.length} value={drawIndex + 1} onChange={e => {
+        {draw && <><Explained id="ngram.draw.which">{control => <label>Draw in the last batch<input {...control} type="number" min={1} max={draws.length} value={drawIndex + 1} onChange={e => {
           const index = Number(e.target.value) - 1; if (Number.isInteger(index) && index >= 0 && index < draws.length) setDrawIndex(index);
-        }} /></label>
+        }} /></label>}</Explained>
           <p>History {draw.history_ids.join(", ")} → {visibleText(draw.token.text)} (ID {draw.token.id}). Fitted chance {percentage(draw.fitted_probability)}, chance after sampling controls {percentage(draw.sampled_probability)}.</p>
-          <button className="button" disabled={!!mode} onClick={() => void inspect(draw)}>Inspect this draw’s counts</button></>}
-        <button className="button" onClick={() => edit(prompt)}>Return to the original prompt</button>
+          <Explained action="ngram.draw.inspect_draw">{control => <button {...control} className="button" disabled={!!mode} onClick={() => void inspect(draw)}>Inspect this draw’s counts</button>}</Explained></>}
+        <Explained action="ngram.draw.reset">{control => <button {...control} className="button" onClick={() => edit(prompt)}>Return to the original prompt</button>}</Explained>
       </div>}
     </section>
   </>;

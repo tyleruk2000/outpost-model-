@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../../api/client";
 import { ContextHelp } from "../../components/ContextHelp";
+import { Explained } from "../../components/ControlHelp";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { typeLabel } from "../tokenisers/queries";
@@ -18,7 +19,7 @@ function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: L
   const [failure, setFailure] = useState<{ error: unknown; action: "export" | "delete" }>();
   const [notice, setNotice] = useState("");
   const download = useRef<HTMLButtonElement>(null);
-  const remove = useRef<HTMLButtonElement>(null);
+  const confirmOpener = useRef<HTMLButtonElement>(null);
   const confirmation = useRef<HTMLButtonElement>(null);
   const work = useRef<AbortController | null>(null);
   useEffect(() => () => work.current?.abort(), []);
@@ -68,8 +69,8 @@ function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: L
       <Fingerprints evidence={entry.input_evidence} />
     </>}
     <div className="ngram-actions">
-      {!("error" in entry) && <button ref={download} className="button" disabled={busy} onClick={() => void act("export")}>Export model</button>}
-      <button ref={remove} className="button" disabled={busy || confirm} onClick={() => { setFailure(undefined); setConfirm(true); }}>Delete model</button>
+      {!("error" in entry) && <Explained action="ngram.saved.export">{control => <button {...control} ref={download} className="button" disabled={busy} onClick={() => void act("export")}>Export model</button>}</Explained>}
+      <Explained action="ngram.saved.delete">{control => <button {...control} ref={confirmOpener} className="button" disabled={busy || confirm} onClick={() => { setFailure(undefined); setConfirm(true); }}>Delete model</button>}</Explained>
     </div>
     {!("error" in entry) && <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
       <p>The exported JSON keeps the table and tokeniser so you can repeat a lookup or draw in the terminal.</p>
@@ -81,8 +82,8 @@ function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: L
     </div>}
     {confirm && <div role="group" aria-label="Confirm model deletion"><p>Delete the saved count table <code>{entry.id}</code>? This permanently removes this model from the lab.</p>
       <div className="ngram-actions">
-        <button ref={confirmation} className="button" disabled={busy} onClick={() => void act("delete")}>Confirm deletion</button>
-        <button className="button" disabled={busy} onClick={() => { setFailure(undefined); setConfirm(false); requestAnimationFrame(() => remove.current?.focus()); }}>Keep model</button>
+        <Explained action="ngram.saved.confirm_delete">{control => <button {...control} ref={confirmation} className="button" disabled={busy} onClick={() => void act("delete")}>Confirm deletion</button>}</Explained>
+        <button className="button" data-no-explain="disclosure" disabled={busy} onClick={() => { setFailure(undefined); setConfirm(false); requestAnimationFrame(() => confirmOpener.current?.focus()); }}>Keep model</button>
       </div></div>}
     <div role="status">{busy ? "Working on the saved model…" : notice}</div>
     {failure && <ErrorState error={failure.error} retry={() => void act(failure.action)} />}
@@ -127,12 +128,12 @@ export function NgramLab() {
         </nav>
         <FitModel limits={data.limits} onSaved={saved} />
         <section className="ngram-section" aria-labelledby="saved-heading"><h2 id="saved-heading">Saved count models</h2>
-          <label>Saved model<select ref={picker} value={modelId ?? ""} onChange={e => select(e.target.value)}>
+          <Explained id="ngram.saved.model">{control => <label>Saved model<select {...control} ref={picker} value={modelId ?? ""} onChange={e => select(e.target.value)}>
             <option value="">Choose a model</option>
             {modelId && !selected && <option value={modelId}>Missing model · {modelId}</option>}
             {data.models.map(entry => <option key={entry.id} value={entry.id}>{"error" in entry ? "Unavailable" : entry.dataset_name + " · " + (entry.order === 2 ? "bigram" : "trigram")} · {entry.id}</option>)}
-          </select></label>
-          <button className="button" onClick={() => void catalogue.refetch()}>Reload saved models</button>
+          </select></label>}</Explained>
+          <button className="button" data-no-explain="view" onClick={() => void catalogue.refetch()}>Reload saved models</button>
           <div role="status">{notice || (catalogue.isFetching ? "Reading saved headers…" : "")}</div>
           {!data.models.length && <Empty title="No saved count models" hint="Choose a dataset and a ready tokeniser above, then fit your first table." />}
           {modelId && !selected && <p role="alert">This model is missing from the saved collection. Reload the list, choose another model or fit a new one.</p>}

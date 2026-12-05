@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { serviceError, type Job } from "./api";
 
@@ -76,7 +77,7 @@ const stages: Record<string, string> = {
   scoring: "Scoring held-back predictions", opening_model: "Opening the count table",
 };
 
-export function JobProgress<R>({ job, action, retry }: { job: ReturnType<typeof useJob<R>>; action: string; retry?: () => void }) {
+export function JobProgress<R>({ job, action, retry }: { job: ReturnType<typeof useJob<R>>; action: "fit" | "scoring"; retry?: () => void }) {
   const s = job.status;
   const notice = useRef<HTMLDivElement>(null);
   const cancelHeldFocus = useRef(false);
@@ -91,7 +92,9 @@ export function JobProgress<R>({ job, action, retry }: { job: ReturnType<typeof 
         {s.contexts !== undefined && <> · {s.contexts.toLocaleString()} contexts · {s.pairs?.toLocaleString()} distinct pairs</>}
       </>}
     </div>
-    {job.busy && <button className="button" disabled={!job.jobId} onFocus={() => { cancelHeldFocus.current = true; }} onBlur={e => { if (e.relatedTarget) cancelHeldFocus.current = false; }} onClick={job.cancel}>Cancel {action}</button>}
+    {job.busy && (action === "fit"
+      ? <Explained action="ngram.job.cancel_fit">{control => <button {...control} className="button" disabled={!job.jobId} onFocus={() => { cancelHeldFocus.current = true; }} onBlur={e => { if (e.relatedTarget) cancelHeldFocus.current = false; }} onClick={job.cancel}>Cancel fit</button>}</Explained>
+      : <Explained action="ngram.job.cancel_scoring">{control => <button {...control} className="button" disabled={!job.jobId} onFocus={() => { cancelHeldFocus.current = true; }} onBlur={e => { if (e.relatedTarget) cancelHeldFocus.current = false; }} onClick={job.cancel}>Cancel scoring</button>}</Explained>)}
     {job.error != null && <ErrorState error={job.error} retry={job.retry ?? retry} />}
   </>;
 }

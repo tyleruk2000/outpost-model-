@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
+import { Explained } from "../../components/ControlHelp";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -63,25 +64,25 @@ export function FitModel({ limits, onSaved }: { limits: Limits; onSaved: (id: st
       {dataset && <form onSubmit={e => { e.preventDefault(); fit(); }}>
         <fieldset disabled={job.busy} className="ngram-fields">
           <legend>Training inputs</legend>
-          <label>Dataset<select value={dataset.id} onChange={e => { setDataset(e.target.value); setToken(""); }}>
+          <Explained id="ngram.fit.dataset">{control => <label>Dataset<select {...control} value={dataset.id} onChange={e => { setDataset(e.target.value); setToken(""); }}>
             {ready.map(d => <ReadyDatasetOption key={d.id} item={d} />)}
-          </select></label>
-          <label>Tokeniser<select value={token?.id ?? ""} onChange={e => setToken(e.target.value)}>
+          </select></label>}</Explained>
+          <Explained id="ngram.fit.tokeniser">{control => <label>Tokeniser<select {...control} value={token?.id ?? ""} onChange={e => setToken(e.target.value)}>
             {!token && <option value="">No ready tokeniser</option>}
             {choices.map(t => <option key={t.id} value={t.id} disabled={!available(t)}>{typeLabel(t.type)} · {t.vocab_size} tokens · {t.id}{available(t) ? "" : " · " + (t.status === "ready" ? "over vocabulary limit" : t.status)}</option>)}
-          </select></label>
-          <label>Token storage<select value={location} onChange={e => setLocation(e.target.value)}>
+          </select></label>}</Explained>
+          <Explained id="ngram.fit.token_storage">{control => <label>Token storage<select {...control} value={location} onChange={e => setLocation(e.target.value)}>
             <option value="local">Lab data folder</option>
             {locations.data!.locations.filter(l => l.id !== "local").map(l => <option value={l.id} key={l.id} disabled={!l.connected}>{l.name}{!l.connected && " (disconnected)"}</option>)}
-          </select></label>
-          <label>Model order<select value={order} onChange={e => setOrder(e.target.value)}>
+          </select></label>}</Explained>
+          <Explained id="ngram.fit.order">{control => <label>Model order<select {...control} value={order} onChange={e => setOrder(e.target.value)}>
             <option value="2">Bigram · one preceding token</option><option value="3">Trigram · two preceding tokens</option>
-          </select></label>
-          <label>Smoothing amount<input type="number" step="any" min="0" required value={alpha} onChange={e => setAlpha(e.target.value)} /></label>
+          </select></label>}</Explained>
+          <Explained id="ngram.fit.alpha">{control => <label>Smoothing amount<input {...control} type="number" step="any" min="0" required value={alpha} onChange={e => setAlpha(e.target.value)} /></label>}</Explained>
         </fieldset>
         <p>Each possible next token gets this much added to its count. Start with 1. A larger amount pulls the chances closer together.</p>
         <p><Link to={token ? '/tokenisers/' + token.id : '/tokenisers?dataset=' + dataset.id}>{token ? "Explore the tokeniser" : "Make a ready tokeniser for this dataset"}</Link> · <Link to="/storage">Check storage connections</Link></p>
-        <button className="button button--primary" disabled={!canFit || job.busy}>Fit counts</button>
+        <Explained action="ngram.fit.fit">{control => <button {...control} className="button button--primary" disabled={!canFit || job.busy}>Fit counts</button>}</Explained>
       </form>}
     </>}
     <JobProgress job={job} action="fit" retry={canFit ? fit : undefined} />

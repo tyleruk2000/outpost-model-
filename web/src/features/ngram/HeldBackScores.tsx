@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { readOnlyRunsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { savedSteps } from "../explore/state";
@@ -89,7 +90,7 @@ export function HeldBackScores({ model }: { model: Model }) {
   }
   return <section className="ngram-section" aria-labelledby="scores-heading"><h2 id="scores-heading">Held-back scores</h2>
     <p>How much chance did the model give the token that actually came next? The lab reopens the original validation data and scores its first 128 eligible targets, or all eligible targets if fewer. The first token has no preceding history.</p>
-    <p><button className="button" disabled={job.busy} onClick={() => score(false)}>Score N-gram</button></p>
+    <Explained action="ngram.score.ngram">{control => <p><button {...control} className="button" disabled={job.busy} onClick={() => score(false)}>Score N-gram</button></p>}</Explained>
     <h3>Compare with a saved GPT</h3>
     <p>Choose a GPT trained with the same dataset and tokeniser. The lab checks the original inputs and saved step on each comparison. The charts in Runs sample random batches during training, so their losses answer a different question.</p>
     <p><Link to={'/train?' + query.toString()}>Set up a reference GPT with these inputs</Link>. Choose its settings in Train and start it when ready.</p>
@@ -99,11 +100,11 @@ export function HeldBackScores({ model }: { model: Model }) {
         {rows.filter(row => row.reason).map(({ run: item, reason }) => <li key={item.id}><Link to={'/runs/' + item.id}>{item.id}</Link> · {reason}</li>)}
       </ul></details>}
       {run && <fieldset disabled={job.busy} className="ngram-fields"><legend>Reference weights</legend>
-        <label>GPT run<select value={run.id} onChange={e => { setRunId(e.target.value); setStep(undefined); }}>
-          {ready.map(({ run: item }) => <option key={item.id} value={item.id}>{item.id}</option>)}</select></label>
-        <label>Saved step<select value={chosenStep} onChange={e => setStep(Number(e.target.value))}>
-          {steps.map(s => <option key={s} value={s}>{s}</option>)}</select></label>
-        <button className="button" disabled={chosenStep === undefined} onClick={() => score(true)}>Compare on the same targets</button>
+        <Explained id="ngram.score.run">{control => <label>GPT run<select {...control} value={run.id} onChange={e => { setRunId(e.target.value); setStep(undefined); }}>
+          {ready.map(({ run: item }) => <option key={item.id} value={item.id}>{item.id}</option>)}</select></label>}</Explained>
+        <Explained id="ngram.score.step">{control => <label>Saved step<select {...control} value={chosenStep} onChange={e => setStep(Number(e.target.value))}>
+          {steps.map(s => <option key={s} value={s}>{s}</option>)}</select></label>}</Explained>
+        <Explained action="ngram.score.compare">{control => <button {...control} className="button" disabled={chosenStep === undefined} onClick={() => score(true)}>Compare on the same targets</button>}</Explained>
       </fieldset>}
     </>}
     <details><summary>Comparison work limits</summary>

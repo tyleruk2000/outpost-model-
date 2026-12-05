@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { expect, it, vi } from "vitest";
 import { fakeFetch, streamResponse, type Routes as Replies } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { Layout } from "../../app/Layout";
 import { eventSources, fakeEventSource } from "../../test/fakes";
@@ -128,6 +129,7 @@ it("keeps split-byte sampled IDs, applies the service’s Unicode edit and inspe
   await userEvent.click(button("Inspect counts"));
   await userEvent.click(button("Inspect this draw’s counts"));
   expect(inspected).toEqual([{ ids: [97, 195, 169] }, { ids: [97, 195], candidate_id: 169 }]);
+  expectEveryControlExplained();
 });
 it("requires private consent each time a model is reopened and aborts a stopped or obsolete stream", async () => {
   const calls: RequestInit[] = [];
@@ -168,6 +170,7 @@ it("keeps cancellation available during a slow fit poll and ignores its late com
   await userEvent.click(await screen.findByRole("button", { name: "Fit counts" }));
   expect(await screen.findByText(/5 of 10/)).toHaveTextContent("2 contexts");
   await waitFor(() => expect(polls).toBe(2));
+  expectEveryControlExplained();
   await userEvent.click(button("Cancel fit"));
   await screen.findByText(/cancelled/);
   await act(async () => { finish(); await hanging; });
@@ -242,6 +245,7 @@ it("measures solo and paired policies on identical targets and names their evide
   await userEvent.click(within(result).getByText("Input fingerprints"));
   expect(within(result).getByText(evidence.dataset_fingerprint)).toBeVisible();
   expect(references).toEqual([null, { run_id: run.id, step: 4 }]);
+  expectEveryControlExplained();
 });
 it("serves loading, recoverable catalogue errors, missing and individually disconnected inputs", async () => {
   let loads = 0;
