@@ -39,6 +39,7 @@ from modellab import locations, retention_host, retention_runtime, storage
 from modellab.downloads.safefs import BY_DESCRIPTOR, Folder
 from modellab.training import placed_weights, retention_browser, retention_sources
 from modellab.training.checkpoint_retention import SaveIdentity
+from modellab.training.continue_confirmation import continue_confirmation
 from modellab.errors import LabError
 from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
 
@@ -115,6 +116,8 @@ class RunInfo:
     token_location_connected: bool | None = None
     archive_bytes: int = 0  # recorded at archive time, available even with the disk offline
     archive_connected: bool | None = None  # None for a local run
+    # {"code", "message"} when Continue needs confirm_private (continue_confirmation.py).
+    continue_confirmation: dict | None = None
 
 
 def require_full_checkpoint(run: RunInfo, step: int) -> None:
@@ -710,6 +713,7 @@ class RunStore:
             archived=archive is not None,
             archive_bytes=archive.bytes if archive else 0,
             archive_connected=storage.archive_connected(self.root.parent, archive.archive_id) if archive else None,
+            continue_confirmation=continue_confirmation(stored["kind"], stored["config"]),
         )
 
     def set_status(self, run_id: str, status: RunStatus, error: dict | None = None) -> None:

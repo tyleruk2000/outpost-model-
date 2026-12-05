@@ -675,6 +675,8 @@ export interface RunInfo {
   archived?: boolean;
   archive_bytes?: number;
   archive_connected?: boolean | null;
+  /** Set when Continue needs `confirm_private` (`training/continue_confirmation.py`). */
+  continue_confirmation?: { code: string; message: string } | null;
   id: string;
   kind: string;
   config: RunConfig;

@@ -714,6 +714,38 @@ describe("Run view", () => {
     expect(screen.queryByText("Training broke down at step 3", { exact: false })).not.toBeInTheDocument();
   });
 
+  it("asks for the private confirmation the server reports before continuing a native fine-tuning run", async () => {
+    const user = userEvent.setup();
+    const message = "This model was trained on the private dataset 'notes'.";
+    const stopped = run({ status: "stopped", checkpoints: [2], continue_confirmation: { code: "private_training_data", message } });
+    const sent: unknown[] = [];
+    fakeFetch(routes({
+      [`/api/runs/${RUN_ID}`]: { body: stopped },
+      [`POST /api/runs/${RUN_ID}/continue`]: (init?: RequestInit) => {
+        sent.push(init?.body ? JSON.parse(String(init.body)) : null);
+        return { body: run({ status: "running", checkpoints: [2] }) };
+      },
+    }));
+    renderAt(`/runs/${RUN_ID}`);
+    const carryOn = await screen.findByRole("button", { name: "Continue from step 2" });
+    expect(carryOn).toBeDisabled();
+    expect(screen.getByText(message)).toBeVisible();
+    const box = screen.getByRole("checkbox", { name: "Confirm continuing with private training data" });
+    expectEveryControlExplained();
+    box.focus();
+    await user.keyboard(" ");
+    expect(carryOn).toBeEnabled();
+    await user.click(carryOn);
+    await waitFor(() => expect(sent).toEqual([{ confirm_private: true }]));
+  });
+
+  it("continues a run the server needs no confirmation for without one", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ status: "stopped", checkpoints: [2], continue_confirmation: null }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByRole("button", { name: "Continue from step 2" })).toBeEnabled();
+    expect(screen.queryByRole("checkbox", { name: "Confirm continuing with private training data" })).toBeNull();
+  });
+
   it("warns that a run whose loss stopped being finite would break again if carried on", async () => {
     const failed = run({
       status: "failed",

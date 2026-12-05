@@ -570,3 +570,22 @@ def test_unlabelled_owned_seed_cannot_turn_into_random_training(lab, tmp_path, m
     failed = wait_for_status(lab.client, child_id, "finished", "failed")
     assert failed["status"] == "failed" and failed["error"]["code"] == "native_seed_changed", failed
     assert failed["checkpoints"] == []
+
+
+def test_continuing_a_private_native_run_is_reported_and_needs_confirmation(lab, tmp_path):
+    """lab-zd9: the run says what Continue must confirm, and the server holds to it."""
+    parent, _, new_data = authored_inputs(lab, tmp_path, private_data=True)
+    assert get_run(lab.client, parent["id"])["continue_confirmation"] is None
+    request = selection(lab, parent, new_data, confirm_private=True)
+    child_id = admit(lab, request, prepared(lab, request))
+    child = wait_for_status(lab.client, child_id, "finished", "failed")
+    assert child["status"] == "finished", child["error"]
+    RunStore(lab.data_dir).set_status(child_id, "stopped")
+    needed = get_run(lab.client, child_id)["continue_confirmation"]
+    assert needed["code"] == "private_training_data" and needed["message"]
+    refused = lab.client.post(f"/api/runs/{child_id}/continue")
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == needed["code"]
+    accepted = lab.client.post(f"/api/runs/{child_id}/continue", json={"confirm_private": True})
+    assert accepted.status_code == 200, accepted.json()
+    assert accepted.json()["continue_confirmation"] == needed
+    assert wait_for_status(lab.client, child_id, "finished", "failed")["status"] == "finished"

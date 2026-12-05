@@ -109,18 +109,18 @@ export const runsControls = {
   },
   "runs.run.confirm_private": {
     kind: "setting",
-    label: "Confirm local continuation with the private pair bundle",
-    short: "Sends your confirmation with Continue that this MiniLM run may read its private pair bundle again on this computer. Without it the server refuses to continue.",
+    label: "Confirm continuing with private training data",
+    short: "Sends your confirmation with Continue that this run may read its private training input again on this computer. The server says which runs need it; without it the server refuses to continue.",
     choices: [
       ["Ticked", "Continue becomes available and sends the confirmation. The box clears again after each accepted Continue."],
       ["Clear", "Continue stays unavailable for this run."],
     ],
     defaultValue: "Clear",
     defaultWhy: `${NO_REASON} Observed, not a reason: it is cleared after each accepted Continue (web/src/features/runs/RunHeader.tsx RunHeader).`,
-    range: "Shown only for a MiniLM run whose pair bundle is private and which can be continued. An unconfirmed continuation is refused with minilm_private.",
+    range: "Shown only when the run can be continued and the server reports that continuing needs confirmation: a MiniLM run whose pair bundle is private, or a native fine-tuning run whose parent model or new dataset is private. The server's reason is shown above the box. An unconfirmed continuation is refused with the same code.",
     term: "Private dataset",
     notMeasured: "A permission, not an amount.",
-    source: "web/src/features/runs/RunHeader.tsx; web/src/features/runs/queries.ts runAction; server/modellab/training/minilm_input.py require_private_confirmation",
+    source: "web/src/features/runs/RunHeader.tsx; web/src/features/runs/queries.ts runAction; server/modellab/training/continue_confirmation.py continue_confirmation; server/modellab/training/worker.py start",
   },
   "runs.run.pause": {
     kind: "action",

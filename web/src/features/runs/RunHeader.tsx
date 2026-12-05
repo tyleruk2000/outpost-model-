@@ -7,7 +7,6 @@
  * each with the run as it now is; a refusal is shown here, beside the controls.
  */
 
-import { miniLMInput } from "../embeddings/minilmApi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -65,7 +64,9 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   // Set when Stop is accepted: the run saves a checkpoint before it stops.
   const [stopAsked, setStopAsked] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const privateContinue = miniLMInput(run)?.private === true;
+  // What the server will demand before Continue opens private input again
+  // (training/continue_confirmation.py), whatever the run's kind.
+  const privateContinue = run.continue_confirmation ?? null;
   const recent = useRecentUpdates(run.id, run.status === "running" && !stopAsked);
   const speed = recent.at(-1)?.tokens_per_s;
   const action = useMutation({
@@ -98,7 +99,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   const props = (name: RunAction, primary = false) => ({
     type: "button" as const,
     className: `button${primary ? " button--primary" : ""}`,
-    disabled: busy || (name === "continue" && privateContinue && !confirmed),
+    disabled: busy || (name === "continue" && privateContinue !== null && !confirmed),
     onClick: () => action.mutate(name),
   });
 
@@ -128,6 +129,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
           Built with parts removed: {removed.join(", ")}. See Break it on the Train screen for what each leaves out.
         </p>
       ) : null}
+      {canContinue && privateContinue && <p className="note" id={`run-private-${run.id}`}>{privateContinue.message}</p>}
       <div className="run-header__controls">
         {run.status === "running" && !stopAsked ? <Explained action="runs.run.pause">
           {control => <button {...control} {...props("pause")}>Pause</button>}
@@ -140,7 +142,8 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
         </Explained> : null}
         {canContinue && privateContinue && <Explained id="runs.run.confirm_private">
           {control => <label className="choice"><input {...control} type="checkbox" checked={confirmed}
-            onChange={event => setConfirmed(event.target.checked)} />Confirm local continuation with the private pair bundle</label>}
+            aria-describedby={`run-private-${run.id} ${control["aria-describedby"]}`}
+            onChange={event => setConfirmed(event.target.checked)} />Confirm continuing with private training data</label>}
         </Explained>}
         {canContinue ? <Explained action="runs.run.continue">
           {control => <button {...control} {...props("continue", true)}>
