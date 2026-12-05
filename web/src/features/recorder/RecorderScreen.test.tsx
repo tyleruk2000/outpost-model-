@@ -357,3 +357,15 @@ it("offers an explicit download for an incomplete local installation", async () 
   expect(screen.getByLabelText("Installed Ollama model tag")).toHaveValue("");
   expect(reads.mock.calls.map(([, init]) => init?.method)).toEqual(["GET"]);
 });
+
+it("tests an empty library in a new searching conversation whatever the choices above say, and says so", async () => {
+  const bodies: unknown[] = [];
+  const path = root + "/sessions/one";
+  open({ [root]: { body: live }, [path]: { body: detail },
+    [`POST ${path}/turns`]: (init?: RequestInit) => { bodies.push(JSON.parse(String(init?.body))); return { body: { operation: op } }; } }, "/recorder?view=ask");
+  fireEvent.change(await screen.findByLabelText("Question"), { target: { value: "Fixture question" } });
+  await userEvent.click(screen.getByRole("checkbox", { name: "Search the isolated library for this question" }));
+  expect(screen.getByText(/whatever the Conversation and library search choices above say/)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Test an empty library" }));
+  await waitFor(() => expect(bodies).toEqual([{ text: "Fixture question", use_library: true }]));
+});

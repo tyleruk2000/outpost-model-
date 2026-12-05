@@ -149,9 +149,9 @@ export const recorderControls = {
   "recorder.setup.download": {
     kind: "action",
     label: "Download Qwen3 0.6B and Ollama",
-    does: "Downloads the official Ollama Docker image (by a fixed digest) and the qwen3:0.6b model, checks each model file's size and SHA-256 digest, and stores them in the local model folder. The same button reads \"Check or restore Qwen3 and Ollama\" when it is verified, and \"Retry model download\" after a failure or cancel.",
+    does: "Connects out: downloads the official Ollama Docker image (by a fixed digest) from Docker Hub unless Docker already has it, and the qwen3:0.6b model from Ollama's model registry (registry.ollama.ai), then checks each model file's size and SHA-256 digest, and stores them in the local model folder. The same button reads \"Check or restore Qwen3 and Ollama\" when it is verified, and \"Retry model download\" after a failure or cancel.",
     undo: "Not from the lab: the model files stay in the shared model folder after Stop setup and after a lab data reset. Ollama's own tools can remove them.",
-    connectsOut: "Yes: Docker Hub for the ollama/ollama image, and Ollama's model registry for qwen3:0.6b.",
+    connectsOut: "Docker Hub for the ollama/ollama image (skipped when Docker already has it), and Ollama's model registry (registry.ollama.ai) for qwen3:0.6b, from a temporary Ollama container on Docker's bridge network.",
     source: "server/modellab/recorder/model_assets.py install, MODEL, IMAGE_RELEASE",
   },
   "recorder.setup.cancel_download": {
@@ -165,9 +165,9 @@ export const recorderControls = {
   "recorder.setup.prepare": {
     kind: "action",
     label: "Prepare",
-    does: "Builds two Docker images on this computer: Outpost, from an archive of the pinned commit of the local Outpost checkout (edits not committed are left out), and the recorder helper, with no network. Refused while a session runs.",
+    does: "Builds two Docker images on this computer: Outpost, from an archive of the pinned commit of the local Outpost checkout (edits not committed are left out), and the recorder helper, with no network. Building Outpost can connect out: its Dockerfile at the pinned commit downloads the node:26-bookworm-slim image from Docker Hub and installs pnpm and Outpost's packages from the npm registry, unless Docker has them cached. Refused while a session runs.",
     undo: "The images stay in Docker until removed with Docker's own tools.",
-    connectsOut: "It can: building the Outpost image may download the base images and packages its Dockerfile names. The helper image builds with no network.",
+    connectsOut: "It can: building the Outpost image downloads what its Dockerfile names and Docker has not cached (the node:26-bookworm-slim image from Docker Hub, pnpm and Outpost's packages from the npm registry). The helper image builds with no network from a base image Docker must already have.",
     source: "server/modellab/recorder/runtime.py prepare, _build",
   },
   "recorder.setup.start": {
@@ -175,7 +175,7 @@ export const recorderControls = {
     label: "Start",
     does: "Starts isolated Outpost and Ollama containers, with image pulling disabled and the model folder read-only, checks the model tag exists, configures Outpost (answers through the recorder, the tools choice, semantic search and OCR off) and creates a new capture, then runs the same isolation check as Check (including the attempted probes to 1.1.1.1) and Outpost's own one-word setup request to the model, which is recorded.",
     undo: "Stop setup removes the containers and the disposable Outpost library. The capture stays.",
-    connectsOut: "It tries to: the HTTP and DNS probes to 1.1.1.1 test that the isolation blocks them. In a correctly isolated session they do not leave this computer.",
+    connectsOut: "It tries to: the HTTP and DNS probes to 1.1.1.1 test that the isolation blocks them. They are sent only after the check finds nothing but loopback and no route out (server/modellab/recorder/worker.py egress), so they cannot leave this computer; if it finds more, it stops with an error before probing.",
     source: "server/modellab/recorder/runtime.py start, _check, _outpost (\"test\")",
   },
   "recorder.setup.check": {
@@ -183,7 +183,7 @@ export const recorderControls = {
     label: "Check",
     does: "Checks the running session's network layout, then from inside each isolated network tries an HTTP request and a DNS query to 1.1.1.1, Outpost's direct route to Ollama and the relay, and that the model's digest is unchanged. The reading is saved in the capture.",
     undo: "A new Check replaces the current reading; the capture keeps the latest one.",
-    connectsOut: "It tries to: the HTTP and DNS probes to 1.1.1.1 test that the isolation blocks them. In a correctly isolated session they do not leave this computer.",
+    connectsOut: "It tries to: the HTTP and DNS probes to 1.1.1.1 test that the isolation blocks them. They are sent only after the check finds nothing but loopback and no route out (server/modellab/recorder/worker.py egress), so they cannot leave this computer; if it finds more, it stops with an error before probing.",
     source: "server/modellab/recorder/runtime.py _check; server/modellab/recorder/worker.py (the public probes)",
   },
   "recorder.setup.stop": {
@@ -207,7 +207,7 @@ export const recorderControls = {
     label: "Ask Outpost",
     does: "Sends the question to the isolated Outpost, in the chosen conversation and with the chosen library search, and records every exchange between Outpost and the offline Ollama, then Outpost's saved answer. Before sending, it repeats Check, including the attempted HTTP and DNS probes to 1.1.1.1.",
     undo: "The turn stays in the capture. Stop reply can end the generation; Delete capture removes the whole session's evidence after Stop setup.",
-    connectsOut: "It tries to: like Check, it first probes 1.1.1.1 by HTTP and DNS from inside the isolated networks to confirm they are blocked. In a correctly isolated session nothing leaves this computer.",
+    connectsOut: "It tries to: like Check, it first probes 1.1.1.1 by HTTP and DNS from inside the isolated networks to confirm they are blocked. They are sent only after the check finds nothing but loopback and no route out (server/modellab/recorder/worker.py egress), so they cannot leave this computer; if it finds more, it stops with an error before probing.",
     source: "server/modellab/recorder/service.py _turn",
   },
   "recorder.ask.empty_library": {
@@ -215,7 +215,7 @@ export const recorderControls = {
     label: "Test an empty library",
     does: "Sends the question to the isolated Outpost in a new conversation with library search on, while the library holds no documents, whatever the conversation and search choices above say. Outpost may refuse without asking the model. Before sending, it repeats Check, including the attempted HTTP and DNS probes to 1.1.1.1.",
     undo: "The turn stays in the capture, like any other.",
-    connectsOut: "It tries to: like Check, it first probes 1.1.1.1 by HTTP and DNS from inside the isolated networks to confirm they are blocked. In a correctly isolated session nothing leaves this computer.",
+    connectsOut: "It tries to: like Check, it first probes 1.1.1.1 by HTTP and DNS from inside the isolated networks to confirm they are blocked. They are sent only after the check finds nothing but loopback and no route out (server/modellab/recorder/worker.py egress), so they cannot leave this computer; if it finds more, it stops with an error before probing.",
     source: `${QUESTION} QuestionForm; server/modellab/recorder/service.py _turn`,
   },
   "recorder.turn.stop": {

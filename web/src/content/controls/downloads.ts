@@ -96,7 +96,7 @@ export const downloadsControls = {
   "downloads.item.retry": {
     kind: "action",
     label: "Retry",
-    does: "Puts a download that needs attention back in the queue with its count of failed attempts reset to 0. It first checks that the rest of the file still fits on the disk with the reserve left free, and refuses if not.",
+    does: "Puts a download that needs attention back in the queue with its count of failed attempts reset to 0; when a slot is free it contacts the source again. It first checks that the rest of the file still fits on the disk with the reserve left free, and refuses if not.",
     undo: "Pause or Cancel download stops it again.",
     connectsOut: "Yes: the web server this download comes from.",
     source: "server/modellab/downloads/service.py DownloadService.retry, check_room",

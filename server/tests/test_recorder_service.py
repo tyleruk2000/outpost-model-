@@ -1179,3 +1179,26 @@ def test_model_cancel_boundary_agrees_with_settled_receipt(lab, monkeypatch, whe
         release.set()
     assert settled(lab)["state"] == ("cancelled" if when == "before_finalisation" else "succeeded")
     assert (service.runtime.state/"model-verified.json").exists() == (when == "during_receipt")
+
+
+def test_the_isolation_probe_runs_only_from_start_check_or_a_question(recorder):
+    """lab-3tl: the 1.1.1.1 probes live in runtime.check (worker.py egress). Opening and
+    re-reading the screen, settling operations and waiting never call it; each explicit
+    Check or question calls it once. (The real runtime's Start also runs it.)"""
+    lab, rt = recorder
+    for _ in range(3):
+        assert lab.client.get(BASE).status_code == 200
+    sid = start(lab)
+    for _ in range(3):
+        lab.client.get(BASE)
+        detail(lab, sid)
+    time.sleep(0.2)
+    assert rt.calls.count("check") == 0
+    act(lab, "/check", {"session_id": sid})
+    assert settled(lab)["state"] == "succeeded"
+    assert rt.calls.count("check") == 1
+    ask(lab, sid)
+    assert settled(lab)["state"] == "succeeded"
+    lab.client.get(BASE)
+    time.sleep(0.2)
+    assert rt.calls.count("check") == 2

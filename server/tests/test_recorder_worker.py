@@ -109,3 +109,19 @@ def test_route_through_a_tunnel_or_usable_default_is_refused():
         _routes([], [["0"*32, "00", "", "", "", "", "", "", "00000001", "lo"]])
     with pytest.raises(ValueError):
         _routes([], [["0"*32, "00", "", "", "", "", "", "", "00200200", "ip6tnl0"]])
+
+
+def test_no_outside_probe_is_sent_unless_the_namespace_has_only_loopback(monkeypatch):
+    """With isolation broken (another interface or route), egress stops at the topology
+    check and never opens a socket towards 1.1.1.1."""
+    from modellab.recorder import worker
+
+    opened = []
+    monkeypatch.setattr(worker.socket, "create_connection", lambda *a, **k: opened.append(a))
+    monkeypatch.setattr(worker.socket, "socket", lambda *a, **k: opened.append(a))
+    def broken():
+        raise ValueError("Unexpected interface eth0")
+    monkeypatch.setattr(worker, "topology", broken)
+    with pytest.raises(ValueError, match="eth0"):
+        worker.egress(True)
+    assert opened == []

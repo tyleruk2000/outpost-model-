@@ -70,7 +70,7 @@ function QuestionForm({ detail, busy, submit }: { detail: Detail; busy: boolean;
       </Explained>
       <p><TerminalGuide /></p>
       {newLibrary && <aside className="rec-experiment"><h3>What does an empty search do?</h3>
-        <p>Send the question above to the real isolated Outpost in a new conversation with library search on and no imported documents. Outpost may refuse without asking the model. Inspect the saved turn to see what happened.</p>
+        <p>Send the question above to the real isolated Outpost in a new conversation with library search on and no imported documents, whatever the Conversation and library search choices above say, so no earlier turn or switched-off search changes what is tested. Outpost may refuse without asking the model. Inspect the saved turn to see what happened.</p>
         <Explained action="recorder.ask.empty_library">
           {control => <button className="button" {...control} disabled={!canAsk} onClick={() => submit(path + "/turns", { text: question, use_library: true })}>Test an empty library</button>}
         </Explained>
