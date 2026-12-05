@@ -22,3 +22,11 @@ it("says what is unknown before anything is recorded", () => {
   expect(screen.getByText("No training step has been recorded yet.")).toBeInTheDocument();
   expect(screen.getByText("No evaluation has been recorded yet.")).toBeInTheDocument();
 });
+
+it("says the tokeniser is loading, not unavailable, while its query is in flight, and names the first batch loss", () => {
+  render(<MemoryRouter><LossComparison steps={[step]} evals={[]} vocabSize={null} vocabLoading /></MemoryRouter>);
+  expect(screen.getByRole("status")).toHaveTextContent("Loading the run's tokeniser to find its vocabulary size");
+  expect(screen.queryByText(/unavailable/)).toBeNull();
+  expect(screen.getByText("First recorded batch loss")).toBeInTheDocument();
+  expect(screen.queryByText(/a little above or below/)).toBeNull();
+});

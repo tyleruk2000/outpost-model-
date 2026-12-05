@@ -246,7 +246,8 @@ export function RunView() {
             snapshots={info.snapshots}
             selection={selection}
           />
-          {info.kind === "gpt" && <LossComparison steps={steps} evals={evals} vocabSize={tokeniser.data?.vocab_size ?? null} />}
+          {info.kind === "gpt" && <LossComparison steps={steps} evals={evals} vocabSize={tokeniser.data?.vocab_size ?? null}
+            vocabLoading={tokeniser.isLoading} />}
           {info.kind === "gpt" && <LayerGradientsChart steps={steps} runId={info.id} />}
         </RunSection>
         {steps.length > 0 && <>

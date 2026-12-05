@@ -8,8 +8,10 @@ import { formatLoss } from "./queries";
  * the run's vocabulary, ln V, beside the first losses the run recorded; and the other
  * loss the lab trains with, in the embedding lab.
  */
-export function LossComparison({ steps, evals, vocabSize }: {
+export function LossComparison({ steps, evals, vocabSize, vocabLoading = false }: {
   steps: RunStepRow[]; evals: RunEvalRow[]; vocabSize: number | null;
+  /** True while the run's tokeniser, and so its vocabulary size, is still being fetched. */
+  vocabLoading?: boolean;
 }) {
   const uniform = vocabSize ? Math.log(vocabSize) : null;
   const firstStep = steps[0];
@@ -21,10 +23,12 @@ export function LossComparison({ steps, evals, vocabSize }: {
       came next. The loss is the mean of those penalties, in nats per token (<code>F.cross_entropy</code> in
       {" "}<code>server/modellab/model/gpt.py</code>, excerpt <code>loss</code>).</p>
     <dl className="loss-comparison__numbers">
-      <div><dt>A uniform guess</dt><dd>{uniform === null
+      <div><dt>A uniform guess</dt><dd>{uniform === null && vocabLoading
+        ? <span role="status">Loading the run's tokeniser to find its vocabulary size…</span>
+        : uniform === null
         ? "The run's tokeniser is unavailable, so its vocabulary size, and ln V, are unknown."
         : <>ln {formatCount(vocabSize!)} = {formatLoss(uniform)} nats: the loss of giving each of the {formatCount(vocabSize!)} tokens the same chance. This is calculated, not measured.</>}</dd></div>
-      <div><dt>First recorded update</dt><dd>{firstStep
+      <div><dt>First recorded batch loss</dt><dd>{firstStep
         ? <>{formatLoss(firstStep.loss)} nats: the practice batch of step {formatCount(firstStep.step)}, measured before that step's update.</>
         : "No training step has been recorded yet."}</dd></div>
       <div><dt>First evaluation</dt><dd>{firstEval
@@ -32,7 +36,7 @@ export function LossComparison({ steps, evals, vocabSize }: {
         : "No evaluation has been recorded yet."}</dd></div>
     </dl>
     <p>Compare the first losses with ln V. The model starts from small random weights (standard deviation 0.02, <code>_init_weights</code> in <code>gpt.py</code>),
-      so its first probabilities are spread almost evenly and the first loss is usually close to ln V, a little above or below.
+      so its first probabilities are spread almost evenly and its first loss is expected to be close to ln V.
       A run that starts from saved weights, as fine-tuning does, did not start from random weights, so this comparison does not apply to it. A loss under ln V means the model now gives
       the actual next tokens more than an equal share on that text.</p>
     <p>Cross-entropy is not the only loss in the lab. The <Link to="/embeddings">Embeddings</Link> lab trains a passage encoder
