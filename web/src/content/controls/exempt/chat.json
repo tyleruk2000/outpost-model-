@@ -1,0 +1,18 @@
+{
+ "web/src/features/chat/CalculationSteps.tsx :: CalculationSteps :: button :: Next calculation": { "count": 1, "reason": "paging", "why": "Shows the next stage of a calculation already returned." },
+ "web/src/features/chat/CalculationSteps.tsx :: CalculationSteps :: button :: Previous calculation": { "count": 1, "reason": "paging", "why": "Shows the previous stage of a calculation already returned." },
+ "web/src/features/chat/InferenceMeasurements.tsx :: Samples :: button :: Next samples": { "count": 1, "reason": "paging", "why": "Shows the next page of memory samples already recorded." },
+ "web/src/features/chat/InferenceMeasurements.tsx :: Samples :: button :: Previous samples": { "count": 1, "reason": "paging", "why": "Shows the previous page of memory samples already recorded." },
+ "web/src/features/chat/ReplyPlaybackEvidence.tsx :: InputEvidence :: button :: Next input rows": { "count": 1, "reason": "paging", "why": "Shows the next rows of the recorded input window." },
+ "web/src/features/chat/ReplyPlaybackEvidence.tsx :: InputEvidence :: button :: Previous input rows": { "count": 1, "reason": "paging", "why": "Shows the previous rows of the recorded input window." },
+ "web/src/features/chat/ReplyPlayback.tsx :: ReplyPlayback :: button :: {active ? \"Pause\" : \"Play\"}": { "count": 1, "reason": "view", "why": "Starts or pauses a replay of phases already recorded; nothing is computed or sent." },
+ "web/src/features/chat/ReplyPlayback.tsx :: ReplyPlayback :: button :: Stop playback": { "count": 1, "reason": "view", "why": "Stops the replay animation and returns to the first phase; nothing is computed or sent." },
+ "web/src/features/chat/ReplyPlayback.tsx :: ReplyPlayback :: button :: {label}": { "count": 1, "reason": "view", "why": "Shows one recorded phase of the decision and pauses the replay." },
+ "web/src/features/chat/ReplyPlayback.tsx :: ReplyPlayback :: button :: Previous phase": { "count": 1, "reason": "view", "why": "Shows the previous recorded phase and pauses the replay." },
+ "web/src/features/chat/ReplyPlayback.tsx :: ReplyPlayback :: button :: Next phase": { "count": 1, "reason": "view", "why": "Shows the next recorded phase and pauses the replay." },
+ "web/src/features/chat/ReplyPlayback.tsx :: ReplyPlayback :: button :: Previous token": { "count": 1, "reason": "selection", "why": "Shows the previous recorded token of the reply and pauses the replay." },
+ "web/src/features/chat/ReplyPlayback.tsx :: ReplyPlayback :: button :: Next token": { "count": 1, "reason": "selection", "why": "Shows the next recorded token of the reply and pauses the replay." },
+ "web/src/features/chat/ReplyWalkthrough.tsx :: ReplyWalkthrough :: button :: Previous token": { "count": 1, "reason": "selection", "why": "Chooses the previous token of the reply to explain; nothing is computed." },
+ "web/src/features/chat/ReplyWalkthrough.tsx :: ReplyWalkthrough :: button :: Next token": { "count": 1, "reason": "selection", "why": "Chooses the next token of the reply to explain; nothing is computed." },
+ "web/src/features/chat/Transcript.tsx :: Transcript :: button :: Explain this reply": { "count": 1, "reason": "view", "why": "Turns on Inspect reply tokens and shows Inside this reply for the reply's first token; nothing is sent." }
+}

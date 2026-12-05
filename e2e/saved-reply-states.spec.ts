@@ -152,7 +152,7 @@ test("reads exact native and imported replies, expiry and differently configured
   // Opening the explanation moves focus to its heading. Wait for that, as a keyboard
   // user would, before the next key press.
   await expect(main.getByRole("region", { name: "Inside this reply" }).getByRole("heading", { name: "Inside this reply" })).toBeFocused();
-  await main.getByRole("button", { name: "Open this piece in Explore" }).press("Enter");
+  await main.getByRole("button", { name: "Open this piece in Explore", exact: true }).press("Enter");
   const recorded = main.getByRole("region", { name: "Recorded reply", exact: true });
   await expect(main.getByLabel("Exact original message")).toHaveJSProperty("textContent", message);
   await expect(main.getByLabel("Exact formatted prompt")).toHaveJSProperty("textContent", prompt.prompt);
@@ -166,7 +166,7 @@ test("reads exact native and imported replies, expiry and differently configured
   await main.getByText("Save reply as JSON", { exact: true }).press("Enter");
   await main.getByRole("checkbox", { name: "I understand this file contains the conversation" }).check();
   const downloading = page.waitForEvent("download");
-  await main.getByRole("button", { name: "Download reply JSON" }).press("Enter");
+  await main.getByRole("button", { name: "Download reply JSON", exact: true }).press("Enter");
   const downloaded = await downloading;
   const file = info.outputPath("actual-reply.json"); await downloaded.saveAs(file);
   const serial = JSON.parse(await readFile(file, "utf8"));
@@ -179,9 +179,9 @@ test("reads exact native and imported replies, expiry and differently configured
   await capture("reload-loses-tab-record", main);
   await page.clock.install();
   await main.getByText("Open a saved reply file", { exact: true }).press("Enter");
-  await main.getByLabel("Reply JSON file").setInputFiles(file);
+  await main.getByLabel("Reply JSON file", { exact: true }).setInputFiles(file);
   await main.getByRole("checkbox", { name: "I have permission to open and read this file" }).check();
-  await main.getByRole("button", { name: "Open reply JSON" }).press("Enter");
+  await main.getByRole("button", { name: "Open reply JSON", exact: true }).press("Enter");
   const imported = main.getByRole("region", { name: "Imported reply record" });
   await expect(imported.getByLabel("Exact reply text")).toHaveJSProperty("textContent", reply);
   await expect(imported).toContainText("Its contents have no server authentication");
@@ -196,9 +196,9 @@ test("reads exact native and imported replies, expiry and differently configured
   await main.getByText("Open a saved reply file", { exact: true }).press("Enter");
   const invalidFile = info.outputPath("invalid-reply.json");
   await writeFile(invalidFile, JSON.stringify({ format: "not-a-chat-reply", version: 1 }));
-  await main.getByLabel("Reply JSON file").setInputFiles(invalidFile);
+  await main.getByLabel("Reply JSON file", { exact: true }).setInputFiles(invalidFile);
   await main.getByRole("checkbox", { name: "I have permission to open and read this file" }).check();
-  await main.getByRole("button", { name: "Open reply JSON" }).press("Enter");
+  await main.getByRole("button", { name: "Open reply JSON", exact: true }).press("Enter");
   await expect(main.getByRole("alert")).toContainText("does not match the supported Chat reply schema");
   await capture("invalid-local-reply-file", main.getByRole("alert").locator(".."));
   expect(calls).toHaveLength(beforeRead);

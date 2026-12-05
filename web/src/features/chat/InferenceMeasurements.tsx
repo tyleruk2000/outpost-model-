@@ -50,9 +50,9 @@ function Samples({ rows }: { rows: NonNullable<ChatMeasurement["samples"]> }) {
       </table>
     </TableScroll>
     {rows.length > pageSize && <div className="recorded-chat__actions">
-      <button type="button" className="button button--small" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous samples</button>
+      <button type="button" className="button button--small" data-no-explain="paging" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous samples</button>
       <span aria-live="polite">{offset + 1}–{Math.min(offset + pageSize, rows.length)} of {rows.length}</span>
-      <button type="button" className="button button--small" disabled={offset + pageSize >= rows.length}
+      <button type="button" className="button button--small" data-no-explain="paging" disabled={offset + pageSize >= rows.length}
         onClick={() => setPage(page + 1)}>Next samples</button>
     </div>}
   </details>;

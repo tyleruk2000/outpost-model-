@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { Explained } from "../../components/ControlHelp";
 import { authoriseChatHandoff, chatReturnPath, type ChatHandoff, openChatHandoff } from "./chatHandoff";
 import { encodePortableReply, MAX_PORTABLE_REPLY_BYTES, readPortableReply } from "./portableReply";
 
@@ -25,10 +26,14 @@ export function PortableReplyExport({ receipt }: { receipt: ChatHandoff }) {
   return <details>
     <summary>Save reply as JSON</summary>
     <p>The file contains the full retained conversation, including private writing if present. Save it somewhere you control. Files can be reopened up to 2 MiB.</p>
-    <label className="choice"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
-      I understand this file contains the conversation
-    </label>
-    <button type="button" className="button button--small" disabled={!confirmed} onClick={download}>Download reply JSON</button>
+    <Explained id="chat.export.understand">
+      {control => <label className="choice"><input {...control} type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
+        I understand this file contains the conversation
+      </label>}
+    </Explained>
+    <Explained action="chat.export.download">
+      {control => <button type="button" className="button button--small" {...control} disabled={!confirmed} onClick={download}>Download reply JSON</button>}
+    </Explained>
     {message && <p role={message.error ? "alert" : "status"}>{message.text}</p>}
   </details>;
 }
@@ -82,17 +87,23 @@ export function PortableReplyImport() {
   return <details className="section recorded-chat">
     <summary>Open a saved reply file</summary>
     <p>Choose a Chat reply JSON file up to 2 MiB. It can contain private writing. Opening it keeps one record in this tab and reads the file locally.</p>
-    <label className="field">
-      <span className="field__label">Reply JSON file</span>
-      <input type="file" accept="application/json,.json" disabled={busy} onChange={event => {
-        setFile(event.target.files?.[0]);
-        setConfirmed(false);
-        setError(undefined);
-      }} />
-    </label>
-    <label className="choice"><input type="checkbox" checked={confirmed} disabled={!file || busy}
-      onChange={event => setConfirmed(event.target.checked)} /> I have permission to open and read this file</label>
-    <div><button type="button" className="button button--small" disabled={!file || !confirmed || busy} onClick={openFile}>Open reply JSON</button></div>
+    <Explained id="chat.import.file">
+      {control => <label className="field">
+        <span className="field__label">Reply JSON file</span>
+        <input {...control} type="file" accept="application/json,.json" disabled={busy} onChange={event => {
+          setFile(event.target.files?.[0]);
+          setConfirmed(false);
+          setError(undefined);
+        }} />
+      </label>}
+    </Explained>
+    <Explained id="chat.import.permission">
+      {control => <label className="choice"><input {...control} type="checkbox" checked={confirmed} disabled={!file || busy}
+        onChange={event => setConfirmed(event.target.checked)} /> I have permission to open and read this file</label>}
+    </Explained>
+    <Explained action="chat.import.open">
+      {control => <div><button type="button" className="button button--small" {...control} disabled={!file || !confirmed || busy} onClick={openFile}>Open reply JSON</button></div>}
+    </Explained>
     {busy && <p role="status">Reading the reply file…</p>}
     {error && <p role="alert">{error}</p>}
   </details>;

@@ -1,3 +1,4 @@
+import { Explained } from "../../components/ControlHelp";
 import { useState } from "react";
 import type { TraceStep, TraceStepId } from "../../api/types";
 import { TraceValue } from "../explore/TraceValue";
@@ -32,14 +33,16 @@ export function CalculationSteps({ steps }: { steps: TraceStep[] }) {
   if (!current) return null;
   return <details className="reply-path__steps">
     <summary>Follow each calculation</summary>
-    <label className="field"><span className="field__label">Calculation</span>
-      <select className="field__input" value={at} onChange={e => setAt(Number(e.target.value))}>
-        {steps.map((s, i) => <option value={i} key={i}>{i + 1}. {s.layer === null ? "" : `Layer ${s.layer + 1} · `}{s.title}</option>)}
-      </select>
-    </label>
+    <Explained id="chat.walkthrough.calculation">
+      {control => <label className="field"><span className="field__label">Calculation</span>
+        <select {...control} className="field__input" value={at} onChange={e => setAt(Number(e.target.value))}>
+          {steps.map((s, i) => <option value={i} key={i}>{i + 1}. {s.layer === null ? "" : `Layer ${s.layer + 1} · `}{s.title}</option>)}
+        </select>
+      </label>}
+    </Explained>
     <div className="reply-path__navigation">
-      <button type="button" className="button button--small" disabled={!at} onClick={() => setAt(at - 1)}>Previous calculation</button>
-      <button type="button" className="button button--small" disabled={at + 1 === steps.length} onClick={() => setAt(at + 1)}>Next calculation</button>
+      <button type="button" className="button button--small" data-no-explain="paging" disabled={!at} onClick={() => setAt(at - 1)}>Previous calculation</button>
+      <button type="button" className="button button--small" data-no-explain="paging" disabled={at + 1 === steps.length} onClick={() => setAt(at + 1)}>Next calculation</button>
     </div>
     <p aria-live="polite"><strong>Why this calculation matters</strong><br />{purpose[current.id]}</p>
     <p>{current.note}</p><code>{current.formula}</code>

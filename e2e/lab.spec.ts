@@ -183,7 +183,7 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
     await page.getByText("Reply settings (optional)").press("Enter");
     await page.getByRole("checkbox", { name: "Measure native inference for new replies" }).check();
     await page.getByRole("textbox", { name: "Your message" }).fill("  hello  ");
-    await page.getByRole("button", { name: "Send" }).click();
+    await page.getByRole("button", { name: "Send", exact: true }).click();
     const messages = page.getByRole("list", { name: "Messages" });
     await expect(messages.getByRole("listitem").filter({ hasText: "You" }).getByText("hello")).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "Inspect reply tokens" })).not.toBeChecked();
@@ -200,17 +200,17 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
     // Opening the explanation moves focus to its heading. Wait for that, as a keyboard
     // user would, before the next key press.
     await expect(path.getByRole("heading", { name: "Inside this reply" })).toBeFocused();
-    await path.getByRole("button", { name: "Calculate this token’s path" }).press("Enter");
+    await path.getByRole("button", { name: "Calculate this token’s path", exact: true }).press("Enter");
     await expect(path.getByText("Reconstructed from the saved weights", { exact: true })).toBeVisible();
     await path.getByText("Follow each calculation", { exact: true }).press("Enter");
     await expect(path.getByRole("combobox", { name: "Calculation", exact: true })).toBeVisible();
     await path.getByRole("button", { name: "Next calculation" }).press("Enter");
     await expect(path.getByRole("combobox", { name: "Calculation", exact: true })).toHaveValue("1");
-    await path.getByRole("button", { name: "Open this piece in Explore" }).press("Enter");
+    await path.getByRole("button", { name: "Open this piece in Explore", exact: true }).press("Enter");
     await expect(page.getByLabel("Exact original message")).toHaveJSProperty("textContent", "  hello  ");
     await expect(page.getByLabel("Exact formatted prompt")).toContainText("hello");
     const originalReply = await page.getByLabel("Exact reply text").textContent();
-    await page.getByRole("button", { name: "Calculate this token’s path" }).press("Enter");
+    await page.getByRole("button", { name: "Calculate this token’s path", exact: true }).press("Enter");
     await expect(page.getByText("Reconstructed from the saved weights", { exact: true })).toBeVisible();
     const recorded = page.getByRole("region", { name: "Recorded reply", exact: true });
     await recorded.getByRole("heading", { name: "Recorded reply", exact: true }).focus();
@@ -225,15 +225,15 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
     await page.getByText("Save reply as JSON", { exact: true }).press("Enter");
     await page.getByRole("checkbox", { name: "I understand this file contains the conversation" }).check();
     const downloading = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download reply JSON" }).press("Enter");
+    await page.getByRole("button", { name: "Download reply JSON", exact: true }).press("Enter");
     const savedFile = await (await downloading).path();
     expect(savedFile).toBeTruthy();
     await page.reload();
     await expect(page.getByRole("heading", { name: "Recorded reply unavailable" })).toBeVisible();
     await page.getByText("Open a saved reply file", { exact: true }).press("Enter");
-    await page.getByLabel("Reply JSON file").setInputFiles(savedFile!);
+    await page.getByLabel("Reply JSON file", { exact: true }).setInputFiles(savedFile!);
     await page.getByRole("checkbox", { name: "I have permission to open and read this file" }).check();
-    await page.getByRole("button", { name: "Open reply JSON" }).press("Enter");
+    await page.getByRole("button", { name: "Open reply JSON", exact: true }).press("Enter");
     await expect(page.getByRole("heading", { name: "Imported reply record" })).toBeVisible();
     await expect(page.getByLabel("Exact reply text")).toHaveJSProperty("textContent", originalReply);
     expect(sent).toHaveLength(1);

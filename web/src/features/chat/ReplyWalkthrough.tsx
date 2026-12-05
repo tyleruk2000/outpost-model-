@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api } from "../../api/client";
 import type { GenStep, TraceResult, TraceStep } from "../../api/types";
 import { formatCount, formatProbability } from "../../components/format";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { CalculationSteps } from "./CalculationSteps";
 import { RecordedDraw } from "./RecordedDraw";
@@ -88,14 +89,20 @@ export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, ch
     <h2 id={title} ref={heading} className="section__title" tabIndex={-1}>Inside this reply</h2>
     <p>Training adjusted this model’s weights. Here it reads with those saved weights and chooses one more piece of text.</p>
     <div className="reply-path__navigation">
-      <button type="button" className="button button--small" disabled={index === 0} onClick={() => onChoose(index - 1)}>Previous token</button>
+      <button type="button" className="button button--small" data-no-explain="selection" disabled={index === 0} onClick={() => onChoose(index - 1)}>Previous token</button>
       <strong aria-live="polite">Reply {replyNumber} · token {index + 1} of {reply.steps.length} · <code>{exactText(step.token.text)}</code></strong>
-      <button type="button" className="button button--small" disabled={index + 1 >= reply.steps.length} onClick={() => onChoose(index + 1)}>Next token</button>
+      <button type="button" className="button button--small" data-no-explain="selection" disabled={index + 1 >= reply.steps.length} onClick={() => onChoose(index + 1)}>Next token</button>
     </div>
     <div className="reply-path__navigation">
-      <button className="button button--primary" type="button" onClick={() => onOpen(index, "playback")}>Play back this reply</button>
-      <button className="button" type="button" onClick={() => onOpen(index, "microscope")}>Open this piece in the model microscope</button>
-      <button className="button" type="button" onClick={() => onOpen(index, "explore")}>Open this piece in Explore</button>
+      <Explained action="chat.walkthrough.playback">
+        {control => <button className="button button--primary" type="button" {...control} onClick={() => onOpen(index, "playback")}>Play back this reply</button>}
+      </Explained>
+      <Explained action="chat.walkthrough.microscope">
+        {control => <button className="button" type="button" {...control} onClick={() => onOpen(index, "microscope")}>Open this piece in the model microscope</button>}
+      </Explained>
+      <Explained action="chat.walkthrough.explore">
+        {control => <button className="button" type="button" {...control} onClick={() => onOpen(index, "explore")}>Open this piece in Explore</button>}
+      </Explained>
       <Link to={guideHref("docs/follow-a-chat-decision.md")}>Guide to this Chat decision</Link>
     </div>
     <OriginalReplyText message={message} prompt={reply.prompt} reply={replyText(reply)} status={reply.status}
@@ -122,7 +129,9 @@ export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, ch
         : `This reply used the experiment request for temperature ${experimentTemperature}. Changing the form affects a new pair.`}</p>
     </details>
     {matches ? <>
-      {!requested && <button className="button" type="button" onClick={() => { onChoose(index); setRequestedStep(step); }}>Calculate this token’s path</button>}
+      {!requested && <Explained action="chat.walkthrough.calculate">
+        {control => <button className="button" type="button" {...control} onClick={() => { onChoose(index); setRequestedStep(step); }}>Calculate this token’s path</button>}
+      </Explained>}
       {requested && (trace.isError ? <ErrorState error={trace.error} retry={() => void trace.refetch()} /> : trace.data ? <MeasuredPath trace={trace.data} /> : <Loading label="Calculating one token’s path" />)}
     </> : <p className="section__note">A verified internal calculation is unavailable for this reply. The timeline shows the events the server recorded.</p>}
   </section>;

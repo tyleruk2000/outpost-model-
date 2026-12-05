@@ -6,6 +6,7 @@
  */
 
 import { formatCount } from "../../components/format";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { TokenStrip } from "../../components/TokenStrip";
 import { InferenceMeasurements } from "./InferenceMeasurements";
@@ -122,14 +123,18 @@ export function Transcript({ turns, plain, selection, onSelect, onRetry, onExpla
                     {summary(reply)}
                     {incomplete && !historical ? (inScript(reply) ? " This partial reply stays in the script." : " It is left out of the script.") : null}
                   </span>
-                  {reply.steps.length > 0 && onExplain && <button type="button" className="button button--small"
+                  {reply.steps.length > 0 && onExplain && <button type="button" className="button button--small" data-no-explain="view"
                     onClick={() => onExplain({ turn: index, step: 0 })}>Explain this reply</button>}
-                  {continuation && onContinue && <button type="button" className="button button--small"
-                    onClick={() => onContinue({ turn: index, step: reply.steps.length - 1 })}>Continue this text in Explore</button>}
+                  {continuation && onContinue && <Explained action="chat.transcript.continue">
+                    {control => <button type="button" className="button button--small" {...control}
+                      onClick={() => onContinue({ turn: index, step: reply.steps.length - 1 })}>Continue this text in Explore</button>}
+                  </Explained>}
                   {incomplete && isLast && onRetry ? (
-                    <button type="button" className="button button--small" onClick={onRetry}>
-                      Retry
-                    </button>
+                    <Explained action="chat.transcript.retry">
+                      {control => <button type="button" className="button button--small" {...control} onClick={onRetry}>
+                        Retry
+                      </button>}
+                    </Explained>
                   ) : null}
                 </p>
               </div>

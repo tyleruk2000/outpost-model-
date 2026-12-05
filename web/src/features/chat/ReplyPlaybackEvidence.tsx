@@ -58,9 +58,9 @@ function InputEvidence({ point, reply }: { point: RecordedChatPoint; reply: Repl
             })}
           </ExactTable>
           {input.ids.length > inputPageSize && <div className="reply-playback__controls">
-            <button type="button" className="button button--small" disabled={!page} onClick={() => setPage(page - 1)}>Previous input rows</button>
+            <button type="button" className="button button--small" data-no-explain="paging" disabled={!page} onClick={() => setPage(page - 1)}>Previous input rows</button>
             <p role="status">Rows {formatCount(first + 1)}–{formatCount(end)} of {formatCount(input.ids.length)}</p>
-            <button type="button" className="button button--small" disabled={end === input.ids.length} onClick={() => setPage(page + 1)}>Next input rows</button>
+            <button type="button" className="button button--small" data-no-explain="paging" disabled={end === input.ids.length} onClick={() => setPage(page + 1)}>Next input rows</button>
           </div>}
         </>}
       </details>

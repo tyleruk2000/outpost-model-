@@ -6,6 +6,7 @@
 
 import { useId } from "react";
 import { VisualReading } from "../../components/VisualReading";
+import { Explained } from "../../components/ControlHelp";
 import { BarList } from "../../components/BarList";
 import { formatCount, formatProbability } from "../../components/format";
 import { exactText, visibleText } from "../../components/TokenStrip";
@@ -74,9 +75,11 @@ export function CandidatesPanel({ turns, selection, onOpen }: CandidatesPanelPro
         <p className="chat-side__note">
           The {formatCount(listed)} likeliest tokens at this step, with the probabilities after temperature and top-k. {rank === null ? "The selected token is not in this list." : "The marked one is the token taken."}
         </p>
-        <button type="button" className="button button--small chat-side__link" onClick={() => onOpen(selection)}>
-          Open this point in Explore
-        </button>
+        <Explained action="chat.candidates.open">
+          {control => <button type="button" className="button button--small chat-side__link" {...control} onClick={() => onOpen(selection)}>
+            Open this point in Explore
+          </button>}
+        </Explained>
       </>
     );
   }

@@ -17,6 +17,7 @@ import { writeParams } from "../explore/state";
 import { ReplyWalkthrough } from "./ReplyWalkthrough";
 import { clearChatHandoff, type ChatDestination } from "./chatHandoff";
 import { CandidatesPanel } from "./CandidatesPanel";
+import { Explained } from "../../components/ControlHelp";
 import { Composer } from "./Composer";
 import { ContinuationNotice } from "./ContinuationNotice";
 import { replyCount, type TokenRef, type Turn } from "./conversation";
@@ -138,15 +139,19 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
           />
           </div>
           <p className="field__help">Up to 500 tokens per reply keeps a model that never writes a new line from running endlessly. With a character tokeniser, 500 tokens are about 500 characters, not 500 words; byte-pair tokens can hold shorter or longer pieces. Stop ends a reply sooner.</p>
-          <label className="choice"><input type="checkbox" checked={settings.measureInference ?? false}
-            onChange={event => setSettings(current => ({ ...current, measureInference: event.target.checked }))} />
-            Measure native inference for new replies
-          </label>
+          <Explained id="chat.view.measure">
+            {control => <label className="choice"><input {...control} type="checkbox" checked={settings.measureInference ?? false}
+              onChange={event => setSettings(current => ({ ...current, measureInference: event.target.checked }))} />
+              Measure native inference for new replies
+            </label>}
+          </Explained>
           <p className="field__help">Record CPU time, timings and sampled memory for replies you send with this option on.</p>
         </details>
-        <button type="button" className="button chat-controls__new" disabled={turns.length === 0} onClick={startAgain}>
-          New conversation
-        </button>
+        <Explained action="chat.view.new_conversation">
+          {control => <button type="button" className="button chat-controls__new" {...control} disabled={turns.length === 0} onClick={startAgain}>
+            New conversation
+          </button>}
+        </Explained>
       </div>
 
       <p className="note">This tiny model continues text; it is not a reliable assistant, and chatting does not train it. Replies stop at a new line or after at most 500 tokens (text pieces, not words); you can stop sooner.</p>
@@ -158,10 +163,12 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
             <h2 className="chat-conversation__title" id={titleId}>
               Conversation
             </h2>
-            <label className="chat-conversation__toggle">
-              <input type="checkbox" checked={!plain} onChange={(event) => setPlain(!event.target.checked)} />
-              Inspect reply tokens
-            </label>
+            <Explained id="chat.view.inspect">
+              {control => <label className="chat-conversation__toggle">
+                <input {...control} type="checkbox" checked={!plain} onChange={(event) => setPlain(!event.target.checked)} />
+                Inspect reply tokens
+              </label>}
+            </Explained>
           </div>
           <details className="chat-context chat-notice__more" key={key}>
             <summary>Explore context</summary>

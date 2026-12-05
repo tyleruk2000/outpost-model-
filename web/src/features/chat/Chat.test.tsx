@@ -1,3 +1,4 @@
+import { expectEveryControlExplained } from "../../test/explained";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation, useNavigate } from "react-router";
@@ -165,6 +166,7 @@ it("plays only recorded phases, pauses on manual selection and keeps the selecte
   const net = fakeFetch(routes({ "/api/runs?read_only=true": { body: [run(NEW)] }, "POST /api/chat": playbackReply }));
   const view = await openPlayback();
   expect(view.getByRole("heading", { name: "Read the retained input" })).toBeVisible();
+  expectEveryControlExplained();
   expect(screen.getByLabelText("Exact reply text").textContent).toBe("é ");
   await userEvent.click(view.getByRole("button", { name: "Lookup" }));
   expect(view.getByText("Token embedding row 9")).toBeVisible();
@@ -439,6 +441,7 @@ describe("Chat", () => {
     expect(requests[1]?.seed).toBe(6);
     expect(requests.every(body => body.confirm_private === undefined)).toBe(true);
     expect(screen.getByText(/Reply n is drawn with seed \+ n − 1/)).toBeInTheDocument();
+    expectEveryControlExplained();
   });
 
   it("appends tokens as they arrive, and Stop keeps what arrived, marked incomplete", async () => {
@@ -557,6 +560,7 @@ describe("Chat", () => {
     expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["a60.0%", "␣ok30.0%", "b10.0%"]);
     expect(within(list).getAllByRole("listitem")[1]?.querySelector(".bar-list__row--selected")).not.toBeNull();
     expect(side).toHaveTextContent("the 2nd likeliest");
+    expectEveryControlExplained();
 
     await userEvent.click(within(side).getByRole("button", { name: "Open this point in Explore" }));
     await screen.findByText("Explore opened");
@@ -601,6 +605,7 @@ describe("Chat", () => {
     expect(replyTokens(1)).toEqual(["␣ok", "↵"]);
     expect(replyTokens(2)).toEqual(["␣so"]);
     expect(screen.getByText("Incomplete")).toBeInTheDocument();
+    expectEveryControlExplained();
 
     // The seed control changes, but the reply is asked for again with its own seed.
     await userEvent.click(screen.getByText("Reply settings (optional)"));
@@ -933,7 +938,7 @@ it("requires the chosen run's named private-writing acknowledgement for Send and
   renderAt(`/chat?run=${NEW}`);
   await user.type(await screen.findByRole("textbox", { name: "Your message" }), "Today{Enter}");
   expect(requests).toHaveLength(0);
-  const consent = screen.getByRole("checkbox", { name: /use this private model/i });
+  const consent = screen.getByRole("checkbox", { name: /^use this private model$/i });
   expect(screen.getByText(/Travel diary.*word for word/i)).toBeVisible();
   await user.click(consent);
   await user.click(screen.getByRole("button", { name: "Send" }));
@@ -945,7 +950,7 @@ it("requires the chosen run's named private-writing acknowledgement for Send and
   await user.click(consent);
   vi.spyOn(window, "confirm").mockReturnValue(true);
   await user.selectOptions(screen.getByRole("combobox", { name: "Run" }), OLD);
-  expect(screen.getByRole("checkbox", { name: /use this private model/i })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: /^use this private model$/i })).not.toBeChecked();
   await openTeachingTools();
   await say("Next");
   expect(requests).toHaveLength(2);
@@ -993,6 +998,7 @@ it("opens a reply at the pre-draw window and calculates only the decision reques
   expect(within(view).getByText("2 3 4")).toBeInTheDocument();
   expect(within(view).getByText("30.0%")).toBeInTheDocument();
   expect(within(view).getByText(/random point and its interval are unavailable/)).toBeInTheDocument();
+  expectEveryControlExplained();
   await userEvent.click(within(view).getByRole("button", { name: "Next token" }));
   expect(within(view).getByText("3 4 6")).toBeInTheDocument();
   expect(queried).toBeUndefined();
@@ -1076,6 +1082,7 @@ it("runs only one immutable pair on keyboard submit and checks first choices by 
   } });
 
   expect(requests).toHaveLength(0);
+  expectEveryControlExplained();
   expect(experimentRegion().getByRole("link", { name: "Run the temperature experiment in Terminal" }))
     .toHaveAttribute("href", "/guides/chat-by-hand");
   expect(runExperiment()).toBeDisabled();
@@ -1244,7 +1251,7 @@ it("ignores late streams after Stop, private permission revocation, checkpoint c
     signals.push(signal);
     return new Promise<Response>(resolve => responses.push(resolve));
   }, { "/api/runs": { body: [privateRun] } });
-  const consent = screen.getByRole("checkbox", { name: /use this private model/i });
+  const consent = screen.getByRole("checkbox", { name: /^use this private model$/i });
   const draft = "private message";
   await userEvent.type(experimentMessage(), draft);
   expect(runExperiment()).toBeDisabled();
@@ -1457,6 +1464,7 @@ it("reads an imported file locally, then asks for separate consent to calculate 
   await user.upload(screen.getByLabelText("Reply JSON file"), new File([serial], "reply.json", { type: "application/json" }));
   expect(open).toBeDisabled();
   await user.click(screen.getByRole("checkbox", { name: "I have permission to open and read this file" }));
+  expectEveryControlExplained();
   await user.click(open);
   expect(await screen.findByRole("heading", { name: "Imported reply record" })).toBeVisible();
   expect(screen.getByLabelText("Exact original message").textContent).toBe(importedPrompt);

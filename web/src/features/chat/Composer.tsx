@@ -3,6 +3,7 @@
  * script; disabled while a reply is being written, when Stop takes Send's place.
  */
 
+import { Explained } from "../../components/ControlHelp";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
 export interface ComposerProps {
@@ -32,28 +33,35 @@ export function Composer({ blocked, streaming, onSend, onStop }: ComposerProps) 
 
   return (
     <form className="chat-composer" onSubmit={submit}>
-      <label className="field chat-composer__field">
+      <Explained id="chat.composer.message">
+      {control => <label className="field chat-composer__field">
         <span className="field__label">Your message</span>
         <input
+          {...control}
           ref={input}
           type="text"
           className="field__input"
           value={draft}
           disabled={streaming}
           autoComplete="off"
-          aria-describedby={helpId}
+          aria-describedby={`${helpId} ${control["aria-describedby"]}`}
           onChange={(event) => setDraft(event.target.value)}
         />
-      </label>
+      </label>}
+      </Explained>
       <div className="chat-composer__actions">
         {streaming ? (
-          <button type="button" className="button" onClick={onStop}>
-            Stop
-          </button>
+          <Explained action="chat.composer.stop">
+            {control => <button type="button" className="button" {...control} onClick={onStop}>
+              Stop
+            </button>}
+          </Explained>
         ) : (
-          <button type="submit" className="button button--primary" disabled={blocked || draft.trim() === ""}>
-            Send
-          </button>
+          <Explained action="chat.composer.send">
+            {control => <button type="submit" className="button button--primary" {...control} disabled={blocked || draft.trim() === ""}>
+              Send
+            </button>}
+          </Explained>
         )}
         <span className="field__help" id={helpId}>
           {streaming ? "The model is writing its reply…" : "Each message is one line of the script, and the whole conversation is sent with every message."}

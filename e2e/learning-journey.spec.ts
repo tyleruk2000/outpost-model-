@@ -346,7 +346,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
         const responseAtTemperature = (temperature: number) => responseAt(page, "/api/chat", "POST",
           response => response.request().postDataJSON().temperature === temperature);
         const responses = Promise.all([responseAtTemperature(0), responseAtTemperature(1.5)]);
-        await keyboardActivate(lesson.getByRole("button", { name: "Run both replies" }));
+        await keyboardActivate(lesson.getByRole("button", { name: "Run both replies", exact: true }));
         const [zero, warm] = (await responses).map(response => readReply(response, replies.get(response.request().postData())));
         expect(requests).toHaveLength(2);
         expect(requests[0]).toEqual({
@@ -380,7 +380,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
         const path = lesson.getByRole("region", { name: "Inside this reply" });
         await expect(path.getByRole("heading", { name: "Inside this reply" })).toBeFocused();
         const inspected = responseAt(page, "/api/chat/inspect-token");
-        await keyboardActivate(path.getByRole("button", { name: "Calculate this token’s path" }));
+        await keyboardActivate(path.getByRole("button", { name: "Calculate this token’s path", exact: true }));
         const calculated = await inspected;
         expect(calculated.ok(), await calculated.text()).toBeTruthy();
         const retained = zero!.prompt.ids!.slice(-zero!.prompt.window!);

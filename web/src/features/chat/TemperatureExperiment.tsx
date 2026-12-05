@@ -2,6 +2,7 @@ import { type FormEvent, useId, useLayoutEffect, useRef, useState } from "react"
 import { Link } from "react-router";
 import type { GenStep } from "../../api/types";
 import { charCount, formatProbability } from "../../components/format";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { exactText } from "../../components/TokenStrip";
 import { guideHref } from "../guides/guideSlugs";
@@ -239,26 +240,34 @@ export function TemperatureExperiment({ runId, checkpoint, consent }: Temperatur
         </details>
 
         <form className="temperature-experiment__form" onSubmit={submit}>
-          <div className="field">
-            <label className="field__label" htmlFor={messageId}>Experiment message</label>
-            <input ref={messageField} id={messageId} type="text" className="field__input" value={draft} autoComplete="off"
-              aria-describedby={countId} aria-invalid={tooLong || undefined}
-              onChange={event => setDraft(event.target.value)} />
-            <span className="field__help" id={countId}>
-              {messageLength} of {EXPERIMENT_MESSAGE_LIMIT} characters. {tooLong ? "Shorten your message to run both replies." : "Spaces count."}
-            </span>
-          </div>
-          <label className="field">
-            <span className="field__label">Second temperature</span>
-            <select className="field__input" value={temperature} onChange={event => setTemperature(Number(event.target.value) as PositiveTemperature)}>
-              {POSITIVE_TEMPERATURES.map(value => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
+          <Explained id="chat.experiment.message">
+            {control => <div className="field">
+              <label className="field__label" htmlFor={messageId}>Experiment message</label>
+              <input {...control} ref={messageField} id={messageId} type="text" className="field__input" value={draft} autoComplete="off"
+                aria-describedby={`${countId} ${control["aria-describedby"]}`} aria-invalid={tooLong || undefined}
+                onChange={event => setDraft(event.target.value)} />
+              <span className="field__help" id={countId}>
+                {messageLength} of {EXPERIMENT_MESSAGE_LIMIT} characters. {tooLong ? "Shorten your message to run both replies." : "Spaces count."}
+              </span>
+            </div>}
+          </Explained>
+          <Explained id="chat.experiment.temperature">
+            {control => <label className="field">
+              <span className="field__label">Second temperature</span>
+              <select {...control} className="field__input" value={temperature} onChange={event => setTemperature(Number(event.target.value) as PositiveTemperature)}>
+                {POSITIVE_TEMPERATURES.map(value => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </label>}
+          </Explained>
           <p className="temperature-experiment__fixed">Checkpoint {checkpoint} · seed {EXPERIMENT_SEED} · all candidates · up to {EXPERIMENT_BUDGET} new pieces per reply. The short budget makes the two replies easier to compare. A newline can end a reply sooner. Ordinary Chat uses its own settings.</p>
           <p className="temperature-experiment__prediction">Before you run both replies, predict whether their first pieces will match.</p>
           <div className="temperature-experiment__actions">
-            <button ref={runButton} type="submit" className="button button--primary" disabled={!canRun}>Run both replies</button>
-            {running && <button type="button" className="button" onClick={stop}>Stop</button>}
+            <Explained action="chat.experiment.run">
+              {control => <button ref={runButton} type="submit" className="button button--primary" {...control} disabled={!canRun}>Run both replies</button>}
+            </Explained>
+            {running && <Explained action="chat.experiment.stop">
+              {control => <button type="button" className="button" {...control} onClick={stop}>Stop</button>}
+            </Explained>}
           </div>
           {consent.blocked && <p className="field__help">Confirm the private model above to run both replies.</p>}
         </form>

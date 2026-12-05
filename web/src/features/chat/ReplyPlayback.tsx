@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { Explained } from "../../components/ControlHelp";
 import { authoriseChatHandoff, selectChatHandoffStep, type ChatHandoff } from "./chatHandoff";
 import { playbackPhases, ReplyPlaybackEvidence } from "./ReplyPlaybackEvidence";
 import "./ReplyPlayback.css";
@@ -54,30 +55,36 @@ export function ReplyPlayback({ receipt, playing, setPlaying, children }: {
     <h2 className="section__title" id={title}>Reply playback</h2>
     <p>Watch how each recorded piece became part of the next input. The speed sets the reading pace.</p>
     <div className="reply-playback__controls" aria-label="Playback controls" role="group">
-      <button className="button button--primary" type="button" disabled={manual || atEnd} onClick={() => setPlaying(!active)}>{active ? "Pause" : "Play"}</button>
-      <button className="button" type="button" onClick={() => choosePhase(0)} disabled={!active && phase === 0}>Stop playback</button>
-      <label className="reply-playback__setting">Speed
-        <select className="field__input" value={speed} disabled={manual} onChange={event => setSpeed(Number(event.currentTarget.value))}>
-          <option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option>
-        </select>
-      </label>
-      <label className="choice"><input type="checkbox" checked={manual} onChange={event => {
-        setPlaying(false);
-        setManual(event.currentTarget.checked);
-      }} /> Manual mode</label>
+      <button className="button button--primary" type="button" data-no-explain="view" disabled={manual || atEnd} onClick={() => setPlaying(!active)}>{active ? "Pause" : "Play"}</button>
+      <button className="button" type="button" data-no-explain="view" onClick={() => choosePhase(0)} disabled={!active && phase === 0}>Stop playback</button>
+      <Explained id="chat.playback.speed">
+        {control => <label className="reply-playback__setting">Speed
+          <select {...control} className="field__input" value={speed} disabled={manual} onChange={event => setSpeed(Number(event.currentTarget.value))}>
+            <option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option>
+          </select>
+        </label>}
+      </Explained>
+      <Explained id="chat.playback.manual">
+        {control => <label className="choice"><input {...control} type="checkbox" checked={manual} onChange={event => {
+          setPlaying(false);
+          setManual(event.currentTarget.checked);
+        }} /> Manual mode</label>}
+      </Explained>
     </div>
     <div className="reply-playback__controls" role="group" aria-label="Recorded token selection">
-      <button className="button button--small" type="button" disabled={selected.step === 0} onClick={() => chooseToken(selected.step - 1)}>Previous token</button>
-      <label className="reply-playback__setting">Reply token
-        <select className="field__input" value={selected.step} onChange={event => chooseToken(Number(event.currentTarget.value))}>
-          {reply.steps.map((event, index) => <option key={index} value={index}>{index + 1} of {count} · ID {event.token.id}</option>)}
-        </select>
-      </label>
-      <button className="button button--small" type="button" disabled={!hasNext} onClick={() => chooseToken(selected.step + 1)}>Next token</button>
+      <button className="button button--small" type="button" data-no-explain="selection" disabled={selected.step === 0} onClick={() => chooseToken(selected.step - 1)}>Previous token</button>
+      <Explained id="chat.playback.token">
+        {control => <label className="reply-playback__setting">Reply token
+          <select {...control} className="field__input" value={selected.step} onChange={event => chooseToken(Number(event.currentTarget.value))}>
+            {reply.steps.map((event, index) => <option key={index} value={index}>{index + 1} of {count} · ID {event.token.id}</option>)}
+          </select>
+        </label>}
+      </Explained>
+      <button className="button button--small" type="button" data-no-explain="selection" disabled={!hasNext} onClick={() => chooseToken(selected.step + 1)}>Next token</button>
     </div>
     <ol className="reply-playback__phases" aria-label="Phases of the recorded decision">
       {playbackPhases.map(({ label }, index) => <li key={label}>
-        <button className="button button--small" type="button" aria-current={phase === index ? "step" : undefined}
+        <button className="button button--small" type="button" data-no-explain="view" aria-current={phase === index ? "step" : undefined}
           aria-controls={stage} onClick={() => choosePhase(index)}>{label}</button>
         {index < lastPhase && <span aria-hidden="true">→</span>}
       </li>)}
@@ -90,8 +97,8 @@ export function ReplyPlayback({ receipt, playing, setPlaying, children }: {
       </div>
     </div>
     <div className="reply-playback__controls" role="group" aria-label="Step between phases">
-      <button className="button button--small" type="button" disabled={phase === 0} onClick={() => choosePhase(phase - 1)}>Previous phase</button>
-      <button className="button button--small" type="button" disabled={phase === lastPhase} onClick={() => choosePhase(phase + 1)}>Next phase</button>
+      <button className="button button--small" type="button" data-no-explain="view" disabled={phase === 0} onClick={() => choosePhase(phase - 1)}>Previous phase</button>
+      <button className="button button--small" type="button" data-no-explain="view" disabled={phase === lastPhase} onClick={() => choosePhase(phase + 1)}>Next phase</button>
       <p className="visually-hidden" role="status" aria-live={active ? "off" : "polite"}>{playbackPhases[phase]?.title}, token {selected.step + 1} of {count}</p>
     </div>
     {children}

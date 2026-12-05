@@ -100,7 +100,7 @@ async function writeChat(page: Page, temperature: number, seed: number) {
     await route.fulfill({ response, body: wire });
   }, { times: 1 });
   const outgoing = page.waitForResponse(response => response.url().endsWith("/api/chat"));
-  await page.getByRole("button", { name: "Send" }).press("Enter");
+  await page.getByRole("button", { name: "Send", exact: true }).press("Enter");
   const response = await outgoing;
   expect(response.ok(), wire).toBeTruthy();
   if (wire === undefined) throw new Error("The disposable lab did not return a Chat stream.");
@@ -136,7 +136,7 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
   const run = await makePrivateRun(request);
   const original = await sendChat(page, run, 0, 0, 71);
   const path = page.getByRole("region", { name: "Inside this reply" });
-  const open = path.getByRole("button", { name: "Open this piece in the model microscope" });
+  const open = path.getByRole("button", { name: "Open this piece in the model microscope", exact: true });
   const banner = page.getByRole("region", { name: "Recorded reply" });
   const inspector = page.getByRole("region", { name: "Follow an actual prediction" });
   await expect(open).toBeVisible();
@@ -353,7 +353,7 @@ test("keeps cold native and explicit historical returns visible with read-only m
     await page.route(readOnly, holdCatalogue);
     try {
       const checking = page.waitForRequest(req => readOnly(new URL(req.url())));
-      await page.getByRole("button", { name: "Open this piece in the model microscope" }).press("Enter");
+      await page.getByRole("button", { name: "Open this piece in the model microscope", exact: true }).press("Enter");
       await checking;
       await expect(page).toHaveURL(/\/microscope\?reply=[a-f0-9]{32}$/);
       const banner = page.getByRole("region", { name: "Recorded reply" });
@@ -395,7 +395,7 @@ test("keeps the native origin read-only after reloading the microscope or openin
   });
 
   async function openMicroscope() {
-    await page.getByRole("button", { name: "Open this piece in the model microscope" }).press("Enter");
+    await page.getByRole("button", { name: "Open this piece in the model microscope", exact: true }).press("Enter");
     await expect(page).toHaveURL(/\/microscope\?reply=[a-f0-9]{32}$/);
     await expect(banner).toBeVisible();
     return new URL(page.url()).searchParams.get("reply");
