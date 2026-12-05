@@ -126,7 +126,10 @@ function CaptureActions({ sid, allowed, onDeleted }: { sid: string; allowed: boo
   const keep = () => { setConfirm(false); opener.current?.focus(); };
   return <section className="rec-section"><h3>Keep or remove this capture</h3>
     <p>The record can hold private questions, document passages, history, tool results and replies. Export contains the exact available body files, the manifest and saved Outpost observations.</p>
-    {allowed ? <div className="rec-actions"><a className="button" href={sessionPath(sid) + "/export"} target="_blank" rel="noreferrer">Export exact capture</a>
+    {allowed ? <div className="rec-actions"><Explained action="recorder.captures.export">
+      {control => <button type="button" className="button" {...control}
+        onClick={() => window.open(sessionPath(sid) + "/export", "_blank", "noopener,noreferrer")}>Export exact capture</button>}
+    </Explained>
       <button ref={opener} className="button" aria-expanded={confirm} onClick={() => setConfirm(true)}>Delete capture</button></div>
       : <p>Stop this instance and let all recorder operations and exchanges settle before exporting or deleting it.</p>}
     {confirm && allowed && <div className="rec-experiment" onKeyDown={e => { if (e.key === "Escape" && !remove.isPending) keep(); }}>
