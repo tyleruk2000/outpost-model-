@@ -34,19 +34,20 @@ Python server on <http://127.0.0.1:8321>; with it, `PORT` serves on another port
 | Web: Vitest and Testing Library | `cd web && pnpm test` and `pnpm typecheck` | `pnpm exec vitest run src/features/train/form.test.ts` |
 | End to end: Playwright on the built app, every request off the machine blocked | `pnpm --dir e2e exec playwright test --trace off` | `pnpm --dir e2e exec playwright test --trace off -g "a reload"` |
 
-The server suite runs two pytest workers, one module at a time per worker. Tests
-marked `serial` have both workers’ test time to themselves while they measure CPU
-performance. Use `uv run pytest -n 0` for a single process, including when debugging
-one test. Tests marked `slow` train real models for minutes and are left out unless
+The server suite runs one pytest worker per two CPUs (at least two), one module at a
+time per worker. Tests marked `serial` have every worker’s test time to themselves
+while they measure CPU performance or available memory. Use `uv run pytest -n 0` for
+a single process, including when debugging one test. Tests marked `slow` train real models for minutes and are left out unless
 you ask for them with `uv run pytest -m slow`. pytest itself sets no time limit; on
 GitHub the server job stops after 60 minutes, the web job after 30 and the end-to-end
 job after 90.
 
-Measured on the owner's Mac on 5 December 2026: the server suite passed 4,894 tests and
-skipped 21 in 8 minutes 27 seconds; the web suite has about 1,800 tests in about 150
-files; the end-to-end suite has 108 tests, of which 98 passed and 10 were skipped
+Measured on the owner's Mac (12 CPUs, so six workers) on 5 December 2026: the server
+suite passed 5,074 tests and skipped 21 in 3 minutes 48 seconds and 4 minutes 18 seconds
+in two runs; the web suite has about 1,800 tests in about 150 files; the end-to-end suite has 108 tests, of which 98 passed and 10 were skipped
 without their optional prerequisites, in about 7 minutes. On GitHub's Linux runner the
-server suite took about 14 minutes on the same day.
+server suite took about 14 minutes on the same day, before the worker change; a
+four-CPU runner still gets two workers.
 
 The end-to-end suite builds the web app,
 starts the server on a spare port with a temporary data folder, and trains Tiny models
