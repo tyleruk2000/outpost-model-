@@ -1,5 +1,15 @@
+"""The optional runtime's launch description, which re-exports the server's qwen_launch."""
 import importlib
+from pathlib import Path
+import sys
 import pytest
+
+# qwen_examples.execution imports modellab.fine_tuning.qwen_launch, so this runs in the
+# server suite with the optional examples package on the path, as
+# test_qwen_examples_preparation.py does.
+OPTIONAL = Path(__file__).resolve().parents[2] / 'examples' / 'standard_tools'
+if str(OPTIONAL) not in sys.path:
+    sys.path.insert(0, str(OPTIONAL))
 
 
 def api():
