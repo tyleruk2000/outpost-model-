@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
 import { runsQuery } from "../../api/queries";
 import type { RunConfig, RunInfo } from "../../api/types";
+import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { runQuery, RUN_STATUS_LABELS } from "../runs/queries";
 import { startRun } from "./queries";
@@ -107,6 +108,9 @@ const runAddress = (run: RunInfo) => `/runs/${encodeURIComponent(run.id)}`;
 export function EncoderAdmissionNotice({ admission }: { admission: EncoderAdmission }) {
   const { state } = admission;
   const focus = useRef<HTMLAnchorElement | HTMLButtonElement | null>(null);
+  const another = useExplained("train.encoder.set_up_another", "action");
+  const check = useExplained("train.encoder.check_run", "action");
+  const checked = useExplained("train.encoder.checked_runs", "action");
   useLayoutEffect(() => {
     if (state.status === "found" || state.status === "not-found") focus.current?.focus();
   }, [state]);
@@ -133,7 +137,11 @@ export function EncoderAdmissionNotice({ admission }: { admission: EncoderAdmiss
             ? `${ordinal(run.queue_position)} in the queue` : RUN_STATUS_LABELS[run.status] ?? run.status}
         </li>)}
       </ul>
-      {!state.recovered && <button type="button" className="button" onClick={admission.clear}>Set up another encoder</button>}
+      {!state.recovered && <>
+        <button type="button" className="button" data-action="train.encoder.set_up_another"
+          aria-describedby={another.help.describedId} onClick={admission.clear}>Set up another encoder</button>
+        <ControlHelp {...another.help} />
+      </>}
     </section>;
   }
   return <section aria-label="Encoder admission" className="corpus-stack scratch-inset">
@@ -143,11 +151,15 @@ export function EncoderAdmissionNotice({ admission }: { admission: EncoderAdmiss
     {state.status === "uncertain" && state.error !== undefined && <ErrorState error={state.error} />}
     {state.status === "not-found" && <p role="status">No matching run was visible when checked. A run may still appear. Review Runs before allowing another start.</p>}
     <div className="corpus-actions">
-      <button type="button" className="button" disabled={state.status === "checking"} onClick={() => void admission.reconcile()}>
+      <button type="button" className="button" disabled={state.status === "checking"} data-action="train.encoder.check_run"
+        aria-describedby={check.help.describedId} onClick={() => void admission.reconcile()}>
         Check for the encoder run
       </button>
-      {state.status === "not-found" && <button type="button" className="button"
+      {state.status === "not-found" && <button type="button" className="button" data-action="train.encoder.checked_runs"
+        aria-describedby={checked.help.describedId}
         ref={element => { focus.current = element; }} onClick={admission.clear}>I’ve checked Runs</button>}
     </div>
+    <ControlHelp {...check.help} />
+    {state.status === "not-found" && <ControlHelp {...checked.help} />}
   </section>;
 }

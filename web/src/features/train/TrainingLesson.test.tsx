@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { DatasetInfo, RunInfo, RunMetrics, TokeniserInfo } from "../../api/types";
 import { RunView } from "../runs/RunView";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { TrainScreen } from "./TrainScreen";
 
@@ -97,6 +98,7 @@ it("starts one real lesson with the selected saved IDs and opens the admitted ru
   expect(screen.getByRole("heading", { name: "Watch training change a model" })).toBeInTheDocument();
   expect(screen.getByLabelText("Saved dataset")).toHaveValue(DATA);
   expect(screen.getByLabelText("Saved tokeniser")).toHaveValue(TOK);
+  expectEveryControlExplained();
   expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
   fireEvent.click(start);
   fireEvent.click(start);

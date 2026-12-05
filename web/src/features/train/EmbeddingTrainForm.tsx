@@ -15,7 +15,7 @@ import { EvidenceText, GradeLabel } from "../embeddings/Grades";
 import { locationsQuery } from "../storage/locations";
 import { useDebounced } from "../tokenisers/useDebounced";
 import { parseField } from "./form";
-import { ControlHelp } from "../../components/ControlHelp";
+import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import { trainControlId } from "../../content/controls";
 import { estimateQuery } from "./queries";
 import type { EncoderAdmission } from "./EncoderAdmission";
@@ -60,7 +60,7 @@ export function EmbeddingTrainForm({ kind, bundleId, selectBundle, admission }: 
     <ControlHelp id="train.embedding.pair_bundle_id" describedId={bundleHelp} />
     {catalogue.isPending && <Loading label="Loading prepared corpora" />}
     {catalogue.isError && <ErrorState error={catalogue.error} retry={() => void (catalogue.isFetchNextPageError ? catalogue.fetchNextPage() : catalogue.refetch())} />}
-    {catalogue.hasNextPage && !catalogue.isFetchNextPageError && <button type="button" className="button"
+    {catalogue.hasNextPage && !catalogue.isFetchNextPageError && <button type="button" className="button" data-no-explain="paging"
       disabled={catalogue.isFetchingNextPage} onClick={() => void catalogue.fetchNextPage()}>Load more corpora</button>}
     {!bundleId && <Empty title="Choose prepared evidence"
       hint="Open the authored notes in Embeddings Prepare, or prepare your own passages, questions and grades."
@@ -139,6 +139,7 @@ function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
   const canStart = valid && !admission.blocked;
   const { ahead, waiting } = queuePlace(runs.data);
   const shape = kind.settings.architecture;
+  const startHelp = useExplained("train.encoder.start_scratch", "action");
 
   return <>
     <SplitChart splits={bundle.splits} />
@@ -199,9 +200,11 @@ function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
         )}
       </div>}
       <div className="corpus-actions">
-        <button type="submit" className="button button--primary" disabled={!canStart}>
+        <button type="submit" className="button button--primary" disabled={!canStart}
+          data-action="train.encoder.start_scratch" aria-describedby={startHelp.help.describedId}>
           {pending ? "Asking the queue…" : ahead ? "Add encoder to the queue" : "Start encoder training"}
         </button>
+        <ControlHelp {...startHelp.help} />
         {ahead && <p>Would be {ordinal(waiting.length + 1)} in the queue, after <Link to={`/runs/${ahead.id}`}>run {shortId(ahead)}</Link>.</p>}
       </div>
 
@@ -211,6 +214,7 @@ function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
 
 function TrainingPrediction({ bundleId }: { bundleId: string }) {
   const questionHelp = useId();
+  const question = useExplained("train.encoder.training_question");
   const list = useQuery({ ...volatileReads, queryKey: ["encoder-training-question-list", bundleId],
     queryFn: ({ signal }) => corpusApi.questions(bundleId, "train", null, signal) });
   const examples = list.data?.items.filter(item => item.use === "train_example") ?? [];
@@ -228,10 +232,11 @@ function TrainingPrediction({ bundleId }: { bundleId: string }) {
     {list.isPending && <Loading label="Finding a graded training question" />}
     {list.isError && <ErrorState error={list.error} retry={() => void list.refetch()} />}
     {list.isSuccess && !examples.length && <p>Open the saved questions to see the evidence available for this corpus.</p>}
-    {!!examples.length && <><label>Training question<select value={selected} aria-describedby={questionHelp} onChange={event => setSelection(event.target.value)}>
+    {!!examples.length && <><label>Training question<select value={selected} data-explain="train.encoder.training_question" aria-describedby={`${question.help.describedId} ${questionHelp}`} onChange={event => setSelection(event.target.value)}>
       {examples.map(item => <option key={item.id} value={item.id}>{item.text}</option>)}
     </select></label>
-      <p className="field__help" id={questionHelp}>Choose a question to read its saved passage grades. The run uses the corpus’s eligible training questions.</p></>}
+      <p className="field__help" id={questionHelp}>Choose a question to read its saved passage grades. The run uses the corpus’s eligible training questions.</p>
+      <ControlHelp {...question.help} /></>}
     {selected && query.isPending && <Loading label="Reading the saved grades" />}
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
     {!!candidates.length && <TableScroll label="Passages and grades for this training question">

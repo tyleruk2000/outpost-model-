@@ -1,0 +1,4 @@
+{
+ "web/src/features/train/EmbeddingTrainForm.tsx :: EmbeddingTrainForm :: button :: Load more corpora": { "count": 1, "reason": "paging", "why": "Reads the next page of saved corpora into the Saved corpus list. It saves, chooses and starts nothing." },
+ "web/src/features/train/MiniLMTrainForm.tsx :: MiniLMTrainForm :: button :: Load more corpora": { "count": 1, "reason": "paging", "why": "Reads the next page of saved pair bundles into the Saved pair bundle list. It saves, chooses and starts nothing." }
+}

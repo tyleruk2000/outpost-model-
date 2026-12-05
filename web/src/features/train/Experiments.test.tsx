@@ -4,6 +4,7 @@ import { Route, Routes, useParams } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { CatalogueEntry, DatasetInfo, KindInfo, RunInfo, TokeniserInfo } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { describeCheck } from "./Experiments";
 import catalogueFixture from "./fixtures/catalogue.json";
@@ -173,6 +174,7 @@ describe("Guided experiments", () => {
     );
     renderExperiments();
     await screen.findByRole("heading", { name: noPosition.title });
+    expectEveryControlExplained();
     expect(screen.getByRole("combobox", { name: "Dataset" })).toHaveValue(dataset.id);
     expect(screen.getByRole("combobox", { name: "Tokeniser" })).toHaveValue("cccccccccccc");
     await user.click(within(entryOf(noPosition.title)).getByRole("button", { name: "Run both" }));
@@ -223,6 +225,7 @@ describe("Guided experiments", () => {
     const entry = entryOf(bytePairs.title);
     const baseline = within(entry).getByRole("combobox", { name: "The baseline's tokeniser (characters)" });
     const variant = within(entry).getByRole("combobox", { name: "The variant's tokeniser (byte pairs)" });
+    expectEveryControlExplained();
     expect(within(baseline).getAllByRole("option").map((option) => (option as HTMLOptionElement).value)).toEqual(["cccccccccccc"]);
     expect(within(variant).getAllByRole("option").map((option) => (option as HTMLOptionElement).value)).toEqual(["bbbbbbbbbbbb"]);
     await user.click(within(entry).getByRole("button", { name: "Run both" }));
@@ -300,6 +303,7 @@ it("starts the storage pair using a connected second token location", async () =
   renderExperiments();
   const picker = await screen.findByRole("combobox", {name:"Second token location"});
   expect(within(picker).getByRole("option", {name:/unplugged/i})).toBeDisabled();
+  expectEveryControlExplained();
   await userEvent.click(within(entryOf(pair.title)).getByRole("button", {name:"Run both"}));
   await waitFor(() => expect(sent).toMatchObject({catalogue_id:pair.id,variant_location_id:"loft"}));
 });

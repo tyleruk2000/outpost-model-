@@ -721,27 +721,614 @@
     "where": "server/modellab/kinds/gpt_kind.py FIELDS, the \"No weight tying\" switch; docs/experiments.md, the guided-experiment calibration (Tiny preset, built-in sample, character tokeniser, seeds 0 to 2) on a 4-core shared virtual machine, not on this computer: \"In short\""
    },
    "source": "server/modellab/model/gpt.py GPT (tie_weights)"
+  },
+  "train.embedding.pair_bundle_id": {
+   "kind": "setting",
+   "label": "Saved corpus",
+   "short": "The saved, labelled corpus the scratch encoder learns from: its training questions, their useful passages and the reviewed unrelated passages each may be compared with.",
+   "choices": [
+    [
+     "Field-station example",
+     "The authored example prepared in Embeddings. A small, known set to practise on."
+    ],
+    [
+     "Your own corpus",
+     "Only training questions with at least one useful passage and at least one reviewed grade-0 passage are used. Held-back questions never take part in an update."
+    ]
+   ],
+   "defaultValue": "None: you choose one",
+   "defaultWhy": "The server's field text says to choose a saved corpus with eligible training questions; the server refuses a run without one (\"Choose a saved corpus bundle\", server/modellab/training/embedding_input.py encoder_settings).",
+   "range": "A saved corpus. One with no eligible training question is refused (\"embedding_training_ineligible\"). The fixed character table is fitted on the corpus's training text, and each question or passage keeps only its first 64 characters.",
+   "term": "Corpus",
+   "notMeasured": "A choice of data, not an amount.",
+   "source": "server/modellab/training/embedding.py prepare_embedding_data; server/modellab/training/embedding_input.py prepare_frozen_embedding_inputs",
+   "technical": "Every full save holds a copy of this corpus (checkpoint_estimate counts its bytes), so a private corpus's text is inside each saved file."
+  },
+  "train.embedding.preset": {
+   "kind": "setting",
+   "label": "Preset",
+   "short": "The scratch encoder's fixed shape: one transformer block, two attention heads, 32 numbers per character and up to 64 characters per text.",
+   "choices": [
+    [
+     "Tiny",
+     "The only shape this encoder has. The form sends it for you and does not show a field for it."
+    ]
+   ],
+   "defaultValue": "Tiny",
+   "defaultWhy": "It is the only value the server accepts: it refuses any other with \"Choose the Tiny scratch preset on CPU\" (server/modellab/training/embedding_input.py encoder_settings).",
+   "range": "tiny only. Any other value is refused.",
+   "term": null,
+   "noTermReason": "The lab's own name for this fixed shape.",
+   "notMeasured": "There is nothing to compare: the shape cannot change.",
+   "source": "server/modellab/model/encoder.py EncoderConfig (CONTEXT, WIDTH, HEADS, MLP_WIDTH)"
+  },
+  "train.embedding.device": {
+   "kind": "setting",
+   "label": "Device",
+   "short": "Where the scratch encoder's arithmetic runs. It always trains on the CPU, in 32-bit floating point.",
+   "choices": [
+    [
+     "cpu",
+     "The only device this encoder accepts. The form sends it for you and does not show a field for it."
+    ]
+   ],
+   "defaultValue": "cpu",
+   "defaultWhy": "It is the only value the server accepts (server/modellab/training/embedding_input.py encoder_settings); the server's field text says the scratch encoder trains on the CPU.",
+   "range": "cpu only. Any other device is refused, and opening a saved encoder on another device is refused too (server/modellab/kinds/embedding_kind.py EmbeddingKind.load).",
+   "term": "Device",
+   "notMeasured": "There is nothing to compare: the device cannot change.",
+   "source": "server/modellab/training/embedding_input.py encoder_settings; server/modellab/model/encoder.py ScratchEncoder"
+  },
+  "train.embedding.steps": {
+   "kind": "setting",
+   "label": "Updates",
+   "short": "How many weight updates the scratch encoder makes. Each scores a few training questions against their graded passages, then takes one clipped AdamW step.",
+   "up": "More chances to raise the share on useful passages, taking proportionally longer. With few training questions the encoder sees the same ones again and again, so check the held-back questions as well.",
+   "down": "A quicker run, with fewer chances for the weights to change.",
+   "defaultValue": "24",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 1 to 120. The server refuses others, and an encoder cannot be trained past 120 updates (\"embedding_update_limit\"). The last update always saves.",
+   "term": "Training steps",
+   "notMeasured": "No experiment in the repository changes this setting for an encoder, so there is no measurement to show.",
+   "source": "server/modellab/training/embedding_loop.py train_embedding; server/modellab/training/embedding.py MAX_UPDATES"
+  },
+  "train.embedding.checkpoint_interval": {
+   "kind": "setting",
+   "label": "Checkpoint interval",
+   "short": "Updates between full saves of the scratch encoder. Each save also ranks every training and validation question's passages with the saved weights.",
+   "up": "Fewer saves: less disk and less time ranking, and fewer points to compare or continue from. Above the number of updates, only the start and the end are saved.",
+   "down": "More points to compare, each costing a file that holds the weights, AdamW's two running averages and a copy of the corpus, plus a ranking pass.",
+   "defaultValue": "12",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 1 to 120. Step 0 (the starting weights), every multiple of this number, the last update and a stopped run are always saved.",
+   "term": "checkpoint interval",
+   "notMeasured": "The time a save and its ranking take was not measured. The estimate below the settings gives the disk they need.",
+   "source": "server/modellab/training/embedding_loop.py train_embedding, _save; server/modellab/embeddings/evaluation.py evaluate_checkpoint"
+  },
+  "train.embedding.batch_queries": {
+   "kind": "setting",
+   "label": "Questions per update",
+   "short": "The most training questions scored in one update; their losses are averaged. Each question is compared only with its own useful and reviewed unrelated passages.",
+   "up": "The update averages over more questions, so one question sways it less. Every distinct passage of those questions is encoded forwards and backwards, so time and memory per update grow.",
+   "down": "Less work per update. With 1, each update follows a single question's loss.",
+   "defaultValue": "2",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 1 to 4. Questions are taken in a shuffled order; at the end of a pass the last update can hold fewer, and a new order is drawn.",
+   "term": "Batch size",
+   "notMeasured": "No experiment in the repository changes this setting for an encoder, so there is no measurement to show.",
+   "source": "server/modellab/training/embedding.py _sample, build_training_batch",
+   "technical": "Passages of the other questions in the update are not used as extra unrelated examples: the allowed mask holds only each question's own graded passages."
+  },
+  "train.embedding.temperature": {
+   "kind": "setting",
+   "label": "Training temperature",
+   "short": "Divides each cosine score before softmax turns a question's allowed passages into shares. The loss is minus the log of the share on its useful passages.",
+   "up": "Flatter shares. Cosines lie between −1 and 1, so at 1 the scores differ by at most 2 and even a perfect ranking leaves a large share on unrelated passages.",
+   "down": "Sharper shares: the highest-scoring passages take most of it, so a wrongly top-ranked unrelated passage dominates the loss and its gradient.",
+   "defaultValue": "0.2",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "From 0.05 to 1. Others are refused (\"Temperature must be between 0.05 and 1\"). At 0.05 the scores span −20 to 20.",
+   "term": "Temperature",
+   "notMeasured": "No experiment in the repository changes this setting for an encoder, so there is no measurement to show.",
+   "source": "server/modellab/training/embedding_math.py masked_contrastive_loss"
+  },
+  "train.embedding.dropout": {
+   "kind": "setting",
+   "label": "Dropout",
+   "short": "The fraction of values set to zero at random during updates: in the summed token and position vectors, and in the attention and feed-forward outputs before they join the residual stream.",
+   "up": "The encoder cannot rely on any single value. Too much leaves too little signal for a model this small.",
+   "down": "Keeps every value. 0 turns dropout off.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "From 0 to 0.2. Others are refused. Ranking checks and search never drop values.",
+   "term": "Dropout",
+   "notMeasured": "No experiment in the repository changes this setting for an encoder, so there is no measurement to show.",
+   "source": "server/modellab/model/encoder.py ScratchEncoder (self.dropout)"
+  },
+  "train.embedding.learning_rate": {
+   "kind": "setting",
+   "label": "Learning rate",
+   "short": "The AdamW step size for the scratch encoder, the same at every update: no warm-up and no decay. Gradients are clipped to a combined size of 1 first.",
+   "up": "Weights move further each update. Too far and the loss jumps about; an update that would make a weight non-finite is undone and the run ends with an error.",
+   "down": "Smaller, steadier changes; the run may end before the ranking improves.",
+   "defaultValue": "0.003",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "From 0.00001 to 0.1. Others are refused.",
+   "term": "Learning rate",
+   "notMeasured": "No experiment in the repository changes this setting for an encoder, so there is no measurement to show.",
+   "source": "server/modellab/training/embedding.py create_embedding_state (make_optimiser, WEIGHT_DECAY 0.01, CLIP_NORM 1.0), _checked_adamw_step",
+   "technical": "Weight decay is fixed at 0.01, on matrices and embedding tables only."
+  },
+  "train.embedding.seed": {
+   "kind": "setting",
+   "label": "Random seed",
+   "short": "Fixes the scratch encoder's random starting weights, the shuffled order of training questions and the dropout draws, each from its own generator.",
+   "choices": [
+    [
+     "Keep it",
+     "Compare a change of one setting with the same start, order and dropout."
+    ],
+    [
+     "Change it",
+     "See how much of a result comes from the random start. No seed is better than another."
+    ]
+   ],
+   "defaultValue": "7",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 0 to 4,611,686,018,427,387,904 (2⁶²) on the server. This form accepts at most 9,007,199,254,740,991 (2⁵³ − 1), the largest whole number the browser holds exactly, and marks a larger one as out of range.",
+   "term": "Seed",
+   "notMeasured": "No experiment compares seeds for the encoder.",
+   "source": "server/modellab/model/encoder.py ScratchEncoder (seed); server/modellab/training/embedding.py create_embedding_state (_new_sampler, DROPOUT_SEED_MASK)"
+  },
+  "train.embedding.checkpoint_location_id": {
+   "kind": "setting",
+   "label": "Checkpoint location",
+   "short": "The folder where this scratch encoder's full saves are written: weights, AdamW's running averages, the random states, a copy of the corpus and each save's ranking check.",
+   "choices": [
+    [
+     "Lab data folder",
+     "Keeps the saves in the lab's own data folder."
+    ],
+    [
+     "A registered folder",
+     "Keeps them on another drive registered under Storage. A disconnected folder is listed but cannot be chosen, and the server refuses it when the run is admitted."
+    ]
+   ],
+   "defaultValue": "Lab data folder",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "\"local\" (the lab data folder) or the id of a registered storage location. The server refuses any other text, and refuses a registered folder that is not connected when the run is admitted (checkpoint_destination).",
+   "term": "Checkpoint",
+   "notMeasured": "A choice of folder, not an amount. The estimate below the settings gives the disk the saves need.",
+   "source": "server/modellab/training/embedding_input.py encoder_settings, checkpoint_destination; server/modellab/training/worker.py"
+  },
+  "train.minilm.pair_bundle_id": {
+   "kind": "setting",
+   "label": "Saved pair bundle",
+   "short": "The saved, labelled questions and passages MiniLM is adapted on. MiniLM's own tokeniser drops any question or passage longer than 254 pieces.",
+   "choices": [
+    [
+     "Field-station example",
+     "The authored example prepared in Embeddings."
+    ],
+    [
+     "Your own bundle",
+     "Check training input shows how many questions and passages are kept, and why the rest were dropped."
+    ]
+   ],
+   "defaultValue": "None: you choose one",
+   "defaultWhy": "The server requires one: the setting has no default (server/modellab/training/minilm_input.py MiniLMSettings).",
+   "range": "A saved pair bundle with at least one training question kept after tokenisation; otherwise Start stays unavailable. A private bundle needs the confirmation below.",
+   "term": "Corpus",
+   "notMeasured": "A choice of data, not an amount.",
+   "source": "server/modellab/training/minilm_input.py prepare_minilm_inputs; examples/embeddings/minilm/inputs.py",
+   "technical": "Each full save contains the original input text, so a private bundle's text is inside each saved file (examples/embeddings/minilm/README.md)."
+  },
+  "train.minilm.base_id": {
+   "kind": "setting",
+   "label": "Pinned model",
+   "short": "The pretrained weights adapted: one exact revision of all-MiniLM-L6-v2, checked against fixed SHA-256 digests of its weights and tokeniser.",
+   "choices": [
+    [
+     "The pinned revision",
+     "The only base this lab adapts. The form sends it for you and does not show a field for it."
+    ]
+   ],
+   "defaultValue": "all-minilm-l6-v2 at the pinned revision",
+   "defaultWhy": "It is the only value the server accepts (server/modellab/training/minilm_input.py BASE_ID, BASE_WEIGHTS_SHA256).",
+   "range": "That one id. Any other is refused. Its files must already be on this computer, verified under Embeddings.",
+   "term": "Base model",
+   "notMeasured": "There is nothing to compare: the base cannot change.",
+   "source": "server/modellab/training/minilm_input.py BASE_ID; examples/embeddings/minilm/adapt.py _PINNED_ARCHITECTURE"
+  },
+  "train.minilm.device": {
+   "kind": "setting",
+   "label": "Device",
+   "short": "Where MiniLM's adaptation runs: always the CPU, in a separate Python process limited to one thread, in 32-bit floating point.",
+   "choices": [
+    [
+     "cpu",
+     "The only device this run accepts. The form sends it for you and does not show a field for it."
+    ]
+   ],
+   "defaultValue": "cpu",
+   "defaultWhy": "It is the only value the server accepts; the code describes these as the \"settings supported by the separate CPU FP32 adaptation runtime\" (server/modellab/training/minilm_input.py MiniLMSettings).",
+   "range": "cpu only. Any other device is refused.",
+   "term": "Device",
+   "notMeasured": "There is nothing to compare: the device cannot change.",
+   "source": "server/modellab/training/minilm_input.py MiniLMSettings; server/modellab/embeddings/optional.py _environment (OMP_NUM_THREADS=1)"
+  },
+  "train.minilm.steps": {
+   "kind": "setting",
+   "label": "Updates",
+   "short": "How many weight updates adapt MiniLM's pretrained weights. Each scores a few training questions against their graded passages, then takes one clipped AdamW step.",
+   "up": "More change from the pretrained weights, at proportionally more time on one CPU thread. Check held-back questions: practice can improve the training questions alone.",
+   "down": "A quicker run that stays closer to the pretrained weights.",
+   "defaultValue": "12",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 1 to 120. Others are refused. The last update always saves.",
+   "term": "Training steps",
+   "notMeasured": "No experiment in the repository changes this setting for an encoder, so there is no measurement to show.",
+   "source": "server/modellab/training/minilm_loop.py drive_minilm; examples/embeddings/minilm/adapt.py AdaptConfig"
+  },
+  "train.minilm.checkpoint_interval": {
+   "kind": "setting",
+   "label": "Checkpoint interval",
+   "short": "Updates between MiniLM's full saves. Each holds the model's weights, AdamW's running averages, the random states and the input text.",
+   "up": "Fewer large files and less time writing them, with fewer points to compare or continue from.",
+   "down": "More points to compare. The disk estimate allows up to 320 MiB for each save.",
+   "defaultValue": "6",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 1 to 120. Step 0 (the pretrained weights), every multiple of this number, the last update and a stopped run are always saved.",
+   "term": "checkpoint interval",
+   "notMeasured": "Save time was not measured. The estimate counts 320 MiB per save, a limit, not a measured size.",
+   "source": "server/modellab/training/minilm_loop.py drive_minilm; server/modellab/kinds/minilm_kind.py MiniLMKind.disk_estimate (CHECKPOINT_LIMIT)"
+  },
+  "train.minilm.batch_queries": {
+   "kind": "setting",
+   "label": "Questions per update",
+   "short": "The most training questions MiniLM scores in one update, their losses averaged. Each question is compared only with its own useful and reviewed unrelated passages.",
+   "up": "The update averages over more questions. Each distinct passage of those questions goes through all six layers forwards and backwards, so time and memory per update grow.",
+   "down": "Less work per update. With 1, each update follows a single question.",
+   "defaultValue": "2",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 1 to 4. Questions are taken in a shuffled order; at the end of a pass the last update can hold fewer, and a new order is drawn.",
+   "term": "Batch size",
+   "notMeasured": "No experiment in the repository changes this setting for an encoder, so there is no measurement to show.",
+   "source": "server/modellab/training/minilm_input.py MiniLMSettings (batch_queries); examples/embeddings/minilm/adapt.py _sample, FORWARD_CHUNK_ROWS"
+  },
+  "train.minilm.temperature": {
+   "kind": "setting",
+   "label": "Training temperature",
+   "short": "Divides MiniLM's cosine scores before softmax shares them among a question's allowed passages; the same loss as the scratch encoder.",
+   "up": "Flatter shares. At 1 the scores differ by at most 2, so even a perfect ranking leaves a large share on unrelated passages.",
+   "down": "Sharper shares: the top-scoring passages dominate the loss and its gradient.",
+   "defaultValue": "0.2",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "From 0.05 to 1. Others are refused.",
+   "term": "Temperature",
+   "notMeasured": "No experiment in the repository changes this setting for an encoder, so there is no measurement to show.",
+   "source": "examples/embeddings/minilm/adapt.py (masked_contrastive_loss); server/modellab/training/embedding_math.py masked_contrastive_loss"
+  },
+  "train.minilm.dropout": {
+   "kind": "setting",
+   "label": "Dropout",
+   "short": "Replaces the rate of every dropout layer in MiniLM during updates: after the embeddings, on the attention weights, and on each attention and feed-forward output.",
+   "up": "More values dropped in each update. Ranking checks and search never drop values.",
+   "down": "Fewer values dropped. 0 turns dropout off.",
+   "defaultValue": "0.1",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: 0.1 is the rate the pinned model's own dropout layers hold; the code checks that before changing it (examples/embeddings/minilm/adapt.py _configure_dropout).",
+   "range": "From 0 to 0.2. Others are refused.",
+   "term": "Dropout",
+   "notMeasured": "No experiment in the repository changes this setting for an encoder, so there is no measurement to show.",
+   "source": "server/modellab/training/minilm_input.py MiniLMSettings (dropout); examples/embeddings/minilm/adapt.py _configure_dropout"
+  },
+  "train.minilm.learning_rate": {
+   "kind": "setting",
+   "label": "Learning rate",
+   "short": "The AdamW learning rate for MiniLM's pretrained weights. The rate stays fixed at every update; gradients are clipped to a combined size of 1 first, and the pooler is not trained.",
+   "up": "Moves further from the pretrained weights each update, which can undo what they learnt elsewhere.",
+   "down": "Stays closer to the pretrained weights; the run may end with little change.",
+   "defaultValue": "0.00002",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "From 0.000001 to 0.001. Others are refused.",
+   "term": "Learning rate",
+   "notMeasured": "No experiment in the repository changes this setting for an encoder, so there is no measurement to show.",
+   "source": "server/modellab/training/minilm_input.py MiniLMSettings (learning_rate); examples/embeddings/minilm/adapt.py _initial_state (WEIGHT_DECAY 0.01, CLIP_NORM 1.0)",
+   "technical": "Weight decay is fixed at 0.01 on tensors of two or more dimensions and 0 on biases and layer-norm scales."
+  },
+  "train.minilm.seed": {
+   "kind": "setting",
+   "label": "Random seed",
+   "short": "Fixes the shuffled order of training questions and the dropout draws while adapting MiniLM. The starting weights are the pinned ones, whatever the seed.",
+   "choices": [
+    [
+     "Keep it",
+     "Compare a change of one setting with the same order and dropout."
+    ],
+    [
+     "Change it",
+     "Try another order and dropout pattern. No seed is better than another."
+    ]
+   ],
+   "defaultValue": "7",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 0 to 4,611,686,018,427,387,904 (2⁶²) on the server. This form accepts at most 9,007,199,254,740,991 (2⁵³ − 1), the largest whole number the browser holds exactly, and marks a larger one as out of range.",
+   "term": "Seed",
+   "notMeasured": "No experiment compares seeds for MiniLM.",
+   "source": "server/modellab/training/minilm_input.py MiniLMSettings (seed); examples/embeddings/minilm/adapt.py _initial_sampler, DROPOUT_SEED_MASK"
+  },
+  "train.minilm.checkpoint_location_id": {
+   "kind": "setting",
+   "label": "Checkpoint location",
+   "short": "The folder where this MiniLM run's full saves are written: the adapted weights, AdamW's running averages, the random states and a copy of the input text.",
+   "choices": [
+    [
+     "Lab data folder",
+     "Keeps the saves in the lab's own data folder."
+    ],
+    [
+     "A registered folder",
+     "Keeps them on another drive registered under Storage. A disconnected folder is listed with \"Offline\" and can be chosen, but Check training input and Start stay unavailable until it is reconnected."
+    ]
+   ],
+   "defaultValue": "Lab data folder",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "\"local\" (the lab data folder) or the id of a registered storage location. The server refuses any other text, and refuses a registered folder that is not connected when the run is admitted (checkpoint_destination).",
+   "term": "Checkpoint",
+   "notMeasured": "A choice of folder, not an amount. The estimate below the settings gives the disk the saves need.",
+   "source": "server/modellab/training/minilm_input.py MiniLMSettings; server/modellab/training/embedding_input.py checkpoint_destination; server/modellab/training/worker.py"
+  },
+  "train.minilm_form.confirm_private": {
+   "kind": "setting",
+   "label": "Confirm local use of this private pair bundle",
+   "short": "Allows this private bundle's text to be passed to the separate MiniLM process on this computer, for this check and run only.",
+   "choices": [
+    [
+     "Ticked",
+     "Check training input and Start become available. The confirmation is not stored with the run."
+    ],
+    [
+     "Clear",
+     "Both stay unavailable; the server refuses a private bundle without it (\"minilm_private\")."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code asks before passing a private corpus to the separate process, and does not store a past confirmation \"as ongoing consent\" (server/modellab/training/minilm_input.py require_private_confirmation, MiniLMSettings.recorded).",
+   "range": "Ticked or clear. Shown only for a bundle marked private.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "server/modellab/training/minilm_input.py require_private_confirmation"
+  },
+  "train.encoder.training_question": {
+   "kind": "setting",
+   "label": "Training question",
+   "short": "Chooses which saved training question's passages and grades the table shows. It only changes what you read; the run uses every eligible training question.",
+   "choices": [
+    [
+     "A question",
+     "Shows its useful passages (up to two) and one reviewed unrelated passage."
+    ]
+   ],
+   "defaultValue": "The brine-pump priming question, or the first eligible one",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the question with id prime-brine-pump is the one the page's field-station example describes.",
+   "range": "The corpus's eligible training questions.",
+   "term": null,
+   "noTermReason": "A choice of what to show.",
+   "notMeasured": "It changes what is shown, not training.",
+   "source": "web/src/features/train/EmbeddingTrainForm.tsx TrainingPrediction"
+  },
+  "train.encoder.start_scratch": {
+   "kind": "action",
+   "label": "Start encoder training",
+   "does": "Asks the server to check these settings and the corpus, save a new encoder run and start it, or add it to the queue behind the run that is training. Then opens the run.",
+   "undo": "Starting cannot be undone. On the run's page you can stop it, which keeps what it saved, or delete it with its files.",
+   "connectsOut": false,
+   "source": "web/src/features/train/EncoderAdmission.tsx useEncoderAdmission; server/modellab/training/routes.py new_run"
+  },
+  "train.encoder.check_run": {
+   "kind": "action",
+   "label": "Check for the encoder run",
+   "does": "Reads Runs again and lists any new run with this corpus and these settings, in case the start went through without a reply. It starts nothing.",
+   "undo": "Nothing to undo: it only reads.",
+   "connectsOut": false,
+   "source": "web/src/features/train/EncoderAdmission.tsx reconcile"
+  },
+  "train.encoder.checked_runs": {
+   "kind": "action",
+   "label": "I’ve checked Runs",
+   "does": "Lifts the block on starting, so you can start again. If the earlier start did go through, starting again makes a second run.",
+   "undo": "A run started afterwards can be stopped or deleted from its page.",
+   "connectsOut": false,
+   "source": "web/src/features/train/EncoderAdmission.tsx EncoderAdmissionNotice (admission.clear)"
+  },
+  "train.encoder.set_up_another": {
+   "kind": "action",
+   "label": "Set up another encoder",
+   "does": "Clears the receipt for the accepted run so this form can start another. The accepted run carries on.",
+   "undo": "Nothing to undo: the accepted run is still in Runs.",
+   "connectsOut": false,
+   "source": "web/src/features/train/EncoderAdmission.tsx EncoderAdmissionNotice (admission.clear)"
+  },
+  "train.encoder.minilm_check_input": {
+   "kind": "action",
+   "label": "Check training input",
+   "does": "Runs MiniLM's tokeniser over the bundle in a separate process and reports how many questions and passages it keeps and why it drops the rest. It trains nothing, and its temporary folder is removed afterwards.",
+   "undo": "Nothing to undo: it saves no run. At most two checks run at once; a third is refused until one finishes.",
+   "connectsOut": false,
+   "source": "server/modellab/training/minilm_input.py prepare_minilm_inputs; server/modellab/embeddings/optional.py MiniLMSession"
+  },
+  "train.encoder.minilm_start": {
+   "kind": "action",
+   "label": "Start MiniLM run",
+   "does": "Asks the server to check the input again, save a new MiniLM run and start it, or queue it behind the run that is training. Then opens the run.",
+   "undo": "Starting cannot be undone. On the run's page you can stop it, which keeps what it saved, or delete it with its files.",
+   "connectsOut": false,
+   "source": "web/src/features/train/EncoderAdmission.tsx useEncoderAdmission; server/modellab/training/minilm_input.py prepare_minilm_inputs"
+  },
+  "train.experiments.dataset": {
+   "kind": "setting",
+   "label": "Dataset",
+   "short": "The text both runs of every guided experiment train on, so the pair differ only in what the experiment changes.",
+   "choices": [
+    [
+     "The built-in sample",
+     "The text the recorded results were measured on, so yours can be compared with them."
+    ],
+    [
+     "Another dataset",
+     "Both runs still match each other, but the recorded numbers no longer apply."
+    ]
+   ],
+   "defaultValue": "The first ready dataset in the list",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the list comes newest first (server/modellab/datasets/store.py list_datasets).",
+   "range": "Ready datasets. Each split must hold the context length plus one token, or the pair is refused and neither run is made.",
+   "term": "Dataset",
+   "notMeasured": "A choice of text. Each experiment's own recorded result is under Compare settings and results.",
+   "source": "server/modellab/training/experiments.py build_configs; server/modellab/training/routes.py new_experiment"
+  },
+  "train.experiments.tokeniser": {
+   "kind": "setting",
+   "label": "Tokeniser",
+   "short": "The tokeniser both runs of an experiment read their text with, except the tokeniser comparison, which picks one for each run.",
+   "choices": [
+    [
+     "Character",
+     "Matches the recorded baseline, which used a character tokeniser."
+    ],
+    [
+     "Whole-word or byte-pair",
+     "Both runs still match each other, but the recorded numbers no longer apply."
+    ]
+   ],
+   "defaultValue": "A ready character tokeniser of the dataset, or the first ready one",
+   "defaultWhy": "The page says the reference baseline uses a character tokeniser, so the picker starts with one when available (web/src/features/train/Experiments.tsx Experiments).",
+   "range": "Ready tokenisers fitted on the chosen dataset. With none, the page links to make one.",
+   "term": "Tokeniser",
+   "notMeasured": "A choice of tokeniser. Characters against byte-pair tokens is measured as its own experiment.",
+   "source": "server/modellab/training/experiments.py build_configs"
+  },
+  "train.experiments.baseline_tokeniser": {
+   "kind": "setting",
+   "label": "The baseline's tokeniser (characters)",
+   "short": "The character tokeniser the tokeniser comparison's baseline run uses, whatever the shared picker holds.",
+   "choices": [
+    [
+     "A character tokeniser",
+     "The baseline reads one token per character, as the recorded comparison did."
+    ]
+   ],
+   "defaultValue": "The shared picker's tokeniser if it is a character one, otherwise the first character one",
+   "defaultWhy": "The code says this comparison was measured with characters for the baseline, so the picker offers only that kind (web/src/features/train/Experiments.tsx ExperimentEntry).",
+   "range": "Ready character tokenisers of the dataset. With none, Run both stays unavailable and the page links to make one.",
+   "term": "Character tokeniser",
+   "notMeasured": "Measured as the experiment itself; its result is under Compare settings and results.",
+   "source": "web/src/features/train/Experiments.tsx ExperimentEntry; server/modellab/training/experiments.py build_configs"
+  },
+  "train.experiments.variant_tokeniser": {
+   "kind": "setting",
+   "label": "The variant's tokeniser (byte pairs)",
+   "short": "The byte-pair tokeniser the tokeniser comparison's variant run uses; it is the only setting that differs from the baseline.",
+   "choices": [
+    [
+     "A byte-pair tokeniser",
+     "The variant reads learned pieces, often several characters each."
+    ]
+   ],
+   "defaultValue": "The first ready byte-pair tokeniser, newest first",
+   "defaultWhy": "The code says this comparison was measured with byte pairs for the variant, so the picker offers only that kind (web/src/features/train/Experiments.tsx ExperimentEntry).",
+   "range": "Ready byte-pair tokenisers of the dataset. The server refuses the pair without one (\"variant_tokeniser_needed\").",
+   "term": "Byte-pair encoding",
+   "notMeasured": "Measured as the experiment itself; its result is under Compare settings and results.",
+   "source": "server/modellab/training/routes.py new_experiment; server/modellab/training/experiments.py build_configs"
+  },
+  "train.experiments.second_location": {
+   "kind": "setting",
+   "label": "Second token location",
+   "short": "The registered folder the variant run reads its token files from. The baseline reads the same tokens from the lab data folder; nothing else differs.",
+   "choices": [
+    [
+     "A connected folder",
+     "Both runs time each phase, so you can compare how long preparing a batch takes from each drive."
+    ]
+   ],
+   "defaultValue": "The first connected registered folder",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Connected registered folders only; disconnected ones are listed but cannot be chosen. The server refuses the lab data folder or a disconnected folder for this pair.",
+   "term": "Training token files",
+   "notMeasured": "Nothing is recorded in the repository; running the pair measures it on this computer.",
+   "source": "server/modellab/training/experiments.py build_configs, STORAGE_PAIR; server/modellab/training/routes.py new_experiment"
+  },
+  "train.experiments.run_both": {
+   "kind": "action",
+   "label": "Run both",
+   "does": "Saves an experiment record and two new runs, baseline then variant, from the Tiny preset with this experiment's change. The baseline starts if nothing is training; the variant waits behind it.",
+   "undo": "Starting cannot be undone. Each run can be stopped or deleted from its page. If either run's settings are refused, neither is made.",
+   "connectsOut": false,
+   "source": "server/modellab/training/routes.py new_experiment; server/modellab/training/experiments.py build_configs"
+  },
+  "train.lesson.dataset": {
+   "kind": "setting",
+   "label": "Saved dataset",
+   "short": "The text the short lesson run practises on: its 24 updates read windows from the training split, and its loss checks read the validation split.",
+   "choices": [
+    [
+     "The built-in sample",
+     "The page suggests it for a short comparison of starting and trained weights."
+    ],
+    [
+     "Another ready dataset",
+     "Any ready dataset; a private one is marked."
+    ]
+   ],
+   "defaultValue": "None, unless a link chose one",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: a link from the catalogue or the address can fill it in (web/src/features/train/TrainingLesson.tsx TrainingLesson).",
+   "range": "Ready datasets. Changing it clears the tokeniser, which must be fitted on this dataset.",
+   "term": "Dataset",
+   "notMeasured": "A choice of text, not an amount.",
+   "source": "server/modellab/training/routes.py start_training_lesson"
+  },
+  "train.lesson.tokeniser": {
+   "kind": "setting",
+   "label": "Saved tokeniser",
+   "short": "Turns the lesson's text into numbered tokens. It sets the vocabulary, so the size of the token table and how much text fits in each 64-token window.",
+   "choices": [
+    [
+     "Character",
+     "One token per character."
+    ],
+    [
+     "Whole-word",
+     "Known words take one token; others share the unknown token."
+    ],
+    [
+     "Byte-pair",
+     "Learned pieces, so each window covers more text."
+    ]
+   ],
+   "defaultValue": "None, unless a link chose one",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: a link from the catalogue or the address can fill it in.",
+   "range": "Ready tokenisers fitted on the chosen dataset. The server refuses one fitted on another dataset (\"tokeniser_dataset_mismatch\").",
+   "term": "Tokeniser",
+   "notMeasured": "A choice, not an amount.",
+   "source": "server/modellab/training/routes.py start_training_lesson"
+  },
+  "train.lesson.start": {
+   "kind": "action",
+   "label": "Start short training run",
+   "does": "Saves and starts a fixed Tiny GPT run on the CPU: 4 windows of 64 tokens per update, 24 updates, warm-up 4, loss checks and full saves at steps 0, 12 and 24. Queues it if another run is training. Then opens it.",
+   "undo": "Starting cannot be undone. On the run's page you can stop it, which keeps what it saved, or delete it with its files.",
+   "connectsOut": false,
+   "source": "server/modellab/training/routes.py start_training_lesson"
+  },
+  "train.lesson.checked_runs": {
+   "kind": "action",
+   "label": "I’ve checked Runs",
+   "does": "Clears the warning and lets you start again. If the earlier start did go through, starting again makes a second run.",
+   "undo": "A run started afterwards can be stopped or deleted from its page.",
+   "connectsOut": false,
+   "source": "web/src/features/train/TrainingLesson.tsx LessonInputs"
   }
  },
- "drafts": [
-  "train.embedding.batch_queries",
-  "train.embedding.checkpoint_interval",
-  "train.embedding.checkpoint_location_id",
-  "train.embedding.dropout",
-  "train.embedding.learning_rate",
-  "train.embedding.pair_bundle_id",
-  "train.embedding.seed",
-  "train.embedding.steps",
-  "train.embedding.temperature",
-  "train.minilm.batch_queries",
-  "train.minilm.checkpoint_interval",
-  "train.minilm.checkpoint_location_id",
-  "train.minilm.confirm_private",
-  "train.minilm.dropout",
-  "train.minilm.learning_rate",
-  "train.minilm.pair_bundle_id",
-  "train.minilm.seed",
-  "train.minilm.steps",
-  "train.minilm.temperature"
- ]
+ "drafts": []
 }

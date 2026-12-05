@@ -24,8 +24,8 @@ test("trains the pinned MiniLM and follows exact saved weights into Inspect and 
   await page.getByRole("button", { name: "Verify local MiniLM" }).press("Enter");
   await expect(page.getByText(/Pinned model verified/)).toBeVisible();
   await page.getByRole("spinbutton", { name: "Updates", exact: true }).fill("1");
-  await page.getByRole("spinbutton", { name: "Checkpoint interval" }).fill("1");
-  await page.getByRole("spinbutton", { name: "Questions per update" }).fill("1");
+  await page.getByRole("spinbutton", { name: "Checkpoint interval", exact: true }).fill("1");
+  await page.getByRole("spinbutton", { name: "Questions per update", exact: true }).fill("1");
   await page.getByRole("button", { name: "Check training input", exact: true }).press("Enter");
   await expect(page.getByText(/eligible questions retained/)).toBeVisible();
   await page.getByRole("button", { name: "Start MiniLM run", exact: true }).press("Enter");

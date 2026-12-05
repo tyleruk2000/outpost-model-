@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes, useParams } from "react-router";
 import { Layout } from "../../app/Layout";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DatasetInfo, KindEstimate, KindInfo, RunConfig, RunInfo, SystemInfo, TokeniserInfo } from "../../api/types";
+import type { DatasetInfo, KindEstimate, KindInfo, RunConfig, RunInfo, SettingField, SystemInfo, TokeniserInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
@@ -126,6 +126,29 @@ function renderTrain(path = "/train") {
 }
 
 const never = () => new Promise<Response>(() => undefined);
+/** The scratch encoder's and MiniLM's fields as the server lists them (`EmbeddingKind.settings`, `MiniLMKind.settings`). */
+const field = (name: string, label: string, type: string, value: unknown, min: number | null = null, max: number | null = null) =>
+  ({ name, label, type, default: value, min, max }) as SettingField;
+const encoderFields = (minilm: boolean) => [
+  field("pair_bundle_id", minilm ? "Saved pair bundle" : "Saved corpus", "string", null),
+  ...(minilm ? [field("base_id", "Pinned model", "string", "all-minilm-l6-v2-1110a243fdf4706b3f48f1d95db1a4f5529b4d41")] : [field("preset", "Preset", "string", "tiny")]),
+  field("device", "Device", "string", "cpu"),
+  field("steps", "Updates", "integer", minilm ? 12 : 24, 1, 120),
+  field("checkpoint_interval", "Checkpoint interval", "integer", minilm ? 6 : 12, 1, 120),
+  field("batch_queries", "Questions per update", "integer", 2, 1, 4),
+  field("temperature", "Training temperature", "number", 0.2, 0.05, 1),
+  field("dropout", "Dropout", "number", minilm ? 0.1 : 0, 0, 0.2),
+  field("learning_rate", "Learning rate", "number", minilm ? 0.00002 : 0.003, minilm ? 0.000001 : 0.00001, minilm ? 0.001 : 0.1),
+  field("seed", "Random seed", "integer", 7, 0, 2 ** 62),
+  field("checkpoint_location_id", "Checkpoint location", "string", "local"),
+];
+const encoderKinds = {
+  embedding: { id: "embedding", name: "Scratch encoder", abilities: [], capabilities: ["embed"], explore_panels: [],
+    settings: { fields: encoderFields(false), presets: { tiny: {} } } } as KindInfo,
+  minilm: { id: "minilm", name: "MiniLM encoder", abilities: [], capabilities: ["embed"], explore_panels: [],
+    settings: { fields: encoderFields(true), presets: { pretrained: {} } } } as KindInfo,
+};
+
 
 function run(overrides: Partial<RunInfo> = {}): RunInfo {
   return {
@@ -212,6 +235,46 @@ describe("Train", () => {
     await user.click(candidate);
     expect(await screen.findByText("Run page 123456789abc")).toBeVisible();
     expect(fetch.mock.calls.filter(([path, init]) => path === "/api/runs" && init?.method === "POST")).toHaveLength(1);
+  });
+
+  it("explains every scratch encoder setting the server lists, and the start button", async () => {
+    const id = "pair-learning";
+    const counts = { families: 1, sources: 1, passages: 2, queries: 1, judgements: 2, eligible_training_queries: 1 };
+    const bundle = { bundle_id: id, corpus_id: "cor-learning", label: "Training fixture", private: false, source_kind: "authored", counts };
+    fakeFetch(routes({
+      "/api/kinds": { body: [encoderKinds.embedding, ...kinds] }, "/api/datasets": never, "/api/tokenisers": never,
+      "/api/storage/locations": { body: { locations: [{ id: "local", name: "Lab data folder", connected: true }] } },
+      "/api/embeddings/bundles": { body: { items: [bundle], unavailable: [], next_after: null } },
+      [`/api/embeddings/bundles/${id}`]: { body: { ...bundle, splits: { train: counts, validation: counts, final: counts } } },
+      [`/api/embeddings/bundles/${id}/queries?split=train&limit=12`]: { body: { items: [{ id: "prime-brine-pump", text: "How do I prime the pump?", use: "train_example" }], next_after: null } },
+      "POST /api/kinds/embedding/estimate": { body: { parameters: null, device: "cpu", disk: null, data: null, vocab_size: null } },
+    }));
+    renderTrain(`/train?kind=embedding&bundle=${id}`);
+    expect(await screen.findByRole("combobox", { name: "Training question" })).toBeInTheDocument();
+    for (const label of ["Updates", "Checkpoint interval", "Questions per update", "Training temperature", "Dropout", "Learning rate", "Random seed"]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute("data-explain", `train.embedding.${encoderKinds.embedding.settings.fields.find(field => field.label === label)!.name}`);
+    }
+    expect(screen.getByRole("combobox", { name: "Checkpoint location" })).toHaveAttribute("data-explain", "train.embedding.checkpoint_location_id");
+    expectEveryControlExplained();
+  });
+
+  it("explains every MiniLM setting the form shows, the private bundle confirmation and both buttons", async () => {
+    const id = "pair-private";
+    const bundle = { bundle_id: id, corpus_id: "cor-private", label: "Private notes", private: true, source_kind: "authored",
+      counts: { families: 1, sources: 1, passages: 2, queries: 1, judgements: 2, eligible_training_queries: 1 } };
+    fakeFetch(routes({
+      "/api/kinds": { body: [encoderKinds.minilm, ...kinds] }, "/api/datasets": never, "/api/tokenisers": never,
+      "/api/storage/locations": { body: { locations: [{ id: "local", name: "Lab data folder", connected: true }] } },
+      "/api/embeddings/minilm/setup": never,
+      "/api/embeddings/bundles": { body: { items: [bundle], unavailable: [], next_after: null } },
+      [`/api/embeddings/bundles/${id}`]: { body: bundle },
+    }));
+    renderTrain(`/train?kind=minilm&bundle=${id}`);
+    expect(await screen.findByRole("checkbox", { name: "Confirm local use of this private pair bundle" })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Check training input" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Start MiniLM run" })).toBeDisabled();
+    expect(screen.getByLabelText("Learning rate")).toHaveValue(0.00002);
+    expectEveryControlExplained();
   });
 
   it("keeps GPT as the default and guided kind when the encoder is listed first", async () => {

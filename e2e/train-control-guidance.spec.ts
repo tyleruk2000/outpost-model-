@@ -99,7 +99,7 @@ test("explains the live settings for all three model kinds while keeping trainin
   const temperature = page.getByLabel("Training temperature", { exact: true });
   const scratchRow = temperature.locator("xpath=ancestor::div[contains(@class, 'setting')][last()]");
   await scratchRow.getByRole("button", { name: "Help with Training temperature", exact: true }).press("Enter");
-  await expect(scratchRow.getByText(/make the shares more even/i)).toBeVisible();
+  await expect(scratchRow.getByText(/flatter shares/i)).toBeVisible();
   await save(scratchRow, "train-scratch-temperature");
 
   await kind.selectOption("minilm");

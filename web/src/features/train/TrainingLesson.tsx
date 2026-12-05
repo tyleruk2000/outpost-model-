@@ -3,6 +3,7 @@ import { type FormEvent, useId, useLayoutEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError } from "../../api/client";
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../../api/types";
+import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -34,6 +35,10 @@ function LessonInputs({ datasets, tokenisers, initial }: {
   const navigate = useNavigate();
   const client = useQueryClient();
   const helpId = useId();
+  const datasetHelp = useExplained("train.lesson.dataset");
+  const tokeniserHelp = useExplained("train.lesson.tokeniser");
+  const startHelp = useExplained("train.lesson.start", "action");
+  const checkedHelp = useExplained("train.lesson.checked_runs", "action");
   const [choice, setChoice] = useState(initial);
   const [admission, setAdmission] = useState<Admission>({ status: "idle" });
   const request = useRef<AbortController | null>(null);
@@ -93,7 +98,8 @@ function LessonInputs({ datasets, tokenisers, initial }: {
     <div className="training-lesson__fields">
       <label className="field">
         <span className="field__label">Saved dataset</span>
-        <select className="field__input" value={dataset?.id ?? ""} disabled={pending} aria-describedby={`${helpId}-dataset`}
+        <select className="field__input" value={dataset?.id ?? ""} disabled={pending} data-explain="train.lesson.dataset"
+          aria-describedby={`${datasetHelp.help.describedId} ${helpId}-dataset`}
           onChange={event => changeInputs({ dataset_id: event.target.value })}>
           <option value="">Choose a ready dataset</option>
           {datasets.map(item => <option key={item.id} value={item.id}>{item.name}{item.private ? " (private)" : ""}</option>)}
@@ -102,13 +108,15 @@ function LessonInputs({ datasets, tokenisers, initial }: {
       <label className="field">
         <span className="field__label">Saved tokeniser</span>
         <select className="field__input" value={tokeniser?.id ?? ""} disabled={pending || matching.length === 0}
-          aria-describedby={helpId}
+          data-explain="train.lesson.tokeniser" aria-describedby={`${tokeniserHelp.help.describedId} ${helpId}`}
           onChange={event => changeInputs({ ...choice, tokeniser_id: event.target.value })}>
           <option value="">Choose a tokeniser fitted on this dataset</option>
           {matching.map(item => <option key={item.id} value={item.id}>{typeLabel(item.type)} · {item.vocab_size} pieces · {item.id}</option>)}
         </select>
       </label>
     </div>
+    <ControlHelp {...datasetHelp.help} />
+    <ControlHelp {...tokeniserHelp.help} />
     <p id={`${helpId}-dataset`} className="field__help">Choose the text to practise on. Start with the built-in sample for a short comparison between starting and trained weights.</p>
     {unavailable && <p className="field__help" role="status">The saved selection is unavailable. Choose a ready dataset and one of its own ready tokenisers.</p>}
     <p id={helpId} className="field__help">
@@ -117,18 +125,22 @@ function LessonInputs({ datasets, tokenisers, initial }: {
         : "The tokeniser must have been fitted on the chosen dataset. Choose Character for individual characters, Whole-word for known words, or Byte-pair for learned pieces."}
     </p>
     <div className="training-lesson__actions">
-      <button type="submit" className="button button--primary" disabled={!canStart}>Start short training run</button>
+      <button type="submit" className="button button--primary" disabled={!canStart} data-action="train.lesson.start"
+        aria-describedby={startHelp.help.describedId}>Start short training run</button>
       {pending && <Loading label="Asking the training queue" />}
     </div>
+    <ControlHelp {...startHelp.help} />
     {admission.status === "refused" && <ErrorState error={admission.error} />}
     {admission.status === "uncertain" && <div className="state state--error" role="alert">
       <p className="state__message">The lab could not confirm this start.</p>
       <p className="state__hint">The run may already be in Runs. Check there before starting another.</p>
       <div className="training-lesson__actions">
         <Link className="button button--small" to="/runs">Check Runs</Link>
-        <button type="button" className="button button--small" onClick={() => setAdmission({ status: "idle" })}>I’ve checked Runs</button>
+        <button type="button" className="button button--small" data-action="train.lesson.checked_runs"
+          aria-describedby={checkedHelp.help.describedId} onClick={() => setAdmission({ status: "idle" })}>I’ve checked Runs</button>
       </div>
     </div>}
+    {admission.status === "uncertain" && <ControlHelp {...checkedHelp.help} />}
   </form>;
 }
 

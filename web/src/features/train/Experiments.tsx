@@ -6,6 +6,7 @@
  * baseline and variant runs, queued in order, and opens the experiment's page.
  */
 
+import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { LearningFlow } from "../../components/LearningFlow";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -164,6 +165,8 @@ function MeasuredResult({ measured, titleId }: { measured: Measured; titleId: st
 }
 
 interface TokeniserPickProps {
+  /** Which run's tokeniser this picks, and so which explanation it shows. */
+  role: "baseline" | "variant";
   label: string;
   choices: TokeniserInfo[];
   value: string | undefined;
@@ -174,7 +177,8 @@ interface TokeniserPickProps {
 }
 
 /** A picker for one run's tokeniser, or, with none of its kind ready, what to make. */
-function TokeniserPick({ label, choices, value, onChange, missing, make }: TokeniserPickProps) {
+function TokeniserPick({ role, label, choices, value, onChange, missing, make }: TokeniserPickProps) {
+  const help = useExplained(role === "baseline" ? "train.experiments.baseline_tokeniser" : "train.experiments.variant_tokeniser");
   if (choices.length === 0) {
     return (
       <p className="experiment__meta">
@@ -182,17 +186,23 @@ function TokeniserPick({ label, choices, value, onChange, missing, make }: Token
       </p>
     );
   }
+  const options = choices.map((item) => (
+    <option key={item.id} value={item.id}>
+      {typeLabel(item.type)}, {formatCount(item.vocab_size)} tokens ({item.id})
+    </option>
+  ));
   return (
-    <label className="experiment__variant">
-      <span className="field__label">{label}</span>
-      <select className="field__input" value={value} onChange={(event) => onChange(event.target.value)}>
-        {choices.map((item) => (
-          <option key={item.id} value={item.id}>
-            {typeLabel(item.type)}, {formatCount(item.vocab_size)} tokens ({item.id})
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="explained">
+      <label className="experiment__variant">
+        <span className="field__label">{label}</span>
+        {role === "baseline"
+          ? <select className="field__input" value={value} data-explain="train.experiments.baseline_tokeniser"
+              aria-describedby={help.help.describedId} onChange={(event) => onChange(event.target.value)}>{options}</select>
+          : <select className="field__input" value={value} data-explain="train.experiments.variant_tokeniser"
+              aria-describedby={help.help.describedId} onChange={(event) => onChange(event.target.value)}>{options}</select>}
+      </label>
+      <ControlHelp {...help.help} />
+    </div>
   );
 }
 
@@ -239,6 +249,8 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
     onRun(body);
   };
   const makeLink = datasetId ? `/tokenisers?dataset=${encodeURIComponent(datasetId)}` : null;
+  const locationHelp = useExplained("train.experiments.second_location");
+  const runHelp = useExplained("train.experiments.run_both", "action");
 
   return (
     <li className="experiment" aria-labelledby={`${id}-title`}>
@@ -252,6 +264,7 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
         {needsVariant ? (
           <>
             <TokeniserPick
+              role="baseline"
               label="The baseline's tokeniser (characters)"
               choices={characters}
               value={baselineId}
@@ -260,6 +273,7 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
               make={makeLink ? { to: makeLink, text: "Make a character tokeniser" } : null}
             />
             <TokeniserPick
+              role="variant"
               label="The variant's tokeniser (byte pairs)"
               choices={bytePairs}
               value={variantId}
@@ -273,17 +287,21 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
           locations.isError ? <ErrorState error={locations.error} retry={() => void locations.refetch()} /> :
           <>
             <label className="experiment__variant"><span className="field__label">Second token location</span>
-              <select className="field__input" value={second?.id ?? ""} onChange={(event) => setLocation(event.target.value)}>
+              <select className="field__input" value={second?.id ?? ""} data-explain="train.experiments.second_location"
+                aria-describedby={locationHelp.help.describedId} onChange={(event) => setLocation(event.target.value)}>
                 {!second && <option value="">Choose a connected folder</option>}
                 {external.map(item => <option key={item.id} value={item.id} disabled={!item.connected}>{item.name}{item.connected ? "" : " (disconnected)"}</option>)}
               </select>
             </label>
+            <ControlHelp {...locationHelp.help} />
             <p className="field__help">Choose a connected folder to compare reading the same tokens from that drive and from the lab data folder.</p>
             {!second && <p>Reconnect a registered folder or <Link to="/storage">add a location on Storage</Link> to run the pair.</p>}
           </>)}
-        <button type="button" className="button button--primary" disabled={!ready || busy} onClick={run}>
+        <button type="button" className="button button--primary" disabled={!ready || busy} data-action="train.experiments.run_both"
+          aria-describedby={runHelp.help.describedId} onClick={run}>
           {pending ? "Starting…" : "Run both"}
         </button>
+        <ControlHelp {...runHelp.help} />
       </div>
       {refusal ? <ErrorState error={refusal} /> : null}
       <details className="experiment__details">
@@ -328,6 +346,8 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
   const catalogue = useQuery(catalogueQuery);
   const runs = useQuery(runsQuery);
   const pickerId = useId();
+  const datasetHelp = useExplained("train.experiments.dataset");
+  const tokeniserHelp = useExplained("train.experiments.tokeniser");
   const [chosenDataset, setChosenDataset] = useState<string | undefined>(undefined);
   const [chosenTokeniser, setChosenTokeniser] = useState<string | undefined>(undefined);
 
@@ -387,7 +407,8 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
               id={`${pickerId}-dataset`}
               className="field__input"
               value={dataset?.id}
-              aria-describedby={`${pickerId}-dataset-help`}
+              data-explain="train.experiments.dataset"
+              aria-describedby={`${datasetHelp.help.describedId} ${pickerId}-dataset-help`}
               onChange={(event) => {
                 setChosenDataset(event.target.value);
                 setChosenTokeniser(undefined);
@@ -401,7 +422,8 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
           {ready.length > 0 ? (
             <label className="experiments__field" htmlFor={`${pickerId}-tokeniser`}>
               <span className="field__label">Tokeniser</span>
-              <select id={`${pickerId}-tokeniser`} className="field__input" value={tokeniser?.id} aria-describedby={`${pickerId}-tokeniser-help`} onChange={(event) => setChosenTokeniser(event.target.value)}>
+              <select id={`${pickerId}-tokeniser`} className="field__input" value={tokeniser?.id} data-explain="train.experiments.tokeniser"
+                aria-describedby={`${tokeniserHelp.help.describedId} ${pickerId}-tokeniser-help`} onChange={(event) => setChosenTokeniser(event.target.value)}>
                 {ready.map((item) => (
                   <option key={item.id} value={item.id}>
                     {typeLabel(item.type)}, {formatCount(item.vocab_size)} tokens ({item.id})
@@ -415,6 +437,8 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
             </p>
           )}
         </div>
+        <ControlHelp {...datasetHelp.help} />
+        {ready.length > 0 && <ControlHelp {...tokeniserHelp.help} />}
         <p className="field__help" id={`${pickerId}-dataset-help`}>Both runs practise on this dataset and use its same held-back text for comparison. Use the built-in sample to match the reference setup.</p>
         <p className="field__help" id={`${pickerId}-tokeniser-help`}>The pairs start from the Tiny preset and read the pieces from this tokeniser. In the tokeniser comparison, choose a separate tokeniser for each run.</p>
         <p className="field__help">

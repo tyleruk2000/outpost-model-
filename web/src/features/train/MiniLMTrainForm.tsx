@@ -9,7 +9,7 @@ import { MiniLMSetup } from "../embeddings/MiniLMSetup";
 import { MiniLMPreparation } from "../embeddings/MiniLMPreparation";
 import { miniLMApi, miniLMSetupQuery } from "../embeddings/minilmApi";
 import { locationsQuery } from "../storage/locations";
-import { ControlHelp } from "../../components/ControlHelp";
+import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import type { EncoderAdmission } from "./EncoderAdmission";
 import { ordinal, queuePlace } from "./queue";
 import { trainControlId } from "../../content/controls";
@@ -42,7 +42,7 @@ export function MiniLMTrainForm({ kind, bundleId, selectBundle, admission }: {
     <ControlHelp id="train.minilm.pair_bundle_id" describedId={bundleHelp} />
     {catalogue.isPending && <Loading label="Loading prepared corpora" />}
     {catalogue.isError && <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} />}
-    {catalogue.hasNextPage && <button className="button" type="button" disabled={catalogue.isFetchingNextPage}
+    {catalogue.hasNextPage && <button className="button" type="button" data-no-explain="paging" disabled={catalogue.isFetchingNextPage}
       onClick={() => void catalogue.fetchNextPage()}>Load more corpora</button>}
     {!bundleId && <Empty title="Choose a saved pair bundle" hint="Prepare passages, questions and grades for this run."
       action={<Link to="/embeddings">Open Embeddings Prepare</Link>} />}
@@ -80,6 +80,8 @@ function TrainDraft({ kind, bundle, admission }: { kind: KindInfo; bundle: Summa
     && (!bundle.private || confirmed) && !prepared.isPending && !admission.pending;
   const canTrain = Boolean(canPrepare && prepared.data?.counts.retained_training_queries && !admission.blocked);
   const queue = queuePlace(runs.data);
+  const checkHelp = useExplained("train.encoder.minilm_check_input", "action");
+  const startHelp = useExplained("train.encoder.minilm_start", "action");
   const update = (name: string, value: string) => {
     prepared.reset();
     setValues(current => ({ ...current, [name]: value }));
@@ -119,19 +121,23 @@ function TrainDraft({ kind, bundle, admission }: { kind: KindInfo; bundle: Summa
     {!connected && <p role="status">Reconnect the checkpoint location or choose the lab data folder.</p>}
     {!valid && <p role="status">Enter training settings within their shown limits.</p>}
     {bundle.private && <div className="setting">
-      <label className="choice"><input type="checkbox" checked={confirmed} aria-describedby={`${prefix}-private-help`} data-explain="train.minilm.confirm_private" onChange={event => {
+      <label className="choice"><input type="checkbox" checked={confirmed} aria-describedby={`${prefix}-private-help`} data-explain="train.minilm_form.confirm_private" onChange={event => {
         prepared.reset();
         setConfirmed(event.target.checked);
       }} />Confirm local use of this private pair bundle</label>
       <div className="setting__about">
-        <ControlHelp id="train.minilm.confirm_private" describedId={`${prefix}-private-help`} />
+        <ControlHelp id="train.minilm_form.confirm_private" describedId={`${prefix}-private-help`} />
       </div>
     </div>}
     <p className="field__help">Check training input to see which prepared examples fit MiniLM. Start uses the eligible examples and saves the run in Runs.</p>
     <div className="corpus-actions">
-      <button type="button" className="button" disabled={!canPrepare} onClick={() => prepared.mutate(config)}>Check training input</button>
-      <button type="submit" className="button button--primary" disabled={!canTrain}>{queue.ahead ? "Queue MiniLM run" : "Start MiniLM run"}</button>
+      <button type="button" className="button" disabled={!canPrepare} data-action="train.encoder.minilm_check_input"
+        aria-describedby={checkHelp.help.describedId} onClick={() => prepared.mutate(config)}>Check training input</button>
+      <button type="submit" className="button button--primary" disabled={!canTrain} data-action="train.encoder.minilm_start"
+        aria-describedby={startHelp.help.describedId}>{queue.ahead ? "Queue MiniLM run" : "Start MiniLM run"}</button>
     </div>
+    <ControlHelp {...checkHelp.help} />
+    <ControlHelp {...startHelp.help} />
     {queue.ahead ? <p>This run would be {ordinal(queue.waiting.length + 1)} in the queue.</p> : null}
     {prepared.isPending && <Loading label="Checking which pairs MiniLM can train on" />}
     {prepared.isError && <ErrorState error={prepared.error} />}
