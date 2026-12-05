@@ -117,7 +117,7 @@ function Workbench({ tokeniser, dataset, initialText }: {
               }} />
             </> : <div className="tokeniser-origin__offline">
               <p role="status">The linked dataset is unavailable. {dataset?.source_availability?.message}</p>
-              <button type="button" className="button" disabled>View dataset as tokens</button>
+              <button type="button" className="button" data-no-explain="view" disabled>View dataset as tokens</button>
             </div>}
           </div>
           <EncodeBox key={read} tokeniser={tokeniser} text={text} settledText={settled} onTextChange={updateText} inputRef={input}

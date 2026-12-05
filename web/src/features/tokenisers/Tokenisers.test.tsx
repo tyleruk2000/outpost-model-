@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { DatasetInfo, TokeniserInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
+import { expectEveryControlExplained } from "../../test/explained";
 import { TokenisersScreen } from "./TokenisersScreen";
 
 const dataset: DatasetInfo = {
@@ -176,6 +177,7 @@ describe("Tokenisers list", () => {
     expect(screen.getByRole("radio", { name: /Byte-pair/ })).toBeChecked();
     const size = screen.getByRole("spinbutton", { name: "Vocabulary size" });
     expect(size).toHaveValue(1024);
+    expectEveryControlExplained();
     await userEvent.clear(size);
     await userEvent.type(size, "512");
     await userEvent.click(screen.getByRole("button", { name: "Make tokeniser" }));
@@ -381,6 +383,7 @@ describe("Tokeniser detail", () => {
     await userEvent.click(await screen.findByText("Replay the saved rules", { exact: true }));
     const replay = await screen.findByRole("region", { name: "Merge replay" });
     const slider = within(replay).getByRole("slider", { name: "Merges used" });
+    expectEveryControlExplained();
     expect(slider).toHaveValue("0");
     // The replay re-tokenises whatever is in the text box.
     const box = screen.getByRole("textbox", { name: "Text to tokenise" });

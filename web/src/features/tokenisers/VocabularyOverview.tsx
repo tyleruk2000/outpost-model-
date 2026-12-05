@@ -134,7 +134,7 @@ export function VocabularyOverview({ bpe, word, hasRules, summary, filter, onFil
                     const countLabel = pieceCount(count);
                     return (
                       <li key={length}>
-                        <button type="button" className="vocabulary-overview__bar" aria-pressed={filter === length}
+                        <button type="button" className="vocabulary-overview__bar" data-no-explain="view" aria-pressed={filter === length}
                           aria-label={`${label}, ${countLabel}`} aria-controls={controls} onClick={() => onFilter(length)}>
                           <span>{label}</span>
                           <span className="vocabulary-overview__track" aria-hidden="true">
@@ -147,7 +147,7 @@ export function VocabularyOverview({ bpe, word, hasRules, summary, filter, onFil
                   })}
                 </ul>
                 <div className="vocabulary-overview__reset">
-                  <button type="button" className="button button--small" aria-controls={controls}
+                  <button type="button" className="button button--small" data-no-explain="view" aria-controls={controls}
                     onClick={() => onFilter(null)}>Clear length filter</button>
                 </div>
               </>
@@ -181,7 +181,7 @@ export function VocabularyConstruction({ rule, canInspect, onInspect }: {
             <span>{label}</span>
             <code>{visibleText(pieceCaption(token.text))}</code>
             {operand && canInspect(token.id)
-              ? <button type="button" className="button button--small"
+              ? <button type="button" className="button button--small" data-no-explain="selection"
                   aria-label={`Inspect ${operand}, ID ${token.id}`} onClick={() => onInspect(token.id)}>ID {token.id}</button>
               : <span className="num">ID {token.id}</span>}
           </li>

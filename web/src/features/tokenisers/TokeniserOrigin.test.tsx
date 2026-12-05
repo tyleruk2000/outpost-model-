@@ -5,6 +5,7 @@ import { beforeEach, expect, it } from "vitest";
 import type { Merge, Token } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
+import { expectEveryControlExplained } from "../../test/explained";
 import { TokenisersScreen } from "./TokenisersScreen";
 
 const id = "cccccccccccc", datasetId = "dddddddddddd";
@@ -121,6 +122,7 @@ it("requires a deliberate private check and displays changed and unavailable out
   await screen.findByRole("region", { name: "Saved fitting input" });
   expect(fittingButton()).toBeDisabled();
   await waitFor(() => expect(confirmation()).toBeEnabled());
+  expectEveryControlExplained();
   await user.click(screen.getByRole("button", { name: "View dataset as tokens" }));
   const source = within(screen.getByRole("region", { name: "Saved dataset text" }));
   expect(await source.findByText(/compares the recorded fitting input with the relevant part of this split/)).toBeVisible();
@@ -299,6 +301,7 @@ it("draws one shared operand entry for a deep repeated rule and supports returni
   const user = userEvent.setup();
   await user.click(await screen.findByText("Browse the saved vocabulary", { exact: true }));
   await user.type(await screen.findByRole("searchbox", { name: "Find a token" }), "8191");
+  expectEveryControlExplained();
   await user.click(await screen.findByRole("button", { name: "Inspect vocabulary ID 8191" }));
   expect(await inspector().findByRole("heading", { name: "Saved ID 8191" })).toBeVisible();
   expect(inspector().getByText(/First 64 UTF-8 bytes/)).toBeVisible();

@@ -107,7 +107,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
     await page.getByRole("button", { name: "New tokeniser" }).first().click();
     await page.getByRole("combobox", { name: "Dataset" }).selectOption(datasetId);
     await expect(page.getByRole("radio", { name: /^Byte-pair/ })).toBeChecked();
-    await page.getByRole("button", { name: "Make tokeniser" }).click();
+    await page.getByRole("button", { name: "Make tokeniser", exact: true }).click();
     const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name, exact: true }) });
     await expect(row.getByRole("cell", { name: "Ready" })).toBeVisible();
     await row.getByRole("link").click();

@@ -1,3 +1,4 @@
+import { Explained } from "../../components/ControlHelp";
 import { useId, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
@@ -98,15 +99,19 @@ function OccurrenceSearch({ datasetId, dataset, query }: {
   const stale = results.error instanceof ApiError && results.error.code === "search_page_changed";
   const data = results.data;
   return <div className="piece-origin__search">
-    {part === null ? <button className="button button--small piece-origin__find" type="button" ref={findButton} onClick={first}>
-      Find this text in the current training split
-    </button> : <>
+    {part === null ? <Explained action="tokenisers.detail.find_in_split">
+      {control => <button {...control} className="button button--small piece-origin__find" type="button" ref={findButton} onClick={first}>
+        Find this text in the current training split
+      </button>}
+    </Explained> : <>
       <h3 ref={searchHeading} tabIndex={-1}>Current saved training text</h3>
       <p className="section__note">Literal matches show where this text occurs in the current training split. Its token boundaries in the full document may differ. Finding a historical merge’s position would require a saved trace of the fitting process.</p>
       <p className="section__note">Exact search for <code>{exactText(query)}</code> · Part {part.number}</p>
       {results.isPending ? <Loading label="Searching this part of the training split" /> : results.isError ? <>
         <ErrorState error={results.error} retry={stale ? undefined : () => void results.refetch()} />
-        {stale && <button type="button" className="button button--small" onClick={first}>Start search again</button>}
+        {stale && <Explained action="tokenisers.detail.search_again">
+          {control => <button {...control} type="button" className="button button--small" onClick={first}>Start search again</button>}
+        </Explained>}
       </> : data && <>
         <p role="status">
           {data.count === 0 ? "No exact matches in this part." : `${formatCount(data.count)} exact ${data.count === 1 ? "match" : "matches"} in this part.`}
@@ -127,13 +132,13 @@ function OccurrenceSearch({ datasetId, dataset, query }: {
         </ol>}
       </>}
       <div className="piece-origin__actions">
-        {part.number > 1 && !stale && <button type="button" className="button button--small" onClick={first}>First search part</button>}
-        {(part.number > 1 || data?.exact_next != null) && <button type="button" className="button button--small"
+        {part.number > 1 && !stale && <button type="button" className="button button--small" data-no-explain="paging" onClick={first}>First search part</button>}
+        {(part.number > 1 || data?.exact_next != null) && <button type="button" className="button button--small" data-no-explain="paging"
           aria-disabled={data?.exact_next == null}
           onClick={() => {
             if (data?.exact_next != null) setPart({ ...part, number: part.number + 1, cursor: data.exact_next });
           }}>Next search part</button>}
-        <button type="button" className="button button--small" onClick={() => setPart(null)}>Close search</button>
+        <button type="button" className="button button--small" data-no-explain="disclosure" onClick={() => setPart(null)}>Close search</button>
       </div>
     </>}
   </div>;
@@ -161,17 +166,17 @@ function BpeRule({ token, graph, follow }: { token: Token; graph: RuleIndex; fol
       <div className="piece-origin__operands" aria-label="Ordered pieces">
         <div><span className="piece-origin__edge"><span aria-hidden="true">↙</span> Left piece</span>
           {shared ? <span className="piece-origin__edge-id">ID {rule.left.id}</span>
-            : <button className="button button--small" type="button" onClick={() => follow(rule.left)} aria-label={`Follow left piece, ID ${rule.left.id}`}>
+            : <button className="button button--small" type="button" data-no-explain="navigation" onClick={() => follow(rule.left)} aria-label={`Follow left piece, ID ${rule.left.id}`}>
               <code>{exactText(pieceCaption(rule.left.text))}</code> <span>ID {rule.left.id}</span>
             </button>}
         </div>
         <div><span className="piece-origin__edge"><span aria-hidden="true">↘</span> Right piece</span>
           {shared ? <span className="piece-origin__edge-id">ID {rule.right.id}</span>
-            : <button className="button button--small" type="button" onClick={() => follow(rule.right)} aria-label={`Follow right piece, ID ${rule.right.id}`}>
+            : <button className="button button--small" type="button" data-no-explain="navigation" onClick={() => follow(rule.right)} aria-label={`Follow right piece, ID ${rule.right.id}`}>
               <code>{exactText(pieceCaption(rule.right.text))}</code> <span>ID {rule.right.id}</span>
             </button>}
         </div>
-        {shared && <button className="button button--small piece-origin__shared" type="button" onClick={() => follow(rule.left)}>
+        {shared && <button className="button button--small piece-origin__shared" type="button" data-no-explain="navigation" onClick={() => follow(rule.left)}>
           Follow shared ID {rule.left.id} <code>{exactText(pieceCaption(rule.left.text))}</code>
         </button>}
       </div>
@@ -207,7 +212,7 @@ function PieceDetails({ tokeniser, dataset, sourceAvailable, pick, token: picked
     <div className="piece-origin__entry">
       <div className="piece-origin__entry-heading">
         <h3 tabIndex={-1} ref={heading} aria-live="polite">Saved ID {token.id}</h3>
-        {parent && <button className="button button--small" type="button" onClick={() => move(parent)}>Back to parent ID {parent.token.id}</button>}
+        {parent && <button className="button button--small" type="button" data-no-explain="navigation" onClick={() => move(parent)}>Back to parent ID {parent.token.id}</button>}
       </div>
       <div className="piece-origin__caption">
         <code>{partial ? "Partial UTF-8" : known ? exactText(pieceCaption(token.text)) : type === "word" ? "Unknown piece" : "Unknown character"}</code>
@@ -248,7 +253,9 @@ export function TokeniserOrigin({ tokeniser, dataset, sourceAvailable, headingRe
   let body;
   if (mismatch) body = <div className="piece-origin__actions">
     <p role="alert">The saved tokeniser changed. Read this piece again.</p>
-    <button type="button" className="button button--small" onClick={onReload}>Reload saved pieces</button>
+    <Explained action="tokenisers.detail.reload">
+      {control => <button {...control} type="button" className="button button--small" onClick={onReload}>Reload saved pieces</button>}
+    </Explained>
   </div>;
   else if (!selection) body = <p className="section__note">Choose a piece in the saved text, in Try it or in the vocabulary to see its saved ID here.</p>;
   else if (error) body = <ErrorState error={error} retry={onReload} />;

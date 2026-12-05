@@ -7,6 +7,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState, type Ref } from "react";
 import { Link } from "react-router";
 import type { TokeniserInfo } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { charCount, formatCount, formatRatio } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, type TokenMark, TokenStrip } from "../../components/TokenStrip";
@@ -112,7 +113,7 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
             label="Tokens of the text"
           />
         </div>
-        {origin ? ownPick && !updating && <button className="button button--small" type="button" onClick={origin.onInspect}>Read selected new-text piece</button>
+        {origin ? ownPick && !updating && <button className="button button--small" type="button" data-no-explain="navigation" onClick={origin.onInspect}>Read selected new-text piece</button>
           : <>
         <p className="section__note">Each coloured piece is one token. Spaces and line breaks have visible marks so you can find them. Characters per token describes this text’s packing into pieces; a larger value does not show that a model understands it better.</p>
         <p className="token-detail" aria-live="polite">
@@ -150,9 +151,11 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
       </p>
       <p className="section__note">Try “hello heloo”. Compare the two spellings and look for the space. Choose a piece to see its ID. Identical pieces share an ID.</p>
       </>}
-      <label className="field">
+      <Explained id="tokenisers.detail.text" live={data ? <p>{formatCount(chars)} characters became {formatCount(tokens.length)} tokens{tokens.length > 0 ? `, ${formatRatio(chars / tokens.length)} characters per token` : ""}, measured on this computer for the text in the box.</p> : undefined}>
+      {control => <label className="field">
         <span className="field__label">Text to tokenise</span>
         <textarea
+          {...control}
           ref={inputRef}
           className="field__input encode__box"
           value={text}
@@ -160,7 +163,8 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
           spellCheck={false}
           onChange={(event) => onTextChange(event.target.value)}
         />
-      </label>
+      </label>}
+      </Explained>
       {result}
     </section>
   );

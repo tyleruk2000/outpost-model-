@@ -1,0 +1,82 @@
+{
+ "web/src/features/tokenisers/EncodeBox.tsx :: EncodeBox :: button :: Read selected new-text piece": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves focus to the piece inspector, which already shows the chosen piece; nothing is fetched or saved."
+ },
+ "web/src/features/tokenisers/MergeReplay.tsx :: MergeReplay :: button :: Previous merge": {
+  "count": 1,
+  "reason": "view",
+  "why": "Moves the replay one rule back, as the Merges used slider does; it runs in the browser on rules already loaded."
+ },
+ "web/src/features/tokenisers/MergeReplay.tsx :: MergeReplay :: button :: Next merge": {
+  "count": 1,
+  "reason": "view",
+  "why": "Moves the replay one rule on, as the Merges used slider does; it runs in the browser on rules already loaded."
+ },
+ "web/src/features/tokenisers/TokeniserDetail.tsx :: Workbench :: button :: View dataset as tokens": {
+  "count": 1,
+  "reason": "view",
+  "why": "Always disabled: it stands where the dataset viewer would be, to show that the linked dataset is unavailable."
+ },
+ "web/src/features/tokenisers/TokeniserList.tsx :: TokeniserList :: button :: New tokeniser": {
+  "count": 1,
+  "reason": "disclosure",
+  "why": "Opens the New tokeniser form; nothing is sent until Make tokeniser."
+ },
+ "web/src/features/tokenisers/TokeniserOrigin.tsx :: OccurrenceSearch :: button :: First search part": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Shows the first part of the same read-only search again; it reads the saved text and changes nothing."
+ },
+ "web/src/features/tokenisers/TokeniserOrigin.tsx :: OccurrenceSearch :: button :: Next search part": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Shows the next part of the same read-only search; it reads the saved text and changes nothing."
+ },
+ "web/src/features/tokenisers/TokeniserOrigin.tsx :: OccurrenceSearch :: button :: Close search": {
+  "count": 1,
+  "reason": "disclosure",
+  "why": "Hides the search results; nothing is changed."
+ },
+ "web/src/features/tokenisers/TokeniserOrigin.tsx :: BpeRule :: button :: {`Follow left piece, ID ${rule.left.id}`}": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves the piece inspector to the left half of this merge rule, from rules already loaded."
+ },
+ "web/src/features/tokenisers/TokeniserOrigin.tsx :: BpeRule :: button :: {`Follow right piece, ID ${rule.right.id}`}": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves the piece inspector to the right half of this merge rule, from rules already loaded."
+ },
+ "web/src/features/tokenisers/TokeniserOrigin.tsx :: BpeRule :: button :: Follow shared ID {rule.left.id} {exactText(pieceCaption(rule.left.text))}": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves the piece inspector to the piece used on both sides of this merge rule, from rules already loaded."
+ },
+ "web/src/features/tokenisers/TokeniserOrigin.tsx :: PieceDetails :: button :: Back to parent ID {parent.token.id}": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves the piece inspector back to the piece this one was followed from."
+ },
+ "web/src/features/tokenisers/VocabTable.tsx :: VocabTable :: button :: {`Inspect vocabulary ID ${token.id}`}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Chooses a vocabulary entry to show in the piece inspector; nothing is changed."
+ },
+ "web/src/features/tokenisers/VocabularyOverview.tsx :: VocabularyOverview :: button :: {`${label}, ${countLabel}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Filters the vocabulary table to entries of one length, in the browser."
+ },
+ "web/src/features/tokenisers/VocabularyOverview.tsx :: VocabularyOverview :: button :: Clear length filter": {
+  "count": 1,
+  "reason": "view",
+  "why": "Removes the length filter from the vocabulary table, in the browser."
+ },
+ "web/src/features/tokenisers/VocabularyOverview.tsx :: VocabularyConstruction :: button :: {`Inspect ${operand}, ID ${token.id}`}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Chooses one half of the selected merge rule to show in the piece inspector."
+ }
+}

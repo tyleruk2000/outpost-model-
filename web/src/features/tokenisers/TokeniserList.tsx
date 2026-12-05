@@ -69,7 +69,7 @@ export function TokeniserList() {
   const datasetName = (id: string) => datasets.data?.find((dataset) => dataset.id === id)?.name;
 
   const newButton = (ref?: Ref<HTMLButtonElement>, fromEmpty = false) => (
-    <button type="button" className="button button--primary" ref={ref} onClick={() => {
+    <button type="button" className="button button--primary" data-no-explain="disclosure" ref={ref} onClick={() => {
       openedFromEmpty.current = fromEmpty;
       setCreating(true);
     }}>

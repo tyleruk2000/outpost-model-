@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { TokeniserInfo, TokeniserType } from "../../../api/types";
 import { fakeEventSource, fakeFetch, type Route as FakeReply } from "../../../test/fakes";
 import { renderWithApp } from "../../../test/render";
+import { expectEveryControlExplained } from "../../../test/explained";
 import { TokenisersScreen } from "../TokenisersScreen";
 
 const A = "aaaaaaaaaaaa";
@@ -47,6 +48,7 @@ function requests(fetch: ReturnType<typeof fakeFetch>) {
 async function selectPair(user: ReturnType<typeof userEvent.setup>) {
   await user.selectOptions(await screen.findByRole("combobox", { name: "Tokeniser A" }), A);
   await user.selectOptions(screen.getByRole("combobox", { name: "Tokeniser B" }), B);
+  expectEveryControlExplained();
 }
 
 beforeEach(() => fakeEventSource());

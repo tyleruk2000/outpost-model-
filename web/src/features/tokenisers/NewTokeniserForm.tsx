@@ -3,9 +3,10 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type ChangeEvent, type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { TokeniserInfo, TokeniserType } from "../../api/types";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TokenStrip } from "../../components/TokenStrip";
@@ -78,9 +79,11 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
     );
   else
     datasetField = (
-      <label className="field tokeniser-builder__dataset">
+      <Explained id="tokenisers.new.dataset">
+      {control => <label className="field tokeniser-builder__dataset">
         <span className="field__label">Dataset</span>
         <select
+          {...control}
           className="field__input"
           value={dataset?.id}
           onChange={(event) => {
@@ -92,11 +95,30 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
             <ReadyDatasetOption key={item.id} item={item} />
           ))}
         </select>
-      </label>
+      </label>}
+      </Explained>
     );
 
+  const typeHelp = useExplained("tokenisers.new.type");
   const sizeOk = type === "char" || sizes[type].trim() !== "";
   const limits = type === "bpe" ? BPE_VOCAB : WORD_VOCAB;
+
+  /** The size field's attributes, shared by the byte-pair and whole-word inputs (each names its own entry). */
+  const sizeInput = (describedBy: string) => ({
+    id: `${titleId}-size`,
+    className: "field__input field__input--mono field__input--short",
+    type: "number",
+    min: limits.min,
+    max: limits.max,
+    step: 1,
+    value: type === "char" ? "" : sizes[type],
+    "aria-describedby": `${describedBy} ${sizeHelpId}`,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      if (type === "char") return;
+      setSizes({ ...sizes, [type]: event.target.value });
+      edited();
+    },
+  });
 
   return (
     <section className="form-panel tokeniser-builder" aria-labelledby={titleId}>
@@ -108,6 +130,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
         <UnavailableDatasets items={unavailable} hasReady={list.length > 0} />
         <fieldset className="field">
           <legend className="field__label">Tokeniser type</legend>
+          <ControlHelp {...typeHelp.help} />
           <p className="section__note"><strong>How would it cut <code>{exampleNewText}</code>?</strong> Each box takes one position in the model’s input. <code>␣</code> marks a space.</p>
           <div className="tokeniser-method-choices">
             {methods.map(method => {
@@ -115,7 +138,8 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
               const pieces = exampleTokens[method.type];
               return <div className="tokeniser-method-choice" key={method.type} data-chosen={type === method.type || undefined}>
                 <label className="choice">
-                  <input type="radio" name="type" checked={type === method.type} aria-describedby={`${titleId}-${method.type}-why`}
+                  <input type="radio" name="type" data-explain="tokenisers.new.type" checked={type === method.type}
+                    aria-describedby={`${typeHelp.control["aria-describedby"]} ${titleId}-${method.type}-why`}
                     onChange={() => { setType(method.type); edited(); }} />
                   <strong>{label}</strong>
                 </label>
@@ -130,38 +154,33 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
         <p className="section__note"><strong>Using a pretrained model?</strong> Keep the tokeniser supplied with it. Its splitting rules and the pieces assigned to its IDs must match the model’s weights.</p>
         <OtherTokenisers />
         {type !== "char" ? (
-          <div className="field">
-            <label className="field__label" htmlFor={`${titleId}-size`}>
-              {type === "word" ? "Maximum vocabulary size" : "Vocabulary size"}
-            </label>
-            <input
-              id={`${titleId}-size`}
-              className="field__input field__input--mono field__input--short"
-              type="number"
-              min={limits.min}
-              max={limits.max}
-              step={1}
-              value={sizes[type]}
-              aria-describedby={sizeHelpId}
-              onChange={(event) => {
-                setSizes({ ...sizes, [type]: event.target.value });
-                edited();
-              }}
-            />
-            <span className="field__help" id={sizeHelpId}>
-              {type === "bpe"
-                ? `Choose ${formatCount(limits.min)} to ${formatCount(limits.max)} entries. The 256 bytes come first, plus one entry per learned merge. Fitting may stop sooner if no pair occurs twice.`
-                : `Choose ${formatCount(limits.min)} to ${formatCount(limits.max)} entries, including the unknown ID. The remaining entries go to the most frequent eligible pieces from the fitting text.`}
-            </span>
-          </div>
+          <Explained id={type === "word" ? "tokenisers.new.word_vocab_size" : "tokenisers.new.bpe_vocab_size"}>
+            {control => <div className="field">
+              <label className="field__label" htmlFor={`${titleId}-size`}>
+                {type === "word" ? "Maximum vocabulary size" : "Vocabulary size"}
+              </label>
+              {type === "word"
+                ? <input data-explain="tokenisers.new.word_vocab_size" {...sizeInput(control["aria-describedby"])} />
+                : <input data-explain="tokenisers.new.bpe_vocab_size" {...sizeInput(control["aria-describedby"])} />}
+              <span className="field__help" id={sizeHelpId}>
+                {type === "bpe"
+                  ? `Choose ${formatCount(limits.min)} to ${formatCount(limits.max)} entries. The 256 bytes come first, plus one entry per learned merge. Fitting may stop sooner if no pair occurs twice.`
+                  : `Choose ${formatCount(limits.min)} to ${formatCount(limits.max)} entries, including the unknown ID. The remaining entries go to the most frequent eligible pieces from the fitting text.`}
+              </span>
+            </div>}
+          </Explained>
         ) : null}
         <div className="form-panel__actions">
-          <button type="submit" className="button button--primary" disabled={!dataset || !sizeOk || create.isPending}>
-            {create.isPending ? "Making it…" : "Make tokeniser"}
-          </button>
-          <button type="button" className="button" onClick={onCancel}>
-            Cancel
-          </button>
+          <Explained action="tokenisers.new.make">
+            {control => <button {...control} type="submit" className="button button--primary" disabled={!dataset || !sizeOk || create.isPending}>
+              {create.isPending ? "Making it…" : "Make tokeniser"}
+            </button>}
+          </Explained>
+          <Explained action="tokenisers.new.cancel">
+            {control => <button {...control} type="button" className="button" onClick={onCancel}>
+              Cancel
+            </button>}
+          </Explained>
         </div>
       </form>
       {create.isError && <div className="form-panel__aside"><ErrorState error={create.error} /></div>}

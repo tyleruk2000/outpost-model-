@@ -142,7 +142,7 @@ test("reads an authored dataset and traces its saved text through three fitted t
     await expect(page).toHaveTitle(`${type === "char" ? "Character" : type === "word" ? "Whole-word" : "Byte-pair"} tokeniser · Model lab`);
     const open = page.getByRole("button", { name: "View dataset as tokens" });
     const fitting = page.getByRole("region", { name: "Saved fitting input" });
-    const verify = fitting.getByRole("button", { name: "Verify fitting text" });
+    const verify = fitting.getByRole("button", { name: "Verify fitting text", exact: true });
     await expect(verify).toBeEnabled();
     const before = posts.filter(post => post.pathname.endsWith("/fitting-input/verify")).length;
     await open.press("Enter");

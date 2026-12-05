@@ -1,3 +1,4 @@
+import { Explained } from "../../components/ControlHelp";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
@@ -67,14 +68,18 @@ export function FittingInputCheck({ tokeniser, revision, datasetPrivate }: {
     <h3 id={heading}>Saved fitting input</h3>
     {tokeniser.has_fitting_input ? <>
       <p className="section__note">Check the current training text against the input recorded when this vocabulary was fitted.</p>
-      {privateCheck && <label className="choice"><input type="checkbox" checked={confirm} disabled={!revision} onChange={event => {
-        setAskedForConsent(true);
-        request.current?.abort();
-        check.reset();
-        setConfirm(event.target.checked);
-      }} />Confirm checking the private training text locally</label>}
-      <button type="button" className="button button--small" disabled={!revision || check.isPending || privateCheck && !confirm}
-        onClick={verify}>Verify fitting text</button>
+      {privateCheck && <Explained id="tokenisers.detail.confirm_private">
+        {control => <label className="choice"><input {...control} type="checkbox" checked={confirm} disabled={!revision} onChange={event => {
+          setAskedForConsent(true);
+          request.current?.abort();
+          check.reset();
+          setConfirm(event.target.checked);
+        }} />Confirm checking the private training text locally</label>}
+      </Explained>}
+      <Explained action="tokenisers.detail.verify">
+        {control => <button {...control} type="button" className="button button--small" disabled={!revision || check.isPending || privateCheck && !confirm}
+          onClick={verify}>Verify fitting text</button>}
+      </Explained>
       {check.isPending && <Loading label="Checking the recorded fitting input" />}
       {check.isError && <ErrorState error={check.error} />}
       {check.data && <Reading result={check.data} />}

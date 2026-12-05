@@ -7,6 +7,7 @@
 import { type UseQueryResult } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import type { Token } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { visibleText } from "../../components/TokenStrip";
@@ -102,7 +103,7 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
                 return (
                   <tr key={token.id}>
                     <td className="data-table__num">
-                      <button type="button" className="button button--small" aria-label={`Inspect vocabulary ID ${token.id}`}
+                      <button type="button" className="button button--small" data-no-explain="selection" aria-label={`Inspect vocabulary ID ${token.id}`}
                         aria-pressed={selectedId === token.id}
                         onClick={() => inspect(token)}>{token.id}</button>
                     </td>
@@ -162,9 +163,11 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
         </>
       )}
       <div className="section__header">
-        <label className="vocab__filter">
+        <Explained id="tokenisers.detail.find_token">
+        {control => <label className="vocab__filter">
           <span className="field__label">Find a token</span>
           <input
+            {...control}
             className="field__input field__input--mono"
             type="search"
             value={filter}
@@ -172,7 +175,8 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
             spellCheck={false}
             onChange={(event) => setFilter(event.target.value)}
           />
-        </label>
+        </label>}
+        </Explained>
       </div>
       <p className="section__note">Find a piece by text or ID. Choose its ID to open it in the same inspector.</p>
       <div id={resultsId} className="vocabulary-overview__results section">

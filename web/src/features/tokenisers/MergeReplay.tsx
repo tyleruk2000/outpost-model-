@@ -7,6 +7,7 @@
  * moving the slider asks the server nothing.
  */
 
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { useId, useMemo, useState } from "react";
 import type { Merge } from "../../api/types";
 import { formatCount } from "../../components/format";
@@ -30,6 +31,7 @@ export function MergeReplay({ merges, text, graph }: MergeReplayProps) {
   const last = used > 0 ? merges[used - 1] : undefined;
   const total = merges.length;
 
+  const mergesHelp = useExplained("tokenisers.detail.merges_used");
   const step = (by: number) => setUsed((value) => Math.min(total, Math.max(0, value + by)));
 
   return (
@@ -51,10 +53,12 @@ export function MergeReplay({ merges, text, graph }: MergeReplayProps) {
             <label className="field__label" htmlFor={sliderId}>
               Merges used
             </label>
-            <button type="button" className="button button--small" onClick={() => step(-1)} disabled={used === 0}>
+            <button type="button" className="button button--small" data-no-explain="view" onClick={() => step(-1)} disabled={used === 0}>
               Previous merge
             </button>
             <input
+              data-explain="tokenisers.detail.merges_used"
+              aria-describedby={mergesHelp.control["aria-describedby"]}
               id={sliderId}
               className="replay__slider"
               type="range"
@@ -65,13 +69,14 @@ export function MergeReplay({ merges, text, graph }: MergeReplayProps) {
               aria-valuetext={`${used} of ${total} merges`}
               onChange={(event) => setUsed(Number(event.target.value))}
             />
-            <button type="button" className="button button--small" onClick={() => step(1)} disabled={used === total}>
+            <button type="button" className="button button--small" data-no-explain="view" onClick={() => step(1)} disabled={used === total}>
               Next merge
             </button>
             <output className="replay__count" htmlFor={sliderId}>
               <span className="num">{formatCount(used)}</span> of <span className="num">{formatCount(total)}</span>
             </output>
           </div>
+          <ControlHelp {...mergesHelp.help} />
 
           <div className="replay__merge" aria-live="polite">
             {last ? (

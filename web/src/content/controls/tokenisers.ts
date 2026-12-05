@@ -1,0 +1,241 @@
+/**
+ * Tokenisers (`/tokenisers`, `/tokenisers/:id`, `/tokenisers/compare`): the new
+ * tokeniser form, the detail page's Try it box, fitting check, merge replay and
+ * vocabulary search, and the comparison form.
+ *
+ * Each entry was written from the code named in `source`. The one measurement is
+ * from `docs/experiments.md`, taken on another machine.
+ */
+
+import type { ControlExplanation } from "./types";
+
+const NO_REASON = "The code records no reason for this default.";
+const EXPERIMENTS = "docs/experiments.md, the guided-experiment calibration (Tiny preset, built-in sample, seeds 0 to 2) on a 4-core shared virtual machine, not on this computer";
+const STORE = "server/modellab/tokenisers/store.py create_tokeniser";
+const SIZE_COST = "Each vocabulary entry becomes one row of a GPT's token embedding and one output score at every prediction, so a model trained with this tokeniser has more weights and more scores to compute (server/modellab/model/gpt.py).";
+
+export const tokenisersControls = {
+  // New tokeniser.
+  "tokenisers.new.dataset": {
+    kind: "setting",
+    label: "Dataset",
+    short: "Chooses the dataset whose training split the tokeniser is fitted on; the validation split is never read, so it stays unseen.",
+    choices: [
+      ["A ready dataset", "Fits on its training split: the whole split for Character, the first 1,000,000 characters for Whole-word and the first 50,000,000 for Byte-pair (server/modellab/tokenisers/store.py WORD_TRAIN_CHARS, BPE_TRAIN_CHARS)."],
+    ],
+    defaultValue: "The dataset named in the address (?dataset=), otherwise the first ready dataset in the list",
+    defaultWhy: "The code's comment says it takes the chosen dataset if it exists, else the newest (web/src/features/tokenisers/NewTokeniserForm.tsx); it records no reason for preferring the newest.",
+    range: "Only datasets that are ready and usable are listed; the others are named below the field with the reason. The server refuses a dataset that no longer exists or cannot be read.",
+    term: "Dataset",
+    notMeasured: "A choice of which text to learn from, not an amount.",
+    source: STORE + ", _train_on_dataset",
+    technical: "The Byte-pair limit exists because learning merges is plain Python that counts every chunk of its text; the code says a larger text \"would take far longer and more memory for much the same merges\" (store.py, above BPE_TRAIN_CHARS).",
+  },
+  "tokenisers.new.type": {
+    kind: "setting",
+    label: "Tokeniser type",
+    short: "Chooses how text is cut into numbered pieces: one ID per character, one per whole word or separator, or byte pieces joined by learnt merge rules.",
+    choices: [
+      ["Character", "Collects every distinct character of the fitting text, sorted by code point, plus ID 0 for unknown characters. Its size is the number of distinct characters; Vocabulary size is not asked."],
+      ["Whole-word", "Keeps the most frequent words, spaces and punctuation pieces up to the maximum size (ID 0 is the unknown piece). Any word not kept becomes ID 0 when text is encoded."],
+      ["Byte-pair", "Starts from the 256 byte values and learns join rules for the most frequent neighbouring pairs until the vocabulary size is reached or no pair occurs twice. It can encode any text, since every byte has an ID. Fitted in a separate process, in the background."],
+    ],
+    defaultValue: "Byte-pair",
+    defaultWhy: NO_REASON,
+    range: "Character, Whole-word or Byte-pair. The server refuses any other type (bad_tokeniser_type).",
+    term: "Tokeniser",
+    measured: {
+      recorded: "On the built-in sample, a Tiny GPT with the character tokeniser against one with a 1,024-entry byte-pair tokeniser (only the tokeniser differed): at its best, near step 100, the byte-pair run reached 1.68 validation loss per character against the character run's 1.89, then learnt the small sample by heart and ended at 2.45 per character. Its samples had 76% real words against 46%.",
+      where: `${EXPERIMENTS}: "Characters against byte-pair tokens"`,
+    },
+    source: STORE + "; server/modellab/tokenisers/char.py; server/modellab/tokenisers/word.py; server/modellab/tokenisers/bpe.py",
+  },
+  "tokenisers.new.bpe_vocab_size": {
+    kind: "setting",
+    label: "Vocabulary size",
+    short: "The number of byte-pair entries to fit: the 256 byte values plus one learnt merge rule for each entry above 256.",
+    up: `More merges: frequent words and word parts become single pieces, so the same text takes fewer tokens. Fitting counts pairs once per merge, so it takes longer. ${SIZE_COST}`,
+    down: "Fewer merges: more text is spelt out in short pieces or single bytes, so the same text takes more tokens, and a model sees less text in each context window.",
+    defaultValue: "1,024",
+    defaultWhy: "The server's refusal says \"1,024 suits a small dataset\" (server/modellab/tokenisers/bpe.py check_vocab_size); it gives no measurement for that.",
+    range: "257 (one merge) to 8,192; the server refuses anything outside with the allowed range (bpe.py check_vocab_size). Fitting stops early, with fewer entries than asked, when no neighbouring pair occurs at least twice.",
+    term: "Vocabulary",
+    notMeasured: "No experiment compares vocabulary sizes; the one byte-pair measurement in docs/experiments.md is at 1,024 entries only.",
+    source: "server/modellab/tokenisers/bpe.py BPETokeniser.train; " + STORE,
+  },
+  "tokenisers.new.word_vocab_size": {
+    kind: "setting",
+    label: "Maximum vocabulary size",
+    short: "The most whole-word entries to keep, including ID 0 for the unknown piece; the rest go to the most frequent pieces in the fitting text.",
+    up: `More of the rarer words get their own ID, so fewer words become the unknown piece. ${SIZE_COST}`,
+    down: "More words become the unknown piece (ID 0), and that information is lost: decoding shows the replacement character � in their place.",
+    defaultValue: "1,024",
+    defaultWhy: NO_REASON,
+    range: "2 (one piece and the unknown ID) to 8,192; the server refuses anything outside (server/modellab/tokenisers/word.py check_vocab_size). If the fitting text has fewer distinct pieces, the vocabulary is smaller. Equal counts are broken by Unicode order.",
+    term: "Whole-word tokeniser",
+    notMeasured: "No experiment measures this setting.",
+    source: "server/modellab/tokenisers/word.py WordTokeniser.fit_with_boundary; " + STORE,
+  },
+  "tokenisers.new.make": {
+    kind: "action",
+    label: "Make tokeniser",
+    does: "Sends the dataset, type and size to the lab's server, which reads the training split and fits the tokeniser, then saves it under the lab's data folder. Whole-word, and Character on a training split of up to 50,000,000 characters, finish within the request; Byte-pair, and Character on a larger split, keep fitting in the background until the list marks them ready or failed.",
+    undo: "The saved tokeniser stays in the list until it is deleted. Making another does not change it.",
+    connectsOut: false,
+    source: "web/src/features/tokenisers/queries.ts createTokeniser; server/modellab/tokenisers/routes.py; " + STORE,
+  },
+  "tokenisers.new.cancel": {
+    kind: "action",
+    label: "Cancel",
+    does: "Closes the form without making a tokeniser. Nothing has been sent, so nothing is saved.",
+    undo: "The choices in the form are not kept; open New tokeniser to choose again.",
+    connectsOut: false,
+    source: "web/src/features/tokenisers/TokeniserList.tsx",
+  },
+
+  // Tokeniser detail.
+  "tokenisers.detail.text": {
+    kind: "setting",
+    label: "Text to tokenise",
+    short: "Text to cut into pieces with this saved tokeniser: a quarter of a second after you stop typing, the lab's server encodes it and the page shows each piece with its ID.",
+    up: "Longer text gives more pieces and a steadier characters-per-token figure. The form and the server set no length limit.",
+    down: "Shorter text gives fewer pieces; an empty box sends nothing.",
+    defaultValue: "The first plain sentence of the dataset's preview, or \"The quick brown fox jumps over the lazy dog.\"",
+    defaultWhy: "The code says it is there \"so it is never blank\", and uses the fixed sentence when the dataset is private, unusable or has no sentence to offer (web/src/features/tokenisers/sampleText.ts, TokeniserDetail.tsx).",
+    range: "Any text; nothing is refused. Typing never refits the tokeniser and never asks a model for anything.",
+    term: "Tokeniser",
+    measured: { live: "The characters, tokens and characters per token for your text" },
+    source: "web/src/features/tokenisers/queries.ts originEncodeQuery; server/modellab/tokenisers/routes.py encode",
+  },
+  "tokenisers.detail.confirm_private": {
+    kind: "setting",
+    label: "Confirm checking the private training text locally",
+    short: "Lets the fitting check read this private dataset's training text on this computer; without it the server refuses the check.",
+    choices: [
+      ["Ticked", "Verify fitting text sends the confirmation and the check can run. The answer contains no text or fingerprints."],
+      ["Clear", "Verify fitting text stays disabled; the server would refuse with private_fitting_input."],
+    ],
+    defaultValue: "Clear",
+    defaultWhy: `${NO_REASON} Observed, not a reason: the server refuses to read private fitting text without this confirmation (server/modellab/tokenisers/fitting_input.py _confirm).`,
+    range: "Shown only when the tokeniser's fitting text or its dataset is private. Changing it cancels a check in progress.",
+    term: "Private dataset",
+    notMeasured: "A permission, not an amount.",
+    source: "server/modellab/tokenisers/fitting_input.py verify",
+  },
+  "tokenisers.detail.verify": {
+    kind: "action",
+    label: "Verify fitting text",
+    does: "Asks the lab's server to read the dataset's training split again, up to the limit used when fitting, in a separate process, and compare it with the record saved when this vocabulary was fitted. It reports whether they match, without returning any text.",
+    undo: "It only reads; nothing is changed or saved.",
+    connectsOut: false,
+    source: "web/src/features/tokenisers/FittingInputCheck.tsx; server/modellab/tokenisers/fitting_input.py verify",
+  },
+  "tokenisers.detail.merges_used": {
+    kind: "setting",
+    label: "Merges used",
+    short: "How many of the saved merge rules, in the order they were learnt, are applied in this page to the text in Try it.",
+    up: "More rules applied: pieces join into longer ones and the text takes fewer tokens, up to the tokenisation the saved tokeniser gives.",
+    down: "Fewer rules: at 0, every byte is its own token, IDs 0 to 255.",
+    defaultValue: "0",
+    defaultWhy: NO_REASON,
+    range: "0 to the number of merges learnt. It replays rules already learnt in the browser; it does not fit again or send anything.",
+    term: "Merge",
+    notMeasured: "The page shows the bytes and tokens for your text at each step; nothing is measured.",
+    source: "web/src/features/tokenisers/MergeReplay.tsx; web/src/features/tokenisers/bpe.ts encode",
+  },
+  "tokenisers.detail.find_token": {
+    kind: "setting",
+    label: "Find a token",
+    short: "Filters the vocabulary table in this page: a number finds that ID, any other text finds entries containing it.",
+    choices: [
+      ["A number", "Shows the entry with that ID, and any whose text contains those digits."],
+      ["Other text", "Shows entries whose text, or its visible form with marked spaces, contains it."],
+      ["Empty", "Shows every entry (the length filter still applies)."],
+    ],
+    defaultValue: "Empty",
+    defaultWhy: NO_REASON,
+    range: "Any text. Only the first 300 matching rows are drawn at once (VocabTable.tsx ROW_LIMIT); narrow the search to see others.",
+    term: "Token id",
+    notMeasured: "A view filter, not an amount.",
+    source: "web/src/features/tokenisers/VocabTable.tsx",
+  },
+  "tokenisers.detail.find_in_split": {
+    kind: "action",
+    label: "Find this text in the current training split",
+    does: "Asks the lab's server to search the dataset's training split, as it is saved now, for this piece's exact text (case matters) and shows the first part of the matches.",
+    undo: "It only reads; nothing is changed.",
+    connectsOut: false,
+    source: "web/src/features/tokenisers/queries.ts originOccurrenceQuery; server/modellab/datasets/search.py",
+  },
+  "tokenisers.detail.search_again": {
+    kind: "action",
+    label: "Start search again",
+    does: "Runs the same search again from its first part, after the saved text changed between parts.",
+    undo: "It only reads; nothing is changed.",
+    connectsOut: false,
+    source: "web/src/features/tokenisers/TokeniserOrigin.tsx OccurrenceSearch",
+  },
+  "tokenisers.detail.reload": {
+    kind: "action",
+    label: "Reload saved pieces",
+    does: "Clears the chosen piece and reads the tokeniser's vocabulary, merges and the Try it encoding again from the lab's server, after the saved tokeniser changed.",
+    undo: "It only reads; choose the piece again.",
+    connectsOut: false,
+    source: "web/src/features/tokenisers/TokeniserDetail.tsx Workbench",
+  },
+
+  // Compare.
+  "tokenisers.compare.a": {
+    kind: "setting",
+    label: "Tokeniser A",
+    short: "The first saved tokeniser that encodes the text; its saved file's fingerprint is pinned after the first comparison.",
+    choices: [["A ready tokeniser", "Encodes the text with it. Choosing another clears the result and its pin."]],
+    defaultValue: "The tokeniser named in the address (?a=), otherwise none",
+    defaultWhy: NO_REASON,
+    range: "Ready Character, Whole-word and Byte-pair tokenisers. A and B may be the same.",
+    term: "Tokeniser",
+    notMeasured: "A choice of which tokeniser, not an amount.",
+    source: "web/src/features/tokenisers/compare/TokeniserCompare.tsx ComparisonForm; server/modellab/tokenisers/compare.py",
+  },
+  "tokenisers.compare.b": {
+    kind: "setting",
+    label: "Tokeniser B",
+    short: "The second saved tokeniser, set beside the first so the two cuts of the same bytes can be compared piece by piece.",
+    choices: [["A ready tokeniser", "Encodes the text with it. Choosing another clears the result and its pin."]],
+    defaultValue: "None",
+    defaultWhy: NO_REASON,
+    range: "Ready Character, Whole-word and Byte-pair tokenisers. A and B may be the same.",
+    term: "Tokeniser",
+    notMeasured: "A choice of which tokeniser, not an amount.",
+    source: "web/src/features/tokenisers/compare/TokeniserCompare.tsx ComparisonForm; server/modellab/tokenisers/compare.py",
+  },
+  "tokenisers.compare.text": {
+    kind: "setting",
+    label: "Text to compare",
+    short: "The exact text both tokenisers encode; the result lines up their pieces by UTF-8 byte range.",
+    up: "More text gives more pieces to compare, up to the limit.",
+    down: "Less text gives fewer pieces. Empty text is accepted and gives no pieces.",
+    defaultValue: "Empty",
+    defaultWhy: NO_REASON,
+    range: "Up to 120 code points and 480 UTF-8 bytes, and valid Unicode. The form disables Compare outside that; the server refuses the same (tokeniser_compare_text_too_large) and refuses a request body over 4,096 bytes.",
+    term: "UTF-8",
+    notMeasured: "The result shows the two encodings of your text; nothing is measured.",
+    source: "web/src/features/tokenisers/compare/compareApi.ts; server/modellab/tokenisers/compare.py _compare",
+  },
+  "tokenisers.compare.run": {
+    kind: "action",
+    label: "Compare",
+    does: "Sends the text and the two choices to the lab's server, which encodes the text with both saved tokenisers and returns their pieces. Only one comparison runs at a time.",
+    undo: "It only reads; nothing is saved.",
+    connectsOut: false,
+    source: "web/src/features/tokenisers/compare/compareApi.ts; server/modellab/tokenisers/compare.py",
+  },
+  "tokenisers.compare.reload": {
+    kind: "action",
+    label: "Reload both and compare",
+    does: "Forgets the pinned fingerprints of both tokenisers and compares again with what is saved now, after one of them changed.",
+    undo: "It only reads; nothing is saved.",
+    connectsOut: false,
+    source: "web/src/features/tokenisers/compare/TokeniserCompare.tsx ComparisonForm",
+  },
+} as const satisfies Record<string, ControlExplanation>;

@@ -1,3 +1,4 @@
+import { Explained } from "../../../components/ControlHelp";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -81,34 +82,52 @@ function ComparisonForm({ options, first }: { options: TokeniserInfo[]; first: s
     }
   }
 
+  const armOptions = (arm: Arm) => <>
+    <option value="">Choose a ready tokeniser</option>
+    {selected[arm] && !options.some(option => option.id === selected[arm]) &&
+      <option value={selected[arm]} disabled>Selected tokeniser unavailable</option>}
+    {options.map(option => <option key={option.id} value={option.id}>
+      {typeLabel(option.type)} · {option.id} · {formatCount(option.vocab_size)} entries
+    </option>)}
+  </>;
+
   const changed = status?.kind === "error" && status.error instanceof ApiError &&
     status.error.code === "tokeniser_compare_changed";
   return <div className="tokeniser-compare">
     <form className="section tokeniser-compare__form" onSubmit={event => { event.preventDefault(); void run(); }}>
       <div className="tokeniser-compare__selectors">
-        {(["a", "b"] as const).map(arm => <label key={arm} className="field">
-          <span className="field__label">Tokeniser {arm.toUpperCase()}</span>
-          <select className="field__input" value={selected[arm]} onChange={event => choose(arm, event.currentTarget.value)}>
-            <option value="">Choose a ready tokeniser</option>
-            {selected[arm] && !options.some(option => option.id === selected[arm]) &&
-              <option value={selected[arm]} disabled>Selected tokeniser unavailable</option>}
-            {options.map(option => <option key={option.id} value={option.id}>
-              {typeLabel(option.type)} · {option.id} · {formatCount(option.vocab_size)} entries
-            </option>)}
-          </select>
-        </label>)}
+        <Explained id="tokenisers.compare.a">
+          {control => <label className="field">
+            <span className="field__label">Tokeniser A</span>
+            <select {...control} className="field__input" value={selected.a} onChange={event => choose("a", event.currentTarget.value)}>
+              {armOptions("a")}
+            </select>
+          </label>}
+        </Explained>
+        <Explained id="tokenisers.compare.b">
+          {control => <label className="field">
+            <span className="field__label">Tokeniser B</span>
+            <select {...control} className="field__input" value={selected.b} onChange={event => choose("b", event.currentTarget.value)}>
+              {armOptions("b")}
+            </select>
+          </label>}
+        </Explained>
       </div>
-      <label className="field">
-        <span className="field__label">Text to compare</span>
-        <textarea className="field__input" rows={3} value={text} spellCheck={false}
-          aria-describedby={`${id}-limit`} aria-invalid={!withinLimit || !validUnicode}
-          onChange={event => { clear(); setText(event.currentTarget.value); }} />
-      </label>
+      <Explained id="tokenisers.compare.text">
+        {control => <label className="field">
+          <span className="field__label">Text to compare</span>
+          <textarea {...control} className="field__input" rows={3} value={text} spellCheck={false}
+            aria-describedby={`${control["aria-describedby"]} ${id}-limit`} aria-invalid={!withinLimit || !validUnicode}
+            onChange={event => { clear(); setText(event.currentTarget.value); }} />
+        </label>}
+      </Explained>
       <p id={`${id}-limit`} className="section__note">
         This comparison accepts up to {MAX_CODE_POINTS} code points and {MAX_UTF8_BYTES} UTF-8 bytes to keep both encodings and their piece lists quick to inspect.
       </p>
       <div className="tokeniser-compare__submit">
-        <button className="button button--primary" type="submit" disabled={!ready || status?.kind === "pending" || changed}>Compare</button>
+        <Explained action="tokenisers.compare.run">
+          {control => <button {...control} className="button button--primary" type="submit" disabled={!ready || status?.kind === "pending" || changed}>Compare</button>}
+        </Explained>
         <span role="status" className="section__note">
           {formatCount(codePoints)} {codePoints === 1 ? "code point" : "code points"} · {formatCount(bytes)} UTF-8 {bytes === 1 ? "byte" : "bytes"}
         </span>
@@ -119,7 +138,9 @@ function ComparisonForm({ options, first }: { options: TokeniserInfo[]; first: s
     {status?.kind === "pending" && <Loading label="Comparing the saved tokenisers" />}
     {status?.kind === "error" && <>
       <ErrorState error={status.error} retry={ready && !changed ? () => void run() : undefined} />
-      {changed && <div><button className="button" type="button" disabled={!ready} onClick={() => void run(true)}>Reload both and compare</button></div>}
+      {changed && <Explained action="tokenisers.compare.reload">
+        {control => <button {...control} className="button" type="button" disabled={!ready} onClick={() => void run(true)}>Reload both and compare</button>}
+      </Explained>}
     </>}
     {status?.kind === "ready" && hasPair && <CompareResults result={status.result} text={text} />}
   </div>;
