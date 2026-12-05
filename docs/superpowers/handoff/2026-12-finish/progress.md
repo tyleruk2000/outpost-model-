@@ -67,3 +67,9 @@ history; they record the file hashes the earlier reviews accepted.
 | Dockerfile Guide links | Fixed in 2ec4a54, 1b115ea, ebcbc28; proved with `docker compose build` and a running container; reviewed. What the image still lacks is lab-9bu. |
 | CONTRIBUTING.md and AGENTS.md | Brought up to date in e94bb41, dddd35d, 09120cb; reviewed. |
 | lab-d0x | Filed: one failing test in the separate examples suite, older than this run. |
+| lab-6n3 | Closed. Product bug: each Microscope stage tab re-read the saved model and the second read was refused as busy. Fixed in 4d9a3aa; busy reads now retry within a fixed budget (c129602, aedcd46). Reviewed. |
+| lab-9b6 | Closed. The test pressed the arrow key in the frame of its own scroll reset; it now waits two frames (879a199). Reviewed; product unchanged. |
+| lab-e3s | Closed. The red GitHub run on ac64139: a deferred focus move in Chat took the key press. The test waits for focus (194f1ad) and the product now moves focus as the panel opens (9d49607, 08be5f5). Reviewed. |
+| Server suite speed | 545 s to about 230 s on the Mac with the same tests, by one worker per two CPUs (6a094d8, aa5538c, ba34ecc). GitHub unchanged. Not reviewed by a second agent; the full gate passed. What is left is lab-n6o. |
+| Section 3 designs | Nine designs written in `docs/superpowers/specs/2026-12-05-*-design.md` (7066cf2, e6fb975). Waiting for the owner's agreement on order and six decisions. |
+| lab-3uy, lab-sf8.2, .12, .13 (settings audit) | In progress. Inventory at `docs/settings-inventory.md` (479 settings, 292 acting buttons). Registry, shared help component and drift tests built and reviewed (af1d6c3 to fc0fa1d, ae5a351). Train GPT form done (36 entries). 985 controls and server fields still pending, tracked per feature in `web/src/content/controls/pending/`. |
