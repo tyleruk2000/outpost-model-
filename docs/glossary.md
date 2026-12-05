@@ -1387,8 +1387,11 @@ vocabulary uses ID 0 and decodes as `�`. See [whole-word tokenisation](concept
 ### Width (`n_embd`, `C`, `d_model`, hidden size)
 
 *(setting)* How many numbers describe each token in the residual stream. Most of the
-parameters grow with its square. The original transformer paper calls it `d_model`;
-it is also called the hidden size. See [embeddings](concepts/embeddings.md).
+parameters grow with its square. The paper "Attention Is All You Need" (Vaswani et al.,
+2017) calls it `d_model` (section 3.1, where d_model = 512). Model configuration files
+such as Qwen3's call it `hidden_size`; the chat-tuning lesson reads that field and shows
+it as the width (`server/modellab/tuning/chat_lesson_contract.py`, `NativeBaseInventory`).
+See [embeddings](concepts/embeddings.md).
 
 ### Word-level tokeniser
 

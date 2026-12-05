@@ -19,9 +19,10 @@
     ]
    ],
    "defaultValue": "Text generator (GPT)",
-   "defaultWhy": "The address names no kind for a GPT. The code's comment says this keeps GPT addresses used by retry links working; it records no other reason.",
-   "range": "The kinds the server lists (GET /api/kinds) that this screen has a form for. Any other kind in the address shows \"This model kind is unavailable\".",
-   "term": "Model kind",
+   "defaultWhy": "The address names no kind for a GPT. The code's comment says this keeps GPT addresses used by retry links working (web/src/features/train/TrainScreen.tsx TrainSettings); it records no other reason.",
+   "range": "The kinds the server lists (GET /api/kinds) that this screen has a form for, so a server that does not offer one of the three described here leaves it out of the list. Any other kind in the address shows \"This model kind is unavailable\".",
+   "term": null,
+   "noTermReason": "The lab's own name for the sort of model a form trains; it has no wider name.",
    "notMeasured": "A choice of what to build, not an amount.",
    "source": "web/src/features/train/TrainScreen.tsx TrainSettings; server/modellab/kinds/registry.py"
   },
@@ -46,7 +47,8 @@
    "defaultValue": "Tiny: the fields start at its values.",
    "defaultWhy": "It is the Tiny preset's value. The code says the architecture defaults are the Tiny preset \"so a first run finishes in about a minute on a CPU\" (server/modellab/kinds/gpt_kind.py, above FIELDS).",
    "range": "Three presets. Pressing one overwrites those five fields. A preset shows as pressed only while all five fields hold its values.",
-   "term": "Preset",
+   "term": null,
+   "noTermReason": "The lab's own name for these starting sizes. Tiny, Small and Medium are the lab's sizes, not standard ones.",
    "measured": {
     "recorded": "A Tiny run of 500 steps took about 14 seconds.",
     "where": "docs/experiments.md, the guided-experiment calibration (Tiny preset, built-in sample, character tokeniser, seeds 0 to 2) on a 4-core shared virtual machine, not on this computer: \"How the numbers were made\""
@@ -84,7 +86,7 @@
     ]
    ],
    "defaultValue": "The newest ready dataset.",
-   "defaultWhy": "The code records no reason for this default. The list comes newest first (server/modellab/datasets/store.py list_datasets), so it is the one made most recently.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the list comes newest first (server/modellab/datasets/store.py list_datasets), so it is the one made most recently.",
    "range": "Ready datasets only. Each split must hold at least the context length plus one token, or the start is refused (\"dataset_too_small\"). With Epochs, the training split must also hold one full batch of sequences.",
    "term": "Dataset",
    "measured": {
@@ -113,7 +115,7 @@
     ]
    ],
    "defaultValue": "The newest ready tokeniser fitted on the chosen dataset.",
-   "defaultWhy": "The code records no reason for this default. The list comes newest first (server/modellab/tokenisers/store.py list_tokenisers).",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the list comes newest first (server/modellab/tokenisers/store.py list_tokenisers).",
    "range": "Ready tokenisers fitted on the chosen dataset. With none, the form links to make one and Start stays unavailable.",
    "term": "Tokeniser",
    "measured": {
@@ -133,7 +135,7 @@
    "range": "Whole numbers from 1 to 12. Others are marked as you type and refused by the server.",
    "term": "n_layer",
    "measured": {
-    "recorded": "With about the same number of parameters, 1 layer at width 128 ended with validation loss 1.79 and 8 layers at width 48 ended with 2.03 after 500 steps, in every seed. The deep run took about 2.4 times as long.",
+    "recorded": "With about the same number of parameters, 1 layer at width 128 ended with validation loss 1.79 and 8 layers at width 48 ended with 2.03 after 500 steps, in every seed. The deep run took about 2.4 times as long. The two runs differ in both the layers and the width, so this does not isolate either setting.",
     "where": "docs/experiments.md, the guided-experiment calibration (Tiny preset, built-in sample, character tokeniser, seeds 0 to 2) on a 4-core shared virtual machine, not on this computer: \"Wide and shallow against narrow and deep\""
    },
    "source": "server/modellab/model/gpt.py GPT (Block, GPTConfig.n_layer); server/modellab/training/loop.py model_config"
@@ -166,7 +168,7 @@
    "range": "Whole numbers from 8 to 1,024, divisible by the number of heads. Others are marked as you type and refused by the server.",
    "term": "d_model",
    "measured": {
-    "recorded": "With about the same number of parameters, 1 layer at width 128 ended with validation loss 1.79 and 8 layers at width 48 ended with 2.03 after 500 steps, in every seed. The deep run took about 2.4 times as long.",
+    "recorded": "With about the same number of parameters, 1 layer at width 128 ended with validation loss 1.79 and 8 layers at width 48 ended with 2.03 after 500 steps, in every seed. The deep run took about 2.4 times as long. The two runs differ in both the layers and the width, so this does not isolate either setting.",
     "where": "docs/experiments.md, the guided-experiment calibration (Tiny preset, built-in sample, character tokeniser, seeds 0 to 2) on a 4-core shared virtual machine, not on this computer: \"Wide and shallow against narrow and deep\""
    },
    "source": "server/modellab/model/gpt.py GPTConfig.n_embd (token and position tables, every Linear in Block)",
@@ -186,18 +188,18 @@
     "server": [
      "too_low"
     ],
-    "where": "server/modellab/kinds/gpt_kind.py FIELDS block_size; docs/experiments.md, the guided-experiment calibration (Tiny preset, built-in sample, character tokeniser, seeds 0 to 2) on a 4-core shared virtual machine, not on this computer: \"A tiny context\""
+    "where": "server/modellab/kinds/gpt_kind.py FIELDS block_size, which quotes docs/experiments.md, the guided-experiment calibration (Tiny preset, built-in sample, character tokeniser, seeds 0 to 2) on a 4-core shared virtual machine, not on this computer: \"A tiny context\""
    },
    "source": "server/modellab/training/loop.py get_batch; server/modellab/model/gpt.py GPT.pos_emb (one row per position)"
   },
   "train.gpt.dropout": {
    "kind": "setting",
    "label": "Dropout",
-   "short": "The fraction of values set to zero at random while training: in the attention weights, each block's outputs and the input embeddings. Evaluation and generation keep them all.",
+   "short": "The fraction of values set to zero at random while training: in the attention weights, in each attention and MLP output before it joins the residual stream, and in the input embeddings. Evaluation and generation keep them all.",
    "up": "The model cannot lean on any single value, which can keep validation loss falling for longer. Learning is slower, and too much leaves too little signal.",
    "down": "Keeps more of each signal. 0 turns dropout off.",
    "defaultValue": "0",
-   "defaultWhy": "The code records no reason for this default. In the calibration runs without dropout, validation loss kept falling until about step 700, past the default 500 steps.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: in the calibration runs without dropout, validation loss kept falling until about step 700, past the default 500 steps.",
    "range": "From 0 to 0.5. Others are marked as you type and refused by the server.",
    "term": "Dropout",
    "measured": {
@@ -238,7 +240,7 @@
   "train.gpt.learning_rate": {
    "kind": "setting",
    "label": "Learning rate",
-   "short": "The peak size of each AdamW update. The rate climbs from 0 during warm-up, then follows a cosine curve down to a tenth of this at the last step.",
+   "short": "The peak learning rate, which scales each AdamW step. It rises during warm-up, then follows a cosine curve to a tenth of this at the last step, if any steps come after warm-up.",
    "up": "Faster early progress, but steps can overshoot: the loss jumps about or stalls.",
    "down": "Smoother but slower. The run may end before the model has learnt much.",
    "defaultValue": "0.003",
@@ -254,12 +256,12 @@
   "train.gpt.warmup_steps": {
    "kind": "setting",
    "label": "Warm-up steps",
-   "short": "For how many of the first updates the learning rate climbs in a straight line from 0 to its peak.",
+   "short": "For how many of the first updates the learning rate rises in equal amounts, from peak ÷ warm-up at update 1 to the full peak at update warm-up.",
    "up": "More small early steps. A short run can spend much of its budget warming up.",
-   "down": "Reaches the peak sooner. At 0 the first update already uses the full rate.",
+   "down": "Reaches the peak sooner. At 0 there is no warm-up: update 1 uses almost the full rate, peak × (0.1 + 0.45 × (1 + cos(π ÷ steps))), which is over 99.99% of it at the default 500 steps and a tenth of it in a run of a single step.",
    "defaultValue": "50",
-   "defaultWhy": "The code records no reason for this default. It is a tenth of the default 500 steps.",
-   "range": "Whole numbers from 0 to 10,000; 0 turns warm-up off. At or above the number of training steps, the rate is still climbing at the last step.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is a tenth of the default 500 steps.",
+   "range": "Whole numbers from 0 to 10,000; 0 turns warm-up off. Above the number of training steps, the rate is still climbing at the last step and never decays. Equal to it, only the last step reaches the peak, and there is no decay.",
    "term": "Warm-up steps",
    "measured": {
     "recorded": "At twice Tiny's rate (0.006), no warm-up ended with validation loss 2.38 against 1.78 with 50 warm-up steps.",
@@ -286,7 +288,7 @@
    "label": "Gradient clipping",
    "short": "The limit on the combined size (norm) of all the gradients. Above it, every gradient is scaled down by the same factor before AdamW uses it.",
    "up": "Lets more large gradients reach AdamW unchanged.",
-   "down": "Scales gradients down more often, which can also damp useful signals. 0 turns clipping off; the norm is still measured and charted.",
+   "down": "Clipping acts more often, which changes later updates through AdamW's running averages. Lower limits were not measured. 0 turns clipping off; the norm is still measured and charted.",
    "defaultValue": "1.0",
    "defaultWhy": "The code records no reason for this default.",
    "range": "From 0 to 100; 0 turns clipping off. Others are marked as you type and refused by the server.",
@@ -303,7 +305,7 @@
   "train.gpt.seed": {
    "kind": "setting",
    "label": "Seed",
-   "short": "Fixes the random starting weights, the order of the training batches and any dropout, so the same settings train the same model.",
+   "short": "Fixes the random starting weights, the order of the training batches and any dropout. On a CPU with the same PyTorch version and thread count, the same settings train the same model; repeatability on a graphics processor was not measured.",
    "choices": [
     [
      "Keep it",
@@ -339,7 +341,7 @@
     ]
    ],
    "defaultValue": "random",
-   "defaultWhy": "The code calls random windows \"the lab's default\" but records no reason for choosing it.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the code calls random windows \"the lab's default\" (server/modellab/training/loop.py train_gpt).",
    "range": "random or epochs. Epochs needs at least one full batch of sequences in the training split, or the start is refused.",
    "term": "Epoch",
    "notMeasured": "No experiment compares the two.",
@@ -386,7 +388,7 @@
     ]
    ],
    "defaultValue": "On",
-   "defaultWhy": "The server's field text gives the reason: so you can inspect what the same model starts with and see what changes.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the server's field text says what the save is for: \"so you can inspect what the same model starts with and see what changes\" (server/modellab/kinds/gpt_kind.py FIELDS save_initial).",
    "range": "On or off.",
    "term": "Checkpoint",
    "notMeasured": "A choice, not an amount. The Estimate panel includes the disk it takes.",
@@ -399,7 +401,7 @@
    "up": "Fewer snapshots: less disk, and fewer frames to watch the model change.",
    "down": "More frames to inspect, with more writes and disk. Continuing a run needs a full checkpoint, not a snapshot.",
    "defaultValue": "0 (none)",
-   "defaultWhy": "The code records no reason for this default. At 0 a run writes no snapshots and uses no extra disk for them.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: at 0 a run writes no snapshots and uses no extra disk for them.",
    "range": "Whole numbers from 0 to 100,000; 0 turns snapshots off. A step that saves a checkpoint saves no snapshot.",
    "term": "snapshot interval",
    "notMeasured": "The Estimate panel estimates the disk snapshots use; their write time was not measured.",
@@ -420,9 +422,10 @@
     ]
    ],
    "defaultValue": "A single line break",
-   "defaultWhy": "The code records no reason for this default. With it, the model continues as if from the start of a line.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: with it, the model continues as if from the start of a line.",
    "range": "Must not be empty; spaces and line breaks count. A prompt longer than the context length keeps only its last tokens.",
-   "term": "Sample prompt",
+   "term": null,
+   "noTermReason": "The lab's own name. Elsewhere the text a model continues is simply called a prompt.",
    "notMeasured": "It changes what the sample shows, not how the model learns.",
    "source": "server/modellab/training/loop.py evaluate (SAMPLE_TOKENS, SAMPLE_TEMPERATURE, SAMPLE_SEED); server/modellab/model/sampling.py generate"
   },
@@ -466,7 +469,7 @@
     ]
    ],
    "defaultValue": "Off",
-   "defaultWhy": "The code keeps ordinary training free of \"extra clock readings or device waits\" (server/modellab/training/timing.py untimed).",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: off, training takes no extra clock readings or device waits (server/modellab/training/timing.py untimed).",
    "range": "On or off.",
    "term": "Profiling",
    "notMeasured": "Its own overhead has not been measured. The times it records appear on the run's page.",
@@ -475,7 +478,7 @@
   "train.gpt.measure_weight_updates": {
    "kind": "setting",
    "label": "Measure weight updates",
-   "short": "After each update, compares every weight with a copy from before it and records how far they moved.",
+   "short": "After each update, compares every weight with a copy from before it and records one number: the size (norm) of the change across all the weights together.",
    "choices": [
     [
      "On",
@@ -487,8 +490,8 @@
     ]
    ],
    "defaultValue": "Off",
-   "defaultWhy": "The code records no reason for this default. Off, no copy is held.",
-   "range": "On needs the CPU and a model whose copy fits in 64 MiB (about 16.7 million parameters). Otherwise the start is refused.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: off, no copy is held.",
+   "range": "On needs the CPU and a model whose copy fits in 64 MiB (about 16.7 million parameters); otherwise the start is refused. For a model of 1,000,000 parameters or more, Device auto picks a graphics processor when this computer has one, so set Device to cpu.",
    "term": "Weight movement",
    "notMeasured": "Its cost is recorded for each step of a run that uses it, on that run's page; nothing is measured before the run.",
    "source": "server/modellab/training/weight_updates.py WeightUpdateMeasurement, weight_update_budget"
@@ -510,7 +513,8 @@
    "defaultValue": "Lab data folder",
    "defaultWhy": "The code records no reason for this default.",
    "range": "The lab data folder, or a storage location registered under Storage that is connected now. The server refuses any other value (`_check_field`).",
-   "term": "Token shard",
+   "term": null,
+   "noTermReason": "A choice of folder, which has no wider name.",
    "notMeasured": "A choice of folder, not an amount.",
    "source": "server/modellab/training/worker.py prepare_inputs (token_source location_id)"
   },
