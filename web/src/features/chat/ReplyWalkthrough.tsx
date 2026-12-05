@@ -47,18 +47,26 @@ export function MeasuredPath({ trace }: { trace: TraceResult }) {
   </div>;
 }
 
-export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, checkpoint, confirmed, onChoose, experimentTemperature, onOpen }: {
+export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, checkpoint, confirmed, onChoose, experimentTemperature, onOpen,
+  focusRequest, claimFocus }: {
   reply: Reply; index: number; replyNumber: number; runId: string; checkpoint: number; confirmed: boolean;
   message: string | null;
   onChoose: (index: number) => void;
   experimentTemperature?: number;
   onOpen: (index: number, destination: ChatDestination) => void;
+  /** Changes each time the person asks to open this explanation. */
+  focusRequest?: number;
+  /** True once if this panel should take focus for the latest request. */
+  claimFocus?: () => boolean;
 }) {
   const title = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (experimentTemperature !== undefined) heading.current?.focus();
   }, [experimentTemperature]);
+  useLayoutEffect(() => {
+    if (claimFocus?.()) heading.current?.focus();
+  }, [focusRequest, claimFocus]);
   const [requestedStep, setRequestedStep] = useState<GenStep | null>(null);
   const step = reply.steps[index]!;
   const requested = requestedStep === step;

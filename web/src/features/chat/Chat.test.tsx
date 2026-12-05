@@ -951,6 +951,27 @@ it("requires the chosen run's named private-writing acknowledgement for Send and
   expect(requests).toHaveLength(2);
 });
 
+it("moves focus to the explanation as it opens and never takes a focus the person made afterwards", async () => {
+  fakeFetch(routes({ "POST /api/chat": () => streamResponse([
+    data({ prompt: "You: hi\nModel:", ids: [1, 2, 3], segments: [], window: 3, total: 3, dropped: 0 }),
+    data(step(0, "A", 6)), data(step(1, "B", 7)), data({ done: true, text: "AB", ids: [6, 7], total_ms: 1, stop_reason: "token_limit" }),
+  ]) }));
+  renderAt(`/chat?run=${NEW}`);
+  await say("hi");
+  const explain = await screen.findByRole("button", { name: "Explain this reply" });
+  explain.focus();
+  fireEvent.click(explain);
+  const view = screen.getByRole("region", { name: "Inside this reply" });
+  expect(within(view).getByRole("heading", { name: "Inside this reply" })).toHaveFocus();
+  const next = within(view).getByRole("button", { name: "Next token" });
+  next.focus();
+  await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+  expect(next).toHaveFocus();
+  explain.focus();
+  fireEvent.click(explain);
+  expect(within(view).getByRole("heading", { name: "Inside this reply" })).toHaveFocus();
+});
+
 it("opens a reply at the pre-draw window and calculates only the decision requested", async () => {
   let queried: unknown;
   fakeFetch(routes({

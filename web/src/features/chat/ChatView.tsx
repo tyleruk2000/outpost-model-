@@ -5,7 +5,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useId, useLayoutEffect, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
@@ -58,6 +58,19 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
   const consent = usePrivateModelConsent(run.id, runPrivacyWarning(run));
   const conversation = useConversation(run.id, step, consent);
   const open = useOpenChatReceipt(run.id, step, consent);
+  // "Explain this reply" moves focus to the explanation's heading in the same commit that
+  // opens it, and only if focus is still where the person left it when they asked.
+  const explainFocus = useRef<Element | null | undefined>(undefined);
+  const [explainRequest, setExplainRequest] = useState(0);
+  const claimExplainFocus = useCallback(() => {
+    const from = explainFocus.current;
+    explainFocus.current = undefined;
+    if (from === undefined) return false;
+    const active = document.activeElement;
+    return active === from || active === null || active === document.body;
+  }, []);
+  // The panel's layout effect runs first; a request it did not take (no panel) is dropped here.
+  useLayoutEffect(() => { explainFocus.current = undefined; }, [explainRequest]);
   const [handoffIssue, setHandoffIssue] = useState<string>();
   const { turns } = conversation;
   const openDecision = (token: TokenRef, destination: ChatDestination) =>
@@ -162,7 +175,8 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
             onExplain={token => {
               setPlain(false);
               setChosen({ key, token });
-              requestAnimationFrame(() => document.querySelector<HTMLElement>(".reply-path h2")?.focus());
+              explainFocus.current = document.activeElement;
+              setExplainRequest(count => count + 1);
             }}
             onRetry={conversation.streaming || consent.blocked ? null : retry}
             onContinue={token => openDecision(token, "continue")}
@@ -177,7 +191,8 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
           reply={selectedTurn.reply} index={selection.step} runId={run.id} checkpoint={step} confirmed={consent.confirmed}
           message={turns.slice(0, selection.turn).findLast(turn => turn.role === "you")?.text ?? null}
           replyNumber={replyCount(turns, selection.turn) + 1} onChoose={at => setChosen({ key, token: { turn: selection.turn, step: at } })}
-          onOpen={(at, destination) => openDecision({ turn: selection.turn, step: at }, destination)} />}
+          onOpen={(at, destination) => openDecision({ turn: selection.turn, step: at }, destination)}
+          focusRequest={explainRequest} claimFocus={claimExplainFocus} />}
       <TemperatureExperiment key={`${consent.scope}\u0000${step}`} runId={run.id} checkpoint={step} consent={consent} />
       <details className="chat-notice__more">
         <summary>How replies work</summary>
