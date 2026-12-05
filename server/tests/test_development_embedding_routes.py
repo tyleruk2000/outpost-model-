@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import sys
 
 import pytest
 
@@ -82,14 +83,11 @@ def _evaluate_module():
 
 
 def test_every_tool_that_reads_outside_models_or_runs_outpost_is_launched_offline(tmp_path, monkeypatch):
-    """The rerun route starts evaluate.py itself unwrapped; every tool it calls is wrapped.
-
-    macOS refuses to nest sandbox-exec (sandbox_apply: Operation not permitted), so
-    wrapping the outer process would stop it wrapping its tools.
-    """
+    """Run by hand (not already offline), evaluate.py wraps every tool it calls itself."""
     from types import SimpleNamespace
 
     evaluate = _evaluate_module()
+    monkeypatch.setattr(evaluate, "_network_denied", lambda: False)
     launched = []
     monkeypatch.setattr(evaluate.subprocess, "run", lambda argv, **options: launched.append((argv, options)))
     args = SimpleNamespace(optional_python=tmp_path / "py", node=tmp_path / "node", base=tmp_path / "base",
@@ -107,6 +105,57 @@ def test_every_tool_that_reads_outside_models_or_runs_outpost_is_launched_offlin
     assert tools == {str(tmp_path / "py"), str(tmp_path / "node")}
 
 
+def test_inside_the_offline_sandbox_tools_inherit_it_instead_of_nesting(tmp_path, monkeypatch):
+    evaluate = _evaluate_module()
+    monkeypatch.setattr(evaluate, "_network_denied", lambda: True)
+    launched = []
+    monkeypatch.setattr(evaluate.subprocess, "run", lambda argv, **options: launched.append((argv, options)))
+    evaluate._outside([tmp_path / "node", "script.mjs"], tmp_path / "out.json")
+    assert launched == [([str(tmp_path / "node"), "script.mjs"], launched[0][1])]
+    assert launched[0][1]["env"] == evaluate._CHILD_ENV
+
+
+@pytest.mark.skipif(sys.platform != "darwin" or not Path("/usr/bin/sandbox-exec").is_file(), reason="macOS sandbox-exec")
+def test_one_outer_sandbox_covers_evaluate_and_every_tool_it_starts(tmp_path):
+    """Measured, not assumed: macOS refuses a nested sandbox-exec, a child inherits its
+    parent's sandbox, and evaluate.py sees that it is already offline and starts its tools
+    directly. Outside the sandbox it still wraps them."""
+    import subprocess
+
+    from modellab.embeddings import development_routes
+
+    profile = str(development_routes._PROFILE)
+    nested = subprocess.run(["/usr/bin/sandbox-exec", "-f", profile, "/usr/bin/sandbox-exec", "-f", profile, "/usr/bin/true"],
+                            capture_output=True, text=True, timeout=30)
+    assert nested.returncode != 0 and "Operation not permitted" in nested.stderr
+    tool = tmp_path / "tool.py"
+    tool.write_text(
+        "import socket\n"
+        "try:\n"
+        "    socket.create_connection(('192.0.2.1', 9), 1)\n"
+        "except PermissionError:\n"
+        "    print('offline')\n"
+        "except OSError:\n"
+        "    print('online')\n")
+    probe = tmp_path / "probe.py"
+    probe.write_text(
+        "import importlib.util, sys\n"
+        "from pathlib import Path\n"
+        "spec = importlib.util.spec_from_file_location('development_evaluate', sys.argv[1])\n"
+        "module = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(module)\n"
+        "tool = ['/usr/bin/python3', '-I', sys.argv[3]]\n"
+        "print(module._network_denied(), module._outside(tool, Path(sys.argv[2]), timeout=30).read_text().strip())\n")
+    command = [sys.executable, "-I", "-B", str(probe), str(development_routes._EXAMPLE), str(tmp_path / "inside.json"), str(tool)]
+    inside = subprocess.run(["/usr/bin/sandbox-exec", "-f", profile, *command], capture_output=True, text=True, timeout=120)
+    assert inside.returncode == 0, inside.stderr
+    assert inside.stdout.split() == ["True", "offline"]
+    command[-2] = str(tmp_path / "outside.json")
+    outside = subprocess.run(command, capture_output=True, text=True, timeout=120)
+    assert outside.returncode == 0, outside.stderr
+    assert outside.stdout.split() == ["False", "offline"]
+
+
 def test_rerun_launches_the_repository_evaluator_directly(lab, monkeypatch, tmp_path):
     from modellab.embeddings import development_routes, optional
 
@@ -120,4 +169,6 @@ def test_rerun_launches_the_repository_evaluator_directly(lab, monkeypatch, tmp_
         raise optional._error("worker")
     monkeypatch.setattr(optional.MiniLMExportSession, "run_command", refuse)
     lab.client.post("/api/embeddings/development/rerun", json={})
-    assert seen and seen[0][:2] == ["/usr/bin/python3", str(development_routes._EXAMPLE)]
+    # evaluate.py and every tool it starts run inside one offline sandbox.
+    assert seen and seen[0][:5] == ["/usr/bin/sandbox-exec", "-f", str(development_routes._PROFILE),
+                                    "/usr/bin/python3", str(development_routes._EXAMPLE)]

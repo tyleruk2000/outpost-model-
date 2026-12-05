@@ -158,12 +158,31 @@ def _score_corpus(name, corpus, vectors):
     return measure_development(corpus["queries"], rankings)
 
 
+def _network_denied():
+    """Whether this process already runs in a sandbox that denies all network access, as
+    the lab's rerun route starts it (runtime/embeddings/offline.sb). A child inherits its
+    parent's sandbox, and macOS refuses to apply a second one (sandbox_apply: Operation
+    not permitted), so the tools are then started directly and stay offline."""
+    import ctypes
+
+    try:
+        check = ctypes.CDLL(None).sandbox_check
+    except (OSError, AttributeError):
+        return False
+    check.restype = ctypes.c_int
+    check.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
+    return all(check(os.getpid(), operation, 0) == 1
+               for operation in (b"network-outbound", b"network-inbound", b"network-bind"))
+
+
 def _outside(argv, output, *, timeout=300):
+    # Run by hand, each tool gets the offline sandbox here. If this process is in some
+    # other sandbox that allows network, sandbox-exec refuses to nest and the run fails.
+    prefix = [] if _network_denied() else [_SANDBOX, "-f", str(RUNTIME / "offline.sb")]
     file = output.with_name(output.name + ".running")
     with file.open("xb") as response:
         os.fchmod(response.fileno(), 0o600)
-        subprocess.run([_SANDBOX, "-f", str(RUNTIME / "offline.sb"), *map(str, argv)],
-                       check=True, stdout=response, timeout=timeout, env=_CHILD_ENV)
+        subprocess.run([*prefix, *map(str, argv)], check=True, stdout=response, timeout=timeout, env=_CHILD_ENV)
     return file
 
 

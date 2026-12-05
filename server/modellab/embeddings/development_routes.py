@@ -17,6 +17,7 @@ from modellab.errors import LabError
 router = APIRouter(prefix="/api/embeddings/development")
 _ROOT = Path(__file__).resolve().parents[3]
 _EXAMPLE = _ROOT / "examples" / "embeddings" / "evaluate.py"
+_PROFILE = _ROOT / "runtime" / "embeddings" / "offline.sb"
 _FILE = "development-report.json"
 _RECORDED = Path(__file__).with_name("development-example.json")
 _RECORDED_DIGEST = "78f542e22e6ebe75e32b7ec6a523d62c04ab5bbca1b84ee113d72d7c25a2c02e"
@@ -28,7 +29,7 @@ _OFFLINE = Path("/usr/bin/sandbox-exec")
 
 def _local_config():
     raw = os.environ.get("MODELLAB_DEVELOPMENT_EVAL_CONFIG")
-    if not raw or sys.platform != "darwin" or not _OFFLINE.is_file():
+    if not raw or sys.platform != "darwin" or not _OFFLINE.is_file() or not _PROFILE.is_file():
         return None
     path = Path(raw)
     try:
@@ -227,22 +228,23 @@ def rerun(request: Request) -> dict:
     if paths is None:
         raise LabError("development_setup", "The pinned local comparison tools are unavailable.",
                        "Use the development evaluation instructions to configure them.", status=503)
-    # What runs unwrapped: the configured core Python running this repository's own
-    # examples/embeddings/evaluate.py, with the offline environment of run_command. It
-    # reads the operator's config (set by environment variable, never by the browser),
-    # fixtures and corpora it checks against pinned SHA-256 digests, the lab's own
-    # public scratch run (a private bundle is refused), and the bounded JSON the tools
-    # below write. It opens no connection. Every tool that loads outside model files
-    # (optional_python with base/tuned) or runs Outpost's code (node) is launched by
-    # evaluate.py _outside through sandbox-exec with runtime/embeddings/offline.sb,
-    # which denies all network access (it does not restrict files). That is why this
-    # route requires sandbox-exec but does not prefix its own command: macOS refuses
-    # to nest sandbox-exec, so a wrapped evaluate.py could not wrap its tools.
-    # tests/test_development_embedding_routes.py pins both halves.
+    # The whole rerun runs inside one sandbox-exec with runtime/embeddings/offline.sb,
+    # which denies all network access: the configured core Python running this
+    # repository's examples/embeddings/evaluate.py, and every tool it starts (the
+    # optional Python that loads outside model files and the node that runs Outpost's
+    # code), because a child inherits its parent's sandbox. macOS refuses to nest
+    # sandbox-exec (sandbox_apply: Operation not permitted), so evaluate.py checks
+    # sandbox_check and starts its tools directly when it is already offline; run by
+    # hand, it wraps each tool itself. The profile does not restrict file writes
+    # ((allow default)): limiting them to this job's folder could not be checked
+    # against the real tools here (they need the optional MiniLM environment, the model
+    # assets and an Outpost checkout), and the tools' environment sets no TMPDIR or HOME,
+    # so torch, transformers, node or Outpost may write to /tmp or the user's caches.
+    # tests/test_development_embedding_routes.py pins both halves and measures the nesting.
     data = Path(request.app.state.data_dir)
     with MiniLMExportSession(data, "retrieval-development") as session:
         output = session.root / "receipt"
-        command = [paths["core_python"], str(_EXAMPLE), "--output", str(output)]
+        command = [str(_OFFLINE), "-f", str(_PROFILE), paths["core_python"], str(_EXAMPLE), "--output", str(output)]
         for name in ("config", "node", "optional_python", "base", "tuned", "scratch_data", "scratch_run"):
             command.extend(["--" + name.replace("_", "-"), paths[name]])
         session.run_command(command, timeout=360)
