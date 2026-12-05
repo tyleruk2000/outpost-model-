@@ -285,6 +285,7 @@ Downloads at once, from 1 to 8, default 2. Source: the aria2c manual
 
 One version of a dataset on the Hugging Face Hub, such as one language of a
 multilingual corpus; each has its own columns and splits. A Hub source names one.
+Source: the Hugging Face Datasets documentation, on loading a dataset's configurations.
 
 ### Container
 
@@ -338,6 +339,7 @@ positions. See
 ### CSV (comma-separated values)
 
 A text table with named columns and a row for each record. The dataset reader takes the values from the column you select.
+Source: RFC 4180, Common Format and MIME Type for Comma-Separated Values (CSV) Files.
 
 ### CUDA
 
@@ -395,6 +397,7 @@ optimiser's running averages. See [the optimiser](concepts/optimiser-and-learnin
 ### Deduplication
 
 Detecting and removing repeated material. The lab can check for exact or near-duplicate passages when you choose those cleaning steps. The cleaning counts show how many passages each selected step kept.
+Source: Lee and others, "Deduplicating Training Data Makes Language Models Better" (ACL 2022).
 
 ### Delta Lake
 
@@ -771,6 +774,7 @@ settings and frozen tokeniser identity. Its raw JSON shows that summary.
 ### MCP (Model Context Protocol)
 
 A protocol through which applications can discover and call tools. Tool results can be supplied to a model as input; calling a tool does not train the model. See [the learning path](learning-path.md).
+Source: the Model Context Protocol specification (modelcontextprotocol.io).
 
 ### Medallion architecture
 
@@ -975,6 +979,7 @@ Adapting a model by updating a smaller set of parameters than full fine-tuning w
 ### Parquet
 
 A columnar file format for tables. Values belonging to one column are stored together within each group of rows. A reader can select the columns it needs. The lab uses rows for passages of training and validation text.
+Source: the Apache Parquet file format documentation (parquet.apache.org).
 
 ### Partial file
 
@@ -1234,6 +1239,7 @@ Testing a model on the job an application needs it to perform, using suitable ex
 ### Spark (Apache Spark)
 
 An open-source engine for data processing, including table operations. It can execute locally or across a cluster. Using Spark to prepare examples does not itself train a language model. See [data platforms](real-world/data-platforms.md).
+Source: the Apache Spark documentation (spark.apache.org).
 
 ### Spark execution plan
 
@@ -1566,6 +1572,7 @@ A method that splits a word from left to right by taking the longest matching vo
 ### ZIM archive
 
 A file that packages a collection of articles for offline reading. The lab uses the separate zimdump program to read the articles you select.
+Source: the openZIM project's description of the ZIM file format (wiki.openzim.org).
 
 ### Zipf plot (word frequency against rank)
 
@@ -1790,6 +1797,7 @@ See [document preparation](knowledge-base-lab.md#prepare-documents).
 
 Search that matches terms in the query to terms in indexed text, possibly
 after rules such as stemming. See [embeddings and search](real-world/search.md).
+Source: Manning, Raghavan and Schütze, Introduction to Information Retrieval (Cambridge University Press, 2008), chapters 1 and 2.
 
 ### Mean reciprocal rank (MRR)
 
@@ -2266,6 +2274,7 @@ or no longer part of the current live running segment. See
 One file packaging other files, usually compressed to save space. Importing a ZIP
 opens the package so you can select its text files; it does not train a model.
 See [dataset ZIP imports](data-pipeline.md#import-a-notion-zip-or-another-local-text-archive).
+Source: PKWARE's ZIP file format specification, APPNOTE.TXT.
 
 ### Breakpoint
 
