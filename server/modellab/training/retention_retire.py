@@ -1,0 +1,475 @@
+"""Verify and retire one approved snapshot through a durable physical intent.
+
+This internal entry point has no HTTP or startup consumer. The eventual caller
+must hold the worker's run mutation guard and supply an exact disclosed decision.
+"""
+import hashlib
+import os
+import secrets
+import stat
+import uuid
+from contextlib import ExitStack, contextmanager, suppress
+from dataclasses import dataclass
+from typing import Annotated, Literal
+from weakref import WeakKeyDictionary
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from modellab import retention_host, retention_runtime, storage
+from modellab.downloads.safefs import Folder
+from modellab.errors import LabError
+from modellab.settings import read_settings
+from modellab.training import placed_weights, retention_browser, retention_publication, retention_sources
+from modellab.training.checkpoint_retention import LimitingPolicy, SaveIdentity, read_policy
+from modellab.training.lesson import is_training_lesson
+from modellab.training.retention_preview import MAX_ENTRIES, _step
+from modellab.training.retention_staging import Stage, _checked_file, _identity, _owned_directory, _sync, _version
+
+_CONTROL = ".checkpoint-retirement"
+_INTENT = "intent.json"
+_POLICY = "checkpoint-retention.json"
+_MAX_JOURNAL = 2 * 1024**2
+_RunNode = tuple[int, int]
+_Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+_Epoch = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
+_epochs = WeakKeyDictionary()
+_Generation = Annotated[int, Field(ge=0)]
+_FormatVersion = tuple[int, int, int, int, int]
+
+
+class _Exact(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
+
+
+class Approval(_Exact):
+    """An exact snapshot decision and the policy and protections under which it was made."""
+
+    source: SaveIdentity
+    published: SaveIdentity
+    policy_sha256: _Digest
+    operation_generation: _Generation
+    browser_generation: _Generation
+
+    @model_validator(mode="after")
+    def qualified(self):
+        """Require a distinct, measured snapshot and publication from this one run."""
+        if (self.source.format != "snapshot" or self.source.step <= 0 or self.source.version is None
+                or self.published.version is None or self.source.run_id != self.published.run_id
+                or self.source == self.published):
+            raise ValueError("A retirement needs a distinct exact snapshot and publication.")
+        return self
+
+
+class _Intent(_Exact):
+    version: Literal[1]
+    host_epoch: _Epoch
+    approval: Approval
+    catalogue: _RunNode
+    local: _RunNode
+    owner: _RunNode
+    payload: _RunNode
+    config: _FormatVersion
+    stage: _RunNode
+    stage_name: Annotated[str, Field(pattern=r"^\.retire-[a-f0-9]{32}$")]
+
+
+def _refused():
+    return LabError("retention_changed", "The approved saved-file retirement can no longer be verified.",
+                    "Check the original storage and request a new preview.", status=409)
+
+
+def _interrupted():
+    return LabError("retention_write_failed", "The saved-file retirement could not finish on this storage.",
+                    "Keep the original storage connected so the recorded operation can be checked.", status=409)
+
+
+def _move_busy():
+    return LabError("retention_retirement_pending", "A previous saved-file retirement is still unresolved.",
+                    "Reconnect its original storage and settle that operation before removing other saved files.", status=409)
+
+
+def _host(data_dir):
+    host = retention_host.current(data_dir)
+    if host is None:
+        raise _refused()
+    host.verify()
+    return host
+
+
+def _epoch(host):
+    # Called under transfer_lock. A process restart creates a new managed Host.
+    if host not in _epochs:
+        _epochs[host] = secrets.token_hex(16)
+    return _epochs[host]
+
+
+def _checked_control(catalogue, control):
+    entry = catalogue.lstat(_CONTROL)
+    opened = control.stat()
+    parent = catalogue.stat()
+    if (entry is None or not os.path.samestat(entry, opened) or entry.st_dev != parent.st_dev
+            or not _owned_directory(catalogue) or not _owned_directory(control)
+            or any(stat.S_IMODE(node.st_mode) != 0o700 for node in (entry, opened))):
+        raise _refused()
+
+
+@contextmanager
+def _control(catalogue, create=False):
+    if catalogue.lstat(_CONTROL) is None:
+        if not create:
+            yield None
+            return
+        if not _owned_directory(catalogue):
+            raise _refused()
+        catalogue.mkdir(_CONTROL)
+        _sync(catalogue)
+    with catalogue.folder(_CONTROL) as control:
+        _checked_control(catalogue, control)
+        yield control
+
+
+def _read_intent(control):
+    if control is None or control.lstat(_INTENT) is None:
+        return None
+    try:
+        raw = retention_runtime.read_bytes(control, _INTENT, 8192)
+        parsed = _Intent.model_validate_json(raw)
+        if parsed.model_dump_json().encode() != raw:
+            raise _refused()
+        return parsed, raw
+    except (OSError, ValueError, RecursionError) as error:
+        raise _refused() from error
+
+
+def _write_intent(catalogue, control, intent):
+    raw = intent.model_dump_json().encode()
+    temporary = ".intent-" + uuid.uuid4().hex
+    with control.open(temporary, "xb", permissions=0o600) as record:
+        record.write(raw)
+        record.flush()
+        os.fsync(record.fileno())
+        _checked_control(catalogue, control)
+        initial = _checked_file(control, temporary, record)
+        control.rename_exclusive(temporary, control, _INTENT)
+        exact = _checked_file(control, _INTENT, record)
+        if exact[:4] != initial[:4]:
+            raise _refused()
+        _sync(control)
+        _checked_control(catalogue, control)
+        _checked_file(control, _INTENT, record, exact)
+    return raw
+
+
+def _name(source):
+    return f"step_{source.step}.pt"
+
+
+@dataclass(frozen=True)
+class _Target:
+    catalogue: Folder
+    local: Folder
+    owner: Folder
+    payload: Folder
+    config: tuple[int, ...]
+    placed: dict | None
+
+    def anchors(self):
+        return tuple(_identity(folder.stat()) for folder in (self.catalogue, self.local, self.owner, self.payload))
+
+    def intent(self, approval, stage, host):
+        catalogue, local, owner, payload = self.anchors()
+        return _Intent(version=1, host_epoch=_epoch(host), approval=approval, catalogue=catalogue, local=local,
+                       owner=owner, payload=payload,
+                       config=self.config, stage=stage.identity, stage_name=stage.name)
+
+
+@contextmanager
+def _target(host, catalogue, source):
+    with ExitStack() as managed:
+        local = managed.enter_context(host.folder("runs", source.run_id))
+        if not _owned_directory(local):
+            raise _refused()
+        stored, config = retention_publication._read_unchanged(local, "config.json", 4 * 1024**2)
+        settings = stored["config"]
+        if (stored["id"] != source.run_id or stored["kind"] != "gpt" or is_training_lesson(settings)
+                or "tiny_laboratory" in settings or local.path in storage._live):
+            raise _refused()
+        archived = storage._state(local, limit=_MAX_JOURNAL)
+        if archived and (archived["action"] or archived["archived"]):
+            raise _refused()
+        placed = placed_weights.load(local.path, opened=local, limit=_MAX_JOURNAL)
+        destination = settings.get("checkpoint_location_id", "local")
+        owner = local
+        if destination == "local":
+            if placed is not None:
+                raise _refused()
+        else:
+            if (placed is None or placed["location_id"] != destination or placed["pending"]
+                    or placed.get("staging")):
+                raise _refused()
+            registry = read_settings(host.root, opened=catalogue)
+            owner = managed.enter_context(placed_weights.root(local.path, placed, registry=registry))
+        payload = managed.enter_context(owner.folder(source.format + "s"))
+        if not _owned_directory(payload):
+            raise _refused()
+        yield _Target(catalogue, local, owner, payload, config, placed)
+
+
+@contextmanager
+def _checked_publication_folder(owner, format):
+    with owner.folder(format + "s") as folder:
+        if not _owned_directory(folder):
+            raise _refused()
+        yield folder
+
+
+def _require_current_publication(target, published):
+    checked = 0
+
+    def count_entry():
+        nonlocal checked
+        checked += 1
+        if checked > MAX_ENTRIES:
+            raise _refused()
+
+    if target.placed is None and retention_publication.publication_pending(target.local, count_entry):
+        raise _refused()
+    owner = target.owner
+    for format in ("checkpoint", "snapshot"):
+        kind = format + "s"
+        if owner.lstat(kind) is None:
+            continue
+        with _checked_publication_folder(owner, format) as folder, folder.scan() as scan:
+            for entry in scan:
+                count_entry()
+                step = _step(entry.name)
+                if step is not None and (step, format == "checkpoint") > (published.step, published.format == "checkpoint"):
+                    raise _refused()
+
+
+def _check_protections(host, approval, *, fresh_owner=False):
+    run_id = approval.source.run_id
+    operation_generation, operations = retention_sources.protected(host.root, run_id)
+    browser_generation, browser = retention_browser.protected(host.root, run_id)
+    if fresh_owner:
+        # Only a genuinely fresh service may restart its in-memory counters.
+        # An exact sealed intent does not grant permission over new activity.
+        if operation_generation or browser_generation or operations or browser:
+            raise _refused()
+    elif (operation_generation != approval.operation_generation or browser_generation != approval.browser_generation
+          or approval.source in operations or approval.source in browser):
+        raise _refused()
+
+
+def _check_approval(host, target, approval, *, fresh_owner=False):
+    _check_protections(host, approval, fresh_owner=fresh_owner)
+    publication = approval.published
+    with (_checked_publication_folder(target.owner, publication.format) as folder,
+          folder.open(_name(publication), "rb") as file):
+        _checked_file(folder, _name(publication), file, publication.version)
+    if target.placed is None:
+        if retention_publication.registered_local(target.local.path, publication.format, publication.step) != publication:
+            raise _refused()
+    elif target.placed["files"][publication.format + "s"].get(_name(publication)) != list(publication.version):
+        raise _refused()
+    _require_current_publication(target, publication)
+    raw = retention_runtime.read_bytes(target.local, _POLICY, 4096)
+    if (hashlib.sha256(raw).hexdigest() != approval.policy_sha256
+            or not isinstance(read_policy(raw), LimitingPolicy)):
+        raise _refused()
+
+
+@contextmanager
+def _local_receipts(target, source):
+    with (retention_publication._folders(target.local.path, source.format) as (layout, config),
+          retention_publication._receipts(layout, create=False) as (receipts, owner)):
+        if (not os.path.samestat(layout[2].stat(), target.local.stat()) or config != target.config
+                or not os.path.samestat(layout[3].stat(), target.payload.stat()) or not _owned_directory(receipts)):
+            raise _refused()
+        yield receipts, retention_publication._receipt(source, target.payload, owner)
+
+
+def _check_source_owner(target, source):
+    if target.placed is not None:
+        if target.placed["files"][source.format + "s"].get(_name(source)) != list(source.version):
+            raise _refused()
+        return
+    leaf = f"{source.format}-{source.step}"
+    with _local_receipts(target, source) as (receipts, expected):
+        if (receipts.lstat(leaf + ".pending") is not None
+                or not retention_publication._same(retention_publication._read(receipts, leaf + ".json"), expected)
+                or retention_publication._read(receipts, leaf + ".settled") != retention_publication._digest(expected)):
+            raise _refused()
+
+
+def _settle_ownership(target, source):
+    if target.placed is not None:
+        kind = source.format + "s"
+        name = _name(source)
+        version = target.placed["files"][kind].get(name)
+        if version is not None:
+            if version != list(source.version):
+                raise _refused()
+            del target.placed["files"][kind][name]
+            placed_weights._write(target.local.path, target.placed, expected_local=target.local)
+        return
+    leaf = f"{source.format}-{source.step}"
+    with _local_receipts(target, source) as (receipts, expected), ExitStack() as held:
+        if receipts.lstat(leaf + ".pending") is not None:
+            raise _refused()
+        entries = []
+        for suffix, value in ((".settled", retention_publication._digest(expected)), (".json", expected)):
+            name = leaf + suffix
+            if receipts.lstat(name) is None:
+                continue
+            stream = held.enter_context(receipts.open(name, "rb"))
+            version = _checked_file(receipts, name, stream)
+            if not retention_publication._same(retention_publication._read(receipts, name), value):
+                raise _refused()
+            entries.append((name, stream, version))
+        for name, stream, version in entries:
+            _checked_file(receipts, name, stream, version)
+            receipts.unlink(name)
+        _sync(receipts)
+
+
+def _check_target(intent, current):
+    if (current.anchors() != (intent.catalogue, intent.local, intent.owner, intent.payload)
+            or current.config != intent.config):
+        raise _refused()
+
+
+def _check_intent_and_target(host, catalogue, control, intent, raw, current, *, fresh_owner=False):
+    _checked_control(catalogue, control)
+    if retention_runtime.read_bytes(control, _INTENT, 8192) != raw:
+        raise _refused()
+    _check_target(intent, current)
+    _check_approval(host, current, intent.approval, fresh_owner=fresh_owner)
+
+
+def _complete(host, catalogue, control, intent, raw, target, stage, *, recovering=False):
+    source = intent.approval.source
+    source_name = _name(source)
+    digest = hashlib.sha256(raw).hexdigest()
+    fresh_owner = recovering and intent.host_epoch != _epoch(host)
+    _check_intent_and_target(host, catalogue, control, intent, raw, target, fresh_owner=fresh_owner)
+    phase = stage.observe_receipt(digest)
+    staged = stage.staged_version()
+    original = target.payload.lstat(source_name)
+    if recovering and staged is not None and phase is None:
+        # A rename naturally changes ctime, so a later owner cannot infer the
+        # authorised post-rename version without the durable stage receipt.
+        raise _refused()
+
+    def rebind_source(*, present):
+        with _target(host, catalogue, source) as current:
+            _check_target(intent, current)
+            version = _version(current.payload.lstat(source_name))
+            if version != (source.version if present else None):
+                raise _refused()
+
+    def current_authority(*, present):
+        with _target(host, catalogue, source) as current:
+            _check_intent_and_target(host, catalogue, control, intent, raw, current, fresh_owner=fresh_owner)
+            _check_source_owner(current, source)
+        rebind_source(present=present)
+
+    def current_protections():
+        _check_protections(host, intent.approval, fresh_owner=fresh_owner)
+
+    if original is not None:
+        if phase is not None or staged is not None or _version(original) != source.version:
+            raise _refused()
+        with target.payload.open(source_name, "rb") as file:
+            staged = stage.move(source_name, file, source.version,
+                                check_authority=lambda: current_authority(present=True),
+                                check_protections=current_protections)
+    if staged is not None:
+        if staged[:4] != source.version[:4]:
+            raise _refused()
+        _check_source_owner(target, source)
+        if phase is None:
+            phase = stage.record(staged, digest)
+        if phase.version != staged:
+            raise _refused()
+
+        stage.remove(staged, phase, check_authority=lambda: current_authority(present=False),
+                     check_protections=current_protections)
+    if phase is None or phase.version[:4] != source.version[:4]:
+        raise _refused()
+    with _target(host, catalogue, source) as current:
+        _check_intent_and_target(host, catalogue, control, intent, raw, current, fresh_owner=fresh_owner)
+        if stage.staged_version() is not None:
+            raise _refused()
+    with _target(host, catalogue, source) as current:
+        _check_target(intent, current)
+        if current.payload.lstat(source_name) is not None:
+            raise _refused()
+        _settle_ownership(current, source)
+    with control.open(_INTENT, "rb") as opened:
+        version = _checked_file(control, _INTENT, opened)
+        if retention_runtime.read_bytes(control, _INTENT, 8192) != raw:
+            raise _refused()
+        _checked_control(catalogue, control)
+        _checked_file(control, _INTENT, opened, version)
+        control.unlink(_INTENT)
+        _sync(control)
+    stage.finish(phase)
+    return source.version[2]
+
+
+def retire_snapshot(data_dir, approval: Approval):
+    """Retire one already approved snapshot under the caller's worker mutation guard."""
+    host = _host(data_dir)
+    with host.exclusive(), storage.transfer_lock, host.folder() as catalogue:
+        with _control(catalogue) as control:
+            if _read_intent(control) is not None:
+                raise _move_busy()
+        with _target(host, catalogue, approval.source) as target:
+            _check_approval(host, target, approval)
+            _check_source_owner(target, approval.source)
+            with target.payload.open(_name(approval.source), "rb") as original:
+                _checked_file(target.payload, _name(approval.source), original, approval.source.version)
+            with Stage.create(target.payload, parent=target.owner) as stage, _control(catalogue, create=True) as control:
+                intent = target.intent(approval, stage, host)
+                try:
+                    raw = _write_intent(catalogue, control, intent)
+                except (LabError, OSError):
+                    # No canonical payload has moved. A visible intent is left
+                    # for exact recovery even if its publication did not finish.
+                    if control.lstat(_INTENT) is None:
+                        with suppress(LabError, OSError):
+                            stage.discard_empty()
+                    raise
+                try:
+                    return _complete(host, catalogue, control, intent, raw, target, stage)
+                except OSError as error:
+                    raise _interrupted() from error
+
+
+def recover(data_dir):
+    """Settle one exact existing intent under startup's exclusive managed authority."""
+    host = _host(data_dir)
+    with host.exclusive(), storage.transfer_lock, host.folder() as catalogue, _control(catalogue) as control:
+        found = _read_intent(control)
+        if found is None:
+            return False
+        intent, raw = found
+        with _target(host, catalogue, intent.approval.source) as target:
+            _sync(control)
+            with Stage.reopen(target.payload, intent.stage_name, intent.stage, parent=target.owner) as stage:
+                try:
+                    _complete(host, catalogue, control, intent, raw, target, stage, recovering=True)
+                except OSError as error:
+                    raise _interrupted() from error
+        return True
+
+
+def pending(data_dir, run_id):
+    """Report a bound incomplete intent without writing to the catalogue or payload."""
+    with retention_runtime.source_folder(data_dir) as catalogue:
+        if catalogue is None:
+            return False
+        with storage.transfer_lock, _control(catalogue) as control:
+            found = _read_intent(control)
+            return found is not None and found[0].approval.source.run_id == run_id
