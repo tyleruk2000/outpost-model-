@@ -135,6 +135,11 @@ test("reads a real dataset build report by keyboard and matches its saved measur
       await scroll.evaluate(node => { node.scrollLeft = 0; });
       await scroll.focus();
       await expect(scroll).toBeFocused();
+      // Let the browser draw a frame first. A key press that lands before the frame
+      // carrying the reset above, or the box's first overflow after the resize, can be
+      // dropped by Chromium (its scroll animation never runs); a busy machine delays
+      // that frame. Two animation frames mean the earlier one has been drawn.
+      await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       await page.keyboard.press("ArrowRight");
       await expect.poll(() => scroll.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
