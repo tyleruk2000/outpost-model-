@@ -41,11 +41,17 @@ export function FeedForwardDiagram({ node, build }: { node: ArchitectureNode; bu
       ? "stream + branch, value by value" : "residual connections are off", width, kind: "join" },
   ];
   const view = 400;
-  const rowHeight = 46;
-  const gap = 14;
+  // Each row: the label and detail on two lines of text, then the box drawn to scale below them.
+  const labelY = 14;
+  const detailY = 30;
+  const boxY = 38;
+  const boxHeight = 18;
+  const rowHeight = boxY + boxHeight;
+  const gap = 12;
   const widest = Math.max(...stages.map(stage => stage.width));
-  // Narrow rows keep room for their text; the wide rows show the expansion.
-  const scale = (value: number) => Math.max(240, (value / widest) * (view - 8));
+  // Truly to scale: a box's width is its row's number of values over the widest row's, so the
+  // expansion's box is `factor` times the stream's. The text sits above each box, never inside it.
+  const scale = (value: number) => (value / widest) * (view - 8);
   const height = stages.length * (rowHeight + gap) - gap;
   const total = up.parameters + down.parameters;
   const description = `Feed-forward branch of this block: ${stages.map(stage => `${stage.label}, ${stage.detail}`).join("; ")}.`;
@@ -56,10 +62,10 @@ export function FeedForwardDiagram({ node, build }: { node: ArchitectureNode; bu
         const x = (view - w) / 2;
         const y = index * (rowHeight + gap);
         return <g key={stage.label} className={`feed-forward__stage feed-forward__stage--${stage.kind}`}>
-          {index > 0 && <line className="feed-forward__arrow" x1={view / 2} x2={view / 2} y1={y - gap} y2={y} />}
-          <rect x={x} y={y} width={w} height={rowHeight} rx={6} />
-          <text x={view / 2} y={y + 19} textAnchor="middle" className="feed-forward__label">{stage.label}</text>
-          <text x={view / 2} y={y + 36} textAnchor="middle" className="feed-forward__detail">{stage.detail}</text>
+          {index > 0 && <line className="feed-forward__arrow" x1={view / 2} x2={view / 2} y1={y - gap} y2={y + 2} />}
+          <text x={view / 2} y={y + labelY} textAnchor="middle" className="feed-forward__label">{stage.label}</text>
+          <text x={view / 2} y={y + detailY} textAnchor="middle" className="feed-forward__detail">{stage.detail}</text>
+          <rect x={x} y={y + boxY} width={w} height={boxHeight} rx={4} data-values={stage.width} />
         </g>;
       })}
     </svg>

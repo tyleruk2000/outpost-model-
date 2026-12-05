@@ -40,3 +40,16 @@ it("says the output replaces the stream when residual connections are off, and d
   const { container } = renderWithApp(<FeedForwardDiagram node={none.node} build={none.build} />);
   expect(container.querySelector("figure")).toBeNull();
 });
+
+it("draws every box truly to scale: the expansion's box is four times as wide as the stream's", () => {
+  fakeFetch({});
+  const { node, build } = feedForward();
+  const { container } = renderWithApp(<FeedForwardDiagram node={node} build={build} />);
+  const widths = [...container.querySelectorAll(".feed-forward__stage rect")].map(rect => Number(rect.getAttribute("width")));
+  expect(widths).toHaveLength(6);
+  const [streamIn, norm, fc, gelu, proj, join] = widths;
+  expect(fc / streamIn).toBeCloseTo(4, 6);
+  expect(gelu / norm).toBeCloseTo(4, 6);
+  expect(new Set([streamIn, norm, proj, join]).size).toBe(1);
+  expect(screen.getByText(/drawn in proportion to how many values/)).toBeInTheDocument();
+});
