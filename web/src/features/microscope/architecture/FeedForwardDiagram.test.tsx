@@ -47,7 +47,7 @@ it("draws every box truly to scale: the expansion's box is four times as wide as
   const { container } = renderWithApp(<FeedForwardDiagram node={node} build={build} />);
   const widths = [...container.querySelectorAll(".feed-forward__stage rect")].map(rect => Number(rect.getAttribute("width")));
   expect(widths).toHaveLength(6);
-  const [streamIn, norm, fc, gelu, proj, join] = widths;
+  const [streamIn, norm, fc, gelu, proj, join] = widths as [number, number, number, number, number, number];
   expect(fc / streamIn).toBeCloseTo(4, 6);
   expect(gelu / norm).toBeCloseTo(4, 6);
   expect(new Set([streamIn, norm, proj, join]).size).toBe(1);
