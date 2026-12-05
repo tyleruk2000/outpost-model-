@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import type { LabSettings, StorageInfo } from "../../api/types";
 import { formatBytes } from "../../components/format";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { storageKey } from "./queries";
 
@@ -33,13 +34,19 @@ export function ArchiveSetting({ archive }: { archive: StorageInfo["archive"] })
       event.preventDefault();
       if (path.trim() && !save.isPending) save.mutate(path);
     }}>
-      <label className="field">
-        <span className="field__label">Archive folder</span>
-        <input ref={input} className="field__input field__input--mono" value={path} onChange={(event) => { setDraft(event.target.value); save.reset(); }} readOnly={save.isPending} />
-      </label>
+      <Explained id="storage.archive.folder">
+        {control => <label className="field">
+          <span className="field__label">Archive folder</span>
+          <input {...control} ref={input} className="field__input field__input--mono" value={path} onChange={(event) => { setDraft(event.target.value); save.reset(); }} readOnly={save.isPending} />
+        </label>}
+      </Explained>
       <div className="storage-actions">
-        <button className="button" disabled={!path.trim()} aria-disabled={save.isPending || undefined} type="submit">Save archive folder</button>
-        {archive && <button className="button" type="button" aria-disabled={save.isPending || undefined} onClick={() => { if (!save.isPending) save.mutate(null); }}>Clear archive folder</button>}
+        <Explained action="storage.archive.save">
+          {control => <button className="button" {...control} disabled={!path.trim()} aria-disabled={save.isPending || undefined} type="submit">Save archive folder</button>}
+        </Explained>
+        {archive && <Explained action="storage.archive.clear">
+          {control => <button className="button" type="button" {...control} aria-disabled={save.isPending || undefined} onClick={() => { if (!save.isPending) save.mutate(null); }}>Clear archive folder</button>}
+        </Explained>}
       </div>
     </form>
     <div role="status">

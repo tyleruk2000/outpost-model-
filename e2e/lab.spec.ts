@@ -471,9 +471,14 @@ for (const theme of ["light", "dark"] as const) {
       await reachByTab(page, name);
       await name.fill(label);
       await page.keyboard.press("Tab");
-      await expect(main.getByLabel("Folder on the server")).toBeFocused();
+      await expect(main.getByRole("button", { name: "Help with Location name", exact: true })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(main.getByLabel("Folder on the server", { exact: true })).toBeFocused();
       await page.keyboard.type(external);
       await page.keyboard.press("Tab");
+      await expect(main.getByRole("button", { name: "Help with Folder on the server", exact: true })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(main.getByRole("button", { name: "Add location", exact: true })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(main.getByRole("heading", {name: label, exact: true})).toBeVisible();
       await measureFolder(page, main, "Lab data folder");
@@ -483,7 +488,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(chart.getByText(label, {exact:true})).toBeVisible();
       await expect(main.getByRole("list", {name:"Average small read time"}).getByText(label, {exact:true})).toBeVisible();
       await checkPhoneWidth(page);
-      await reachByTab(page, main.getByRole("button", {name:"Forget " + label}));
+      await reachByTab(page, main.getByRole("button", {name:"Forget " + label, exact: true}));
       await page.keyboard.press("Enter");
       await expect(name).toBeFocused();
       expect(await readdir(external)).toEqual([]);
@@ -521,7 +526,7 @@ test("reads measured training phases on two storage locations at desktop and pho
       await page.goto("/train/experiments");
       await page.evaluate(theme => localStorage.setItem("modellab.theme", theme), theme);
       await page.reload();
-      await expect(page.getByRole("combobox", { name: "Second token location" })).toContainText("Second token folder");
+      await expect(page.getByRole("combobox", { name: "Second token location", exact: true })).toContainText("Second token folder");
       await page.goto(`/experiments/${experiment.id}`);
       const look = page.getByRole("region", { name: "What to look for" }).getByRole("link", { name: /Time per training step/i });
       await look.focus();

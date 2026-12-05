@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { eventSources, fakeEventSource, fakeFetch, type Routes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { ArchiveSetting } from "./ArchiveSetting";
 import { StorageScreen } from "./StorageScreen";
@@ -69,6 +70,7 @@ describe("Storage", () => {
     expect(panel.getByText("2,000 bytes would be kept.")).toBeVisible();
     expect(panel.getByText(/1,500 bytes above the proposed limit/)).toBeVisible();
     expect(panel.getByText("Proposed for removal")).toBeVisible();
+    expectEveryControlExplained();
     expect(panel.queryByRole("button", { name: /apply|delete/i })).toBeNull();
     expect(requests.mock.calls.filter(([, init]) => init?.method === "POST").map(([address, init]) =>
       [address, JSON.parse(String(init?.body))])).toEqual([[path, {}],
@@ -129,7 +131,10 @@ describe("Storage", () => {
     const input = screen.getByLabelText("Archive folder");
     await user.type(input, "/disk");
     await user.tab();
+    expect(screen.getByRole("button", { name: "Help with Archive folder" })).toHaveFocus();
+    await user.tab();
     const save = screen.getByRole("button", { name: "Save archive folder" });
+    expect(save).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(await screen.findByText("Saving archive folder…")).toBeVisible();
     await act(async () => finish(Response.json({ openai_api: false, archive_dir: "/disk" })));
@@ -146,12 +151,15 @@ describe("Storage", () => {
     const input = await screen.findByLabelText("Archive folder");
     await user.type(input, "/disk");
     await user.tab();
+    await user.tab();
     const save = screen.getByRole("button", { name: "Save archive folder" });
     expect(save).toHaveFocus();
     await user.keyboard("{Enter}");
     const clear = await screen.findByRole("button", { name: "Clear archive folder" });
     await waitFor(() => expect(clear).not.toHaveAttribute("aria-disabled"));
     expect(save).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Help with Save archive folder" })).toHaveFocus();
     await user.tab();
     expect(clear).toHaveFocus();
     await user.keyboard("{Enter}");

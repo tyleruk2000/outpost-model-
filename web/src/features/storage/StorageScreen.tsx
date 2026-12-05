@@ -30,7 +30,7 @@ export function StorageScreen() {
       <section className="section storage-card" aria-labelledby="storage-space">
         <div className="storage-item__head">
           <h2 className="section__title" id="storage-space">Local disk</h2>
-          <button className="button button--small" type="button" aria-disabled={storage.isFetching || undefined}
+          <button className="button button--small" type="button" data-no-explain="view" aria-disabled={storage.isFetching || undefined}
             onClick={() => {
               if (storage.isFetching) return;
               void storage.refetch();

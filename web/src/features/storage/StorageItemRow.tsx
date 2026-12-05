@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api, ApiError } from "../../api/client";
 import type { RunInfo, StorageItem, StorageProgress } from "../../api/types";
 import { formatBytes } from "../../components/format";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { isActive } from "../runs/queries";
 import { storageKey } from "./queries";
@@ -100,8 +101,15 @@ function StoredItem({ item, type, run, connected, reading, onDeleted }: Props & 
     </div>
     {isRun && !item.error && <p><Link to={"/runs/" + encodeURIComponent(item.id) + "#where-the-time-goes"}>Where the time goes</Link></p>}
     <div className="storage-actions">
-      {isRun && run?.checkpoint_location_connected == null && <button className="button button--small" type="button" disabled={unavailable || !connected || asking} aria-disabled={busy || undefined}
-        onClick={() => { if (!busy) change.mutate(item.archived ? "restore" : "archive"); }}>{item.archived ? "Restore" : "Archive"}</button>}
+      {isRun && run?.checkpoint_location_connected == null && (item.archived
+        ? <Explained action="storage.item.restore">
+          {control => <button className="button button--small" type="button" {...control} disabled={unavailable || !connected || asking} aria-disabled={busy || undefined}
+            onClick={() => { if (!busy) change.mutate("restore"); }}>Restore</button>}
+        </Explained>
+        : <Explained action="storage.item.archive">
+          {control => <button className="button button--small" type="button" {...control} disabled={unavailable || !connected || asking} aria-disabled={busy || undefined}
+            onClick={() => { if (!busy) change.mutate("archive"); }}>Archive</button>}
+        </Explained>)}
       <button ref={opener} className="button button--small" type="button" disabled={blocked} aria-expanded={asking}
         onClick={() => { change.reset(); setAsking(true); }}>Delete</button>
     </div>
@@ -121,8 +129,10 @@ function StoredItem({ item, type, run, connected, reading, onDeleted }: Props & 
         {run?.checkpoint_location_connected != null && <> The checkpoints and snapshots on <strong>{String(run.config.checkpoint_location_name ?? "the chosen location")}</strong> are removed too.</>}
         {item.type === "dataset" && " This also removes its lab-owned token files and downloaded payloads on named locations. Original source documents are kept."}</p>
       <div className="storage-actions">
-        <button className="button button--small" type="button" disabled={unavailable} aria-disabled={busy || undefined} onClick={() => { if (!busy) change.mutate("delete"); }}>Confirm deletion</button>
-        <button className="button button--small" type="button" disabled={change.isPending} onClick={keep}>Keep it</button>
+        <Explained action="storage.item.delete">
+          {control => <button className="button button--small" type="button" {...control} disabled={unavailable} aria-disabled={busy || undefined} onClick={() => { if (!busy) change.mutate("delete"); }}>Confirm deletion</button>}
+        </Explained>
+        <button className="button button--small" type="button" data-no-explain="disclosure" disabled={change.isPending} onClick={keep}>Keep it</button>
       </div>
     </div>}
     {change.isError && <ErrorState error={change.error} />}

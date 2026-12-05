@@ -102,8 +102,8 @@ test("protects verified saves from two tabs and previews their actual sizes with
   await expect(preview.getByText(`${total.toLocaleString("en-GB")} bytes measured.`)).toBeVisible();
   await preview.getByText("Saved files (4)", { exact: true }).press("Enter");
   await expect(preview.getByText("Protected by a browser tab", { exact: true })).toBeVisible();
-  await preview.getByRole("textbox", { name: "Proposed limit in bytes" }).fill("1");
-  await preview.getByRole("button", { name: "Preview this limit" }).press("Enter");
+  await preview.getByRole("textbox", { name: "Proposed limit in bytes", exact: true }).fill("1");
+  await preview.getByRole("button", { name: "Preview this limit", exact: true }).press("Enter");
   await expect(preview.getByText("Proposed for removal", { exact: true })).toBeVisible();
   await expect.poll(() => second.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await preview.screenshot({ path: info.outputPath("saved-file-preview.png") });

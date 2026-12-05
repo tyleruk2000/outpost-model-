@@ -2,6 +2,7 @@ import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import { fakeFetch } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { LocationsPanel } from "./LocationsPanel";
 
@@ -34,6 +35,7 @@ it("shows the measured figures only after a person starts a test and keeps offli
   renderWithApp(<LocationsPanel />);
   const button = await screen.findByRole("button", { name: "Test speed of Lab data folder" });
   expect(screen.getByRole("button", { name: "Test speed of Office NAS" })).toBeDisabled();
+  expectEveryControlExplained();
   expect(requests.mock.calls.some(([,options]) => options?.method === "POST")).toBe(false);
   button.focus();
   await user.keyboard("{Enter}");

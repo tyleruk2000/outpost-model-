@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../../api/client";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { runPath } from "../runs/queries";
 
@@ -72,7 +73,7 @@ function SavedFileList({ entries }: { entries: SavedFile[] }) {
         {file.protected.length > 0 && <span>{file.protected.map(reason => protectionText[reason] ?? "Protection applies").join(" · ")}</span>}
       </li>)}
     </ul>
-    {entries.length > shown && <button className="button button--small" type="button" onClick={() => setShown(shown + pageSize)}>
+    {entries.length > shown && <button className="button button--small" type="button" data-no-explain="paging" onClick={() => setShown(shown + pageSize)}>
       Show more saved files
     </button>}
   </details>;
@@ -172,20 +173,28 @@ export function RetentionPreview({ runId, placementVersion }: { runId: string; p
             if (validTarget && !loading) void check({ version: 1, mode: "limit_bytes", limit_bytes: proposed,
               keep_initial: initial, keep_final: final });
           }}>
-            <label className="field">Proposed limit in bytes
-              <input type="text" inputMode="numeric" autoComplete="off" value={target} maxLength={16}
-                onChange={event => setTarget(event.target.value)} />
-            </label>
-            <label className="retention-preview-option"><input type="checkbox" checked={initial} onChange={event => setInitial(event.target.checked)} /> Keep the starting save</label>
-            <label className="retention-preview-option"><input type="checkbox" checked={final} onChange={event => setFinal(event.target.checked)} /> Keep the final full checkpoint</label>
+            <Explained id="storage.retention.limit" live={held ? <p>{size(held.measured_bytes)} measured in this run’s saved files when last checked.</p> : undefined}>
+              {control => <label className="field">Proposed limit in bytes
+                <input {...control} type="text" inputMode="numeric" autoComplete="off" value={target} maxLength={16}
+                  onChange={event => setTarget(event.target.value)} />
+              </label>}
+            </Explained>
+            <Explained id="storage.retention.keep_initial">
+              {control => <label className="retention-preview-option"><input {...control} type="checkbox" checked={initial} onChange={event => setInitial(event.target.checked)} /> Keep the starting save</label>}
+            </Explained>
+            <Explained id="storage.retention.keep_final">
+              {control => <label className="retention-preview-option"><input {...control} type="checkbox" checked={final} onChange={event => setFinal(event.target.checked)} /> Keep the final full checkpoint</label>}
+            </Explained>
             <div className="storage-actions">
-              <button className="button button--small" disabled={!validTarget || loading} type="submit">Preview this limit</button>
+              <Explained action="storage.retention.preview">
+                {control => <button className="button button--small" {...control} disabled={!validTarget || loading} type="submit">Preview this limit</button>}
+              </Explained>
             </div>
           </form>}
       </>}
       <div className="storage-actions">
-        <button className="button button--small" type="button" disabled={loading} onClick={() => void check()}>Check current files again</button>
-        <button className="button button--small" type="button" onClick={close}>Close saved-file preview</button>
+        <button className="button button--small" type="button" data-no-explain="view" disabled={loading} onClick={() => void check()}>Check current files again</button>
+        <button className="button button--small" type="button" data-no-explain="disclosure" onClick={close}>Close saved-file preview</button>
       </div>
     </section>}
   </div>;

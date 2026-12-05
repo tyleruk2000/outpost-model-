@@ -6,6 +6,7 @@ import { BarList } from "../../components/BarList";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatBytes } from "../../components/format";
 import { LearningFlow } from "../../components/LearningFlow";
+import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { locationsQuery, type LocationInfo } from "./locations";
 
@@ -94,11 +95,17 @@ export function LocationsPanel() {
         event.preventDefault();
         if (name.trim() && path.trim() && !change.isPending) change.mutate({action:"add", name:name.trim(), path:path.trim()});
       }}>
-        <label className="field"><span className="field__label">Location name</span>
-          <input ref={firstInput} className="field__input" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></label>
-        <label className="field"><span className="field__label">Folder on the server</span>
-          <input className="field__input field__input--mono" required value={path} onChange={(event) => setPath(event.target.value)} /></label>
-        <div className="storage-actions"><button type="submit" className="button" aria-disabled={change.isPending || undefined}>Add location</button></div>
+        <Explained id="storage.locations.name">
+          {control => <label className="field"><span className="field__label">Location name</span>
+            <input {...control} ref={firstInput} className="field__input" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></label>}
+        </Explained>
+        <Explained id="storage.locations.path">
+          {control => <label className="field"><span className="field__label">Folder on the server</span>
+            <input {...control} className="field__input field__input--mono" required value={path} onChange={(event) => setPath(event.target.value)} /></label>}
+        </Explained>
+        <div className="storage-actions"><Explained action="storage.locations.add">
+          {control => <button type="submit" className="button" {...control} aria-disabled={change.isPending || undefined}>Add location</button>}
+        </Explained></div>
       </form>
       <p>Adding a folder records its identity in the lab’s local settings. Reading source documents leaves that folder untouched. Choosing it for output lets the lab create its own folder there. Testing speed writes one temporary 256 MB file there, flushes it, reads it back and removes it. Allow enough free space for that file.</p>
       <ul className="storage-items">{data.map((location) => <li className="storage-item" key={location.id}>
@@ -108,15 +115,19 @@ export function LocationsPanel() {
           "Disconnected. Reconnect the original folder and refresh. Its saved records are kept."}</p>
         {location.benchmark && <p>Last test <time dateTime={location.benchmark.measured_at}>{new Date(location.benchmark.measured_at).toLocaleString("en-GB")}</time> · {formatBytes(location.benchmark.bytes)} sequentially · {location.benchmark.random_reads} reads of {formatBytes(location.benchmark.random_bytes)} each.</p>}
         <div className="storage-actions">
-          <button type="button" className="button button--small" disabled={!location.connected} aria-disabled={change.isPending || location.measuring || undefined}
-            onClick={() => { if (!location.measuring && !change.isPending) change.mutate({action:"measure",location}); }}>Test speed of {location.name}</button>
-          {location.id !== "local" && <button className="button button--small" type="button" aria-disabled={location.measuring || change.isPending || undefined}
-            onClick={() => { if (!location.measuring && !change.isPending) change.mutate({action:"forget",location}); }}>Forget {location.name}</button>}
+          <Explained action="storage.locations.test_speed">
+            {control => <button type="button" className="button button--small" {...control} disabled={!location.connected} aria-disabled={change.isPending || location.measuring || undefined}
+              onClick={() => { if (!location.measuring && !change.isPending) change.mutate({action:"measure",location}); }}>{`Test speed of ${location.name}`}</button>}
+          </Explained>
+          {location.id !== "local" && <Explained action="storage.locations.forget">
+            {control => <button className="button button--small" type="button" {...control} aria-disabled={location.measuring || change.isPending || undefined}
+              onClick={() => { if (!location.measuring && !change.isPending) change.mutate({action:"forget",location}); }}>{`Forget ${location.name}`}</button>}
+          </Explained>}
         </div>
         {location.measuring && <p role="status">Measuring {location.name}…</p>}
         {location.error && <p role="alert">{location.error} Check the location before trying again.</p>}
       </li>)}</ul>
-      <div className="storage-actions"><button type="button" className="button button--small" onClick={() => void query.refetch()}>Refresh locations</button></div>
+      <div className="storage-actions"><button type="button" className="button button--small" data-no-explain="view" onClick={() => void query.refetch()}>Refresh locations</button></div>
       <p role="status">{change.isPending
         ? (change.variables.action === "add" ? "Adding location…" : change.variables.action === "forget" ? "Forgetting location…" : "Starting the speed test…")
         : notice}</p>
