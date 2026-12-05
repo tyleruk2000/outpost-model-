@@ -81,7 +81,7 @@ export const embeddingsControls = {
     short: "A saved corpus version the preview is compared with, to count retained, new and removed passages and the grades the change would invalidate. Saving ignores it.",
     choices: [
       ["No comparison", "The preview shows only the proposed corpus."],
-      ["A saved version", "The preview adds the four counts. Grades name exact passages, so a changed passage loses its grades."],
+      ["A saved version", "The preview adds four counts: passages kept, new and removed, and the saved version's grades that name a removed passage. Saving builds the new version from the sources alone, without the saved version's questions or grades; the saved version keeps its own."],
     ],
     defaultValue: "No comparison, or the version you came from",
     defaultWhy: NO_REASON,
@@ -145,7 +145,7 @@ export const embeddingsControls = {
     short: "A whole exact code, such as BRINE-410, or a passage ID. The lookup finds passages that contain that exact code; it does not compare meanings.",
     choices: [
       ["A whole exact code", "Capital letters and digits joined by hyphens or underscores, matched only as a whole."],
-      ["A passage ID", "Opens that passage. Other text returns no match."],
+      ["A passage ID", "Lists that passage as the single match; choose it to read it. Other text returns no match."],
     ],
     defaultValue: "Empty",
     defaultWhy: NO_REASON,
@@ -250,7 +250,7 @@ export const embeddingsControls = {
   "embeddings.grades.question": {
     kind: "setting",
     label: "Saved question",
-    short: "Opens one saved question with every passage graded for it, and whether training can use it: it needs a grade 2 or 3 in its own Train family and a grade 0 from another.",
+    short: "Opens one saved question with every passage graded for it, and which of those passages training may use as known answers and as unrelated passages.",
     choices: [
       ["Choose a question", "Shows no question."],
       ["A saved question", "Asks the lab for its grades and shows them, best first."],
@@ -260,7 +260,8 @@ export const embeddingsControls = {
     range: `The questions of the chosen split loaded so far. ${VIEW_ONLY}`,
     term: "Query",
     notMeasured: "A choice of what to show.",
-    source: "web/src/features/embeddings/Grades.tsx Grades; server/modellab/embeddings/routes.py query",
+    source: "web/src/features/embeddings/Grades.tsx Grades; server/modellab/embeddings/routes.py query; server/modellab/embeddings/corpus.py _eligible",
+    technical: "Training uses only a Train question marked as a training example. Its known answers are Train passages graded 2 or 3 in the question's own family. Its unrelated passages are Train passages graded 0, not by a heading-derived label, whose family is neither the question's nor that of any passage graded 2 or 3 and is not flagged as a near match to one of those, and whose text is neither the same as nor a near copy of a passage graded 2 or 3.",
   },
 
   // Inspect and evaluate a saved encoder
@@ -344,7 +345,7 @@ export const embeddingsControls = {
       ["No comparison", "Only the primary input is traced."],
       ["Saved question, Saved passage or Your text", "A second forward pass with the same weights."],
     ],
-    defaultValue: "No comparison",
+    defaultValue: "No comparison; Saved passage when you came from Evaluate",
     defaultWhy: NO_REASON,
     range: "No comparison or the three kinds.",
     term: "Cosine similarity",
@@ -434,7 +435,7 @@ export const embeddingsControls = {
       ["Choose a passage", "Inspect stays unavailable until one is chosen."],
       ["A saved passage", "Its text is read with the run's character table."],
     ],
-    defaultValue: "The passage from Evaluate, if you came from there; otherwise none",
+    defaultValue: "None",
     defaultWhy: NO_REASON,
     range: "Saved passages of the run's corpus, loaded 20 at a time.",
     term: "Passage embedding",
@@ -525,15 +526,15 @@ export const embeddingsControls = {
   "embeddings.replay.temperature": {
     kind: "setting",
     label: "Alternate temperature",
-    short: "The number each allowed cosine score is divided by before softmax in the contrastive loss of the second replay. The run itself trains at 0.2.",
-    up: "Scores are divided by more, so the shares between passages are flatter and a wrong passage costs less.",
+    short: "The number each allowed cosine score is divided by before softmax in the contrastive loss of the second replay. The first replay uses the run's own training temperature (0.05 to 1, default 0.2).",
+    up: "Scores are divided by more, so the shares among allowed passages are flatter and the loss moves towards ln(number of allowed passages ÷ number of known answers): it rises for a question whose known answers all score above every wrong passage, and can fall for one where a wrong passage scores higher.",
     down: "Scores are divided by less, so the shares are sharper: the highest-scoring passages take most of the probability.",
     defaultValue: "0.4",
-    defaultWhy: `${NO_REASON} Observed, not a reason: the run's own temperature is 0.2 (server/modellab/training/embedding.py DEFAULT_TEMPERATURE), so the second replay differs from it.`,
+    defaultWhy: `${NO_REASON} Observed, not a reason: 0.4 is fixed in web/src/features/embeddings/EncoderReplay.tsx and is twice the default training temperature (server/modellab/training/embedding_input.py); a run trained at 0.4 replays the same temperature twice.`,
     range: "0.05 to 1; outside that Replay stays unavailable and the server refuses it.",
     term: "Temperature",
     measured: { live: "After Replay, the alternate row shows its measured batch loss and known-answer share" },
-    source: "server/modellab/training/embedding_math.py masked_contrastive_loss; server/modellab/training/embedding.py replay_embedding_update",
+    source: "server/modellab/training/embedding_math.py masked_contrastive_loss; server/modellab/training/embedding.py replay_embedding_update; server/modellab/training/embedding_input.py; web/src/features/embeddings/EncoderReplay.tsx",
   },
   "embeddings.replay.run": {
     kind: "action",
@@ -563,7 +564,7 @@ export const embeddingsControls = {
     label: "Training question in this batch",
     short: "Which question of the replayed batch the passage scores and allowed probabilities are shown for.",
     choices: [
-      ["A question with more than one known answer", "Shown first, because its known answers share the positive probability."],
+      ["A question with more than one known answer", "Chosen by default, because its known answers share the positive probability."],
       ["Another question", "Its row of the batch."],
     ],
     defaultValue: "The first question with more than one known answer, else the first",
@@ -864,7 +865,7 @@ export const embeddingsControls = {
     kind: "action",
     label: "Check saved export in the worker",
     does: "Writes FP32 and q8 ONNX graphs of this checkpoint and runs the unchanged Outpost worker on them in a private copy under macOS sandbox-exec with networking disabled, then saves the comparison under minilm-exports.",
-    undo: "No button deletes the saved comparison; it stays in the lab data folder and is reopened instead of rebuilt.",
+    undo: "If this checkpoint has no FP32 inference export yet, it also saves one under minilm-exports. No button deletes that export or the saved comparison; both stay in the lab data folder, and the comparison is reopened instead of rebuilt.",
     connectsOut: false,
     source: "server/modellab/embeddings/export_routes.py compare_onnx, _invoke",
   },

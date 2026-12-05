@@ -21,7 +21,7 @@ export const tinyControls = {
     short: "How much raw detail the opened evidence shows at first: whether the exact-value tables start open, whether shapes are noted, and whether a terminal command is offered.",
     choices: [
       ["Beginner", "The exact-value tables start closed; open one to see every number."],
-      ["Technical", "The exact-value tables start open, and each table notes its shape and number of values."],
+      ["Technical", "The exact-value tables start open, and the Weights and Gradients views add a note of the table's shape and number of values."],
       ["Developer", "As Technical, and the saved run also shows a terminal command that reads the selected step's saved result as JSON."],
     ],
     defaultValue: "Beginner",
@@ -97,8 +97,8 @@ export const tinyControls = {
   "tiny.new.horizon": {
     kind: "setting",
     label: "Planned updates",
-    short: "The run's fixed number of training updates. The learning rate warms up from 0 to 0.003 over the first min(4, this) updates, then falls along half a cosine to 0.0003 at the last one.",
-    up: "A longer schedule: the rate stays high for more updates and more checkpoints are saved, each within the run's 64 MiB limit. Running all of them takes longer.",
+    short: "The run's fixed number of training updates, N. During warm-up, update n uses a learning rate of 0.003 × n ÷ min(4, N), reaching 0.003 at update min(4, N). After that the rate falls along half a cosine to 0.0003 at update N.",
+    up: "A longer schedule: the rate stays high for more updates, and one checkpoint is saved per update, all together within the run's 64 MiB limit. Running all of them takes longer.",
     down: "The rate falls sooner. At 4 or fewer the warm-up covers every update, so the rate reaches 0.003 only at the last one and never decays.",
     defaultValue: "32",
     defaultWhy: `${NO_REASON} Observed, not a reason: the server's default is also 32 (server/modellab/tiny/routes.py Initialise).`,
@@ -149,7 +149,7 @@ export const tinyControls = {
   "tiny.saved.open": {
     kind: "action",
     label: "Begin with starting weights",
-    does: "Reads the selected step's saved evidence from the lab and opens the lesson: the recording of the update if one was captured, otherwise the saved weights. Reading does not apply the update again.",
+    does: "Named Begin with starting weights, Open captured lesson or Open these saved numbers, depending on the selected step. Reads that step's saved evidence from the lab and opens the lesson: the recording of the update if one was captured, otherwise the saved weights. Reading does not apply the update again.",
     undo: "Nothing to undo: nothing is saved or changed.",
     connectsOut: false,
     source: `web/src/features/tiny/TinyLaboratory.tsx SavedRun openReceipt; ${LAB} evidence, saved_values`,
@@ -157,7 +157,7 @@ export const tinyControls = {
   "tiny.saved.capture": {
     kind: "action",
     label: "Run one update and capture",
-    does: "Makes one training update: reads a 16-token window, predicts, measures the loss and adjusts every weight once with AdamW. It saves the new checkpoint and a recording of every calculation, then opens it.",
+    does: "Makes one training update: takes one 16-token window from a random place in the training split, runs the model forward, measures the mean cross-entropy loss, computes gradients, scales them down if their combined size is over the run's clipping limit, and applies one AdamW step at the scheduled learning rate. It saves the new checkpoint and a recording of the inputs, the named forward arrays, each weight before and after, its gradient before and after clipping, AdamW's moments, and a second forward pass with the updated weights, then opens it.",
     undo: "Cannot be undone; the run only moves forward, and one fewer planned update remains. Earlier saved steps stay readable.",
     connectsOut: false,
     source: `web/src/features/tiny/TinyLaboratory.tsx SavedRun advance; ${LAB} advance; server/modellab/tiny/runner.py; server/modellab/tiny/capture.py`,
@@ -170,7 +170,7 @@ export const tinyControls = {
     down: "Fewer updates. 1 makes a single update without a recording.",
     defaultValue: "1",
     defaultWhy: `${NO_REASON} Observed, not a reason: when fewer updates remain, the screen lowers the count to fit and says so.`,
-    range: "Whole numbers from 1 to the updates that remain; outside that Continue stays unavailable and the server refuses.",
+    range: "Whole numbers from 1 to the updates that remain; outside that Continue stays unavailable and the server refuses. The server also refuses a count whose reservation (272 KiB per update, plus 16 KiB) would take the run past its 64 MiB limit or does not fit on the disk.",
     term: "Training steps",
     notMeasured: "No time or disk measurement of the tiny lesson is recorded.",
     source: `${LAB} advance; server/modellab/tiny/journal.py Operation.allowance, reserve`,
@@ -210,7 +210,7 @@ export const tinyControls = {
   "tiny.saved.inspect": {
     kind: "action",
     label: "Replay saved update",
-    does: "Reads the chosen step from the lab: the recording of its update, or its saved weights when it has none. Replay reads what was recorded; it does not repeat the update.",
+    does: "Named Replay saved update for a captured update, Inspect starting weights for step 0 and Inspect saved weights for a step saved without a recording. Reads the chosen step from the lab: the recording of its update, or its saved weights when it has none. Replay reads what was recorded; it does not repeat the update.",
     undo: "Nothing to undo: nothing is saved or changed.",
     connectsOut: false,
     source: `web/src/features/tiny/TinyLaboratory.tsx SavedRun openReceipt; ${LAB} evidence, saved_values`,
@@ -289,7 +289,7 @@ export const tinyControls = {
     short: "Which saved weight table the Weights and Gradients views show, such as the shared token table or the query, key and value projection.",
     choices: [
       ["tok_emb.weight", "The shared token table: it reads input tokens and scores the possible next tokens."],
-      ["Another table", "One of the block's projections, biases or layer-norm scales, by its name in the model's code."],
+      ["Another table", "The position table, one of the block's projections, biases or layer-norm scales, or the final layer norm, by its name in the model's code."],
     ],
     defaultValue: "tok_emb.weight, when it is saved",
     defaultWhy: NO_REASON,
@@ -301,7 +301,7 @@ export const tinyControls = {
   "tiny.evidence.forward_array": {
     kind: "setting",
     label: "Forward array",
-    short: "Which array recorded on the way forward the Activations view shows: a stage's numbers for every position of the window, before the update.",
+    short: "Which recorded forward array the Activations view shows: one stage's numbers for every position of the window, from the training pass before the update or, for the after-update arrays, from the same input run again with the updated weights.",
     choices: [
       ["A forward array", "The training pass before the update, such as the attention input, the GELU output or the logits."],
       ["After the update", "The same input run again with the updated weights, where recorded."],
@@ -332,9 +332,9 @@ export const tinyControls = {
     short: "Which AdamW running average the table shows for this parameter: the first moment (of gradients) or the second (of squared gradients), before or after the update.",
     choices: [
       ["First moment before", "The running average of gradients carried into this update."],
-      ["First moment after", "The same average after this update's gradient was added."],
+      ["First moment after", "β₁ × the first moment before + (1 − β₁) × this update's clipped gradient."],
       ["Second moment before", "The running average of squared gradients carried into this update."],
-      ["Second moment after", "The same average after this update's squared gradient was added."],
+      ["Second moment after", "β₂ × the second moment before + (1 − β₂) × the square of this update's clipped gradient."],
     ],
     defaultValue: "First moment after, when it is recorded",
     defaultWhy: NO_REASON,

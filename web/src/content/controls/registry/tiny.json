@@ -11,7 +11,7 @@
     ],
     [
      "Technical",
-     "The exact-value tables start open, and each table notes its shape and number of values."
+     "The exact-value tables start open, and the Weights and Gradients views add a note of the table's shape and number of values."
     ],
     [
      "Developer",
@@ -114,8 +114,8 @@
   "tiny.new.horizon": {
    "kind": "setting",
    "label": "Planned updates",
-   "short": "The run's fixed number of training updates. The learning rate warms up from 0 to 0.003 over the first min(4, this) updates, then falls along half a cosine to 0.0003 at the last one.",
-   "up": "A longer schedule: the rate stays high for more updates and more checkpoints are saved, each within the run's 64 MiB limit. Running all of them takes longer.",
+   "short": "The run's fixed number of training updates, N. During warm-up, update n uses a learning rate of 0.003 × n ÷ min(4, N), reaching 0.003 at update min(4, N). After that the rate falls along half a cosine to 0.0003 at update N.",
+   "up": "A longer schedule: the rate stays high for more updates, and one checkpoint is saved per update, all together within the run's 64 MiB limit. Running all of them takes longer.",
    "down": "The rate falls sooner. At 4 or fewer the warm-up covers every update, so the rate reaches 0.003 only at the last one and never decays.",
    "defaultValue": "32",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: the server's default is also 32 (server/modellab/tiny/routes.py Initialise).",
@@ -177,7 +177,7 @@
   "tiny.saved.open": {
    "kind": "action",
    "label": "Begin with starting weights",
-   "does": "Reads the selected step's saved evidence from the lab and opens the lesson: the recording of the update if one was captured, otherwise the saved weights. Reading does not apply the update again.",
+   "does": "Named Begin with starting weights, Open captured lesson or Open these saved numbers, depending on the selected step. Reads that step's saved evidence from the lab and opens the lesson: the recording of the update if one was captured, otherwise the saved weights. Reading does not apply the update again.",
    "undo": "Nothing to undo: nothing is saved or changed.",
    "connectsOut": false,
    "source": "web/src/features/tiny/TinyLaboratory.tsx SavedRun openReceipt; server/modellab/tiny/service.py evidence, saved_values"
@@ -185,7 +185,7 @@
   "tiny.saved.capture": {
    "kind": "action",
    "label": "Run one update and capture",
-   "does": "Makes one training update: reads a 16-token window, predicts, measures the loss and adjusts every weight once with AdamW. It saves the new checkpoint and a recording of every calculation, then opens it.",
+   "does": "Makes one training update: takes one 16-token window from a random place in the training split, runs the model forward, measures the mean cross-entropy loss, computes gradients, scales them down if their combined size is over the run's clipping limit, and applies one AdamW step at the scheduled learning rate. It saves the new checkpoint and a recording of the inputs, the named forward arrays, each weight before and after, its gradient before and after clipping, AdamW's moments, and a second forward pass with the updated weights, then opens it.",
    "undo": "Cannot be undone; the run only moves forward, and one fewer planned update remains. Earlier saved steps stay readable.",
    "connectsOut": false,
    "source": "web/src/features/tiny/TinyLaboratory.tsx SavedRun advance; server/modellab/tiny/service.py advance; server/modellab/tiny/runner.py; server/modellab/tiny/capture.py"
@@ -198,7 +198,7 @@
    "down": "Fewer updates. 1 makes a single update without a recording.",
    "defaultValue": "1",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: when fewer updates remain, the screen lowers the count to fit and says so.",
-   "range": "Whole numbers from 1 to the updates that remain; outside that Continue stays unavailable and the server refuses.",
+   "range": "Whole numbers from 1 to the updates that remain; outside that Continue stays unavailable and the server refuses. The server also refuses a count whose reservation (272 KiB per update, plus 16 KiB) would take the run past its 64 MiB limit or does not fit on the disk.",
    "term": "Training steps",
    "notMeasured": "No time or disk measurement of the tiny lesson is recorded.",
    "source": "server/modellab/tiny/service.py advance; server/modellab/tiny/journal.py Operation.allowance, reserve"
@@ -247,7 +247,7 @@
   "tiny.saved.inspect": {
    "kind": "action",
    "label": "Replay saved update",
-   "does": "Reads the chosen step from the lab: the recording of its update, or its saved weights when it has none. Replay reads what was recorded; it does not repeat the update.",
+   "does": "Named Replay saved update for a captured update, Inspect starting weights for step 0 and Inspect saved weights for a step saved without a recording. Reads the chosen step from the lab: the recording of its update, or its saved weights when it has none. Replay reads what was recorded; it does not repeat the update.",
    "undo": "Nothing to undo: nothing is saved or changed.",
    "connectsOut": false,
    "source": "web/src/features/tiny/TinyLaboratory.tsx SavedRun openReceipt; server/modellab/tiny/service.py evidence, saved_values"
@@ -344,7 +344,7 @@
     ],
     [
      "Another table",
-     "One of the block's projections, biases or layer-norm scales, by its name in the model's code."
+     "The position table, one of the block's projections, biases or layer-norm scales, or the final layer norm, by its name in the model's code."
     ]
    ],
    "defaultValue": "tok_emb.weight, when it is saved",
@@ -357,7 +357,7 @@
   "tiny.evidence.forward_array": {
    "kind": "setting",
    "label": "Forward array",
-   "short": "Which array recorded on the way forward the Activations view shows: a stage's numbers for every position of the window, before the update.",
+   "short": "Which recorded forward array the Activations view shows: one stage's numbers for every position of the window, from the training pass before the update or, for the after-update arrays, from the same input run again with the updated weights.",
    "choices": [
     [
      "A forward array",
@@ -399,7 +399,7 @@
     ],
     [
      "First moment after",
-     "The same average after this update's gradient was added."
+     "β₁ × the first moment before + (1 − β₁) × this update's clipped gradient."
     ],
     [
      "Second moment before",
@@ -407,7 +407,7 @@
     ],
     [
      "Second moment after",
-     "The same average after this update's squared gradient was added."
+     "β₂ × the second moment before + (1 − β₂) × the square of this update's clipped gradient."
     ]
    ],
    "defaultValue": "First moment after, when it is recorded",

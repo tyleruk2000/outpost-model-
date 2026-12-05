@@ -1798,6 +1798,7 @@ gradients from the smaller batches before updating weights once. See
 ### N-gram model (unigram, bigram, trigram)
 
 A model based on short token sequences. A unigram uses no preceding token, a bigram uses one, and a trigram uses up to two. In N-gram lab the model order includes the next token being predicted. [Counting lesson](concepts/ngram-baseline.md)
+Source: Jurafsky and Martin, *Speech and Language Processing*, chapter 3, "N-gram Language Models".
 
 ### NDJSON (newline-delimited JSON)
 
@@ -1916,10 +1917,11 @@ a client. See [serving and operations](real-world/serving.md).
 A change that persists outside a calculation, such as writing a booking
 to a register. See [tool use and agents](real-world/agents.md).
 
-### Smoothing (add-k smoothing, alpha)
+### Smoothing (add-k smoothing, add-one smoothing, Laplace smoothing, alpha)
 
 Adjusting estimated probabilities to avoid assigning zero probability
-to plausible events that were absent from the training counts. Add-k smoothing adds the same positive amount (alpha) to each candidate before normalising the row. [Counting lesson](concepts/ngram-baseline.md)
+to plausible events that were absent from the training counts. Add-k smoothing adds the same positive amount (alpha) to each candidate before normalising the row; add-one (Laplace) smoothing is add-k with alpha 1. [Counting lesson](concepts/ngram-baseline.md)
+Source: Jurafsky and Martin, *Speech and Language Processing*, chapter 3, "N-gram Language Models".
 
 ### Stale state
 

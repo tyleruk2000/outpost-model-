@@ -31,7 +31,7 @@ export const ngramControls = {
     range: "Ready datasets only; the others are listed below the form with what is wrong. Both splits together may hold at most 4 MiB of UTF-8 text. The training split must encode to between the model order (2 or 3) and 1,300,000 tokens, and the validation split to between 2 and 500,000; otherwise the fit stops before counting and names the split's token count.",
     term: "Dataset",
     measured: {
-      recorded: `Two core fits of 2,000,000 training IDs at order 3 and alpha 1: repeated natural documentation with a 178-entry vocabulary made 4,936 histories and peaked at 105 MiB; uniform random IDs with an 8,192-entry vocabulary made 1,978,565 histories and peaked at 957 MiB. Measured ${MACHINE}.`,
+      recorded: `Two core fits, above the app's 1,300,000-ID training limit, each with 2,000,000 training IDs at order 3 and alpha 1: repeated natural documentation with a 178-entry vocabulary made 4,936 histories and peaked at 105 MiB; uniform random IDs with an 8,192-entry vocabulary made 1,978,565 histories and peaked at 957 MiB. Measured ${MACHINE}.`,
       where: `${GUIDE}: "Counting and saving"`,
     },
     source: "server/modellab/ngram/service.py NgramService._fit; server/modellab/ngram/limits.py; web/src/features/ngram/FitModel.tsx",
@@ -39,10 +39,10 @@ export const ngramControls = {
   "ngram.fit.tokeniser": {
     kind: "setting",
     label: "Tokeniser",
-    short: "Turns the text into the token IDs that are counted. Each ID can be a history and a next token, so the vocabulary size V sets how wide every row of the table is.",
+    short: "Turns the text into the token IDs that are counted. The table stores only history–next-token pairs that occurred, but each row's chances are spread over all V vocabulary entries: chance = (count + alpha) ÷ (row total + alpha × V).",
     choices: [
       ["Character", "One token per character: a small vocabulary, and a history of one or two tokens covers only one or two characters."],
-      ["Whole-word", "One token per known word, so a history covers one or two words. Words the tokeniser did not learn share the unknown token."],
+      ["Whole-word", "One token per known word, and each space and punctuation mark is a token of its own, so a one-token history is often a space and a two-token history is often a word and the space after it. Words the tokeniser did not keep share the unknown token."],
       ["Byte-pair", "Learned joins cover more text per token, so there are fewer tokens to count. A larger vocabulary allows more distinct rows and spreads more smoothing over unseen tokens."],
     ],
     defaultValue: "The first ready tokeniser trained on the chosen dataset that is within the vocabulary limit",
@@ -76,7 +76,7 @@ export const ngramControls = {
     short: "How many tokens of history each row is keyed on: one preceding token for a bigram, two for a trigram. The order counts the history plus the next token.",
     choices: [
       ["Bigram · one preceding token", "One row for each distinct token seen before another. Every prediction looks at only the last token."],
-      ["Trigram · two preceding tokens", "Stores one-token and two-token rows, so the table is larger. A two-token history never seen in training gives every token an equal chance: it does not fall back to the one-token row. Only a prompt of a single token uses the one-token rows."],
+      ["Trigram · two preceding tokens", "Stores one-token and two-token rows, so the table is larger. A two-token history never seen in training gives every token an equal chance: it does not fall back to the one-token row. Only a one-token history uses the one-token rows: a one-token prompt, the first draw from it, and the first held-back target when scoring."],
     ],
     defaultValue: "Bigram · one preceding token",
     defaultWhy: `${NO_REASON} Observed, not a reason: the server's default is also 2 (server/modellab/ngram/routes.py Fit).`,
@@ -307,7 +307,7 @@ export const ngramControls = {
     kind: "action",
     label: "Return to the original prompt",
     does: "Clears the continued text, its token IDs and the draws, and keeps the prompt you typed. The next lookup or draw starts from that prompt.",
-    undo: "Cannot be undone: the continued text is not saved anywhere. A single batch can be drawn again with the same seed and settings.",
+    undo: "Cannot be undone: the continued text is not saved anywhere. Pressing Continue text the same number of times from the same prompt with the same seed and settings draws the same text again.",
     connectsOut: false,
     source: "web/src/features/ngram/InspectCounts.tsx edit",
   },
