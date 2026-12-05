@@ -51,7 +51,7 @@ function PassageDiagram({ paths, supportingIds, context }: {
   const lines = [...paths.filter(path => path.note.id !== active), selected];
 
   function passageButton(path: PassagePath, rank: number, stage: string, status?: string) {
-    return <button type="button" className="kb-rank-node" aria-label={`${stage} ${rank}: ${path.note.title}`}
+    return <button type="button" className="kb-rank-node" data-no-explain="selection" aria-label={`${stage} ${rank}: ${path.note.title}`}
       aria-pressed={path.note.id === active} aria-controls={detail} onClick={() => choose(path.note.id)}>
       <span className="kb-rank-position">{rank}</span>
       <span>{path.note.title}{status && <small>{status}</small>}</span>

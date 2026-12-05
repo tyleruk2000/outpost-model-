@@ -1,0 +1,1209 @@
+{
+ "controls": {
+  "knowledge.prepare.dataset": {
+   "kind": "setting",
+   "label": "Ready dataset",
+   "short": "The imported dataset whose saved text is copied, from both its training and validation splits, into records that search can read. Model weights are not touched.",
+   "choices": [
+    [
+     "Choose a ready dataset",
+     "Nothing to preview yet."
+    ],
+    [
+     "A dataset",
+     "Preview reads its saved prepared text on the lab computer and cuts it into chunks. A private dataset also needs the agreement box ticked."
+    ]
+   ],
+   "defaultValue": "Choose a ready dataset (or, when reopening a saved snapshot, its dataset)",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: nothing is read until you choose.",
+   "range": "Only datasets that have finished building. The server refuses more than 512 KiB of UTF-8 text, more than 128 records, more than 512 chunks or a snapshot over 8 MiB (server/modellab/knowledge/limits.py), and a dataset that is not ready. Changing the dataset clears the preview and the agreement box.",
+   "term": "Dataset",
+   "notMeasured": "A choice of text, not an amount.",
+   "source": "web/src/features/knowledge/Preparation.tsx Preparation; server/modellab/knowledge/source.py read_snapshot"
+  },
+  "knowledge.prepare.size": {
+   "kind": "setting",
+   "label": "Chunk size (characters)",
+   "short": "The longest a passage may be, in Unicode characters (code points). The lab cuts each record into passages no longer than this; search ranks and returns whole passages.",
+   "up": "Fewer, longer passages. Each result brings more surrounding text into the answer model's input, so fewer chosen passages fit a small lab GPT's context. The scratch encoder still reads only the first 64 characters of each, so it ignores more of every passage.",
+   "down": "More, shorter passages, each with less surrounding text, so a sentence is more often split between two passages. A large dataset can pass the 512-chunk limit.",
+   "defaultValue": "600",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: 600 is also the server's default (server/modellab/knowledge/types.py ChunkRecipe).",
+   "range": "Whole numbers from 32 to 2,000; the page will not preview anything else and the server refuses it. A cut is moved back, by up to a quarter of the size, to the last paragraph break, or failing that the last space; only unbroken text is cut exactly at the size. If the result is more than 512 chunks the server refuses it with \"These settings produce more than 512 chunks.\"",
+   "term": "Passage chunk",
+   "notMeasured": "No experiment in the repository varies this setting. After a preview the page shows how many chunks these settings made.",
+   "source": "server/modellab/knowledge/chunks.py _cut, chunk_records; web/src/features/knowledge/Preparation.tsx"
+  },
+  "knowledge.prepare.overlap": {
+   "kind": "setting",
+   "label": "Overlap (characters)",
+   "short": "How many characters each passage repeats from the end of the one before: the next passage starts this many characters before the previous cut.",
+   "up": "Text near a cut appears in both passages, so a rule and the words around it are more likely to land in one passage. It makes more chunks, and near-duplicate passages can fill several result places.",
+   "down": "Less repeated text and fewer chunks. At 0 nothing repeats, and a sentence crossing a cut is split between two passages.",
+   "defaultValue": "80",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: 80 is also the server's default (server/modellab/knowledge/types.py ChunkRecipe).",
+   "range": "Whole numbers from 0 to half the chunk size, rounded down; the server refuses more with \"Overlap must be at most half the chunk size\". The half limit, with a cut never moved back more than a quarter, means every passage starts after the previous one started.",
+   "term": "Passage chunk",
+   "notMeasured": "No experiment in the repository varies this setting.",
+   "source": "server/modellab/knowledge/chunks.py chunk_records; server/modellab/knowledge/types.py ChunkRecipe"
+  },
+  "knowledge.prepare.short_preset": {
+   "kind": "action",
+   "label": "Use shorter passages for the scratch embedding model",
+   "does": "Sets Chunk size to 48 and Overlap to 8, so each passage fits in the 64 characters the scratch encoder reads. It previews and saves nothing.",
+   "undo": "Type the earlier values back. Nothing is saved until you save a snapshot.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/Preparation.tsx Preparation"
+  },
+  "knowledge.prepare.consent": {
+   "kind": "setting",
+   "label": "I agree to copy this private text into the local knowledge snapshot.",
+   "short": "Confirms that the lab may copy text from a dataset marked private into a snapshot. The snapshot is then marked private too, and later searches and exports ask again.",
+   "choices": [
+    [
+     "Ticked",
+     "Preview and save send confirm_private, and the server copies the text."
+    ],
+    [
+     "Not ticked",
+     "Preview stays unavailable; the server refuses with \"This operation uses a private copy of saved text or model evidence.\""
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the lab refuses private material unless it is ticked, and it is never ticked for you.",
+   "range": "Shown only for a private dataset. Choosing another dataset clears it.",
+   "term": "Private dataset",
+   "notMeasured": "An agreement, not an amount.",
+   "source": "web/src/features/knowledge/Preparation.tsx; server/modellab/knowledge/source.py _manifest"
+  },
+  "knowledge.prepare.preview": {
+   "kind": "action",
+   "label": "Preview document snapshot",
+   "does": "Asks the lab to read the dataset and cut it with these settings, then shows the records and chunks. It saves nothing.",
+   "undo": "Nothing to undo: no copy is saved.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/Preparation.tsx; server/modellab/knowledge/service.py KnowledgeService.preview"
+  },
+  "knowledge.prepare.save": {
+   "kind": "action",
+   "label": "Save document snapshot",
+   "does": "Saves the previewed records and chunks as a snapshot that searches can use. The server reads the dataset again and refuses if anything changed since the preview. The same text and settings give the same snapshot, not a second copy.",
+   "undo": "Delete it under Saved evidence and model comparisons (Review deletion). Deleting also removes the saved copies that depend on it.",
+   "connectsOut": false,
+   "source": "server/modellab/knowledge/service.py KnowledgeService.prepare; server/modellab/knowledge/store.py KnowledgeStore.stage"
+  },
+  "knowledge.prepare.record": {
+   "kind": "setting",
+   "label": "Prepared record",
+   "short": "Chooses which record of this snapshot the passage map and table below describe. A record is one saved document, or one whole split, from the dataset.",
+   "choices": [
+    [
+     "A record",
+     "Shows its chunks, their character spans and the text around the chosen one."
+    ]
+   ],
+   "defaultValue": "The first record",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The records of this snapshot or preview. It only changes what this page shows from evidence already saved; nothing is computed, sent or saved.",
+   "term": "Knowledge-base snapshot",
+   "notMeasured": "A view of saved numbers, not an amount to measure.",
+   "source": "web/src/features/knowledge/Preparation.tsx SnapshotEvidence"
+  },
+  "knowledge.prepare.chunk": {
+   "kind": "setting",
+   "label": "Chunk to inspect",
+   "short": "Chooses which passage of the chosen record is highlighted, with its start and end characters and the characters it shares with the passage before.",
+   "choices": [
+    [
+     "A chunk",
+     "Highlights its span and shows why the cut fell there (paragraph break, space, size limit or end of record)."
+    ]
+   ],
+   "defaultValue": "The record's first chunk",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The chunks of the chosen record. It only changes what this page shows from evidence already saved; nothing is computed, sent or saved.",
+   "term": "Passage chunk",
+   "notMeasured": "A view of saved numbers, not an amount to measure.",
+   "source": "web/src/features/knowledge/Preparation.tsx SnapshotEvidence"
+  },
+  "knowledge.search.question": {
+   "kind": "setting",
+   "label": "Question",
+   "short": "The text every passage is scored against. Word search compares its words with each passage's words; the encoders turn it into a vector and compare directions.",
+   "choices": [
+    [
+     "Words that appear in the notes",
+     "Word search can rank the passages that share them; rare shared words count most."
+    ],
+    [
+     "The same idea in other words",
+     "Word search can miss it; the encoders may still rank related passages higher."
+    ]
+   ],
+   "defaultValue": "Empty, or the question of the search you reopened",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 2,048 characters, and at most 8 KiB as UTF-8; the page will not search with an empty question. The scratch encoder reads only its first 64 characters. The question is saved in the search receipt.",
+   "term": "Query",
+   "notMeasured": "Text to search with, not an amount.",
+   "source": "web/src/features/knowledge/Retrieval.tsx; server/modellab/knowledge/retrieval_types.py Question"
+  },
+  "knowledge.search.method": {
+   "kind": "setting",
+   "label": "Search method",
+   "short": "How passages are scored for the question: counting shared words (BM25), or comparing vectors from a scratch encoder you trained or from the pretrained MiniLM.",
+   "choices": [
+    [
+     "Word search (BM25)",
+     "Scores normalised shared words; rarer words count more, repeats give less each time, long passages are discounted. Fixed k1 = 1.2 and b = 0.75. Passages with no shared word get no rank."
+    ],
+    [
+     "Saved scratch encoder",
+     "Uses a saved step of an embedding run you trained. It reads the first 64 characters of the question and of each passage, makes 32 numbers for each and ranks by cosine similarity."
+    ],
+    [
+     "Local base MiniLM",
+     "Uses verified local MiniLM files. It reads WordPiece tokens in stretches of up to 256 positions, makes 384 numbers and ranks by cosine similarity. It needs the files set up first."
+    ]
+   ],
+   "defaultValue": "Word search (BM25)",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it needs no trained model or downloaded files.",
+   "range": "These three. A scratch encoder must be pinned before searching. Changing the method clears the agreement box.",
+   "term": "Retrieval",
+   "notMeasured": "No experiment in the repository varies this setting. Each saved search shows how long it took.",
+   "source": "server/modellab/knowledge/retrieval.py search_snapshot; server/modellab/knowledge/lexical.py rank_bm25"
+  },
+  "knowledge.search.top_k": {
+   "kind": "setting",
+   "label": "Top passages",
+   "short": "How many of the highest-ranked passages the search selects. They become the passages first chosen for the answer model's input; every passage is still scored and ranked.",
+   "up": "More passages chosen at first: more evidence in the answer's input, a longer input, and for a small lab GPT more passages left out to fit its context.",
+   "down": "Fewer passages chosen. At 1 only the top-ranked passage is chosen, so a useful passage at rank 2 is left out unless you tick it.",
+   "defaultValue": "3",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: 3 is also the server's default (server/modellab/knowledge/retrieval_types.py SearchInput).",
+   "range": "Whole numbers from 1 to 10; the server refuses others. If fewer passages have a rank, fewer are selected. You can tick other ranked passages afterwards, up to 10.",
+   "term": "Retrieval top-k",
+   "notMeasured": "No experiment in the repository varies this setting.",
+   "source": "server/modellab/knowledge/retrieval.py search_snapshot (selected); server/modellab/knowledge/limits.py MAX_TOP_K"
+  },
+  "knowledge.search.consent": {
+   "kind": "setting",
+   "label": "I agree to use the private material in this local search.",
+   "short": "Confirms the search may read a private snapshot or a scratch encoder trained on private data. The saved search receipt is then marked private.",
+   "choices": [
+    [
+     "Ticked",
+     "The search can start."
+    ],
+    [
+     "Not ticked",
+     "Find passages stays unavailable; the server would refuse without it."
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the lab refuses private material unless it is ticked, and it is never ticked for you.",
+   "range": "Shown only when the snapshot or the pinned encoder is private. It no longer counts after the snapshot, method or encoder changes.",
+   "term": "Private dataset",
+   "notMeasured": "An agreement, not an amount.",
+   "source": "web/src/features/knowledge/Retrieval.tsx; server/modellab/knowledge/retrieval.py search_snapshot"
+  },
+  "knowledge.search.minilm_check": {
+   "kind": "action",
+   "label": "Check local MiniLM setup",
+   "does": "Asks the lab whether the local MiniLM environment and files are in place, and shows the pinned source, revision, licence and size. It reads only files on the lab computer and downloads nothing.",
+   "undo": "Nothing to undo: it changes nothing. The link it shows opens the model's page outside the lab only if you follow it.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/Retrieval.tsx LocalMiniLM; server/modellab/knowledge/minilm_process.py setup_status"
+  },
+  "knowledge.search.find": {
+   "kind": "action",
+   "label": "Find passages",
+   "does": "Starts a search on the lab computer: it scores every passage of the snapshot for the question and saves a search receipt with the ranks, scores and selected passages.",
+   "undo": "Stop it while it runs (nothing is saved), or delete it under Saved evidence and model comparisons (Review deletion). Deleting also removes the saved copies that depend on it.",
+   "connectsOut": false,
+   "source": "server/modellab/knowledge/routes.py search; server/modellab/knowledge/retrieval.py search_snapshot"
+  },
+  "knowledge.search.show_unranked": {
+   "kind": "setting",
+   "label": "Show unranked candidates",
+   "short": "Adds the passages that got no rank, such as those sharing no word with the question, to the score table, with the reason each was left out.",
+   "choices": [
+    [
+     "Ticked",
+     "Lists every passage of the snapshot."
+    ],
+    [
+     "Not ticked",
+     "Lists ranked passages only."
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Shown at the Technical and Developer levels. It only changes what this page shows from evidence already saved; nothing is computed, sent or saved.",
+   "term": null,
+   "noTermReason": "A filter on this table, not a search setting.",
+   "notMeasured": "A view of saved numbers, not an amount to measure.",
+   "source": "web/src/features/knowledge/RetrievalEvidence.tsx RetrievalEvidence"
+  },
+  "knowledge.search.include": {
+   "kind": "setting",
+   "label": "Include in model input",
+   "short": "Ticks which ranked passages go into the answer model's input. Top passages chose the first ones; changing them here clears any input preview and does not change the saved search.",
+   "choices": [
+    [
+     "Ticked",
+     "The passage is sent, in rank order, as a numbered reference in the input with passages."
+    ],
+    [
+     "Not ticked",
+     "The passage is left out of the input."
+    ]
+   ],
+   "defaultValue": "The first Top passages ranks are ticked",
+   "defaultWhy": "Top passages sets how many ranked results the lab chooses first (web/src/features/knowledge/Retrieval.tsx, the note under Top passages).",
+   "range": "Ranked passages of this search only, at most 10; further boxes are disabled at 10, and the server refuses more (server/modellab/knowledge/generation_types.py PromptRequest). A small lab GPT may still leave chosen passages out to fit its context.",
+   "term": "Retrieval-augmented generation",
+   "notMeasured": "No experiment in the repository varies this setting.",
+   "source": "web/src/features/knowledge/RetrievalEvidence.tsx; server/modellab/knowledge/workflow.py _selection"
+  },
+  "knowledge.search.vector_coordinate": {
+   "kind": "setting",
+   "label": "Vector coordinate",
+   "short": "Chooses one of the scratch encoder's 32 numbers to compare: the question's value, the passage's value and their product, which is that coordinate's share of the dot product.",
+   "choices": [
+    [
+     "A coordinate",
+     "Shows its two values on one scale and its product."
+    ]
+   ],
+   "defaultValue": "1",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 32. It only changes what this page shows from evidence already saved; nothing is computed, sent or saved.",
+   "term": "Coordinate",
+   "notMeasured": "A view of saved numbers, not an amount to measure.",
+   "source": "web/src/features/knowledge/RetrievalEvidence.tsx Dense"
+  },
+  "knowledge.minilm.coordinate": {
+   "kind": "setting",
+   "label": "MiniLM vector coordinate",
+   "short": "Chooses one of MiniLM's 384 numbers to compare: the question's value times the passage's value, that coordinate's share of their dot product.",
+   "choices": [
+    [
+     "A coordinate",
+     "Shows the multiplication and moves the table to its page."
+    ]
+   ],
+   "defaultValue": "1",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 384. It only changes what this page shows from evidence already saved; nothing is computed, sent or saved.",
+   "term": "Coordinate",
+   "notMeasured": "A view of saved numbers, not an amount to measure.",
+   "source": "web/src/features/knowledge/MiniLMEvidence.tsx MiniLMEvidenceView"
+  },
+  "knowledge.minilm.question_stretch": {
+   "kind": "setting",
+   "label": "Question stretch",
+   "short": "Chooses which saved stretch of the question's WordPiece input to list. MiniLM reads long text in stretches of up to 256 positions and averages each one.",
+   "choices": [
+    [
+     "A stretch",
+     "Lists its pieces, IDs and attention mask, and its mean at the chosen coordinate."
+    ]
+   ],
+   "defaultValue": "Stretch 1",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The stretches saved for the question; shown only when there is more than one. It only changes what this page shows from evidence already saved; nothing is computed, sent or saved.",
+   "term": "WordPiece",
+   "notMeasured": "A view of saved numbers, not an amount to measure.",
+   "source": "web/src/features/knowledge/MiniLMEvidence.tsx WordPieces"
+  },
+  "knowledge.minilm.passage_stretch": {
+   "kind": "setting",
+   "label": "Passage stretch",
+   "short": "Chooses which saved stretch of the passage's WordPiece input to list. A passage longer than one stretch is read in several and their vectors are combined.",
+   "choices": [
+    [
+     "A stretch",
+     "Lists its pieces, IDs and attention mask, and its mean at the chosen coordinate."
+    ]
+   ],
+   "defaultValue": "Stretch 1",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The stretches saved for this passage; shown only when there is more than one. It only changes what this page shows from evidence already saved; nothing is computed, sent or saved.",
+   "term": "WordPiece",
+   "notMeasured": "A view of saved numbers, not an amount to measure.",
+   "source": "web/src/features/knowledge/MiniLMEvidence.tsx WordPieces"
+  },
+  "knowledge.map.azimuth": {
+   "kind": "setting",
+   "label": "Rotate map horizontally",
+   "short": "Turns the 3D passage map around its vertical axis. The points are the passages placed on three PCA directions; turning changes the view, not the vectors or ranks.",
+   "up": "Turns the map one way, 5 degrees per step.",
+   "down": "Turns it the other way.",
+   "defaultValue": "The starting angle the map opens with",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "−180 to 180 degrees in steps of 5; the two ends show the same view. It only changes what this page shows from evidence already saved; nothing is computed, sent or saved.",
+   "term": "Principal component analysis",
+   "notMeasured": "A view of saved numbers, not an amount to measure.",
+   "source": "web/src/features/knowledge/Projection.tsx Projection"
+  },
+  "knowledge.map.elevation": {
+   "kind": "setting",
+   "label": "Rotate map vertically",
+   "short": "Tilts the 3D passage map up or down so points hidden behind others come into view. The vectors and ranks do not change.",
+   "up": "Tilts the map one way, 5 degrees per step.",
+   "down": "Tilts it the other way.",
+   "defaultValue": "The starting tilt the map opens with",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "−90 to 90 degrees in steps of 5: at either end you look straight down one axis. It only changes what this page shows from evidence already saved; nothing is computed, sent or saved.",
+   "term": "Principal component analysis",
+   "notMeasured": "A view of saved numbers, not an amount to measure.",
+   "source": "web/src/features/knowledge/Projection.tsx Projection"
+  },
+  "knowledge.map.zoom": {
+   "kind": "setting",
+   "label": "Zoom map",
+   "short": "Scales the drawing of the 3D passage map, as a percentage of the size that fits every point. Distances between points keep their proportions.",
+   "up": "Larger drawing; points far from the centre can go outside the frame.",
+   "down": "Smaller drawing; close points overlap more.",
+   "defaultValue": "100",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: at 100 the furthest point fits the frame.",
+   "range": "50 to 200 in steps of 10. It only changes what this page shows from evidence already saved; nothing is computed, sent or saved.",
+   "term": "Principal component analysis",
+   "notMeasured": "A view of saved numbers, not an amount to measure.",
+   "source": "web/src/features/knowledge/Projection.tsx Projection"
+  },
+  "knowledge.map.reset": {
+   "kind": "action",
+   "label": "Reset 3D view",
+   "does": "Puts the 3D map's rotation and zoom back to how it opened.",
+   "undo": "Turn and zoom again; nothing is saved.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/Projection.tsx Projection"
+  },
+  "knowledge.model.answer_run": {
+   "kind": "setting",
+   "label": "Answer model run",
+   "short": "Chooses which GPT run you trained will write the answers. Only runs with at least one saved step are listed.",
+   "choices": [
+    [
+     "A run",
+     "Fills Answer model saved step with its latest saved step and clears any earlier pin."
+    ]
+   ],
+   "defaultValue": "Choose a run",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "GPT runs with a saved step. A run deleted since is shown as unavailable.",
+   "term": "Run",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "web/src/features/knowledge/ModelPicker.tsx ModelPicker"
+  },
+  "knowledge.model.answer_step": {
+   "kind": "setting",
+   "label": "Answer model saved step",
+   "short": "Chooses which saved step of the run answers: the weights as they were after that many training updates.",
+   "up": "A later step: the weights after more updates.",
+   "down": "An earlier step: weights after fewer updates; step 0 is the untrained starting weights, if they were saved.",
+   "defaultValue": "The run's latest saved step",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The steps saved in that run (checkpoints and snapshots). Changing it clears the pin.",
+   "term": "Checkpoint",
+   "notMeasured": "No experiment in the repository varies this setting.",
+   "source": "web/src/features/knowledge/ModelPicker.tsx; server/modellab/knowledge/routes.py pin_model"
+  },
+  "knowledge.model.answer_pin": {
+   "kind": "action",
+   "label": "Pin answer model",
+   "does": "Asks the lab to open and check the chosen saved step, and records its revision. Answers then refuse to run if that saved step changes. It saves nothing.",
+   "undo": "Choose another run or step and pin again.",
+   "connectsOut": false,
+   "source": "server/modellab/knowledge/routes.py pin_model"
+  },
+  "knowledge.model.search_run": {
+   "kind": "setting",
+   "label": "Search encoder run",
+   "short": "Chooses which embedding run you trained will turn the question and passages into vectors for search. Only runs with a saved step are listed.",
+   "choices": [
+    [
+     "A run",
+     "Fills Search encoder saved step with its latest saved step and clears any earlier pin."
+    ]
+   ],
+   "defaultValue": "Choose a run",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Embedding runs with a saved step. A run deleted since is shown as unavailable.",
+   "term": "Run",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "web/src/features/knowledge/ModelPicker.tsx ModelPicker"
+  },
+  "knowledge.model.search_step": {
+   "kind": "setting",
+   "label": "Search encoder saved step",
+   "short": "Chooses which saved step of the embedding run encodes the text: its weights after that many training updates.",
+   "up": "A later step: the encoder after more updates.",
+   "down": "An earlier step: the encoder after fewer updates.",
+   "defaultValue": "The run's latest saved step",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The steps saved in that run. Changing it clears the pin.",
+   "term": "Checkpoint",
+   "notMeasured": "No experiment in the repository varies this setting.",
+   "source": "web/src/features/knowledge/ModelPicker.tsx; server/modellab/knowledge/retrieval.py pin_encoder"
+  },
+  "knowledge.model.search_pin": {
+   "kind": "action",
+   "label": "Pin search encoder",
+   "does": "Asks the lab to open and check the chosen saved step of the encoder, and records its revision. Searches then refuse to run if that saved step changes. It saves nothing.",
+   "undo": "Choose another run or step and pin again.",
+   "connectsOut": false,
+   "source": "server/modellab/knowledge/routes.py pin_model; server/modellab/knowledge/retrieval.py pin_encoder"
+  },
+  "knowledge.model.consent": {
+   "kind": "setting",
+   "label": "I agree to use this saved model if it contains private training material.",
+   "short": "Confirms that a model trained on a private dataset may be used here. Such a model may repeat parts of its training text word for word.",
+   "choices": [
+    [
+     "Ticked",
+     "The pin sends confirm_private."
+    ],
+    [
+     "Not ticked",
+     "The lab refuses to open a step trained on private data."
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the lab refuses private material unless it is ticked, and it is never ticked for you.",
+   "range": "Shown when the run records private training data, or after a pin is refused without it. Changing the run or step clears it.",
+   "term": "Private dataset",
+   "notMeasured": "An agreement, not an amount.",
+   "source": "web/src/features/knowledge/ModelPicker.tsx; server/modellab/knowledge/routes.py pin_model"
+  },
+  "knowledge.input.provider": {
+   "kind": "setting",
+   "label": "Answer provider",
+   "short": "Chooses what writes the answers: a saved step of a GPT you trained in this lab, run by the lab, or a model installed in Ollama on the lab computer.",
+   "choices": [
+    [
+     "Saved lab GPT",
+     "Runs on the lab's own code. Every token, its probabilities and how much of the input fitted are recorded. It is small, so answers are usually not fluent."
+    ],
+    [
+     "Local Ollama",
+     "Sends the input to Ollama on the lab computer. Ollama applies its own template and tokeniser, which the lab cannot see. Generating needs MODELLAB_OLLAMA_LOCAL_ONLY=1."
+    ]
+   ],
+   "defaultValue": "Saved lab GPT",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "These two. Changing it clears the pinned model and the agreement box.",
+   "term": "Answer model",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "web/src/features/knowledge/Context.tsx; server/modellab/knowledge/workflow.py prompt_preview"
+  },
+  "knowledge.input.connect": {
+   "kind": "action",
+   "label": "Connect to local Ollama",
+   "does": "Asks Ollama on the lab computer for its version and installed models, and lists those eligible (up to 32). It sends no question or passage.",
+   "undo": "Nothing to undo: it only reads the list.",
+   "connectsOut": false,
+   "source": "server/modellab/knowledge/ollama.py OllamaProvider.discover; server/modellab/knowledge/ollama_transport.py endpoint"
+  },
+  "knowledge.input.ollama_model": {
+   "kind": "setting",
+   "label": "Installed Ollama model",
+   "short": "Chooses the installed Ollama model, by name and digest, that writes the answers. The digest is checked again before each preview and answer.",
+   "choices": [
+    [
+     "A model",
+     "Pins that model. If Ollama later reports a different digest for the name, the lab refuses."
+    ]
+   ],
+   "defaultValue": "Choose an installed model",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Installed models with a single local tag and a digest, without cloud fields, up to 32 (server/modellab/knowledge/ollama.py discover). Answers need the operator's MODELLAB_OLLAMA_LOCAL_ONLY=1.",
+   "term": "Model digest",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "web/src/features/knowledge/Context.tsx; server/modellab/knowledge/ollama.py OllamaProvider.describe"
+  },
+  "knowledge.input.mode": {
+   "kind": "setting",
+   "label": "Answer experiment",
+   "short": "Whether to generate two answers to the same question, one without passages and one with the chosen passages, or only the answer without passages.",
+   "choices": [
+    [
+     "Compare model only and model with RAG",
+     "Two inputs and two generations, one after the other, so about twice the time. Needs at least one chosen passage."
+    ],
+    [
+     "Model only",
+     "One input with the question and instructions and no passages."
+    ]
+   ],
+   "defaultValue": "Compare model only and model with RAG",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the server's default is the same (server/modellab/knowledge/generation_types.py PromptRequest).",
+   "range": "These two.",
+   "term": "Comparison arm",
+   "notMeasured": "No experiment in the repository varies this setting.",
+   "source": "server/modellab/knowledge/native.py _prepare; server/modellab/knowledge/workflow.py _ollama_preview"
+  },
+  "knowledge.input.budget": {
+   "kind": "setting",
+   "label": "New token budget",
+   "short": "The most tokens each answer may generate. Generation stops at this many unless the model ends sooner.",
+   "up": "Longer possible answers and longer generation. For the lab GPT the reply needs room in the context, so fewer passages may fit, and a large budget can pass the 600 million multiply-add limit.",
+   "down": "Shorter answers that may stop mid-sentence (stop reason \"Output token limit\").",
+   "defaultValue": "Empty: the lab GPT uses 256 or a quarter of its context, whichever is smaller (at least 1); Ollama uses 256",
+   "defaultWhy": "The server fills an empty budget this way (server/modellab/knowledge/native.py _prepare; server/modellab/knowledge/workflow.py _ollama_preview). It records no reason for the numbers.",
+   "range": "Lab GPT 1 to 500; Ollama 1 to 2,048. The lab GPT also refuses a budget that, with the question, does not fit its context, or that would need more than 600 million multiply-adds.",
+   "term": "Reply budget",
+   "notMeasured": "No experiment in the repository varies this setting. A saved answer shows its own time and token counts.",
+   "source": "server/modellab/knowledge/native.py _prepare; server/modellab/knowledge/ollama.py SAMPLING_OPTIONS"
+  },
+  "knowledge.input.policy": {
+   "kind": "setting",
+   "label": "Context policy",
+   "short": "What the lab GPT does when the question, passages and reply would not fit its context (block_size tokens).",
+   "choices": [
+    [
+     "Keep input through output",
+     "Leaves out any chosen passage that would not fit with the whole reply, and refuses if even the question and reply do not fit. Every passage sent stays visible while the reply is written."
+    ],
+    [
+     "Keep newest tokens when full",
+     "Sends everything; the model reads only the last block_size tokens, so the start of the input (instructions and early passages) can drop out, and more drops out as the reply grows."
+    ]
+   ],
+   "defaultValue": "Keep input through output",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the server's default is the same (server/modellab/knowledge/generation_types.py PromptRequest).",
+   "range": "These two, for the lab GPT only. Ollama inputs are sent whole; whether they fit is not verified.",
+   "term": "Truncation",
+   "notMeasured": "No experiment in the repository varies this setting. The input preview shows which passages fit the first window.",
+   "source": "server/modellab/knowledge/native.py _arm; server/modellab/model/sampling.py generate"
+  },
+  "knowledge.input.num_ctx": {
+   "kind": "setting",
+   "label": "Configured context (tokens)",
+   "short": "The context length the lab asks Ollama to use for this request (Ollama's num_ctx option). It is separate from the length the model reports.",
+   "up": "Room for a longer input before Ollama has to cut it. The lab does not measure what this costs Ollama in memory or time.",
+   "down": "A smaller window: a long input with several passages may not fit, and the lab cannot see what Ollama does with the rest.",
+   "defaultValue": "4096",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the server's default is the same (server/modellab/knowledge/generation_types.py GenerationSettings).",
+   "range": "256 to 32,768; the server refuses others. Shown for Ollama only; the lab GPT ignores it. For the model and Ollama version the lab has checked, it also asks Ollama not to truncate or shift the input, so an overlong input is refused instead.",
+   "term": "Context length",
+   "notMeasured": "No experiment in the repository varies this setting.",
+   "source": "server/modellab/knowledge/ollama.py _options, _chat_payload"
+  },
+  "knowledge.input.temperature": {
+   "kind": "setting",
+   "label": "Temperature",
+   "short": "Divides the scores before they become probabilities for the next token. 0 always takes the most likely token; higher values give less likely tokens more chance.",
+   "up": "More varied answers, and more unlikely tokens.",
+   "down": "More predictable answers. At 0 (below 0.0001 for the lab GPT) the pick is greedy and the seed has no effect.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: at 0 the lab GPT gives the same answer each time.",
+   "range": "0 to 2 here; the server refuses others. Chat and Explore accept up to 100 for the same lab GPT. For Ollama the value is passed on as its temperature option.",
+   "term": "Temperature",
+   "notMeasured": "No experiment in the repository varies this setting.",
+   "source": "server/modellab/model/sampling.py adjust; server/modellab/knowledge/generation_types.py GenerationSettings"
+  },
+  "knowledge.input.top_k": {
+   "kind": "setting",
+   "label": "Sampling top-k",
+   "short": "Keeps only this many of the most likely next tokens before picking one; the rest get probability 0. This is sampling top-k, not the number of passages.",
+   "up": "More candidate tokens stay possible.",
+   "down": "Fewer candidates. At 1 the pick is always the most likely token.",
+   "defaultValue": "Empty: the lab GPT keeps every token; Ollama uses its own default",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: an empty field sends no value, so the lab GPT keeps every token and the option is left out of the Ollama request (docs/knowledge-base-lab.md).",
+   "range": "1 to 2,048. The lab GPT refuses a value above its vocabulary size (\"Top-k is larger than this model's vocabulary.\").",
+   "term": "Top-k",
+   "notMeasured": "No experiment in the repository varies this setting.",
+   "source": "server/modellab/model/sampling.py adjust; server/modellab/knowledge/native.py _prepare; server/modellab/knowledge/ollama.py _options"
+  },
+  "knowledge.input.seed": {
+   "kind": "setting",
+   "label": "Seed",
+   "short": "The starting number for the random token draws. The same model, input, settings and seed give the same answer from the lab GPT.",
+   "up": "A different number gives different draws; no seed is better than another.",
+   "down": "Likewise: only whether two seeds are equal matters.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: at the default temperature 0 the lab GPT ignores the seed.",
+   "range": "0 to 2,147,483,647. For Ollama it is passed on as its seed option.",
+   "term": "Seed",
+   "notMeasured": "A label for a random sequence, not an amount.",
+   "source": "server/modellab/model/sampling.py generate; server/modellab/knowledge/ollama.py _options"
+  },
+  "knowledge.input.consent_ollama": {
+   "kind": "setting",
+   "label": "I agree to send the question and selected passages to this local Ollama service when I generate.",
+   "short": "Confirms that the question and chosen passages may be passed to Ollama on the lab computer, and that the answers are saved as a private copy.",
+   "choices": [
+    [
+     "Ticked",
+     "Preview and generate can run."
+    ],
+    [
+     "Not ticked",
+     "They stay unavailable."
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the page asks for it whenever Ollama is the provider.",
+   "range": "It no longer counts after the search, model or provider changes.",
+   "term": "Ollama",
+   "notMeasured": "An agreement, not an amount.",
+   "source": "web/src/features/knowledge/Context.tsx; server/modellab/knowledge/workflow.py _selection"
+  },
+  "knowledge.input.consent_private": {
+   "kind": "setting",
+   "label": "I agree to use the private material in this experiment and save its local evidence.",
+   "short": "Confirms that a private snapshot, search or model may be used, and that the input and answers are saved as a private copy.",
+   "choices": [
+    [
+     "Ticked",
+     "Preview and generate can run."
+    ],
+    [
+     "Not ticked",
+     "They stay unavailable; the server refuses private material without it."
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the lab refuses private material unless it is ticked, and it is never ticked for you.",
+   "range": "Shown when the snapshot, search or pinned model is private. It no longer counts after the search or model changes.",
+   "term": "Private dataset",
+   "notMeasured": "An agreement, not an amount.",
+   "source": "web/src/features/knowledge/Context.tsx; server/modellab/knowledge/workflow.py _selection"
+  },
+  "knowledge.input.preview": {
+   "kind": "action",
+   "label": "Preview model input",
+   "does": "Builds the exact inputs the model will read, and for the lab GPT which passages fit. For Ollama it also checks the pinned model's details with Ollama. It generates no reply and saves nothing.",
+   "undo": "Nothing to undo: nothing is saved.",
+   "connectsOut": false,
+   "source": "server/modellab/knowledge/workflow.py prompt_preview"
+  },
+  "knowledge.input.generate": {
+   "kind": "action",
+   "label": "Compare answers",
+   "does": "Generates the answers from the previewed inputs, one after the other (with Ollama, through Ollama on the lab computer), and saves the inputs and answers as a private answer attempt. Weights do not change. It refuses if the inputs changed since the preview.",
+   "undo": "Stop it while it runs (answers already finished are kept in a cancelled attempt), or delete it under Saved evidence and model comparisons (Review deletion). Deleting also removes the saved copies that depend on it.",
+   "connectsOut": false,
+   "source": "server/modellab/knowledge/workflow.py compare_work; server/modellab/knowledge/native.py; server/modellab/knowledge/ollama.py OllamaProvider.generate"
+  },
+  "knowledge.answer.token": {
+   "kind": "setting",
+   "label": "Generated token",
+   "short": "Chooses one token the lab GPT wrote, to show the candidates it had at that step: their scores (logits) and probabilities, and how many input tokens had dropped out.",
+   "choices": [
+    [
+     "A token",
+     "Lists the saved candidates for that step, with the chosen one marked."
+    ]
+   ],
+   "defaultValue": "The first generated token",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The tokens saved for this answer. It only changes what this page shows from evidence already saved; nothing is computed, sent or saved.",
+   "term": "Logit",
+   "notMeasured": "A view of saved numbers, not an amount to measure.",
+   "source": "web/src/features/knowledge/Answers.tsx Probability"
+  },
+  "knowledge.evidence.export": {
+   "kind": "action",
+   "label": "Export JSON",
+   "does": "Downloads this saved copy as a JSON file through your browser. For a private copy it first asks you to confirm.",
+   "undo": "Delete the downloaded file. The saved copy in the lab is unchanged.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/History.tsx EvidenceActions; server/modellab/knowledge/store.py KnowledgeStore.export"
+  },
+  "knowledge.evidence.export_private": {
+   "kind": "action",
+   "label": "Export private JSON",
+   "does": "Downloads this private copy as a JSON file. It may contain private text, questions or answers, and anyone with the file can read it.",
+   "undo": "Delete the downloaded file and any copies of it. The saved copy in the lab is unchanged.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/History.tsx EvidenceActions; server/modellab/knowledge/store.py KnowledgeStore.export"
+  },
+  "knowledge.evidence.cancel_export": {
+   "kind": "action",
+   "label": "Cancel",
+   "does": "Closes this question without exporting or deleting anything.",
+   "undo": "Nothing happened, so there is nothing to undo.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/History.tsx EvidenceActions"
+  },
+  "knowledge.evidence.cancel_delete": {
+   "kind": "action",
+   "label": "Cancel",
+   "does": "Closes the deletion review without deleting anything.",
+   "undo": "Nothing happened, so there is nothing to undo.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/History.tsx EvidenceActions"
+  },
+  "knowledge.evidence.delete": {
+   "kind": "action",
+   "label": "Permanently delete listed copies",
+   "does": "Deletes this saved copy and every dependent copy listed above (searches of a snapshot, attempts of a search) from the lab's data folder. Datasets and model checkpoints are kept.",
+   "undo": "Cannot be undone. To get a copy back, prepare, search or generate again; an exported JSON file is not read back by the lab.",
+   "connectsOut": false,
+   "source": "server/modellab/knowledge/service.py KnowledgeService.delete; server/modellab/knowledge/store.py KnowledgeStore.delete"
+  },
+  "knowledge.evidence.compare_search": {
+   "kind": "setting",
+   "label": "Compare this search",
+   "short": "Marks this saved search for the side-by-side review. The review needs one search of each method, on the same snapshot, question and Top passages.",
+   "choices": [
+    [
+     "Ticked",
+     "Counts towards the three; further boxes are disabled at three."
+    ],
+    [
+     "Not ticked",
+     "Leaves it out."
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "At most three searches. The choice is kept in this page only and is lost when you leave.",
+   "term": "Search receipt",
+   "notMeasured": "A selection, not an amount.",
+   "source": "web/src/features/knowledge/History.tsx History; web/src/features/knowledge/SearchComparison.tsx mismatch"
+  },
+  "knowledge.evidence.compare_attempt": {
+   "kind": "setting",
+   "label": "Compare this attempt",
+   "short": "Marks this saved answer attempt for the side-by-side table, which lists what differs between two attempts (model, search, settings) and their answers.",
+   "choices": [
+    [
+     "Ticked",
+     "Counts towards the two; further boxes are disabled at two."
+    ],
+    [
+     "Not ticked",
+     "Leaves it out."
+    ]
+   ],
+   "defaultValue": "Not ticked, or ticked for the attempt you opened",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "At most two attempts. The choice is kept in this page only.",
+   "term": "Comparison arm",
+   "notMeasured": "A selection, not an amount.",
+   "source": "web/src/features/knowledge/History.tsx History, SavedPair"
+  },
+  "knowledge.evidence.clear_searches": {
+   "kind": "action",
+   "label": "Clear search selection",
+   "does": "Unticks every search chosen for comparison and closes the review. Any relevance grades you entered there are lost.",
+   "undo": "Tick the searches again; the grades must be entered again.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/History.tsx History"
+  },
+  "knowledge.evidence.clear_attempts": {
+   "kind": "action",
+   "label": "Clear selection",
+   "does": "Unticks both attempts chosen for comparison and closes the table.",
+   "undo": "Tick them again; nothing saved is changed.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/History.tsx History"
+  },
+  "knowledge.compare.holdback": {
+   "kind": "setting",
+   "label": "Question was held back before choosing search settings",
+   "short": "Records that you chose this question before tuning search. It only renames the results table \"Held-back question evaluation\"; the lab cannot check it, and it is not saved.",
+   "choices": [
+    [
+     "Ticked",
+     "The results table is titled as a held-back evaluation."
+    ],
+    [
+     "Not ticked",
+     "It is titled \"Relevance review\"."
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "On or off, until the ranks are revealed.",
+   "term": "Held-back question",
+   "notMeasured": "A label you give the review, not an amount.",
+   "source": "web/src/features/knowledge/SearchComparison.tsx RankReview"
+  },
+  "knowledge.compare.grade": {
+   "kind": "setting",
+   "label": "Relevance for this passage",
+   "short": "Your judgement of whether this passage helps answer the question, made before seeing the ranks. The review counts how many passages of each grade each method put in its top passages.",
+   "choices": [
+    [
+     "Unknown",
+     "Not judged: counted as unjudged, not as unrelated."
+    ],
+    [
+     "Unrelated",
+     "Counted as known unrelated."
+    ],
+    [
+     "Related",
+     "Counted as known related."
+    ],
+    [
+     "Supports the answer",
+     "Counted as known supporting."
+    ]
+   ],
+   "defaultValue": "Unknown",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "These four. The grades are kept only while this review is open: they are not saved, and closing or clearing the review loses them.",
+   "term": "Relevance grade",
+   "notMeasured": "Your judgement, not a measurement.",
+   "source": "web/src/features/knowledge/SearchComparison.tsx RankReview"
+  },
+  "knowledge.compare.reveal": {
+   "kind": "action",
+   "label": "Reveal ranks and evaluate",
+   "does": "Hides the grading table and shows each method's ranks and the counts of your grades in its top passages.",
+   "undo": "The blind grading cannot be shown again in this review; clear and reopen the comparison to grade again from the start.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/SearchComparison.tsx RankReview"
+  },
+  "knowledge.work.stop": {
+   "kind": "action",
+   "label": "Stop",
+   "does": "Asks the lab to stop the running preparation, search or answer generation.",
+   "undo": "Cannot be undone; start the work again. A stopped preparation or search saves nothing. A stopped answer attempt keeps answers already finished, saved as a cancelled attempt.",
+   "connectsOut": false,
+   "source": "server/modellab/knowledge/service.py KnowledgeService.cancel, KnowledgeService._run"
+  },
+  "knowledge.note.question": {
+   "kind": "setting",
+   "label": "Question for every arm",
+   "short": "The question asked, unchanged, of every snapshot in this lesson: the original note, the old index after the edit, the refreshed index and the deletion.",
+   "choices": [
+    [
+     "The lesson question",
+     "Asks about Falcon's server count, which the edited note changes from 3 to 5."
+    ],
+    [
+     "Your own question",
+     "Is searched and answered the same way; the lesson's text assumes the Falcon question."
+    ]
+   ],
+   "defaultValue": "How many servers does Falcon have?",
+   "defaultWhy": "The lesson asks about Falcon's server count, which its edited note changes from 3 to 5 (web/src/features/knowledge/changedNote/ChangedNoteLesson.tsx, the lesson text).",
+   "range": "Up to 2,048 characters; it cannot be blank when pinning. It locks once a model is pinned. Every arm uses word search, 2 passages, temperature 0, seed 0 and 8 new tokens, fixed in web/src/features/knowledge/changedNote/evidence.ts.",
+   "term": "Query",
+   "notMeasured": "Text to ask, not an amount.",
+   "source": "web/src/features/knowledge/changedNote/ChangedNoteLesson.tsx Experiment; web/src/features/knowledge/changedNote/evidence.ts"
+  },
+  "knowledge.note.restart": {
+   "kind": "action",
+   "label": "Start a new comparison",
+   "does": "Clears this lesson's draft, pinned model and predictions in this page and starts again from the original edition. Saved datasets, snapshots, searches and attempts are kept.",
+   "undo": "Cannot be undone in this page. The saved records stay in Knowledge history.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/changedNote/ChangedNoteLesson.tsx ChangedNoteLesson"
+  },
+  "knowledge.note.source": {
+   "kind": "setting",
+   "label": "Edition source",
+   "short": "Where this edition's text comes from: the lesson's own notes, imported as a new dataset, or a dataset you already imported.",
+   "choices": [
+    [
+     "Lesson notes",
+     "Imports the lesson's notes for this edition as a new public dataset in Datasets, then previews it."
+    ],
+    [
+     "A dataset",
+     "Previews that dataset without importing anything new."
+    ]
+   ],
+   "defaultValue": "Lesson notes",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The lesson notes or any ready dataset. A private dataset needs the agreement box. Chunking is fixed at 600 characters with 80 overlap for this lesson.",
+   "term": "Dataset",
+   "notMeasured": "A choice of text, not an amount.",
+   "source": "web/src/features/knowledge/changedNote/EditionPanel.tsx EditionPanel"
+  },
+  "knowledge.note.consent": {
+   "kind": "setting",
+   "label": "I agree to copy this private dataset into the local lesson.",
+   "short": "Confirms that a private dataset may be copied into this lesson's snapshot, which is then private too.",
+   "choices": [
+    [
+     "Ticked",
+     "Preview and publish send confirm_private."
+    ],
+    [
+     "Not ticked",
+     "The preview button stays unavailable."
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the lab refuses private material unless it is ticked, and it is never ticked for you.",
+   "range": "Shown only for a private dataset; choosing another source clears it.",
+   "term": "Private dataset",
+   "notMeasured": "An agreement, not an amount.",
+   "source": "web/src/features/knowledge/changedNote/EditionPanel.tsx"
+  },
+  "knowledge.note.preview": {
+   "kind": "action",
+   "label": "Import lesson notes and preview",
+   "does": "With the lesson notes chosen, creates a new public dataset from them (kept in Datasets), waits for it to build, then previews its snapshot. With a dataset chosen, it only previews.",
+   "undo": "The imported dataset stays until you delete it in Datasets. The preview itself saves nothing.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/changedNote/EditionPanel.tsx preview; web/src/features/datasets/queries.ts createDataset"
+  },
+  "knowledge.note.publish": {
+   "kind": "action",
+   "label": "Publish original edition",
+   "does": "Saves the previewed edition as a snapshot that this lesson's searches use. The previously published snapshot stays available.",
+   "undo": "Delete it under Saved evidence and model comparisons (Review deletion). Deleting also removes the saved copies that depend on it.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/changedNote/EditionPanel.tsx; server/modellab/knowledge/service.py KnowledgeService.prepare"
+  },
+  "knowledge.note.provider": {
+   "kind": "setting",
+   "label": "Answer provider",
+   "short": "Chooses whether every arm of this lesson is answered by a saved GPT step you trained or by a model installed in Ollama on the lab computer.",
+   "choices": [
+    [
+     "Saved lab GPT",
+     "Pin a run and saved step below. A short-context model may not fit the question and a passage together."
+    ],
+    [
+     "Local Ollama",
+     "Connect, then pin one installed model. Ollama is asked for a 4,096-token context; how it reads the input is not verified."
+    ]
+   ],
+   "defaultValue": "Saved lab GPT",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "These two.",
+   "term": "Answer model",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "web/src/features/knowledge/changedNote/PinModel.tsx PinModel"
+  },
+  "knowledge.note.connect": {
+   "kind": "action",
+   "label": "Connect to local Ollama",
+   "does": "Asks Ollama on the lab computer for its installed models and lists one pin button for each. It sends no question or note.",
+   "undo": "Nothing to undo: it only reads the list.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/changedNote/PinModel.tsx; server/modellab/knowledge/ollama.py OllamaProvider.discover"
+  },
+  "knowledge.note.pin_ollama": {
+   "kind": "action",
+   "label": "Pin model",
+   "does": "Fixes this Ollama model, by name and digest, for every arm of the lesson. It is checked with Ollama again when each input is previewed.",
+   "undo": "Start a new comparison to choose another model.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/changedNote/PinModel.tsx"
+  },
+  "knowledge.note.prediction": {
+   "kind": "setting",
+   "label": "My prediction (optional)",
+   "short": "What you expect this search and answer to show, written before you run them. It is shown beside the actual results for comparison.",
+   "choices": [
+    [
+     "Some text",
+     "Shown in the results table next to what happened."
+    ],
+    [
+     "Empty",
+     "The results show no prediction."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Up to 240 characters. It locks once this arm has searched. It stays in this page only and is not saved with the attempt.",
+   "term": null,
+   "noTermReason": "A note for your own learning, not a model setting.",
+   "notMeasured": "Your own words, not an amount.",
+   "source": "web/src/features/knowledge/changedNote/Trial.tsx Trial"
+  },
+  "knowledge.note.consent_ollama": {
+   "kind": "setting",
+   "label": "I agree to save the local search and answer evidence and send selected text to this local Ollama when I generate.",
+   "short": "Agreement to save this arm's search and answers in the lab and to pass the question and found passages to Ollama on the lab computer.",
+   "choices": [
+    [
+     "Ticked",
+     "Search, preview and generate can run."
+    ],
+    [
+     "Not ticked",
+     "None of them can run, even for public notes."
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: every arm of this lesson starts with it unticked.",
+   "range": "On or off for this arm. Changing it clears the input preview.",
+   "term": "Ollama",
+   "notMeasured": "An agreement, not an amount.",
+   "source": "web/src/features/knowledge/changedNote/Trial.tsx; web/src/features/knowledge/changedNote/evidence.ts promptRequest"
+  },
+  "knowledge.note.consent_native": {
+   "kind": "setting",
+   "label": "I agree to use any private source or model in this arm and save its local search and answer evidence.",
+   "short": "Agreement to save this arm's search and answers in the lab, and to use a private note or model if either is private.",
+   "choices": [
+    [
+     "Ticked",
+     "Search, preview and generate can run."
+    ],
+    [
+     "Not ticked",
+     "None of them can run, even for public notes."
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: every arm of this lesson starts with it unticked.",
+   "range": "On or off for this arm. Changing it clears the input preview.",
+   "term": "Private dataset",
+   "notMeasured": "An agreement, not an amount.",
+   "source": "web/src/features/knowledge/changedNote/Trial.tsx; web/src/features/knowledge/changedNote/evidence.ts promptRequest"
+  },
+  "knowledge.note.search": {
+   "kind": "action",
+   "label": "Search this snapshot",
+   "does": "Runs word search (BM25) for the question on this arm's snapshot, keeps up to 2 passages and saves a search receipt.",
+   "undo": "Delete it under Saved evidence and model comparisons (Review deletion). Deleting also removes the saved copies that depend on it.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/changedNote/Trial.tsx; server/modellab/knowledge/retrieval.py search_snapshot"
+  },
+  "knowledge.note.preview_input": {
+   "kind": "action",
+   "label": "Preview the two model inputs",
+   "does": "Builds the inputs the pinned model will read, with and without the found passages (or one input if none were found), and checks them against the lesson's fixed settings. It generates nothing and saves nothing.",
+   "undo": "Nothing to undo: nothing is saved.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/changedNote/Trial.tsx; server/modellab/knowledge/workflow.py prompt_preview"
+  },
+  "knowledge.note.generate": {
+   "kind": "action",
+   "label": "Generate both replies",
+   "does": "Generates the replies from the previewed inputs with the pinned model (temperature 0, seed 0, 8 new tokens) and saves them as an answer attempt.",
+   "undo": "Delete it under Saved evidence and model comparisons (Review deletion). Deleting also removes the saved copies that depend on it.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/changedNote/Trial.tsx; server/modellab/knowledge/workflow.py compare_work"
+  },
+  "knowledge.note.earlier_id": {
+   "kind": "setting",
+   "label": "Earlier attempt ID",
+   "short": "The full ID of a saved answer attempt from this lesson, to read beside a later one. Only attempts with the same question, model and search settings can be paired.",
+   "choices": [
+    [
+     "A 32-character attempt ID",
+     "Read both private attempts can open it."
+    ],
+    [
+     "Anything else",
+     "The button stays unavailable."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Exactly 32 lower-case hexadecimal characters, different from the other ID. Copy it from the lesson or Knowledge history.",
+   "term": null,
+   "noTermReason": "An identifier of a saved record, not a setting.",
+   "notMeasured": "An identifier, not an amount.",
+   "source": "web/src/features/knowledge/changedNote/Readings.tsx Reopen"
+  },
+  "knowledge.note.later_id": {
+   "kind": "setting",
+   "label": "Later attempt ID",
+   "short": "The full ID of a second saved answer attempt, read beside the earlier one so you can see how the edited note changed the search and reply.",
+   "choices": [
+    [
+     "A 32-character attempt ID",
+     "Read both private attempts can open it."
+    ],
+    [
+     "Anything else",
+     "The button stays unavailable."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Exactly 32 lower-case hexadecimal characters, different from the earlier ID.",
+   "term": null,
+   "noTermReason": "An identifier of a saved record, not a setting.",
+   "notMeasured": "An identifier, not an amount.",
+   "source": "web/src/features/knowledge/changedNote/Readings.tsx Reopen"
+  },
+  "knowledge.practice.case": {
+   "kind": "setting",
+   "label": "Practice question",
+   "short": "Chooses one of the authored questions about the fictional relay notes. Each tests a pattern: a follow-up that needs its subject, combining two rankings, or reordering a shortlist.",
+   "choices": [
+    [
+     "A question",
+     "Shows it, clears the last search and preview, and searches use it."
+    ]
+   ],
+   "defaultValue": "The follow-up question",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The questions the server lists (server/modellab/knowledge/practice/inputs.json).",
+   "term": "Query rewriting",
+   "notMeasured": "A choice of exercise, not an amount.",
+   "source": "web/src/features/knowledge/practice/PracticeScreen.tsx PracticeHome; server/modellab/knowledge/practice_routes.py practice_search"
+  },
+  "knowledge.practice.find": {
+   "kind": "action",
+   "label": "Find passages",
+   "does": "Ranks the fixed practice notes for this question with word search and the local MiniLM, combines the two rankings, reorders the top five and saves all the ranks as a practice attempt.",
+   "undo": "The lab has no button to delete practice attempts; each is a JSON file in the lab's data folder.",
+   "connectsOut": false,
+   "source": "server/modellab/knowledge/practice_routes.py practice_search; server/modellab/knowledge/practice_lesson.py"
+  },
+  "knowledge.practice.review": {
+   "kind": "action",
+   "label": "Review model inputs",
+   "does": "Checks the reviewed Qwen model with Ollama on the lab computer and shows the exact requests for the six answer arms. It generates nothing and saves nothing.",
+   "undo": "Nothing to undo: nothing is saved.",
+   "connectsOut": false,
+   "source": "server/modellab/knowledge/practice_routes.py practice_preview; server/modellab/knowledge/practice_answers.py"
+  },
+  "knowledge.practice.compare": {
+   "kind": "action",
+   "label": "Compare local answers",
+   "does": "Sends the reviewed requests one at a time to the qwen3:0.6b model in Ollama on the lab computer and saves the replies with the ranks as a practice attempt. It refuses if the model or Ollama version differs from the reviewed one.",
+   "undo": "The lab has no button to delete practice attempts; each is a JSON file in the lab's data folder.",
+   "connectsOut": false,
+   "source": "server/modellab/knowledge/practice_routes.py practice_answer; server/modellab/knowledge/practice_answers.py"
+  },
+  "knowledge.practice.words": {
+   "kind": "setting",
+   "label": "Question as asked",
+   "short": "Switches between the two saved rank lists: one searched with the question as asked, one with the question rewritten to name the subject from the earlier message.",
+   "choices": [
+    [
+     "Question as asked",
+     "Shows the ranks for the original words."
+    ],
+    [
+     "Resolved question",
+     "Shows the ranks for the rewritten words."
+    ]
+   ],
+   "defaultValue": "The side shown first for this attempt",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Shown only when a rewritten question exists. It only changes what this page shows from evidence already saved; nothing is computed, sent or saved.",
+   "term": "Query rewriting",
+   "notMeasured": "A view of saved numbers, not an amount to measure.",
+   "source": "web/src/features/knowledge/practice/PracticeScreen.tsx Reading"
+  },
+  "knowledge.practice.arm": {
+   "kind": "setting",
+   "label": "Passages given to Qwen",
+   "short": "Chooses which saved answer arm to read: which passages Qwen was given (none, fused, reranked, the known supporting one, or the stricter prompt) and what it replied.",
+   "choices": [
+    [
+     "An arm",
+     "Shows the passages it was given, its reply and the review of that reply."
+    ]
+   ],
+   "defaultValue": "Reranked passages",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The arms saved in this attempt. It only changes what this page shows from evidence already saved; nothing is computed, sent or saved.",
+   "term": "Comparison arm",
+   "notMeasured": "A view of saved numbers, not an amount to measure.",
+   "source": "web/src/features/knowledge/practice/PracticeScreen.tsx AnswerReading"
+  }
+ },
+ "drafts": []
+}

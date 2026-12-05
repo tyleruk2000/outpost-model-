@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { type ChangeEvent, useState } from "react";
+import { Explained } from "../../components/ControlHelp";
 import { number, Table } from "./Teaching";
 import type { Candidate, MiniLMEncoding } from "./types";
 
@@ -7,9 +8,9 @@ const pageSize = 16;
 function PageNav({ label, page, count, onPage }: { label: string; page: number; count: number; onPage: (page: number) => void }) {
   if (count <= pageSize) return null;
   return <div className="kb-actions">
-    <button type="button" className="button button--small" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous {label}</button>
+    <button type="button" className="button button--small" data-no-explain="paging" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous {label}</button>
     <span>{page * pageSize + 1}–{Math.min(count, (page + 1) * pageSize)} of {count}</span>
-    <button type="button" className="button button--small" disabled={(page + 1) * pageSize >= count} onClick={() => onPage(page + 1)}>Next {label}</button>
+    <button type="button" className="button button--small" data-no-explain="paging" disabled={(page + 1) * pageSize >= count} onClick={() => onPage(page + 1)}>Next {label}</button>
   </div>;
 }
 
@@ -19,6 +20,8 @@ function WordPieces({ label, encoding, coordinate }: { label: string; encoding: 
   const current = encoding.stretches[stretch]!;
   const rows = current.input_ids.slice(page * pageSize, (page + 1) * pageSize);
   const real = current.content_end - current.content_start + 2;
+  const chooseStretch = (event: ChangeEvent<HTMLSelectElement>) => { setStretch(Number(event.target.value)); setPage(0); };
+  const stretchOptions = encoding.stretches.map((_, index) => <option key={index} value={index}>Stretch {index + 1}</option>);
   const piece = (i: number) => {
     if (i === 0) return encoding.pieces[0];
     if (i >= real) return "[PAD]";
@@ -31,11 +34,11 @@ function WordPieces({ label, encoding, coordinate }: { label: string; encoding: 
       <p>{encoding.content_count} content pieces · {encoding.stretches.length} stretches · {encoding.retained_utf16_units} UTF-16 units read
         {" · "}{encoding.omitted_utf16_units} omitted
         {encoding.invalid_reason && (encoding.invalid_reason === "empty" ? " · No content pieces" : " · Vector norm too close to zero")}</p>
-      {encoding.stretches.length > 1 && <label>{label} stretch
-        <select value={stretch} onChange={event => { setStretch(Number(event.target.value)); setPage(0); }}>
-          {encoding.stretches.map((_, index) => <option key={index} value={index}>Stretch {index + 1}</option>)}
-        </select>
-      </label>}
+      {encoding.stretches.length > 1 && (label === "Question" ? <Explained id="knowledge.minilm.question_stretch">
+        {control => <label>Question stretch<select {...control} value={stretch} onChange={chooseStretch}>{stretchOptions}</select></label>}
+      </Explained> : <Explained id="knowledge.minilm.passage_stretch">
+        {control => <label>Passage stretch<select {...control} value={stretch} onChange={chooseStretch}>{stretchOptions}</select></label>}
+      </Explained>)}
       <p className="section__note">Rows are the actual padded model input. A mask of 1 includes a position in the mean. A literal [PAD] in the source can still be a real position.</p>
       <Table label={`${label} stretch pieces and mask`} headings={["Position", "Piece", "ID", "Attention mask"]}>
         {rows.map((id, index) => {
@@ -65,15 +68,17 @@ export function MiniLMEvidenceView({ query, candidate }: { query: MiniLMEncoding
       <WordPieces label="Question" encoding={query} coordinate={coordinate} />
       <WordPieces label="Passage" encoding={passage} coordinate={coordinate} />
     </div>
-    <label>MiniLM vector coordinate <select value={coordinate} onChange={event => inspect(Number(event.target.value))}>
-      {query.coordinates.map((_, index) => <option key={index} value={index}>{index + 1}</option>)}
-    </select></label>
+    <Explained id="knowledge.minilm.coordinate">
+      {control => <label>MiniLM vector coordinate <select {...control} value={coordinate} onChange={event => inspect(Number(event.target.value))}>
+        {query.coordinates.map((_, index) => <option key={index} value={index}>{index + 1}</option>)}
+      </select></label>}
+    </Explained>
     <p className="num">Coordinate {coordinate + 1} multiplies {number(query.coordinates[coordinate])} × {number(passage.coordinates[coordinate])} = {number(product(coordinate))}.</p>
     <Table label="Saved MiniLM vector coordinates" headings={["Coordinate", "Question", "Passage", "Product"]}>
       {coordinates.map((value, index) => {
         const i = page * pageSize + index;
         return <tr key={i} data-selected={i === coordinate}>
-          <th scope="row"><button type="button" className="button button--small" aria-pressed={i === coordinate}
+          <th scope="row"><button type="button" className="button button--small" aria-pressed={i === coordinate} data-no-explain="selection"
             onClick={() => inspect(i)}>{i + 1}</button></th>
           <td>{value}</td><td>{passage.coordinates[i]}</td><td>{number(product(i))}</td>
         </tr>;

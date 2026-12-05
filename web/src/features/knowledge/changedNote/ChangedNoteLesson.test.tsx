@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { fakeFetch } from "../../../test/fakes";
+import { expectEveryControlExplained } from "../../../test/explained";
 import { renderWithApp } from "../../../test/render";
 import { ChangedNoteLesson } from "./ChangedNoteLesson";
 import { comparison, digest, job, model, preview, search, snapshot } from "../testEvidence";
@@ -76,6 +77,7 @@ it("keeps the original publication through a failed refresh and saves distinct s
   fireEvent.change(await screen.findByLabelText("Answer model run"),{target:{value:model.run_id}});
   await click("Pin answer model");
   await trial("Original index",true);
+  expectEveryControlExplained();
   await click("Draft the edited edition"); await click("Import lesson notes and preview");
   expect(await screen.findByRole("button",{name:"Publish edited edition"})).toBeDisabled();
   await trial("Stale index",true);

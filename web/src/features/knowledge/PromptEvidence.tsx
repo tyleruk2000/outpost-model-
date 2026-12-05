@@ -40,7 +40,7 @@ export function PromptEvidence({ preview, level, inspected, search, results, sel
   if (!arm) return null;
   return <div className="kb-stack">
     <div className="kb-actions" role="group" aria-label="Input arm">
-      {preview.arms.map(item => <button className="button button--small" key={item.name} type="button"
+      {preview.arms.map(item => <button className="button button--small" key={item.name} type="button" data-no-explain="view"
         aria-pressed={item.name === arm.name} onClick={() => (onArmChange ?? setArm)(item.name)}>{armTitle[item.name]}</button>)}
     </div>
     <InputArm key={`${arm.name}/${inspected ?? ""}`} arm={arm} preview={preview} level={level} inspected={inspected} search={searchForInput(preview, search)} results={results} onInspect={onInspect} />
@@ -97,6 +97,12 @@ function InputArm({ arm, preview, level, inspected, search, results, onInspect }
   }), [arm.segments, arm.pieces, byteRanges, context.input_tokens, context.omitted_input_tokens]);
   const label = (item: PromptArm["segments"][number]) => item.chunk_id ?
     `Reference [${arm.included_chunk_ids.indexOf(item.chunk_id) + 1}]` : segmentCopy[item.kind] ?? item.kind;
+  /** Select one input token and the segment whose bytes it overlaps. */
+  const choosePiece = (index: number, item: { byte_start: number; byte_end: number }) => {
+    setPiece(index);
+    const hit = byteRanges.findIndex(span => item.byte_start < span.end && item.byte_end > span.start);
+    if (hit >= 0) setSegment(hit);
+  };
   const chooseSegment = (index: number) => {
     setSegment(index);
     setPiece(null);
@@ -110,7 +116,7 @@ function InputArm({ arm, preview, level, inspected, search, results, onInspect }
       <p>{results === undefined ? "Previewing prepares the input without generating a reply." :
         "The saved attempt does not confirm that this input reached the model."} Choose a segment to see its source.</p>}
     <div className="kb-actions" role="group" aria-label="Input segments">
-      {arm.segments.map((item, index) => <button type="button" key={index} className="button button--small kb-segment-control" data-kind={item.kind}
+      {arm.segments.map((item, index) => <button type="button" key={index} className="button button--small kb-segment-control" data-kind={item.kind} data-no-explain="selection"
         aria-pressed={index === segment} onClick={() => chooseSegment(index)}>{label(item)}</button>)}
     </div>
     <svg viewBox="0 0 100 10" preserveAspectRatio="none" role="img" className="kb-span-map"
@@ -132,7 +138,7 @@ function InputArm({ arm, preview, level, inspected, search, results, onInspect }
         <div><dt>In first window</dt><dd>{segmentReadings[segment]?.retained ?? "Unavailable"}</dd></div>
       </dl>
       <Text label="Selected segment text">{codePoints(arm.text, arm.segments[segment].start, arm.segments[segment].end)}</Text>
-      {sourceId && <div>{onInspect ? <button type="button" className="button button--small" onClick={() => onInspect(sourceId)}>
+      {sourceId && <div>{onInspect ? <button type="button" className="button button--small" data-no-explain="navigation" onClick={() => onInspect(sourceId)}>
         Inspect this passage in search
       </button> : <Link to={knowledgePath("searches", preview.search_id)}>Open the original saved search</Link>}</div>}
     </section>}
@@ -223,17 +229,13 @@ function InputArm({ arm, preview, level, inspected, search, results, onInspect }
         {arm.pieces.slice(page * piecePageSize, (page + 1) * piecePageSize).map((item, i) => {
           const index = i + page * piecePageSize;
           const inSegment = range && item.byte_start < range.end && item.byte_end > range.start;
-          return <button key={index} type="button" className="button button--small kb-piece" data-in-range={Boolean(inSegment)}
-            aria-pressed={piece === index} aria-label={`Input token ${index + 1}, ID ${item.id}`} onClick={() => {
-              setPiece(index);
-              const hit = byteRanges.findIndex(span => item.byte_start < span.end && item.byte_end > span.start);
-              if (hit >= 0) setSegment(hit);
-            }}><code>{JSON.stringify(item.text)}</code><small>{item.id}</small></button>;
+          return <button key={index} type="button" className="button button--small kb-piece" data-in-range={Boolean(inSegment)} data-no-explain="selection"
+            aria-pressed={piece === index} aria-label={`Input token ${index + 1}, ID ${item.id}`} onClick={() => choosePiece(index, item)}><code>{JSON.stringify(item.text)}</code><small>{item.id}</small></button>;
         })}
       </div>
-      <div className="kb-actions"><button type="button" className="button button--small" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous tokens</button>
+      <div className="kb-actions"><button type="button" className="button button--small" data-no-explain="paging" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous tokens</button>
         <span>{page * piecePageSize + 1}–{Math.min((page + 1) * piecePageSize, arm.pieces.length)} of {arm.pieces.length}</span>
-        <button type="button" className="button button--small" disabled={(page + 1) * piecePageSize >= arm.pieces.length} onClick={() => setPage(page + 1)}>Next tokens</button></div>
+        <button type="button" className="button button--small" data-no-explain="paging" disabled={(page + 1) * piecePageSize >= arm.pieces.length} onClick={() => setPage(page + 1)}>Next tokens</button></div>
       <Table label="Exact token pieces and byte spans" headings={["Position", "ID", "Piece", "Byte start", "Byte end", "Kind", "First window"]}>
         {arm.pieces.slice(page * piecePageSize, (page + 1) * piecePageSize).map((item, i) => {
           const index = i + page * piecePageSize;

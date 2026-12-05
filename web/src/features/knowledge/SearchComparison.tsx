@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Link } from "react-router";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { evidenceQuery, knowledgePath } from "./api";
 import { Projection } from "./Projection";
@@ -49,6 +50,7 @@ export function SearchComparison({ ids, level }: { ids: string[]; level: Level }
 
 function RankReview({ receipts, chunks, level }: { receipts: SearchReceipt[]; chunks: Chunk[]; level: Level }) {
   const title = useId();
+  const grading = useExplained("knowledge.compare.grade");
   const [grades, setGrades] = useState<Record<string, Grade>>({});
   const [holdback, setHoldback] = useState(false);
   const [revealed, reveal] = useState(false);
@@ -78,19 +80,25 @@ function RankReview({ receipts, chunks, level }: { receipts: SearchReceipt[]; ch
     </Table>
     <p className="section__note">For a held-back question, choose it before tuning search. Read the passages and grade which ones support an answer before revealing the ranks. Grades stay in this comparison while it is open.</p>
     {!revealed && <>
-      <label className="kb-check"><input type="checkbox" checked={holdback} onChange={event => setHoldback(event.target.checked)} />
-        Question was held back before choosing search settings
-      </label>
+      <Explained id="knowledge.compare.holdback">
+        {control => <label className="kb-check"><input {...control} type="checkbox" checked={holdback} onChange={event => setHoldback(event.target.checked)} />
+          Question was held back before choosing search settings
+        </label>}
+      </Explained>
+      <ControlHelp {...grading.help} />
       <Table label="Author relevance grades" headings={["Saved passage", "Grade"]}>
         {visible.map(chunk => <tr key={chunk.id}>
-          <th scope="row"><code>{short(chunk.id)}</code><p className="kb-wrap">{chunk.text}</p></th>
-          <td><select aria-label={`Relevance for passage ${short(chunk.id)}`} value={grades[chunk.id] ?? ""}
+          <th scope="row" id={`${title}-${chunk.id}`}><code>{short(chunk.id)}</code><p className="kb-wrap">{chunk.text}</p></th>
+          <td><select aria-label="Relevance for this passage" data-explain="knowledge.compare.grade"
+            aria-describedby={`${grading.help.describedId} ${title}-${chunk.id}`} value={grades[chunk.id] ?? ""}
             onChange={event => setGrades(old => ({ ...old, [chunk.id]: event.target.value as Grade }))}>
             {(["", "0", "1", "2"] as const).map(value => <option key={value} value={value}>{gradeLabels[value]}</option>)}
           </select></td>
         </tr>)}
       </Table>
-      <button type="button" className="button" onClick={() => reveal(true)}>Reveal ranks and evaluate</button>
+      <Explained action="knowledge.compare.reveal">
+        {control => <button {...control} type="button" className="button" onClick={() => reveal(true)}>Reveal ranks and evaluate</button>}
+      </Explained>
     </>}
     <p>{judged.length} of {chunks.length} passages judged · {chunks.length - judged.length} unknown · {relevant.length} known to support the answer</p>
     {revealed && <>
@@ -109,7 +117,7 @@ function RankReview({ receipts, chunks, level }: { receipts: SearchReceipt[]; ch
       <p className="section__note">Unknown passages may support the answer. These counts describe the grades you entered for one question and the ranked passages the methods selected.</p>
       <Table label="Ranks by stable passage ID" headings={["Saved passage", "Relevance", ...methods.map(method => retrievalTitle[method])]}>
         {visible.map(chunk => <tr key={chunk.id} data-selected={chunk.id === selected}>
-          <th scope="row"><button type="button" className="button button--small" aria-pressed={chunk.id === selected}
+          <th scope="row"><button type="button" className="button button--small" aria-pressed={chunk.id === selected} data-no-explain="selection"
             onClick={() => setSelected(chunk.id)}>Inspect {short(chunk.id)}</button><p className="kb-wrap">{chunk.text}</p></th>
           <td>{gradeLabels[grades[chunk.id] ?? ""]}</td>
           {receipts.map(receipt => {
@@ -132,9 +140,9 @@ function RankReview({ receipts, chunks, level }: { receipts: SearchReceipt[]; ch
       </details>)}
     </>}
     {chunks.length > rowsPerPage && <div className="kb-actions">
-      <button type="button" className="button button--small" disabled={!page} onClick={() => setPage(page - 1)}>Previous comparison passages</button>
+      <button type="button" className="button button--small" data-no-explain="paging" disabled={!page} onClick={() => setPage(page - 1)}>Previous comparison passages</button>
       <span>{page * rowsPerPage + 1}–{Math.min(chunks.length, (page + 1) * rowsPerPage)} of {chunks.length}</span>
-      <button type="button" className="button button--small" disabled={(page + 1) * rowsPerPage >= chunks.length}
+      <button type="button" className="button button--small" data-no-explain="paging" disabled={(page + 1) * rowsPerPage >= chunks.length}
         onClick={() => setPage(page + 1)}>Next comparison passages</button>
     </div>}
   </section>;

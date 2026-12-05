@@ -85,8 +85,10 @@ test("follows real notes through search, exact native input and saved RAG answer
   expect(searchReceipt.selected_chunk_ids[0]).toBe(searchReceipt.candidates[0].chunk_id);
   await expect(searchOnly.getByText(/The search matched .* in this passage/)).toBeVisible();
   // Change the RAG selection while holding the original search and its top-three baseline fixed.
-  await page.getByRole("checkbox", { name: "Include rank 1 in model input", exact: true }).press("Space");
-  await page.getByRole("checkbox", { name: "Include rank 4 in model input", exact: true }).press("Space");
+  await page.getByRole("table", { name: "Ranked passage scores" }).getByRole("row").filter({ has: page.getByRole("rowheader", { name: "1", exact: true }) })
+    .getByRole("checkbox", { name: "Include in model input", exact: true }).press("Space");
+  await page.getByRole("table", { name: "Ranked passage scores" }).getByRole("row").filter({ has: page.getByRole("rowheader", { name: "4", exact: true }) })
+    .getByRole("checkbox", { name: "Include in model input", exact: true }).press("Space");
   const excludedRank = searchReceipt.candidates[0];
   const includedRank = searchReceipt.candidates[3];
   await captureStage("search");
@@ -258,8 +260,8 @@ test("follows real notes through search, exact native input and saved RAG answer
   expect(missingReceipt).toMatchObject({ question: "Saffron meteor", no_match_reason: "no_matching_terms", selected_chunk_ids: [] });
   await activate("Build model input");
   await expect(page.getByText(/There are no selected passages/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Preview model input" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Compare answers" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Preview model input", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Compare answers", exact: true })).toBeDisabled();
   await expect(page.getByRole("region", { name: "Reviewed model input" })).toHaveCount(0);
   expect(followupPosts).toEqual(["/api/knowledge/search"]);
   expect(await (await request.get(`/api/knowledge/comparisons/${status.result_id}`)).json()).toEqual(original);

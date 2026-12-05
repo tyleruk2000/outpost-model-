@@ -46,7 +46,7 @@ test("edits a real note and compares old, refreshed and deletion snapshots with 
   };
   const trial = async (label:string,fact:string|null) => {
     const region = page.getByRole("region",{name:label,exact:true});
-    await region.getByLabel("My prediction (optional)").fill(fact ?? "An empty search");
+    await region.getByLabel("My prediction (optional)", { exact: true }).fill(fact ?? "An empty search");
     await region.getByRole("checkbox").check();
     await press(label === "Stale index" ? "Search the old snapshot" : "Search this snapshot");
     if (fact) {

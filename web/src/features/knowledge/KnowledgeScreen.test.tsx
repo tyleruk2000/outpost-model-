@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { expect, it } from "vitest";
 import { fakeFetch, type Routes as Replies } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { KnowledgeScreen } from "./KnowledgeScreen";
 import { catalogue, comparison, datasetId, digest, ids, job, model, preview, search, snapshot } from "./testEvidence";
@@ -49,6 +50,7 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   await user.click(button("Save document snapshot"));
   const snapshotEvidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
   expect(await within(snapshotEvidence).findByText("1.25 s")).toBeVisible();
+  expectEveryControlExplained();
 
   await user.click(await screen.findByRole("button", { name: /Find passages stage/ }));
   await user.type(screen.getByLabelText("Question"), search.question);
@@ -56,6 +58,7 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   const ranked = within(await screen.findByRole("region", { name: "Search only" }));
   expect(ranked.getByText("Falcon 🪶 uses three servers.")).toBeVisible();
   expect(ranked.getByText("The search matched “servers” in this passage.")).toBeVisible();
+  expectEveryControlExplained();
   await user.click(button(/Prepare documents stage/));
   expect(within(snapshotEvidence).getByText("Preparation wall time").parentElement).toHaveTextContent("1.25 s");
   await user.click(button(/Build model input stage/));
@@ -69,6 +72,7 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   expect(within(actions).getByRole("button", { name: "Compare answers" })).toBeDisabled();
   await user.click(screen.getByText("Sampling settings", { exact: true }));
   expect(screen.getByLabelText("Sampling top-k")).toHaveAttribute("placeholder", "All candidates");
+  expectEveryControlExplained();
   await user.click(await screen.findByRole("button", { name: "Preview model input" }));
   expect(await screen.findByText(/Model input preview · Model with RAG/)).toBeVisible();
   expect(within(actions).getByText("Input checked. Compare answers when ready.")).toBeVisible();
@@ -341,7 +345,7 @@ it.each([null, 7])("connects to local Ollama only when asked and submits samplin
   await user.click(button("Connect to local Ollama"));
   await user.selectOptions(await screen.findByLabelText("Installed Ollama model"), ollama.model);
   expect(button("Preview model input")).toBeDisabled();
-  await user.click(screen.getByLabelText(/I agree to send/));
+  await user.click(screen.getByRole("checkbox", { name: "I agree to send the question and selected passages to this local Ollama service when I generate." }));
   if (topK !== null) await user.type(sampling, String(topK));
   await user.click(button("Preview model input"));
   await screen.findByRole("region", { name: "Reviewed model input" });
@@ -362,7 +366,7 @@ it("submits an explicit native sampling limit", async () => {
   await user.click(button(/Build model input stage/));
   await user.click(screen.getByText("Sampling settings", { exact: true }));
   await user.type(screen.getByLabelText("Sampling top-k"), "11");
-  await user.click(screen.getByLabelText(/I agree to use the private material/));
+  await user.click(screen.getByRole("checkbox", { name: "I agree to use the private material in this experiment and save its local evidence." }));
   await user.click(button("Preview model input"));
   const call = net.mock.calls.find(([url]) => url === base + "/prompt-preview");
   expect(requestBody(call?.[1])).toMatchObject({ model: { kind: "native" }, generation: { top_k: 11 } });
@@ -407,9 +411,10 @@ it.each([
         generation: { ...preview.generation, top_k: 7 } }, arms: [{ ...comparison.arms[0], output: "Two servers." }] } },
   });
   await user.click(await screen.findByText("Saved evidence and model comparisons"));
-  await user.click(await screen.findByRole("checkbox", { name: "Compare attempt cccccccc" }));
+  await user.click(await screen.findByRole("checkbox", { name: "Compare this attempt", description: /cccccccc/ }));
   await user.click(button("Next answer attempts"));
-  await user.click(await screen.findByRole("checkbox", { name: "Compare attempt 11111111" }));
+  await user.click(await screen.findByRole("checkbox", { name: "Compare this attempt", description: /11111111/ }));
+  expectEveryControlExplained();
   await user.click(button("Compare two saved attempts"));
   const pair = await screen.findByRole("region", { name: "Comparison of two saved attempts" });
   expect(pair).toHaveTextContent("Three servers [1].");
@@ -479,7 +484,7 @@ it.each([false, true])("aligns all three methods only on identical saved inputs 
   }, "/knowledge/searches/" + ids.search);
   await user.click(await screen.findByText("Saved evidence and model comparisons"));
   for (const id of [ids.search, scratchId, minilmId])
-    await user.click(await screen.findByRole("checkbox", { name: `Compare search ${id.slice(0, 8)}` }));
+    await user.click(await screen.findByRole("checkbox", { name: "Compare this search", description: new RegExp(id.slice(0, 8)) }));
   await user.click(button("Compare three saved searches"));
   if (mismatch) {
     expect(await screen.findByText(/These searches have different top-k values/)).toBeVisible();
@@ -489,9 +494,10 @@ it.each([false, true])("aligns all three methods only on identical saved inputs 
     const inputs = within(area).getByRole("table", { name: "Saved scoring inputs" });
     expect(within(inputs).getByRole("row", { name: /scratch encoder/i })).toHaveTextContent(/scratch-practice.*24.*dddddddd/);
     expect(within(inputs).getByRole("row", { name: /MiniLM/i })).toHaveTextContent(/1110a243.*fp32-eager-rust-wordpiece-stretches-v1/);
-    await user.selectOptions(await within(area).findByLabelText("Relevance for passage dddddddd"), "2");
+    await user.selectOptions(await within(area).findByRole("combobox", { name: "Relevance for this passage", description: /dddddddd/ }), "2");
+    expectEveryControlExplained();
     expect(within(area).queryByRole("table", { name: "Ranks by stable passage ID" })).not.toBeInTheDocument();
-    await user.click(within(area).getByLabelText(/Question was held back/));
+    await user.click(within(area).getByLabelText("Question was held back before choosing search settings"));
     await user.click(within(area).getByRole("button", { name: "Reveal ranks and evaluate" }));
     expect(within(area).getByRole("table", { name: "Ranks by stable passage ID" })).toHaveTextContent("An owl sleeps.");
     expect(within(area).getByRole("table", { name: "Held-back question evaluation" })).toHaveTextContent("Unjudged in top-k");

@@ -379,3 +379,7 @@
 @media (max-width: 48rem) {
   .kb-coordinate-map { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
+
+/* A control with its explanation below it, in a row of fields. */
+.kb-fields > .explained { flex: 1 1 14rem; min-inline-size: min(100%, 11rem); align-self: start; }
+.kb-actions > .explained { flex: 0 1 22rem; justify-items: start; }

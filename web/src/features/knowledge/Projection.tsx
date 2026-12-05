@@ -1,3 +1,4 @@
+import { Explained } from "../../components/ControlHelp";
 import { VisualReading } from "../../components/VisualReading";
 import { useRef, useState } from "react";
 import { number, short, Table } from "./Teaching";
@@ -47,7 +48,7 @@ export function Projection({ projection, space, candidates, inspected, chosen, l
       <Table label="Available first-axis coordinates" headings={["Item", "PCA 1"]}>
         {space.query && <tr><th scope="row">Question</th><td>{space.query.coordinates[0]}</td></tr>}
         {space.points.slice(page * pointsPerPage, (page + 1) * pointsPerPage).map(point =>
-          <tr key={point.chunk_id}><th scope="row"><button type="button" className="button button--small"
+          <tr key={point.chunk_id}><th scope="row"><button type="button" className="button button--small" data-no-explain="selection"
             onClick={() => onInspect(point.chunk_id)}>Inspect {short(point.chunk_id)}</button></th><td>{point.coordinates[0]}</td></tr>)}
       </Table>
       <Pages page={page} total={space.points.length} onPage={setPage} />
@@ -100,21 +101,29 @@ export function Projection({ projection, space, candidates, inspected, chosen, l
       limits="Nearness on this small map can differ from similarity in the full vector space. A cluster does not prove that the encoder understands a subject, that a passage answers the question or that the answer model will use it correctly."
     />
     {(has3D || space) && <div className="kb-actions" role="group" aria-label="Passage map dimensions">
-      <button type="button" className="button button--small" aria-pressed={!in3D} onClick={() => setMode("2D")}>2D passage map</button>
-      <button type="button" className="button button--small" aria-pressed={in3D} disabled={!has3D}
+      <button type="button" className="button button--small" aria-pressed={!in3D} data-no-explain="view" onClick={() => setMode("2D")}>2D passage map</button>
+      <button type="button" className="button button--small" aria-pressed={in3D} disabled={!has3D} data-no-explain="view"
         onClick={() => setMode("3D")}>3D passage map</button>
       {!has3D && <span className="section__note">The passage vectors have no independent third axis.</span>}
     </div>}
     {in3D && <div className="kb-fields">
-      <label>Rotate map horizontally<input type="range" min={-180} max={180} step={5} value={azimuth}
-        onChange={event => setAzimuth(Number(event.target.value))} /></label>
-      <label>Rotate map vertically<input type="range" min={-90} max={90} step={5} value={elevation}
-        onChange={event => setElevation(Number(event.target.value))} /></label>
-      <label>Zoom map<input type="range" min={50} max={200} step={10} value={zoom}
-        onChange={event => setZoom(Number(event.target.value))} /></label>
-      <button type="button" className="button button--small" onClick={() => {
-        setAzimuth(initialAzimuth); setElevation(initialElevation); setZoom(100);
-      }}>Reset 3D view</button>
+      <Explained id="knowledge.map.azimuth">
+        {control => <label>Rotate map horizontally<input {...control} type="range" min={-180} max={180} step={5} value={azimuth}
+          onChange={event => setAzimuth(Number(event.target.value))} /></label>}
+      </Explained>
+      <Explained id="knowledge.map.elevation">
+        {control => <label>Rotate map vertically<input {...control} type="range" min={-90} max={90} step={5} value={elevation}
+          onChange={event => setElevation(Number(event.target.value))} /></label>}
+      </Explained>
+      <Explained id="knowledge.map.zoom">
+        {control => <label>Zoom map<input {...control} type="range" min={50} max={200} step={10} value={zoom}
+          onChange={event => setZoom(Number(event.target.value))} /></label>}
+      </Explained>
+      <Explained action="knowledge.map.reset">
+        {control => <button {...control} type="button" className="button button--small" onClick={() => {
+          setAzimuth(initialAzimuth); setElevation(initialElevation); setZoom(100);
+        }}>Reset 3D view</button>}
+      </Explained>
     </div>}
     <p className="section__note">Select a passage dot to see its source text, score and vector. Use the arrow keys to move between passage ranks.</p>
     <svg className="kb-projection-chart" viewBox={`0 0 ${width} ${height}`} role="group" aria-label={mapName}>
@@ -133,7 +142,7 @@ export function Projection({ projection, space, candidates, inspected, chosen, l
         const selected = point.chunk_id === inspected;
         const description = point.rank === null ? `Passage ${short(point.chunk_id)}` : `Passage at rank ${point.rank}`;
         return <g key={point.chunk_id} ref={node => { if (node) refs.current.set(point.chunk_id, node); else refs.current.delete(point.chunk_id); }}
-          role="button" aria-label={`${description} on the ${in3D ? "3D " : ""}map`}
+          role="button" data-no-explain="selection" aria-label={`${description} on the ${in3D ? "3D " : ""}map`}
           aria-pressed={selected} data-projection-x={point.x} data-projection-y={point.y}
           data-projection-z={point.z} tabIndex={point.index === anchorIndex ? 0 : -1} className="kb-projection-point"
           transform={`translate(${point.screen.x}, ${point.screen.y})`} onClick={() => go(point.chunk_id, point.index)}
@@ -170,7 +179,7 @@ export function Projection({ projection, space, candidates, inspected, chosen, l
           {in3D && <td>{query.z}</td>}<td>—</td><td>—</td></tr>}
         {ranked.slice(page * pointsPerPage, (page + 1) * pointsPerPage).map((point, index) =>
           <tr key={point.chunk_id} data-selected={point.chunk_id === inspected}>
-            <th scope="row"><button type="button" className="button button--small" aria-pressed={point.chunk_id === inspected}
+            <th scope="row"><button type="button" className="button button--small" aria-pressed={point.chunk_id === inspected} data-no-explain="selection"
               onClick={() => go(point.chunk_id, page * pointsPerPage + index)}>Inspect mapped {point.rank === null ? short(point.chunk_id) : `rank ${point.rank}`}</button></th>
             <td>{point.x}</td><td>{point.y}</td>{in3D && <td>{point.z}</td>}
             <td>{number(point.score)}</td><td>{chosen.includes(point.chunk_id) ? "Selected" : "—"}</td>
@@ -184,9 +193,9 @@ export function Projection({ projection, space, candidates, inspected, chosen, l
 function Pages({ page, total, onPage }: { page: number; total: number; onPage: (value: number) => void }) {
   if (total <= pointsPerPage) return null;
   return <div className="kb-actions">
-    <button className="button button--small" type="button" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous mapped passages</button>
+    <button className="button button--small" type="button" data-no-explain="paging" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous mapped passages</button>
     <span>{page * pointsPerPage + 1}–{Math.min(total, (page + 1) * pointsPerPage)} of {total}</span>
-    <button className="button button--small" type="button" disabled={(page + 1) * pointsPerPage >= total}
+    <button className="button button--small" type="button" data-no-explain="paging" disabled={(page + 1) * pointsPerPage >= total}
       onClick={() => onPage(page + 1)}>Next mapped passages</button>
   </div>;
 }

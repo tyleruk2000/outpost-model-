@@ -157,7 +157,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
 
   return <>
     <nav className="kb-stages" aria-label="Knowledge-base stages">
-      {stages.map((item, i) => <button key={item.name} type="button" className="kb-stage"
+      {stages.map((item, i) => <button key={item.name} type="button" className="kb-stage" data-no-explain="navigation"
         aria-label={`${item.name} stage`} aria-current={stage === i ? "step" : undefined}
         onClick={() => goTo(i as Stage)}>
         <span className="kb-step" aria-hidden="true">{i + 1}</span><span>{item.name}</span>
@@ -176,7 +176,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     {visited.includes(0) && <div hidden={stage !== 0} className="kb-stack">
       <Preparation snapshot={snapshot.data} preparationJob={preparationJob} waiting={snapshot.isLoading} level={level} busy={busy} onJob={onJob} />
       {snapshot.data && <div className="kb-panel">
-        <div className="kb-actions"><button type="button" className="button button--primary" onClick={() => goTo(1)}>Continue to search</button>
+        <div className="kb-actions"><button type="button" className="button button--primary" data-no-explain="navigation" onClick={() => goTo(1)}>Continue to search</button>
           <Link to={knowledgePath("snapshots", snapshot.data.id)}>Link to this snapshot</Link></div>
         {actions("snapshots", snapshot.data)}
       </div>}
@@ -198,7 +198,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
       {comparison.data && (revision !== answerRevision || !current || comparison.data.search_id !== searchId || activeJob(work.query.data) || comparison.data.preview.model.kind !== model?.kind) && <p className="note">This saved answer keeps its original inputs. The current controls may describe another attempt.</p>}
       <Answers comparison={comparison.data} currentSearch={searchId} waiting={comparison.isLoading} level={level} onInspect={inspect}
         actions={comparison.data && <>
-          <div className="kb-actions"><button type="button" className="button" onClick={() => goTo(2)}>Try another answer model</button>
+          <div className="kb-actions"><button type="button" className="button" data-no-explain="navigation" onClick={() => goTo(2)}>Try another answer model</button>
             <Link to={knowledgePath("comparisons", comparison.data.id)}>Link to this saved attempt</Link></div>
           {actions("comparisons", comparison.data)}
         </>} />

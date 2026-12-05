@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import { Link } from "react-router";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { formatBytes } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
@@ -20,6 +21,7 @@ type Props = {
 export function Preparation({ snapshot, preparationJob, waiting, level, busy, onJob }: Props) {
   const query = useQuery(datasetsQuery);
   const shortPresetHelp = useId();
+  const shortPreset = useExplained("knowledge.prepare.short_preset", "action");
   const [datasetId, setDatasetId] = useState(snapshot?.dataset.id ?? "");
   const [size, setSize] = useState(String(snapshot?.recipe.size ?? 600));
   const [overlap, setOverlap] = useState(String(snapshot?.recipe.overlap ?? 80));
@@ -46,32 +48,48 @@ export function Preparation({ snapshot, preparationJob, waiting, level, busy, on
       {query.isSuccess && !datasets.length && <Empty title="No ready datasets" hint="Import local documents or prepare a dataset first." />}
       <form className="kb-stack" onSubmit={event => { event.preventDefault(); if (valid && !busy) { save.reset(); preview.mutate(request); } }}>
         <fieldset disabled={busy || preview.isPending || save.isPending} className="kb-fields">
-          <label>Ready dataset<select value={datasetId} onChange={event => {
-            setDatasetId(event.target.value); setConsent(false); preview.reset(); save.reset();
-          }}>
-            <option value="">Choose a ready dataset</option>
-            {datasetId && !dataset && <option value={datasetId} disabled>Saved dataset {short(datasetId)} unavailable</option>}
-            {datasets.map(item => <option key={item.id} value={item.id}>{item.name}{item.private ? " · Private" : ""}</option>)}
-          </select></label>
-          <label>Chunk size (characters)<input type="number" min={32} max={2000} value={size} required
-            onChange={event => { setSize(event.target.value); preview.reset(); }} /></label>
-          <label>Overlap (characters)<input type="number" min={0} max={Math.floor(Number(size) / 2)} value={overlap} required
-            onChange={event => { setOverlap(event.target.value); preview.reset(); }} /></label>
-          <button className="button button--small kb-field-action" type="button" aria-describedby={shortPresetHelp} onClick={() => {
-            setSize("48"); setOverlap("8"); preview.reset(); save.reset();
-          }}>Use shorter passages for the scratch embedding model</button>
+          <Explained id="knowledge.prepare.dataset">
+            {control => <label>Ready dataset<select {...control} value={datasetId} onChange={event => {
+              setDatasetId(event.target.value); setConsent(false); preview.reset(); save.reset();
+            }}>
+              <option value="">Choose a ready dataset</option>
+              {datasetId && !dataset && <option value={datasetId} disabled>Saved dataset {short(datasetId)} unavailable</option>}
+              {datasets.map(item => <option key={item.id} value={item.id}>{item.name}{item.private ? " · Private" : ""}</option>)}
+            </select></label>}
+          </Explained>
+          <Explained id="knowledge.prepare.size">
+            {control => <label>Chunk size (characters)<input {...control} type="number" min={32} max={2000} value={size} required
+              onChange={event => { setSize(event.target.value); preview.reset(); }} /></label>}
+          </Explained>
+          <Explained id="knowledge.prepare.overlap">
+            {control => <label>Overlap (characters)<input {...control} type="number" min={0} max={Math.floor(Number(size) / 2)} value={overlap} required
+              onChange={event => { setOverlap(event.target.value); preview.reset(); }} /></label>}
+          </Explained>
+          <div className="explained">
+            <button className="button button--small kb-field-action" type="button" {...shortPreset.control} data-action="knowledge.prepare.short_preset"
+              aria-describedby={`${shortPreset.help.describedId} ${shortPresetHelp}`} onClick={() => {
+                setSize("48"); setOverlap("8"); preview.reset(); save.reset();
+              }}>Use shorter passages for the scratch embedding model</button>
+            <ControlHelp {...shortPreset.help} />
+          </div>
         </fieldset>
-        {dataset?.private && <label className="kb-check"><input type="checkbox" checked={consent}
-          disabled={busy || preview.isPending || save.isPending} onChange={event => setConsent(event.target.checked)} />
-          I agree to copy this private text into the local knowledge snapshot.
-        </label>}
+        {dataset?.private && <Explained id="knowledge.prepare.consent">
+          {control => <label className="kb-check"><input {...control} type="checkbox" checked={consent}
+            disabled={busy || preview.isPending || save.isPending} onChange={event => setConsent(event.target.checked)} />
+            I agree to copy this private text into the local knowledge snapshot.
+          </label>}
+        </Explained>}
         <p className="section__note">A chunk is a passage search can return. The lab cuts near paragraph or word breaks and repeats some characters across a cut so nearby words stay together. Overlap can be up to half the chunk size.</p>
         <p id={shortPresetHelp} className="section__note">The shorter preset uses 48 characters per chunk with 8 characters repeated across cuts. The scratch embedding model reads up to 64 characters from each passage.</p>
-        <div className="kb-actions"><button className="button" disabled={!valid || busy || preview.isPending || save.isPending}>
-          Preview document snapshot</button>
-          {reviewed && <button className="button button--primary" type="button"
-            disabled={busy || save.isPending || preview.isPending || snapshot?.digest === reviewed.digest}
-            onClick={() => save.mutate({ ...request, expected_digest: reviewed.digest })}>Save document snapshot</button>}
+        <div className="kb-actions"><Explained action="knowledge.prepare.preview">
+          {control => <button {...control} className="button" disabled={!valid || busy || preview.isPending || save.isPending}>
+            Preview document snapshot</button>}
+        </Explained>
+          {reviewed && <Explained action="knowledge.prepare.save">
+            {control => <button {...control} className="button button--primary" type="button"
+              disabled={busy || save.isPending || preview.isPending || snapshot?.digest === reviewed.digest}
+              onClick={() => save.mutate({ ...request, expected_digest: reviewed.digest })}>Save document snapshot</button>}
+          </Explained>}
         </div>
       </form>
       {preview.isPending && <Loading label="Preparing the preview" />}
@@ -126,12 +144,16 @@ function SnapshotEvidence({ snapshot, saved, preparationMs, level }: {
     <p className="section__note">Both splits keep their saved boundaries. A document index applies only within one split.
       {snapshot.totals.empty_records > 0 && ` ${snapshot.totals.empty_records} empty records produce no chunks.`}
       {snapshot.totals.separator_characters > 0 && ` ${snapshot.totals.separator_characters} characters between records are excluded from chunks.`}</p>
-    <div className="kb-fields"><label>Prepared record<select value={recordId} onChange={event => selectRecord(event.target.value)}>
-      {snapshot.records.map((item, i) => <option key={item.id} value={item.id}>{i + 1} · {splitTitle[item.split]} · {item.document}</option>)}
-    </select></label>
-    {group.length > 0 && <label>Chunk to inspect<select value={selected?.id} onChange={event => selectChunk(event.target.value)}>
-      {group.map((item, i) => <option key={item.id} value={item.id}>{i + 1} · characters {item.start}–{item.end}</option>)}
-    </select></label>}</div>
+    <div className="kb-fields"><Explained id="knowledge.prepare.record">
+      {control => <label>Prepared record<select {...control} value={recordId} onChange={event => selectRecord(event.target.value)}>
+        {snapshot.records.map((item, i) => <option key={item.id} value={item.id}>{i + 1} · {splitTitle[item.split]} · {item.document}</option>)}
+      </select></label>}
+    </Explained>
+    {group.length > 0 && <Explained id="knowledge.prepare.chunk">
+      {control => <label>Chunk to inspect<select {...control} value={selected?.id} onChange={event => selectChunk(event.target.value)}>
+        {group.map((item, i) => <option key={item.id} value={item.id}>{i + 1} · characters {item.start}–{item.end}</option>)}
+      </select></label>}
+    </Explained>}</div>
     {record && <div className="kb-stack">
       <p>{splitTitle[record.split]} · {record.origin === "flattened_split" ? "Whole saved split" : "Prepared document"} · {record.characters} characters · {formatBytes(record.utf8_bytes)}</p>
       {source && <p className="section__note">Recorded source <strong>{source.label}</strong>
@@ -150,7 +172,7 @@ function SnapshotEvidence({ snapshot, saved, preparationMs, level }: {
     {level !== "Beginner" && <Table label="Exact spans in the selected record"
       headings={["Chunk", "Start", "End", "Overlap", "Characters", "UTF-8 bytes", "Boundary"]}>
       {group.map((item, i) => <tr key={item.id} data-selected={item.id === selected?.id}>
-        <th scope="row"><button type="button" className="button button--small" aria-pressed={item.id === selected?.id}
+        <th scope="row"><button type="button" className="button button--small" aria-pressed={item.id === selected?.id} data-no-explain="selection"
           onClick={() => selectChunk(item.id)}>{i + 1}</button></th>
         <td>{item.start}</td><td>{item.end}</td><td>{Math.max(0, (group[i - 1]?.end ?? 0) - item.start)}</td>
         <td>{item.characters}</td><td>{item.utf8_bytes}</td><td>{boundary[item.boundary]}</td>

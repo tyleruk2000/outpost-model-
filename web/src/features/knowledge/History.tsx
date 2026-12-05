@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { formatBytes } from "../../components/format";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { variables } from "./Answers";
 import { catalogueKey, catalogueQuery, evidenceQuery, knowledge, knowledgePath } from "./api";
@@ -50,14 +51,20 @@ export function EvidenceActions({ collection, id, privateCopy, onDeleted }: {
 
   return <div className="kb-stack">
     <div className="kb-actions">
-      <button type="button" className="button button--small" disabled={busy} aria-expanded={asking === "export"}
-        onClick={() => privateCopy ? setAsking("export") : exportCopy.mutate()}>Export JSON</button>
+      <Explained action="knowledge.evidence.export">
+        {control => <button {...control} type="button" className="button button--small" disabled={busy} aria-expanded={asking === "export"}
+          onClick={() => privateCopy ? setAsking("export") : exportCopy.mutate()}>Export JSON</button>}
+      </Explained>
       <button type="button" className="button button--small" disabled={busy} aria-expanded={asking === "delete"} onClick={inspect}>Review deletion</button>
     </div>
     {asking === "export" && <div className="kb-budget" role="group" aria-labelledby={description}><p id={description}>Export a private copy?</p>
       <p className="section__note">This JSON may include private text, questions or answers. Anyone with the downloaded file can read it.</p>
-      <div className="kb-actions"><button type="button" className="button" disabled={busy} onClick={() => exportCopy.mutate()}>Export private JSON</button>
-        <button type="button" className="button" disabled={busy} onClick={cancel}>Cancel</button></div>
+      <div className="kb-actions"><Explained action="knowledge.evidence.export_private">
+        {control => <button {...control} type="button" className="button" disabled={busy} onClick={() => exportCopy.mutate()}>Export private JSON</button>}
+      </Explained>
+        <Explained action="knowledge.evidence.cancel_export">
+          {control => <button {...control} type="button" className="button" disabled={busy} onClick={cancel}>Cancel</button>}
+        </Explained></div>
     </div>}
     {asking === "delete" && <div className="kb-budget" role="group" aria-labelledby={description}>
       <p id={description}><strong>Review permanent deletion of {singular[collection].toLowerCase()} {short(id)}</strong></p>
@@ -69,9 +76,13 @@ export function EvidenceActions({ collection, id, privateCopy, onDeleted }: {
           <li key={item.id}>{singular[item.collection]} <code>{item.id}</code></li>)}</ul></> :
         <p>There are no dependent copies.</p>)}
       <div className="kb-actions">
-        <button type="button" className="button" disabled={!preview.data || busy}
-          onClick={() => { if (preview.data) remove.mutate(preview.data); }}>Permanently delete listed copies</button>
-        <button type="button" className="button" disabled={busy} onClick={cancel}>Cancel</button>
+        <Explained action="knowledge.evidence.delete">
+          {control => <button {...control} type="button" className="button" disabled={!preview.data || busy}
+            onClick={() => { if (preview.data) remove.mutate(preview.data); }}>Permanently delete listed copies</button>}
+        </Explained>
+        <Explained action="knowledge.evidence.cancel_delete">
+          {control => <button {...control} type="button" className="button" disabled={busy} onClick={cancel}>Cancel</button>}
+        </Explained>
       </div>
     </div>}
     {exportCopy.isError && <ErrorState error={exportCopy.error} />}
@@ -79,14 +90,15 @@ export function EvidenceActions({ collection, id, privateCopy, onDeleted }: {
   </div>;
 }
 
-function Row({ item, collection, onCompare, pinned }: {
-  item: Summary; collection: Collection; onCompare: (id: string) => void; pinned: string[];
+function Row({ item, collection, onCompare, pinned, helpId }: {
+  item: Summary; collection: Collection; onCompare: (id: string) => void; pinned: string[]; helpId: string;
 }) {
+  const itemName = useId();
   const unavailable = item.unavailable === true;
   const maximum = collection === "searches" ? 3 : 2;
   return <li className="kb-history-row">
     <div>
-      <Link to={knowledgePath(collection, item.id)}>{singular[collection]} <code>{short(item.id)}</code></Link>
+      <Link id={itemName} to={knowledgePath(collection, item.id)}>{singular[collection]} <code>{short(item.id)}</code></Link>
       {unavailable ? <p className="section__note">Saved file unavailable or damaged.</p> : <p className="section__note">
         {collection === "snapshots" && `Dataset ${short(item.dataset_id ?? "")} · ${item.record_count} records · ${item.chunk_count} chunks · `}
         {collection === "searches" && `${item.retrieval_kind ? retrievalTitle[item.retrieval_kind] : "Unknown search method"} · ${item.selected_count} selected of ${item.candidate_count} candidates · `}
@@ -94,8 +106,14 @@ function Row({ item, collection, onCompare, pinned }: {
         {formatBytes(item.bytes)}{item.private && " · Private"}
       </p>}
     </div>
-    {!unavailable && collection !== "snapshots" && <label className="kb-check">
-      <input type="checkbox" aria-label={`Compare ${collection === "searches" ? "search" : "attempt"} ${short(item.id)}`} checked={pinned.includes(item.id)}
+    {!unavailable && collection === "searches" && <label className="kb-check">
+      <input type="checkbox" aria-label="Compare this search" data-explain="knowledge.evidence.compare_search"
+        aria-describedby={`${helpId} ${itemName}`} checked={pinned.includes(item.id)}
+        disabled={!pinned.includes(item.id) && pinned.length >= maximum} onChange={() => onCompare(item.id)} /> Compare
+    </label>}
+    {!unavailable && collection === "comparisons" && <label className="kb-check">
+      <input type="checkbox" aria-label="Compare this attempt" data-explain="knowledge.evidence.compare_attempt"
+        aria-describedby={`${helpId} ${itemName}`} checked={pinned.includes(item.id)}
         disabled={!pinned.includes(item.id) && pinned.length >= maximum} onChange={() => onCompare(item.id)} /> Compare
     </label>}
   </li>;
@@ -105,6 +123,9 @@ function CollectionPage({ collection, onCompare, pinned }: {
   collection: Collection; onCompare: (id: string) => void; pinned: string[];
 }) {
   const [cursors, setCursors] = useState<string[]>([]);
+  const searchHelp = useExplained("knowledge.evidence.compare_search");
+  const attemptHelp = useExplained("knowledge.evidence.compare_attempt");
+  const help = collection === "searches" ? searchHelp.help : attemptHelp.help;
   const after = cursors.at(-1);
   const query = useQuery(catalogueQuery(after ? { collection, id: after } : undefined));
   const result = query.data?.[collection];
@@ -112,14 +133,15 @@ function CollectionPage({ collection, onCompare, pinned }: {
     <h3>{labels[collection]}</h3>
     {query.isPending && <Loading label={`Loading ${labels[collection].toLowerCase()}`} />}
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
-    {result && (result.items.length === 0 ? <p className="section__note">No saved {labels[collection].toLowerCase()} on this page.</p> :
+    {result && (result.items.length === 0 ? <p className="section__note">No saved {labels[collection].toLowerCase()} on this page.</p> : <>
+      {collection !== "snapshots" && result.items.some(item => item.unavailable !== true) && <ControlHelp {...help} />}
       <ul className="kb-history-list">{result.items.map(item => <Row key={item.id} item={item}
-        collection={collection} onCompare={onCompare} pinned={pinned} />)}</ul>)}
+        collection={collection} onCompare={onCompare} pinned={pinned} helpId={help.describedId} />)}</ul></>)}
     {(cursors.length > 0 || result?.next) && <div className="kb-actions">
-      <button type="button" className="button button--small" aria-label={`Previous ${labels[collection].toLowerCase()}`} disabled={!cursors.length}
+      <button type="button" className="button button--small" data-no-explain="paging" aria-label={`Previous ${labels[collection].toLowerCase()}`} disabled={!cursors.length}
         onClick={() => setCursors(cursors.slice(0, -1))}>Previous</button>
       <span>Page {cursors.length + 1}</span>
-      <button type="button" className="button button--small" aria-label={`Next ${labels[collection].toLowerCase()}`} disabled={!result?.next}
+      <button type="button" className="button button--small" data-no-explain="paging" aria-label={`Next ${labels[collection].toLowerCase()}`} disabled={!result?.next}
         onClick={() => { if (result?.next) setCursors([...cursors, result.next]); }}>Next</button>
     </div>}
   </div>;
@@ -154,16 +176,20 @@ export function History({ initialComparison, focusOnOpen, level }: { initialComp
           onCompare={collection === "searches" ? toggleSearch : toggle} />)}
     </div>
     <div className="kb-actions">
-      <button type="button" className="button" disabled={searchIds.length !== 3} onClick={() => setSearchesOpened(true)}>Compare three saved searches</button>
-      {searchIds.length > 0 && <button type="button" className="button button--small" onClick={() => {
-        setSearchIds([]); setSearchesOpened(false);
-      }}>Clear search selection</button>}
+      <button type="button" className="button" data-no-explain="view" disabled={searchIds.length !== 3} onClick={() => setSearchesOpened(true)}>Compare three saved searches</button>
+      {searchIds.length > 0 && <Explained action="knowledge.evidence.clear_searches">
+        {control => <button {...control} type="button" className="button button--small" onClick={() => {
+          setSearchIds([]); setSearchesOpened(false);
+        }}>Clear search selection</button>}
+      </Explained>}
       <span>{searchIds.length} of 3 searches selected</span>
     </div>
     {searchesOpened && <SearchComparison ids={searchIds} level={level} />}
-    <div className="kb-actions"><button type="button" className="button" disabled={ids.length !== 2}
+    <div className="kb-actions"><button type="button" className="button" data-no-explain="view" disabled={ids.length !== 2}
       onClick={() => setOpened(true)}>Compare two saved attempts</button>
-      {ids.length > 0 && <button type="button" className="button button--small" onClick={() => { setIds([]); setOpened(false); }}>Clear selection</button>}
+      {ids.length > 0 && <Explained action="knowledge.evidence.clear_attempts">
+        {control => <button {...control} type="button" className="button button--small" onClick={() => { setIds([]); setOpened(false); }}>Clear selection</button>}
+      </Explained>}
       <span>{ids.length} of 2 selected</span></div>
     {opened && ids[0] && ids[1] && <SavedPair left={ids[0]} right={ids[1]} />}
   </details>;

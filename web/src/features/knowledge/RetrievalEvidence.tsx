@@ -1,5 +1,6 @@
 import { VisualReading } from "../../components/VisualReading";
 import { useId, useMemo, useState, type Ref } from "react";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { Empty } from "../../components/StateViews";
 import { MiniLMEvidenceView } from "./MiniLMEvidence";
 import { PassageSpan } from "./Preparation";
@@ -81,7 +82,7 @@ function Dense({ search, candidate, text }: { search: SearchReceipt; candidate: 
     </div>
     {!!coordinates.length && <div className="kb-stack">
       <div className="kb-coordinate-map" aria-label="All saved vector coordinates">
-        {coordinates.map((item, i) => <button type="button" key={i} className="kb-coordinate" aria-pressed={index === i}
+        {coordinates.map((item, i) => <button type="button" key={i} className="kb-coordinate" aria-pressed={index === i} data-no-explain="selection"
           aria-label={`Inspect coordinate ${i + 1}`} onClick={() => setIndex(i)}>
           <svg viewBox="0 0 20 34" aria-hidden="true">
             <path d="M 0 17 H 20" className="kb-bar-axis" />
@@ -95,9 +96,11 @@ function Dense({ search, candidate, text }: { search: SearchReceipt; candidate: 
         </button>)}
       </div>
       <p className="section__note">Each pair shows a question value on the left and a passage value on the right. The same scale applies to every coordinate. Bars below the line are negative.</p>
-      <label>Vector coordinate <select value={String(index)} onChange={event => setIndex(Number(event.target.value))}>
-        {coordinates.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}
-      </select></label>
+      <Explained id="knowledge.search.vector_coordinate">
+        {control => <label>Vector coordinate <select {...control} value={String(index)} onChange={event => setIndex(Number(event.target.value))}>
+          {coordinates.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}
+        </select></label>}
+      </Explained>
       {coordinates[index] && <figure className="kb-stack">
         <figcaption>Coordinate {index + 1} · shared scale from −{max} to {max}</figcaption>
         <div className="kb-vector-line"><span>Question {number(coordinates[index].value)}</span><SignedBar value={coordinates[index].value ?? 0} scale={max} /></div>
@@ -105,7 +108,7 @@ function Dense({ search, candidate, text }: { search: SearchReceipt; candidate: 
       </figure>}
       <Table label="Saved vector coordinates" headings={["Coordinate", "Question", "Passage", "Product"]}>
         {coordinates.map((item, i) => <tr key={i} data-selected={i === index}>
-          <th scope="row"><button type="button" className="button button--small" aria-pressed={index === i}
+          <th scope="row"><button type="button" className="button button--small" aria-pressed={index === i} data-no-explain="selection"
             onClick={() => setIndex(i)}>{i + 1}</button></th>
           <td>{number(item.value)}</td><td>{number(item.other)}</td><td>{number(item.product)}</td></tr>)}
       </Table>
@@ -153,6 +156,7 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
   const [page, setPage] = useState(0);
   const [all, setAll] = useState(false);
   const heading = useId();
+  const include = useExplained("knowledge.search.include");
   const ranked = useMemo(() => search.candidates.filter(item => item.rank !== null), [search.candidates]);
   const chunks = useMemo(() => new Map(snapshot?.chunks.map(item => [item.id, item])), [snapshot]);
   const candidate = search.candidates.find(item => item.chunk_id === inspected) ?? ranked[0];
@@ -170,17 +174,20 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
     <p>{search.candidate_count} candidates · {ranked.length} ranked · {chosen.length} selected · {search.elapsed_ms.toLocaleString("en-GB", {maximumFractionDigits: 3})} ms to search</p>
     <p className="section__note">Read a ranked passage, then tick the passages you want to put into the answer model’s input. A score orders passages for this question.</p>
     {search.no_match_reason && <Empty title="No ranked passages" hint={`${noMatches[search.no_match_reason]} You can still ask a model without passages.`} />}
-    {candidate && level !== "Beginner" && <label className="kb-check">
-      <input type="checkbox" checked={all} onChange={event => { setAll(event.target.checked); setPage(0); }} /> Show unranked candidates
-    </label>}
+    {candidate && level !== "Beginner" && <Explained id="knowledge.search.show_unranked">
+      {control => <label className="kb-check">
+        <input {...control} type="checkbox" checked={all} onChange={event => { setAll(event.target.checked); setPage(0); }} /> Show unranked candidates
+      </label>}
+    </Explained>}
+    {!!current.length && onChoose && <ControlHelp {...include.help} />}
     {!!current.length && <Table label="Ranked passage scores" headings={["Rank", "Passage", "Score", onChoose ? "Include" : "Selection"]}>
       {current.slice(activePage * pageSize, (activePage + 1) * pageSize).map(item => {
         const itemChunk = chunks.get(item.chunk_id);
         const itemRecord = itemChunk && records.get(itemChunk.record_id);
         const selected = chosen.includes(item.chunk_id);
         return <tr key={item.chunk_id} data-selected={item.chunk_id === candidate?.chunk_id}>
-          <th scope="row">{item.rank ?? "Unranked"}</th>
-          <td><button type="button" className="button button--small" aria-pressed={item.chunk_id === candidate?.chunk_id}
+          <th scope="row" id={`${heading}-${item.chunk_id}`}>{item.rank ?? "Unranked"}</th>
+          <td><button type="button" className="button button--small" aria-pressed={item.chunk_id === candidate?.chunk_id} data-no-explain="selection"
             onClick={() => onInspect(item.chunk_id)}>Inspect {item.rank !== null ? `rank ${item.rank}` : short(item.chunk_id)}</button>
             <small>{itemRecord?.document}</small>
             <small>{itemChunk && `${splitTitle[itemChunk.split]} · characters ${itemChunk.start}–${itemChunk.end}`}</small></td>
@@ -188,16 +195,17 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
             {item.score !== null && (ties.get(item.score) ?? 0) > 1 && <small>Exact tie · passage ID order</small>}
             {item.reason && <small>{reasonLabel[item.reason]}</small>}</td>
           <td>{onChoose && item.rank !== null ? <input type="checkbox" checked={selected} disabled={disabled || !selected && chosen.length >= 10}
-            aria-label={`Include rank ${item.rank} in model input`} onChange={event =>
+            data-explain="knowledge.search.include" aria-label="Include in model input"
+            aria-describedby={`${include.help.describedId} ${heading}-${item.chunk_id}`} onChange={event =>
               onChoose(event.target.checked ? [...chosen, item.chunk_id] : chosen.filter(id => id !== item.chunk_id))} /> :
             selected ? "Selected" : "—"}</td>
         </tr>;
       })}
     </Table>}
     {current.length > pageSize && <div className="kb-actions">
-      <button className="button button--small" type="button" disabled={activePage === 0} onClick={() => setPage(activePage - 1)}>Previous ranks</button>
+      <button className="button button--small" type="button" data-no-explain="paging" disabled={activePage === 0} onClick={() => setPage(activePage - 1)}>Previous ranks</button>
       <span>{activePage * pageSize + 1}–{Math.min(current.length, (activePage + 1) * pageSize)} of {current.length}</span>
-      <button className="button button--small" type="button" disabled={(activePage + 1) * pageSize >= current.length} onClick={() => setPage(activePage + 1)}>Next ranks</button>
+      <button className="button button--small" type="button" data-no-explain="paging" disabled={(activePage + 1) * pageSize >= current.length} onClick={() => setPage(activePage + 1)}>Next ranks</button>
     </div>}
     {chunk && (candidate?.rank !== null || all || inspected === candidate?.chunk_id) && <div className="kb-stack">
       <h3 ref={passageHeading} tabIndex={-1}>{candidate?.rank === null ? "Unranked passage" : `Passage at rank ${candidate?.rank}`}</h3>

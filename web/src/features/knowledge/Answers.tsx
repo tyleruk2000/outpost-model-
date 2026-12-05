@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client";
+import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { evidenceQuery, knowledgePath } from "./api";
 import { PromptEvidence } from "./PromptEvidence";
@@ -21,14 +22,14 @@ function Baseline({ search, snapshot, onInspect }: {
     <p className="section__note">The top passages from this search, returned as text. Search took {wallDuration(search.elapsed_ms)}.</p>
     {selected.length ? <>
       <div className="kb-actions" role="group" aria-label="Search-only passages">
-        {selected.map(item => <button key={item.chunk_id} type="button" className="button button--small" aria-pressed={active === item.chunk_id}
+        {selected.map(item => <button key={item.chunk_id} type="button" className="button button--small" aria-pressed={active === item.chunk_id} data-no-explain="selection"
           onClick={() => setActive(item.chunk_id)}>Rank {item.rank} · {item.score?.toLocaleString("en-GB", { maximumFractionDigits: 4 })}</button>)}
       </div>
       {chunk && <>
         <p className="section__note">{record?.document} · {splitTitle[chunk.split]} · Characters {chunk.start}–{chunk.end}</p>
         <Text>{chunk.text}</Text>
       </>}
-      {onInspect ? <button type="button" className="button button--small" onClick={() => onInspect(active)}>Inspect search score</button> :
+      {onInspect ? <button type="button" className="button button--small" data-no-explain="navigation" onClick={() => onInspect(active)}>Inspect search score</button> :
         <Link to={knowledgePath("searches", search.id)}>Inspect saved search scores</Link>}
     </> : <Empty title="No top passages" hint="This search provided no ranked passages to read." />}
   </div>;
@@ -92,7 +93,7 @@ function Reading({ comparison, arm, input, level, onInspect, onInput }: {
     {arm.state !== "complete" && <p className="note">This attempt ended early. Any text shown below is partial.</p>}
     {arm.output !== "" ? <Text label={`Original output for ${armTitle[arm.name]}`}>{arm.output}</Text> :
       <p className="section__note">No answer text was saved.</p>}
-    {input && <button type="button" className="button button--small" onClick={() => onInput(arm.name)}>
+    {input && <button type="button" className="button button--small" data-no-explain="view" onClick={() => onInput(arm.name)}>
       {confirmed ? "Read exact input for" : "Read input preview for"} {armTitle[arm.name]}
     </button>}
     <p className="section__note">Stop reason {arm.done_reason === "length" ? "Output token limit" : arm.done_reason ?? "Unavailable"}.
@@ -104,11 +105,11 @@ function Reading({ comparison, arm, input, level, onInspect, onInput }: {
     {arm.markers && <div className="kb-stack">
       {!!arm.markers.valid.length && <div className="kb-actions">{arm.markers.valid.map(item =>
         <button className="button button--small" type="button" key={item.marker}
-          aria-pressed={item.chunk_id === sourceId} onClick={() => setSource(item.chunk_id)}>Read passage [{item.marker}]</button>)}</div>}
+          aria-pressed={item.chunk_id === sourceId} data-no-explain="selection" onClick={() => setSource(item.chunk_id)}>Read passage [{item.marker}]</button>)}</div>}
       {!!arm.markers.unknown.length && <p>Unresolved markers {arm.markers.unknown.map(marker => `[${marker}]`).join(" ")}.</p>}
       {!!arm.markers.omitted?.length && <div className="kb-stack"><p>These markers name text outside the model’s first input window.</p>
         <div className="kb-actions">{arm.markers.omitted.map(item => <button className="button button--small" key={item.marker} type="button"
-          aria-pressed={item.chunk_id === sourceId} onClick={() => setSource(item.chunk_id)}>Read omitted passage [{item.marker}]</button>)}</div>
+          aria-pressed={item.chunk_id === sourceId} data-no-explain="selection" onClick={() => setSource(item.chunk_id)}>Read omitted passage [{item.marker}]</button>)}</div>
       </div>}
       {!arm.markers.valid.length && !arm.markers.unknown.length && !arm.markers.omitted?.length && <p className="section__note">No numbered source markers.</p>}
       {(arm.markers.valid.length > 0 || (arm.markers.omitted?.length ?? 0) > 0) && <p className="section__note">{arm.markers.meaning} Read each linked passage and decide whether it supports the answer.</p>}
@@ -117,7 +118,7 @@ function Reading({ comparison, arm, input, level, onInspect, onInput }: {
         {chosenMarker?.first_window === "omitted" && <p>This passage fell outside the first model window.</p>}
         {!native && <p className="section__note">This text was submitted. The runtime’s exact token window is unverified.</p>}
         <Text label={`Source passage ${chosenMarker?.marker}`}>{source.text}</Text>
-        {onInspect ? <div><button className="button button--small" type="button" onClick={() => onInspect(source.id)}>Inspect this passage in search</button></div> :
+        {onInspect ? <div><button className="button button--small" type="button" data-no-explain="navigation" onClick={() => onInspect(source.id)}>Inspect this passage in search</button></div> :
           <Link to={knowledgePath("searches", comparison.search_id)}>Open the saved search</Link>}
       </div>}
     </div>}
@@ -158,9 +159,11 @@ function Probability({ events, level }: { events: NonNullable<AnswerArm["events"
   return <details className="kb-details">
     <summary>Recorded next-token probabilities</summary>
     <div className="kb-stack">
-      <label htmlFor={id}>Generated token</label><select id={id} value={position} onChange={e => setPosition(Number(e.target.value))}>
-        {events.map((item, i) => <option key={item.index} value={i}>{i + 1} · {JSON.stringify(item.token.text)}</option>)}
-      </select>
+      <Explained id="knowledge.answer.token">
+        {control => <><label htmlFor={id}>Generated token</label><select {...control} id={id} value={position} onChange={e => setPosition(Number(e.target.value))}>
+          {events.map((item, i) => <option key={item.index} value={i}>{i + 1} · {JSON.stringify(item.token.text)}</option>)}
+        </select></>}
+      </Explained>
       <p>Chosen piece <code>{JSON.stringify(event.token.text)}</code> · ID {event.token.id} ·
         {" "}{event.omitted_prompt_tokens} original input tokens omitted at this step.</p>
       <ul className="kb-probabilities" aria-label="Saved candidate probabilities">
@@ -237,7 +240,7 @@ export function Answers({ comparison, level, waiting, currentSearch, onInspect, 
           <div key={name} className="kb-answer"><h3>{armTitle[name]}</h3>
             <p>{name === "with_passages" && preview.mode === "model_only" ?
               "This experiment used the model-only mode." : "This attempt saved no answer for this arm."}</p>
-            {input && <button type="button" className="button button--small" onClick={() => showInput(name)}>Read input preview for {armTitle[name]}</button>}
+            {input && <button type="button" className="button button--small" data-no-explain="view" onClick={() => showInput(name)}>Read input preview for {armTitle[name]}</button>}
           </div>;
       })}
     </div>

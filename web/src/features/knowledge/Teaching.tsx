@@ -54,7 +54,7 @@ export function Teaching({ stage, level, onLevel }: { stage: Stage; level: Level
     </dl>
     <div className="kb-actions kb-level" role="group" aria-label="Teaching detail">
       {(["Beginner", "Technical", "Developer"] as const).map(item =>
-        <button key={item} className="button button--small" type="button" aria-pressed={level === item}
+        <button key={item} className="button button--small" type="button" aria-pressed={level === item} data-no-explain="view"
           onClick={() => onLevel(item)}>{item}</button>)}
     </div>
   </div>;

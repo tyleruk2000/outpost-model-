@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { Explained } from "../../../components/ControlHelp";
 import { evidenceId, evidenceQuery, knowledgePath } from "../api";
 import { inputReachedRuntime, modelTitle, short, Table } from "../Teaching";
 import { firstInputChange, sameSearchPolicy, verifiedSearch } from "./evidence";
@@ -65,9 +66,13 @@ export function Reopen() {
   return <details className="kb-panel"><summary>Reopen two saved answer attempts</summary>
     <p>Copy the complete attempt IDs from the lesson or Knowledge history. Opening them reads the saved private replies and their linked sources.</p>
     <fieldset className="kb-fields" disabled={!!action.busy}>
-      <label>Earlier attempt ID<input maxLength={32} value={left} onChange={e => {setLeft(e.target.value); setPair([]);}} /></label>
-      <label>Later attempt ID<input maxLength={32} value={right} onChange={e => {setRight(e.target.value); setPair([]);}} /></label>
-      <button className="button" disabled={!evidenceId(left) || !evidenceId(right) || left === right}
+      <Explained id="knowledge.note.earlier_id">
+        {control => <label>Earlier attempt ID<input {...control} maxLength={32} value={left} onChange={e => {setLeft(e.target.value); setPair([]);}} /></label>}
+      </Explained>
+      <Explained id="knowledge.note.later_id">
+        {control => <label>Later attempt ID<input {...control} maxLength={32} value={right} onChange={e => {setRight(e.target.value); setPair([]);}} /></label>}
+      </Explained>
+      <button className="button" data-no-explain="view" disabled={!evidenceId(left) || !evidenceId(right) || left === right}
         onClick={() => void action.run("Opening saved private evidence", async ({signal}) => {
           const [a,b] = await Promise.all([loadReading(left, signal), loadReading(right, signal)]);
           signal.throwIfAborted();

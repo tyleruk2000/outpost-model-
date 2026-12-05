@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type ChangeEvent, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { readOnlyRunsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { stepTitle } from "../microscope/stepLabels";
 import { knowledge } from "./api";
@@ -45,6 +46,17 @@ export function ModelPicker(props: Props) {
     }
   } });
   const change = () => { setConsent(false); pin.reset(); onChange(); };
+  const chooseRun = (event: ChangeEvent<HTMLSelectElement>) => {
+    const next = eligible.find(item => item.id === event.target.value);
+    setRun(event.target.value); setStep(next ? String(steps(next).at(-1)) : ""); change();
+  };
+  const chooseStep = (event: ChangeEvent<HTMLSelectElement>) => { setStep(event.target.value); change(); };
+  const pinStep = () => pin.mutate({ run_id: runId, step: Number(step), confirm_private: consent });
+  const runOptions = <><option value="">Choose a run</option>
+    {runId && !run && <option value={runId} disabled>Run {short(runId)} unavailable</option>}
+    {eligible.map(item => <option value={item.id} key={item.id}>{title(item)} · {short(item.id)}</option>)}</>;
+  const stepOptions = <><option value="">Choose a saved step</option>
+    {run && steps(run).map(value => <option key={value} value={value}>{stepTitle(run, value)}</option>)}</>;
   return <div className="kb-stack">
     {runs.isPending && <Loading label={`Loading saved ${label.toLowerCase()} runs`} />}
     {runs.isError && <ErrorState error={runs.error} retry={() => void runs.refetch()} />}
@@ -52,24 +64,34 @@ export function ModelPicker(props: Props) {
       hint={purpose === "answer" ? "Train a GPT and save a step, or connect to local Ollama." : "Train a scratch encoder, or use word search."}
       action={<Link to={purpose === "answer" ? "/train" : "/embeddings"}>{purpose === "answer" ? "Open Train" : "Open Embeddings"}</Link>} />}
     <fieldset className="kb-fields" disabled={disabled || pin.isPending}>
-      <label>{label} run<select value={runId} onChange={event => {
-        const next = eligible.find(item => item.id === event.target.value);
-        setRun(event.target.value); setStep(next ? String(steps(next).at(-1)) : ""); change();
-      }}><option value="">Choose a run</option>
-        {runId && !run && <option value={runId} disabled>Run {short(runId)} unavailable</option>}
-        {eligible.map(item => <option value={item.id} key={item.id}>{title(item)} · {short(item.id)}</option>)}
-      </select></label>
-      <label>{label} saved step<select value={step} disabled={!run} onChange={event => { setStep(event.target.value); change(); }}>
-        <option value="">Choose a saved step</option>
-        {run && steps(run).map(value => <option key={value} value={value}>{stepTitle(run, value)}</option>)}
-      </select></label>
-      <button className="button kb-field-action" type="button" disabled={!selected || pin.isPending} onClick={() =>
-        pin.mutate({ run_id: runId, step: Number(step), confirm_private: consent })}>Pin {label.toLowerCase()}</button>
+      {purpose === "answer" ? <>
+        <Explained id="knowledge.model.answer_run">
+          {control => <label>Answer model run<select {...control} value={runId} onChange={chooseRun}>{runOptions}</select></label>}
+        </Explained>
+        <Explained id="knowledge.model.answer_step">
+          {control => <label>Answer model saved step<select {...control} value={step} disabled={!run} onChange={chooseStep}>{stepOptions}</select></label>}
+        </Explained>
+        <Explained action="knowledge.model.answer_pin">
+          {control => <button {...control} className="button kb-field-action" type="button" disabled={!selected || pin.isPending} onClick={pinStep}>Pin answer model</button>}
+        </Explained>
+      </> : <>
+        <Explained id="knowledge.model.search_run">
+          {control => <label>Search encoder run<select {...control} value={runId} onChange={chooseRun}>{runOptions}</select></label>}
+        </Explained>
+        <Explained id="knowledge.model.search_step">
+          {control => <label>Search encoder saved step<select {...control} value={step} disabled={!run} onChange={chooseStep}>{stepOptions}</select></label>}
+        </Explained>
+        <Explained action="knowledge.model.search_pin">
+          {control => <button {...control} className="button kb-field-action" type="button" disabled={!selected || pin.isPending} onClick={pinStep}>Pin search encoder</button>}
+        </Explained>
+      </>}
     </fieldset>
-    {((run?.config.trained_on as { dataset_private?: boolean } | null)?.dataset_private === true || pin.error && !consent) && <label className="kb-check">
-      <input type="checkbox" disabled={disabled || pin.isPending} checked={consent} onChange={event => setConsent(event.target.checked)} />
-      I agree to use this saved model if it contains private training material.
-    </label>}
+    {((run?.config.trained_on as { dataset_private?: boolean } | null)?.dataset_private === true || pin.error && !consent) && <Explained id="knowledge.model.consent">
+      {control => <label className="kb-check">
+        <input {...control} type="checkbox" disabled={disabled || pin.isPending} checked={consent} onChange={event => setConsent(event.target.checked)} />
+        I agree to use this saved model if it contains private training material.
+      </label>}
+    </Explained>}
     {pin.isPending && <Loading label={`Checking the saved ${label.toLowerCase()}`} />}
     {pin.isError && <ErrorState error={pin.error} />}
   </div>;

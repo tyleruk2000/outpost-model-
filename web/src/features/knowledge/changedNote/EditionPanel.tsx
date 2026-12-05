@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { createDataset, datasetIsUsable, datasetQuery, datasetsQuery } from "../../datasets/queries";
+import { Explained } from "../../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { catalogueKey, knowledge, knowledgePath } from "../api";
 import { Table } from "../Teaching";
@@ -65,11 +66,13 @@ export function EditionPanel({ edition, previous, canPublish, onDraft, onPublish
       edition === "revised" ? "Import the edited note into a new dataset. The last published snapshot still holds the earlier words." :
       "Leave Falcon out of a new edition. The previously published notes, training weights and saved conversations keep their own histories."}</p>
     {!draft && <>
-      <label className="kb-single-field">Edition source<select value={datasetId} disabled={!!action.busy}
-        onChange={e => { setDataset(e.target.value); setConsent(false); }}>
-        <option value="">Lesson notes · {label}</option>
-        {options.map(item => <option key={item.id} value={item.id}>{item.name}{item.private && " · Private"}</option>)}
-      </select></label>
+      <Explained id="knowledge.note.source">
+        {control => <label className="kb-single-field">Edition source<select {...control} value={datasetId} disabled={!!action.busy}
+          onChange={e => { setDataset(e.target.value); setConsent(false); }}>
+          <option value="">Lesson notes · {label}</option>
+          {options.map(item => <option key={item.id} value={item.id}>{item.name}{item.private && " · Private"}</option>)}
+        </select></label>}
+      </Explained>
       {datasets.isPending && <Loading label="Loading imported editions" />}
       {datasets.isError && <ErrorState error={datasets.error} retry={() => void datasets.refetch()} />}
       {datasets.isSuccess && !options.length && <Empty title="No imported editions yet" hint="Use the lesson notes or import your own edition in Datasets." />}
@@ -77,24 +80,30 @@ export function EditionPanel({ edition, previous, canPublish, onDraft, onPublish
       {!datasetId && <Table label="Notes in this draft" headings={["File", "Text"]}>
         {notes.map(note => <tr key={note.title}><th scope="row">{note.title}</th><td>{note.text}</td></tr>)}
       </Table>}
-      {selected?.private && <label><input type="checkbox" checked={consent} disabled={!!action.busy} onChange={e => setConsent(e.target.checked)} />
-        I agree to copy this private dataset into the local lesson.</label>}
-      <button className="button" disabled={!!action.busy || (!!selected?.private && !consent) || (!!datasetId && !selected)}
-        onClick={() => void preview()}>{datasetId ? "Preview imported edition" : "Import lesson notes and preview"}</button>
+      {selected?.private && <Explained id="knowledge.note.consent">
+        {control => <label><input {...control} type="checkbox" checked={consent} disabled={!!action.busy} onChange={e => setConsent(e.target.checked)} />
+          I agree to copy this private dataset into the local lesson.</label>}
+      </Explained>}
+      <Explained action="knowledge.note.preview">
+        {control => <button {...control} className="button" disabled={!!action.busy || (!!selected?.private && !consent) || (!!datasetId && !selected)}
+          onClick={() => void preview()}>{datasetId ? "Preview imported edition" : "Import lesson notes and preview"}</button>}
+      </Explained>
     </>}
     {draft && <>
       <p>Draft dataset <code>{draft.dataset.id}</code> · {draft.totals.records} source records · {draft.totals.chunks} searchable passages.
         The lab splits each document into training and validation text and indexes both.</p>
       {previous && <SourceDiff before={previous} after={draft} />}
       {!canPublish && <p role="status">Search the old snapshot below before publishing the edited edition.</p>}
-      <button className="button button--primary" disabled={!!action.busy || !canPublish} onClick={() => void action.run("Publishing this edition", async a => {
+      <Explained action="knowledge.note.publish">
+      {control => <button {...control} className="button button--primary" disabled={!!action.busy || !canPublish} onClick={() => void action.run("Publishing this edition", async a => {
         const job = await knowledge.prepare({ dataset_id: draft.dataset.id, recipe, confirm_private: consent, expected_digest: draft.digest });
         const { item, finishedAt } = await finished(job, "snapshots", a);
         if (item.id !== draft.id || item.digest !== draft.digest || item.dataset.id !== draft.dataset.id)
           throw new Error("The saved snapshot does not match this draft. The active snapshot is unchanged.");
         void client.invalidateQueries({ queryKey: catalogueKey });
         onPublished({ snapshot: item, finishedAt });
-      })}>Publish {label.toLowerCase()}</button>
+      })}>{`Publish ${label.toLowerCase()}`}</button>}
+      </Explained>
     </>}
     <ActionStatus action={action} />
     {previous && <p>Last published copy available in <Link to={knowledgePath("snapshots", previous.id)}>snapshot {previous.id.slice(0,8)}</Link>.</p>}

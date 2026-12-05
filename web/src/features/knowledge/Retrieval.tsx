@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState, type Ref } from "react";
 import { Link } from "react-router";
+import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { formatBytes } from "../../components/format";
 import { knowledge } from "./api";
@@ -21,7 +22,9 @@ function LocalMiniLM() {
   return <div className="kb-stack">
     <p className="section__note">MiniLM uses verified local pretrained weights. It splits text into WordPiece pieces, reads groups of up to 256 positions and returns 384 numbers per question or passage.</p>
     <div className="kb-actions">
-      <button type="button" className="button button--small" disabled={setup.isPending} onClick={() => setup.mutate()}>Check local MiniLM setup</button>
+      <Explained action="knowledge.search.minilm_check">
+        {control => <button {...control} type="button" className="button button--small" disabled={setup.isPending} onClick={() => setup.mutate()}>Check local MiniLM setup</button>}
+      </Explained>
       <Link to={guide + "#set-up-local-minilm"}>Set up MiniLM in a terminal</Link>
     </div>
     {setup.isPending && <Loading label="Checking local setup" />}
@@ -59,16 +62,22 @@ export function Retrieval({ snapshot, evidenceSnapshot, search, setup, level, ch
       {snapshot ? <p><strong>{snapshot.dataset.name}</strong> · Snapshot <code>{short(snapshot.id)}</code></p> :
         <Empty title="Choose a saved snapshot first" hint="Prepare documents or open an existing snapshot from saved evidence." />}
       <form className="kb-stack" onSubmit={event => { event.preventDefault(); if (request && canSearch && !busy) submit.mutate(request); }}>
-        <label>Question<textarea rows={3} value={setup.question} disabled={busy || submit.isPending}
-          onChange={event => onSetup({ ...setup, question: event.target.value })} /></label>
+        <Explained id="knowledge.search.question">
+          {control => <label>Question<textarea {...control} rows={3} value={setup.question} disabled={busy || submit.isPending}
+            onChange={event => onSetup({ ...setup, question: event.target.value })} /></label>}
+        </Explained>
         <div className="kb-fields">
-          <label>Search method<select value={method} disabled={busy || submit.isPending} onChange={event => {
-            const next = event.target.value as SearchMethod["kind"];
-            setMethod(next); setConsent(false);
-            onSetup({ ...setup, retrieval: next === "scratch_encoder" ? null : { kind: next }, encoderPrivate: false });
-          }}>{Object.entries(retrievalTitle).map(([kind, title]) => <option key={kind} value={kind}>{title}</option>)}</select></label>
-          <label>Top passages<input type="number" min={1} max={10} value={setup.topK} disabled={busy || submit.isPending}
-            onChange={event => onSetup({ ...setup, topK: event.target.value })} /></label>
+          <Explained id="knowledge.search.method">
+            {control => <label>Search method<select {...control} value={method} disabled={busy || submit.isPending} onChange={event => {
+              const next = event.target.value as SearchMethod["kind"];
+              setMethod(next); setConsent(false);
+              onSetup({ ...setup, retrieval: next === "scratch_encoder" ? null : { kind: next }, encoderPrivate: false });
+            }}>{Object.entries(retrievalTitle).map(([kind, title]) => <option key={kind} value={kind}>{title}</option>)}</select></label>}
+          </Explained>
+          <Explained id="knowledge.search.top_k">
+            {control => <label>Top passages<input {...control} type="number" min={1} max={10} value={setup.topK} disabled={busy || submit.isPending}
+              onChange={event => onSetup({ ...setup, topK: event.target.value })} /></label>}
+          </Explained>
         </div>
         {method === "bm25" && <p className="section__note">Word search ranks passages by shared words and how rare those words are. Try it for names or exact terms. It can miss the same idea expressed in different words.</p>}
         {method === "scratch_encoder" && <>
@@ -82,12 +91,16 @@ export function Retrieval({ snapshot, evidenceSnapshot, search, setup, level, ch
         </>}
         {method === "base_minilm" && <LocalMiniLM />}
         <p className="section__note">Top passages sets how many ranked results the lab chooses initially. You can change that selection after searching.</p>
-        {needsConsent && <label className="kb-check"><input type="checkbox" checked={confirmed}
-          disabled={busy || submit.isPending} onChange={event => { setConsent(event.target.checked); setConsentKey(key); }} />
-          I agree to use the private material in this local search.
-        </label>}
-        <div className="kb-actions"><button className="button button--primary" disabled={!canSearch || busy || submit.isPending}>Find passages</button>
-          {current && <button type="button" className="button" onClick={onInput}>Build model input</button>}</div>
+        {needsConsent && <Explained id="knowledge.search.consent">
+          {control => <label className="kb-check"><input {...control} type="checkbox" checked={confirmed}
+            disabled={busy || submit.isPending} onChange={event => { setConsent(event.target.checked); setConsentKey(key); }} />
+            I agree to use the private material in this local search.
+          </label>}
+        </Explained>}
+        <div className="kb-actions"><Explained action="knowledge.search.find">
+          {control => <button {...control} className="button button--primary" disabled={!canSearch || busy || submit.isPending}>Find passages</button>}
+        </Explained>
+          {current && <button type="button" className="button" data-no-explain="navigation" onClick={onInput}>Build model input</button>}</div>
       </form>
       {submit.isPending && <Loading label="Starting search" />}
       {submit.isError && <ErrorState error={submit.error} />}

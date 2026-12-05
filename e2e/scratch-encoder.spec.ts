@@ -358,7 +358,8 @@ async function followIntoKnowledge(page: Page, request: APIRequestContext, compa
       expect(item.dense?.coordinate_products?.reduce((sum, coordinate) => sum + coordinate, 0)).toBeCloseTo(item.score!, 5);
     }
     if (match === source) chosen = item.chunk_id;
-    else if (item.rank !== null) await ranked.getByRole("checkbox", { name: `Include rank ${item.rank} in model input` }).uncheck();
+    else if (item.rank !== null) await ranked.getByRole("row").filter({ has: page.getByRole("rowheader", { name: String(item.rank), exact: true }) })
+      .getByRole("checkbox", { name: "Include in model input", exact: true }).uncheck();
   }
   expect(matched).toBe(4);
   expect(chosen).not.toBe("");

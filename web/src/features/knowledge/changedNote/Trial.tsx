@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { type ChangeEvent, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
+import { Explained } from "../../../components/ControlHelp";
 import { catalogueKey, knowledge, knowledgePath } from "../api";
 import { PromptEvidence } from "../PromptEvidence";
 import { armTitle, short, Table } from "../Teaching";
@@ -71,33 +72,44 @@ export function Trial({ label, snapshot, model, asked, onFinish }: {
   const [attempt, setAttempt] = useState<Comparison>();
   const locked = !!action.busy;
   const request = search ? promptRequest(search, model, consent) : null;
+  const agree = (event: ChangeEvent<HTMLInputElement>) => { setConsent(event.target.checked); setPreview(undefined); };
   return <section className="kb-panel" aria-label={label}>
     <h3>{label}</h3>
     <p>Ask “{asked}” of the published snapshot <strong>{short(snapshot.id)}</strong>. Word search keeps up to two matching passages.</p>
-    <label className="kb-single-field">My prediction (optional)<input value={guess} maxLength={240} disabled={locked || !!search}
-      placeholder="What source and reply do you expect?" onChange={e => setGuess(e.target.value)} /></label>
-    <label className="kb-check"><input type="checkbox" checked={consent} disabled={locked} onChange={e => {
-      setConsent(e.target.checked); setPreview(undefined);
-    }} />{model.kind === "ollama" ? "I agree to save the local search and answer evidence and send selected text to this local Ollama when I generate." :
-      "I agree to use any private source or model in this arm and save its local search and answer evidence."}</label>
-    {!search && <button className="button button--primary" disabled={locked || !consent} onClick={() => void action.run("Searching the selected snapshot", async a => {
+    <Explained id="knowledge.note.prediction">
+      {control => <label className="kb-single-field">My prediction (optional)<input {...control} value={guess} maxLength={240} disabled={locked || !!search}
+        placeholder="What source and reply do you expect?" onChange={e => setGuess(e.target.value)} /></label>}
+    </Explained>
+    {model.kind === "ollama" ? <Explained id="knowledge.note.consent_ollama">
+      {control => <label className="kb-check"><input {...control} type="checkbox" checked={consent} disabled={locked} onChange={agree} />
+        I agree to save the local search and answer evidence and send selected text to this local Ollama when I generate.</label>}
+    </Explained> : <Explained id="knowledge.note.consent_native">
+      {control => <label className="kb-check"><input {...control} type="checkbox" checked={consent} disabled={locked} onChange={agree} />
+        I agree to use any private source or model in this arm and save its local search and answer evidence.</label>}
+    </Explained>}
+    {!search && <Explained action="knowledge.note.search">
+      {control => <button {...control} className="button button--primary" disabled={locked || !consent} onClick={() => void action.run("Searching the selected snapshot", async a => {
       const job = await knowledge.search({ snapshot_id: snapshot.id, question: asked, retrieval: {kind:"bm25"}, top_k: topK, confirm_private: consent });
       const {item} = await finished(job, "searches", a);
       setSearch(verifiedSearch(snapshot, item, asked));
       void client.invalidateQueries({ queryKey: catalogueKey });
     })}>{label === "Stale index" ? "Search the old snapshot" : "Search this snapshot"}</button>}
+    </Explained>}
     {search && request && <>
       <SearchEvidence search={search} snapshot={snapshot} />
       {label !== "Original index" && request.mode === "with_without" && <p>This comparison generates another no-passages control as well as a reply using the passages above.</p>}
-      {!preview && <button className="button" disabled={locked || !consent} onClick={() => void action.run("Checking the input against the pinned model", async a => {
+      {!preview && <Explained action="knowledge.note.preview_input">
+        {control => <button {...control} className="button" disabled={locked || !consent} onClick={() => void action.run("Checking the input against the pinned model", async a => {
         const result = await knowledge.prompt(request); a.signal.throwIfAborted();
         checkPreview(result, snapshot, search, model); setPreview(result);
       })}>{request.mode === "model_only" ? "Preview a separate model-only input" : "Preview the two model inputs"}</button>}
+      </Explained>}
       {preview && <>
         <p>{model.kind === "native" ? "Compare the decoded first window with the selected source. An unknown piece can hide a digit, even if the passage fits." :
           "Inspect the messages prepared for Ollama. Its internal token IDs and retained window are unavailable."}</p>
         <InputEvidence preview={preview} results={attempt?.preview.digest === preview.digest ? attempt.arms : undefined} />
-        <button className="button button--primary" disabled={locked || !consent} onClick={() => void action.run("Generating and saving actual replies", async a => {
+        <Explained action="knowledge.note.generate">
+        {control => <button {...control} className="button button--primary" disabled={locked || !consent} onClick={() => void action.run("Generating and saving actual replies", async a => {
           const job = await knowledge.compare({ ...request, expected_prompt_digest: preview.digest });
           const { item } = await finished(job, "comparisons", a);
           if (item.snapshot_id !== snapshot.id || item.search_id !== search.id || item.preview.digest !== preview.digest)
@@ -105,10 +117,11 @@ export function Trial({ label, snapshot, model, asked, onFinish }: {
           void client.invalidateQueries({ queryKey: catalogueKey });
           if (item.state === "complete") onFinish({ snapshot, search, prediction: guess, answer: item });
           else setAttempt(item);
-        })}>{request.mode === "model_only" ? "Generate a separate model-only answer" : "Generate both replies"}</button>
+        })}>{request.mode === "model_only" ? "Generate a separate model-only answer" : "Generate both replies"}</button>}
+        </Explained>
       </>}
       {attempt && <AnswerEvidence answer={attempt} />}
-      <button className="button button--small" disabled={locked} onClick={() => onFinish(attempt ?
+      <button className="button button--small" disabled={locked} data-no-explain="navigation" onClick={() => onFinish(attempt ?
         { snapshot, search, prediction: guess, answer: attempt } : { snapshot, search, prediction: guess })}>Continue with saved search evidence</button>
     </>}
     <ActionStatus action={action} />

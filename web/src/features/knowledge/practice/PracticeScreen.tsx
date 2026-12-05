@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { api } from "../../../api/client";
+import { ControlHelp, Explained, useExplained } from "../../../components/ControlHelp";
 import { LearningFlow } from "../../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { Table, wallDuration } from "../Teaching";
@@ -99,19 +100,21 @@ function PracticeHome() {
     <div className="kb-head"><h2>Find the right note before answering</h2>
       <Link to="/guides/real-world/rag">Retrieval and answers guide</Link></div>
     <p>Help a technician check a fictional relay. See what changes when search reads the earlier subject, combines two rankings or reorders five passages.</p>
-    <div className="kb-actions"><button type="button" className="button button--primary"
+    <div className="kb-actions"><button type="button" className="button button--primary" data-no-explain="view"
       onClick={() => showExample(true)} disabled={useExample || busy}>Open recorded example</button>
       <span>Read an actual saved comparison. Opens without running a model.</span></div>
     {cases.isPending && <Loading label="Opening the practice questions" />}
     {cases.isError && <ErrorState error={cases.error} />}
-    {cases.data && <label className="kb-single-field">Practice question
-      <select value={caseId} disabled={busy} onChange={event => {
-        choose(event.target.value); setSaved(undefined); setPreview(undefined);
-        search.reset(); review.reset(); run.reset();
-      }}>
-        {cases.data.cases.map(row => <option key={row.id} value={row.id}>{caseNames[row.id]}</option>)}
-      </select>
-    </label>}
+    {cases.data && <Explained id="knowledge.practice.case">
+      {control => <label className="kb-single-field">Practice question
+        <select {...control} value={caseId} disabled={busy} onChange={event => {
+          choose(event.target.value); setSaved(undefined); setPreview(undefined);
+          search.reset(); review.reset(); run.reset();
+        }}>
+          {cases.data.cases.map(row => <option key={row.id} value={row.id}>{caseNames[row.id]}</option>)}
+        </select>
+      </label>}
+    </Explained>}
     {chosen && <p><strong>Question</strong> {chosen.question}</p>}
     {useExample && example.isPending && <Loading label="Opening recorded ranks and replies" />}
     {example.isError && <ErrorState error={example.error} retry={() => void example.refetch()} />}
@@ -120,16 +123,22 @@ function PracticeHome() {
       <summary>Try the same exercise with local tools</summary>
       <div className="kb-stack">
         <p>Use the same example text with the installed MiniLM reader and the reviewed local Qwen model.</p>
-        <div className="kb-actions"><button type="button" className="button" disabled={busy || !chosen}
-          onClick={() => search.mutate(caseId)}>Find passages</button><span>Saves actual word, vector and reordered ranks.</span></div>
+        <div className="kb-actions"><Explained action="knowledge.practice.find">
+          {control => <button {...control} type="button" className="button" disabled={busy || !chosen}
+            onClick={() => search.mutate(caseId)}>Find passages</button>}
+        </Explained><span>Saves actual word, vector and reordered ranks.</span></div>
         {saved?.kind === "search" && saved.evidence.search.rewrite.status !== "needs_subject" &&
-          <div className="kb-actions"><button type="button" className="button" disabled={busy}
-            onClick={() => review.mutate(saved.id)}>Review model inputs</button><span>Shows the exact Qwen requests before generating.</span></div>}
+          <div className="kb-actions"><Explained action="knowledge.practice.review">
+            {control => <button {...control} type="button" className="button" disabled={busy}
+              onClick={() => review.mutate(saved.id)}>Review model inputs</button>}
+          </Explained><span>Shows the exact Qwen requests before generating.</span></div>}
         {saved && <Link to={"/knowledge/practice/saved/" + saved.id}>Reopen this saved attempt</Link>}
         {preview && saved?.kind === "search" && <>
           <Requests preview={preview} />
-          <div className="kb-actions"><button type="button" className="button button--primary" disabled={busy}
-            onClick={() => run.mutate({ search_id: saved.id, expected_prompt_digest: preview.digest })}>Compare local answers</button>
+          <div className="kb-actions"><Explained action="knowledge.practice.compare">
+            {control => <button {...control} type="button" className="button button--primary" disabled={busy}
+              onClick={() => run.mutate({ search_id: saved.id, expected_prompt_digest: preview.digest })}>Compare local answers</button>}
+          </Explained>
             <span>Runs the reviewed requests one at a time.</span></div>
         </>}
         {busy && <Loading label={run.isPending ? "Comparing actual local replies" : review.isPending ? "Checking the exact model inputs" : "Finding passages"} />}
@@ -173,6 +182,7 @@ function firstSupport(rows: Ranked[] | undefined, grades: Grades) {
 function Reading({ observation }: { observation: Observation }) {
   const { search, grades, answers } = observation;
   const [side, setSide] = useState<"original" | "resolved">(search.resolved ? "resolved" : "original");
+  const words = useExplained("knowledge.practice.words");
   const data = search[side];
   const before = firstSupport(data?.fusion?.rows, grades);
   const after = firstSupport(data?.rerank?.rows, grades);
@@ -204,9 +214,11 @@ function Reading({ observation }: { observation: Observation }) {
     {!!search.case.history.length && <p><strong>Earlier message</strong> {search.case.history.map(row => row.content).join(" ")}</p>}
     {!!search.resolved && <fieldset className="kb-practice-choices"><legend>Words used for search</legend>
       {(["original", "resolved"] as const).map(name => <label key={name}>
-        <input type="radio" name="practice-search-words" checked={side === name} onChange={() => setSide(name)} />
+        <input type="radio" name="practice-search-words" data-explain="knowledge.practice.words" aria-describedby={words.help.describedId}
+          checked={side === name} onChange={() => setSide(name)} />
         {name === "original" ? "Question as asked" : "Resolved question"}
       </label>)}
+      <ControlHelp {...words.help} />
     </fieldset>}
     {data ? <Ranking search={search} data={data} grades={grades} side={side} context={context} /> : <Empty title="A subject is needed"
       hint="The earlier message names two different parts. The fixed rule produced no search or answer." />}
@@ -281,11 +293,13 @@ function AnswerReading({ answers, grades, recipeQuery }: { answers: NonNullable<
   return <section className="kb-panel kb-stack">
     <h3>Read the actual answer and its evidence</h3>
     <p><strong>Search words used for these saved replies</strong> <q>{recipeQuery}</q>. The wording control switches between saved rank lists.</p>
-    <label className="kb-single-field">Passages given to Qwen
-      <select value={arm} onChange={event => { choose(event.target.value); inspect(undefined); }}>
-        {answers.arms?.map(row => <option key={row.name} value={row.name}>{armNames[row.name]}</option>)}
-      </select>
-    </label>
+    <Explained id="knowledge.practice.arm">
+      {control => <label className="kb-single-field">Passages given to Qwen
+        <select {...control} value={arm} onChange={event => { choose(event.target.value); inspect(undefined); }}>
+          {answers.arms?.map(row => <option key={row.name} value={row.name}>{armNames[row.name]}</option>)}
+        </select>
+      </label>}
+    </Explained>
     <p>Try <strong>Fused passages</strong>, then <strong>Reranked passages</strong>. Check whether their sources still answer the same question.</p>
     {request?.source_map?.length ? request.source_map.map(passage => <details className="kb-details" key={passage.id}
       open={passage.marker === (marker ?? 1)} id={`rag-practice-marker-${passage.marker}`}><summary>[{passage.marker}] {passage.title}</summary>
@@ -300,7 +314,7 @@ function AnswerReading({ answers, grades, recipeQuery }: { answers: NonNullable<
       <p>Marker targets {reply.markers.valid.map(row => `[${row.marker}]`).join(", ") || "none"} ·
         Unknown markers {reply.markers.unknown.join(", ") || "none"}. A valid marker points to text. Check whether it supports the claim.</p>
       {!!reply.markers.valid.length && <div className="kb-actions">
-        {reply.markers.valid.map(row => <button type="button" className="button button--small" key={row.marker}
+        {reply.markers.valid.map(row => <button type="button" className="button button--small" key={row.marker} data-no-explain="selection"
           onClick={() => {
             inspect(row.marker);
             document.querySelector<HTMLElement>(`#rag-practice-marker-${row.marker} summary`)?.focus();
