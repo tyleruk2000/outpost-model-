@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 
 /** Only submit a folder after its listing has arrived from the remote machine. */
@@ -26,11 +27,13 @@ export function FolderPicker({ roots, location, onReady }: { roots: string[]; lo
     setPath(next);
   }
   return <div className="shared-folder form-panel__form">
-    {!location && <label className="field"><span className="field__label">Shared folder</span>
-      <select className="field__input" required value={root} onChange={event => { setRoot(event.target.value); setPath(event.target.value); }}>
-        <option value="">Choose a shared folder</option>
-        {roots.map(folder => <option key={folder} value={folder}>{folder}</option>)}
-      </select></label>}
+    {!location && <Explained id="access.folder.root">
+      {control => <label className="field"><span className="field__label">Shared folder</span>
+        <select {...control} className="field__input" required value={root} onChange={event => { setRoot(event.target.value); setPath(event.target.value); }}>
+          <option value="">Choose a shared folder</option>
+          {roots.map(folder => <option key={folder} value={folder}>{folder}</option>)}
+        </select></label>}
+    </Explained>}
     <p className="field__help">Choose where the documents live on the computer running the lab.</p>
     {path && <p ref={currentFolder} tabIndex={-1}>Current folder <strong>{selected ?? path}</strong></p>}
     {path && reading && <p role="status">Reading folders…</p>}
@@ -38,12 +41,14 @@ export function FolderPicker({ roots, location, onReady }: { roots: string[]; lo
       currentFolder.current?.focus();
       void listing.refetch();
     }} />}
-    {valid && (valid.folders.length ? <label className="field"><span className="field__label">Subfolder</span>
-      <select className="field__input" value="" onChange={event => { if (event.target.value) move(event.target.value); }}>
-        <option value="">Stay in this folder</option>
-        {valid.folders.map(folder => <option key={folder} value={folder}>{folder.slice(folder.lastIndexOf("/") + 1)}</option>)}
-      </select></label> : <p>This folder has no subfolders.</p>)}
-    {path && path !== root && <button type="button" className="button" onClick={() => move(parent)}>Up one folder</button>}
+    {valid && (valid.folders.length ? <Explained id="access.folder.subfolder">
+      {control => <label className="field"><span className="field__label">Subfolder</span>
+        <select {...control} className="field__input" value="" onChange={event => { if (event.target.value) move(event.target.value); }}>
+          <option value="">Stay in this folder</option>
+          {valid.folders.map(folder => <option key={folder} value={folder}>{folder.slice(folder.lastIndexOf("/") + 1)}</option>)}
+        </select></label>}
+    </Explained> : <p>This folder has no subfolders.</p>)}
+    {path && path !== root && <button type="button" className="button" data-no-explain="navigation" onClick={() => move(parent)}>Up one folder</button>}
     <input type="hidden" name="path" value={selected ? (location ? relative : selected) : ""} />
   </div>;
 }

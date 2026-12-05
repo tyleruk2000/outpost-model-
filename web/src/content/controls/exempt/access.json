@@ -1,0 +1,3 @@
+{
+ "web/src/features/access/FolderPicker.tsx :: FolderPicker :: button :: Up one folder": { "count": 1, "reason": "navigation", "why": "Moves the listing to the parent folder on the lab's computer. It reads the folder list and changes nothing; the folder is sent only when the source form is added." }
+}

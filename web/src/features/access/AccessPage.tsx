@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { api, ApiError } from "../../api/client";
+import { Explained } from "../../components/ControlHelp";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { requireAccess } from "./session";
 import "./AccessPage.css";
@@ -29,10 +30,14 @@ export function AccessPage() {
     <h1>Open Model lab</h1>
     <p>This lab runs on another computer. Enter its access token to use it from this browser.</p>
     <form className="form-panel__form" onSubmit={submit}>
-      <label className="field"><span className="field__label">Access token</span>
-        <input className="field__input" type="password" value={token} autoFocus required autoComplete="off"
-          spellCheck={false} onChange={event => setToken(event.target.value)} /></label>
-      <button className="button button--primary" disabled={!token.trim() || waiting}>Open lab</button>
+      <Explained id="access.signin.token">
+        {control => <label className="field"><span className="field__label">Access token</span>
+          <input {...control} className="field__input" type="password" value={token} autoFocus required autoComplete="off"
+            spellCheck={false} onChange={event => setToken(event.target.value)} /></label>}
+      </Explained>
+      <Explained action="access.signin.open">
+        {control => <button {...control} className="button button--primary" disabled={!token.trim() || waiting}>Open lab</button>}
+      </Explained>
       {waiting && <p role="status">Checking your token…</p>}
       {error && <p role="alert">{error}</p>}
     </form>
