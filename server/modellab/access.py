@@ -27,23 +27,28 @@ _TOKEN = "access-token"
 _COOKIE = "modellab_access"
 MESSAGE = "This computer needs an access token to open the lab."
 HINT = "Enter the token from the terminal on the computer running Model lab."
-# Brute force: each remote address gets ATTEMPTS refused tries per WINDOW_SECONDS,
-# 8 per 30 s = 960 guesses an hour per address. The token is 32 random bytes
-# (256 bits), so even a neighbour with a whole IPv4 /16 (65,536 addresses, about
-# 6.3e7 guesses an hour) needs about 2**229 hours on average. Only addresses in the
-# table are limited, and the table holds TRACKED_PEERS addresses: once it is full,
-# a further address's wrong tokens are refused without being recorded, but its
-# right token or cookie is still accepted, so no third party can lock the owner out
-# by filling it. Over a full table the bound is the server's own request rate; at
-# a million requests a second (3.6e9 an hour) it is still about 2**223 hours.
-# Limits are per address, and TCP needs a completed handshake, so a neighbour
-# cannot spend another device's budget without taking over its address (which on
-# plain http would also let them read its traffic). Loopback is never limited:
-# it is already let in without a token.
+# Brute force: the token is secrets.token_urlsafe(32), 32 random bytes (256 bits),
+# and the cookie is an HMAC-SHA256 of it, also 256 bits. Guessing either is the real
+# bound: at a million requests a second (3.6e9 an hour) finding one takes about
+# 2**223 hours on average. The per-address limit below is defence in depth only.
+# Each remote address gets ATTEMPTS refused tries per WINDOW_SECONDS (8 per 30 s);
+# after that its address is locked until the window ends. A lock never refuses a
+# right token or cookie: the credential is compared first, in constant time, so a
+# locked address is answered exactly as an unlocked one would be (right: accepted,
+# wrong: refused), and the lock only makes each further refusal wait longer
+# (LOCKED_DELAY_FACTOR times DELAY_SECONDS) and stops counting. This matters where many
+# devices share one address, as every LAN browser does through Docker Desktop's
+# gateway in network mode: a neighbour's wrong guesses must not lock the owner out.
+# Only addresses in the table are limited, and the table holds TRACKED_PEERS
+# addresses: once it is full, a further address's wrong tokens are refused without
+# being recorded. Over a full table, or from many addresses, the bound is the
+# server's own request rate, as above. Loopback is never limited: it is already let
+# in without a token.
 WINDOW_SECONDS = 30
 ATTEMPTS = 8
 TRACKED_PEERS = 4096
 DELAY_SECONDS = 0.1
+LOCKED_DELAY_FACTOR = 10
 
 
 def check_data_directory(data_dir):
@@ -124,18 +129,26 @@ class Access:
             self.attempts.popitem(last=False)
         if loopback(peer):
             return credential is not None and hmac.compare_digest(credential, expected)
-        previous = self.attempts.get(peer)
-        if previous and previous[1] >= ATTEMPTS:
-            return False  # only this address's own refusals lock it out
         if credential is None:
             return False
+        # Compared before the lock is looked at: a lock refuses only wrong guesses.
         if hmac.compare_digest(credential, expected):
             return True
+        previous = self.attempts.get(peer)
+        if previous and previous[1] >= ATTEMPTS:
+            return False  # locked: refused, as any wrong guess is, and not counted again
         if previous:
             self.attempts[peer] = (previous[0], previous[1] + 1)
         elif len(self.attempts) < TRACKED_PEERS:
             self.attempts[peer] = (now + WINDOW_SECONDS, 1)
         return False
+
+    def delay(self, peer):
+        """How long a refusal for this address waits: longer while it is locked."""
+        previous = self.attempts.get(peer)
+        if previous and previous[1] >= ATTEMPTS and previous[0] > time.monotonic():
+            return DELAY_SECONDS * LOCKED_DELAY_FACTOR
+        return DELAY_SECONDS
 
 
 class AccessMiddleware:
@@ -165,7 +178,7 @@ class AccessMiddleware:
                 and (path in {"/api", "/v1"} or path.startswith(("/api/", "/v1/")))):
             peer = (scope.get("client") or ("unknown",))[0]
             if not self.authenticated(scope, peer, path):
-                await asyncio.sleep(DELAY_SECONDS)
+                await asyncio.sleep(self.access.delay(peer))
                 await refuse(scope, send, 401, "access_required", MESSAGE, HINT)
                 return
             try:
@@ -199,7 +212,7 @@ async def sign_in(request: Request):
                 pass
     peer = request.client.host if request.client else "unknown"
     if not access.allowed(peer, credential, access.token):
-        await asyncio.sleep(DELAY_SECONDS)
+        await asyncio.sleep(access.delay(peer))
         raise LabError("access_required", "The token was not accepted.", "Copy the whole token. After several tries, wait 30 seconds.", 401)
     response = JSONResponse({"signed_in": True}, headers={"Cache-Control": "no-store"})
     # A session cookie by design (docs/running-on-another-machine.md): no Expires or

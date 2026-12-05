@@ -104,6 +104,14 @@ network, mount a readable folder at `/texts` and edit [`compose.yaml`](../compos
    `docker compose logs lab` after the first network-mode start. The lab saves it
    at `/data/access-token` for later starts.
 
+On Docker Desktop, the lab inside the container sees every computer on the
+network arriving from the same Docker gateway address. The lab limits wrong
+tokens per address, so one computer's wrong tries count against all of them.
+After 8 wrong tries in 30 seconds, further wrong tries from that address wait
+longer before they are refused. The right token, and a browser that is already
+signed in, are always accepted. Only loopback connections inside the container
+skip the token.
+
 The [network guide](running-on-another-machine.md#what-crosses-the-network)
 explains what travels over the connection and where to use a tunnel.
 

@@ -153,12 +153,57 @@ def test_wrong_tokens_are_delayed_and_each_remote_peer_has_its_own_limit(network
             refused = api.post("/api/access", json={"token": "incorrect"})
             assert refused.status_code == 401
         assert time.monotonic() - start >= access.DELAY_SECONDS * 2
+        assert api.post("/api/access", json={"token": "incorrect"}).status_code == 401
+        assert app.state.access.attempts["192.0.2.15"][1] == 2  # locked, not counted further
+        # A lock refuses only wrong guesses: the right token is still accepted.
         secret = (data / "access-token").read_text().strip()
-        limited = api.post("/api/access", json={"token": secret})
-        assert limited.status_code == 401
+        assert api.post("/api/access", json={"token": secret}).status_code == 200
         with remote(app, "192.0.2.16") as second:
             signed = second.post("/api/access", json={"token": secret})
             assert signed.status_code == 200
+
+
+def test_a_locked_address_still_accepts_the_right_token_and_cookie(network, monkeypatch):
+    """Docker Desktop in network mode: every LAN browser reaches the container from the
+    same gateway address. A neighbour's wrong guesses lock that address, and the owner's
+    token, cookie and Bearer key must still work from it; wrong guesses stay refused."""
+    from modellab import access
+
+    _, data = network
+    app = create_app(data)
+    monkeypatch.setattr(access, "DELAY_SECONDS", 0)
+    gate = app.state.access
+    secret = (data / "access-token").read_text().strip()
+    gateway = "192.168.65.1"
+    with remote(app, gateway) as neighbour, remote(app, gateway) as owner:
+        signed = owner.post("/api/access", json={"token": secret})
+        assert signed.status_code == 200
+        for _ in range(access.ATTEMPTS + 3):
+            assert neighbour.post("/api/access", json={"token": "wrong"}).status_code == 401
+            assert neighbour.get("/api/system", headers={"Authorization": "Bearer wrong"}).status_code == 401
+        assert gate.attempts[gateway][1] == access.ATTEMPTS
+        # Wrong credentials from the locked address are refused, the same as before the lock.
+        assert neighbour.get("/api/system", cookies={"modellab_access": "0" * 64}).status_code == 401
+        assert not gate.allowed(gateway, b"wrong", gate.token)
+        assert not gate.allowed(gateway, None, gate.token)
+        # The right ones are accepted: the signed-in browser, the Bearer key and a new sign-in.
+        assert owner.get("/api/system").status_code == 200
+        assert neighbour.get("/api/system", headers={"Authorization": f"Bearer {secret}"}).status_code == 200
+        assert neighbour.post("/api/access", json={"token": secret}).status_code == 200
+        assert gate.allowed(gateway, gate.cookie, gate.cookie)
+        assert gate.attempts[gateway][1] == access.ATTEMPTS
+
+
+def test_a_locked_address_waits_longer_for_each_refusal(network, monkeypatch):
+    from modellab import access
+
+    _, data = network
+    gate = create_app(data).state.access
+    assert gate.delay("192.0.2.50") == access.DELAY_SECONDS
+    for _ in range(access.ATTEMPTS):
+        gate.allowed("192.0.2.50", b"wrong", gate.token)
+    assert gate.delay("192.0.2.50") == access.DELAY_SECONDS * access.LOCKED_DELAY_FACTOR
+    assert gate.delay("192.0.2.51") == access.DELAY_SECONDS
 
 
 def test_remote_protection_covers_the_registered_route_table(network, monkeypatch):
