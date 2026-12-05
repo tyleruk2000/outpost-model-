@@ -23,7 +23,7 @@ const VALIDATION_TENTH = "When the dataset is made, the last tenth of each docum
 const HUB_HOSTS = "huggingface.co and datasets-server.huggingface.co, from the lab computer";
 const OUTPOST_OUT = "Yes: to the Outpost address you entered (localhost or a private network address), at its /mcp endpoint, from the lab computer";
 const DUPLICATE_MEMORY = {
-  recorded: "The duplicate steps remember every passage they keep: about 110 bytes a passage for the exact step and 640 for the near-duplicate step, and they may use 1 GB of the reading process's 2 GB between them, about 9 million passages for the exact step and 1.5 million for the near one. The machine these were measured on is not recorded, so they are not from this computer.",
+  recorded: "The duplicate steps remember every passage they keep: about 110 bytes a passage for the exact step and 640 for the near-duplicate step, and they may use 1 GB of the reading process's 2 GB between them, about 9 million passages for the exact step and 1.5 million for the near one. The machine these were measured on is not recorded, so they are not from this computer. The code comment gives 640 bytes for a signature of 128 numbers, but the near-duplicate step now keeps 64 (_HASHES in cleaning.py), so that figure may be out of date.",
   where: "docs/data-pipeline.md, \"Large datasets\" (the Cleaning row), and server/modellab/datasets/cleaning.py REMEMBERED_BYTES",
 };
 
@@ -59,9 +59,9 @@ export const datasetsControls = {
   "datasets.new.private": {
     kind: "setting",
     label: "Mark this dataset private",
-    short: "Marks the dataset as private writing: exporting it, and some model inspection that shows its text, then ask you to confirm first.",
+    short: "Marks the dataset as private writing. The mark is copied into the record of every run trained on it, and the lab then asks you to confirm before exporting the dataset, chatting with or inspecting those runs, or checking a tokeniser's fitting text.",
     choices: [
-      ["Ticked", "Export asks you to tick \"Export this private dataset\", and the server refuses without it. Tokeniser fitting checks and inspection views that read the text ask for the same confirmation."],
+      ["Ticked", "Export asks you to tick \"Export this private dataset\", and the server refuses without it. Runs trained on it carry the mark, so chat and inspection of those runs ask for the same kind of confirmation (server/modellab/datasets/provenance.py require_private_training_confirmation), as does a tokeniser's fitting check."],
       ["Clear", "No confirmation is asked before export."],
     ],
     defaultValue: "Clear, or ticked when a passage from Outpost is among the sources",
@@ -69,13 +69,13 @@ export const datasetsControls = {
     range: "On or off. It does not encrypt or hide the text: anyone with access to the lab's data folder can read it.",
     term: "Private dataset",
     notMeasured: "A permission, not an amount.",
-    source: "server/modellab/datasets/routes.py new_dataset; server/modellab/datasets/export_routes.py export_dataset",
+    source: "server/modellab/datasets/routes.py new_dataset; server/modellab/datasets/export_routes.py export_dataset; server/modellab/datasets/provenance.py require_private_training_confirmation; server/modellab/chat/routes.py _check_privacy",
   },
   "datasets.new.make": {
     kind: "action",
     label: "Make dataset",
     does: `Sends the name, sources, cleaning steps, processor and private mark to the lab's server, which reads every source, cleans the text, splits it and saves it. ${VALIDATION_TENTH} A small dataset is ready at once; a larger one builds in the background.`,
-    undo: "The dataset can be deleted later from its page, with its saved text and token files; your original files are not touched.",
+    undo: "Delete it later from its page, with its saved text and token files; the lab refuses while a tokeniser or run uses it, while it is building or while it is being converted to records (server/modellab/datasets/store.py delete_dataset). Your original files are not touched.",
     connectsOut: "Only for web sources in the list: a web address, a public text, a Hugging Face split or website pages are fetched from the lab computer when you press it",
     source: "web/src/features/datasets/NewDatasetForm.tsx; " + NEW_DATASET,
   },
@@ -160,7 +160,7 @@ export const datasetsControls = {
   "datasets.cleaning.language": cleaningStep("Filter passages by writing system",
     "Drops a passage when fewer than the chosen share of its letters belong to the chosen writing system; it tests the alphabet, not the language.",
     "Passages mostly in another alphabet are removed. Languages that share an alphabet, such as English and French, both pass a Latin filter.",
-    null, "A crude stand-in for language identification, which real pipelines use; the lab's filter only counts letters by alphabet."),
+    null, "The lab's own alphabet filter; it does not identify languages, it only counts letters by alphabet."),
   "datasets.cleaning.min_chars": {
     kind: "setting",
     label: "Minimum characters per passage",
@@ -201,7 +201,7 @@ export const datasetsControls = {
     defaultWhy: "It is the server's default (CleaningStep.script in server/modellab/datasets/cleaning.py); the code records no reason.",
     range: "Latin, Cyrillic or Greek; the server refuses others. A passage with no letters at all is always kept.",
     term: null,
-    noTermReason: "An option of the lab's crude alphabet filter; real pipelines identify languages instead.",
+    noTermReason: "An option of the lab's alphabet filter; it has no wider name.",
     notMeasured: NOT_AN_AMOUNT,
     source: "server/modellab/datasets/cleaning.py script_share",
   },
@@ -319,8 +319,8 @@ export const datasetsSourceControls = {
     label: "Folder",
     short: "The folder whose files are read, as a path on the computer running Model lab, not on this browser's device; every readable file under it becomes a document.",
     choices: [["A folder path", "Read when the dataset is made: Markdown, plain text, HTML, PDF, EPUB, DOCX, ODT, Org, reStructuredText, TeX, CSV and JSON lines, plus any extra extensions."]],
-    defaultValue: "The Outpost guides folder beside this repository, when the lab can find it",
-    defaultWhy: `${NO_REASON} Observed, not a reason: the server suggests the Outpost guides folder beside this repository (DEFAULT_SOURCE in server/modellab/datasets/routes.py), and the form fills it in only when the lab finds it.`,
+    defaultValue: "The path of the Outpost guides folder beside this repository, filled in even when that folder does not exist (a note then says so); nothing in network mode",
+    defaultWhy: `${NO_REASON} Observed, not a reason: the server suggests DEFAULT_SOURCE in server/modellab/datasets/routes.py (default_source).`,
     range: "Required. It must be an existing folder; the server refuses a folder that holds the lab's data folder or is inside it, since the dataset would then read the lab's own files.",
     term: "Corpus",
     notMeasured: NOT_AN_AMOUNT,
@@ -518,8 +518,8 @@ export const datasetsSourceControls = {
     short: "How the ZIM articles to read are picked: the first ones in the archive, those whose titles start with a prefix, or a list of exact titles.",
     choices: [
       ["Article count", "The first articles in archive order, up to the count."],
-      ["Title prefix", "Every article whose title starts with the prefix, up to the dataset's size cap."],
-      ["List of titles", "Exactly the titles listed; the build fails if none is found."],
+      ["Title prefix", "Every article whose title starts with the prefix; the build fails if more than 2,000 match or the articles read pass the size cap."],
+      ["List of titles", "Exactly the titles listed; the build fails if any of them is not in the archive."],
     ],
     defaultValue: "Article count",
     defaultWhy: NO_REASON,
@@ -545,7 +545,7 @@ export const datasetsSourceControls = {
     kind: "setting",
     label: "Title prefix",
     short: "Reads every article whose title begins with exactly these characters (case matters).",
-    choices: [["A prefix", "All matching articles are read, up to the dataset's size cap; there is no count limit."]],
+    choices: [["A prefix", "Every article whose title begins with the prefix is read, in archive order. If more than 2,000 match, an article is over 50 MB, or the articles read pass the dataset's size cap, the build fails (source_too_large); it also fails if none match."]],
     defaultValue: "Empty",
     defaultWhy: NO_REASON,
     range: "Required for this choice, up to 512 characters, without control characters.",
@@ -579,7 +579,7 @@ export const datasetsSourceControls = {
     kind: "setting",
     label: "Web address",
     short: "The address of one file or page to fetch from the web, from the lab computer, when the dataset is made.",
-    choices: [["An http or https address", "Check download size asks the host for its size first; Make dataset then fetches it. Over 50 MB, it is downloaded in the background once you allow it."]],
+    choices: [["An http or https address", "Check download size must be pressed first: it asks the host for the size, and Add source stays disabled until it has. Make dataset then fetches the file; over 50 MB, it is downloaded in the background once you allow it."]],
     defaultValue: "Empty",
     defaultWhy: NO_REASON,
     range: "Required, up to 2,000 characters; the server checks the address before fetching it. The file counts against the dataset's size cap (20 GB unless MODELLAB_MAX_DATASET_BYTES is set).",
@@ -702,7 +702,7 @@ export const datasetsSourceControls = {
   "datasets.zip.add": {
     kind: "action",
     label: "Add selected files",
-    does: "Copies the ticked files out of the ZIP on the lab computer, each as its own temporary upload, and adds them to the draft list. If one fails, none is kept.",
+    does: "Copies the ticked files out of the ZIP on the lab computer, each as its own temporary upload, and adds them to the draft list. If one fails, none is kept. The count ticked is shown beside Clear selection.",
     undo: "Press Remove beside each in the source list; the copies stay as temporary uploads until cleared.",
     connectsOut: false,
     source: "server/modellab/datasets/archive_uploads.py import_archive",
@@ -741,7 +741,8 @@ export const datasetsRemoteControls = {
     defaultValue: "Empty",
     defaultWhy: NO_REASON,
     range: "1 to 200 printable characters on one line; the server refuses others. Up to 30 results in five pages of six.",
-    term: "Lexical search",
+    term: null,
+    noTermReason: "Outpost's own library search tool, called over MCP; how it matches is not recorded in this repository.",
     notMeasured: NOT_AN_AMOUNT,
     source: "server/modellab/datasets/outpost_mcp_routes.py search",
   },
@@ -772,10 +773,10 @@ export const datasetsRemoteControls = {
   "datasets.outpost.read": {
     kind: "action",
     label: "Read this passage",
-    does: "Opens the passage: asks Outpost for its full text and saves the reply in the lab as a temporary passage upload, so a dataset can use it even when Outpost is offline. Pressing it again closes the preview.",
+    does: "Opens the passage: asks Outpost for its full text and saves the reply in the lab as a temporary passage upload, so a dataset can use it even when Outpost is offline. For a passage already added, it shows the saved copy and asks Outpost nothing. Pressing it again closes the preview. Each button is named \"Read this passage\" followed by the result's text.",
     undo: "The saved copy stays as a temporary upload; unused previews can be removed in Storage. Outpost is not changed.",
-    connectsOut: OUTPOST_OUT,
-    source: "server/modellab/datasets/outpost_mcp_routes.py read; server/modellab/datasets/outpost_mcp_receipts.py",
+    connectsOut: "Yes, unless the passage is already added: to the Outpost address you entered (localhost or a private network address), at its /mcp endpoint, from the lab computer",
+    source: "web/src/features/datasets/OutpostMcpSource.tsx read; server/modellab/datasets/outpost_mcp_routes.py read; server/modellab/datasets/outpost_mcp_receipts.py",
   },
   "datasets.outpost.add": {
     kind: "action",
@@ -810,7 +811,7 @@ export const datasetsRemoteControls = {
   "datasets.hub.open": {
     kind: "action",
     label: "Open a Hub dataset",
-    does: "Opens this dataset: asks the Hub for its card, configurations, splits and sizes, and its dataset viewer for the first 20 rows.",
+    does: "Opens this dataset: asks the Hub for its card, configurations, splits and sizes, and its dataset viewer for the first 20 rows. Each button is named \"Open a Hub dataset\" followed by the dataset's ID.",
     undo: "It only reads; nothing is saved. Back to results returns to the list.",
     connectsOut: `Yes: to ${HUB_HOSTS}`,
     source: "server/modellab/datasets/routes.py hub_dataset; server/modellab/datasets/hub.py",
@@ -980,7 +981,7 @@ export const datasetsDetailControls = {
   "datasets.viewer.tokenise": {
     kind: "action",
     label: "Tokenise this page",
-    does: "Asks the lab's server to encode the page or excerpt shown with this saved tokeniser, and shows its pieces and IDs.",
+    does: "Tokenise this page (for an excerpt, Tokenise this excerpt): asks the lab's server to encode the page or excerpt shown with this saved tokeniser, and shows its pieces and IDs.",
     undo: "It only reads; nothing is saved.",
     connectsOut: false,
     source: "web/src/features/datasets/DataViewer.tsx PageTokens; server/modellab/tokenisers/routes.py encode",
@@ -988,7 +989,7 @@ export const datasetsDetailControls = {
   "datasets.viewer.copy": {
     kind: "action",
     label: "Use this page in Try it",
-    does: "Replaces the text in the Try it box with this page or excerpt, which is then encoded there.",
+    does: "Use this page in Try it (for an excerpt, Use this excerpt in Try it): replaces the text in the Try it box with this page or excerpt, which is then encoded there.",
     undo: "The text that was in Try it is not kept; type it again.",
     connectsOut: false,
     source: "web/src/features/datasets/DataViewer.tsx PageTokens; web/src/features/tokenisers/TokeniserDetail.tsx",

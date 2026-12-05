@@ -19,6 +19,7 @@ export function HubSource({ onAdd }: { onAdd: AddHubSource }) {
   const [query, setQuery] = useState("");
   const searchHelp = useId();
   const openHelp = useExplained("datasets.hub.open", "action");
+  const openName = useId();
   const [found, setFound] = useState<HubSearch | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
   const [selection, setSelection] = useState<HubSelection | null>(null);
@@ -99,8 +100,9 @@ export function HubSource({ onAdd }: { onAdd: AddHubSource }) {
     {!target && found && <>
       {found.filtered > 0 && <p className="note">{count(found.filtered)} {found.filtered === 1 ? "result" : "results"} left out by the public text filter.</p>}
       {found.results.length === 0 ? <Empty title="No matching datasets" hint="Try another dataset name or topic." /> :
-        <><ControlHelp {...openHelp.help} /><ul className="hub-results" aria-label="Search results">{found.results.map(result => <li key={result.id} className="hub-stack">
+        <><ControlHelp {...openHelp.help} /><span id={`${openName}-label`} hidden>Open a Hub dataset</span><ul className="hub-results" aria-label="Search results">{found.results.map((result, index) => <li key={result.id} className="hub-stack">
           <button className="button hub-id" type="button" data-action="datasets.hub.open"
+            aria-labelledby={`${openName}-label ${openName}-${index}`}
             aria-describedby={openHelp.control["aria-describedby"]} ref={el => {
             if (el && returnToResult.current === result.id) {
               el.focus();
@@ -109,7 +111,7 @@ export function HubSource({ onAdd }: { onAdd: AddHubSource }) {
           }} onClick={() => {
             returnToResult.current = result.id;
             void open({ id: result.id });
-          }}>{result.id}</button>
+          }}><span id={`${openName}-${index}`}>{result.id}</span></button>
           {result.description && <p>{result.description}</p>}
           <p className="field__help">Licence {result.licence || "not stated"} · {count(result.downloads)} downloads · {count(result.likes)} likes
             {result.rows && <> · {result.rows} rows</>}</p>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { LearningFlow } from "../../components/LearningFlow";
 import { ErrorState } from "../../components/StateViews";
@@ -42,6 +42,7 @@ function canonicalEndpoint(entered: string): string | null {
 export function OutpostMcpSource({ onAdd, addedPassages }: SourcePickerProps) {
   const [address, setAddress] = useState("");
   const readHelp = useExplained("datasets.outpost.read", "action");
+  const readName = useId();
   const [endpoint, setEndpoint] = useState("");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Results | null>(null);
@@ -158,21 +159,25 @@ export function OutpostMcpSource({ onAdd, addedPassages }: SourcePickerProps) {
     {results && (results.results.length ? <>
       <p className="field__help">Select a result to preview the passage and add it to your sources.</p>
       <ControlHelp {...readHelp.help} />
-      <ul className="outpost-results">{results.results.map(hit => {
+      <span id={`${readName}-label`} hidden>Read this passage</span>
+      <ul className="outpost-results">{results.results.map((hit, index) => {
         const expanded = selected === hit.passage_id;
         const added = addedPassages.find(item => item.endpoint === endpoint && item.passage_id === hit.passage_id);
         return <li key={hit.passage_id}>
           <button type="button" className="button outpost-result" aria-expanded={expanded}
-            data-action="datasets.outpost.read" aria-describedby={readHelp.control["aria-describedby"]} onClick={event => {
+            data-action="datasets.outpost.read" aria-labelledby={`${readName}-label ${readName}-${index}`}
+            aria-describedby={readHelp.control["aria-describedby"]} onClick={event => {
             selectedButton.current = event.currentTarget;
             if (expanded) closePreview();
             else read(hit.passage_id, added);
           }}>
-            {hit.display_text !== undefined ? <span>{hit.display_text}</span> : <>
-              <strong>Passage {hit.passage_id} · {hit.label}</strong>
-              <span>{hit.kind} · {hit.excerpt}</span>
-            </>}
-            {added && !expanded && <strong>Added</strong>}
+            <span className="outpost-result__text" id={`${readName}-${index}`}>
+              {hit.display_text !== undefined ? <span>{hit.display_text}</span> : <>
+                <strong>Passage {hit.passage_id} · {hit.label}</strong>
+                <span>{hit.kind} · {hit.excerpt}</span>
+              </>}
+              {added && !expanded && <strong>Added</strong>}
+            </span>
           </button>
           {expanded && <section className="outpost-preview" aria-label="Passage preview">
             {pending && <><p role="status">{pending}</p>

@@ -43,7 +43,7 @@ async function search() {
 }
 async function open() {
   await search();
-  await userEvent.click(await screen.findByRole("button", { name: id }));
+  await userEvent.click(await screen.findByRole("button", { name: `Open a Hub dataset ${id}` }));
   await screen.findByText("It was raining.");
 }
 const addButton = () => screen.getByRole("button", { name: "Add Hub source" });
@@ -62,7 +62,7 @@ describe("Hub sources", () => {
     await userEvent.keyboard("{Enter}");
     expect(await screen.findByText(/2 results left out/i)).toBeVisible();
     expect(fetch).toHaveBeenCalledTimes(1);
-    await userEvent.click(await screen.findByRole("button", { name: id }));
+    await userEvent.click(await screen.findByRole("button", { name: `Open a Hub dataset ${id}` }));
     expect(await screen.findByText("It was raining.")).toBeVisible();
     expect(screen.getByText("Short stories for readers.")).toBeVisible();
     expect(column("count")).toBeDisabled();
@@ -78,13 +78,13 @@ describe("Hub sources", () => {
   it("moves keyboard focus into a result and returns it to the same search result", async () => {
     setup();
     await search();
-    const result = await screen.findByRole("button", { name: id });
+    const result = await screen.findByRole("button", { name: `Open a Hub dataset ${id}` });
     result.focus();
     await userEvent.keyboard("{Enter}");
     const back = await screen.findByRole("button", { name: "Back to results" });
     expect(back).toHaveFocus();
     await userEvent.keyboard("{Enter}");
-    expect(await screen.findByRole("button", { name: id })).toHaveFocus();
+    expect(await screen.findByRole("button", { name: `Open a Hub dataset ${id}` })).toHaveFocus();
   });
 
   it("removes the old preview, choices and authorisation while fetching a changed split, even if options arrive out of order", async () => {
@@ -139,7 +139,7 @@ describe("Hub sources", () => {
   it("explains gated data and never offers to add it", async () => {
     setup({ [path]: { body: { ...detail, configs: [], preview: null, gated: true, usable: false, reason: "You must sign in first." } } });
     await search();
-    await userEvent.click(await screen.findByRole("button", { name: id }));
+    await userEvent.click(await screen.findByRole("button", { name: `Open a Hub dataset ${id}` }));
     expect(await screen.findByText("You must sign in first.")).toBeVisible();
     expect(screen.getByRole("link", { name: /on hugging face/i })).toHaveAttribute("href", item.url);
     expect(screen.queryByRole("button", { name: "Add Hub source" })).toBeNull();

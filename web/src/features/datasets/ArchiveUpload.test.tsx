@@ -35,7 +35,7 @@ it("previews, selects and adds only chosen entries in archive order", async () =
   expectEveryControlExplained();
   await userEvent.click(include("Other/Radio.md"));
   expect(screen.getByText(/40 expanded bytes selected/)).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Add 1 selected file" }));
+  await userEvent.click(screen.getByRole("button", { name: "Add selected files" }));
   await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
   expect(requests).toEqual([{ members: ["Notes/Radio.md"] }]);
   expect(onAdd).toHaveBeenCalledWith({ type: "upload", id: "one" }, "Notion.zip / Notes/Radio.md");
@@ -44,7 +44,7 @@ it("explains empty archives and disables adding", async () => {
   fakeFetch({ "/api/uploads/abc/archive": { body: { name: "Empty.zip", entries: [] } } });
   renderWithApp(<ArchiveUpload id="abc" onAdd={vi.fn()} onDone={vi.fn()} />);
   expect(await screen.findByText(/No readable files/)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Add 0 selected files" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Add selected files" })).toBeDisabled();
 });
 it("reports errors and retries preview without adding sources", async () => {
   let failed = true;
@@ -65,7 +65,7 @@ it("retains the selection after an import failure", async () => {
   const onAdd = vi.fn();
   renderWithApp(<ArchiveUpload id="abc" onAdd={onAdd} onDone={vi.fn()} />);
   await findInclude("Notes/Radio.md");
-  await userEvent.click(screen.getByRole("button", { name: "Add 2 selected files" }));
+  await userEvent.click(screen.getByRole("button", { name: "Add selected files" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Checksum failed");
   expect(include("Notes/Radio.md")).toBeChecked();
   expect(onAdd).not.toHaveBeenCalled();
@@ -78,7 +78,7 @@ it("does not send a second import while the first is pending", async () => {
     Promise.resolve(new Response(JSON.stringify({ name: "Notion.zip", entries }))));
   vi.stubGlobal("fetch", fetcher);
   renderWithApp(<ArchiveUpload id="abc" onAdd={vi.fn()} onDone={vi.fn()} />);
-  const add = await screen.findByRole("button", { name: "Add 2 selected files" });
+  const add = await screen.findByRole("button", { name: "Add selected files" });
   await userEvent.dblClick(add);
   expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
   finish(new Response(JSON.stringify({ uploads: [] })));
@@ -90,7 +90,7 @@ it("requires an explicit field when selecting a structured export", async () => 
   renderWithApp(<ArchiveUpload id="abc" onAdd={vi.fn()} onDone={vi.fn()} />);
   await findInclude("Table.csv");
   await userEvent.click(include("Table.csv"));
-  expect(screen.getByRole("button", { name: "Add 3 selected files" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Add selected files" })).toBeDisabled();
   await userEvent.type(screen.getByLabelText("Text column for selected ZIP files"), "Notes");
-  expect(screen.getByRole("button", { name: "Add 3 selected files" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Add selected files" })).toBeEnabled();
 });

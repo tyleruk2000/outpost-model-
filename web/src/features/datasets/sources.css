@@ -69,6 +69,7 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
+.outpost-result__text { display: grid; }
 .outpost-result[aria-expanded="true"] { border-color: var(--section-accent); }
 .outpost-preview {
   display: grid;

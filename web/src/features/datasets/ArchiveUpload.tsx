@@ -83,7 +83,7 @@ export function ArchiveUpload({ id, onAdd, onDone, onPendingChange }: { id: stri
         <p>Enter the column or field that contains the text to learn from. One choice applies to all selected CSV or JSON-lines files.</p></>}
       <Explained action="datasets.zip.add">
         {control => <button {...control} className="button" type="button" disabled={busy || !selected.size || (structured && !column.trim())} onClick={() => void add()}>
-          {busy ? "Adding selected files…" : `Add ${selected.size} selected ${selected.size === 1 ? "file" : "files"}`}</button>}
+          {busy ? "Adding selected files…" : "Add selected files"}</button>}
       </Explained>
     </>}
   </div>;

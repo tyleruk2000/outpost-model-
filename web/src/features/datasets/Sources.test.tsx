@@ -115,7 +115,7 @@ describe("New dataset sources", () => {
     await userEvent.click(button("Search"));
     expect(screen.queryByText(/<script>/)).toBeNull();
     expect(outbound()).toHaveLength(2);
-    const result = screen.getByRole("button", { name: /^Passage 42/ });
+    const result = screen.getByRole("button", { name: /^Read this passage Passage 42/ });
     const row = within(result.closest("li")!);
     result.focus();
     await userEvent.keyboard("{Enter}");
@@ -133,7 +133,7 @@ describe("New dataset sources", () => {
     expect(screen.getByLabelText("Mark this dataset private")).toBeChecked();
     expectEveryControlExplained();
     await userEvent.click(button("Search"));
-    await userEvent.click(screen.getByRole("button", { name: /^Passage 42/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Read this passage Passage 42/ }));
     expect(screen.getByRole("button", { name: "Added" })).toBeDisabled();
     await type("Name", "Collected");
     expect(button("Make dataset")).toBeEnabled();
@@ -608,7 +608,7 @@ it("keeps ordinary CSV options separate and waits for a selected ZIP import befo
   await add();
   await type("Name", "Collected");
   expect(button("Make dataset")).toBeEnabled();
-  await userEvent.click(button("Add 2 selected files"));
+  await userEvent.click(button("Add selected files"));
   expect(button("Make dataset")).toBeDisabled();
   expect(requests).toEqual([]);
   await act(async () => finish({ body: { uploads: [

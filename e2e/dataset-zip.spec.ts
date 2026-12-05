@@ -58,7 +58,7 @@ test("ZIP selection makes a real dataset and Settings offers safe deletion previ
     }
   }
   await page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Other/Radio.md', exact: true }) }).getByRole('checkbox', { name: 'Include Other/Radio.md', exact: true }).press('Space');
-  await page.getByRole('button', { name: 'Add 1 selected file', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Add selected files', exact: true }).press('Enter');
   await expect(page.getByText('Notion.zip / Notes/Radio.md', { exact: true })).toBeVisible();
   await page.getByLabel('Name', { exact: true }).fill('ZIP notes fixture');
   await page.getByRole('button', { name: 'Make dataset', exact: true }).click();

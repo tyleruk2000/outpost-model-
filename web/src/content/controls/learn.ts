@@ -11,6 +11,7 @@ import type { ControlExplanation } from "./types";
 const NO_REASON = "The code records no reason for this default.";
 const LESSON_SOURCE = "web/src/features/learn/tokeniserLessonApi.ts runTokeniserLesson; server/modellab/tokenisers/routes.py run_lesson; server/modellab/tokenisers/lesson.py tokeniser_lesson";
 const LESSON_LIMIT = "1 to 120 characters (code points, so an emoji counts as one). The form counts as you type and disables the button outside that range; the server refuses the same (LessonRequest in server/modellab/tokenisers/routes.py) and refuses a request body over 4,096 bytes.";
+const NEW_TEXT_LIMIT = "1 to 120 characters (code points, so an emoji counts as one). The form counts as you type and disables the button outside that range; the server refuses more than 120 (LessonRequest in server/modellab/tokenisers/routes.py) and a request body over 4,096 bytes.";
 const NEURON_SOURCE = "web/src/features/learn/CheckpointLesson.tsx Experiment; server/modellab/inspect/neuron_lesson.py calculate";
 const VIEW_ONLY = "A choice of what to show from a result already calculated, not an amount.";
 const STRIP_KEYS = ["Arrow keys, Home and End", "Move between pieces; nothing is chosen until Enter or Space."] as const;
@@ -25,17 +26,17 @@ export const learnControls = {
     up: "More text gives more neighbouring pairs to count and more distinct characters for the character vocabulary. The byte-pair side still learns at most six join rules (MAX_MERGES in server/modellab/tokenisers/lesson.py), so beyond that more text changes which pairs win, not how many rules there are.",
     down: "Less text, or text in which no neighbouring pair occurs twice, ends byte-pair fitting early: it stops when the most frequent pair occurs fewer than two times (server/modellab/tokenisers/bpe.py BPETokeniser.train). Characters you leave out become the unknown ID when new text is encoded with the character tokeniser.",
     defaultValue: "hello, three times on separate lines, then \"help help\"",
-    defaultWhy: "It is examplePracticeText in web/src/features/tokenisers/methodExample.ts, whose comment says the tokens shown elsewhere were recorded from the lab's fitted tokenisers on the guided lesson's default texts; it records no other reason for this text.",
+    defaultWhy: `${NO_REASON} Observed, not a reason: it is examplePracticeText in web/src/features/tokenisers/methodExample.ts, and the example tokens on the New tokeniser form were recorded from these texts.`,
     range: LESSON_LIMIT,
     term: "Corpus",
     notMeasured: "The lesson shows what fitting did with your own text; no experiment measures this setting.",
     source: LESSON_SOURCE,
-    technical: "Byte-pair fitting first cuts the text into groups (a word with at most one leading space, or one white-space character) and counts pairs only inside a group, never across its edge. Nothing is saved: the result is kept in this page only.",
+    technical: "Byte-pair fitting first cuts the text into groups (a run of non-space characters, punctuation included, with at most one space in front, or one white-space character on its own; CHUNK_PATTERN in server/modellab/tokenisers/bpe.py) and counts pairs only inside a group, never across its edge. Nothing is saved: the result is kept in this page only.",
   },
   "learn.tokeniser.fit": {
     kind: "action",
     label: "Run lesson",
-    does: "Sends the practice text to the lab's server, which fits a character tokeniser and a byte-pair tokeniser (at most six joins) in memory and returns every recorded counting round; then the lesson moves to Count pairs.",
+    does: "Run lesson (later: Fit edited practice text): sends the practice text to the lab's server, which fits a character tokeniser and a byte-pair tokeniser (at most six joins) in memory and returns every recorded counting round; then the lesson moves to Count pairs.",
     undo: "Nothing is saved: no tokeniser is added to the catalogue and no model is trained. Edit the practice text and fit again to replace the recording.",
     connectsOut: false,
     source: LESSON_SOURCE,
@@ -56,7 +57,7 @@ export const learnControls = {
     down: "Shorter text gives fewer pieces to compare. The button is disabled when the box is empty.",
     defaultValue: "hello heloo",
     defaultWhy: "It is exampleNewText in web/src/features/tokenisers/methodExample.ts; the lesson asks you to predict what changing hello to heloo does. The code records no other reason.",
-    range: LESSON_LIMIT,
+    range: NEW_TEXT_LIMIT,
     term: "Tokeniser",
     notMeasured: "The lesson shows the two encodings of your own text; nothing is measured.",
     source: LESSON_SOURCE + " _compare",
@@ -75,7 +76,7 @@ export const learnControls = {
     short: "Moves the replay to one recorded round of byte-pair fitting: step 0 is before any join, and step n is after n join rules.",
     up: "A later step shows the practice text after more joins: fewer pieces, and one more vocabulary entry per join.",
     down: "An earlier step shows the text with fewer joins applied, back to the raw bytes at step 0.",
-    defaultValue: "Step 0 when the lesson is first fitted; the stage you came from afterwards",
+    defaultValue: "Step 0 after each fit; after that it keeps the step you last chose when you move between stages, except that Count again moves one step on, Back from Count pairs goes to the previous step's join, opening Merge from a step with no join goes to the last join, and Try different practice text returns to step 0",
     defaultWhy: NO_REASON,
     range: "0 to the number of recorded rounds. The last step shows the final pieces; when fitting reached its six-join limit the lesson records no further counts there. The slider is disabled when there is only one step.",
     term: "Merge",
@@ -87,7 +88,7 @@ export const learnControls = {
     label: "Choose a counted pair",
     short: "Selects one counted neighbouring pair at this fitting step and highlights the bytes in the practice text that added to its count.",
     choices: [
-      ["The first pair", "The pair with the highest count: the one fitting turned into this step's join rule (ties go to the smaller left ID, then the smaller right ID)."],
+      ["The first pair", "The pair with the highest count, which fitting turned into this step's join rule (ties go to the smaller left ID, then the smaller right ID). At the last step of a fit that stopped because no pair occurs twice, no rule is made."],
       ["Any other pair", "A pair that was counted but did not become a rule at this step."],
     ],
     defaultValue: "The first pair, the winner",
@@ -108,8 +109,7 @@ export const learnControls = {
     defaultValue: "The first occurrence that contains the selected pair, or the first group",
     defaultWhy: NO_REASON,
     range: "Every occurrence of every group in the practice text, in text order.",
-    term: null,
-    noTermReason: "The lesson's name for one match of the trainer's chunking pattern; it has no wider name.",
+    term: "Chunk",
     notMeasured: VIEW_ONLY,
     source: "web/src/features/learn/TokeniserLessonTrace.tsx OccurrenceSelect; server/modellab/tokenisers/lesson.py _source_occurrences",
   },
@@ -191,7 +191,7 @@ export const learnControls = {
       ["Any other run", "Shows why it cannot be used: another model kind, attention only (no MLP), no saved steps yet, or saved on an archive drive that is not connected."],
     ],
     defaultValue: "The first run in the list that is a GPT with its feed-forward network on, has saved steps and is on a connected drive; otherwise the first run",
-    defaultWhy: "The code picks the first run that can do the calculation, once, when the list arrives; its comment says a later checkpoint on another run must not replace your prompt or a result you are comparing (web/src/features/learn/CheckpointLesson.tsx RunExperiment).",
+    defaultWhy: `${NO_REASON} Observed, not a reason: the run is chosen once, when the list arrives; the comment says a later checkpoint on another run must not replace your prompt or a result you are comparing (web/src/features/learn/CheckpointLesson.tsx RunExperiment).`,
     range: "Every run the server lists. A run deleted while it is chosen shows \"The selected run is no longer available\".",
     term: "Run",
     notMeasured: "A choice of which saved model to read, not an amount.",
@@ -245,8 +245,8 @@ export const learnControls = {
     down: "A lower layer reads numbers closer to the token and position embeddings; layer 0 is the first block.",
     defaultValue: "0",
     defaultWhy: NO_REASON,
-    range: "0 to the model's number of layers minus 1. The form refuses a negative number; the server refuses a higher one (bad_layer) and names the allowed range. The result also states it.",
-    term: "Layers",
+    range: "0 to the model's number of layers minus 1. The form refuses a negative number; the server refuses a higher one (bad_neuron, server/modellab/inspect/neurons.py _check_layer) and names the allowed range. The result also states it.",
+    term: "Block",
     notMeasured: "A choice of which block to read, not an amount.",
     source: "server/modellab/inspect/neurons.py _check_layer; " + NEURON_SOURCE,
   },
