@@ -64,10 +64,10 @@ export function ArchiveUpload({ id, onAdd, onDone, onPendingChange }: { id: stri
         <span role="status">{selected.size} selected · {preview.entries.length - readable.length} skipped · {preview.entries.reduce((total, entry) => selected.has(entry.path) ? total + entry.bytes : total, 0).toLocaleString("en-GB")} expanded bytes selected</span>
       </div>
       {preview.entries.length > 0 && <><ControlHelp {...includeHelp.help} /><p className="section__note">Each row is one path inside the ZIP. Bytes gives its expanded size before text extraction and cleaning. The lab learns the final text length of a checked file during dataset preparation.</p><div className="archive-upload__table" tabIndex={0} role="region" aria-label="Files inside ZIP">
-        <table className="data-table"><caption>File paths and sizes before text preparation</caption><thead><tr><th scope="col">Include</th><th scope="col">File</th><th scope="col">Bytes</th><th scope="col">Status</th></tr></thead>
+        <table className="data-table"><caption>File paths and sizes before text preparation</caption><thead><tr><th scope="col" id={`${rowId}-include`}>Include</th><th scope="col">File</th><th scope="col">Bytes</th><th scope="col">Status</th></tr></thead>
           <tbody>{preview.entries.map((item, index) => <tr key={item.path}>
-            <td>{item.selectable ? <input type="checkbox" aria-label="Include" data-explain="datasets.zip.include"
-              aria-describedby={`${includeHelp.control["aria-describedby"]} ${rowId}-${index}`} disabled={busy}
+            <td>{item.selectable ? <input type="checkbox" aria-labelledby={`${rowId}-include ${rowId}-${index}`} data-explain="datasets.zip.include"
+              aria-describedby={includeHelp.control["aria-describedby"]} disabled={busy}
               checked={selected.has(item.path)} onChange={() => setSelected(current => {
                 const next = new Set(current); if (next.has(item.path)) next.delete(item.path); else next.add(item.path); return next;
               })} /> : "—"}</td>

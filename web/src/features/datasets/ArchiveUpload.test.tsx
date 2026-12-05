@@ -8,7 +8,7 @@ import { ArchiveUpload } from "./ArchiveUpload";
 
 /** The Include checkbox in the row whose file is `path`: each row names its file in a row header. */
 const include = (path: string) =>
-  within(screen.getByRole("rowheader", { name: path }).closest("tr")!).getByRole("checkbox", { name: "Include" });
+  within(screen.getByRole("rowheader", { name: path }).closest("tr")!).getByRole("checkbox", { name: `Include ${path}` });
 const findInclude = async (path: string) => {
   await screen.findByRole("rowheader", { name: path });
   return include(path);

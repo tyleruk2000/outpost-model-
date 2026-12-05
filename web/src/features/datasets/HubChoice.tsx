@@ -59,10 +59,10 @@ export function HubChoice({ selection, config, split, onAdd }: {
       <ControlHelp {...columnHelp.help} />
       <div className="hub-preview" tabIndex={0} role="region" aria-label="Columns in this split">
         <table className="data-table"><caption className="visually-hidden">Columns in this split</caption>
-          <thead><tr><th scope="col">Use</th><th scope="col">Column</th><th scope="col">Type</th></tr></thead>
+          <thead><tr><th scope="col" id={`${columnId}-use`}>Use</th><th scope="col">Column</th><th scope="col">Type</th></tr></thead>
           <tbody>{config.columns.map((c, index) => <tr key={c.name}>
-            <td><input type="checkbox" aria-label="Use" data-explain="datasets.hub.column" checked={columns.includes(c.name)}
-              aria-describedby={`${columnHelp.control["aria-describedby"]} ${columnId}-${index}`}
+            <td><input type="checkbox" aria-labelledby={`${columnId}-use ${columnId}-${index}`} data-explain="datasets.hub.column" checked={columns.includes(c.name)}
+              aria-describedby={columnHelp.control["aria-describedby"]}
               disabled={!c.text || !validColumn(c.name) || (!columns.includes(c.name) && columns.length >= 20)}
               onChange={e => chooseColumn(c.name, e.target.checked)} /></td>
             <th scope="row" id={`${columnId}-${index}`}><code>{c.name}</code></th>

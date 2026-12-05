@@ -49,7 +49,7 @@ async function open() {
 const addButton = () => screen.getByRole("button", { name: "Add Hub source" });
 /** The Use checkbox in the row of the column named `name`. */
 const column = (name: string) =>
-  within(screen.getByRole("rowheader", { name }).closest("tr")!).getByRole("checkbox", { name: "Use" });
+  within(screen.getByRole("rowheader", { name }).closest("tr")!).getByRole("checkbox", { name: `Use ${name}` });
 const confirm = () => screen.getByRole("checkbox", { name: "Allow this download" });
 
 describe("Hub sources", () => {

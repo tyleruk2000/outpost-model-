@@ -602,7 +602,7 @@ it("keeps ordinary CSV options separate and waits for a selected ZIP import befo
   await choose("upload");
   await userEvent.upload(screen.getByLabelText("Choose files"), [new File(["z"], "Notes.zip"), new File(["x"], "rows.csv")]);
   await screen.findByRole("rowheader", { name: "page.md" });
-  await userEvent.click(within(screen.getByRole("rowheader", { name: "database.csv" }).closest("tr")!).getByRole("checkbox", { name: "Include" }));
+  await userEvent.click(within(screen.getByRole("rowheader", { name: "database.csv" }).closest("tr")!).getByRole("checkbox", { name: "Include database.csv" }));
   await type("Text column for selected ZIP files", "notes");
   await type("CSV column or JSON-lines field (optional)", "content");
   await add();
