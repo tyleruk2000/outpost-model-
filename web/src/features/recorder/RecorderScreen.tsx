@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import { Page } from "../../components/Page";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { CaptureDetail } from "./CaptureDetail";
 import { RecorderQuestion } from "./RecorderQuestion";
@@ -57,7 +58,9 @@ export function RecorderScreen() {
         {operation.session_id && operation.turn_id && <Link to={`/recorder?session=${encodeURIComponent(operation.session_id)}&turn=${encodeURIComponent(operation.turn_id)}`}>Inspect this turn</Link>}
         {operation.kind === "turn" && operation.state === "running" && operation.session_id && operation.turn_id && <>
           <p>{operation.cancel_requested ? "Stop requested. Waiting for Outpost’s saved reply state." : "Stop reply asks Outpost to stop generation. Closing this page leaves the turn running."}</p>
-          <button className="button" disabled={operation.cancel_requested || action.isPending} onClick={() => submit(turnPath(operation.session_id!, operation.turn_id!) + "/cancel")}>Stop reply</button></>}
+          <Explained action="recorder.turn.stop">
+            {control => <button className="button" {...control} disabled={operation.cancel_requested || action.isPending} onClick={() => submit(turnPath(operation.session_id!, operation.turn_id!) + "/cancel")}>Stop reply</button>}
+          </Explained></>}
       </div>}
         {view === "ask" ? <RecorderQuestion sid={current.runtime.state === "running" ? current.runtime.session_id ?? "" : ""} busy={busy || status.isError} submit={submit} />
           : view === "captures" ? <CaptureDetail status={current} /> : <RecorderSetup status={current} busy={busy || status.isError} submit={submit} />}

@@ -3,6 +3,7 @@ import { onlineManager } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { fakeEventSource, fakeFetch, type Routes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { RecorderScreen } from "./RecorderScreen";
 
@@ -36,6 +37,7 @@ it("only reads on entry, explains missing images, and submits Prepare only when 
   const requests = open({ [root]: { body: status }, [`POST ${root}/prepare`]: { body: { operation: { ...op, kind: "prepare" } } } });
   expect(screen.getByText("Loading the recorder…")).toBeVisible();
   expect(await screen.findByText(/Missing prepared images.*Outpost.*helper/i)).toBeVisible();
+  expectEveryControlExplained();
   expect(requests.mock.calls.map(([_, init]) => init?.method)).toEqual(["GET"]);
   await userEvent.click(screen.getByRole("button", { name: "Prepare" }));
   expect(requests.mock.calls.some(([url, init]) => url === root + "/prepare" && init?.method === "POST")).toBe(true);
@@ -84,6 +86,7 @@ it("returns keyboard focus to the history selector after deleting the selected s
   open({ [root]: () => ({ body: { ...status, history: removed ? [] : [history] } }), [path]: { body: detail },
     [`DELETE ${path}`]: () => { removed = true; return { body: { deleted: true, cleanup_pending: false } }; } }, "/recorder?session=one");
   await userEvent.click(await screen.findByRole("button", { name: "Delete capture" }));
+  expectEveryControlExplained();
   await userEvent.click(screen.getByRole("button", { name: "Confirm deletion" }));
   await waitFor(() => expect(screen.getByRole("heading", { name: "Saved captures" })).toHaveFocus());
 });
@@ -111,7 +114,9 @@ it("stops the exact active turn and waits for the settled Outpost result", async
   let cancelled = false;
   const requests = open({ [root]: () => ({ body: { ...live, operation: { ...op, cancel_requested: cancelled } } }),
     [`POST ${root}/sessions/one/turns/turn/cancel`]: () => { cancelled = true; return { body: { operation: { ...op, cancel_requested: true } } }; } });
-  await userEvent.click(await screen.findByRole("button", { name: "Stop reply" }));
+  await screen.findByRole("button", { name: "Stop reply" });
+  expectEveryControlExplained();
+  await userEvent.click(screen.getByRole("button", { name: "Stop reply" }));
   expect(await screen.findByText(/Stop requested/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Stop reply" })).toBeDisabled();
   expect(requests.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
@@ -128,6 +133,7 @@ it("requires positive extracted text, reports an import refusal and submits only
   expect(screen.queryByRole("button", { name: "Test an empty library" })).toBeNull();
   await userEvent.selectOptions(screen.getByLabelText("Conversation"), "owned");
   fireEvent.change(screen.getByLabelText("Question"), { target: { value: "Fixture follow-up" } });
+  expectEveryControlExplained();
   await userEvent.click(screen.getByRole("button", { name: "Ask Outpost" }));
   expect(request).toEqual({ text: "Fixture follow-up", use_library: true, conversation_id: "owned" });
 });
@@ -318,6 +324,7 @@ it("downloads the curated model only on request and cancels the exact running jo
   await userEvent.click(button);
   expect(await screen.findByText(/2 of 7 bytes/)).toBeVisible();
   expect(screen.getByRole("progressbar", { name: "Current model file" })).toHaveAttribute("value", "2");
+  expectEveryControlExplained();
   await userEvent.click(screen.getByRole("button", { name: "Cancel model download" }));
   expect(reads.mock.calls.some(([url, init]) => url === root + "/model-assets/first/cancel" && init?.method === "POST")).toBe(true);
 });

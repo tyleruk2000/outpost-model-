@@ -1,0 +1,5 @@
+{
+ "web/src/features/recorder/CaptureDetail.tsx :: CaptureActions :: button :: Keep capture": { "count": 1, "reason": "disclosure", "why": "Closes the deletion question without sending anything." },
+ "web/src/features/recorder/CaptureDetail.tsx :: Inspector :: button :: Exchange {i + 1} · {e.method} {e.path}": { "count": 1, "reason": "selection", "why": "Chooses which recorded exchange to show; it changes only the page address." },
+ "web/src/features/recorder/CaptureDetail.tsx :: Inspector :: button :: {i + 1} . {label}": { "count": 1, "reason": "view", "why": "Chooses which evidence stage of the turn to show; it changes only the page address." }
+}

@@ -57,10 +57,10 @@ for (const theme of ["light", "dark"]) {
     await retry.press("Enter");
     await expect(page.getByRole("alert")).toHaveText("Fixture registry unavailable");
     const selected = theme === "dark" ? "my-installed:manual" : "qwen3:0.6b";
-    if (theme === "dark") await page.getByLabel("Installed Ollama model tag").fill(selected);
+    if (theme === "dark") await page.getByLabel("Installed Ollama model tag", { exact: true }).fill(selected);
     await retry.press("Space");
     if (theme === "dark") {
-      await expect(page.getByRole("button",{name:"Cancel model download"})).toBeVisible();
+      await expect(page.getByRole("button",{name:"Cancel model download",exact:true})).toBeVisible();
       await page.getByRole("region",{name:"Get a local model"}).getByRole("link",{name:"Downloads and tasks"}).click();
       await expect(page).toHaveURL(/\/downloads$/);
       const back = page.getByRole("link",{name:"Download Qwen3 and Ollama"});
@@ -69,7 +69,7 @@ for (const theme of ["light", "dark"]) {
       await back.click();
       await expect(page).toHaveURL(/\/recorder$/);
     }
-    await expect(page.getByLabel("Installed Ollama model tag")).toHaveValue(selected, {timeout:2500});
+    await expect(page.getByLabel("Installed Ollama model tag", { exact: true })).toHaveValue(selected, {timeout:2500});
     await expect(action("Check or restore Qwen3 and Ollama")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

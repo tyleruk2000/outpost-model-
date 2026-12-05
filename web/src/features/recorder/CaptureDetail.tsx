@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../../api/client";
+import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { DataText, Facts, stateLabel } from "./Display";
 import { ExchangeEvidence, type Stage } from "./ExchangeEvidence";
@@ -78,17 +79,19 @@ function Inspector({ detail, live }: { detail: Detail; live: boolean }) {
       <IsolationReadings evidence={session.last_isolation} historic />
     </section>
     <section className="rec-section"><h2>Inspect the journey</h2>
-      <label className="rec-field">Recorded turn<select value={setup ? "setup" : turnId}
-        onChange={e => change({ turn: e.target.value, exchange: null, stage: null })}>
-        <option value="setup">Setup and discovery</option>{capture.turns.map((t, i) => <option key={t.id} value={t.id}>Turn {i + 1} · {t.question.slice(0, 75)} · {stateLabel(t.state)}</option>)}
-      </select></label>
+      <Explained id="recorder.captures.turn">
+        {control => <label className="rec-field">Recorded turn<select {...control} value={setup ? "setup" : turnId}
+          onChange={e => change({ turn: e.target.value, exchange: null, stage: null })}>
+          <option value="setup">Setup and discovery</option>{capture.turns.map((t, i) => <option key={t.id} value={t.id}>Turn {i + 1} · {t.question.slice(0, 75)} · {stateLabel(t.state)}</option>)}
+        </select></label>}
+      </Explained>
       {setup ? <p>Discovery checks and the one-word setup request belong to setup. They can appear before or between questions.</p>
         : turn ? <>
           <p><strong>Capture outcome · {stateLabel(turn.state)}</strong></p>
           {["partial", "interrupted", "cancelled", "recording", "failed"].includes(turn.state) && <p>This turn is {turn.state}. Some model or final-answer evidence may be incomplete.</p>}
           {binding?.error && <p role="alert">{binding.error}</p>}{turn.result_error && <p role="alert">{turn.result_error}</p>}
           <p>Follow the submitted question through the captured passages, instructions and model exchanges. The Outpost answer is saved separately from the model response.</p>
-          <nav className="rec-stages" aria-label="Evidence stages">{stages.map(([value, label], i) => <button key={value} aria-current={stage === value ? "step" : undefined}
+          <nav className="rec-stages" aria-label="Evidence stages">{stages.map(([value, label], i) => <button key={value} data-no-explain="view" aria-current={stage === value ? "step" : undefined}
             onClick={() => change({ stage: value, exchange: null })}>{i + 1}. {label}</button>)}</nav>
         </> : <p>The selected turn is unavailable in this capture.</p>}
     </section>
@@ -98,7 +101,7 @@ function Inspector({ detail, live }: { detail: Detail; live: boolean }) {
         ["Started", turn.started_at], ["Finished", turn.finished_at], ["Recorded generation exchanges", exchanges.length]]} /></section>}
     {(turn || setup) && stage !== "question" && <>
       <section className="rec-section"><h3>{setup ? "Setup timeline" : "Model exchange timeline"}</h3>
-        {exchanges.length > 0 ? <ol className="rec-timeline">{exchanges.map((e, i) => <li key={e.id}><button className="button button--small" aria-pressed={x?.id === e.id}
+        {exchanges.length > 0 ? <ol className="rec-timeline">{exchanges.map((e, i) => <li key={e.id}><button className="button button--small" data-no-explain="selection" aria-pressed={x?.id === e.id}
           onClick={() => pick(e)}>Exchange {i + 1} · {e.method} {e.path}</button><span>{e.created_at} · {e.protocol} · {e.state}</span>
           {protocolNotes.get(e.id)?.map(note => <p key={note}>{note}</p>)}</li>)}</ol>
           : <p>{setup ? "No setup exchanges were recorded." : "Zero recorded generation exchanges for this turn. A saved Outpost outcome can still be available."}</p>}
@@ -128,8 +131,10 @@ function CaptureActions({ sid, allowed, onDeleted }: { sid: string; allowed: boo
       : <p>Stop this instance and let all recorder operations and exchanges settle before exporting or deleting it.</p>}
     {confirm && allowed && <div className="rec-experiment" onKeyDown={e => { if (e.key === "Escape" && !remove.isPending) keep(); }}>
       <h4 ref={title} tabIndex={-1}>Delete this saved capture?</h4><p>Deletion removes the saved evidence for session {sid}. Source files, model weights and earlier exports stay where they are.</p>
-      <div className="rec-actions"><button className="button" disabled={remove.isPending} onClick={() => remove.mutate()}>Confirm deletion</button>
-        <button className="button" disabled={remove.isPending} onClick={keep}>Keep capture</button></div></div>}
+      <div className="rec-actions"><Explained action="recorder.captures.delete">
+        {control => <button className="button" {...control} disabled={remove.isPending} onClick={() => remove.mutate()}>Confirm deletion</button>}
+      </Explained>
+        <button className="button" data-no-explain="disclosure" disabled={remove.isPending} onClick={keep}>Keep capture</button></div></div>}
     {remove.isError && <ErrorState error={remove.error} />}
   </section>;
 }
@@ -159,9 +164,11 @@ export function CaptureDetail({ status }: { status: RecorderStatus }) {
     <section className="rec-section"><h2 ref={historyHeading} tabIndex={-1}>Saved captures</h2>
       {notice && <p role="status">{notice}</p>}
       {invalid && <p role="alert">Invalid capture identifier.</p>}
-      {history.length ? <label className="rec-field">Capture<select value={sid} onChange={e => setParams({ session: e.target.value })}>
-        {history.map(s => <option key={s.id} value={s.id}>{s.created_at} · {s.metadata.model} · {s.id}</option>)}
-      </select></label> : <Empty title="No saved captures yet" hint={<>Choose <Link to="/recorder">Set up</Link> to start an isolated session and record its exchanges.</>} />}
+      {history.length ? <Explained id="recorder.captures.capture">
+        {control => <label className="rec-field">Capture<select {...control} value={sid} onChange={e => setParams({ session: e.target.value })}>
+          {history.map(s => <option key={s.id} value={s.id}>{s.created_at} · {s.metadata.model} · {s.id}</option>)}
+        </select></label>}
+      </Explained> : <Empty title="No saved captures yet" hint={<>Choose <Link to="/recorder">Set up</Link> to start an isolated session and record its exchanges.</>} />}
     </section>
     {!!sid && query.isLoading && <Loading label="Loading the capture" />}
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}

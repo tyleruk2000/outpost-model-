@@ -222,7 +222,7 @@ test("reads real Recorder capture files and follows the fixture-first guide with
     await page.goto(`/recorder?session=${sid}&turn=two&stage=rounds`);
     await expect(page.getByText(/uses the compatibility format/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Practise with the authored native body pair" })).toBeVisible();
-    await page.getByLabel("Recorded turn").selectOption("three");
+    await page.getByRole("combobox", { name: "Recorded turn", exact: true }).selectOption("three");
     await page.getByRole("button", { name: /Outpost answer/ }).press("Enter");
     await expect(page.getByText(/Zero recorded generation exchanges/)).toBeVisible();
     await expect(page.getByText(/It made zero model calls/)).toBeVisible();

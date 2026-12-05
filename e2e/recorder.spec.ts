@@ -135,7 +135,7 @@ for (const theme of ["light", "dark"] as const) {
         if (process.env.MODELLAB_LEARNING_SCREENSHOTS) await page.screenshot({ path: info.outputPath("recorder-setup.png") });
         await press(button("Prepare"));
         await expect(main.getByText("Preparing images · succeeded")).toBeVisible();
-        const model = main.getByLabel("Installed Ollama model tag");
+        const model = main.getByLabel("Installed Ollama model tag", { exact: true });
         await model.fill(tag);
         await press(button("Start"));
         await expect(button("Check")).toBeEnabled();
@@ -150,8 +150,8 @@ for (const theme of ["light", "dark"] as const) {
         await press(button("5. Outpost answer"));
         await expect(main.getByText(/zero model calls/)).toBeVisible();
         await press(nav.getByRole("link", { name: "Ask Outpost" }));
-        await main.getByLabel("Filename").fill("fixture.md");
-        await main.getByLabel("Document text").fill("Synthetic fixture passage.");
+        await main.getByLabel("Filename", { exact: true }).fill("fixture.md");
+        await main.getByLabel("Document text", { exact: true }).fill("Synthetic fixture passage.");
         await press(button("Import document"));
         await expect(main.getByText("fixture.md", { exact: true })).toBeVisible();
         await question.fill("Synthetic fixture: what was supplied?");
@@ -173,7 +173,7 @@ for (const theme of ["light", "dark"] as const) {
         await press(nav.getByRole("link", { name: "Set up" }));
         await press(button("Stop setup"));
         await press(nav.getByRole("link", { name: "Inspect captures" }));
-        await main.getByLabel("Recorded turn").selectOption("fixture-turn-2");
+        await main.getByRole("combobox", { name: "Recorded turn", exact: true }).selectOption("fixture-turn-2");
         await press(button("5. Outpost answer"));
         await page.reload();
         await expect(main.getByLabel("Saved answer text", { exact: true })).toHaveText("Synthetic fixture reply [1] [9].");

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { Explained } from "../../components/ControlHelp";
 import { GuideDiagram } from "../guides/GuideDiagram";
 import { DataText, Facts, stateLabel } from "./Display";
 import { root } from "./queries";
@@ -82,12 +83,15 @@ export function RecorderSetup({ status, busy, submit }: { status: RecorderStatus
       </div>}
       {download?.state === "cancelled" && <p>The download was cancelled. Retry can reuse the files already received.</p>}
       <div className="rec-actions">
-        {download?.state === "running" ? <button className="button" disabled={download.cancel_requested}
-          onClick={() => submit(root + "/model-assets/" + encodeURIComponent(download.id) + "/cancel")}>Cancel model download</button> :
-          <button className="button" disabled={busy || runtime.state !== "stopped"} onClick={() => submit(root + "/model-assets")}>
+        {download?.state === "running" ? <Explained action="recorder.setup.cancel_download">
+          {control => <button className="button" {...control} disabled={download.cancel_requested}
+            onClick={() => submit(root + "/model-assets/" + encodeURIComponent(download.id) + "/cancel")}>Cancel model download</button>}
+        </Explained> : <Explained action="recorder.setup.download">
+          {control => <button className="button" {...control} disabled={busy || runtime.state !== "stopped"} onClick={() => submit(root + "/model-assets")}>
             {download?.state === "failed" || download?.state === "cancelled" ? "Retry model download" :
               verifiedHere ? "Check or restore Qwen3 and Ollama" : "Download Qwen3 0.6B and Ollama"}
           </button>}
+        </Explained>}
         <Link to="/downloads">Downloads and tasks</Link>
       </div>
     </section>}
@@ -99,14 +103,26 @@ export function RecorderSetup({ status, busy, submit }: { status: RecorderStatus
       {active && <><Facts rows={[["Running model tag", active.metadata.model], ["Model digest", active.metadata.model_digest]]} />
         <details><summary>Runtime images and model settings</summary><DataText value={active.metadata} /></details></>}
       {Object.keys(setup.prepared).length > 0 && <details><summary>Prepared image identities</summary><DataText value={setup.prepared} /></details>}
-      <div className="rec-actions"><button className="button" disabled={busy || runtime.state !== "stopped"} onClick={() => submit(root + "/prepare")}>Prepare</button></div>
-      <label className="rec-field">Installed Ollama model tag<input value={model} onChange={e => setModel(e.target.value)} placeholder="name:tag" disabled={busy || runtime.state !== "stopped"} /></label>
-      <label><input type="checkbox" checked={tools} onChange={e => setTools(e.target.checked)} disabled={busy || runtime.state !== "stopped"} /> Allow Outpost to offer supported tools for this session</label>
+      <div className="rec-actions"><Explained action="recorder.setup.prepare">
+        {control => <button className="button" {...control} disabled={busy || runtime.state !== "stopped"} onClick={() => submit(root + "/prepare")}>Prepare</button>}
+      </Explained></div>
+      <Explained id="recorder.setup.model_tag">
+        {control => <label className="rec-field">Installed Ollama model tag<input {...control} value={model} onChange={e => setModel(e.target.value)} placeholder="name:tag" disabled={busy || runtime.state !== "stopped"} /></label>}
+      </Explained>
+      <Explained id="recorder.setup.tools">
+        {control => <label><input {...control} type="checkbox" checked={tools} onChange={e => setTools(e.target.checked)} disabled={busy || runtime.state !== "stopped"} /> Allow Outpost to offer supported tools for this session</label>}
+      </Explained>
       <p>A tool is a named action Outpost may offer to the model. The actual request shows which tools were offered. The model can answer without choosing one.</p>
       <div className="rec-actions">
-        <button className="button button--primary" disabled={busy || !model.trim() || !!missing.length || runtime.state !== "stopped"} onClick={() => submit(root + "/start", { model: model.trim(), tools_enabled: tools })}>Start</button>
-        <button className="button" disabled={busy || runtime.state !== "running"} onClick={() => submit(root + "/check", { session_id: runtime.session_id })}>Check</button>
-        <button className="button" disabled={busy || runtime.state === "stopped"} onClick={() => submit(root + "/stop", runtime.session_id ? { session_id: runtime.session_id } : {})}>Stop setup</button>
+        <Explained action="recorder.setup.start">
+          {control => <button className="button button--primary" {...control} disabled={busy || !model.trim() || !!missing.length || runtime.state !== "stopped"} onClick={() => submit(root + "/start", { model: model.trim(), tools_enabled: tools })}>Start</button>}
+        </Explained>
+        <Explained action="recorder.setup.check">
+          {control => <button className="button" {...control} disabled={busy || runtime.state !== "running"} onClick={() => submit(root + "/check", { session_id: runtime.session_id })}>Check</button>}
+        </Explained>
+        <Explained action="recorder.setup.stop">
+          {control => <button className="button" {...control} disabled={busy || runtime.state === "stopped"} onClick={() => submit(root + "/stop", runtime.session_id ? { session_id: runtime.session_id } : {})}>Stop setup</button>}
+        </Explained>
       </div>
       <p>Stop setup removes the temporary Outpost instance and its library. Saved captures remain available to inspect.</p>
       {runtime.error && <p role="alert">{runtime.error}</p>}

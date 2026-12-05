@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { guideHref } from "../guides/guideSlugs";
 import { DataText, Facts } from "./Display";
@@ -32,10 +33,16 @@ function QuestionForm({ detail, busy, submit }: { detail: Detail; busy: boolean;
     <section className="rec-section"><h2>Copy text into this library</h2>
       <p>Give a copy a filename and paste its contents. Your original stays where it was. Outpost extracts text from the copy before its keyword search can use it.</p>
       <form onSubmit={e => { e.preventDefault(); submit(path + "/documents", { name, text }); }}>
-        <label className="rec-field">Filename<input value={name} placeholder="return-desk.md" onChange={e => setName(e.target.value)} /></label>
+        <Explained id="recorder.ask.filename">
+          {control => <label className="rec-field">Filename<input {...control} value={name} placeholder="return-desk.md" onChange={e => setName(e.target.value)} /></label>}
+        </Explained>
         <p>Use a plain .txt, .md or .markdown name beginning with a letter or digit.</p>
-        <label className="rec-field">Document text<textarea value={text} rows={3} maxLength={1048576} onChange={e => setText(e.target.value)} /></label>
-        <button className="button" disabled={busy || !validName || !text.trim()}>Import document</button>
+        <Explained id="recorder.ask.document">
+          {control => <label className="rec-field">Document text<textarea {...control} value={text} rows={3} maxLength={1048576} onChange={e => setText(e.target.value)} /></label>}
+        </Explained>
+        <Explained action="recorder.ask.import">
+          {control => <button className="button" {...control} disabled={busy || !validName || !text.trim()}>Import document</button>}
+        </Explained>
       </form>
       {docs.length > 0 ? <ul className="rec-list">{docs.map(doc => <li key={doc.id}><strong>{doc.name}</strong> · {doc.state}
         <p>{doc.bytes} UTF-8 bytes supplied · Extraction: {doc.extraction ?? "unavailable"} · Extracted characters: {doc.text_chars ?? "unavailable"}</p>
@@ -44,19 +51,29 @@ function QuestionForm({ detail, busy, submit }: { detail: Detail; busy: boolean;
     </section>
     <section className="rec-section"><h2>Ask a question</h2>
       <Facts rows={[["Running model", detail.capture.metadata.model], ["Active session", detail.capture.id]]} />
-      <label className="rec-field">Conversation<select value={conversation} onChange={e => setConversation(e.target.value)}>
-        <option value="">New conversation</option>{[...conversations].map(([id, first]) => <option key={id} value={id}>{first.slice(0, 75)} · {id}</option>)}
-      </select></label>
-      <label><input type="checkbox" checked={library} onChange={e => setLibrary(e.target.checked)} /> Search the isolated library for this question</label>
+      <Explained id="recorder.ask.conversation">
+        {control => <label className="rec-field">Conversation<select {...control} value={conversation} onChange={e => setConversation(e.target.value)}>
+          <option value="">New conversation</option>{[...conversations].map(([id, first]) => <option key={id} value={id}>{first.slice(0, 75)} · {id}</option>)}
+        </select></label>}
+      </Explained>
+      <Explained id="recorder.ask.use_library">
+        {control => <label><input {...control} type="checkbox" checked={library} onChange={e => setLibrary(e.target.checked)} /> Search the isolated library for this question</label>}
+      </Explained>
       <p>{library ? "Outpost will search for passages to include with your question." : "Library retrieval is off. Existing conversation history can still carry earlier information."}</p>
-      <label className="rec-field">Question<textarea rows={3} maxLength={16000} value={question} onChange={e => setQuestion(e.target.value)} /></label>
+      <Explained id="recorder.ask.question">
+        {control => <label className="rec-field">Question<textarea {...control} rows={3} maxLength={16000} value={question} onChange={e => setQuestion(e.target.value)} /></label>}
+      </Explained>
       {!ready && library && <p>Import a document and wait for usable extracted text before asking an ordinary library question.</p>}
-      <div><button className="button button--primary" disabled={!canAsk || (library && !ready)}
-        onClick={() => submit(path + "/turns", { text: question, use_library: library, ...(conversation && { conversation_id: conversation }) })}>Ask Outpost</button></div>
+      <Explained action="recorder.ask.ask">
+        {control => <div><button className="button button--primary" {...control} disabled={!canAsk || (library && !ready)}
+          onClick={() => submit(path + "/turns", { text: question, use_library: library, ...(conversation && { conversation_id: conversation }) })}>Ask Outpost</button></div>}
+      </Explained>
       <p><TerminalGuide /></p>
       {newLibrary && <aside className="rec-experiment"><h3>What does an empty search do?</h3>
         <p>Send the question above to the real isolated Outpost in a new conversation with library search on and no imported documents. Outpost may refuse without asking the model. Inspect the saved turn to see what happened.</p>
-        <button className="button" disabled={!canAsk} onClick={() => submit(path + "/turns", { text: question, use_library: true })}>Test an empty library</button>
+        <Explained action="recorder.ask.empty_library">
+          {control => <button className="button" {...control} disabled={!canAsk} onClick={() => submit(path + "/turns", { text: question, use_library: true })}>Test an empty library</button>}
+        </Explained>
       </aside>}
     </section>
   </>;
