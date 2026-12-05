@@ -23,7 +23,7 @@ from modellab.settings import read_settings
 from modellab.training import placed_weights, retention_browser, retention_publication, retention_sources
 from modellab.training.checkpoint_retention import LimitingPolicy, SaveIdentity, read_policy
 from modellab.training.lesson import is_training_lesson
-from modellab.training.retention_continue import ContinuationProof
+from modellab.training.retention_continue import ContinuationProof, _issued
 from modellab.training.retention_preview import MAX_ENTRIES, _step
 from modellab.training.retention_staging import Stage, _checked_file, _identity, _owned_directory, _sync, _version
 
@@ -256,16 +256,35 @@ def _require_current_publication(target, published):
                     raise _refused()
 
 
-def _check_protections(host, approval, *, fresh_owner=False):
+def _own_generations(host, approval, proof):
+    """Only a current issued proof of this exact keeper on this Host may account for its own read."""
+    keeper = approval.usable_full
+    own = getattr(proof, "own_generations", None)
+    if (keeper is None or type(proof) is not ContinuationProof or proof not in _issued
+            or proof.source != keeper or monotonic() >= proof.expires
+            or own is None or own.host is not host):
+        return frozenset()
+    return own.values
+
+
+def _check_protections(host, approval, *, fresh_owner=False, proof=None):
     run_id = approval.source.run_id
     operation_generation, operations = retention_sources.protected(host.root, run_id)
     browser_generation, browser = retention_browser.protected(host.root, run_id)
+    # A fresh service restarts its in-memory counters at zero. Every operation
+    # generation change since then, or since the approval on the original
+    # Host, must be one that the supplied proof's own exact read produced.
+    # Any other change is a foreign reader and withdraws the authority.
+    base = 0 if fresh_owner else approval.operation_generation
+    own = _own_generations(host, approval, proof)
+    if (operation_generation < base or operation_generation - base > len(own)
+            or any(value not in own for value in range(base + 1, operation_generation + 1))):
+        raise _refused()
     if fresh_owner:
-        # Only a genuinely fresh service may restart its in-memory counters.
         # An exact sealed intent does not grant permission over new activity.
-        if operation_generation or browser_generation or operations or browser:
+        if browser_generation or operations or browser:
             raise _refused()
-    elif (operation_generation != approval.operation_generation or browser_generation != approval.browser_generation
+    elif (browser_generation != approval.browser_generation
           or approval.source in operations or approval.source in browser):
         raise _refused()
 
@@ -281,8 +300,8 @@ def _check_owned_publication(target, publication):
         raise _refused()
 
 
-def _check_approval(host, target, approval, *, fresh_owner=False):
-    _check_protections(host, approval, fresh_owner=fresh_owner)
+def _check_approval(host, target, approval, *, fresh_owner=False, proof=None):
+    _check_protections(host, approval, fresh_owner=fresh_owner, proof=proof)
     publication = approval.published
     _check_owned_publication(target, publication)
     if approval.usable_full is not None and approval.usable_full != publication:
@@ -354,12 +373,12 @@ def _check_target(intent, current):
         raise _refused()
 
 
-def _check_intent_and_target(host, catalogue, control, intent, raw, current, *, fresh_owner=False):
+def _check_intent_and_target(host, catalogue, control, intent, raw, current, *, fresh_owner=False, proof=None):
     _checked_control(catalogue, control)
     if retention_runtime.read_bytes(control, _INTENT, 8192) != raw:
         raise _refused()
     _check_target(intent, current)
-    _check_approval(host, current, intent.approval, fresh_owner=fresh_owner)
+    _check_approval(host, current, intent.approval, fresh_owner=fresh_owner, proof=proof)
 
 
 def _check_full_proof(approval, proof):
@@ -376,7 +395,7 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, proof=Non
     source_name = _name(source)
     digest = hashlib.sha256(raw).hexdigest()
     fresh_owner = recovering and intent.host_epoch != _epoch(host)
-    _check_intent_and_target(host, catalogue, control, intent, raw, target, fresh_owner=fresh_owner)
+    _check_intent_and_target(host, catalogue, control, intent, raw, target, fresh_owner=fresh_owner, proof=proof)
     phase = stage.observe_receipt(digest)
     staged = stage.staged_version()
     original = target.payload.lstat(source_name)
@@ -395,7 +414,8 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, proof=Non
     def current_authority(*, present):
         _check_full_proof(intent.approval, proof)
         with _target(host, catalogue, source) as current:
-            _check_intent_and_target(host, catalogue, control, intent, raw, current, fresh_owner=fresh_owner)
+            _check_intent_and_target(host, catalogue, control, intent, raw, current, fresh_owner=fresh_owner,
+                                     proof=proof)
             _check_source_owner(current, source)
         rebind_source(present=present)
 
@@ -403,7 +423,7 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, proof=Non
         # Authority checks can perform filesystem I/O after the earlier proof.
         # Resample exact continuation inputs before either destructive boundary.
         _check_full_proof(intent.approval, proof)
-        _check_protections(host, intent.approval, fresh_owner=fresh_owner)
+        _check_protections(host, intent.approval, fresh_owner=fresh_owner, proof=proof)
         if intent.approval.usable_full is not None and monotonic() >= proof.expires:
             raise _refused()
 
@@ -428,7 +448,8 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, proof=Non
     if phase is None or phase.version[:4] != source.version[:4]:
         raise _refused()
     with _target(host, catalogue, source) as current:
-        _check_intent_and_target(host, catalogue, control, intent, raw, current, fresh_owner=fresh_owner)
+        _check_intent_and_target(host, catalogue, control, intent, raw, current, fresh_owner=fresh_owner,
+                                 proof=proof)
         if stage.staged_version() is not None:
             raise _refused()
     with _target(host, catalogue, source) as current:
@@ -455,7 +476,7 @@ def _retire(host, catalogue, approval: Approval, *, proof=None):
         if _read_intent(control) is not None:
             raise _move_busy()
     with _target(host, catalogue, approval.source) as target:
-        _check_approval(host, target, approval)
+        _check_approval(host, target, approval, proof=proof)
         _check_source_owner(target, approval.source)
         with target.payload.open(_name(approval.source), "rb") as original:
             _checked_file(target.payload, _name(approval.source), original, approval.source.version)

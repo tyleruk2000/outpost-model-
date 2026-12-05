@@ -4,7 +4,7 @@ import json
 import os
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from time import monotonic
 from typing import Annotated, Literal
 from weakref import WeakSet
@@ -17,6 +17,7 @@ from modellab.inspect import checkpoint
 from modellab.inspect.model_debugger_process import _exchange
 from modellab.inspect.model_targets import BatchRequest, _next_plan, _next_starts, open_verified_input
 from modellab.training.checkpoint_retention import SaveIdentity
+from modellab.training import retention_sources
 from modellab.training.lesson import is_training_lesson
 from modellab.tokenisers.store import TokeniserInfo
 from modellab.training.loop import get_batch, step_file_version, verify_step_inputs
@@ -78,6 +79,9 @@ class ContinuationProof:
     next_update: int | None
     expires: float
     _recheck: Callable[[], None]
+    # Exactly the operation generations this proof's own exact read produced.
+    # Recovery may accept those, and only those, after its approval was recorded.
+    own_generations: retention_sources.OwnGenerations | None = None
 
     def check(self):
         """Require the original full file and its exact training inputs to remain current."""
@@ -246,7 +250,10 @@ def verify(data_dir, source: SaveIdentity, *, confirm_private: bool = False, che
             raise unavailable()
         _running.add(host)
     try:
-        proof = _observe(data_dir, source, host, confirm_private, check_stop)
+        with retention_sources.recording(data_dir) as own:
+            proof = _observe(data_dir, source, host, confirm_private, check_stop)
+        # Sampled after the selected source is released, so the record is complete.
+        proof = replace(proof, own_generations=own())
         _issued.add(proof)
         return proof
     except (LabError, OSError, RuntimeError, KeyError, TypeError, ValueError, OverflowError, RecursionError) as error:
