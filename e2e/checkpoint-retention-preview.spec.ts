@@ -65,7 +65,7 @@ test("protects verified saves from two tabs and previews their actual sizes with
   await panel.getByRole("button", { name: "Add frame" }).press("Enter");
   await panel.getByRole("button", { name: "Analyse saved embeddings" }).press("Enter");
   await expect(panel.getByText("Active frame: Before training — saved step 0")).toBeVisible();
-  await page.getByRole("button", { name: "Protect these saved steps" }).press("Enter");
+  await page.getByRole("button", { name: "Protect these saved steps", exact: true }).press("Enter");
   await expect(page.getByText("3 saved steps protected while this tab is active.")).toBeVisible();
   expect(receipts.map(({ step, format }) => [step, format])).toEqual([[0, "checkpoint"], [3, "checkpoint"], [2, "snapshot"]]);
   expect(receipts.every(source => /^[a-f0-9]{64}$/.test(source.expected_revision))).toBe(true);
@@ -76,7 +76,7 @@ test("protects verified saves from two tabs and previews their actual sizes with
   watch(second);
   await second.goto(`/microscope?run=${run}&step=1`);
   await second.bringToFront();
-  await second.getByRole("button", { name: "Protect these saved steps" }).press("Enter");
+  await second.getByRole("button", { name: "Protect these saved steps", exact: true }).press("Enter");
   await expect(second.getByText("1 saved step protected while this tab is active.")).toBeVisible();
   expect(new Set(tabTokens).size).toBe(2);
   expect(receipts.at(-1)).toMatchObject({ step: 1, format: "snapshot" });
@@ -88,7 +88,7 @@ test("protects verified saves from two tabs and previews their actual sizes with
   };
   expect((await proposed()).entries.filter((row: { protected: string[] }) =>
     row.protected.includes("browser"))).toHaveLength(4);
-  await second.getByRole("button", { name: "Release protection" }).press("Enter");
+  await second.getByRole("button", { name: "Release protection", exact: true }).press("Enter");
   expect((await proposed()).entries.find((row: { step: number }) => row.step === 1).would_remove).toBe(true);
 
   await second.setViewportSize({ width: 390, height: 844 });

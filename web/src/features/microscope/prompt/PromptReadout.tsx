@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "react";
+import { Explained } from "../../../components/ControlHelp";
 import { Heatmap } from "../../../components/Heatmap";
 import { Histogram } from "../../../components/Histogram";
 import { TableScroll } from "../../../components/TableScroll";
@@ -23,15 +24,15 @@ export function ExactRows({ label, columns, rows, selected, choose }: {
         <caption className="visually-hidden">{label}</caption>
         <thead><tr>{columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
         <tbody>{rows.slice(first, first + pageSize).map(([index, ...cells], offset) => <tr key={index}>
-          <th scope="row">{choose ? <button type="button" className="button button--small" aria-pressed={selected === first + offset}
+          <th scope="row">{choose ? <button type="button" className="button button--small" data-no-explain="selection" aria-pressed={selected === first + offset}
             onClick={() => choose(first + offset)}>Key {index}</button> : index}</th>
           {cells.map((value, column) => <td key={columns[column + 1]}>{value}</td>)}
         </tr>)}</tbody>
       </table>
     </TableScroll>
     {rows.length > pageSize && <div className="prompt-actions">
-      <button className="button button--small" type="button" onClick={() => setPage(page - 1)} disabled={!page}>Previous values</button>
-      <button className="button button--small" type="button" onClick={() => setPage(page + 1)}
+      <button className="button button--small" type="button" data-no-explain="paging" onClick={() => setPage(page - 1)} disabled={!page}>Previous values</button>
+      <button className="button button--small" type="button" data-no-explain="paging" onClick={() => setPage(page + 1)}
         disabled={first + pageSize >= rows.length}>Next values</button>
       <span role="status">{first + 1}–{Math.min(rows.length, first + pageSize)} of {rows.length}</span>
     </div>}
@@ -120,7 +121,7 @@ function Connections({ row, query, pieces, visible, highlight, onSelect }: {
     <div className="prompt-connections__keys" style={{ gridTemplateColumns: `repeat(${Math.max(1, shown.length)}, minmax(0, 1fr))` }}>
       {shown.map(({ key, value }) => {
         const description = `Key position ${key}: ${describePiece(pieces[key]!)}, weight ${exact(value)}`;
-        return <button type="button" key={key} className="button button--small"
+        return <button type="button" key={key} className="button button--small" data-no-explain="selection"
           aria-label={description} title={description} aria-pressed={highlight === key}
           onClick={() => onSelect(key)}><span>{key} · {visibleText(pieces[key]!.text)}</span><small>{mass(value)}</small></button>;
       })}
@@ -151,7 +152,7 @@ function PercentageMatrix({ data, pieces, label, query, selectedKey, choose }: {
           {keys.map(k => {
             const blocked = k >= (data.visible_counts?.[q] ?? pieces.length);
             const value = blocked ? "×" : mass(data.weights[q]![k]!);
-            return <td key={k}><button type="button" className="button button--small"
+            return <td key={k}><button type="button" className="button button--small" data-no-explain="selection"
               aria-pressed={q === query && k === selectedKey}
               aria-label={`Query ${q} ${describePiece(pieces[q]!)}, key ${k} ${describePiece(pieces[k]!)}, ${blocked ? "blocked" : value}`}
               onClick={() => choose(q, k)}>{value}</button></td>;
@@ -278,11 +279,13 @@ function Activations({ observation }: { observation: PromptObservation }) {
         of those values, damping many negative values more than large positive ones. A learned projection then reduces
         the width back to the stream size.</p>}
     </details>}
-    <label className="field"><span className="field__label">Activation site</span>
-      <select className="field__input" value={site} onChange={event => setSite(Number(event.target.value))}>
-        {a.map(([name], index) => <option key={name} value={index}>{name}</option>)}
-      </select>
-    </label>
+    <Explained id="microscope.prompt.site">
+      {control => <label className="field"><span className="field__label">Activation site</span>
+        <select {...control} className="field__input" value={site} onChange={event => setSite(Number(event.target.value))}>
+          {a.map(([name], index) => <option key={name} value={index}>{name}</option>)}
+        </select>
+      </label>}
+    </Explained>
     <p>Each histogram describes the shown features on its own scale. The signed maps share their scale when comparing saved steps.</p>
     <div className="prompt-pair">
       <VectorReadout key={active[0]} data={active[1]} label={other ? `A · ${active[0]}` : active[0]} domain={[-radius, radius]} />
@@ -310,9 +313,11 @@ export function PromptReadout({ observation, selected, onSelection, recalculate,
     <p>Selected position {query} · input position {input.first + query} · ID {input.ids[query]}.</p>
     <TokenStrip tokens={input.pieces} selected={query} {...strip}
       onSelect={attention ? q => select(q, key) : undefined} label="Retained input pieces" />
-    {query !== input.position ? <p>The lookup was calculated for position {input.position}.
-      {recalculate && <> <button className="button button--small" type="button" onClick={() => recalculate(query)}>Calculate position {query} using these IDs</button></>}
-    </p> : <><Embedding arm={primary} position={input.position} label={comparison ? "A" : undefined} />
+    {query !== input.position ? <><p>The lookup was calculated for position {input.position}.</p>
+      {recalculate && <Explained action="microscope.prompt.recalculate">
+        {control => <button {...control} className="button button--small" type="button" onClick={() => recalculate(query)}>{`Calculate position ${query} using these IDs`}</button>}
+      </Explained>}
+    </> : <><Embedding arm={primary} position={input.position} label={comparison ? "A" : undefined} />
     {comparison && <Embedding arm={comparison} position={input.position} label="B" />}</>}
     {primary.evidence.kind === "prediction" && <Predictions observation={observation} />}
     {attention && <Attention observation={observation} query={query} onCell={select} selectedKey={key} setKey={k => select(query, k)} />}

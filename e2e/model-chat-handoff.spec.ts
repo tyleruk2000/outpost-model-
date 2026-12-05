@@ -156,7 +156,7 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
 
   async function calculate() {
     const outgoing = page.waitForResponse(response => response.url().endsWith("/api/model-prompt/observe"));
-    await inspector.getByRole("button", { name: "Calculate recorded input" }).press("Enter");
+    await inspector.getByRole("button", { name: "Calculate recorded input", exact: true }).press("Enter");
     const response = await outgoing;
     expect(response.ok(), await response.text()).toBeTruthy();
     const result: PromptObservation = await response.json();
@@ -185,7 +185,7 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
   expect(laterInput.first).toBe(firstInput.first + 1);
   const laterNative = independent(run, 0, laterInput.ids);
   // Finish opening A before selecting B: cancelling a browser read does not stop its CPU work.
-  await expect(inspector.getByRole("button", { name: "Calculate recorded input" })).toBeVisible();
+  await expect(inspector.getByRole("button", { name: "Calculate recorded input", exact: true })).toBeVisible();
   await page.getByRole("combobox", { name: "Compare with" }).selectOption("3");
   const paired = await calculate();
   expect(paired.input).toMatchObject(laterInput);

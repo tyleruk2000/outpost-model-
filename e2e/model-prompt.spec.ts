@@ -143,7 +143,7 @@ test("follows actual prompt predictions, attention and activations, then explici
   await panel.getByRole("spinbutton", { name: "Token position" }).fill("4");
   const observe = async (): Promise<PromptObservation> => {
     const pending = page.waitForResponse(response => response.url().endsWith("/api/model-prompt/observe"));
-    await panel.getByRole("button", { name: "Follow the input" }).press("Enter");
+    await panel.getByRole("button", { name: "Follow the input", exact: true }).press("Enter");
     const response = await pending;
     expect(response.ok(), await response.text()).toBeTruthy();
     expect(response.headers()["cache-control"]).toBe("no-store");
@@ -166,7 +166,7 @@ test("follows actual prompt predictions, attention and activations, then explici
   const firstId = prediction.candidates!.ids[0]!;
   await expect(panel.getByRole("meter", { name: `B probability for ID ${firstId}`, exact: true }))
     .toHaveAttribute("value", String(native.saved["2"]!.probs[firstId]));
-  await expect(panel.getByRole("button", { name: "Generate pieces" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Generate pieces", exact: true })).toHaveCount(0);
   const predictions = panel.getByRole("region", { name: "Scores and chances" });
   const rawScores = predictions.getByText("Read all vocabulary scores and chances", { exact: true });
   await rawScores.press("Enter");
@@ -236,7 +236,7 @@ test("follows actual prompt predictions, attention and activations, then explici
   await panel.getByRole("spinbutton", { name: "Pieces to generate" }).fill("3");
   const generate = async (button: string): Promise<PromptGeneration> => {
     const pending = page.waitForResponse(response => response.url().endsWith("/api/model-prompt/generate"));
-    await panel.getByRole("button", { name: button }).press("Enter");
+    await panel.getByRole("button", { name: button, exact: true }).press("Enter");
     const response = await pending;
     expect(response.ok(), await response.text()).toBeTruthy();
     return await response.json() as PromptGeneration;
@@ -265,14 +265,14 @@ test("follows actual prompt predictions, attention and activations, then explici
   unlinkSync(resolve(assertDisposableDataDir(process.env.MODELLAB_E2E_DATA), "runs", run.id, "snapshots", "step_2.pt"));
   checkingDeletedSave = true;
   const pending = page.waitForResponse(response => response.url().endsWith("/api/model-prompt/generate"));
-  await panel.getByRole("button", { name: "Continue from these pieces" }).press("Enter");
+  await panel.getByRole("button", { name: "Continue from these pieces", exact: true }).press("Enter");
   const refusal = await pending;
   expect(refusal.status()).toBe(409);
   expect((await refusal.json()).error.code).toBe("checkpoint_changed");
   await expect(panel.getByRole("button", { name: "Reopen step 2" })).toBeVisible();
   await expect(panel.getByRole("heading", { name: "Scores and chances" })).toHaveCount(0);
   await expect(panel.getByText("Pieces actually generated", { exact: true })).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: "Continue from these pieces" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Continue from these pieces", exact: true })).toHaveCount(0);
   expect(expectedStaleConsole.length).toBeLessThanOrEqual(1);
   await consent.press("Space");
   await expect(input).toHaveCount(0);

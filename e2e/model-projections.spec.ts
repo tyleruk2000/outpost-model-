@@ -160,7 +160,7 @@ test("compares real saved vectors in 2D and 3D and plays only saved frames", asy
   await expect(picker).toHaveValue("0");
   await expect(table.getByRole("cell").first()).toHaveText(String(exact.frames[0]!.coordinates[tokenId]![0]));
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await timeline.getByRole("button", { name: "Play saved steps" }).press("Enter");
+  await timeline.getByRole("button", { name: "Play saved steps", exact: true }).press("Enter");
   await expect(panel.getByText("Active frame: Saved step 2")).toBeVisible();
   await expect(panel.getByText("Active frame: Finished model — saved step 3")).toBeVisible();
   await expect(picker).toHaveValue("3");

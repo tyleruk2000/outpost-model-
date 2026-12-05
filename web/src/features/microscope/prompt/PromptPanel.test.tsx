@@ -5,6 +5,7 @@ import { api, ApiError } from "../../../api/client";
 import { MicroscopeSelectionContext } from "../selection";
 import { PromptPanel } from "./PromptPanel";
 import { generatePrompt, type GeneratePrompt, type ObservePrompt, type Piece, type PromptGeneration, type PromptObservation } from "./promptApi";
+import { expectEveryControlExplained } from "../../../test/explained";
 
 const source = { runId: "0123456789ab", step: 0, revision: "a".repeat(64), confirmPrivate: true };
 const timeout = 15 * 60 * 1000;
@@ -58,6 +59,7 @@ async function submit() {
 
 async function generateOnce() {
   fireEvent.change(screen.getByRole("combobox", { name: "Choose how to generate" }), { target: { value: "sample" } });
+  expectEveryControlExplained();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Generate pieces" })));
 }
 
@@ -219,6 +221,7 @@ it("selects an actual attention connection without retagging the lookup, then re
   fireEvent.click(within(matrix).getByRole("button", { name: /Query 0.*Key 0/i }));
   expect(screen.queryByText("Read the embedding for position 1")).not.toBeInTheDocument();
   expect(read).toHaveBeenCalledTimes(1);
+  expectEveryControlExplained();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Calculate position 0 using these IDs" })));
   expect(read.mock.calls[1]?.[1]).toMatchObject({ position: 0, input: { kind: "ids", ids: [0, 1] } });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../../api/client";
+import { Explained } from "../../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { useAccessRequired } from "../../access/session";
 import { guideHref } from "../../guides/guideSlugs";
@@ -175,61 +176,82 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
 
   return <>
     <form className="prompt-form" onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); void follow(); }}>
-      {!recorded && <label className="field">
-        <span className="field__label">Text for the model</span>
-        <textarea className="field__input" required maxLength={4096} rows={3} value={text}
-          onChange={event => {
-            clear();
-            setSelected(undefined);
-            setText(event.target.value);
-            setRetained(undefined);
-            setExpires(Date.now() + lifetime);
-          }} />
-      </label>}
+      {!recorded && <Explained id="microscope.prompt.text">
+        {control => <label className="field">
+          <span className="field__label">Text for the model</span>
+          <textarea {...control} className="field__input" required maxLength={4096} rows={3} value={text}
+            onChange={event => {
+              clear();
+              setSelected(undefined);
+              setText(event.target.value);
+              setRetained(undefined);
+              setExpires(Date.now() + lifetime);
+            }} />
+        </label>}
+      </Explained>}
       <div className="prompt-fields">
-        <label className="field">
-          <span className="field__label">What to inspect</span>
-          <select className="field__input" value={kind} onChange={event => { clear(); setKind(event.target.value as Kind); }}>
-            <option value="prediction">Next-token prediction</option>
-            <option value="attention">Attention</option>
-            <option value="activations">Activations</option>
-          </select>
-        </label>
-        {!recorded && <label className="field">
-          <span className="field__label">Token position</span>
-          <input className="field__input" type="number" min={0} max={contextLimit - 1} placeholder="Last token"
-            value={position} onChange={event => { clear(); setPosition(event.target.value); }} />
-        </label>}
-        {kind !== "prediction" && <label className="field">
-          <span className="field__label">Layer index</span>
-          <input className="field__input" type="number" min={0} max={(architecture?.n_layer ?? 6) - 1}
-            required value={layer} onChange={event => { clear(); setLayer(event.target.valueAsNumber); }} />
-        </label>}
-        {kind === "attention" && <label className="field">
-          <span className="field__label">Head index</span>
-          <input className="field__input" type="number" min={0} max={(architecture?.n_head ?? 8) - 1}
-            required value={head} onChange={event => { clear(); setHead(event.target.valueAsNumber); }} />
-        </label>}
-        {kind === "activations" && hasMlp && <label className="field">
-          <span className="field__label">First MLP feature</span>
-          <input className="field__input" type="number" min={0} max={(architecture?.n_embd ?? 192) * 4 - 1}
-            required value={feature} onChange={event => { clear(); setFeature(event.target.valueAsNumber); }} />
-        </label>}
+        <Explained id="microscope.prompt.kind">
+          {control => <label className="field">
+            <span className="field__label">What to inspect</span>
+            <select {...control} className="field__input" value={kind} onChange={event => { clear(); setKind(event.target.value as Kind); }}>
+              <option value="prediction">Next-token prediction</option>
+              <option value="attention">Attention</option>
+              <option value="activations">Activations</option>
+            </select>
+          </label>}
+        </Explained>
+        {!recorded && <Explained id="microscope.prompt.position">
+          {control => <label className="field">
+            <span className="field__label">Token position</span>
+            <input {...control} className="field__input" type="number" min={0} max={contextLimit - 1} placeholder="Last token"
+              value={position} onChange={event => { clear(); setPosition(event.target.value); }} />
+          </label>}
+        </Explained>}
+        {kind !== "prediction" && <Explained id="microscope.prompt.layer">
+          {control => <label className="field">
+            <span className="field__label">Layer index</span>
+            <input {...control} className="field__input" type="number" min={0} max={(architecture?.n_layer ?? 6) - 1}
+              required value={layer} onChange={event => { clear(); setLayer(event.target.valueAsNumber); }} />
+          </label>}
+        </Explained>}
+        {kind === "attention" && <Explained id="microscope.prompt.head">
+          {control => <label className="field">
+            <span className="field__label">Head index</span>
+            <input {...control} className="field__input" type="number" min={0} max={(architecture?.n_head ?? 8) - 1}
+              required value={head} onChange={event => { clear(); setHead(event.target.valueAsNumber); }} />
+          </label>}
+        </Explained>}
+        {kind === "activations" && hasMlp && <Explained id="microscope.prompt.feature">
+          {control => <label className="field">
+            <span className="field__label">First MLP feature</span>
+            <input {...control} className="field__input" type="number" min={0} max={(architecture?.n_embd ?? 192) * 4 - 1}
+              required value={feature} onChange={event => { clear(); setFeature(event.target.valueAsNumber); }} />
+          </label>}
+        </Explained>}
       </div>
-      {!recorded && <label className="prompt-option">
-        <input type="checkbox" checked={suffix} onChange={event => {
-          clear(); setRetained(undefined); setSuffix(event.target.checked);
-        }} />
-        If the input is longer, take the last {contextLimit} tokens
-      </label>}
+      {!recorded && <Explained id="microscope.prompt.suffix">
+        {control => <div>
+          <label className="prompt-option">
+            <input {...control} type="checkbox" checked={suffix} onChange={event => {
+              clear(); setRetained(undefined); setSuffix(event.target.checked);
+            }} />
+            If the input is longer, take the last tokens
+          </label>
+          <p>This saved model reads up to {contextLimit} tokens at once.</p>
+        </div>}
+      </Explained>}
       <div className="prompt-actions">
-        <button className="button button--primary" type="submit" disabled={state.kind === "working"}>
-          {recorded ? "Calculate recorded input" : "Follow the input"}
-        </button>
-        {state.kind === "working" && <button className="button" type="button" onClick={() => {
-          if (playback) onStopPlayback?.();
-          clear();
-        }}>Stop reading</button>}
+        <Explained action="microscope.prompt.follow">
+          {control => <button {...control} className="button button--primary" type="submit" disabled={state.kind === "working"}>
+            {recorded ? "Calculate recorded input" : "Follow the input"}
+          </button>}
+        </Explained>
+        {state.kind === "working" && <Explained action="microscope.prompt.stop">
+          {control => <button {...control} className="button" type="button" onClick={() => {
+            if (playback) onStopPlayback?.();
+            clear();
+          }}>Stop reading</button>}
+        </Explained>}
       </div>
     </form>
     {retained && state.kind !== "working" && <p>Follow the input or play the saved steps to read these same retained token IDs.</p>}
@@ -238,8 +260,12 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
       <ErrorState error={state.error} />
       {onReopen && (!recorded || comparison) && isStalePromptSource(state.error) &&
         <div className="prompt-actions">
-          {!recorded && <button className="button button--small" type="button" onClick={() => onReopen(pair.primary.step)}>Reopen step {pair.primary.step}</button>}
-          {comparison && <button className="button button--small" type="button" onClick={() => onReopen(comparison.step)}>Reopen step {comparison.step}</button>}
+          {!recorded && <Explained action="microscope.saved.reopen">
+            {control => <button {...control} className="button button--small" type="button" onClick={() => onReopen(pair.primary.step)}>{`Reopen step ${pair.primary.step}`}</button>}
+          </Explained>}
+          {comparison && <Explained action="microscope.saved.reopen">
+            {control => <button {...control} className="button button--small" type="button" onClick={() => onReopen(comparison.step)}>{`Reopen step ${comparison.step}`}</button>}
+          </Explained>}
         </div>}
     </>}
     {state.kind === "ready" && <>

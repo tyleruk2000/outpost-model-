@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../../../api/client";
+import { Explained } from "../../../components/ControlHelp";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { TokenStrip, visibleText } from "../../../components/TokenStrip";
 import type { MicroscopeSelection } from "../selection";
@@ -115,34 +116,48 @@ export function PromptGenerate({ source, observation, generate = generatePrompt,
     </details>
     <form className="prompt-form" onSubmit={event => void run(event)}>
       <div className="prompt-fields">
-        <label className="field"><span className="field__label">Choose how to generate</span>
-          <select className="field__input" value={mode} onChange={event => setMode(event.target.value as Mode)} disabled={running}>
-            <option value="greedy">Highest score</option>
-            <option value="sample">Seeded draw</option>
-          </select>
-        </label>
-        <label className="field"><span className="field__label">Pieces to generate</span>
-          <input className="field__input" type="number" min={1} max={8} value={steps} required disabled={running}
-            onChange={event => setSteps(event.target.valueAsNumber)} />
-        </label>
+        <Explained id="microscope.generate.mode">
+          {control => <label className="field"><span className="field__label">Choose how to generate</span>
+            <select {...control} className="field__input" value={mode} onChange={event => setMode(event.target.value as Mode)} disabled={running}>
+              <option value="greedy">Highest score</option>
+              <option value="sample">Seeded draw</option>
+            </select>
+          </label>}
+        </Explained>
+        <Explained id="microscope.generate.steps">
+          {control => <label className="field"><span className="field__label">Pieces to generate</span>
+            <input {...control} className="field__input" type="number" min={1} max={8} value={steps} required disabled={running}
+              onChange={event => setSteps(event.target.valueAsNumber)} />
+          </label>}
+        </Explained>
         {mode === "sample" && <>
-          <label className="field"><span className="field__label">Seed</span>
-            <input className="field__input" inputMode="numeric" pattern="[0-9]{1,19}" maxLength={19} required value={seed}
-              disabled={running} onChange={event => setSeed(event.target.value)} />
-          </label>
-          <label className="field"><span className="field__label">Temperature</span>
-            <input className="field__input" type="number" min={0.0001} max={100} step="any" required value={temperature}
-              disabled={running} onChange={event => setTemperature(event.target.valueAsNumber)} />
-          </label>
-          <label className="field"><span className="field__label">Top-k</span>
-            <input className="field__input" type="number" min={1} max={build.vocab_size} value={topK}
-              placeholder="All IDs" disabled={running} onChange={event => setTopK(event.target.value)} />
-          </label>
+          <Explained id="microscope.generate.seed">
+            {control => <label className="field"><span className="field__label">Seed</span>
+              <input {...control} className="field__input" inputMode="numeric" pattern="[0-9]{1,19}" maxLength={19} required value={seed}
+                disabled={running} onChange={event => setSeed(event.target.value)} />
+            </label>}
+          </Explained>
+          <Explained id="microscope.generate.temperature">
+            {control => <label className="field"><span className="field__label">Temperature</span>
+              <input {...control} className="field__input" type="number" min={0.0001} max={100} step="any" required value={temperature}
+                disabled={running} onChange={event => setTemperature(event.target.valueAsNumber)} />
+            </label>}
+          </Explained>
+          <Explained id="microscope.generate.top_k">
+            {control => <label className="field"><span className="field__label">Top-k</span>
+              <input {...control} className="field__input" type="number" min={1} max={build.vocab_size} value={topK}
+                placeholder="All IDs" disabled={running} onChange={event => setTopK(event.target.value)} />
+            </label>}
+          </Explained>
         </>}
       </div>
       <div className="prompt-actions">
-        <button type="submit" className="button" disabled={running}>{result ? "Continue from these pieces" : "Generate pieces"}</button>
-        {running && <button type="button" className="button" onClick={stop}>Stop generation</button>}
+        <Explained action="microscope.generate.run">
+          {control => <button {...control} type="submit" className="button" disabled={running}>{result ? "Continue from these pieces" : "Generate pieces"}</button>}
+        </Explained>
+        {running && <Explained action="microscope.generate.stop">
+          {control => <button {...control} type="button" className="button" onClick={stop}>Stop generation</button>}
+        </Explained>}
       </div>
     </form>
     {running && <Loading label="Generating from the exact saved model" />}

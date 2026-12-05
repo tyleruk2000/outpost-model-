@@ -9,7 +9,7 @@ async function waitForDebuggerSave(page: Page, panel: Locator, step: number) {
     await expect(ready.or(error).first()).toBeVisible();
     if (await ready.isVisible()) return;
     expect(await error.locator("code").textContent()).toBe("model_state_busy");
-    await page.getByRole("button", { name: "Try selected save again" }).press("Enter");
+    await page.getByRole("button", { name: "Try selected save again", exact: true }).press("Enter");
   }
   await expect(ready).toBeVisible();
 }

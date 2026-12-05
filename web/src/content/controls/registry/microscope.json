@@ -156,6 +156,267 @@
    "term": "Checkpoint",
    "notMeasured": "A position in the run, not an amount.",
    "source": "web/src/features/microscope/timeline/SavedPlayback.tsx SavedPlayback; web/src/features/microscope/timeline/savedFrames.ts playbackSteps"
+  },
+  "microscope.prompt.text": {
+   "kind": "setting",
+   "label": "Text for the model",
+   "short": "The text the saved model reads. The run's own tokeniser splits it into token IDs, and the model runs once over those IDs with its saved weights.",
+   "up": "Longer text gives the model more earlier tokens to attend to, and more work per read (attention grows with the square of the tokens).",
+   "down": "Shorter text: fewer tokens and a faster read. One character is enough.",
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the field must be filled before the model can read anything.",
+   "range": "1 to 4,096 characters in the field; the server also refuses text over 4,096 bytes in UTF-8, so text with many accented or non-Latin characters can be refused below 4,096 characters. Only the last 128 tokens (or the model's context, if smaller) can be read; a longer input is refused unless you tick the box to take the last tokens. The text is kept in this tab for 15 minutes for playback, then erased.",
+   "term": "Prompt",
+   "notMeasured": "No timing of reads was recorded.",
+   "source": "web/src/features/microscope/prompt/PromptPanel.tsx Session (lifetime); server/modellab/inspect/model_prompt_forward.py _retained; server/modellab/inspect/model_prompt_types.py MAX_TEXT_BYTES, MAX_CONTEXT"
+  },
+  "microscope.prompt.kind": {
+   "kind": "setting",
+   "label": "What to inspect",
+   "short": "Chooses what the server records while the saved model reads your text: the next-token scores, one head's attention weights, or the activations at one position.",
+   "choices": [
+    [
+     "Next-token prediction",
+     "The score (logit) and probability for every vocabulary ID at the chosen position, with the 12 likeliest. Also offers Write from this input."
+    ],
+    [
+     "Attention",
+     "The full attention-weight table of one head in one layer: how much each position takes from each earlier one."
+    ],
+    [
+     "Activations",
+     "The chosen position's numbers after every block, plus, in the chosen layer, before and after each normalisation and a window of MLP features before and after GELU."
+    ]
+   ],
+   "defaultValue": "Set by the stage you came from: Attention from the layers stage, Activations from the embeddings stage, otherwise Next-token prediction",
+   "defaultWhy": "The stage's link opens the view that matches it (web/src/features/microscope/MicroscopeScreen.tsx, initialView). The code records no further reason.",
+   "range": "Three choices. Each read runs the whole model once on the CPU; the choice changes only what is recorded and sent back.",
+   "term": "Activations",
+   "notMeasured": "A choice of readout, not an amount.",
+   "source": "web/src/features/microscope/prompt/PromptPanel.tsx Session (view); server/modellab/inspect/model_prompt_forward.py _measure"
+  },
+  "microscope.prompt.position": {
+   "kind": "setting",
+   "label": "Token position",
+   "short": "Which token of the read input the readout describes, counted from 0. Blank means the last token, the one whose next-token prediction generation would use.",
+   "up": "A later token, which can attend to more of the tokens before it.",
+   "down": "An earlier token. At position 0 attention has only the token itself to look at.",
+   "defaultValue": "Blank (the last token)",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the server reads the last retained token when no position is sent (server/modellab/inspect/model_prompt_forward.py _retained).",
+   "range": "0 up to the smaller of 128 and the model's context length, minus 1. The server also refuses a position past the last token the input actually has.",
+   "term": "Token",
+   "notMeasured": "A position, not an amount.",
+   "source": "server/modellab/inspect/model_prompt_forward.py _retained (position); server/modellab/inspect/model_prompt_types.py ObservePrompt.position"
+  },
+  "microscope.prompt.layer": {
+   "kind": "setting",
+   "label": "Layer index",
+   "short": "Which transformer block, counted from 0, the attention or the detailed activations are read from.",
+   "up": "A later block, which works on what earlier blocks have already mixed in.",
+   "down": "An earlier block, closer to the plain token and position lookups.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: 0 exists in every saved model.",
+   "range": "0 to the saved model's layers minus 1; the server refuses a layer outside the model, and reads models of at most 6 layers here.",
+   "term": "Layers",
+   "notMeasured": "A choice of block, not an amount.",
+   "source": "server/modellab/inspect/model_prompt_forward.py _features, _measure; server/modellab/inspect/model_prompt_types.py AttentionView, ActivationView"
+  },
+  "microscope.prompt.head": {
+   "kind": "setting",
+   "label": "Head index",
+   "short": "Which attention head, counted from 0, in the chosen layer has its attention-weight table returned.",
+   "up": "Another head of the same layer. Heads have the same shape; what each has learned to look at differs.",
+   "down": "Another head of the same layer, down to head 0.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: 0 exists in every saved model.",
+   "range": "0 to the saved model's heads minus 1; the server refuses a head outside the model, and reads models of at most 8 heads here.",
+   "term": "Attention heads",
+   "notMeasured": "A choice of head, not an amount.",
+   "source": "server/modellab/inspect/model_prompt_forward.py _attention, _features"
+  },
+  "microscope.prompt.feature": {
+   "kind": "setting",
+   "label": "First MLP feature",
+   "short": "The first of up to 128 neighbouring MLP features returned, before and after GELU. The MLP's inner layer is four times the model's width.",
+   "up": "A later window of the MLP's features.",
+   "down": "An earlier window, down to feature 0.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the window then starts at the first feature.",
+   "range": "0 to 4 × width minus 1. The window stops at the last feature, so near the end it holds fewer than 128. Shown only when the model has an MLP.",
+   "term": "Feed-forward layer",
+   "notMeasured": "A choice of window, not an amount.",
+   "source": "server/modellab/inspect/model_prompt_forward.py _features (MAX_FEATURES); server/modellab/inspect/model_prompt_types.py ActivationView"
+  },
+  "microscope.prompt.suffix": {
+   "kind": "setting",
+   "label": "If the input is longer, take the last tokens",
+   "short": "Whether an input longer than the readable window is cut to its last tokens, or refused. The window is 128 tokens, or the model's context length if smaller.",
+   "choices": [
+    [
+     "Ticked",
+     "The earliest tokens are dropped and the readout says how many. The model never sees them."
+    ],
+    [
+     "Clear",
+     "A longer input is refused with a message giving its length and the limit."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: clear, nothing you typed is dropped without your choosing it.",
+   "range": "Ticked or clear. Changing it forgets the retained token IDs, so the next read tokenises the text again.",
+   "term": "Context length",
+   "notMeasured": "A choice, not an amount.",
+   "source": "server/modellab/inspect/model_prompt_forward.py _retained (window_policy take_suffix); web/src/features/microscope/prompt/PromptPanel.tsx Session"
+  },
+  "microscope.prompt.follow": {
+   "kind": "action",
+   "label": "Follow the input",
+   "does": "Sends the text (or the recorded token IDs) to the lab's server, which runs the saved model once on the CPU with dropout off and returns the chosen readout. With a comparison, both saves read the same IDs.",
+   "undo": "Nothing to undo: it only reads. The saved model and its files are unchanged.",
+   "connectsOut": false,
+   "source": "web/src/features/microscope/prompt/promptApi.ts observePrompt; server/modellab/inspect/model_prompt_routes.py; server/modellab/inspect/model_prompt_forward.py"
+  },
+  "microscope.prompt.stop": {
+   "kind": "action",
+   "label": "Stop reading",
+   "does": "Abandons the read in progress; any result that arrives afterwards is ignored. During playback it also stops playback.",
+   "undo": "Nothing to undo: nothing was saved. Run the request again to get the result.",
+   "connectsOut": false,
+   "source": "web/src/features/microscope/prompt/PromptPanel.tsx Session (clear, onStopPlayback)"
+  },
+  "microscope.prompt.recalculate": {
+   "kind": "action",
+   "label": "Calculate position",
+   "does": "Reads the same retained token IDs again with the selected position, so the lookup and readout describe that token.",
+   "undo": "Nothing to undo: it only reads. The saved model and its files are unchanged.",
+   "connectsOut": false,
+   "source": "web/src/features/microscope/prompt/PromptReadout.tsx PromptReadout (recalculate); web/src/features/microscope/prompt/PromptPanel.tsx Session follow"
+  },
+  "microscope.prompt.site": {
+   "kind": "setting",
+   "label": "Activation site",
+   "short": "Chooses which of the returned activation vectors is drawn: a block's output, a point inside the chosen layer, or the final stream.",
+   "choices": [
+    [
+     "Block N output",
+     "The token's numbers after block N (counted from 1) has added its update to the stream."
+    ],
+    [
+     "Before and after normalisation",
+     "The chosen layer's numbers either side of its layer norm, when the model has one."
+    ],
+    [
+     "MLP before and after GELU",
+     "The window of MLP features either side of the GELU nonlinearity."
+    ],
+    [
+     "Final stream and input to the output projection",
+     "The numbers after the last block, before and after the final normalisation."
+    ]
+   ],
+   "defaultValue": "The first site, Block 1 output",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is first in the list.",
+   "range": "The sites this read returned. Changing it only redraws: nothing is read again.",
+   "term": "Activations",
+   "notMeasured": "A choice of view, not an amount.",
+   "source": "web/src/features/microscope/prompt/PromptReadout.tsx Activations, activationSeries"
+  },
+  "microscope.generate.mode": {
+   "kind": "setting",
+   "label": "Choose how to generate",
+   "short": "How each new piece is chosen from the model's next-token probabilities: always the highest score, or a draw in proportion to the probabilities from a seeded random generator.",
+   "choices": [
+    [
+     "Highest score",
+     "Greedy: the ID with the highest score, the lowest ID on an exact tie. Seed, temperature and top-k are not used, and the same input always gives the same pieces."
+    ],
+    [
+     "Seeded draw",
+     "Multinomial sampling: a random point picks an ID, likelier IDs being picked more often. Temperature and top-k reshape the chances first."
+    ]
+   ],
+   "defaultValue": "Highest score",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: greedy needs no further settings.",
+   "range": "Two choices. Generation is offered only after a next-token prediction with no comparison.",
+   "term": "Greedy",
+   "notMeasured": "A choice of method, not an amount.",
+   "source": "server/modellab/inspect/model_prompt_generation.py (sampling.generate, temperature 0 when greedy); server/modellab/model/sampling.py adjust, sample"
+  },
+  "microscope.generate.steps": {
+   "kind": "setting",
+   "label": "Pieces to generate",
+   "short": "How many pieces to add, one at a time. Each chosen piece is appended to the input and the whole window is read again for the next one, without a key-value cache.",
+   "up": "More pieces, and a full model read for each one.",
+   "down": "Fewer reads. 1 shows a single decision.",
+   "defaultValue": "1",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: one piece shows one decision in full.",
+   "range": "1 to 8. The server also refuses a request whose steps would read more than 128 tokens at once or add up to more than 600 million estimated multiply-adds.",
+   "term": "Reply budget",
+   "notMeasured": "No timing of generation was recorded.",
+   "source": "server/modellab/inspect/model_prompt_generation.py prepare (MAX_CONTEXT, MAX_MACS); server/modellab/inspect/model_prompt_types.py MAX_NEW_STEPS"
+  },
+  "microscope.generate.seed": {
+   "kind": "setting",
+   "label": "Seed",
+   "short": "Starts the random generator that makes each draw. The same seed, input and settings give the same pieces again; another seed gives other draws.",
+   "choices": [
+    [
+     "Keep it",
+     "Repeats the same draws, so a change in temperature or top-k can be compared fairly."
+    ],
+    [
+     "Change it",
+     "Draws other random points. No seed is better than another."
+    ]
+   ],
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: any fixed number makes the draw repeatable.",
+   "range": "Whole numbers of 1 to 19 digits, up to 9,223,372,036,854,775,807; others are refused. Used only by Seeded draw.",
+   "term": "Seed",
+   "notMeasured": "A label for a random sequence, not an amount.",
+   "source": "server/modellab/model/sampling.py generate (torch.Generator().manual_seed); server/modellab/inspect/model_prompt_types.py Sample"
+  },
+  "microscope.generate.temperature": {
+   "kind": "setting",
+   "label": "Temperature",
+   "short": "Divides every score before softmax turns the scores into the probabilities used for the draw.",
+   "up": "Above 1 the gaps between scores shrink, so the chances spread more evenly and unlikely pieces are drawn more often. At 100 nearly every ID is about equally likely.",
+   "down": "Below 1 the gaps widen, so the highest scores take more of the chance. Close to 0.0001 it is almost always the top piece.",
+   "defaultValue": "1",
+   "defaultWhy": "At 1 the draw uses the model's own probabilities unchanged (server/modellab/model/sampling.py adjust).",
+   "range": "0.0001 to 100; others are refused. Used only by Seeded draw. Below 0.0001 the server would treat it as greedy, but this form does not send such a value.",
+   "term": "Temperature",
+   "notMeasured": "Its effect on these pieces was not measured; each result shows the base and adjusted probability of the piece chosen.",
+   "source": "server/modellab/model/sampling.py adjust (GREEDY_BELOW, MAX_TEMPERATURE)"
+  },
+  "microscope.generate.top_k": {
+   "kind": "setting",
+   "label": "Top-k",
+   "short": "Keeps only the k highest-scoring IDs before the draw; every other ID gets probability 0. Applied before temperature.",
+   "up": "Keeps more IDs, so less likely pieces can still be drawn. At the vocabulary size it keeps every ID.",
+   "down": "Fewer IDs to draw from. 1 always gives the top piece, like greedy.",
+   "defaultValue": "Blank (every ID)",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: blank leaves the model's whole distribution in the draw.",
+   "range": "Blank, or 1 to the vocabulary size; the server refuses more than the vocabulary or more than 2,048. Used only by Seeded draw.",
+   "term": "Top-k",
+   "notMeasured": "Its effect on these pieces was not measured.",
+   "source": "server/modellab/model/sampling.py adjust (torch.topk); server/modellab/inspect/model_prompt_generation.py prepare"
+  },
+  "microscope.generate.run": {
+   "kind": "action",
+   "label": "Generate pieces",
+   "does": "Asks the lab's server to run the saved model on the retained IDs and choose the pieces as set. Continue from these pieces starts from the IDs already generated.",
+   "undo": "Nothing is saved: the result is shown on this page only. Change the settings and generate again.",
+   "connectsOut": false,
+   "source": "web/src/features/microscope/prompt/promptApi.ts generatePrompt; server/modellab/inspect/model_prompt_generation.py"
+  },
+  "microscope.generate.stop": {
+   "kind": "action",
+   "label": "Stop generation",
+   "does": "Abandons the generation request; a result arriving afterwards is ignored.",
+   "undo": "Nothing to undo: nothing was saved. Run the request again to get the result.",
+   "connectsOut": false,
+   "source": "web/src/features/microscope/prompt/PromptGenerate.tsx stop"
   }
  },
  "drafts": []

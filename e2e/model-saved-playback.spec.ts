@@ -101,16 +101,16 @@ test("plays actual saved GPT revisions, waits, and preserves the older history e
     if (body.step === 2 && body.expected_frame) await withheld;
     await route.fallback();
   });
-  await timeline.getByRole("button", { name: "Play saved steps" }).press("Enter");
+  await timeline.getByRole("button", { name: "Play saved steps", exact: true }).press("Enter");
   await expect.poll(() => inspected.some(frame => frame.step === 2 && frame.expected_frame)).toBe(true);
-  await timeline.getByRole("button", { name: "Pause playback" }).press("Enter");
+  await timeline.getByRole("button", { name: "Pause playback", exact: true }).press("Enter");
   resume();
   await expect(heading("Saved step 2")).toBeVisible();
-  await expect(timeline.getByRole("button", { name: "Play saved steps" })).toBeEnabled();
+  await expect(timeline.getByRole("button", { name: "Play saved steps", exact: true })).toBeEnabled();
   expect(inspected.some(frame => frame.step === 3 && frame.expected_frame)).toBe(false);
-  await timeline.getByRole("button", { name: "Play saved steps" }).press("Enter");
+  await timeline.getByRole("button", { name: "Play saved steps", exact: true }).press("Enter");
   await expect(heading("Finished model — saved step 3")).toBeVisible();
-  await expect(timeline.getByRole("button", { name: "Play saved steps" })).toBeEnabled();
+  await expect(timeline.getByRole("button", { name: "Play saved steps", exact: true })).toBeEnabled();
   expect(inspected.filter(frame => frame.expected_frame).map(frame => frame.step)).toEqual([0, 2, 2, 3]);
   expect(captureStarts).toBe(0);
 
@@ -139,15 +139,15 @@ test("plays actual saved GPT revisions, waits, and preserves the older history e
 
   await page.getByRole("link", { name: "Prompt inspector" }).click();
   await page.getByRole("textbox", { name: "Text for the model" }).fill("The oar");
-  await page.getByRole("button", { name: "Follow the input" }).click();
+  await page.getByRole("button", { name: "Follow the input", exact: true }).click();
   await expect.poll(() => promptEvidence.length).toBe(1);
   await timeline.getByRole("button", { name: "Previous saved step" }).press("Enter");
   await expect(heading("Before training — saved step 0")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Text for the model" })).toHaveValue("The oar");
   expect(promptReads).toHaveLength(1);
-  await timeline.getByRole("button", { name: "Play saved steps" }).press("Enter");
+  await timeline.getByRole("button", { name: "Play saved steps", exact: true }).press("Enter");
   await expect.poll(() => promptEvidence.length).toBe(4);
-  await expect(timeline.getByRole("button", { name: "Play saved steps" })).toBeEnabled();
+  await expect(timeline.getByRole("button", { name: "Play saved steps", exact: true })).toBeEnabled();
   const retained = promptEvidence[0]!.input;
   expect(promptReads.slice(1).map(read => read.primary.step)).toEqual([0, 2, 3]);
   expect(promptReads.slice(1).every(read => read.input.kind === "ids"
@@ -169,9 +169,9 @@ test("plays actual saved GPT revisions, waits, and preserves the older history e
     await route.abort().catch(() => {});
   });
   const readsBeforeStop = inspected.length;
-  await timeline.getByRole("button", { name: "Play saved steps" }).press("Enter");
-  await page.getByRole("button", { name: "Stop reading" }).click();
-  await expect(timeline.getByRole("button", { name: "Play saved steps" })).toBeEnabled();
+  await timeline.getByRole("button", { name: "Play saved steps", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Stop reading", exact: true }).click();
+  await expect(timeline.getByRole("button", { name: "Play saved steps", exact: true })).toBeEnabled();
   await expect(heading("Before training — saved step 0")).toBeVisible();
   expect(inspected.slice(readsBeforeStop).map(frame => frame.step)).toEqual([0]);
   releasePrompt();
@@ -183,9 +183,9 @@ test("plays actual saved GPT revisions, waits, and preserves the older history e
   const input = page.getByRole("textbox", { name: "Text for the model" });
   await input.fill("Short note");
   const enteredPrompt = page.waitForResponse(response => response.ok() && response.url().endsWith("/model-prompt/observe"));
-  await page.getByRole("button", { name: "Follow the input" }).click();
+  await page.getByRole("button", { name: "Follow the input", exact: true }).click();
   await enteredPrompt;
-  await expect(timeline.getByRole("button", { name: "Play saved steps" })).toBeEnabled();
+  await expect(timeline.getByRole("button", { name: "Play saved steps", exact: true })).toBeEnabled();
   const statePath = `**/api/runs/${run.id}/model-state`;
   let releaseManifest!: () => void;
   const manifestHeld = new Promise<void>(resolve => { releaseManifest = resolve; });
@@ -195,7 +195,7 @@ test("plays actual saved GPT revisions, waits, and preserves the older history e
     await route.fallback();
   });
   const readsBeforeExpiry = inspected.length;
-  await timeline.getByRole("button", { name: "Play saved steps" }).press("Enter");
+  await timeline.getByRole("button", { name: "Play saved steps", exact: true }).press("Enter");
   await expect.poll(() => inspected.slice(readsBeforeExpiry).some(frame => frame.step === 2 && frame.expected_frame)).toBe(true);
   await expect(input).toHaveCount(0);
   const promptsBeforeExpiry = promptReads.length;
@@ -204,7 +204,7 @@ test("plays actual saved GPT revisions, waits, and preserves the older history e
   releaseManifest();
   await expect(heading("Saved step 2")).toBeVisible();
   await expect(input).toHaveValue("");
-  await expect(timeline.getByRole("button", { name: "Play saved steps" })).toBeEnabled();
+  await expect(timeline.getByRole("button", { name: "Play saved steps", exact: true })).toBeEnabled();
   expect(promptReads).toHaveLength(promptsBeforeExpiry);
   expect(inspected.slice(readsBeforeExpiry).map(frame => frame.step)).toEqual([0, 2]);
 
@@ -329,7 +329,7 @@ test("plays only sparse native saves and reads their actual probabilities on one
   const timeline = page.getByRole("region", { name: "Saved-step playback" });
   const slider = timeline.getByRole("slider", { name: "Saved step timeline" });
   const picker = page.getByRole("combobox", { name: "Saved step" });
-  const play = timeline.getByRole("button", { name: "Play saved steps" });
+  const play = timeline.getByRole("button", { name: "Play saved steps", exact: true });
   const view = page.getByRole("region", { name: "Saved model state" });
   const input = page.getByRole("textbox", { name: "Text for the model" });
   const consent = page.getByRole("checkbox", { name: "Use this private model" });
@@ -350,7 +350,7 @@ test("plays only sparse native saves and reads their actual probabilities on one
   const replayPrompt = async (savedRun: RunInfo, expected: [number, ModelManifest["format"]][]) => {
     const offset = observations.length;
     await input.fill(text);
-    await page.getByRole("button", { name: "Follow the input" }).press("Enter");
+    await page.getByRole("button", { name: "Follow the input", exact: true }).press("Enter");
     await expect(numbers).toBeVisible();
     await expect.poll(() => observations.length).toBe(offset + 1);
     const retained = observations[offset]!.input;
