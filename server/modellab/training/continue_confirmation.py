@@ -1,8 +1,9 @@
 """What Continue must confirm before a run's private input is opened again.
 
-`TrainingWorker.start` refuses an unconfirmed Continue in exactly these cases, so the
-run page asks for the confirmation the server will demand instead of guessing from
-the run's kind (lab-zd9). tests/test_native_fine_tuning.py checks the native case end to
+`TrainingWorker.start` calls `continue_confirmation` itself and refuses an unconfirmed
+Continue through `require_continue_confirmation`, so the run page is told exactly the
+confirmation the server will demand instead of guessing from the run's kind, and the
+two cannot drift apart (lab-zd9). tests/test_native_fine_tuning.py checks the native case end to
 end and tests/test_continue_confirmation.py the others.
 """
 
@@ -32,3 +33,21 @@ def continue_confirmation(kind: str, config: dict) -> dict | None:
         if private:
             return {"code": "gpt2_private", "message": "This fine-tuned GPT-2 run descends from private input."}
     return None
+
+
+def require_continue_confirmation(needed: dict | None, confirm_private: bool) -> None:
+    """Refuse an unconfirmed Continue that `continue_confirmation` said needs confirming,
+    with the error each kind has always given."""
+    from modellab.errors import LabError
+
+    if needed is None or confirm_private:
+        return
+    if needed["code"] == "gpt2_private":
+        raise PermissionError("Private descendant requires explicit acknowledgement")
+    if needed["code"] == "minilm_private":
+        from modellab.training.minilm_input import require_private_confirmation
+        require_private_confirmation(True, confirm_private)
+    error = LabError(needed["code"], needed["message"], "Set confirm_private to true to continue with this model.",
+                     status=403)
+    error.param = "confirm_private"  # as require_private_training_confirmation names the field
+    raise error

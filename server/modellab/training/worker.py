@@ -45,7 +45,7 @@ from modellab import hardware
 from modellab.config import pick_device
 from modellab.datasets.encoded import EncodeStopped, token_source
 from modellab.datasets.input_evidence import capture_evidence, mismatch
-from modellab.datasets.provenance import require_private_training_confirmation, trained_on
+from modellab.datasets.provenance import trained_on
 from modellab.datasets.shards import TokenSource, check_sampling
 from modellab.datasets.store import using_dataset
 from modellab import retention_host
@@ -67,12 +67,12 @@ from modellab.training.embedding_input import (
 from modellab.training.embedding_saved import checkpoint_changed, entry_version, read_embedding_step, unreadable
 from modellab.training.lesson import LESSON_MARKER, LESSON_VERSION, has_training_lesson_marker, is_training_lesson
 from modellab.training.loop import GPTTrainingState, prepare_gpt_state, read_checkpoint, step_file_version, verify_step_inputs
+from modellab.training.continue_confirmation import continue_confirmation, require_continue_confirmation
 from modellab.training.minilm_input import (
     CHECKPOINT_LIMIT as MINILM_CHECKPOINT_LIMIT,
     INPUT_EVIDENCE as MINILM_INPUT_EVIDENCE,
     AdmissionEvidence as MiniLMAdmission,
     MiniLMInputs, minilm_settings, prepare_minilm_inputs, recorded_evidence as recorded_minilm,
-    require_private_confirmation as require_minilm_confirmation,
 )
 from modellab.training.minilm_loop import MiniLMTraining, open_minilm_training
 from modellab.training.minilm_saved import ensure_checkpoint_space, latest_committed_step
@@ -1009,15 +1009,16 @@ class TrainingWorker:
             if self._closing:
                 raise LabError('training_busy', 'The training worker is closing.', status=409)
             run, selected = self._startable(run_id, resume, step)
-            if NATIVE_MARKER in run.config and not confirm_private:
-                require_private_training_confirmation(run.config)
+            if run.kind == "gpt2_lora" and self.gpt2_runs is None:
+                from modellab.fine_tuning.gpt2_training import unavailable
+                raise unavailable()
+            # The same rule the run page is shown (continue_confirmation.py).
+            require_continue_confirmation(continue_confirmation(run.kind, run.config), confirm_private)
+            # Still read each recorded input, so an unreadable record is refused as before.
             if run.kind == "gpt2_lora":
-                if self.gpt2_runs is None:
-                    from modellab.fine_tuning.gpt2_training import unavailable
-                    raise unavailable()
-                self.gpt2_runs.require_consent(run,confirm_private)
+                self.gpt2_runs.require_consent(run, True)
             if run.kind == "minilm":
-                require_minilm_confirmation(recorded_minilm(run.config)[1].private, confirm_private)
+                recorded_minilm(run.config)
             if run.config.get("tiny_laboratory") == 1:
                 from modellab.tiny import journal
                 if tiny_request is None:
