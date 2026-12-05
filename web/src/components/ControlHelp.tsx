@@ -109,6 +109,7 @@ function Measurement({ measured, live, server }: { measured: Measured; live: Rea
 function Details({ entry, live, server }: { entry: Explanation; live: ReactNode; server: ServerFieldText | undefined }) {
   if (entry.kind === "action") {
     return <dl className="control-help__facts">
+      {entry.technical && <Fact name="In detail">{entry.technical}</Fact>}
       <Fact name="Can it be undone?">{entry.undo}</Fact>
       <Fact name="Connects out">{entry.connectsOut ? `Yes: ${entry.connectsOut}` : "No. It stays on this computer."}</Fact>
       <Fact name="In the code"><code>{entry.source}</code></Fact>

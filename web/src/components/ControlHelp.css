@@ -2,8 +2,32 @@
    the page flow, so it can never widen the page. */
 .explained {
   display: grid;
+  align-content: start;
   gap: var(--space-2);
   min-inline-size: 0;
+}
+
+/* A button or link keeps its own size: stretched across a column it reads as a text
+   box, and beside a taller neighbour in an action row it grows to that height. */
+.explained > :is(button, a) {
+  justify-self: start;
+}
+
+/* Buttons side by side, each with its line: wrap rather than squeeze, so at 390 px
+   they stack and each line keeps a readable width. */
+.form-panel__actions:has(> .explained) {
+  flex-wrap: wrap;
+  align-items: start;
+}
+
+.form-panel__actions > .explained {
+  flex: 1 1 18rem;
+}
+
+/* A checkbox or radio's short line starts under its label text, not under the box,
+   so the line reads as belonging to that choice. */
+.explained:has(> label:first-child > input:is([type="checkbox"], [type="radio"]):first-child) > .control-help {
+  padding-inline-start: calc(var(--space-5) + var(--space-4));
 }
 
 .control-help {

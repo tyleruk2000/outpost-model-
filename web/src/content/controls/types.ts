@@ -73,6 +73,8 @@ export interface ActionExplanation {
   connectsOut: false | string;
   /** Where the action takes effect: file and symbol. */
   source: string;
+  /** Optional extra detail for the panel, so `does` stays one or two sentences. */
+  technical?: string;
 }
 
 export type ControlExplanation = SettingExplanation | ActionExplanation;
