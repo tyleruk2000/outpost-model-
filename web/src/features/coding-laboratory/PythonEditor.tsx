@@ -5,8 +5,11 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
 import { Compartment, EditorState } from "@codemirror/state";
 import { Decoration, EditorView, lineNumbers } from "@codemirror/view";
+import { ControlHelp, useExplained } from "../../components/ControlHelp";
 
 interface Props {
+  /** The registry id that explains the editor (a literal at the call site, for the inventory script). */
+  explain: string;
   source: string;
   locked: boolean;
   breakpoints: number[];
@@ -29,6 +32,8 @@ export function PythonEditor(props: Props) {
   const latest = useRef(props);
   latest.current = props;
   const settings = useRef(new Compartment());
+  const { control, help } = useExplained(props.explain);
+  const attributes = useRef(control);
 
   useEffect(() => {
     if (!holder.current) return;
@@ -37,7 +42,7 @@ export function PythonEditor(props: Props) {
       doc: latest.current.source,
       extensions: [
         minimalSetup, python(), colours, settings.current.of([]),
-        EditorView.contentAttributes.of({ "aria-label": "Experiment Python source", spellcheck: "false" }),
+        EditorView.contentAttributes.of({ ...attributes.current, "aria-label": "Experiment Python source", spellcheck: "false" }),
         lineNumbers({ domEventHandlers: { mousedown(editor, block, event) {
           if (!(event instanceof MouseEvent) || event.button !== 0 || latest.current.locked) return false;
           latest.current.onBreakpoint(editor.state.doc.lineAt(block.from).number);
@@ -77,5 +82,8 @@ export function PythonEditor(props: Props) {
       editor.dispatch({ effects: EditorView.scrollIntoView(doc.line(props.paused).from, { y: "center" }) });
     }
   }, [props.locked, props.breakpoints, props.paused]);
-  return <div className="coding-editor" ref={holder} />;
+  return <>
+    <div className="coding-editor" ref={holder} />
+    <ControlHelp {...help} />
+  </>;
 }

@@ -66,6 +66,7 @@ export const WRAPPERS = {
   EncoderInputPicker: "encoder input picker (features/embeddings/ScratchControls.tsx)",
   SavedQuestionPicker: "saved question picker (features/embeddings/ScratchControls.tsx)",
   Scrubber: "step scrubber over a run (features/runs/Scrubber.tsx)",
+  PythonEditor: "the experiment's Python source editor, drawn by CodeMirror (features/coding-laboratory/PythonEditor.tsx)",
 };
 
 /**

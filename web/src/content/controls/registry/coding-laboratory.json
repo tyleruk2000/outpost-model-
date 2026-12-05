@@ -38,6 +38,28 @@
    "connectsOut": false,
    "source": "web/src/features/coding-laboratory/CodingLaboratory.tsx download"
   },
+  "coding-laboratory.editor.source": {
+   "kind": "setting",
+   "label": "Experiment Python source",
+   "short": "The Python program that Run Python and Debug Python send to the runner. Any edit clears the breakpoints, the paused line and the output.",
+   "choices": [
+    [
+     "Python of up to 32 KiB",
+     "Sent as typed when you press Run Python or Debug Python; Python reports any error when it runs."
+    ],
+    [
+     "Longer source",
+     "The runner refuses it (server/modellab/coding_laboratory/commands.py Run, at most 32,768 bytes)."
+    ]
+   ],
+   "defaultValue": "The bundled tiny_model.py",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the walkthrough on this page (web/src/features/coding-laboratory/CodingLaboratory.tsx ExerciseWalkthrough) describes the bundled tiny_model.py.",
+   "range": "Any text, edited in the page; it is not checked while you type. Run Python and Debug Python stay disabled while it holds only white space, and the runner refuses source over 32,768 bytes. Read-only while a run is open or a file is being opened.",
+   "term": null,
+   "noTermReason": "The program's source code has no special name in this lab.",
+   "notMeasured": "Text to run, not an amount.",
+   "source": "web/src/features/coding-laboratory/PythonEditor.tsx; web/src/features/coding-laboratory/CodingLaboratory.tsx edit; server/modellab/coding_laboratory/commands.py Run"
+  },
   "coding-laboratory.editor.open": {
    "kind": "setting",
    "label": "Open Python file",

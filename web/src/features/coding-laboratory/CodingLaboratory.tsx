@@ -324,7 +324,7 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
         }} /></label>}
         </Explained>
       </div>
-      <PythonEditor source={source} locked={sourceLocked} breakpoints={breakpoints} paused={paused?.line} onChange={edit} onBreakpoint={toggle} />
+      <PythonEditor explain="coding-laboratory.editor.source" source={source} locked={sourceLocked} breakpoints={breakpoints} paused={paused?.line} onChange={edit} onBreakpoint={toggle} />
       <div className="coding-controls"><Explained id="coding-laboratory.editor.breakpoint_line">
         {control => <label>Breakpoint line <input {...control} type="number" min="1" value={line} disabled={sourceLocked} onChange={e => setLine(e.target.value)} /></label>}
       </Explained>
