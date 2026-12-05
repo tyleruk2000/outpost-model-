@@ -187,6 +187,9 @@ test("reads the selected training save and the actual reply without changing sav
   const explain = region("Inside this reply");
   await button("Explain this reply").press("Enter");
   await expect(explain).toBeVisible();
+  // Opening the explanation moves focus to its heading a frame later. Wait for that,
+  // as a keyboard user would, so the next key press is not sent to the heading.
+  await expect(explain.getByRole("heading", { name: "Inside this reply" })).toBeFocused();
   const events = wire.split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6)));
   const prompt = events.shift() as PromptEvent;
   expect((events.pop() as DoneEvent).done).toBeTruthy();
