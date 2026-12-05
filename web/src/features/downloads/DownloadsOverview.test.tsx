@@ -250,7 +250,7 @@ describe("Downloads and tasks", () => {
     });
     const progress = await screen.findByRole("region", { name: "In progress" });
     const history = screen.getByRole("region", { name: "History" });
-    for (const [group, label] of [[progress, "Cancel download"], [history, "Remove from history"]] as const) {
+    for (const [group, label] of [[progress, "Cancel download…"], [history, "Remove from history…"]] as const) {
       const button = await within(group).findByRole("button", { name: label });
       button.focus();
       await user.keyboard("{Enter}");

@@ -17,12 +17,10 @@ const mainAction: Partial<Record<DownloadState, Action>> = {
   needs_attention: "retry",
 };
 
-const labels: Record<Action, string> = {
-  pause: "Pause",
-  resume: "Resume",
-  retry: "Retry",
-  cancel: "Cancel download",
-  remove: "Remove from history",
+/** The buttons that ask first: named apart from the confirming buttons, which do the work. */
+const asks: Record<Confirmation, string> = {
+  cancel: "Cancel download…",
+  remove: "Remove from history…",
 };
 
 const questions: Record<Confirmation, string> = {
@@ -84,7 +82,7 @@ export function DownloadControls({ download, onRemoved, onLeaveGroup }: ControlP
         {primary === "retry" && <Explained action="downloads.item.retry">
           {control => <button type="button" className="button button--small" {...control} disabled={busy || confirming !== null} onClick={() => mutation.mutate("retry")}>Retry</button>}
         </Explained>}
-        <Explained action="downloads.item.ask">
+        {destructive === "cancel" ? <Explained action="downloads.item.ask_cancel">
           {control => <button
             ref={opener}
             type="button"
@@ -98,9 +96,25 @@ export function DownloadControls({ download, onRemoved, onLeaveGroup }: ControlP
               question.current?.focus();
             }}
           >
-            {labels[destructive]}
+            {asks[destructive]}
           </button>}
-        </Explained>
+        </Explained> : <Explained action="downloads.item.ask_remove">
+          {control => <button
+            ref={opener}
+            type="button"
+            className="button button--small"
+            {...control}
+            disabled={busy}
+            aria-expanded={confirming !== null}
+            onClick={() => {
+              mutation.reset();
+              setConfirming(destructive);
+              question.current?.focus();
+            }}
+          >
+            {asks[destructive]}
+          </button>}
+        </Explained>}
       </div>
       {confirming ? (
         <div className="download-controls__confirm" role="group" aria-labelledby={questionId} onKeyDown={(event) => {

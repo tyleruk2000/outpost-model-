@@ -203,10 +203,14 @@ unknown token at id 0. See [tokens](concepts/tokens.md).
 ### Chat completion
 
 A continuation generated from the messages a program sends to a model. The lab returns it as the next assistant message in the conversation.
+Source: the OpenAI API reference, Chat Completions
+(https://platform.openai.com/docs/api-reference/chat).
 
 ### Chat template
 
 A rule that converts a list of messages and roles into the sequence of text or tokens a particular model expects. The lab can read a supported conversation column as text when building a dataset.
+Source: Hugging Face Transformers, chat templates
+(https://huggingface.co/docs/transformers/chat_templating).
 
 ### Checkout
 
@@ -1190,9 +1194,13 @@ A special marker can be a real contributing input even though it is not an
 ordinary word; padding is separately identified by the mask. See
 [matching the model and tokeniser](pretrained-encoders.md#the-model-and-tokeniser-must-travel-together).
 
-### Speed limit
+### Speed limit (download rate limit, max-overall-download-limit)
 
 The maximum total transfer rate you set for downloads. Downloads running at the same time share this limit.
+The download program aria2 calls this `--max-overall-download-limit` ("Set max overall
+download speed in bytes/sec"). Source: the aria2c manual
+(https://aria2.github.io/manual/en/html/aria2c.html); the lab's side is
+`server/modellab/downloads/service.py`.
 
 ### Split (splits, dataset split)
 

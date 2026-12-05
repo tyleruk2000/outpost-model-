@@ -35,7 +35,7 @@ it("makes cancellation explicit and restores focus on Escape, without sending an
   const user = userEvent.setup();
   const fetch = fakeFetch({});
   renderWithApp(<DownloadControls download={download} />);
-  const cancel = screen.getByRole("button", { name: "Cancel download" });
+  const cancel = screen.getByRole("button", { name: "Cancel download…" });
   await user.click(cancel);
   const confirmation = screen.getByRole("group", { name: "Cancel this download?" });
   expect(within(confirmation).getByText(/removes the part already downloaded/i)).toBeVisible();
@@ -53,7 +53,7 @@ it("sends cancellation only on confirmation and preserves the server's refusal a
     [`POST ${path}`]: { status: 409, body: { error: { code: "download_conflict", message: "The download finished.", hint: "Open the history." } } },
   });
   renderWithApp(<DownloadControls download={download} />);
-  await userEvent.click(screen.getByRole("button", { name: "Cancel download" }));
+  await userEvent.click(screen.getByRole("button", { name: "Cancel download…" }));
   const confirm = within(screen.getByRole("group", { name: "Cancel this download?" })).getByRole("button", { name: "Cancel download" });
   expect(fetch).not.toHaveBeenCalled();
   await userEvent.click(confirm);
@@ -67,8 +67,8 @@ it("asks before removing an entry from history and calls onRemoved after the ser
   const fetch = fakeFetch({ [`DELETE ${path}`]: { body: { ok: true } } });
   const onRemoved = vi.fn();
   renderWithApp(<DownloadControls download={{ ...download, state: "completed" }} onRemoved={onRemoved} />);
-  expect(screen.queryByRole("button", { name: "Cancel download" })).toBeNull();
-  await userEvent.click(screen.getByRole("button", { name: "Remove from history" }));
+  expect(screen.queryByRole("button", { name: "Cancel download…" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Remove from history…" }));
   const confirmation = screen.getByRole("group", { name: "Remove this download from history?" });
   expect(within(confirmation).getByText(/deletes the file if it is still in the downloads folder/i)).toBeVisible();
   expectEveryControlExplained();

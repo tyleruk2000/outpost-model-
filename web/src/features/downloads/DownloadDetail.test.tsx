@@ -140,7 +140,7 @@ it("handles a damaged download with null detail fields and still offers cancella
   expect(await screen.findByText("This record is damaged.")).toBeVisible();
   expect(screen.queryByRole("region", { name: "Source" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Cancel download" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Cancel download…" })).toBeVisible();
 });
 
 it("updates current progress from events and reads durable history when the state changes", async () => {
