@@ -1,5 +1,11 @@
 # Reviewed private Qwen preparation custody components
 
+**Applied in December 2026.** The six patches (component3a, 3b1, 3b2, 3b3, 3b4a and
+3b4b) were applied to the source tree in order and are in the Git history; the
+`.patch` files were then removed. The code is not reachable from the app. The
+reports, reviews and hash files here stay as the record of how each was reviewed.
+The text below describes the position before they were applied.
+
 These patches are preserved for later integration. They have **not** been applied
 to application source while GPT-2 acceptance holds its backend freeze.
 
