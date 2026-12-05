@@ -1,16 +1,17 @@
 /**
  * The "Break it" group of the Train form: a switch per part of the model that a run
- * can be built without, each with what it removes, what happened when it was
- * measured, and why.
+ * can be built without, each explained through the shared `ControlHelp`: what it
+ * removes, and in the help, what happened when it was measured and why (the server's
+ * `look_for` and `why`).
  *
  * A switch that `removes` its part is shown on when the part is left out, so the
  * value sent is false (`use_mlp: false` for "No MLP"); see `form.ts` `switchIsOn`.
  */
 
 import type { SettingField } from "../../api/types";
-import { ControlAdvice } from "./ControlAdvice";
+import { ControlHelp } from "../../components/ControlHelp";
+import { trainControlId } from "../../content/controls";
 import { type FormValues, switchIsOn, switchValue, trainFieldId } from "./form";
-import { settingGuidance } from "./settingGuidance";
 
 export interface BreakItProps {
   /** The kind's "switch" fields, in the form's order. */
@@ -41,7 +42,6 @@ export function BreakIt({ fields, values, onChange, idPrefix }: BreakItProps) {
           const inputId = trainFieldId(field.name);
           const helpId = `${idPrefix}-${field.name}-help`;
           const on = switchIsOn(field, values[field.name] ?? "");
-          const guidance = settingGuidance("gpt", field.name);
           return (
             <li key={field.name} className={`switch${on ? " switch--on" : ""}`}>
               <div className="switch__control">
@@ -51,6 +51,7 @@ export function BreakIt({ fields, values, onChange, idPrefix }: BreakItProps) {
                   id={inputId}
                   checked={on}
                   aria-describedby={helpId}
+                  data-explain={trainControlId("gpt", field.name)}
                   onChange={(event) => onChange(field.name, switchValue(field, event.target.checked))}
                 />
                 <label className="switch__label" htmlFor={inputId}>
@@ -59,15 +60,7 @@ export function BreakIt({ fields, values, onChange, idPrefix }: BreakItProps) {
                 {on ? <span className="switch__state">removed</span> : null}
               </div>
               <div className="switch__about">
-                {guidance ? <ControlAdvice guidance={guidance} helpId={helpId} /> :
-                  <p className="field__help" id={helpId}>{field.help}</p>}
-                {field.look_for || field.why ? (
-                  <details className="switch__why">
-                    <summary>Measured result and why</summary>
-                    {field.look_for && <p><strong>On the built-in sample.</strong> {field.look_for}</p>}
-                    {field.why && <p>{field.why}</p>}
-                  </details>
-                ) : null}
+                <ControlHelp id={trainControlId("gpt", field.name)} describedId={helpId} server={field} />
               </div>
             </li>
           );

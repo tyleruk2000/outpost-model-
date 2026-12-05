@@ -9,10 +9,10 @@ import { MiniLMSetup } from "../embeddings/MiniLMSetup";
 import { MiniLMPreparation } from "../embeddings/MiniLMPreparation";
 import { miniLMApi, miniLMSetupQuery } from "../embeddings/minilmApi";
 import { locationsQuery } from "../storage/locations";
-import { ControlAdvice } from "./ControlAdvice";
+import { ControlHelp } from "../../components/ControlHelp";
 import type { EncoderAdmission } from "./EncoderAdmission";
 import { ordinal, queuePlace } from "./queue";
-import { bundleGuidance, checkpointLocationGuidance, privateBundleGuidance } from "./settingGuidance";
+import { trainControlId } from "../../content/controls";
 import { SettingRow } from "./SettingRow";
 
 export function MiniLMTrainForm({ kind, bundleId, selectBundle, admission }: {
@@ -32,14 +32,14 @@ export function MiniLMTrainForm({ kind, bundleId, selectBundle, admission }: {
     <MiniLMSetup />
     <div className="corpus-fields">
       <label>Saved pair bundle
-        <select value={bundleId} aria-describedby={bundleHelp} onChange={event => selectBundle(event.target.value)}>
+        <select value={bundleId} aria-describedby={bundleHelp} data-explain="train.minilm.pair_bundle_id" onChange={event => selectBundle(event.target.value)}>
           <option value="">Choose a prepared corpus</option>
           {bundleId && !bundles.some(item => item.bundle_id === bundleId) && <option value={bundleId}>{bundle?.label ?? bundleId}</option>}
           {bundles.map(item => <option value={item.bundle_id} key={item.bundle_id}>{item.label}{item.private ? " · Private" : ""}</option>)}
         </select>
       </label>
     </div>
-    <ControlAdvice guidance={bundleGuidance} helpId={bundleHelp} />
+    <ControlHelp id="train.minilm.pair_bundle_id" describedId={bundleHelp} />
     {catalogue.isPending && <Loading label="Loading prepared corpora" />}
     {catalogue.isError && <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} />}
     {catalogue.hasNextPage && <button className="button" type="button" disabled={catalogue.isFetchingNextPage}
@@ -97,31 +97,35 @@ function TrainDraft({ kind, bundle, admission }: { kind: KindInfo; bundle: Summa
       const max = Math.min(field.max ?? Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER);
       return <SettingRow key={field.name} kind="minilm" field={{ ...field, max }} inputId={inputId} helpId={`${inputId}-help`} problemId={`${inputId}-problem`}>
         <input className="field__input field__input--mono field__input--short" id={inputId} type="number"
-          aria-describedby={`${inputId}-help`} value={values[field.name]} min={field.min ?? undefined} max={field.max ?? undefined}
+          aria-describedby={`${inputId}-help`} data-explain={trainControlId("minilm", field.name)} value={values[field.name]} min={field.min ?? undefined} max={field.max ?? undefined}
           step={field.type === "integer" ? 1 : "any"} onChange={event => update(field.name, event.target.value)} />
       </SettingRow>;
     })}
     <div className="setting">
       <div className="setting__control">
         <label className="field__label" htmlFor={`${prefix}-location`}>Checkpoint location</label>
-        <select className="field__input" id={`${prefix}-location`} value={place} aria-describedby={`${prefix}-location-help`}
+        <select className="field__input" id={`${prefix}-location`} value={place} aria-describedby={`${prefix}-location-help`} data-explain="train.minilm.checkpoint_location_id"
           onChange={event => { prepared.reset(); setPlace(event.target.value); }}>
           <option value="local">Lab data folder</option>
           {locations.data?.locations.filter(item => item.id !== "local")
             .map(item => <option key={item.id} value={item.id}>{item.name}{item.connected ? "" : " · Offline"}</option>)}
         </select>
       </div>
-      <ControlAdvice guidance={checkpointLocationGuidance} helpId={`${prefix}-location-help`} />
+      <div className="setting__about">
+        <ControlHelp id="train.minilm.checkpoint_location_id" describedId={`${prefix}-location-help`} />
+      </div>
     </div>
     {locations.isError && <ErrorState error={locations.error} retry={() => void locations.refetch()} />}
     {!connected && <p role="status">Reconnect the checkpoint location or choose the lab data folder.</p>}
     {!valid && <p role="status">Enter training settings within their shown limits.</p>}
     {bundle.private && <div className="setting">
-      <label className="choice"><input type="checkbox" checked={confirmed} aria-describedby={`${prefix}-private-help`} onChange={event => {
+      <label className="choice"><input type="checkbox" checked={confirmed} aria-describedby={`${prefix}-private-help`} data-explain="train.minilm.confirm_private" onChange={event => {
         prepared.reset();
         setConfirmed(event.target.checked);
       }} />Confirm local use of this private pair bundle</label>
-      <ControlAdvice guidance={privateBundleGuidance} helpId={`${prefix}-private-help`} />
+      <div className="setting__about">
+        <ControlHelp id="train.minilm.confirm_private" describedId={`${prefix}-private-help`} />
+      </div>
     </div>}
     <p className="field__help">Check training input to see which prepared examples fit MiniLM. Start uses the eligible examples and saves the run in Runs.</p>
     <div className="corpus-actions">

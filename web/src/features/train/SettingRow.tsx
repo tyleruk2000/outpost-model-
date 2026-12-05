@@ -1,13 +1,21 @@
 /**
- * One Train control with its purpose, choice trade-offs and any validation problems.
+ * One Train control with its label, range, any validation problem, and its
+ * explanation from the controls registry (`content/controls`, id
+ * `train.<kind>.<field name>`) through the shared `ControlHelp`.
+ *
+ * The server's own field text (`help`, `too_low`, `too_high`) is passed along: an
+ * entry whose measurement is in that text shows it (`measured: { server }`), a draft
+ * shows the server's description beside its own, and a field the registry does not
+ * know yet shows the server's text alone. So the server's measured numbers are never
+ * hidden, and nothing is said twice.
  */
 
 import type { ReactNode } from "react";
 import { ApiError } from "../../api/client";
 import type { SettingField } from "../../api/types";
+import { ControlHelp } from "../../components/ControlHelp";
 import { formatCount } from "../../components/format";
-import { ControlAdvice } from "./ControlAdvice";
-import { settingGuidance } from "./settingGuidance";
+import { trainControlId } from "../../content/controls";
 
 export interface SettingRowProps {
   kind?: "gpt" | "embedding" | "minilm";
@@ -28,7 +36,6 @@ function limit(value: number): string {
 }
 
 export function SettingRow({ kind = "gpt", field, inputId, helpId, problemId, problem, refusal, children }: SettingRowProps) {
-  const guidance = settingGuidance(kind, field.name);
   const numeric = ["int", "float", "integer", "number"].includes(field.type);
   const range = numeric && field.min != null && field.max != null ? `${limit(field.min)} to ${limit(field.max)}` : null;
   return (
@@ -53,16 +60,9 @@ export function SettingRow({ kind = "gpt", field, inputId, helpId, problemId, pr
           </div>
         ) : null}
       </div>
-      {guidance ? <ControlAdvice guidance={guidance} helpId={helpId} /> : (
-        <div className="setting__about">
-          <p className="field__help" id={helpId}>{field.help}</p>
-          {(field.too_low || field.too_high) && <details className="setting__technical">
-            <summary>Technical detail</summary>
-            {field.too_low && <p>{field.too_low}</p>}
-            {field.too_high && <p>{field.too_high}</p>}
-          </details>}
-        </div>
-      )}
+      <div className="setting__about">
+        <ControlHelp id={trainControlId(kind, field.name)} describedId={helpId} server={field} />
+      </div>
     </div>
   );
 }

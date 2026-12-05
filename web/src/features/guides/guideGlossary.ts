@@ -12,6 +12,11 @@ for (const { title, id, level } of guideHeadings(glossary)) {
     if (term.length > 1 && !aliases.has(term)) aliases.set(term, id);
   }
 }
+/** The heading id of the glossary entry a term is the name or an alias of, if any. */
+export function glossaryAnchor(term: string): string | undefined {
+  return aliases.get(term.trim().toLowerCase());
+}
+
 const alternatives = [...aliases.keys()].sort((a, b) => b.length - a.length)
   .map(term => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
 const pattern = new RegExp(`(?<![\\p{L}\\p{N}_-])(?:${alternatives})(?![\\p{L}\\p{N}_-])`, "giu");

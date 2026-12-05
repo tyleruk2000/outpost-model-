@@ -22,7 +22,8 @@ import { ErrorState } from "../../components/StateViews";
 import { typeLabel } from "../tokenisers/queries";
 import { useDebounced } from "../tokenisers/useDebounced";
 import { BreakIt } from "./BreakIt";
-import { ControlAdvice } from "./ControlAdvice";
+import { Explained } from "../../components/ControlHelp";
+import { trainControlId } from "../../content/controls";
 import { Estimate } from "./Estimate";
 import { RuntimeMemorySummary } from "./MemoryEstimate";
 import { TrainingDiagrams, TrainingShapeFlow } from "./TrainingDiagrams";
@@ -50,16 +51,6 @@ const ESTIMATE_DELAY_MS = 250;
 
 function presetLabel(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
-}
-
-function presetSummary(preset: Record<string, number | string>): string {
-  const parts = [];
-  if (preset.n_layer !== undefined) parts.push(`${preset.n_layer} layers`);
-  if (preset.n_head !== undefined) parts.push(`${preset.n_head} heads`);
-  if (preset.n_embd !== undefined) parts.push(`width ${preset.n_embd}`);
-  if (preset.block_size !== undefined) parts.push(`context ${preset.block_size}`);
-  if (preset.learning_rate !== undefined) parts.push(`learning rate ${preset.learning_rate}`);
-  return parts.join(", ");
 }
 
 export interface TrainFormProps {
@@ -204,7 +195,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
     };
     if (field.name === "token_location_id" || field.name === "checkpoint_location_id") {
       return <>
-        <select {...common} className="field__input" value={values[field.name] ?? "local"} onChange={(event) => change(field.name, event.target.value)}>
+        <select {...common} data-explain={trainControlId("gpt", field.name)} className="field__input" value={values[field.name] ?? "local"} onChange={(event) => change(field.name, event.target.value)}>
           <option value="local">Lab data folder</option>
           {locations.data?.locations.filter((location) => location.id !== "local").map((location) =>
             <option key={location.id} value={location.id} disabled={!location.connected}>{location.name}{location.connected ? "" : " (disconnected)"}</option>)}
@@ -217,7 +208,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
     if (field.name === "dataset_id") {
       return (
         <>
-          <select className="field__input" {...common} value={values.dataset_id} onChange={(event) => change("dataset_id", event.target.value)}>
+          <select className="field__input" {...common} data-explain={trainControlId("gpt", field.name)} value={values.dataset_id} onChange={(event) => change("dataset_id", event.target.value)}>
             {datasets.map((item) => (
               <ReadyDatasetOption key={item.id} item={item} />
             ))}
@@ -235,7 +226,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
         );
       }
       return (
-        <select className="field__input" {...common} value={values.tokeniser_id} onChange={(event) => change("tokeniser_id", event.target.value)}>
+        <select className="field__input" {...common} data-explain={trainControlId("gpt", field.name)} value={values.tokeniser_id} onChange={(event) => change("tokeniser_id", event.target.value)}>
           {ready.map((item) => (
             <option key={item.id} value={item.id}>
               {typeLabel(item.type)}, {formatCount(item.vocab_size)} tokens ({item.id})
@@ -246,7 +237,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
     }
     if (field.type === "switch" && !field.removes) {
       return <>
-        <input type="checkbox" {...common} checked={values[field.name] === "true"} onChange={(event) => change(field.name, String(event.target.checked))} />
+        <input type="checkbox" {...common} data-explain={trainControlId("gpt", field.name)} checked={values[field.name] === "true"} onChange={(event) => change(field.name, String(event.target.checked))} />
         {field.name === "save_initial" && <span className="field__help">
           <Link to="/train/lesson">Short training experiment</Link>{" · "}
           <Link to="/guides/concepts-parameters">What are parameters?</Link>
@@ -263,7 +254,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
       };
       return (
         <>
-          <select className={field.name === "token_read_mode" ? "field__input" : "field__input field__input--mono"} {...common} value={values[field.name]} onChange={(event) => change(field.name, event.target.value)}>
+          <select className={field.name === "token_read_mode" ? "field__input" : "field__input field__input--mono"} {...common} data-explain={trainControlId("gpt", field.name)} value={values[field.name]} onChange={(event) => change(field.name, event.target.value)}>
             {available.map((choice) => (
               <option key={choice} value={choice}>
                 {choiceLabel(choice)}
@@ -286,6 +277,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
             className="field__input field__input--mono setting__text"
             rows={2}
             {...common}
+            data-explain={trainControlId("gpt", field.name)}
             value={text}
             onChange={(event) => change(field.name, event.target.value)}
           />
@@ -306,6 +298,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
         autoComplete="off"
         spellCheck={false}
         {...common}
+        data-explain={trainControlId("gpt", field.name)}
         value={values[field.name]}
         onChange={(event) => change(field.name, event.target.value)}
       />
@@ -319,8 +312,9 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
             <button
               type="button"
               className="button button--small"
+              data-action="train.screen.twenty_snapshots"
               disabled={steps === null}
-              aria-describedby={steps === null ? `${inputId}-twenty` : undefined}
+              aria-describedby={steps === null ? `${inputId}-twenty` : `${helpId}`}
               onClick={() => steps !== null && change(field.name, String(twentySnapshots(steps)))}
             >
               About 20 across the run
@@ -373,21 +367,18 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
         {inputGroup && fieldGroup(inputGroup)}
         {Object.keys(presets).length > 0 && <fieldset className="train__group">
           <legend className="train__group-title">Model preset</legend>
-          <div className="presets">
-            <div className="presets__buttons" role="group" aria-label="Presets">
-              {Object.entries(presets).map(([name, values]) => (
-                <button key={name} type="button" className="button button--small" aria-pressed={preset === name} title={presetSummary(values)} onClick={() => applyPreset(name)}>
-                  {presetLabel(name)}
-                </button>
-              ))}
-            </div>
-            <ControlAdvice guidance={{
-              what: "A preset fills in layers, heads, width, context and learning rate. You can still edit each setting.",
-              choices: [["Tiny", "Start here to train and inspect a small model quickly."],
-                ["Small", "Try more processing and a longer context, with more work and memory per update."],
-                ["Medium", "Try the largest preset if its memory and saved-file estimates fit your machine. Check held-back results."]],
-            }} />
-          </div>
+          <Explained id="train.screen.preset">
+            {(control) => <div className="presets">
+              <div className="presets__buttons" role="group" aria-label="Presets">
+                {Object.keys(presets).map((name) => (
+                  <button key={name} type="button" className="button button--small" {...control} aria-pressed={preset === name}
+                    onClick={() => applyPreset(name)}>
+                    {presetLabel(name)}
+                  </button>
+                ))}
+              </div>
+            </div>}
+          </Explained>
         </fieldset>}
       </div>
       <div className="train__aside">
@@ -414,9 +405,11 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
             </p>
           ) : null}
           <div className="train__actions">
-            <button type="submit" className="button button--primary" disabled={hasProblems || !tokeniser || start.isPending}>
-              {start.isPending ? "Starting…" : ahead ? "Add to the queue" : "Start training"}
-            </button>
+            <Explained action="train.screen.start">
+              {(control) => <button type="submit" className="button button--primary" {...control} disabled={hasProblems || !tokeniser || start.isPending}>
+                {start.isPending ? "Starting…" : ahead ? "Add to the queue" : "Start training"}
+              </button>}
+            </Explained>
             {hasProblems ? <span className="train__blocked">Correct the settings marked first.</span> : null}
           </div>
           {generalRefusal ? <ErrorState error={generalRefusal} /> : null}

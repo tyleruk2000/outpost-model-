@@ -3,8 +3,11 @@ import type { KindInfo } from "../web/src/api/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 
 async function checkAdvice(row: Locator) {
-  await expect(row.locator(".setting__about > p").first()).toHaveText(/\S/);
-  await expect(row.locator(".setting__limits > div").first()).toBeVisible();
+  await expect(row.locator(".control-help__short").first()).toHaveText(/\S/);
+  const help = row.getByRole("button", { name: /^Help with / }).first();
+  await help.press("Enter");
+  await expect(row.locator(".control-help__facts > div").first()).toBeVisible();
+  await help.press("Enter");
 }
 
 test("explains the live settings for all three model kinds while keeping training deliberate", async ({ page, request, baseURL }, info: TestInfo) => {
@@ -68,16 +71,18 @@ test("explains the live settings for all three model kinds while keeping trainin
   }
   const width = page.getByLabel("Width", { exact: true });
   const widthRow = width.locator("xpath=ancestor::div[contains(@class, 'setting')][last()]");
+  await widthRow.getByRole("button", { name: "Help with Width", exact: true }).press("Enter");
   await expect(widthRow.getByText("Higher", { exact: true })).toBeVisible();
   await expect(widthRow.getByText("Lower", { exact: true })).toBeVisible();
-  await widthRow.getByText("Technical detail", { exact: true }).press("Enter");
-  await expect(widthRow.getByText(/weight tables grow with width squared/)).toBeVisible();
+  await expect(widthRow.getByText("Technical detail", { exact: true })).toBeVisible();
+  await expect(widthRow.getByText(/weight tables grow with the width squared/)).toBeVisible();
   await save(widthRow, "train-width");
   await width.fill("96");
   await expect(page.getByRole("figure", { name: "What one practice batch will use" })).toContainText("× 96 features");
   const removal = page.getByRole("checkbox", { name: "No causal mask", exact: true });
   await removal.press("Space");
   await expect(removal).toBeChecked();
+  await page.getByRole("button", { name: "Help with No causal mask", exact: true }).press("Enter");
   await expect(page.getByText("Remove causal mask", { exact: true })).toBeVisible();
   await removal.press("Space");
 
@@ -93,6 +98,7 @@ test("explains the live settings for all three model kinds while keeping trainin
   }
   const temperature = page.getByLabel("Training temperature", { exact: true });
   const scratchRow = temperature.locator("xpath=ancestor::div[contains(@class, 'setting')][last()]");
+  await scratchRow.getByRole("button", { name: "Help with Training temperature", exact: true }).press("Enter");
   await expect(scratchRow.getByText(/make the shares more even/i)).toBeVisible();
   await save(scratchRow, "train-scratch-temperature");
 

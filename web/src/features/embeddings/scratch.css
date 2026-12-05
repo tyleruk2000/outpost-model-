@@ -88,7 +88,6 @@
 .scratch-run-choice { justify-self: start; inline-size: min(100%, 30rem); }
 .scratch-train > .corpus-fields { max-inline-size: 32rem; }
 .scratch-train .setting { margin-block-start: var(--space-3); }
-.scratch-train .setting__limits:has(dd:empty) { display: none; }
 .scratch-workspace textarea {
   inline-size: 100%;
   min-inline-size: 0;

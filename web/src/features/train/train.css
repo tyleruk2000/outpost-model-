@@ -152,35 +152,6 @@
   max-inline-size: var(--measure);
 }
 
-.setting__limits {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-}
-
-.setting__limits dt {
-  display: inline;
-  margin-inline-end: var(--space-2);
-  color: var(--ink-1);
-  font-weight: var(--weight-bold);
-}
-
-.setting__limits dd {
-  display: inline;
-  margin: 0;
-}
-
-.setting__technical {
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-}
-
-.setting__technical p {
-  margin-block-start: var(--space-1);
-}
-
 .train-kind {
   display: grid;
   gap: var(--space-3);

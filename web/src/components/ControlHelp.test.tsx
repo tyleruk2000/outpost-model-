@@ -1,0 +1,81 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it } from "vitest";
+import { controls } from "../content/controls";
+import { fakeFetch } from "../test/fakes";
+import { renderWithApp } from "../test/render";
+import { ControlHelp, Explained } from "./ControlHelp";
+
+it("links a control to its short line and opens the full explanation by keyboard, without fetching", async () => {
+  const fetch = fakeFetch({});
+  const user = userEvent.setup();
+  const entry = controls["train.gpt.learning_rate"];
+  renderWithApp(<Explained id="train.gpt.learning_rate">
+    {control => <label className="field">Learning rate<input {...control} defaultValue="0.003" /></label>}
+  </Explained>);
+
+  const input = screen.getByRole("textbox", { name: "Learning rate" });
+  expect(input).toHaveAttribute("data-explain", "train.gpt.learning_rate");
+  expect(input).toHaveAccessibleDescription(entry.short);
+  // The help button is outside the label, so the control's name stays its own.
+  const help = screen.getByRole("button", { name: "Help with Learning rate" });
+  expect(input.closest("label")).not.toContainElement(help);
+  expect(screen.queryByRole("region", { name: "About Learning rate" })).not.toBeInTheDocument();
+
+  await user.tab();
+  expect(input).toHaveFocus();
+  await user.tab();
+  expect(help).toHaveFocus();
+  await user.keyboard("{Enter}");
+  const panel = within(screen.getByRole("region", { name: "About Learning rate" }));
+  for (const name of ["Higher", "Lower", "Default", "Allowed values", "Real-world name", "Measured", "In the code"]) {
+    expect(panel.getByText(name, { exact: true })).toBeVisible();
+  }
+  expect(panel.getByText(entry.up)).toBeVisible();
+  expect(panel.getByText(entry.defaultWhy, { exact: false })).toBeVisible();
+  expect(panel.getByText(entry.measured.recorded)).toBeVisible();
+  expect(panel.getByRole("link", { name: "Learning rate" })).toHaveAttribute("href", "/guides/glossary#learning-rate-learning_rate");
+  await user.keyboard("{Escape}");
+  expect(help).toHaveFocus();
+  expect(input).toHaveValue("0.003");
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("says what a button does, whether it can be undone and whether it connects out", async () => {
+  const user = userEvent.setup();
+  const entry = controls["train.screen.start"];
+  renderWithApp(<Explained action="train.screen.start">{control => <button type="button" {...control}>Start training</button>}</Explained>);
+  const button = screen.getByRole("button", { name: "Start training" });
+  expect(button).toHaveAttribute("data-action", "train.screen.start");
+  expect(button).toHaveAccessibleDescription(entry.does);
+  await user.click(screen.getByRole("button", { name: "Help with Start training" }));
+  const panel = within(screen.getByRole("region", { name: "About Start training" }));
+  expect(panel.getByText(entry.undo)).toBeVisible();
+  expect(panel.getByText("No. It stays on this computer.")).toBeVisible();
+});
+
+it("shows the server's measured text where the entry says the measurement is there", async () => {
+  const user = userEvent.setup();
+  renderWithApp(<ControlHelp id="train.gpt.block_size" describedId="context-help"
+    server={{ help: "Server help.", too_low: "Measured: 1.86 against 1.89.", too_high: "Slower." }} />);
+  expect(screen.getByText(controls["train.gpt.block_size"].short)).toHaveAttribute("id", "context-help");
+  expect(screen.queryByText("Server help.")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Help with Context length" }));
+  expect(screen.getByText("Measured: 1.86 against 1.89.")).toBeVisible();
+  expect(screen.queryByText("Slower.")).not.toBeInTheDocument();
+});
+
+it("shows a draft, or the server's own text, for a control still pending", async () => {
+  const user = userEvent.setup();
+  renderWithApp(<>
+    <ControlHelp id="train.embedding.temperature" describedId="draft" server={{ help: "From the server." }} />
+    <ControlHelp id="train.newkind.width" describedId="unknown" server={{ label: "Width", help: "Only the server knows.", too_low: "Too narrow." }} />
+  </>);
+  expect(screen.getByText(/Divides passage similarity scores/)).toHaveAttribute("id", "draft");
+  await user.click(screen.getByRole("button", { name: "Help with Training temperature" }));
+  expect(screen.getByText("From the server.")).toBeVisible();
+  expect(screen.getByText(/Still to write/)).toBeVisible();
+  expect(screen.getByText("Only the server knows.")).toHaveAttribute("id", "unknown");
+  await user.click(screen.getByRole("button", { name: "Help with Width" }));
+  expect(screen.getByText("Too narrow.")).toBeVisible();
+});

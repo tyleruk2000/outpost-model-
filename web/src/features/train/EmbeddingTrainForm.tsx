@@ -15,8 +15,8 @@ import { EvidenceText, GradeLabel } from "../embeddings/Grades";
 import { locationsQuery } from "../storage/locations";
 import { useDebounced } from "../tokenisers/useDebounced";
 import { parseField } from "./form";
-import { ControlAdvice } from "./ControlAdvice";
-import { bundleGuidance } from "./settingGuidance";
+import { ControlHelp } from "../../components/ControlHelp";
+import { trainControlId } from "../../content/controls";
 import { estimateQuery } from "./queries";
 import type { EncoderAdmission } from "./EncoderAdmission";
 import { DiskEstimateLine, MemoryEstimate } from "./MemoryEstimate";
@@ -47,7 +47,7 @@ export function EmbeddingTrainForm({ kind, bundleId, selectBundle, admission }: 
     <p>This embedding model is a scratch encoder. It turns each question or passage into a list of numbers. Search compares those lists to rank passages for a question.</p>
     <div className="corpus-fields">
       <label>Saved corpus
-        <select value={bundleId} aria-describedby={bundleHelp} onChange={event => selectBundle(event.target.value)}>
+        <select value={bundleId} aria-describedby={bundleHelp} data-explain="train.embedding.pair_bundle_id" onChange={event => selectBundle(event.target.value)}>
           <option value="">Choose a prepared corpus</option>
           {bundleId && !bundles.some(bundle => bundle.bundle_id === bundleId) &&
             <option value={bundleId}>{detail.data?.label ?? bundleId}</option>}
@@ -57,7 +57,7 @@ export function EmbeddingTrainForm({ kind, bundleId, selectBundle, admission }: 
         </select>
       </label>
     </div>
-    <ControlAdvice guidance={bundleGuidance} helpId={bundleHelp} />
+    <ControlHelp id="train.embedding.pair_bundle_id" describedId={bundleHelp} />
     {catalogue.isPending && <Loading label="Loading prepared corpora" />}
     {catalogue.isError && <ErrorState error={catalogue.error} retry={() => void (catalogue.isFetchNextPageError ? catalogue.fetchNextPage() : catalogue.refetch())} />}
     {catalogue.hasNextPage && !catalogue.isFetchNextPageError && <button type="button" className="button"
@@ -172,7 +172,7 @@ function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
             } };
           return <SettingRow key={field.name} kind="embedding" field={field} inputId={inputId} helpId={`${inputId}-help`} problemId={`${inputId}-problem`} problem={problem}>
             {field.name === "checkpoint_location_id" ? <>
-              <select {...control} value={locationId}>
+              <select {...control} data-explain={trainControlId("embedding", field.name)} value={locationId}>
                 <option value="local">Lab data folder</option>
                 {locationId !== "local" && !location && <option value={locationId} disabled>Selected location unavailable</option>}
                 {locations.data?.locations.filter(item => item.id !== "local").map(item => <option key={item.id} value={item.id}
@@ -181,7 +181,7 @@ function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
               {locations.isPending && <Loading label="Checking storage locations" />}
               {locations.isError && <ErrorState error={locations.error} retry={() => void locations.refetch()} />}
               <Link to="/storage">Manage storage locations</Link>
-            </> : <input {...control} value={value} inputMode={field.type === "int" ? "numeric" : "decimal"} />}
+            </> : <input {...control} data-explain={trainControlId("embedding", field.name)} value={value} inputMode={field.type === "int" ? "numeric" : "decimal"} />}
           </SettingRow>;
         })}
       </details>

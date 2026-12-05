@@ -6,8 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatasetInfo, KindEstimate, KindInfo, RunConfig, RunInfo, SystemInfo, TokeniserInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
+import { controls } from "../../content/controls";
 import kindsFixture from "./fixtures/kinds.json";
 import { TrainScreen } from "./TrainScreen";
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const kinds = kindsFixture as KindInfo[];
 const fields = (kinds[0] as KindInfo).settings.fields;
@@ -314,30 +317,68 @@ describe("Train", () => {
     expect(fetch.mock.calls.some(([url, init]) => url === "/api/runs" && init?.method === "POST")).toBe(false);
   });
 
-  it("keeps width, frequency and removal trade-offs visible without focusing their controls", async () => {
+  it("shows each setting's short line and opens its trade-offs one action away, without focusing the control", async () => {
     const user = userEvent.setup();
     const fetch = fakeFetch(routes());
     renderTrain();
     const width = await screen.findByLabelText("Width");
     const widthRow = within(width.closest(".setting") as HTMLElement);
     expect(width).not.toHaveFocus();
-    expect(width).toHaveAccessibleDescription(/how many numbers describe each token/i);
+    expect(width).toHaveAccessibleDescription(/how many numbers represent each token/i);
+    expect(widthRow.queryByText("Higher", { exact: true })).not.toBeInTheDocument();
+    await user.click(widthRow.getByRole("button", { name: "Help with Width" }));
+    expect(width).not.toHaveFocus();
     expect(widthRow.getByText("Higher", { exact: true })).toBeVisible();
-    expect(widthRow.getByText(/more weights, more memory and more work/)).toBeVisible();
+    expect(widthRow.getByText(/memory and time per step grow fast/)).toBeVisible();
     expect(widthRow.getByText("Lower", { exact: true })).toBeVisible();
-    expect(widthRow.getByText(/fewer features/i)).toBeVisible();
-    const save = within(screen.getByLabelText("Save every").closest(".setting") as HTMLElement);
-    expect(save.getByText(/fewer full saves/i)).toBeVisible();
+    expect(widthRow.getByText(/a much smaller, faster model/i)).toBeVisible();
+    const saveRow = within(screen.getByLabelText("Save every").closest(".setting") as HTMLElement);
+    await user.click(saveRow.getByRole("button", { name: "Help with Save every" }));
+    expect(saveRow.getByText(/less disk space and time spent saving/i)).toBeVisible();
     const seed = within(screen.getByLabelText("Seed", { exact: true }).closest(".setting") as HTMLElement);
-    expect(seed.getByText(/no better seed number/i)).toBeVisible();
+    await user.click(seed.getByRole("button", { name: "Help with Seed" }));
+    expect(seed.getByText(/no seed is better than another/i)).toBeVisible();
     expect(seed.queryByText("Higher", { exact: true })).not.toBeInTheDocument();
     const mask = screen.getByRole("checkbox", { name: "No causal mask" });
     const switchRow = within(mask.closest(".switch") as HTMLElement);
+    await user.click(switchRow.getByRole("button", { name: "Help with No causal mask" }));
     expect(switchRow.getByText("Keep causal mask")).toBeVisible();
     expect(switchRow.getByText("Remove causal mask")).toBeVisible();
     await user.click(mask);
     expect(mask).toBeChecked();
     expect(widthRow.getByText("Higher", { exact: true })).toBeVisible();
+    expect(fetch.mock.calls.some(([url, init]) => url === "/api/runs" && init?.method === "POST")).toBe(false);
+  });
+
+  it("explains every GPT setting from the registry, under the setting's own name", async () => {
+    const user = userEvent.setup();
+    const fetch = fakeFetch(routes());
+    renderTrain();
+    await screen.findByRole("combobox", { name: "Tokeniser" });
+    const explained = [...document.querySelectorAll<HTMLElement>("[data-explain^='train.gpt.']")];
+    expect(explained.length).toBeGreaterThanOrEqual(fields.length);
+    for (const control of explained) {
+      const entry = controls[control.dataset.explain as keyof typeof controls];
+      expect(entry, control.dataset.explain).toBeDefined();
+      expect(control).toHaveAccessibleName(entry.label);
+      expect(control).toHaveAccessibleDescription(new RegExp(escapeRegExp(entry.kind === "action" ? entry.does : entry.short)));
+    }
+    const kind = screen.getByRole("combobox", { name: "Model kind" });
+    expect(kind).toHaveAttribute("data-explain", "train.screen.kind");
+    expect(kind).toHaveAccessibleDescription(controls["train.screen.kind"].short);
+    expect(screen.getByRole("button", { name: "Start training" })).toHaveAttribute("data-action", "train.screen.start");
+    expect(screen.getByRole("button", { name: "Tiny" })).toHaveAttribute("data-explain", "train.screen.preset");
+    const clipping = within(screen.getByLabelText("Gradient clipping").closest(".setting") as HTMLElement);
+    await user.click(clipping.getByRole("button", { name: "Help with Gradient clipping" }));
+    const panel = within(clipping.getByRole("region", { name: "About Gradient clipping" }));
+    expect(panel.getByText("Default")).toBeVisible();
+    expect(panel.getByText("Allowed values")).toBeVisible();
+    expect(panel.getByRole("link", { name: "Gradient clipping" })).toHaveAttribute("href", expect.stringMatching(/^\/guides\/glossary#/));
+    const field = fields.find(item => item.name === "grad_clip")!;
+    expect(panel.getByText(field.too_low!)).toBeVisible();
+    expect(panel.getByText(field.too_high!)).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(clipping.getByRole("button", { name: "Help with Gradient clipping" })).toHaveFocus();
     expect(fetch.mock.calls.some(([url, init]) => url === "/api/runs" && init?.method === "POST")).toBe(false);
   });
 
@@ -432,7 +473,7 @@ describe("Train", () => {
       expect(input).toBeInTheDocument();
       expect(input).toHaveAccessibleDescription(/\S/);
       const row = input.closest(field.removes ? ".switch" : ".setting") as HTMLElement;
-      expect(row.querySelectorAll(".setting__limits dt").length).toBeGreaterThanOrEqual(2);
+      expect(within(row).getByRole("button", { name: `Help with ${field.label}` })).toHaveAttribute("aria-expanded", "false");
     }
     expect(screen.getByLabelText("Layers")).toHaveValue("2");
     expect(screen.getByLabelText("Learning rate")).toHaveValue("0.003");
@@ -596,7 +637,7 @@ describe("Train", () => {
       expect(toggle).not.toBeChecked();
       const row = within(toggle.closest(".switch") as HTMLElement);
       expect(toggle).toHaveAccessibleDescription(/\S/);
-      await user.click(row.getByText("Measured result and why"));
+      await user.click(row.getByRole("button", { name: `Help with ${field.label}` }));
       expect(row.getByText(field.look_for ?? "")).toBeVisible();
       expect(row.getByText(field.why ?? "")).toBeVisible();
     }
@@ -613,8 +654,9 @@ describe("Train", () => {
     const group = await screen.findByRole("group", { name: "Evaluations, checkpoints and snapshots" });
     const setting = within(group).getByRole("checkbox", { name: "Save starting weights" });
     expect(setting).toBeChecked();
-    expect(setting).toHaveAccessibleDescription(/before the first training update/);
-    expect(within(setting.closest(".setting") as HTMLElement).getByText(/uses extra disk space/)).toBeVisible();
+    expect(setting).toHaveAccessibleDescription(/before the first update/);
+    await user.click(within(setting.closest(".setting") as HTMLElement).getByRole("button", { name: "Help with Save starting weights" }));
+    expect(within(setting.closest(".setting") as HTMLElement).getByText(/one more save on disk/)).toBeVisible();
     expect(within(group).getByRole("link", { name: "Short training experiment" })).toHaveAttribute("href", "/train/lesson");
     expect(within(group).getByRole("link", { name: "What are parameters?" })).toHaveAttribute("href", "/guides/concepts-parameters");
     if (!saveInitial) await user.click(setting);
@@ -841,10 +883,10 @@ describe("Train", () => {
     renderTrain();
     const width = await screen.findByLabelText("Width");
     const row = within(width.closest(".setting") as HTMLElement);
-    const calculation = row.getByText(/weight tables grow with width squared/);
-    expect(calculation).not.toBeVisible();
-    const technical = row.getByText("Technical detail");
-    await user.click(technical);
+    expect(row.queryByText(/weight tables grow with the width squared/)).not.toBeInTheDocument();
+    await user.click(row.getByRole("button", { name: "Help with Width" }));
+    const calculation = row.getByText(/weight tables grow with the width squared/);
+    expect(row.getByText("Technical detail")).toBeVisible();
     expect(calculation).toBeVisible();
     width.focus();
     expect(calculation).toBeVisible();

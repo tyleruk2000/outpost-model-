@@ -1,0 +1,65 @@
+/* A control's short line with its help button beside it; the panel opens below, in
+   the page flow, so it can never widen the page. */
+.explained {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.control-help {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  min-inline-size: 0;
+  max-inline-size: var(--measure);
+}
+
+.control-help > .context-help {
+  display: contents;
+}
+
+.control-help > .context-help > .context-help__panel {
+  grid-column: 1 / -1;
+}
+
+.control-help__short {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+
+.control-help__facts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.control-help__facts dt {
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+}
+
+.control-help__facts dd {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.control-help__facts dd p {
+  margin: 0;
+}
+
+.control-help__facts code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.control-help__where {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}

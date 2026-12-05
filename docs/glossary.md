@@ -446,7 +446,7 @@ A digital book format. The book lists its reading order in a structure called th
 
 A smooth mathematical function used in the exact GELU calculation. For an input `z`, the factor `(1 + erf(z / √2)) / 2` is the fraction of a standard normal distribution below `z`. GELU multiplies `z` by that factor. See [attention in plain NumPy](concepts/attention-in-numpy.md).
 
-### Evaluate every (`eval_interval`)
+### Evaluate every (`eval_interval`, evaluation interval)
 
 *(setting)* How many steps between evaluations. See
 [loss and gradients](concepts/loss-and-gradients.md).
@@ -927,6 +927,14 @@ A dataset marked as containing private writing. The lab records the mark when it
 sets up a run with that dataset, so the warning also applies to an initial save.
 A model trained on the dataset may repeat parts of its writing word for word.
 
+### Profiling
+
+Measuring where a program spends its time, part by part, instead of only how long it
+takes in total. In the lab, Measure training phases (`measure_phases`) profiles a GPT
+run: it times each step's data, transfer, forward, backward, optimiser, evaluation and
+saving phases and shows them on the run's page. See
+[storage and timing](storage-and-timing.md).
+
 ### PySpark
 
 The Python interface to Apache Spark. Python describes the operations; Spark executes the data-processing work. See [data platforms](real-world/data-platforms.md).
@@ -1014,7 +1022,7 @@ See [the data pipeline](data-pipeline.md#5-the-loader).
 
 Drawing an item without removing it from the available choices, so it can be drawn again. In the training lesson, a window of source text can appear in more than one batch. A count of processed positions therefore includes repeats. See [one training step](concepts/one-training-step.md).
 
-### Save every (`checkpoint_interval`)
+### Save every (`checkpoint_interval`, checkpoint interval)
 
 *(setting)* How many steps between checkpoints; one is also saved at the last step and
 when a run is stopped. See [loss and gradients](concepts/loss-and-gradients.md).
@@ -1042,7 +1050,7 @@ Reading or writing the bytes of a file in order. Storage reports sequential tran
 
 Dividing data or model state into separate pieces. Dataset shards split stored examples; distributed training can shard weights, gradients or optimiser state across devices. The word does not mean that a single-device run is distributed. See [the data pipeline](data-pipeline.md) and [GPU infrastructure](concepts/gpu-infrastructure.md).
 
-### Snapshot every (`snapshot_interval`)
+### Snapshot every (`snapshot_interval`, snapshot interval)
 
 *(setting)* How many steps between snapshots, 0 for none. A snapshot is the weights
 alone, without the optimiser's running averages, so it is about a third of the size of
@@ -1376,10 +1384,11 @@ The lab's word-level tokeniser. It keeps runs of letters and numbers together
 and gives each known word or separator its own ID. A piece outside the saved
 vocabulary uses ID 0 and decodes as `�`. See [whole-word tokenisation](concepts/tokens.md#whole-word-tokenisation).
 
-### Width (`n_embd`, `C`)
+### Width (`n_embd`, `C`, `d_model`, hidden size)
 
 *(setting)* How many numbers describe each token in the residual stream. Most of the
-parameters grow with its square. See [embeddings](concepts/embeddings.md).
+parameters grow with its square. The original transformer paper calls it `d_model`;
+it is also called the hidden size. See [embeddings](concepts/embeddings.md).
 
 ### Word-level tokeniser
 
