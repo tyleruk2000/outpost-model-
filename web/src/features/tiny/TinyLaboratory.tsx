@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api/client";
 import type { TokeniserType } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { visibleText } from "../../components/TokenStrip";
@@ -85,25 +86,25 @@ function NewModel({opened}: {opened: (id: string) => void}) {
     <p>Choose the text and the number of updates you may want later. Initialise prepares the text and saves the starting weights at step 0. You choose when to start training.</p>
     <form onSubmit={e => { e.preventDefault(); void action.run(JSON.stringify(body), (key, signal) => api.post<Detail>(base, {...body, request_id: key}, {signal}), run => opened(run.id)); }}>
       <div className="tiny-fields">
-        <label>Training text <select value={datasetId} disabled={action.pending} onChange={e => {setDataset(e.target.value); setTokeniser(""); setConfirmed(false);}}>
+        <Explained id="tiny.new.training_text">{control => <label>Training text <select {...control} value={datasetId} disabled={action.pending} onChange={e => {setDataset(e.target.value); setTokeniser(""); setConfirmed(false);}}>
           <option value="">The red hen and the red cat · authored recipe</option>
           {datasets.data?.filter(datasetIsUsable).map(d => <option key={d.id} value={d.id}>{d.name}{d.private ? " (private)" : ""}</option>)}
-        </select></label>
-        {!datasetId && <label>Recipe tokeniser <select value={recipeTokeniser} disabled={action.pending}
+        </select></label>}</Explained>
+        {!datasetId && <Explained id="tiny.new.recipe_tokeniser">{control => <label>Recipe tokeniser <select {...control} value={recipeTokeniser} disabled={action.pending}
           onChange={e => setRecipeTokeniser(e.target.value === "word" ? "word" : "char")}>
           <option value="char">Character</option>
           <option value="word">Whole-word</option>
-        </select></label>}
-        {datasetId && <label>Matching tokeniser <select value={tokeniserId} disabled={action.pending} onChange={e => setTokeniser(e.target.value)}>
+        </select></label>}</Explained>}
+        {datasetId && <Explained id="tiny.new.matching_tokeniser">{control => <label>Matching tokeniser <select {...control} value={tokeniserId} disabled={action.pending} onChange={e => setTokeniser(e.target.value)}>
           <option value="">Choose a ready tokeniser</option>
           {match.map(t => <option value={t.id} key={t.id}>{typeLabel(t.type)} · {t.vocab_size} entries · {t.id}</option>)}
-        </select></label>}
-        <label>Planned updates <input type="number" value={horizon} min={1} max={128} step={1} required onChange={e => setHorizon(e.target.value)} disabled={action.pending}/></label>
+        </select></label>}</Explained>}
+        <Explained id="tiny.new.horizon">{control => <label>Planned updates <input {...control} type="number" value={horizon} min={1} max={128} step={1} required onChange={e => setHorizon(e.target.value)} disabled={action.pending}/></label>}</Explained>
       </div>
-      {dataset?.private && <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/> Use this private dataset</label>}
+      {dataset?.private && <Explained id="tiny.new.private">{control => <label><input {...control} type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/> Use this private dataset</label>}</Explained>}
       {datasetId && !match.length && <p>No ready matching tokeniser. <Link to="/tokenisers">Open Tokenisers</Link></p>}
       {selected && selected.vocab_size > 128 && <p>This vocabulary exceeds the 128-entry lesson limit. <Link to="/train">Use ordinary Train</Link>.</p>}
-      <button className="button button--primary" disabled={action.pending || !!(datasetId && (!selected || selected.vocab_size > 128)) || (dataset?.private && !confirmed)}>Initialise</button>
+      <Explained action="tiny.new.initialise">{control => <button {...control} className="button button--primary" disabled={action.pending || !!(datasetId && (!selected || selected.vocab_size > 128)) || (dataset?.private && !confirmed)}>Initialise</button>}</Explained>
     </form>
     {action.pending && <Loading label="Initialising the tiny run"/>}
     {action.error != null && <ErrorState error={action.error}/>}
@@ -234,36 +235,36 @@ function SavedRun({id, depth, exit, focusStartingWeights}: {
   };
   const evidence = hasView ? trace.data : undefined;
   return <section className="tiny-panel" aria-label="Saved tiny model">
-    <div className="tiny-heading"><h2 ref={runHeading} tabIndex={-1}>{run.dataset}</h2><button className="button" onClick={exit}>Choose another run</button></div>
+    <div className="tiny-heading"><h2 ref={runHeading} tabIndex={-1}>{run.dataset}</h2><button className="button" data-no-explain="navigation" onClick={exit}>Choose another run</button></div>
     {run.tokeniser_type && <p>Tokeniser · {typeLabel(run.tokeniser_type)}</p>}
     <p className="tiny-status" role="status">{busy ? run.status : run.step === run.horizon ? "Experiment complete" : run.status === "stopped" ? "Stopped at a saved boundary" : run.status} ·
       {" "}{Math.max(0,run.step)} of {run.horizon} planned updates · {count(run.disk_bytes)} bytes on disk</p>
     {run.error && <p role="alert">{run.error.message} {run.error.hint}</p>}
     {uncertain && <p role="alert">{uncertain.reason} Further updates are blocked until the saved files can be verified.
       {" "}You can still inspect earlier saved steps.</p>}
-    {run.private && <label><input type="checkbox" checked={confirmed} onChange={e => {
+    {run.private && <Explained id="tiny.saved.private">{control => <label><input {...control} type="checkbox" checked={confirmed} onChange={e => {
       pendingCapture.current = null; setConfirmed(e.target.checked); setView(null); setPrediction(null);
-    }}/> Show private model evidence</label>}
+    }}/> Show private model evidence</label>}</Explained>}
     {!hasView && selected && <section className="tiny-example" aria-label="Where to start learning">
       <h3>{selected.step === 0 ? "Before learning: the numbers already exist" : selected.status === "captured" ? `Open the lesson saved at update ${selected.step}` : "This step saved weights, without a lesson recording"}</h3>
       <p>{selected.step === 0
         ? "Initialising creates the model’s numerical tables. Most weights start randomly; biases and normalisation scales have fixed starting values. Your training text is still a separate dataset: no learning update has used it to adjust these numbers yet."
         : selected.status === "captured" ? "The recording keeps the actual text pieces, guesses, error and weight changes from this update. Open it to follow what happened. Reading it does not apply the update again."
         : "You can inspect the saved numerical tables. This step has no available recording of the temporary calculations; choose a captured step to follow those calculations."}</p>
-      <button type="button" className="button button--primary" disabled={!canRead} onClick={()=>openReceipt(selected)}>
+      <Explained action="tiny.saved.open">{control => <button {...control} type="button" className="button button--primary" disabled={!canRead} onClick={()=>openReceipt(selected)}>
         {selected.step === 0 ? "Begin with starting weights" : selected.status === "captured" ? "Open captured lesson" : "Open these saved numbers"}
-      </button>
+      </button>}</Explained>
     </section>}
     <div className="tiny-actions">
-      <button className="button button--primary" disabled={!canRead || busy || !!uncertain || !remaining || !run.revision || action.pending}
-        onClick={() => advance(true)}>Run one update and capture</button>
-      <label>Steps to continue <input type="number" value={steps} disabled={!remaining} min={1} max={remaining} onChange={e => {setSteps(e.target.value); setCountNotice("");}}/></label>
-      <button className="button" disabled={!canRead || busy || !!uncertain || !run.revision || invalidCount || action.pending}
-        onClick={() => advance(false)}>Continue</button>
-      {busy && <button className="button" disabled={action.pending} onClick={() => {
+      <Explained action="tiny.saved.capture">{control => <button {...control} className="button button--primary" disabled={!canRead || busy || !!uncertain || !remaining || !run.revision || action.pending}
+        onClick={() => advance(true)}>Run one update and capture</button>}</Explained>
+      <Explained id="tiny.saved.steps">{control => <label>Steps to continue <input {...control} type="number" value={steps} disabled={!remaining} min={1} max={remaining} onChange={e => {setSteps(e.target.value); setCountNotice("");}}/></label>}</Explained>
+      <Explained action="tiny.saved.continue">{control => <button {...control} className="button" disabled={!canRead || busy || !!uncertain || !run.revision || invalidCount || action.pending}
+        onClick={() => advance(false)}>Continue</button>}</Explained>
+      {busy && <Explained action="tiny.saved.stop">{control => <button {...control} className="button" disabled={action.pending} onClick={() => {
         pendingCapture.current = null;
         void action.run("stop", (_, signal) => api.post(`/api/runs/${id}/stop`, {}, {signal}), () => refresh());
-      }}>Stop</button>}
+      }}>Stop</button>}</Explained>}
     </div>
     <p><strong>{remaining} updates remain.</strong> An update means: read a window of training text, predict its next pieces, measure the error, then adjust the model’s weights once. The fixed total is the experiment you chose, not a claim that the model has finished learning.</p>
     <progress value={Math.max(0, run.step)} max={run.horizon} aria-label="Completed training updates" />
@@ -272,12 +273,12 @@ function SavedRun({id, depth, exit, focusStartingWeights}: {
     <p>One captured update records the actual calculations, saves the resulting weights and opens the lesson. Continue saves each step’s weights and optimiser without recording those temporary calculations.
       {" "}{!remaining && <>This run reached its fixed horizon. <Link to="/train">Start a larger experiment in Train.</Link></>}</p>
     <p><strong>Inspect without training:</strong> choose a saved step, then replay it below. Replay reads the calculations that were recorded; it does not repeat the weight update.</p>
-    <div className="tiny-actions"><label>Saved step <select value={selected?.step ?? ""} onChange={e => {
+    <div className="tiny-actions"><Explained id="tiny.saved.step">{control => <label>Saved step <select {...control} value={selected?.step ?? ""} onChange={e => {
       pendingCapture.current = null; setDesired(Number(e.target.value)); setView(null); setPrediction(null);
     }}>
-      {run.receipts.map(r => <option value={r.step} key={r.step}>Step {r.step} · {r.status.replaceAll("_", " ")}</option>)}</select></label>
-      <button className="button" disabled={!canRead || !selected} onClick={() => selected && openReceipt(selected)}>{selected?.status !== "captured" ? "Inspect saved weights" : selected?.step ? "Replay saved update" : "Inspect starting weights"}</button>
-      {hasView && <button className="button" onClick={() => {pendingCapture.current = null; setView(null); setPrediction(null);}}>Clear evidence</button>}
+      {run.receipts.map(r => <option value={r.step} key={r.step}>Step {r.step} · {r.status.replaceAll("_", " ")}</option>)}</select></label>}</Explained>
+      <Explained action="tiny.saved.inspect">{control => <button {...control} className="button" disabled={!canRead || !selected} onClick={() => selected && openReceipt(selected)}>{selected?.status !== "captured" ? "Inspect saved weights" : selected?.step ? "Replay saved update" : "Inspect starting weights"}</button>}</Explained>
+      {hasView && <button className="button" data-no-explain="view" onClick={() => {pendingCapture.current = null; setView(null); setPrediction(null);}}>Clear evidence</button>}
     </div>
     {selected && <p>Full checkpoint · {count(selected.checkpoint_bytes)} bytes. {selected.status === "missing_trace" ?
       "The weights were saved, but the update’s trace is missing. Repeating the request does not repeat the update." :
@@ -290,11 +291,11 @@ function SavedRun({id, depth, exit, focusStartingWeights}: {
     </section>}
     {evidence?.inputs && selectedModel && <section><h3>Repeat the prediction</h3>
       <p>Inference means using a model to make predictions. Here it reads the saved input IDs with the checkpoint you choose. Its weights stay unchanged. Select a text position above to inspect that prediction.</p>
-      <label>Prediction checkpoint <select value={selectedModel.step} onChange={e => {setPredictionStep(Number(e.target.value)); setPrediction(null);}}>
-        {run.receipts.map(r => <option key={r.step} value={r.step}>Step {r.step}</option>)}</select></label>
-      <button className="button" disabled={action.pending} onClick={() => void action.run("predict", (_, signal) =>
+      <Explained id="tiny.saved.prediction_step">{control => <label>Prediction checkpoint <select {...control} value={selectedModel.step} onChange={e => {setPredictionStep(Number(e.target.value)); setPrediction(null);}}>
+        {run.receipts.map(r => <option key={r.step} value={r.step}>Step {r.step}</option>)}</select></label>}</Explained>
+      <Explained action="tiny.saved.predict">{control => <button {...control} className="button" disabled={action.pending} onClick={() => void action.run("predict", (_, signal) =>
         api.post<{step: number; trace_step: number; revision: string; probabilities: number[][]}>(`${url}/prediction`, {trace_step: evidence.step, step: selectedModel.step,
-          revision: selectedModel.revision, confirm_private: confirmed}, {signal}), setPrediction)}>Repeat prediction</button>
+          revision: selectedModel.revision, confirm_private: confirmed}, {signal}), setPrediction)}>Repeat prediction</button>}</Explained>
       {prediction && prediction.revision === selectedModel.revision && prediction.trace_step === evidence.step && <p>At position {selectedPosition + 1}, step {prediction.step} assigns probability {prediction.probabilities[selectedPosition]?.[evidence.targets![selectedPosition]!]} to the true next token {JSON.stringify(evidence.vocabulary![evidence.targets![selectedPosition]!])}.</p>}
     </section>}
     {depth === "Developer" && selected && <details open><summary>Read a saved result in Terminal</summary>
@@ -326,11 +327,11 @@ export default function TinyLaboratory() {
       {label:"The model makes guesses",detail:"Its current weights turn numbered pieces into next-piece chances.",why:"A newly initialised model can calculate, but has not learned from this text.",visual:"scores"},
       {label:"Training adjusts weights",detail:"Compare guesses with the real next pieces and make one numerical update.",why:"Repeating this process can improve predictions. It does not copy the text file into the model.",visual:"adjust"},
     ]}/>}
-    <div className="tiny-fields"><label>Explanation depth <select value={depth} onChange={e => setDepth(e.target.value as Depth)}>
-      <option>Beginner</option><option>Technical</option><option>Developer</option></select></label>
-      <label>Lesson run <select value={id} onChange={e => open(e.target.value)}><option value="">New tiny model</option>
+    <div className="tiny-fields"><Explained id="tiny.lab.depth">{control => <label>Explanation depth <select {...control} value={depth} onChange={e => setDepth(e.target.value as Depth)}>
+      <option>Beginner</option><option>Technical</option><option>Developer</option></select></label>}</Explained>
+      <Explained id="tiny.lab.run">{control => <label>Lesson run <select {...control} value={id} onChange={e => open(e.target.value)}><option value="">New tiny model</option>
         {id && !list.data?.runs.some(r => r.id === id) && <option value={id}>{id}</option>}
-        {list.data?.runs.map(r => <option key={r.id} value={r.id}>{r.dataset}{r.tokeniser_type && ` · ${typeLabel(r.tokeniser_type)}`} · {r.id} · {Math.max(r.step, 0)}/{r.horizon}</option>)}</select></label></div>
+        {list.data?.runs.map(r => <option key={r.id} value={r.id}>{r.dataset}{r.tokeniser_type && ` · ${typeLabel(r.tokeniser_type)}`} · {r.id} · {Math.max(r.step, 0)}/{r.horizon}</option>)}</select></label>}</Explained></div>
     {list.isPending && <Loading label="Loading saved tiny models"/>}
     {list.error && <ErrorState error={list.error} retry={() => void list.refetch()}/>}
     {list.data && !list.data.runs.length && !id && <Empty title="No saved tiny models yet" hint="Initialise the recipe below to save your first starting state."/>}

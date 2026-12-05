@@ -1,6 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { renderWithApp } from "../../test/render";
+import { expectEveryControlExplained } from "../../test/explained";
 import { AttentionRelationships, FeedForwardRelationships } from "./TinyRelationships";
 import type { Trace } from "./types";
 
@@ -19,6 +20,7 @@ it("uses actual token-labelled attention and its saved mask, and shows the weigh
   expect(select).toHaveBeenCalledWith(0,1);
   fireEvent.click(screen.getByText("How the percentages become one output number"));
   expect(screen.getByText(/Recorded mixture: 3.5/)).toBeInTheDocument();
+  expectEveryControlExplained();
 });
 it("selects an actual feed-forward value by keyboard", () => {
   renderWithApp(<FeedForwardRelationships trace={trace} position={1}/>);

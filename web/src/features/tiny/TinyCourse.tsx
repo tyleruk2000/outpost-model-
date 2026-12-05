@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { Explained } from "../../components/ControlHelp";
 import { ReadingPlayback } from "../learning/ReadingPlayback";
 import { ActivationLesson, LearningStory, percentage } from "./TinyTeaching";
 import { AttentionRelationships, FeedForwardRelationships, type FeedForwardArray } from "./TinyRelationships";
@@ -36,24 +37,24 @@ export function TinyCourse({trace, position, selectPosition, chapter, name, visi
   const attention=trace.forward?.attention;
   const missing=<p>This recording lacks the operands for this operation. Inspect the saved arrays to see which measurements were retained.</p>;
   if (!trace.inputs || !trace.targets) return <section className="tiny-example" aria-label="Guided model lesson">
-    <label>Lesson <select value={chapter} onChange={event=>visit(Number(event.target.value))}>{chapters.map((c,i)=><option key={c.title} value={i}>{i+1}. {c.title}</option>)}</select></label>
+    <Explained id="tiny.course.lesson">{control => <label>Lesson <select {...control} value={chapter} onChange={event=>visit(Number(event.target.value))}>{chapters.map((c,i)=><option key={c.title} value={i}>{i+1}. {c.title}</option>)}</select></label>}</Explained>
     <h4>{entry.title}</h4><CheckpointLesson trace={trace} chapter={chapter}/>
     {chapter===5 && <TinyNetwork trace={trace} selected={null} onSelect={node=>{selectNode(node);explore();}}/>}
     {chapter===9 && <FeedForwardRelationships trace={trace} position={position}/>}
-    <div className="tiny-actions">{chapter!==0 && <button type="button" className="button" onClick={inspect}>Inspect these numbers</button>}
-      <button type="button" className="button" disabled={chapter===0} onClick={()=>visit(chapter-1)}>Previous lesson</button>
-      <button type="button" className="button" disabled={chapter===chapters.length-1} onClick={()=>visit(chapter+1)}>Next lesson</button></div>
+    <div className="tiny-actions">{chapter!==0 && <button type="button" className="button" data-no-explain="view" onClick={inspect}>Inspect these numbers</button>}
+      <button type="button" className="button" data-no-explain="navigation" disabled={chapter===0} onClick={()=>visit(chapter-1)}>Previous lesson</button>
+      <button type="button" className="button" data-no-explain="navigation" disabled={chapter===chapters.length-1} onClick={()=>visit(chapter+1)}>Next lesson</button></div>
   </section>;
   return <section className="tiny-example" aria-label="Guided model lesson">
-    <label>Lesson <select value={chapter} onChange={event=>visit(Number(event.target.value))}>{chapters.map((c,i)=><option key={c.title} value={i}>{i+1}. {c.title}</option>)}</select></label>
+    <Explained id="tiny.course.lesson">{control => <label>Lesson <select {...control} value={chapter} onChange={event=>visit(Number(event.target.value))}>{chapters.map((c,i)=><option key={c.title} value={i}>{i+1}. {c.title}</option>)}</select></label>}</Explained>
     {chapter!==0 && <h4>{entry.title}</h4>}
-    {chapter===0 && <p>The highlighted occurrence supplies a question about the next piece. Reveal its answer above, then follow the same occurrence through the model. <button className="button" type="button" onClick={()=>visit(3)}>Follow this piece into its embedding</button></p>}
+    {chapter===0 && <p>The highlighted occurrence supplies a question about the next piece. Reveal its answer above, then follow the same occurrence through the model. <button className="button" type="button" data-no-explain="navigation" onClick={()=>visit(3)}>Follow this piece into its embedding</button></p>}
     {chapter===1 && <p>The stored practice window contains {trace.inputs?.length} input IDs. At position {position+1} its tokeniser produced ID {id} for {token}.
       Read each numbered piece in order, including spaces and line breaks. The fixed encoding supplies the row numbers for the model’s lookup.</p>}
     {chapter===2 && <p>The saved dictionary contains {vocabulary.length} entries. ID {id} names {token} and occurs {trace.inputs?.filter(x=>x===id).length} times in this input.
       That count covers this window. Its embedding comes from row {id} of the shared token table.</p>}
-    {name && chapter!==9 && (tensor && width ? <><label>Output column <select value={currentColumn} onChange={event=>setColumn(Number(event.target.value))}>
-      {Array.from({length:width},(_,i)=><option key={i} value={i}>{i}</option>)}</select></label>
+    {name && chapter!==9 && (tensor && width ? <><Explained id="tiny.course.output_column">{control => <label>Output column <select {...control} value={currentColumn} onChange={event=>setColumn(Number(event.target.value))}>
+      {Array.from({length:width},(_,i)=><option key={i} value={i}>{i}</option>)}</select></label>}</Explained>
       <ActivationLesson trace={trace} name={name} position={position} column={currentColumn}/></> : missing)}
     {chapter===5 && <><p>Read the arrows from the token and position tables to the output distribution. The two skip paths carry a copy of the incoming vector for a later addition.</p>
       <TinyNetwork trace={trace} selected={null} onSelect={node=>{selectNode(node);explore();}} /></>}
@@ -87,9 +88,9 @@ export function TinyCourse({trace, position, selectPosition, chapter, name, visi
       The target came from the dataset. This capture has no sampled reply. Repeat the prediction below to evaluate the same stored IDs with a chosen save.</p>
       <Link to="/chat">Open Chat to generate a new reply deliberately</Link> · <Link to="/knowledge">Compare replies with different source passages</Link></>}
     {(name || chapter===9) && <p><Link to="/guides/source/server/modellab/model/gpt.py">Read this model’s Python implementation</Link> · <Link to="/coding-laboratory">Open the local coding exercise</Link></p>}
-    <div className="tiny-actions"><button type="button" className="button" onClick={inspect}>How was this calculated?</button>
-      <button type="button" className="button" disabled={chapter===0} onClick={()=>visit(chapter-1)}>Previous lesson</button>
-      <button type="button" className="button" disabled={chapter===chapters.length-1} onClick={()=>visit(chapter+1)}>Next lesson</button></div>
+    <div className="tiny-actions"><button type="button" className="button" data-no-explain="view" onClick={inspect}>How was this calculated?</button>
+      <button type="button" className="button" data-no-explain="navigation" disabled={chapter===0} onClick={()=>visit(chapter-1)}>Previous lesson</button>
+      <button type="button" className="button" data-no-explain="navigation" disabled={chapter===chapters.length-1} onClick={()=>visit(chapter+1)}>Next lesson</button></div>
     <ReadingPlayback index={chapter} count={chapters.length} move={visit}/>
   </section>;
 }

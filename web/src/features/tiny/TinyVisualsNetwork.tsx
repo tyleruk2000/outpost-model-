@@ -85,7 +85,7 @@ export function TinyNetwork({ trace, selected, onSelect }: { trace: Trace; selec
     const array = node.array ? trace.forward?.[node.array] : undefined;
     const shape = (node.preferWeights ? parameter?.shape : array?.shape.slice(-2)) ?? parameter?.shape;
     const tied = id === "token" || id === "output";
-    return <button type="button" className={`tiny-network__node tiny-network__node--${node.tone ?? "operation"}${tied ? " tiny-network__node--tied" : ""}`}
+    return <button type="button" data-no-explain="selection" className={`tiny-network__node tiny-network__node--${node.tone ?? "operation"}${tied ? " tiny-network__node--tied" : ""}`}
       aria-pressed={id === selected} onClick={() => onSelect(id)}>
       <span>{node.label}</span>
       {shape && <small>{shape.join(" × ")}</small>}

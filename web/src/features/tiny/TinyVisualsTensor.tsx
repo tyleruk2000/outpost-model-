@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { Explained } from "../../components/ControlHelp";
 import { HeatLegend, Heatmap, type HeatCell } from "../../components/Heatmap";
 import { Histogram } from "../../components/Histogram";
 import { count, type Depth, type Parameter, type Tensor, type Trace } from "./types";
@@ -48,21 +49,21 @@ function ArrayTable({ depth, shape, columns, index, onSelect }: {
 }) {
   const [open, setOpen] = useState(false);
   const total = columns[0]?.values.length ?? 0;
-  const start = Math.floor(index / pageSize) * pageSize;
-  const end = Math.min(start + pageSize, total);
+  const first = Math.floor(index / pageSize) * pageSize;
+  const end = Math.min(first + pageSize, total);
   if (!total) return null;
   return <details className="tiny-detail" open={depth !== "Beginner" || undefined} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>Exact values · {count(total)} cells</summary>
     {(open || depth !== "Beginner") && <>
       <div className="tiny-scroll" role="region" aria-label="Exact recorded values table" tabIndex={0}>
         <table>
-          <caption>Cells {start + 1}–{end} of {count(total)} · Shape {dimensions(shape)}</caption>
+          <caption>Cells {first + 1}–{end} of {count(total)} · Shape {dimensions(shape)}</caption>
           <thead><tr><th scope="col">Coordinate</th>{columns.map(column => <th scope="col" key={column.label}>{column.label}</th>)}</tr></thead>
-          <tbody>{Array.from({ length: end - start }, (_, i) => {
-            const cell = start + i;
+          <tbody>{Array.from({ length: end - first }, (_, i) => {
+            const cell = first + i;
             const at = coordinate(cell, shape);
             return <tr key={at} className={cell === index ? "tiny-table__selected" : undefined}>
-              <th scope="row"><button type="button" className="button" aria-label={`Select ${at}`} aria-pressed={cell === index}
+              <th scope="row"><button type="button" className="button" data-no-explain="selection" aria-label={`Select ${at}`} aria-pressed={cell === index}
                 onClick={() => onSelect(cell)}>{at}</button></th>
               {columns.map(column => <td key={column.label}>{exact(column.values[cell])}</td>)}
             </tr>;
@@ -70,8 +71,8 @@ function ArrayTable({ depth, shape, columns, index, onSelect }: {
         </table>
       </div>
       {total > pageSize && <div className="tiny-actions">
-        <button className="button" type="button" disabled={!start} onClick={() => onSelect(start - pageSize)}>Previous cells</button>
-        <button className="button" type="button" disabled={end >= total} onClick={() => onSelect(end)}>Next cells</button>
+        <button className="button" type="button" data-no-explain="paging" disabled={!first} onClick={() => onSelect(first - pageSize)}>Previous cells</button>
+        <button className="button" type="button" data-no-explain="paging" disabled={end >= total} onClick={() => onSelect(end)}>Next cells</button>
       </div>}
     </>}
   </details>;
@@ -130,10 +131,10 @@ function Optimiser({ parameter, index, onSelect, lr, depth }: {
   return <details className="tiny-detail">
     <summary>AdamW moments and arithmetic</summary>
     {parameter.m_before === null && <p>At the first update, AdamW’s running averages start from zero.</p>}
-    <label>Moment <select value={field} onChange={event => setField(event.target.value as Moment)}>
+    <Explained id="tiny.tensor.moment">{control => <label>Moment <select {...control} value={field} onChange={event => setField(event.target.value as Moment)}>
       {(Object.keys(momentNames) as Moment[]).filter(key => Array.isArray(parameter[key])).map(key =>
         <option key={key} value={key}>{momentNames[key]}</option>)}
-    </select></label>
+    </select></label>}</Explained>
     <ArrayTable depth={depth} shape={parameter.shape} columns={[{ label: momentNames[field], values: moment }]} index={index} onSelect={onSelect} />
     <p>Selected {coordinate(index, parameter.shape)} · {momentNames[field]} <code>{exact(moment[index])}</code></p>
     {correction && lr !== undefined && epsilon !== undefined && <p>
@@ -233,7 +234,7 @@ export function ActivationVisuals({ trace, depth, tensor, name, position, setPos
     {name.startsWith("mlp_") && <FeedForwardRelationships trace={trace} position={row} array={name} column={column} onSelect={selectNeuron} />}
     <h5>{label} <span className="tiny-shape">{dimensions(tensor.shape)}</span></h5>
     {name === "queries_keys_values" && <div className="tiny-qkv-groups" role="group" aria-label="Query key value column groups">
-      {["Query", "Key", "Value"].map((group, i) => <button className="button" type="button" key={group} aria-pressed={Math.floor(column / (cols / 3)) === i} onClick={() => setColumn(i * cols / 3)}>{group}<small>{["This position’s matching vector", "Vector other positions compare against", "Information blended into the result"][i]}</small><small>Columns {i * cols / 3}–{(i + 1) * cols / 3 - 1}</small></button>)}
+      {["Query", "Key", "Value"].map((group, i) => <button className="button" type="button" data-no-explain="selection" key={group} aria-pressed={Math.floor(column / (cols / 3)) === i} onClick={() => setColumn(i * cols / 3)}>{group}<small>{["This position’s matching vector", "Vector other positions compare against", "Information blended into the result"][i]}</small><small>Columns {i * cols / 3}–{(i + 1) * cols / 3 - 1}</small></button>)}
     </div>}
     <TensorMap label={`${label} heatmap`} tensor={tensor} index={index} onSelect={onSelect}
       domain={nonNegative ? [0, 1] : undefined} nonNegative={nonNegative} colLabels={colLabels}

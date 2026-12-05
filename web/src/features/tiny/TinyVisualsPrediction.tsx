@@ -50,14 +50,14 @@ export function PredictionVisuals({ trace, position }: { trace: Trace; position:
           <thead><tr><th scope="col">Token</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
           <tbody>{candidates.slice(page, last).map(candidate => <tr key={candidate.id}
             className={selected.id === candidate.id ? "tiny-table__selected" : undefined}>
-            <th scope="row"><button className="button" type="button" aria-pressed={selected.id === candidate.id}
+            <th scope="row"><button className="button" type="button" data-no-explain="selection" aria-pressed={selected.id === candidate.id}
               onClick={() => setChoice(candidate.id)}>{tokenText(vocabulary, candidate.id)} · {candidate.id}</button></th>
             <td>{candidate.before}</td><td>{candidate.after}</td>
           </tr>)}</tbody>
         </table></div>
         {candidates.length > pageSize && <div className="tiny-actions">
-          <button type="button" className="button" disabled={page === 0} onClick={() => setPage(page - pageSize)}>Previous tokens</button>
-          <button type="button" className="button" disabled={last === candidates.length} onClick={() => setPage(last)}>Next tokens</button>
+          <button type="button" className="button" data-no-explain="paging" disabled={page === 0} onClick={() => setPage(page - pageSize)}>Previous tokens</button>
+          <button type="button" className="button" data-no-explain="paging" disabled={last === candidates.length} onClick={() => setPage(last)}>Next tokens</button>
         </div>}
       </>}
     </details>

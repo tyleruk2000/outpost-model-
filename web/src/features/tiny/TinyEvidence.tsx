@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatValue } from "../../components/chart";
+import { Explained } from "../../components/ControlHelp";
 import { count, type Depth, type Tensor, type Trace } from "./types";
 import { network, TinyNetwork, tokenText, type NodeId } from "./TinyVisualsNetwork";
 import { ActivationVisuals, arrayLabel, arrayMeaning, AttentionVisuals, ParameterVisuals } from "./TinyVisualsTensor";
@@ -183,7 +184,7 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
       <p>{initial ? "These are the starting weights. The model has made zero learning updates." :
         "This checkpoint contains saved weights without a recorded training example. Open a captured update to see its text, guesses and changes."}</p>
       {savedValue !== undefined && <p><code>{parameterName}</code> · Cell {cell} in stored order · <strong>{Object.is(savedValue, -0) ? "-0" : String(savedValue)}</strong></p>}
-      {parameter && <button type="button" className="button" onClick={inspect}>Read the saved weight table</button>}
+      {parameter && <button type="button" className="button" data-no-explain="view" onClick={inspect}>Read the saved weight table</button>}
     </section>}
     {trace.inputs && trace.targets && <div ref={example}>
       <TrainingExample key={position} inputs={trace.inputs} targets={trace.targets} pieces={pieces}
@@ -191,10 +192,10 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
         source={`Captured Tiny update ${trace.step} · training split · token offset ${trace.start ?? "unavailable"}`}/>
     </div>}
     {mode === "Learn" && chapter === 0 && hasExample && <LearningStory trace={trace} position={position}/>}
-    {parameter && hasExample && <div className="tiny-actions"><button type="button" className="button" onClick={pinReading}>{pin ? "Replace pinned reading" : "Pin this reading"}</button></div>}
+    {parameter && hasExample && <div className="tiny-actions"><button type="button" className="button" data-no-explain="view" onClick={pinReading}>{pin ? "Replace pinned reading" : "Pin this reading"}</button></div>}
     {pin && <aside className="tiny-example" aria-label="Pinned Tiny reading"><strong>Saved step {trace.step}, position {pin.position+1} · {pin.label}</strong>
       <p>{pin.facts} Before revision <code>{trace.source_revision ?? "unavailable"}</code>. Saved revision <code>{trace.revision}</code>.</p>
-      <button className="button" type="button" onClick={()=>setPin(null)}>Remove pin</button></aside>}
+      <button className="button" type="button" data-no-explain="view" onClick={()=>setPin(null)}>Remove pin</button></aside>}
     {mode === "Learn" && <section className="tiny-opened-lesson" aria-label="Current Tiny lesson"><TinyCourse trace={trace} position={position} selectPosition={setPosition}
       chapter={chapter} name={lesson.array} visit={visit} inspect={inspect} explore={()=>setMode("Explore")} selectNode={fromMap} column={feature}
       setColumn={setFeature} selectNeuron={selectNeuron} keyPosition={keyPosition} setKeyPosition={setKeyPosition} parameterName={parameterName} cell={cell}/></section>}
@@ -205,17 +206,17 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
           <p>{trace.inputs && <>Follow position {position+1} · {tokenText(trace.vocabulary ?? [],trace.inputs[position]!)}. </>}
             Read the arrows in order. Each skip path carries the earlier row into an addition.</p></section>}
         {showSavedConnections && <FeedForwardRelationships trace={trace} position={position}/>}
-        <button type="button" className="button" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "Show the model map alongside" : "Expand the visual workspace"}</button>
+        <button type="button" className="button" data-no-explain="view" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "Show the model map alongside" : "Expand the visual workspace"}</button>
         <nav aria-label="Tiny evidence views" className="tiny-view-picker">
-          {viewIds.map(id => <button type="button" key={id} className="tiny-view-button" aria-pressed={view === id}
+          {viewIds.map(id => <button type="button" key={id} className="tiny-view-button" data-no-explain="view" aria-pressed={view === id}
             onClick={() => selectView(id)}>{views[id]}</button>)}
         </nav>
         {(view === "weights" || view === "gradients") && (parameter ? <>
           <div className="tiny-card-heading tiny-inspector__heading"><h4>{parameterTitles[parameterName] ?? parameterName}</h4>
             <span className="tiny-shape">{parameter.shape.join(" × ")}</span></div>
-          <label className="tiny-parameter">Parameter <select value={parameterName} onChange={event => {selectParameter(event.target.value); setNode(null);}}>
+          <Explained id="tiny.evidence.parameter">{control => <label className="tiny-parameter">Parameter <select {...control} value={parameterName} onChange={event => {selectParameter(event.target.value); setNode(null);}}>
             {names.map(name => <option key={name}>{name}</option>)}
-          </select></label>
+          </select></label>}</Explained>
           {view === "gradients" && !trace.forward ? <p className="tiny-empty">{noCapture}</p> :
             <ParameterVisuals key={`${parameterName}-${view}`} parameter={parameter} depth={depth} index={cell} onSelect={setCell}
               lr={trace.lr} gradients={view === "gradients"} vocabulary={trace.vocabulary}
@@ -228,9 +229,9 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
           ? <AttentionVisuals trace={trace} tensor={forward.attention} position={position} setPosition={setPosition} depth={depth} keyPosition={keyPosition} setKeyPosition={setKeyPosition} />
           : <p className="tiny-empty">{noCapture}</p>)}
         {view === "activations" && (Object.keys(forward).length ? <>
-          <label className="tiny-parameter">Forward array <select value={activation} onChange={event => {setActivation(event.target.value); setNode(null);}}>
+          <Explained id="tiny.evidence.forward_array">{control => <label className="tiny-parameter">Forward array <select {...control} value={activation} onChange={event => {setActivation(event.target.value); setNode(null);}}>
             {Object.keys(forward).map(name => <option key={name} value={name}>{arrayLabel(name)}</option>)}
-          </select></label>
+          </select></label>}</Explained>
           {forward[activation]?.values.length
             ? <ActivationVisuals trace={trace} key={activation} name={activation} tensor={forward[activation]} depth={depth} position={position} selectedColumn={feature} changeColumn={setFeature} selectNeuron={selectNeuron}
                 setPosition={setPosition} vocabulary={trace.vocabulary ?? []} />

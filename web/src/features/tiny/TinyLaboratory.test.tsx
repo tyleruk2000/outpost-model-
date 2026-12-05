@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
+import { expectEveryControlExplained } from "../../test/explained";
 import TinyLaboratory from "./TinyLaboratory";
 import { TinyEvidence } from "./TinyEvidence";
 import type { Detail } from "./types";
@@ -23,6 +24,7 @@ it("opens on a recipe and creates only on an explicit Initialise", async () => {
   expect(setup).toHaveAttribute("tabindex", "-1");
   expect(start.compareDocumentPosition(recipe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(calls).toHaveLength(0);
+  expectEveryControlExplained();
   fireEvent.change(screen.getByLabelText("Planned updates"), { target: { value: "3" } });
   fireEvent.click(start);
   await waitFor(() => expect(calls).toHaveLength(1));
@@ -199,4 +201,5 @@ it("opens the selected captured lesson without applying another training update"
   const posts=fetch.mock.calls.filter(([,init])=>init?.method==="POST");
   expect(posts).toHaveLength(1);
   expect(String(posts[0]![0])).toContain(`/runs/${id}/steps/1`);
+  expectEveryControlExplained();
 });

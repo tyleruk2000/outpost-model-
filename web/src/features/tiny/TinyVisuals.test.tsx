@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { renderWithApp } from "../../test/render";
+import { expectEveryControlExplained } from "../../test/explained";
 import { TinyEvidence } from "./TinyEvidence";
 import type { Trace } from "./types";
 
@@ -34,6 +35,7 @@ it("leads with starting weights and opens the feed-forward structure from its le
   fireEvent.click(within(network).getByRole("button", {name:"GELU"}));
   expect(screen.getByRole("table",{name:"Saved coefficients for the selected feature"})).toHaveTextContent("Saved weight");
   expect(screen.getByRole("combobox",{name:"Parameter"})).toHaveValue("blocks.0.mlp.fc.weight");
+  expectEveryControlExplained();
 });
 
 it("keeps completed checkpoint lessons available and opens actual weights from a gradient lesson",()=>{
