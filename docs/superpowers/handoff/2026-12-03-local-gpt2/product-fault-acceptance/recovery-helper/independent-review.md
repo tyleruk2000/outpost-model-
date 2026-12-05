@@ -1,0 +1,17 @@
+# Explicit resource-recovery successor review
+
+Initial frozen helper6dffd19faf89eebdb9549ed7a9aedfb1f25dea2adafe8b81a6ce7f4dfff8a102/fullpatch0b9ca2bccdf6c76556ca7cc62084cedb2c4b524ce429a00f1794613fbc152abd: all package hashes independently verified.38 joined pure/filesystem tests passed1.85s. No process/model/server tests or execution modes run.
+
+One confirmed correction required: recovery.py chain() derives pins by rereading each path after parsing its first raw bytes. A modification between those reads means its final comparison verifies the later version, while returned parsed records/head describe the earlier version. Independent probe /private/tmp/test_gpt2_recovery_review.py mutates the record immediately after first read and expected refusal; current code accepts (1failed0.79s). Derive the expected pins from the exact parsed raw bytes and compare subsequent bounded reads against those. Author/root notified; remaining-proof exact helper hash must be refrozen with this change.
+
+Otherwise inspected design follows approved scope: separate successor path/binding hard-pins original23/head, old runner, independent reports, new helper/reference, resource owner evidence, config/prefix and cleanup. Original stage-refused and collector outputs remain unchanged; reconciliation explicitly records historical refusal and current pad absence, with resource cause labelled inference. Corrupt/finish use typed reconciliation rather than fabricating resource-observed/latest results. Request UUID intent precedes calls; original-base corruption uses the reviewed held-directory restoration/finally and closes server before restoration. Unchanged40goal and all41 comparisons remain required. Current product settled guard and exact latest cleanup precede starting work. Remaining-proof alternative is explicit and hash-pinned, with no fallback from an incomplete successor.
+
+Historical owner/prefix pins intentionally exclude the evolving run status/checkpoint index, so successful continuation can extend the prefix while preserving immutable step0 evidence. Later stage failure remains refused/unresolved and cannot mint a replacement request. This is an unexecuted proof-helper review, not actual recovered scenario acceptance.
+
+## Fix1 — accepted for root-scheduled proof execution
+
+Exact recovery helper a3c3d7a86750d77279a5f76266e08a7ff1ac69a3571408bd8a8b2a450837be95 and fullpatch5f7ea982ca4b254b354a2f2baba144d3faeb8626691f42c8e971499dad861c85 verified, including all package hashes and the updated remaining-proof exact helper pin. Reference/old-journal evidence remains unchanged.
+
+The snapshot finding is resolved: expected length/SHA is now derived from the exact raw bytes parsed; device/inode/size/mtime/ctime/nlink identity is captured before reading and checked after capture and before/after the final bounded reread. Both file set and captured content must agree. Original post-read mutation probe, same-byte inode replacement and mutation during final reread now refuse. Independent joined run41passed2.74s; no process tests or execution modes.
+
+No remaining scoped finding. Acceptance is for this explicit successor helper and narrow remaining-proof alternative only. Actual reconciliation/corruption/finish/queue results still need root execution and evidence review; the historical resource-stage failure is not converted into a fabricated success. No root/source/workspace edits or native jobs by reviewer.

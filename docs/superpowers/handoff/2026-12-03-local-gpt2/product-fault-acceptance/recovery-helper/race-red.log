@@ -1,0 +1,23 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________________ test_chain_pins_the_bytes_actually_parsed ___________________
+
+tmp_path = PosixPath('/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/pytest-of-tylerallen/pytest-2336/test_chain_pins_the_bytes_actu0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1092568b0>
+
+    def test_chain_pins_the_bytes_actually_parsed(tmp_path,monkeypatch):
+     p=tmp_path/'000001.json';v={'sequence':1,'binding':{'identity':'original'},'previous':None,'event':'original','value':{},'monotonic':1.0};p.write_bytes(m.canonical(v));read=m.read;once=[False]
+     def mutate_after_read(path,*args):
+      raw=read(path,*args)
+      if path==p and not once[0]:
+       once[0]=True;changed={**v,'event':'replaced'};p.write_bytes(m.canonical(changed))
+      return raw
+     monkeypatch.setattr(m,'read',mutate_after_read)
+>    with pytest.raises(ValueError):m.chain(tmp_path,v['binding'])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+E    Failed: DID NOT RAISE ValueError
+
+/private/tmp/test_gpt2_recovery_review.py:13: Failed
+=========================== short test summary info ============================
+FAILED ../../../../../private/tmp/test_gpt2_recovery_review.py::test_chain_pins_the_bytes_actually_parsed
+1 failed in 0.82s

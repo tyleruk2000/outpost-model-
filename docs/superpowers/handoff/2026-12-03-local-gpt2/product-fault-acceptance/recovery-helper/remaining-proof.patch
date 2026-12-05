@@ -1,0 +1,13 @@
+--- a/remaining_proof.py
++++ b/remaining_proof.py
+@@ -71,6 +71,10 @@
+ def fault_prior_custody(root,sequence,freeze,marker,base,faults,read_bytes):
+     """Accept only exact completed fault journal cleanup, without adding records."""
+     import math,re
++    successor=root/'evidence/faults/standard-40-resource-recovery-v1'
++    if successor.exists():
++        recovery=load_checked(Path('/private/tmp/gpt2-resource-recovery/recovery.py'),'a3c3d7a86750d77279a5f76266e08a7ff1ac69a3571408bd8a8b2a450837be95')
++        return recovery.verify_completed(root,sequence,freeze,marker)
+     e=root/'evidence'
+     latest=max((int(m[1]) for p in e.iterdir() if (m:=re.fullmatch(r'server-(\d+)(?:-exit\.json|\.log)',p.name))),default=0)
+     if latest!=sequence:raise ValueError('Server sequence changed')
