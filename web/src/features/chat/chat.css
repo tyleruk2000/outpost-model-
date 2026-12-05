@@ -31,7 +31,7 @@
 }
 
 .chat-controls__pickers .field {
-  min-inline-size: min(12rem, 100%);
+  min-inline-size: 12rem;
   max-inline-size: 100%;
 }
 
