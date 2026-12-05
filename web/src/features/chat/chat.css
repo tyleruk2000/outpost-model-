@@ -25,8 +25,14 @@
   gap: var(--space-3) var(--space-4);
 }
 
+.chat-controls__pickers {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
 .chat-controls__pickers .field {
-  min-inline-size: 12rem;
+  min-inline-size: min(12rem, 100%);
+  max-inline-size: 100%;
 }
 
 /* The seed's line on how replies use it: as wide as the field and its neighbours allow. */

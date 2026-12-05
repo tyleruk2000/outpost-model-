@@ -243,6 +243,13 @@ a.button {
   font-size: var(--text-md);
 }
 
+/* A select is as wide as its longest option, which depends on the system font; it
+   never grows past its field, so a long run name shortens the closed control instead
+   of widening the page. */
+select.field__input {
+  max-inline-size: 100%;
+}
+
 .field__input:disabled {
   background: var(--surface-sunken);
   color: var(--ink-3);
