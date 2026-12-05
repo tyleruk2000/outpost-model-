@@ -10,9 +10,9 @@ The frozen base is `e8adfad32b0ac2880b3dc3fb92207f36d5ddeda5`, plus the two arch
 
 | Tracked patch path within the parked handoff | Apply against | SHA-256 |
 | --- | --- | --- |
-| [admission-foundation.patch](2026-11-30-embedding-lab/retention-parked/admission-foundation.patch) | Two absent foundation source/test paths | `044ec501c9b3aadae65ea0092c97a16758cc5193983b5f57ed8fe712af76ebaf` |
-| [publication-original.patch](2026-11-30-embedding-lab/retention-parked/publication-original.patch) | Exact frozen base with both prerequisite sets | `e2c099d15a23eadfd6a1246602cc5c11f11137791e45029e51334d9cd719a6b8` |
-| [publication-correction1.patch](2026-11-30-embedding-lab/retention-parked/publication-correction1.patch) | Original publication freeze only | `38c438951518538467efd186cc3e36f014f22a29873c6dbff3f7b11fff7b7f33` |
+| `admission-foundation.patch` (removed in December 2026; in the Git history) | Two absent foundation source/test paths | `044ec501c9b3aadae65ea0092c97a16758cc5193983b5f57ed8fe712af76ebaf` |
+| `publication-original.patch` (removed in December 2026; in the Git history) | Exact frozen base with both prerequisite sets | `e2c099d15a23eadfd6a1246602cc5c11f11137791e45029e51334d9cd719a6b8` |
+| `publication-correction1.patch` (removed in December 2026; in the Git history) | Original publication freeze only | `38c438951518538467efd186cc3e36f014f22a29873c6dbff3f7b11fff7b7f33` |
 
 The local archive at `.superpowers/parked/2026-12-01-retention/` has both `publication-correction1/server/` and `publication-correction-proof/{before,after,after.sha256,correction.patch}`. Verified all five tracked patch hashes. Independently checked the archived manifest for `foundation/` (2 files), `publication-original/` (14), `publication-correction-proof/` (16) and `publication-correction1/` (330). Every hash matched. The separate `cli-original.patch` follows the original publication freeze. `host-partial.patch` follows that CLI freeze. They do not contain publication correction 1.
 

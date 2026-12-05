@@ -2,7 +2,7 @@
 
 Base `551c293`. The source tree and Beads were untouched. All implementation and runs used a private archive and disposable authored local text. The candidate is ready for independent technical review. The localhost-enabled full server run is still in progress.
 
-- [Frozen patch](native-fine-tuning.patch)
+- Frozen patch `native-fine-tuning.patch` (removed in December 2026 once its content was in the tree; in the Git history)
 - [Patch and exact file SHA-256 digests](native-fine-tuning.sha256.json)
 - [Real request and response DTOs](native-dto-example.json)
 - [Real model, IDs and restart receipts](native-numerical-proof.json)
