@@ -1,0 +1,200 @@
+"""Bounded durable custom custody records through held private directory FDs.
+
+No lease/source approval is created here. The registered composite owns this
+object before construction and keeps it after uncertain I/O or close outcomes.
+"""
+import hashlib
+import json
+import os
+import re
+import stat
+from uuid import uuid4
+from .gpt2_assets import HeldDirectory,stamp
+from .qwen_contracts import canonical
+from .qwen_constructor import validate_operation,MAX_RECORD_BYTES
+from modellab.downloads.safefs import Folder
+
+
+NAMES=frozenset(('operation.json','composite.json','composite-terminal.json','registration-failure.json',
+    *[f'{role}-{suffix}.json' for role in ('prepare-train','prepare-heldout') for suffix in ('intent','binding','launch','terminal')]))
+
+
+def require(condition):
+    if not condition:raise ValueError('invalid_qwen_custody_files')
+
+
+def decode(raw):
+    def pairs(items):
+        value={}
+        for key,item in items:
+            require(key not in value);value[key]=item
+        return value
+    try:
+        value=json.loads(raw.decode('utf-8'),object_pairs_hook=pairs,parse_constant=lambda _:require(False))
+        require(type(value) is dict and canonical(value)==raw);return value
+    except (ValueError,TypeError,UnicodeError,RecursionError):
+        raise ValueError('invalid_qwen_custody_record') from None
+
+
+class LedgerFiles:
+    def __init__(self,path,operation):
+        self.folder=None;self.pins={};self.closed=False;self.cleanup_failed=False
+        self.operation=validate_operation(operation);self.writing=False
+        try:
+            self.folder=HeldDirectory(path)
+            node=os.fstat(self.folder.fd)
+            require(node.st_uid==os.getuid() and stat.S_IMODE(node.st_mode)==0o700)
+            observed=validate_operation(self.read('operation.json'))
+            require(canonical(observed)==canonical(self.operation))
+        except BaseException:
+            self.close();raise
+
+    def _folder(self):
+        require(not self.closed and not self.cleanup_failed and self.folder is not None)
+        self.folder.recheck()
+
+    def recheck(self):
+        self._folder()
+        for name,(fd,before,_) in self.pins.items():
+            require(before is not None and stamp(os.fstat(fd))==before
+                    and stamp(os.stat(name,dir_fd=self.folder.fd,follow_symlinks=False))==before)
+
+    def names(self):
+        self.recheck();names=[]
+        with os.scandir(self.folder.fd) as entries:
+            for entry in entries:
+                require(len(names)<32);names.append(entry.name)
+        self.recheck();return set(names)
+
+    def read(self,name):
+        require(type(name) is str and name in NAMES);self.recheck()
+        if name not in self.pins:
+            fd=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=self.folder.fd)
+            self.pins[name]=(fd,None,None)
+            node=os.fstat(fd)
+            require(stat.S_ISREG(node.st_mode) and node.st_nlink==1 and node.st_uid==os.getuid()
+                    and stat.S_IMODE(node.st_mode)==0o400 and 0<node.st_size<=MAX_RECORD_BYTES)
+            before=stamp(node);raw=os.pread(fd,MAX_RECORD_BYTES+1,0)
+            require(len(raw)==node.st_size and stamp(os.fstat(fd))==before
+                    and stamp(os.stat(name,dir_fd=self.folder.fd,follow_symlinks=False))==before)
+            self.pins[name]=(fd,before,hashlib.sha256(raw).hexdigest())
+        fd,before,expected=self.pins[name]
+        raw=os.pread(fd,MAX_RECORD_BYTES+1,0)
+        require(len(raw)==before[6] and hashlib.sha256(raw).hexdigest()==expected)
+        result=decode(raw);self.recheck();return result
+
+    def write(self,name,value,*,check=lambda:None):
+        require(type(name) is str and name in NAMES and name!='operation.json' and type(value) is dict)
+        raw=canonical(value);require(0<len(raw)<=MAX_RECORD_BYTES)
+        check();self.recheck();require(name not in self.names() and not self.writing)
+        self.writing=True;temporary='.ledger-'+uuid4().hex;fd=None;created=False
+        try:
+            fd=os.open(temporary,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o400,dir_fd=self.folder.fd)
+            created=True;view=memoryview(raw)
+            while view:
+                written=os.write(fd,view);require(written>0);view=view[written:]
+            os.fsync(fd);before=stamp(os.fstat(fd))
+            closing=fd;fd=None
+            try:os.close(closing)
+            except BaseException:
+                self.cleanup_failed=True;raise
+            check();self.recheck()
+            require(stamp(os.stat(temporary,dir_fd=self.folder.fd,follow_symlinks=False))==before)
+            # Borrow the held capability; this adapter never closes it.
+            folder=Folder(self.folder.path,self.folder.fd)
+            folder.rename_exclusive(temporary,folder,name);created=False;folder.fsync(strict=True)
+            check();self.recheck();require(canonical(self.read(name))==raw)
+            self.writing=False
+        finally:
+            if fd is not None:
+                closing=fd;fd=None
+                try:os.close(closing)
+                except BaseException:
+                    self.cleanup_failed=True;raise
+            if created and not self.cleanup_failed:
+                os.unlink(temporary,dir_fd=self.folder.fd)
+                os.fsync(self.folder.fd)
+                self.writing=False
+
+    def close(self):
+        if self.cleanup_failed:raise RuntimeError('Custody file cleanup remains unconfirmed')
+        if self.closed:return
+        failure=None
+        for name,(fd,_,_) in list(self.pins.items()):
+            # Forget the numeric descriptor before attempting close. Its outcome
+            # can be unknown; no subsequent cleanup may touch a recycled number.
+            del self.pins[name]
+            try:os.close(fd)
+            except BaseException as error:
+                self.cleanup_failed=True
+                if failure is None:failure=error
+        if self.folder is not None:
+            try:self.folder.close();self.folder=None
+            except BaseException as error:
+                self.cleanup_failed=True
+                if failure is None:failure=error
+        if failure is not None:raise failure
+        self.closed=True
+
+    def __enter__(self):return self
+    def __exit__(self,*_):self.close()
+
+
+def read_ledger(path,operation,check_stop=lambda:None):
+    """Bounded restart reader; structural result is not live process authority.
+
+    Caller still owns aggregate prior-job/lock checks and current access. Unknown
+    entries, partial writes or missing terminals refuse rather than prove absence.
+    """
+    from .qwen_constructor import validate_ledger
+    check_stop();files=LedgerFiles(path,operation);children={};held=[];pins=[];child_inventories={};failure=None
+    try:
+        names=files.names();record_names=(names&NAMES)-{'operation.json'}
+        child_names=names-NAMES
+        require(len(child_names)<=2 and all(re.fullmatch('qwen-worker-[0-9a-f]{32}',name) for name in child_names))
+        records={name:files.read(name) for name in sorted(record_names)}
+        for name in sorted(child_names):
+            check_stop();folder=HeldDirectory(files.folder.path/name);held.append(folder)
+            node=os.fstat(folder.fd);require(node.st_uid==os.getuid() and stat.S_IMODE(node.st_mode)==0o700)
+            identity=dict(name=name,device=node.st_dev,inode=node.st_ino)
+            entries=[]
+            with os.scandir(folder.fd) as stream:
+                for entry in stream:require(len(entries)<16);entries.append(entry.name)
+            require(set(entries)<={'input','output','model','cache','startup.json','profile.sb','supervisor.json','stderr.log'})
+            child_inventories[name]=set(entries)
+            supervisor=None
+            if 'supervisor.json' in entries:
+                fd=os.open('supervisor.json',os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=folder.fd)
+                pins.append((fd,folder,None))
+                observed=os.fstat(fd);before=stamp(observed)
+                require(stat.S_ISREG(observed.st_mode) and observed.st_nlink==1 and observed.st_uid==os.getuid()
+                        and stat.S_IMODE(observed.st_mode)==0o400 and 0<observed.st_size<=MAX_RECORD_BYTES)
+                raw=os.pread(fd,MAX_RECORD_BYTES+1,0);require(len(raw)==observed.st_size)
+                supervisor=decode(raw);pins[-1]=(fd,folder,before)
+            children[name]=dict(identity=identity,supervisor=supervisor)
+        result=validate_ledger(operation,records,children)
+        check_stop();files.recheck();require(files.names()==names)
+        for folder in held:
+            folder.recheck();current=set()
+            with os.scandir(folder.fd) as entries:
+                for entry in entries:
+                    require(len(current)<16);current.add(entry.name)
+            require(current==child_inventories[folder.path.name])
+        for fd,folder,before in pins:
+            require(before is not None and stamp(os.fstat(fd))==before
+                    and stamp(os.stat('supervisor.json',dir_fd=folder.fd,follow_symlinks=False))==before)
+        return result
+    finally:
+        while pins:
+            fd,_,_=pins.pop()
+            try:os.close(fd)
+            except BaseException as error:
+                if failure is None:failure=error
+        for folder in reversed(held):
+            try:folder.close()
+            except BaseException as error:
+                if failure is None:failure=error
+        try:files.close()
+        except BaseException as error:
+            if failure is None:failure=error
+        if failure is not None:raise failure
