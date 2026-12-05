@@ -24,3 +24,6 @@
 .coding-output, .coding-error { background: var(--surface-sunken); padding: var(--space-4); }
 .coding-error { border-inline-start: var(--focus-width) solid var(--status-warn-ink); }
 .coding-standalone { padding: var(--space-5); height: 100dvh; overflow: auto; }
+/* Each control carries its explanation below it; let the row wrap into columns. */
+.coding-controls { align-items: start; }
+.coding-controls > .explained { flex: 1 1 16rem; justify-items: start; }

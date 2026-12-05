@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import example from "../../../../examples/coding-laboratory/tiny_model.py?raw";
+import { expectEveryControlExplained } from "../../test/explained";
 import { CodingLaboratory } from "./CodingLaboratory";
 
 // jsdom has no layout engine. CodeMirror measures text using the browser Range API.
@@ -53,6 +54,7 @@ it("reads the original example’s paused weight arrays using the character and 
   vi.stubGlobal("fetch", fetch);
   render(<CodingLaboratory localRunner />);
   expect(fetch).not.toHaveBeenCalled();
+  expectEveryControlExplained();
   await user.type(screen.getByLabelText("Local session key"), "local-fixture");
   await user.click(screen.getByRole("button", { name: "Unlock runner" }));
   await user.click(screen.getByRole("button", { name: "Debug Python" }));
@@ -64,6 +66,7 @@ it("reads the original example’s paused weight arrays using the character and 
   expect(screen.getByText("A copy of the weights before the update.")).toBeVisible();
   expect(screen.getByText("A copy of the weights after the update.")).toBeVisible();
   expect(screen.getByText("Updated weight minus starting weight in each cell.")).toBeVisible();
+  expectEveryControlExplained();
 });
 
 it("uses the main page, the viewer cookie and a separate key on plain HTTP", async () => {

@@ -1,0 +1,3 @@
+{
+ "web/src/features/coding-laboratory/CodingLaboratory.tsx :: CodingLaboratory :: button :: Check runner": { "count": 1, "reason": "view", "why": "Reads the runner's status again (GET /api/coding-runner/status) and shows it. It starts nothing and changes nothing." }
+}

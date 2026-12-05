@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import example from "../../../../examples/coding-laboratory/tiny_model.py?raw";
+import { Explained } from "../../components/ControlHelp";
 import { LearningFlow } from "../../components/LearningFlow";
 import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
@@ -296,15 +297,22 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
       }[access]}</p>
       {access === "disabled" && <p>On the lab computer, prepare the CPU image once with <code>scripts/prepare-coding-lab.sh</code>.
         Start Model lab with <code>MODELLAB_CODING_RUNNER=1 scripts/start.sh</code>, then enter its printed key here.</p>}
-      {access !== "checking" && <button className="button" onClick={() => { setAccess("checking"); setCheck(value => value + 1); }}>Check runner</button>}
+      {access !== "checking" && <button className="button" data-no-explain="view" onClick={() => { setAccess("checking"); setCheck(value => value + 1); }}>Check runner</button>}
     </section>}
     {(localRunner || access === "enabled") && !ready && <form className="coding-controls" onSubmit={event => { event.preventDefault(); void unlock(); }}>
-      <label>Local session key <input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} /></label>
-      <button className="button" disabled={!key.trim() || busy}>Unlock runner</button>
+      <Explained id="coding-laboratory.runner.key">
+        {control => <label>Local session key <input {...control} type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} /></label>}
+      </Explained>
+      <Explained action="coding-laboratory.runner.unlock">
+        {control => <button {...control} className="button" disabled={!key.trim() || busy}>Unlock runner</button>}
+      </Explained>
     </form>}
     <section className="section"><h2 id="coding-experiment-code" tabIndex={-1}>Experiment code</h2>
-      <div className="coding-controls"><button className="button" onClick={() => download(source)}>Download Python file</button>
-        <label>Open Python file <input type="file" accept=".py,text/plain" disabled={sourceLocked} onChange={async event => {
+      <div className="coding-controls"><Explained action="coding-laboratory.editor.download">
+        {control => <button {...control} className="button" onClick={() => download(source)}>Download Python file</button>}
+      </Explained>
+        <Explained id="coding-laboratory.editor.open">
+        {control => <label>Open Python file <input {...control} type="file" accept=".py,text/plain" disabled={sourceLocked} onChange={async event => {
           const file = event.target.files?.[0];
           event.target.value = "";
           if (!file) return;
@@ -313,20 +321,38 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
           try { edit(await file.text()); setError(""); }
           catch { setError("This Python file could not be opened."); }
           finally { setOpening(false); }
-        }} /></label>
+        }} /></label>}
+        </Explained>
       </div>
       <PythonEditor source={source} locked={sourceLocked} breakpoints={breakpoints} paused={paused?.line} onChange={edit} onBreakpoint={toggle} />
-      <div className="coding-controls"><label>Breakpoint line <input type="number" min="1" value={line} disabled={sourceLocked} onChange={e => setLine(e.target.value)} /></label>
-        <button className="button" disabled={sourceLocked} onClick={() => toggle(Number(line))}>Toggle breakpoint</button></div>
+      <div className="coding-controls"><Explained id="coding-laboratory.editor.breakpoint_line">
+        {control => <label>Breakpoint line <input {...control} type="number" min="1" value={line} disabled={sourceLocked} onChange={e => setLine(e.target.value)} /></label>}
+      </Explained>
+        <Explained action="coding-laboratory.editor.toggle_breakpoint">
+          {control => <button {...control} className="button" disabled={sourceLocked} onClick={() => toggle(Number(line))}>Toggle breakpoint</button>}
+        </Explained></div>
       <p>Breakpoints: {breakpoints.join(", ") || "none"}. You can also select line numbers in the margin. Editing clears breakpoints.</p>
     </section>
     {ready && <section className="section"><h2>Python debugger</h2>
       <div className="coding-controls">
-        <button className="button button--primary" disabled={busy || sourceLocked || !source.trim()} onClick={() => void execute("run")}>Run Python</button>
-        <button className="button" disabled={busy || sourceLocked || !source.trim()} onClick={() => void execute("run", true)}>Debug Python</button>
-        {(["step", "next", "continue"] as const).map((action, index) => <button key={action} className="button" disabled={busy || !paused}
-          onClick={() => void execute(action)}>{["Step into", "Step over", "Continue"][index]}</button>)}
-        <button className="button" disabled={!session || stopping} onClick={() => void stop()}>Stop</button>
+        <Explained action="coding-laboratory.runner.run">
+          {control => <button {...control} className="button button--primary" disabled={busy || sourceLocked || !source.trim()} onClick={() => void execute("run")}>Run Python</button>}
+        </Explained>
+        <Explained action="coding-laboratory.runner.debug">
+          {control => <button {...control} className="button" disabled={busy || sourceLocked || !source.trim()} onClick={() => void execute("run", true)}>Debug Python</button>}
+        </Explained>
+        <Explained action="coding-laboratory.runner.step_into">
+          {control => <button {...control} className="button" disabled={busy || !paused} onClick={() => void execute("step")}>Step into</button>}
+        </Explained>
+        <Explained action="coding-laboratory.runner.step_over">
+          {control => <button {...control} className="button" disabled={busy || !paused} onClick={() => void execute("next")}>Step over</button>}
+        </Explained>
+        <Explained action="coding-laboratory.runner.continue">
+          {control => <button {...control} className="button" disabled={busy || !paused} onClick={() => void execute("continue")}>Continue</button>}
+        </Explained>
+        <Explained action="coding-laboratory.runner.stop">
+          {control => <button {...control} className="button" disabled={!session || stopping} onClick={() => void stop()}>Stop</button>}
+        </Explained>
       </div>
       <p>Each run starts a fresh CPU container. It has three minutes, including time paused, and loses its working files when it stops.</p>
       <p role="status">{stopping ? "Stopping Python…" : status || "Ready to run."}</p>

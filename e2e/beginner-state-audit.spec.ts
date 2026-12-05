@@ -61,8 +61,8 @@ test("keeps the coding exercise editable when the runner is unavailable or clean
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/coding-laboratory");
   await expect(page.getByText("The runner is unavailable. Your edits are still here.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Run Python" })).toHaveCount(0);
-  await page.getByLabel("Open Python file").setInputFiles({
+  await expect(page.getByRole("button", { name: "Run Python", exact: true })).toHaveCount(0);
+  await page.getByLabel("Open Python file", { exact: true }).setInputFiles({
     name: "audited_signal.py", mimeType: "text/plain", buffer: Buffer.from("print('authored signal')\n"),
   });
   const editor = page.getByLabel("Experiment Python source");
@@ -71,7 +71,7 @@ test("keeps the coding exercise editable when the runner is unavailable or clean
   await page.getByRole("button", { name: "Check runner" }).press("Enter");
   await expect(page.getByText(/The runner cannot yet confirm that its previous Python workspace/)).toBeVisible();
   await expect(editor).toContainText("authored signal");
-  await expect(page.getByRole("button", { name: "Debug Python" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Debug Python", exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({ path: info.outputPath("coding-editor-cleanup-390.png"), animations: "disabled" });
   expect(execution).toEqual([]);

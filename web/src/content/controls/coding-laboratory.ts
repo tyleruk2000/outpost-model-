@@ -1,0 +1,132 @@
+/**
+ * Coding laboratory (`/coding-laboratory`, and the helper's own page): the Python
+ * editor and the runner that executes it in a disposable Docker container. Written
+ * from `web/src/features/coding-laboratory/CodingLaboratory.tsx`, the runner in
+ * `server/modellab/coding_laboratory/` and the program inside the container,
+ * `runtime/coding-laboratory/worker.py`.
+ */
+
+import type { ControlExplanation } from "./types";
+
+const NO_REASON = "The code records no reason for this default.";
+const CONTAINER = "Each run gets a new container from the local image modellab-coding:1 with no network, a read-only file system, 1 CPU, 1 GiB of memory, 64 processes and 32 MiB of temporary files (server/modellab/coding_laboratory/session.py container_arguments). It is closed after 3 minutes, paused time included, or after 128 KiB of output.";
+
+export const codingLaboratoryControls = {
+  "coding-laboratory.runner.key": {
+    kind: "setting",
+    label: "Local session key",
+    short: "The key the lab printed as \"Coding runner key\" when it started with the runner on. Every runner command carries it, and the lab refuses commands whose key differs.",
+    choices: [
+      ["The printed key", "Unlock runner succeeds and the Run and Debug buttons appear."],
+      ["Any other text", "Refused: \"Enter the current runner key printed on the lab computer.\" If a later command is refused this way, the page forgets the key and asks again."],
+    ],
+    defaultValue: "Empty",
+    defaultWhy: `${NO_REASON} Observed, not a reason: the page never fills the key in; it is only in the terminal on the lab's computer.`,
+    range: "Spaces at either end are removed and an empty key cannot be sent. The lab makes a new key at every start (secrets.token_urlsafe(32), 43 characters), so a key from an earlier start is refused. The runner also refuses any address it was not started for, whatever the key; by default only 127.0.0.1. Unlike the access token, refused keys are not counted or slowed down.",
+    term: null,
+    noTermReason: "The lab's own key for its runner. It is separate from the access token used for network mode.",
+    notMeasured: "A secret to type, not an amount.",
+    source: "web/src/features/coding-laboratory/CodingLaboratory.tsx unlock, control; server/modellab/coding_laboratory/bridge.py Bridge.admit; server/modellab/coding_laboratory/launcher.py launch_runner",
+  },
+  "coding-laboratory.runner.unlock": {
+    kind: "action",
+    label: "Unlock runner",
+    does: "Sends the key to the lab's runner and, if it matches, shows the Run and Debug buttons. It runs no Python and starts no container.",
+    undo: "Nothing to undo. Reloading the page forgets the key.",
+    connectsOut: false,
+    source: "web/src/features/coding-laboratory/CodingLaboratory.tsx unlock; server/modellab/coding_laboratory/bridge.py control",
+  },
+  "coding-laboratory.editor.download": {
+    kind: "action",
+    label: "Download Python file",
+    does: "Saves the editor's current text as experiment.py through your browser's download. The file is made in this page; nothing is sent to the lab.",
+    undo: "Delete the downloaded file. The editor is not changed.",
+    connectsOut: false,
+    source: "web/src/features/coding-laboratory/CodingLaboratory.tsx download",
+  },
+  "coding-laboratory.editor.open": {
+    kind: "setting",
+    label: "Open Python file",
+    short: "Reads a Python file from this computer into the editor, replacing all of its text. The file is read in the browser and is not sent anywhere until you run it.",
+    choices: [
+      ["A file of up to 32 KiB", "Replaces the editor's text without asking, and clears the breakpoints, the output and the paused values. Download the current text first if you want to keep it."],
+      ["A larger file", "Refused with \"Open a Python file of up to 32 KiB.\" The editor keeps its text."],
+    ],
+    defaultValue: "No file: the editor starts with the bundled tiny_model.py",
+    defaultWhy: "The walkthrough on this page follows the bundled example (web/src/features/coding-laboratory/CodingLaboratory.tsx ExerciseWalkthrough), so the editor starts with it.",
+    range: "Files ending .py or plain text, up to 32,768 bytes (the runner refuses longer source too, server/modellab/coding_laboratory/commands.py Run). Disabled while a run is open. The contents are not checked when opened; Python reports any error when it runs.",
+    term: null,
+    noTermReason: "Opening a file has no special name.",
+    notMeasured: "A choice of file, not an amount.",
+    source: "web/src/features/coding-laboratory/CodingLaboratory.tsx CodingLaboratory (the file input) and edit",
+  },
+  "coding-laboratory.editor.breakpoint_line": {
+    kind: "setting",
+    label: "Breakpoint line",
+    short: "The line number that Toggle breakpoint adds or removes. Debug Python pauses before running a line with a breakpoint.",
+    up: "A later line in the file.",
+    down: "An earlier line, down to line 1.",
+    defaultValue: "1",
+    defaultWhy: `${NO_REASON}`,
+    range: "A whole number from 1 to the number of lines in the editor, and at most 32 breakpoints; the page refuses anything else (\"Choose a line inside this file.\", \"Use up to 32 breakpoints.\"). A line with no Python statement (blank, a comment) is accepted here but makes Debug stop with \"Line N has no executable Python statement.\" A breakpoint on the empty line after a final line break is accepted here but refused by the runner (\"Check the session, source and breakpoints.\"). Editing the code clears every breakpoint.",
+    term: "Breakpoint",
+    notMeasured: "A position in the file, not an amount.",
+    source: "web/src/features/coding-laboratory/CodingLaboratory.tsx toggle; server/modellab/coding_laboratory/commands.py fields; runtime/coding-laboratory/worker.py main",
+  },
+  "coding-laboratory.editor.toggle_breakpoint": {
+    kind: "action",
+    label: "Toggle breakpoint",
+    does: "Adds a breakpoint at Breakpoint line, or removes it if that line has one. Clicking a line number in the margin does the same.",
+    undo: "Press it again on the same line. Breakpoints live in this page until you edit the code, which clears them.",
+    connectsOut: false,
+    source: "web/src/features/coding-laboratory/CodingLaboratory.tsx toggle",
+  },
+  "coding-laboratory.runner.run": {
+    kind: "action",
+    label: "Run Python",
+    does: `Sends the editor's text to the lab, which runs it from start to end in a new container and shows what it printed. Breakpoints are ignored. ${CONTAINER}`,
+    undo: "Nothing is saved: the container and its files are removed when the run ends. Anything the code printed stays in Output until the next run.",
+    connectsOut: false,
+    source: "web/src/features/coding-laboratory/CodingLaboratory.tsx execute; server/modellab/coding_laboratory/helper.py command; server/modellab/coding_laboratory/session.py",
+  },
+  "coding-laboratory.runner.debug": {
+    kind: "action",
+    label: "Debug Python",
+    does: `Runs the editor's text under Python's debugger (pdb) in a new container. It pauses before the first statement and at each breakpoint, and shows the paused function's variables (up to 32 names, 16 cells of each array). ${CONTAINER}`,
+    undo: "Nothing is saved. Stop ends the run and removes the container.",
+    connectsOut: false,
+    source: "web/src/features/coding-laboratory/CodingLaboratory.tsx execute; runtime/coding-laboratory/worker.py LessonDebugger",
+  },
+  "coding-laboratory.runner.step_into": {
+    kind: "action",
+    label: "Step into",
+    does: "Runs the highlighted line and pauses at the next line that runs in your file, inside a function it calls if that function is in your file (pdb's step). Code from other files, such as PyTorch, runs without pausing.",
+    undo: "Python cannot run backwards. To see a line again, Stop and debug from the start.",
+    connectsOut: false,
+    source: "runtime/coding-laboratory/worker.py LessonDebugger.interaction; web/src/features/coding-laboratory/CodingLaboratory.tsx execute",
+  },
+  "coding-laboratory.runner.step_over": {
+    kind: "action",
+    label: "Step over",
+    does: "Runs the highlighted line, including any function it calls, and pauses at the next line of the same function, or where that function returns (pdb's next).",
+    undo: "Python cannot run backwards. To see a line again, Stop and debug from the start.",
+    connectsOut: false,
+    source: "runtime/coding-laboratory/worker.py LessonDebugger.interaction; web/src/features/coding-laboratory/CodingLaboratory.tsx execute",
+  },
+  "coding-laboratory.runner.continue": {
+    kind: "action",
+    label: "Continue",
+    does: "Runs on until the next breakpoint, or to the end of the file if there is none (pdb's continue).",
+    undo: "Python cannot run backwards. To see a line again, Stop and debug from the start.",
+    connectsOut: false,
+    source: "runtime/coding-laboratory/worker.py LessonDebugger.interaction; web/src/features/coding-laboratory/CodingLaboratory.tsx execute",
+  },
+  "coding-laboratory.runner.stop": {
+    kind: "action",
+    label: "Stop",
+    does: "Ends the open run: the lab stops its container and removes it with its working files. The page keeps trying for up to 15 seconds and says whether the stop was confirmed.",
+    undo: "Cannot be undone. The editor's text is kept, so you can run again from the start.",
+    connectsOut: false,
+    source: "web/src/features/coding-laboratory/CodingLaboratory.tsx stop; server/modellab/coding_laboratory/helper.py command; server/modellab/coding_laboratory/session.py Session.close",
+  },
+} as const satisfies Record<string, ControlExplanation>;
