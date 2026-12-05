@@ -1,13 +1,48 @@
 # Settings inventory
 
 A working record for developers, not a learner guide. It lists every control in the web
-app and says, for each, what it does in the code and how much of the owner's rule it meets
-today: "I don't want a setting that doesn't explain exactly what it does." This is step 1
-of that work, the audit. Nothing here changes the app.
+app and says, for each, what it does in the code and how much of the owner's rule it met
+on 5 December 2026: "I don't want a setting that doesn't explain exactly what it does."
+The tables below are that audit, as it was read; the mechanism that came out of it is
+described first.
 
-It lives in `docs/superpowers/` with the plans and hand-overs, not in `docs/`:
-`server/tests/test_guides.py` requires every other Markdown file under `docs/` to be in the
-Guides catalogue, and this file is not for learners.
+## The mechanism, and what is still to do
+
+- **The registry.** `web/src/content/controls/` holds one explanation per control id, in
+  one file per feature (`train.ts` first), gathered by `index.ts`. The type
+  (`types.ts`) makes every part of the rule a required field: `short` (what it changes,
+  naming the mechanism), `up` and `down` or `choices`, `defaultValue` and `defaultWhy`,
+  `range`, `term` (checked against `docs/glossary.md`; `null` needs a `noTermReason`),
+  `measured` (recorded, live or the server's own text) or `notMeasured` with the reason,
+  and `source`. A button that acts has `does`, `undo`, `connectsOut` and `source`.
+  `web/src/content/controls/README.md` says how to write and wire an entry.
+- **One component.** `web/src/components/ControlHelp.tsx`, built from `ContextHelp`: the
+  short line always visible and read with the control through `aria-describedby`, the
+  rest one action away in the in-flow `ContextHelp` panel (keyboard, click and touch;
+  Escape returns focus; no fetch). `<Explained id="…">` wraps a field and sets
+  `data-explain` (or `data-action` for a button that acts) on the control. It replaced
+  pattern H1 (`settingGuidance`/`ControlAdvice`, deleted); the server's own field text,
+  which H1 used to hide, is now shown as the measurement where an entry says it holds
+  one (context length, gradient clipping, the break-it switches).
+- **The drift tests.** `web/src/content/controls/controls.test.ts` runs
+  `scripts/settings_inventory.mjs` over `web/src` and fails on a control or acting button
+  that is neither linked to the registry nor on the pending list, on an empty field, a
+  term missing from the glossary, an unused entry, or a stale `registry.json`.
+  `server/tests/test_controls_registry.py` checks every model kind's server-defined
+  fields against `registry.json`: each is explained or pending, and the entry's label,
+  default, limits and choices agree with the server.
+- **The pending list.** `web/src/content/controls/pending.json` lists what is not yet
+  explained, by file, component, control type and label (no line numbers). It may only
+  shrink: the test fails when a listed control no longer needs to be there. On
+  5 December 2026, after the Train GPT form (34 settings, the start button and "About
+  20 across the run"), **963 controls and buttons and 22 server fields** were pending.
+  The count includes buttons that only navigate or show something; each needs either an
+  entry or a `data-no-explain` reason. When the list is empty it is deleted, with its
+  branch in both tests.
+
+The rest of this record is the audit as read on 5 December, kept for the line-by-line
+findings that the remaining screens will be explained from. The help pattern names
+(H1 to H9) and the gaps describe the app before the mechanism above.
 
 ## How this was counted
 
