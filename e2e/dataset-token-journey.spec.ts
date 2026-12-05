@@ -87,7 +87,7 @@ test("reads an authored dataset and traces its saved text through three fitted t
   await expect(page.getByRole("table", { name: "Files", exact: true })).toContainText("North station");
   await capture(page.locator(".dataset-stats").locator("section").first(), "statistics");
   const search = page.getByRole("region", { name: "Search the text" });
-  const find = search.getByRole("button", { name: "Search text" });
+  const find = search.getByRole("button", { name: "Search text", exact: true });
   await expect(find).toBeDisabled();
   await search.getByRole("textbox", { name: "Word or phrase" }).fill("moon");
   await search.getByRole("combobox", { name: "Search in", exact: true }).selectOption("val");
@@ -159,7 +159,7 @@ test("reads an authored dataset and traces its saved text through three fitted t
     const currentNote = await viewer.getByText("Current saved training text", { exact: true }).evaluate(node => node.parentElement?.textContent);
     const result = page.waitForResponse(response => response.url().includes(`${tokeniserPath}/encode?with_revision=true`)
       && response.request().postDataJSON().text === training);
-    await viewer.getByRole("button", { name: "Tokenise this page" }).press("Enter");
+    await viewer.getByRole("button", { name: "Tokenise this page", exact: true }).press("Enter");
     const encoded = await (await result).json();
     expect(encoded.revision).toBe(vocab.revision);
     await expect(viewer.getByText(/A token is one piece of text/)).toBeVisible();
@@ -204,7 +204,7 @@ test("reads an authored dataset and traces its saved text through three fitted t
     await expect(source).toHaveJSProperty("textContent", validation);
     const heldBack = page.waitForResponse(response => response.url().includes(`${tokeniserPath}/encode?with_revision=true`)
       && response.request().postDataJSON().text === validation);
-    await viewer.getByRole("button", { name: "Tokenise this page" }).press("Enter");
+    await viewer.getByRole("button", { name: "Tokenise this page", exact: true }).press("Enter");
     const valEncoded = await (await heldBack).json();
     expect(valEncoded.revision).toBe(vocab.revision);
     const valToken = valEncoded.tokens[0];

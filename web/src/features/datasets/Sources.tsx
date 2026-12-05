@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { systemQuery } from "../../api/queries";
 import { ContextHelp } from "../../components/ContextHelp";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { FolderPicker } from "../access/FolderPicker";
 import { OutpostMcpSource } from "./OutpostMcpSource";
@@ -12,7 +13,7 @@ import { UploadSources } from "./UploadSources";
 import { locationsQuery } from "../storage/locations";
 import { defaultSourceQuery } from "./queries";
 
-import { type AddSource, type SourcePickerProps, ColumnField, SourceField, columnFrom } from "./SourceFields";
+import { type AddSource, type SourcePickerProps, ColumnField, columnFrom } from "./SourceFields";
 
 const sourceNames = {
   folder: "Folder", sample: "Built-in sample", text: "Paste text", upload: "Upload files or ZIP",
@@ -35,22 +36,30 @@ function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
   const locationPath = locations.data?.locations.find(item => item.id === location)?.path;
   const normalised = "." + extra.trim().replace(/^\./, "").toLowerCase();
   const canAdd = /^\.[a-z0-9_+-]{1,16}$/.test(normalised) && !extensions.includes(normalised);
+  const removeExtension = useExplained("datasets.source.remove_extension", "action");
   const addExtension = () => { if (canAdd) { setExtensions([...extensions, normalised]); setExtra(""); } };
   return <>
-    <label className="field"><span className="field__label">Source location</span>
-      <select className="field__input" value={location} name="location_id"
-        onChange={event => { setLocation(event.target.value); setTyped(null); }}>
-        <option value="">Folder on this machine</option>
-        {locations.data?.locations.filter(item => item.id !== "local").map(item =>
-          <option key={item.id} value={item.id} disabled={!item.connected}>{item.name}{item.connected ? "" : " (disconnected)"}</option>)}
-      </select>
-    </label>
+    <Explained id="datasets.source.location">
+      {control => <label className="field"><span className="field__label">Source location</span>
+        <select {...control} className="field__input" value={location} name="location_id"
+          onChange={event => { setLocation(event.target.value); setTyped(null); }}>
+          <option value="">Folder on this machine</option>
+          {locations.data?.locations.filter(item => item.id !== "local").map(item =>
+            <option key={item.id} value={item.id} disabled={!item.connected}>{item.name}{item.connected ? "" : " (disconnected)"}</option>)}
+        </select>
+      </label>}
+    </Explained>
     {locations.isPending && <p role="status">Reading registered locations…</p>}
-    {locations.isError && <p className="field__help">Could not read registered locations. <button type="button" className="button" onClick={() => void locations.refetch()}>Try locations again</button></p>}
+    {locations.isError && <div><p className="field__help">Could not read registered locations.</p>
+      <Explained action="datasets.source.retry_locations">
+        {control => <button {...control} type="button" className="button" onClick={() => void locations.refetch()}>Try locations again</button>}
+      </Explained></div>}
     {location && <>
-      <label className="field"><span className="field__label">Original files</span>
-        <select name="storage_mode" className="field__input"><option value="in_place">Read in place</option>
-          <option value="copy">Copy into the lab</option></select></label>
+      <Explained id="datasets.source.storage_mode">
+        {control => <label className="field"><span className="field__label">Original files</span>
+          <select {...control} name="storage_mode" className="field__input"><option value="in_place">Read in place</option>
+            <option value="copy">Copy into the lab</option></select></label>}
+      </Explained>
       <p className="field__help">Read in place leaves your files on this drive. The originals must stay connected whenever the lab uses this dataset.
         Copy into the lab keeps a separate copy of each selected file so you can unplug the drive.</p>
       <details><summary>What will training read?</summary><p>For a linked folder containing plain text without cleaning, the lab reads the original files to make token IDs.
@@ -59,8 +68,15 @@ function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
     </>}
     {network ? (!location || locationPath ? <FolderPicker key={`${location}:${locationPath ?? ""}`} onReady={onReady} roots={roots} location={locationPath} />
       : <p role="status">Choose a connected source location.</p>) :
-    <SourceField label={location ? "Folder within the location" : "Folder"} name="path" required value={path} onChange={event => setTyped(event.target.value)}
-      aria-describedby={note} spellCheck={false} />}
+    location ? <Explained id="datasets.source.folder_in_location">
+      {control => <label className="field"><span className="field__label">Folder within the location</span>
+        <input {...control} className="field__input" name="path" required value={path} onChange={event => setTyped(event.target.value)}
+          aria-describedby={`${control["aria-describedby"]} ${note}`} spellCheck={false} /></label>}
+    </Explained> : <Explained id="datasets.source.folder">
+      {control => <label className="field"><span className="field__label">Folder</span>
+        <input {...control} className="field__input" name="path" required value={path} onChange={event => setTyped(event.target.value)}
+          aria-describedby={`${control["aria-describedby"]} ${note}`} spellCheck={false} /></label>}
+    </Explained>}
     <p id={note} className="field__help">
       {network
         ? "Choose a shared folder on the computer running Model lab. "
@@ -72,15 +88,21 @@ function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
         "To use the suggested folder, clone Outpost beside this repository. You can also choose another folder. "}
       The lab reads Markdown, plain text, HTML, PDF, EPUB, DOCX, ODT, Org, reStructuredText, TeX, CSV and JSON lines under this folder.
     </p>
-    <label className="field"><span className="field__label">Extra extension</span>
-      <input className="field__input" value={extra} placeholder=".py" onChange={event => setExtra(event.target.value)}
-        onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); addExtension(); } }} />
-    </label>
-    <div className="source-chips">
-      <button className="button button--small" type="button" disabled={!canAdd} onClick={addExtension}>Add extension</button>
+    <Explained id="datasets.source.extension">
+      {control => <label className="field"><span className="field__label">Extra extension</span>
+        <input {...control} className="field__input" value={extra} placeholder=".py" onChange={event => setExtra(event.target.value)}
+          onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); addExtension(); } }} />
+      </label>}
+    </Explained>
+    <Explained action="datasets.source.add_extension">
+      {control => <button {...control} className="button button--small" type="button" disabled={!canAdd} onClick={addExtension}>Add extension</button>}
+    </Explained>
+    {extensions.length > 0 && <div className="source-chips">
       {extensions.map(ext => <button key={ext} type="button" className="button button--small" aria-label={`Remove ${ext}`}
+        data-action="datasets.source.remove_extension" aria-describedby={removeExtension.control["aria-describedby"]}
         onClick={() => setExtensions(extensions.filter(item => item !== ext))}>{ext} ×</button>)}
-    </div>
+    </div>}
+    {extensions.length > 0 && <ControlHelp {...removeExtension.help} />}
     <ColumnField />
   </>;
 }
@@ -142,53 +164,93 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
     {kind === "folder" && <FolderFields network={usesPicker} roots={roots} onReady={setFolderReady} extensions={extensions} setExtensions={setExtensions} />}
     {kind === "sample" && <p>The built-in sample is already on this machine.</p>}
     {kind === "text" && <>
-      <SourceField label="Title" name="title" required maxLength={200} />
-      <label className="field"><span className="field__label">Text</span>
-        <textarea className="field__input" name="text" rows={5} required /></label>
+      <Explained id="datasets.source.title">
+        {control => <label className="field"><span className="field__label">Title</span>
+          <input {...control} className="field__input" name="title" required maxLength={200} /></label>}
+      </Explained>
+      <Explained id="datasets.source.text">
+        {control => <label className="field"><span className="field__label">Text</span>
+          <textarea {...control} className="field__input" name="text" rows={5} required /></label>}
+      </Explained>
     </>}
     {kind === "site" && <>
-      <SourceField label="Starting web address" type="url" name="address" required maxLength={2000} />
-      <SourceField label="Path prefix" name="prefix" required defaultValue="/" maxLength={2000} />
-      <SourceField label="Maximum pages" name="pages" type="number" defaultValue={200} min={1} max={2000} required />
+      <Explained id="datasets.source.start_url">
+        {control => <label className="field"><span className="field__label">Starting web address</span>
+          <input {...control} className="field__input" type="url" name="address" required maxLength={2000} /></label>}
+      </Explained>
+      <Explained id="datasets.source.path_prefix">
+        {control => <label className="field"><span className="field__label">Path prefix</span>
+          <input {...control} className="field__input" name="prefix" required defaultValue="/" maxLength={2000} /></label>}
+      </Explained>
+      <Explained id="datasets.source.max_pages">
+        {control => <label className="field"><span className="field__label">Maximum pages</span>
+          <input {...control} className="field__input" name="pages" type="number" defaultValue={200} min={1} max={2000} required /></label>}
+      </Explained>
       <p className="field__help">Make dataset reads the site's robots rules and requests linked pages on the same host under this path.
         Check the site's terms and copyright before you start.</p>
     </>}
     {kind === "outpost" && <>
-      {usesPicker ? <FolderPicker onReady={setFolderReady} roots={roots} /> : <SourceField label="Outpost data folder" name="path" required />}
-      <SourceField label="Notes export inside the folder (optional)" name="notes" />
+      {usesPicker ? <FolderPicker onReady={setFolderReady} roots={roots} /> : <Explained id="datasets.source.outpost_folder">
+        {control => <label className="field"><span className="field__label">Outpost data folder</span>
+          <input {...control} className="field__input" name="path" required /></label>}
+      </Explained>}
+      <Explained id="datasets.source.outpost_notes">
+        {control => <label className="field"><span className="field__label">Notes export inside the folder (optional)</span>
+          <input {...control} className="field__input" name="notes" /></label>}
+      </Explained>
       <p className="field__help">Choose the Outpost data folder on the computer running Model lab. The lab reads the books, documents, saved pages and exported notes on disk.</p>
     </>}
     {kind === "export" && <>
-      {usesPicker ? <FolderPicker onReady={setFolderReady} roots={roots} /> : <SourceField label="Exported dataset folder" name="path" required />}
+      {usesPicker ? <FolderPicker onReady={setFolderReady} roots={roots} /> : <Explained id="datasets.source.export_folder">
+        {control => <label className="field"><span className="field__label">Exported dataset folder</span>
+          <input {...control} className="field__input" name="path" required /></label>}
+      </Explained>}
       <p className="field__help">Choose an unpacked Model lab dataset export on the lab computer. It brings its prepared Train and Validation splits with it.</p>
     </>}
     {kind === "zim" && <>
-      <SourceField label="ZIM archive path" name="path" required />
-      <label className="field"><span className="field__label">Choose articles by</span>
-        <select className="field__input" value={selection} onChange={event => setSelection(event.target.value)}>
-          <option value="article_count">Article count</option><option value="title_prefix">Title prefix</option>
-          <option value="titles">List of titles</option>
-        </select>
-      </label>
-      {selection === "article_count" && <SourceField label="Article count" name="count" type="number" defaultValue={100} min={1} max={2000} required />}
-      {selection === "title_prefix" && <SourceField label="Title prefix" name="prefix" maxLength={512} required />}
-      {selection === "titles" && <label className="field"><span className="field__label">Article titles, one per line</span>
-        <textarea className="field__input" name="titles" rows={4} required /></label>}
+      <Explained id="datasets.source.zim_path">
+        {control => <label className="field"><span className="field__label">ZIM archive path</span>
+          <input {...control} className="field__input" name="path" required /></label>}
+      </Explained>
+      <Explained id="datasets.source.zim_selection">
+        {control => <label className="field"><span className="field__label">Choose articles by</span>
+          <select {...control} className="field__input" value={selection} onChange={event => setSelection(event.target.value)}>
+            <option value="article_count">Article count</option><option value="title_prefix">Title prefix</option>
+            <option value="titles">List of titles</option>
+          </select>
+        </label>}
+      </Explained>
+      {selection === "article_count" && <Explained id="datasets.source.zim_count">
+        {control => <label className="field"><span className="field__label">Article count</span>
+          <input {...control} className="field__input" name="count" type="number" defaultValue={100} min={1} max={2000} required /></label>}
+      </Explained>}
+      {selection === "title_prefix" && <Explained id="datasets.source.zim_prefix">
+        {control => <label className="field"><span className="field__label">Title prefix</span>
+          <input {...control} className="field__input" name="prefix" maxLength={512} required /></label>}
+      </Explained>}
+      {selection === "titles" && <Explained id="datasets.source.zim_titles">
+        {control => <label className="field"><span className="field__label">Article titles, one per line</span>
+          <textarea {...control} className="field__input" name="titles" rows={4} required /></label>}
+      </Explained>}
       <p className="field__help">The archive and zimdump (from zim-tools) must be on the computer running Model lab. The lab reads only the selection above.</p>
     </>}
-    <button className="button" type="submit" disabled={usesPicker && !folderReady}>Add source</button>
+    <Explained action="datasets.source.add_local">
+      {control => <button {...control} className="button" type="submit" disabled={usesPicker && !folderReady}>Add source</button>}
+    </Explained>
   </form>;
 }
 
 function OutpostSource({ onAdd, addedPassages }: SourcePickerProps) {
   const [mode, setMode] = useState("address");
   return <>
-    <label className="field"><span className="field__label">Outpost source</span>
-      <select className="field__input" value={mode} onChange={event => setMode(event.target.value)}>
-        <option value="address">Connect by address</option>
-        <option value="folder">Read a local folder</option>
-      </select>
-    </label>
+    <Explained id="datasets.source.outpost_mode">
+      {control => <label className="field"><span className="field__label">Outpost source</span>
+        <select {...control} className="field__input" value={mode} onChange={event => setMode(event.target.value)}>
+          <option value="address">Connect by address</option>
+          <option value="folder">Read a local folder</option>
+        </select>
+      </label>}
+    </Explained>
     {mode === "address" ? <>
       <p className="field__help">Outpost must be running and its library tools must be reachable from the lab computer. Once you add a passage, the build uses its saved copy.</p>
       <OutpostMcpSource onAdd={onAdd} addedPassages={addedPassages} />
@@ -237,11 +299,13 @@ export function Sources({ onAdd, addedPassages, onImportPending, showUploads = 0
     </div>
     <div role="tabpanel" id={group + "-panel-0"} aria-labelledby={group + "-tab-0"} hidden={hub}>
       {!hub && <div className="form-panel__form">
-      <label className="field"><span className="field__label">Source type</span>
-        <select className="field__input" value={kind} onChange={event => setKind(event.target.value as Kind)}>
-          {Object.entries(sourceNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </label>
+      <Explained id="datasets.source.type">
+        {control => <label className="field"><span className="field__label">Source type</span>
+          <select {...control} className="field__input" value={kind} onChange={event => setKind(event.target.value as Kind)}>
+            {Object.entries(sourceNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>}
+      </Explained>
       <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
         <p className="field__help">Choose by where the text is now and how the lab can read it.</p>
         <ContextHelp term="choosing a source">

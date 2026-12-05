@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import type { DatasetInfo } from "../../api/types";
 import { fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
+import { expectEveryControlExplained } from "../../test/explained";
 import { Stats } from "./Stats";
 
 const sample: DatasetInfo = {
@@ -59,6 +60,7 @@ it("searches private text only on submit, continues a partial search, and shows 
   await userEvent.type(screen.getByRole("textbox", { name: "Word or phrase" }), "café");
   expect(calls).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Search text" }));
+  expectEveryControlExplained();
   await userEvent.click(await screen.findByRole("button", { name: "Search next part" }));
   expect((await screen.findByText("Café", { selector: "mark" })).parentElement).toHaveTextContent("A real Café here.");
   expect(screen.queryByRole("button", { name: "Search next part" })).toBeNull();

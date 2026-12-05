@@ -101,3 +101,8 @@
 .archive-upload__table td { overflow-wrap: anywhere; vertical-align: top; }
 .source-files > li { min-inline-size: 0; }
 .source-files > li > span { overflow-wrap: anywhere; }
+
+/* An explained button keeps its own width; its short line sits below it. */
+.form-panel__form .explained > .button,
+.dataset-builder .explained > .button,
+.hub-stack .explained > .button { justify-self: start; }

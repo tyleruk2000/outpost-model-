@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { api } from "../../api/client";
@@ -16,6 +17,8 @@ function focusBackButton(button: HTMLButtonElement | null) {
 
 export function HubSource({ onAdd }: { onAdd: AddHubSource }) {
   const [query, setQuery] = useState("");
+  const searchHelp = useId();
+  const openHelp = useExplained("datasets.hub.open", "action");
   const [found, setFound] = useState<HubSearch | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
   const [selection, setSelection] = useState<HubSelection | null>(null);
@@ -78,19 +81,27 @@ export function HubSource({ onAdd }: { onAdd: AddHubSource }) {
   }
 
   return <section className="hub-stack" aria-label="From Hugging Face">
-    <label className="field">
-      <span className="field__label">Search Hugging Face datasets</span>
-      <input className="field__input" type="search" maxLength={200} value={query}
-        onChange={e => { returnToResult.current = null; clearDetail(); setFound(null); setQuery(e.target.value); }}
-        onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void search(); } }} />
-      <span className="field__help">Search sends your words to Hugging Face. Opening a result asks the Hub and its dataset viewer for the card, sizes and first 20 rows.</span>
-    </label>
-    <button type="button" className="button" disabled={!query.trim() || (busy && !target)} onClick={() => void search()}>Search the Hub</button>
+    <Explained id="datasets.hub.query">
+      {control => <>
+        <label className="field">
+          <span className="field__label">Search Hugging Face datasets</span>
+          <input {...control} className="field__input" type="search" maxLength={200} value={query}
+            aria-describedby={`${control["aria-describedby"]} ${searchHelp}`}
+            onChange={e => { returnToResult.current = null; clearDetail(); setFound(null); setQuery(e.target.value); }}
+            onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void search(); } }} />
+        </label>
+        <p className="field__help" id={searchHelp}>Search sends your words to Hugging Face. Opening a result asks the Hub and its dataset viewer for the card, sizes and first 20 rows.</p>
+      </>}
+    </Explained>
+    <Explained action="datasets.hub.search">
+      {control => <button {...control} type="button" className="button" disabled={!query.trim() || (busy && !target)} onClick={() => void search()}>Search the Hub</button>}
+    </Explained>
     {!target && found && <>
       {found.filtered > 0 && <p className="note">{count(found.filtered)} {found.filtered === 1 ? "result" : "results"} left out by the public text filter.</p>}
       {found.results.length === 0 ? <Empty title="No matching datasets" hint="Try another dataset name or topic." /> :
-        <ul className="hub-results" aria-label="Search results">{found.results.map(result => <li key={result.id} className="hub-stack">
-          <button className="button hub-id" type="button" ref={el => {
+        <><ControlHelp {...openHelp.help} /><ul className="hub-results" aria-label="Search results">{found.results.map(result => <li key={result.id} className="hub-stack">
+          <button className="button hub-id" type="button" data-action="datasets.hub.open"
+            aria-describedby={openHelp.control["aria-describedby"]} ref={el => {
             if (el && returnToResult.current === result.id) {
               el.focus();
               returnToResult.current = null;
@@ -106,9 +117,11 @@ export function HubSource({ onAdd }: { onAdd: AddHubSource }) {
             <p className="note">{result.gated_reason || "This dataset requires access."}</p>
             <a href={result.url} target="_blank" rel="noreferrer">Dataset page on Hugging Face</a>
           </>}
-        </li>)}</ul>}
+        </li>)}</ul></>}
     </>}
-    {target && <button className="button button--small" type="button" ref={focusBackButton} onClick={clearDetail}>Back to results</button>}
+    {target && <Explained action="datasets.hub.back">
+      {control => <button {...control} className="button button--small" type="button" ref={focusBackButton} onClick={clearDetail}>Back to results</button>}
+    </Explained>}
     {target && detail && <>
       <header className="hub-stack">
         <h3 className="hub-id">{detail.id}</h3>
@@ -120,17 +133,21 @@ export function HubSource({ onAdd }: { onAdd: AddHubSource }) {
       </header>
       {detail.reason && <p className="note">{detail.reason}</p>}
       {detail.usable && !detail.gated && <div className="hub-picks">
-        <label className="field"><span className="field__label">Configuration</span>
-          <select className="field__input" value={target.config ?? ""} onChange={e => {
-            const next = detail.configs.find(c => c.name === e.target.value);
-            if (next) void open({ id: detail.id, config: next.name, split: next.splits[0]?.name });
-          }}>{detail.configs.map(c => <option key={c.name}>{c.name}</option>)}</select>
-        </label>
-        {config && <label className="field"><span className="field__label">Split</span>
-          <select className="field__input" value={target.split ?? ""} onChange={e => void open({ id: detail.id, config: config.name, split: e.target.value })}>
-            {config.splits.map(s => <option key={s.name}>{s.name}</option>)}
-          </select>
-        </label>}
+        <Explained id="datasets.hub.config">
+          {control => <label className="field"><span className="field__label">Configuration</span>
+            <select {...control} className="field__input" value={target.config ?? ""} onChange={e => {
+              const next = detail.configs.find(c => c.name === e.target.value);
+              if (next) void open({ id: detail.id, config: next.name, split: next.splits[0]?.name });
+            }}>{detail.configs.map(c => <option key={c.name}>{c.name}</option>)}</select>
+          </label>}
+        </Explained>
+        {config && <Explained id="datasets.hub.split">
+          {control => <label className="field"><span className="field__label">Split</span>
+            <select {...control} className="field__input" value={target.split ?? ""} onChange={e => void open({ id: detail.id, config: config.name, split: e.target.value })}>
+              {config.splits.map(s => <option key={s.name}>{s.name}</option>)}
+            </select>
+          </label>}
+        </Explained>}
       </div>}
     </>}
     {busy && <Loading label={target ? "Reading dataset details" : "Searching Hugging Face"} />}

@@ -49,9 +49,9 @@ function Rows<T>({ title, description, headings, items, cells, empty }: {
       </table>
     </TableScroll></> : <p className="section__note">{empty}</p>}
     {items.length > 50 ? <div className="dataset-stats__pager">
-      <button type="button" className="button" disabled={!first} onClick={() => setOffset(first - 50)}>Previous</button>
+      <button type="button" className="button" data-no-explain="paging" disabled={!first} onClick={() => setOffset(first - 50)}>Previous</button>
       <span role="status">{formatCount(first + 1)}–{formatCount(last)} of {formatCount(items.length)}</span>
-      <button type="button" className="button" disabled={last === items.length} onClick={() => setOffset(last)}>Next</button>
+      <button type="button" className="button" data-no-explain="paging" disabled={last === items.length} onClick={() => setOffset(last)}>Next</button>
     </div> : null}
   </section>;
 }

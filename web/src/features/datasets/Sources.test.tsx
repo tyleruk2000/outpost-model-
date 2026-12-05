@@ -3,6 +3,8 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { fakeFetch, type Route, type Routes } from "../../test/fakes";
+import { datasetsControls } from "../../content/controls/datasets";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { NewDatasetForm } from "./NewDatasetForm";
 
@@ -23,6 +25,8 @@ function open(routes: Routes = {}) {
 
 const choose = (value: string) => userEvent.selectOptions(screen.getByLabelText("Source type"), value);
 const button = (name: string) => screen.getByRole("button", { name });
+/** The Make dataset button's own explanation, which comes first in its description. */
+const makeDoes = datasetsControls["datasets.new.make"].does;
 const add = () => userEvent.click(button("Add source"));
 const type = (label: string, value: string) => userEvent.type(screen.getByLabelText(label), value);
 async function make() {
@@ -43,7 +47,8 @@ describe("New dataset sources", () => {
     expect(screen.getByText(/Check download size contacts the host/)).toBeVisible();
     expect(screen.queryByText(/unpacked Model lab dataset export/)).not.toBeInTheDocument();
     await user.click(screen.getByText("Cleaning steps", { selector: "summary" }));
-    const repeat = screen.getByLabelText(/Drop exact duplicate passages/);
+    const repeat = screen.getByLabelText("Drop exact duplicate passages");
+    expectEveryControlExplained();
     await user.click(repeat);
     const help = button("Help with cleaning steps");
     help.focus();
@@ -83,7 +88,7 @@ describe("New dataset sources", () => {
     await userEvent.click(screen.getByLabelText("Mark this dataset private"));
     expect(screen.getByText(/word for word/)).toBeVisible();
     await userEvent.click(screen.getByText("Cleaning steps", { selector: "summary" }));
-    await userEvent.click(screen.getByLabelText(/Drop exact duplicate passages/));
+    await userEvent.click(screen.getByLabelText("Drop exact duplicate passages"));
     await make();
     expect(requests).toEqual([{ name: "Collected", sources: [
       { type: "folder", path: "/home/me/outpost/docs", extensions: [".py"] },
@@ -120,18 +125,20 @@ describe("New dataset sources", () => {
     await userEvent.click(addPassage);
     expect(row.getByRole("button", { name: "Added" })).toBeDisabled();
     expect(button("Make dataset")).toBeDisabled();
-    expect(button("Make dataset")).toHaveAccessibleDescription("Enter a dataset name.");
+    expect(button("Make dataset")).toHaveAccessibleDescription(`${makeDoes} Enter a dataset name.`);
     expect(screen.getByText("Enter a dataset name.")).toBeVisible();
     await userEvent.click(button("Remove Passage 42 · Document: Test guide"));
-    expect(button("Make dataset")).toHaveAccessibleDescription("Enter a dataset name and add a source.");
+    expect(button("Make dataset")).toHaveAccessibleDescription(`${makeDoes} Enter a dataset name and add a source.`);
     await userEvent.click(row.getByRole("button", { name: "Add passage" }));
     expect(screen.getByLabelText("Mark this dataset private")).toBeChecked();
+    expectEveryControlExplained();
     await userEvent.click(button("Search"));
     await userEvent.click(screen.getByRole("button", { name: /^Passage 42/ }));
     expect(screen.getByRole("button", { name: "Added" })).toBeDisabled();
     await type("Name", "Collected");
     expect(button("Make dataset")).toBeEnabled();
-    expect(button("Make dataset")).not.toHaveAccessibleDescription();
+    // Only the button's own explanation remains: no missing field and no processor issue.
+    expect(button("Make dataset")).toHaveAccessibleDescription(makeDoes);
     await userEvent.click(button("Make dataset"));
     expect(outbound()).toHaveLength(4);
     expect(requests).toEqual([{name: "Collected", private: true, sources: [{type: "outpost_mcp", receipt_id: "0123456789ab"}]}]);
@@ -273,11 +280,11 @@ describe("New dataset sources", () => {
     expect(await screen.findByText(/too little free disk space/i)).toBeVisible();
     expect(button("Add source")).toBeDisabled();
     await userEvent.click(button("Check download size"));
-    await userEvent.click(await screen.findByLabelText(/allow this download/i));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Allow this download" }));
     await type("Web address", "2");
     expect(button("Add source")).toBeDisabled();
     await userEvent.click(button("Check download size"));
-    await userEvent.click(await screen.findByLabelText(/allow this download/i));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Allow this download" }));
     await add();
     await make();
     expect(requests).toEqual([{ name: "Collected", sources: [{ type: "url", url: "https://example.org/book2", confirmed_bytes: 80000000 }] }]);
@@ -328,7 +335,7 @@ describe("New dataset sources", () => {
     expect(fetch.mock.calls.some(([url]) => url === "/api/downloads/check")).toBe(false);
     expect(button("Add source")).toBeDisabled();
     await userEvent.click(button("Check download size"));
-    await userEvent.click(await screen.findByLabelText(/allow this download/i));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Allow this download" }));
     await add();
     await make();
     expect(requests).toEqual([{ name: "Collected", sources: [{ type: "public", id: text.id, confirmed_bytes: text.bytes }] }]);
@@ -344,7 +351,10 @@ describe("New dataset sources", () => {
     await userEvent.click(button("Check download size"));
     expect(await screen.findByText(/free disk space is unknown/i)).toBeVisible();
     expect(button("Add source")).toBeDisabled();
-    await userEvent.click(screen.getByLabelText(/unknown size, up to 2,000,012,345 bytes/));
+    const allow = screen.getByRole("checkbox", { name: "Allow this download" });
+    expect(allow).toHaveAccessibleDescription(/Size allowed: unknown, up to 2,000,012,345 bytes\./);
+    await userEvent.click(allow);
+    expectEveryControlExplained();
     await add();
     expect(screen.getByRole("list", { name: "Sources in reading order" })).toHaveTextContent("up to 2,000,012,345 bytes");
     await make();
@@ -358,7 +368,7 @@ describe("New dataset sources", () => {
     await type("Web address", "https://example.org/novel");
     await userEvent.click(button("Check download size"));
     expect(await screen.findByRole("alert")).toHaveTextContent("cannot represent this byte limit exactly");
-    expect(screen.queryByLabelText(/allow this download/i)).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Allow this download" })).toBeNull();
     expect(button("Add source")).toBeDisabled();
   });
 
@@ -488,12 +498,12 @@ it("keeps keyboard focus inside the picker when descending and returning to the 
   });
   await user.selectOptions(await screen.findByLabelText("Shared folder"), "/books");
   await user.selectOptions(await screen.findByLabelText("Subfolder"), "/books/stories");
-  expect(screen.getByText("Current folder", { exact: false })).toHaveFocus();
+  expect(screen.getByText(/^Current folder/)).toHaveFocus();
   await screen.findByText("This folder has no subfolders.");
   await user.tab();
   expect(button("Up one folder")).toHaveFocus();
   await user.keyboard("{Enter}");
-  expect(screen.getByText("Current folder", { exact: false })).toHaveFocus();
+  expect(screen.getByText(/^Current folder/)).toHaveFocus();
   const subfolder = await screen.findByLabelText("Subfolder");
   await user.tab();
   expect(subfolder).toHaveFocus();
@@ -591,8 +601,8 @@ it("keeps ordinary CSV options separate and waits for a selected ZIP import befo
   });
   await choose("upload");
   await userEvent.upload(screen.getByLabelText("Choose files"), [new File(["z"], "Notes.zip"), new File(["x"], "rows.csv")]);
-  await screen.findByLabelText("Include page.md");
-  await userEvent.click(screen.getByLabelText("Include database.csv"));
+  await screen.findByRole("rowheader", { name: "page.md" });
+  await userEvent.click(within(screen.getByRole("rowheader", { name: "database.csv" }).closest("tr")!).getByRole("checkbox", { name: "Include" }));
   await type("Text column for selected ZIP files", "notes");
   await type("CSV column or JSON-lines field (optional)", "content");
   await add();

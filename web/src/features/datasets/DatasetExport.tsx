@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
+import { Explained } from "../../components/ControlHelp";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { ErrorState, Loading } from "../../components/StateViews";
 import "../../components/PrivateModelConsent.css";
@@ -39,6 +40,7 @@ function downloadZip(blob: Blob, id: string) {
 function ExportForm({ dataset }: { dataset: ExportDataset }) {
   const title = useId();
   const warning = useId();
+  const folderHelp = useId();
   const [folder, setFolder] = useState("");
   const [privateRefusal, setPrivateRefusal] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -94,21 +96,32 @@ function ExportForm({ dataset }: { dataset: ExportDataset }) {
           {needsConsent ? <ErrorState error={error} /> :
             <p>{privateRefusal || `“${dataset.name}” is private. Its export includes the original writing. Anyone with a copy can read it.`}</p>}
         </div>
-        <label className="choice">
-          <input type="checkbox" checked={confirmed} disabled={busy} aria-describedby={warning}
-            onChange={event => setConfirmed(event.target.checked)} />
-          Export this private dataset
-        </label>
+        <Explained id="datasets.export.confirm_private">
+          {control => <label className="choice">
+            <input {...control} type="checkbox" checked={confirmed} disabled={busy} aria-describedby={`${control["aria-describedby"]} ${warning}`}
+              onChange={event => setConfirmed(event.target.checked)} />
+            Export this private dataset
+          </label>}
+        </Explained>
       </div>}
-      <div><button type="button" className="button" disabled={blocked} aria-disabled={busy || undefined} onClick={() => void start()}>Download ZIP</button></div>
+      <Explained action="datasets.export.download">
+        {control => <button {...control} type="button" className="button" disabled={blocked} aria-disabled={busy || undefined} onClick={() => void start()}>Download ZIP</button>}
+      </Explained>
       <form className="section" onSubmit={event => { event.preventDefault(); void start(folder); }}>
-        <label className="field">
-          <span className="field__label">New folder on the lab computer</span>
-          <input className="field__input field__input--mono" value={folder} disabled={busy}
-            onChange={event => setFolder(event.target.value)} maxLength={4096} />
-          <span className="field__help">Enter the full path to a new folder inside an existing writable folder.</span>
-        </label>
-        <div><button type="submit" className="button" disabled={blocked || !folder.trim()} aria-disabled={busy || undefined}>Save to folder</button></div>
+        <Explained id="datasets.export.folder">
+          {control => <>
+            <label className="field">
+              <span className="field__label">New folder on the lab computer</span>
+              <input {...control} className="field__input field__input--mono" value={folder} disabled={busy}
+                aria-describedby={`${control["aria-describedby"]} ${folderHelp}`}
+                onChange={event => setFolder(event.target.value)} maxLength={4096} />
+            </label>
+            <p className="field__help" id={folderHelp}>Enter the full path to a new folder inside an existing writable folder.</p>
+          </>}
+        </Explained>
+        <Explained action="datasets.export.save">
+          {control => <button {...control} type="submit" className="button" disabled={blocked || !folder.trim()} aria-disabled={busy || undefined}>Save to folder</button>}
+        </Explained>
       </form>
       {busy && <Loading label="Preparing the export" />}
       {error != null && !needsConsent && <ErrorState error={error} />}

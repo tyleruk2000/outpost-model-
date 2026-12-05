@@ -1,5 +1,6 @@
 /** Every dataset, with its key numbers; "New dataset" opens the form above the list. */
 
+import { Explained } from "../../components/ControlHelp";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -28,7 +29,7 @@ export function DatasetList() {
   }, [draft]);
 
   const newButton = (
-    <button type="button" className="button button--primary" onClick={() => setDraft("blank")}>
+    <button type="button" className="button button--primary" data-no-explain="disclosure" onClick={() => setDraft("blank")}>
       New dataset
     </button>
   );
@@ -88,8 +89,10 @@ export function DatasetList() {
   return (
     <Page title="Datasets" guide="datasets" lede="Collect examples before teaching a model to predict text." actions={draft ? null : <>
       {newButton}
-      <button className="button" type="button" onClick={() => setDraft("sample")}>Try the built-in sample</button>
-      <button className="button" type="button" ref={zipButton} onClick={() => setDraft("upload")}>Import ZIP</button>
+      <button className="button" type="button" data-no-explain="disclosure" onClick={() => setDraft("sample")}>Try the built-in sample</button>
+      <Explained action="datasets.list.import_zip">
+        {control => <button {...control} className="button" type="button" ref={zipButton} onClick={() => setDraft("upload")}>Import ZIP</button>}
+      </Explained>
     </>}>
       <p><Link to="/tiny-laboratory">Start with a tiny model</Link> · Try a complete built-in training experiment without preparing a dataset first.</p>
       <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>

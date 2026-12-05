@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import { Explained } from "../../components/ControlHelp";
 import type { DatasetSource } from "../../api/types";
 
 export interface OutpostPassage {
@@ -8,12 +8,12 @@ export interface OutpostPassage {
 export type AddSource = (source: DatasetSource, label: string, passage?: OutpostPassage) => void;
 export interface SourcePickerProps { showUploads?: number; startWithSample?: boolean; onImportPending?: (pending: boolean) => void; onAdd: AddSource; addedPassages: OutpostPassage[] }
 
-export function SourceField({ label, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
-  return <label className="field"><span className="field__label">{label}</span><input className="field__input" {...props} /></label>;
-}
-
+/** The CSV column or JSON-lines field, the same setting in every file source form. */
 export function ColumnField() {
-  return <SourceField label="CSV column or JSON-lines field (optional)" name="column" maxLength={200} placeholder="text" />;
+  return <Explained id="datasets.source.text_column">
+    {control => <label className="field"><span className="field__label">CSV column or JSON-lines field (optional)</span>
+      <input {...control} className="field__input" name="column" maxLength={200} placeholder="text" /></label>}
+  </Explained>;
 }
 
 export function columnFrom(form: FormData) {

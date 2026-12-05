@@ -72,7 +72,7 @@ test("saved text, dictionary and count states explain their evidence and recover
 
   await page.goto(`/tokenisers/${tokeniser.id}`);
   await main.getByRole("button", { name: "View dataset as tokens" }).press("Enter");
-  await expect(main.getByRole("button", { name: "Tokenise this page" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Tokenise this page", exact: true })).toBeVisible();
   await context.route(textRoute, route => route.fulfill({ status: 404, json: { error: { code: "review_source_unavailable", message: "The linked source text is unavailable.", hint: "Restore the saved dataset to read its text." } } }));
   await main.getByLabel("Dataset split", { exact: true }).selectOption("val");
   await expect(main.getByRole("alert")).toContainText("The linked source text is unavailable.");

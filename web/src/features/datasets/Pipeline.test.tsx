@@ -4,6 +4,7 @@ import { beforeEach, expect, it } from "vitest";
 import type { DatasetInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
+import { expectEveryControlExplained } from "../../test/explained";
 import { Pipeline } from "./Pipeline";
 import { PipelineCleaning } from "./PipelineCleaning";
 import { PipelineProcessor } from "./PipelineProcessor";
@@ -199,6 +200,7 @@ it("keeps conversion explicit, tracks only its own events and recovers from a ba
     ["POST " + route + "/convert"]: () => { state = { state: "converting" }; return { body: { ...dataset, converting: true } }; } });
   renderWithApp(<Pipeline dataset={dataset} />);
   const convert = await screen.findByRole("button", { name: "Convert to Parquet" });
+  expectEveryControlExplained();
   expect(screen.getByText(/No token shards/)).toBeVisible();
   expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   await userEvent.click(convert);

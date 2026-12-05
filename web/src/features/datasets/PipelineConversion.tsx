@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { DatasetInfo } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { formatCount } from "../../components/format";
 import type { TextStage } from "./pipelineTypes";
@@ -56,9 +57,11 @@ export function PipelineConversion({ dataset, legacy }: { dataset: DatasetInfo; 
           ) : (
             <>
               {conversion?.state === "failed" ? <div role="alert"><p>{conversion.error.message}</p><p>{conversion.error.hint}</p></div> : null}
-              <button className="button" type="button" disabled={change.isPending} onClick={() => { setProgress(null); change.mutate("convert"); }}>
-                Convert to Parquet
-              </button>
+              <Explained action="datasets.pipeline.convert">
+                {control => <button {...control} className="button" type="button" disabled={change.isPending} onClick={() => { setProgress(null); change.mutate("convert"); }}>
+                  Convert to Parquet
+                </button>}
+              </Explained>
             </>
           )}
         </>
@@ -76,8 +79,10 @@ export function PipelineConversion({ dataset, legacy }: { dataset: DatasetInfo; 
                 <h4 id={confirmationId}>Remove the original text files?</h4>
                 <p>The lab checks the Parquet files against the manifest before permanently deleting <code>{converted.old_files.join(", ")}</code>.</p>
                 <div className="pipeline__actions">
-                  <button ref={keep} type="button" className="button" disabled={change.isPending} onClick={dismiss}>Keep text files</button>
-                  <button type="button" className="button" disabled={change.isPending} onClick={() => change.mutate("remove")}>Confirm removal</button>
+                  <button ref={keep} type="button" className="button" data-no-explain="disclosure" disabled={change.isPending} onClick={dismiss}>Keep text files</button>
+                  <Explained action="datasets.pipeline.confirm_removal">
+                    {control => <button {...control} type="button" className="button" disabled={change.isPending} onClick={() => change.mutate("remove")}>Confirm removal</button>}
+                  </Explained>
                 </div>
               </div>
             ) : null}

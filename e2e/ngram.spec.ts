@@ -44,11 +44,11 @@ test("fit, inspect and compare a count model on the same held-back IDs", async (
     await page.goto("/");
     await page.getByRole("button", { name: "New dataset" }).first().click();
     await page.getByLabel("Name", { exact: true }).fill(name);
-    await page.getByLabel("Source type").selectOption("text");
+    await page.getByRole("combobox", { name: "Source type", exact: true }).selectOption("text");
     await page.getByLabel("Title", { exact: true }).fill("Alternating letters");
     await page.getByLabel("Text", { exact: true }).fill("ab".repeat(900));
     await button("Add source").click();
-    await page.getByLabel("Mark this dataset private").check();
+    await page.getByLabel("Mark this dataset private", { exact: true }).check();
     await button("Make dataset").click();
     await page.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(/\/datasets\/[a-f\d]{12}$/);

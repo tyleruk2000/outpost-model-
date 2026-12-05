@@ -1,3 +1,4 @@
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useLayoutEffect, useMemo, useState } from "react";
 import { api } from "../../api/client";
@@ -45,9 +46,13 @@ function PageTokens({ tokeniser, text, excerpt, origin, whole }: {
     ? `This character tokeniser gives each character on the ${noun} one token ID.`
     : `Encoding this ${noun} on its own can change the first or last piece compared with encoding the complete document.`;
   const actions = <div className="data-viewer__buttons">
-    <button className="button" type="button" aria-disabled={requested} tabIndex={requested ? -1 : undefined}
-      onClick={() => { if (!requested) setRequested(true); }}>Tokenise this {noun}</button>
-    <button className="button button--small" type="button" onClick={() => origin.onCopy(text)}>Use this {noun} in Try it</button>
+    <Explained action="datasets.viewer.tokenise">
+      {control => <button {...control} className="button" type="button" aria-disabled={requested} tabIndex={requested ? -1 : undefined}
+        onClick={() => { if (!requested) setRequested(true); }}>{`Tokenise this ${noun}`}</button>}
+    </Explained>
+    <Explained action="datasets.viewer.copy">
+      {control => <button {...control} className="button button--small" type="button" onClick={() => origin.onCopy(text)}>{`Use this ${noun} in Try it`}</button>}
+    </Explained>
   </div>;
   let body;
   if (!requested) body = null;
@@ -87,7 +92,7 @@ function PageEncoding({ tokeniser, answer, excerpt, origin, noun }: {
           token, encoded: answer, index, unknown: answer.unknown.includes(index),
         });
       }} /></div>
-    {origin.selection?.encoded === answer && <button className="button button--small data-viewer__inspect" type="button"
+    {origin.selection?.encoded === answer && <button className="button button--small data-viewer__inspect" type="button" data-no-explain="navigation"
       onClick={origin.onInspect}>Read selected source piece</button>}
     <h3>Token IDs in the same order</h3>
     <p className="section__note">Each ID names an entry in this tokeniser’s vocabulary, its saved list of pieces.
@@ -122,9 +127,9 @@ function OriginPage({ page, tokeniser, split, origin }: {
           ? " · Verify fitting text compares the recorded fitting input with the relevant part of this split."
           : " · This older tokeniser has no saved fitting record."
         : " · Fitting uses the training split. You can use the saved tokeniser on this validation text."}</p>
-    {page.segments && page.segments.length > 0 && <label className="field data-viewer__source-field">
+    {page.segments && page.segments.length > 0 && <Explained id="datasets.viewer.excerpt">{control => <label className="field data-viewer__source-field">
       <span className="field__label">Excerpt from this page</span>
-      <select className="field__input" value={segmentIndex} onChange={event => {
+      <select {...control} className="field__input" value={segmentIndex} onChange={event => {
         origin.onForget(page);
         setSegment(Number(event.target.value));
       }}>
@@ -136,7 +141,7 @@ function OriginPage({ page, tokeniser, split, origin }: {
           {part.kind !== "document" && ` · Page characters ${part.start + 1}–${part.end}`}
         </option>)}
       </select>
-    </label>}
+    </label>}</Explained>}
     {segment?.kind === "document" && <p className="section__note" role="status">
       Cleaned document characters {formatCount(segment.document_start + 1)}–{formatCount(segment.document_start + end - start)}
       {" · "}Page characters {formatCount(start + 1)}–{formatCount(end)}
@@ -168,14 +173,14 @@ function SplitPages({ datasetId, split, tokeniser, origin }: ViewerProps & { spl
   const data = page.data;
   return <>
     <div className="data-viewer__buttons">
-      <button className="button button--small" type="button" disabled={!origin && !cursor}
+      <button className="button button--small" type="button" data-no-explain="paging" disabled={!origin && !cursor}
         aria-disabled={!cursor} onClick={() => {
           if (cursor) {
             if (data) origin?.onForget(data);
             setPrevious(list => list.slice(0, -1));
           }
         }}>Previous page</button>
-      <button className="button button--small" type="button" disabled={!origin && (!data?.next || page.isError)}
+      <button className="button button--small" type="button" data-no-explain="paging" disabled={!origin && (!data?.next || page.isError)}
         aria-disabled={!data?.next || page.isError} onClick={() => {
           if (data?.next && !page.isError) {
             origin?.onForget(data);
@@ -185,7 +190,7 @@ function SplitPages({ datasetId, split, tokeniser, origin }: ViewerProps & { spl
     </div>
     {page.isPending ? <Loading label="Reading the saved text" /> : page.isError ? <>
       <ErrorState error={page.error} retry={() => void page.refetch()} />
-      {cursor && <button className="button button--small" onClick={() => setPrevious([])}>Back to first page</button>}
+      {cursor && <button className="button button--small" data-no-explain="paging" onClick={() => setPrevious([])}>Back to first page</button>}
     </> : data && (data.text === "" ? <p role="status">The {name} split is empty.</p> : <>
       <p className="section__note" role="status">
         Characters {formatCount(data.start + 1)}–{formatCount(data.start + charCount(data.text))} of the {name} split.
@@ -202,17 +207,20 @@ export function DataViewer({ datasetId, tokeniser, origin, dataset }: ViewerProp
   const [split, setSplit] = useState<SourceSplit>("train");
   const splitId = useId();
   const meaningId = useId();
+  const splitHelp = useExplained("datasets.viewer.split");
   const pages = <>
     <div className="field">
       <div className="context-help-row">
         <label className="field__label" htmlFor={splitId}>Dataset split</label>
-        <DatasetSplitHelp term="Dataset split" />
+        <DatasetSplitHelp term="why text is held back" />
       </div>
-      <select className="field__input data-viewer__split" id={splitId} aria-describedby={meaningId} value={split}
+      <select className="field__input data-viewer__split" id={splitId} data-explain="datasets.viewer.split"
+        aria-describedby={`${splitHelp.control["aria-describedby"]} ${meaningId}`} value={split}
         onChange={event => setSplit(event.target.value as SourceSplit)}>
         <option value="train">Training</option><option value="val">{origin ? "Validation (held back)" : "Validation"}</option>
       </select>
       <p className="section__note" id={meaningId} aria-live="polite">{splitMeaning[split]}</p>
+      <ControlHelp {...splitHelp.help} />
     </div>
     <figure className="data-viewer__branch" aria-label="What the saved splits are used for">
       <figcaption>Saved text</figcaption>

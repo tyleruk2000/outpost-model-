@@ -28,8 +28,8 @@ async function watchLocalRequests(page: Page, baseURL: string) {
 }
 
 async function addSample(page: Page) {
-  await page.getByLabel("Source type").selectOption("sample");
-  await page.getByRole("button", { name: "Add source" }).press("Enter");
+  await page.getByRole("combobox", { name: "Source type", exact: true }).selectOption("sample");
+  await page.getByRole("button", { name: "Add source", exact: true }).press("Enter");
   await page.getByRole("textbox", { name: "Name" }).fill(fixtureName);
   await page.getByRole("checkbox", { name: "Mark this dataset private" }).press("Space");
 }
@@ -84,12 +84,12 @@ test("opens the real Spark split, follows background work and reloads its saved 
   await expect(python).toBeChecked();
   await python.press("ArrowDown");
   await expect(spark).toBeChecked();
-  const make = page.getByRole("button", { name: "Make dataset" });
+  const make = page.getByRole("button", { name: "Make dataset", exact: true });
 
-  await page.getByLabel("Source type").selectOption("export");
+  await page.getByRole("combobox", { name: "Source type", exact: true }).selectOption("export");
   const unusedPath = "/unused-spark-test-export";
   await page.getByRole("textbox", { name: "Exported dataset folder" }).fill(unusedPath);
-  await page.getByRole("button", { name: "Add source" }).press("Enter");
+  await page.getByRole("button", { name: "Add source", exact: true }).press("Enter");
   await expect(spark).toBeChecked();
   await expect(page.getByText(/Spark only accepts the built-in sample/)).toBeVisible();
   await expect(make).toBeDisabled();
@@ -123,7 +123,7 @@ test("opens the real Spark split, follows background work and reloads its saved 
   await expect(row.getByText("Building", { exact: true })).toBeVisible();
   await row.getByRole("link", { name: fixtureName }).press("Enter");
   const progress = page.getByRole("region", { name: "Building the dataset" });
-  await expect(page.getByRole("button", { name: "Cancel build" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel build", exact: true })).toBeVisible();
   await expect(progress.getByText("Splitting documents with Spark", { exact: true })).toBeVisible();
   await progress.getByRole("link", { name: "Downloads and tasks" }).press("Enter");
   const taskLink = page.getByRole("link", { name: `Making the dataset ${fixtureName}` });
@@ -177,7 +177,7 @@ test("keeps Python available when the local Spark runtime is unconfigured", asyn
   await addSample(page);
   await expect(page.getByRole("radio", { name: "Python (default)" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Apache Spark (local)" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Make dataset" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Make dataset", exact: true })).toBeEnabled();
   expect((await (await request.get("/api/datasets")).json())).toEqual([]);
   await capture(page.getByRole("group", { name: "Split processor" }), info, "spark-unconfigured");
 
@@ -195,11 +195,11 @@ test("keeps Python available when the local Spark runtime is unconfigured", asyn
       await route.fulfill({ json: { ...capabilities, spark: { ...capabilities.spark, available: true, reason: null } } });
     }
   });
-  const recheck = page.getByRole("button", { name: "Check Spark setup again" });
+  const recheck = page.getByRole("button", { name: "Check Spark setup again", exact: true });
   await recheck.press("Enter");
   await expect(recheck).toBeFocused();
   await expect(recheck).toHaveAttribute("aria-disabled", "true");
-  await expect(page.getByRole("button", { name: "Make dataset" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Make dataset", exact: true })).toBeEnabled();
   await capture(page.getByRole("group", { name: "Split processor" }), info, "spark-recheck-pending");
   await recheck.press("Enter");
   expect(checks).toBe(1);
@@ -243,7 +243,7 @@ test("explains saved legacy, converted and mixed imported text using real record
   await page.goto(`/datasets/${legacyId}?view=pipeline`);
   await expect(preparation.getByText(/The original split rule is unavailable/)).toBeVisible();
   await expect(preparation.getByText("Split with Python", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Convert to Parquet" }).press("Enter");
+  await page.getByRole("button", { name: "Convert to Parquet", exact: true }).press("Enter");
   await expect(preparation.getByText(/Conversion kept the saved training and validation text/)).toBeVisible();
   await expect(preparation.getByText("Split with Python", { exact: true })).toHaveCount(0);
 

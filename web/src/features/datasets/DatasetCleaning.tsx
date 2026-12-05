@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { type ChangeEvent, useState } from "react";
 import { Link } from "react-router";
 import type { DatasetCleaningStep } from "../../api/types";
 import { ContextHelp } from "../../components/ContextHelp";
-import { SourceField } from "./SourceFields";
+import { Explained } from "../../components/ControlHelp";
 
 const labels = {
   nfc: "Compose Unicode characters (NFC)",
@@ -14,6 +14,7 @@ const labels = {
   near_duplicates: "Drop near-duplicate passages",
   language: "Filter passages by writing system",
 } satisfies Record<DatasetCleaningStep["name"], string>;
+type StepName = keyof typeof labels;
 
 export function cleaningFrom(form: FormData): DatasetCleaningStep[] {
   return form.getAll("step").map(value => {
@@ -27,6 +28,12 @@ export function cleaningFrom(form: FormData): DatasetCleaningStep[] {
 
 export function DatasetCleaning() {
   const [selected, setSelected] = useState<string[]>([]);
+  /** One step's checkbox: it sends the step's name, in the order shown, when ticked. */
+  const step = (name: StepName) => ({
+    name: "step", value: name, checked: selected.includes(name),
+    onChange: (event: ChangeEvent<HTMLInputElement>) =>
+      setSelected(event.target.checked ? [...selected, name] : selected.filter(item => item !== name)),
+  });
   return <details><summary>Cleaning steps</summary>
     <fieldset className="field"><legend className="visually-hidden">Cleaning steps</legend>
       <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
@@ -38,23 +45,66 @@ export function DatasetCleaning() {
           <Link to="/guides/data-pipeline#2-cleaning">Read the cleaning guide</Link>
         </ContextHelp>
       </div>
-      {Object.entries(labels).map(([name, label]) => <div className="field" key={name}>
-        <label className="choice"><input type="checkbox" name="step" value={name} checked={selected.includes(name)}
-          onChange={event => setSelected(event.target.checked ? [...selected, name] : selected.filter(item => item !== name))} />{label}</label>
-        {selected.includes(name) && name === "min_length" &&
-          <SourceField label="Minimum characters per passage" name="min_chars" type="number" min={1} max={10000} required defaultValue={20} />}
-        {selected.includes(name) && name === "near_duplicates" &&
-          <SourceField label="Minimum estimated share of five-word groups in common" name="threshold" type="number"
-            min={0.5} max={1} step="any" required defaultValue={0.8} />}
-        {selected.includes(name) && name === "language" && <>
-          <label className="field"><span className="field__label">Writing system</span>
-            <select name="script" className="field__input"><option value="latin">Latin</option><option value="cyrillic">Cyrillic</option>
-              <option value="greek">Greek</option></select></label>
-          <SourceField label="Minimum share of letters in this writing system" name="min_share" type="number" min={0} max={1}
-            step="any" required defaultValue={0.5} />
+      <div className="field">
+        <Explained id="datasets.cleaning.nfc">
+          {control => <label className="choice"><input {...control} type="checkbox" {...step("nfc")} />{labels.nfc}</label>}
+        </Explained>
+      </div>
+      <div className="field">
+        <Explained id="datasets.cleaning.control_characters">
+          {control => <label className="choice"><input {...control} type="checkbox" {...step("control_characters")} />{labels.control_characters}</label>}
+        </Explained>
+      </div>
+      <div className="field">
+        <Explained id="datasets.cleaning.invisible_characters">
+          {control => <label className="choice"><input {...control} type="checkbox" {...step("invisible_characters")} />{labels.invisible_characters}</label>}
+        </Explained>
+      </div>
+      <div className="field">
+        <Explained id="datasets.cleaning.whitespace">
+          {control => <label className="choice"><input {...control} type="checkbox" {...step("whitespace")} />{labels.whitespace}</label>}
+        </Explained>
+      </div>
+      <div className="field">
+        <Explained id="datasets.cleaning.exact_duplicates">
+          {control => <label className="choice"><input {...control} type="checkbox" {...step("exact_duplicates")} />{labels.exact_duplicates}</label>}
+        </Explained>
+      </div>
+      <div className="field">
+        <Explained id="datasets.cleaning.min_length">
+          {control => <label className="choice"><input {...control} type="checkbox" {...step("min_length")} />{labels.min_length}</label>}
+        </Explained>
+        {selected.includes("min_length") && <Explained id="datasets.cleaning.min_chars">
+          {control => <label className="field"><span className="field__label">Minimum characters per passage</span>
+            <input {...control} className="field__input" name="min_chars" type="number" min={1} max={10000} required defaultValue={20} /></label>}
+        </Explained>}
+      </div>
+      <div className="field">
+        <Explained id="datasets.cleaning.near_duplicates">
+          {control => <label className="choice"><input {...control} type="checkbox" {...step("near_duplicates")} />{labels.near_duplicates}</label>}
+        </Explained>
+        {selected.includes("near_duplicates") && <Explained id="datasets.cleaning.threshold">
+          {control => <label className="field"><span className="field__label">Minimum estimated share of five-word groups in common</span>
+            <input {...control} className="field__input" name="threshold" type="number" min={0.5} max={1} step="any" required defaultValue={0.8} /></label>}
+        </Explained>}
+      </div>
+      <div className="field">
+        <Explained id="datasets.cleaning.language">
+          {control => <label className="choice"><input {...control} type="checkbox" {...step("language")} />{labels.language}</label>}
+        </Explained>
+        {selected.includes("language") && <>
+          <Explained id="datasets.cleaning.script">
+            {control => <label className="field"><span className="field__label">Writing system</span>
+              <select {...control} name="script" className="field__input"><option value="latin">Latin</option><option value="cyrillic">Cyrillic</option>
+                <option value="greek">Greek</option></select></label>}
+          </Explained>
+          <Explained id="datasets.cleaning.min_share">
+            {control => <label className="field"><span className="field__label">Minimum share of letters in this writing system</span>
+              <input {...control} className="field__input" name="min_share" type="number" min={0} max={1} step="any" required defaultValue={0.5} /></label>}
+          </Explained>
           <p className="field__help">This rough filter checks letters. Languages that use the same alphabet can both pass.</p>
         </>}
-      </div>)}
+      </div>
     </fieldset>
   </details>;
 }

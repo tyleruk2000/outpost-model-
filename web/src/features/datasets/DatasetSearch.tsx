@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../../api/client";
 import type { DatasetSearchResult } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 
@@ -33,15 +34,21 @@ export function DatasetSearch({ id }: { id: string }) {
           search.mutate({ query: term, split });
         }
       }}>
-        <label className="field"><span className="field__label">Word or phrase</span>
-          <input className="field__input" value={term} maxLength={200} onChange={event => setTerm(event.target.value)} />
-        </label>
-        <label className="field"><span className="field__label">Search in</span>
-          <select className="field__input" value={split} onChange={event => setSplit(event.target.value as Split)}>
-            <option value="train">Training text</option><option value="val">Validation text</option>
-          </select>
-        </label>
-        <button type="submit" className="button" disabled={!term.trim() || search.isPending}>Search text</button>
+        <Explained id="datasets.search.query">
+          {control => <label className="field"><span className="field__label">Word or phrase</span>
+            <input {...control} className="field__input" value={term} maxLength={200} onChange={event => setTerm(event.target.value)} />
+          </label>}
+        </Explained>
+        <Explained id="datasets.search.split">
+          {control => <label className="field"><span className="field__label">Search in</span>
+            <select {...control} className="field__input" value={split} onChange={event => setSplit(event.target.value as Split)}>
+              <option value="train">Training text</option><option value="val">Validation text</option>
+            </select>
+          </label>}
+        </Explained>
+        <Explained action="datasets.search.run">
+          {control => <button {...control} type="submit" className="button" disabled={!term.trim() || search.isPending}>Search text</button>}
+        </Explained>
       </form>
       {search.isPending ? <Loading label="Searching the text" /> : null}
       {search.isError ? <ErrorState error={search.error} retry={() => search.variables && search.mutate(search.variables)} /> : null}
@@ -62,8 +69,10 @@ export function DatasetSearch({ id }: { id: string }) {
             ))}
           </ol>
         ) : results.request.cursor ? <p className="section__note">No matches in this part.</p> : null}
-        {results.page.next ? <div><button type="button" className="button" disabled={search.isPending}
-          onClick={() => results.page.next && search.mutate({ ...results.request, cursor: results.page.next })}>Search next part</button></div> : null}
+        {results.page.next ? <Explained action="datasets.search.next">
+          {control => <button {...control} type="button" className="button" disabled={search.isPending}
+            onClick={() => results.page.next && search.mutate({ ...results.request, cursor: results.page.next })}>Search next part</button>}
+        </Explained> : null}
       </> : null}
     </section>
   );

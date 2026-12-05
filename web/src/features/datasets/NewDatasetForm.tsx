@@ -1,3 +1,4 @@
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
@@ -45,6 +46,7 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
     ? (name.trim() ? "Add a source." : "Enter a dataset name and add a source.")
     : (name.trim() ? "" : "Enter a dataset name.");
   const [lastAction, setLastAction] = useState("");
+  const removeHelp = useExplained("datasets.new.remove_source", "action");
   const create = useMutation({
     // A reconnect must never replay a request to an outside host.
     networkMode: "always", retry: false,
@@ -91,28 +93,34 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
         create.reset();
       }} />
       <form className="form-panel__form" onSubmit={submit} onChange={() => { if (create.isError) create.reset(); }}>
-        <div className="field"><span className="field__label"><label htmlFor={nameId}>Name</label> (required)</span>
-          <input className="field__input" id={nameId} type="text" value={name} placeholder="Enter a dataset name" required
-            onChange={event => setName(event.target.value)} /></div>
+        <Explained id="datasets.new.name">
+          {control => <div className="field"><span className="field__label"><label htmlFor={nameId}>Name</label> (required)</span>
+            <input {...control} className="field__input" id={nameId} type="text" value={name} placeholder="Enter a dataset name" required
+              onChange={event => setName(event.target.value)} /></div>}
+        </Explained>
         <h3>Sources in reading order</h3>
         <p className="field__help">You can mix your files, pasted text and Hugging Face sources in this list. Switching source tabs keeps what you have added. The lab combines the selected text; it does not balance the amount from each source.</p>
         {entries.length === 0 ? <p className="field__help">Add a source to start your dataset.</p> :
           <ol className="source-list" aria-label="Sources in reading order">{entries.map(entry => <li key={entry.key}><span>{entry.label}</span>{" "}
             {uploadRecovery && entry.source.type === "upload" && <span className="field__help">Temporary upload ID: <code>{entry.source.id}</code> </span>}
             <button className="button button--small" type="button" aria-label={`Remove ${entry.label}`}
+              data-action="datasets.new.remove_source" aria-describedby={removeHelp.control["aria-describedby"]}
               onClick={() => {
                 setEntries(current => current.filter(item => item.key !== entry.key));
                 setLastAction(`Removed ${entry.label}.`);
                 create.reset();
               }}>Remove</button></li>)}</ol>}
+        {entries.length > 0 && <ControlHelp {...removeHelp.help} />}
         <span className="visually-hidden" role="status">{lastAction}</span>
         {sources.some(source => source.type === "upload" || source.type === "outpost_mcp") && <p className="field__help">Uploaded sources remain temporary until the dataset is saved. An unfinished draft may need its sources imported again after a restart.</p>}
         <DatasetCleaning />
         <DatasetProcessor processor={processor} onChange={setProcessor} limits={spark?.limits}
           issue={sparkIssue} issueId={processorIssueId}
           recheck={showRecheck ? { run: recheckSpark, pending: processors.isFetching } : undefined} />
-        <label className="choice"><input type="checkbox" name="private" checked={privacyChoice ?? privateByDefault}
-          onChange={event => setPrivacyChoice(event.target.checked)} />Mark this dataset private</label>
+        <Explained id="datasets.new.private">
+          {control => <label className="choice"><input {...control} type="checkbox" name="private" checked={privacyChoice ?? privateByDefault}
+            onChange={event => setPrivacyChoice(event.target.checked)} />Mark this dataset private</label>}
+        </Explained>
         <p className="field__help">A model can repeat private writing word for word. Consider who could read it before sharing,
           exporting or serving a model trained on notes. To check your own model, try Surprise on a passage or prompt with the start of a note.</p>
         {processor === "python" && sources.some(source => ["url", "public", "hub", "site"].includes(source.type)) &&
@@ -120,10 +128,14 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
         {importPending && <p role="status">Wait for selected ZIP files to finish adding before making the dataset.</p>}
         {missing && <p className="field__help" id={missingId}>{missing}</p>}
         <div className="form-panel__actions">
-          <button className="button button--primary" disabled={create.isPending || importPending || Boolean(missing) || blockedSpark}
-            aria-describedby={makeDescription || undefined}>
-            {create.isPending ? "Making dataset…" : "Make dataset"}</button>
-          <button className="button" type="button" onClick={onCancel}>Cancel</button>
+          <Explained action="datasets.new.make">
+            {control => <button {...control} className="button button--primary" disabled={create.isPending || importPending || Boolean(missing) || blockedSpark}
+              aria-describedby={[control["aria-describedby"], makeDescription].filter(Boolean).join(" ")}>
+              {create.isPending ? "Making dataset…" : "Make dataset"}</button>}
+          </Explained>
+          <Explained action="datasets.new.cancel">
+            {control => <button {...control} className="button" type="button" onClick={onCancel}>Cancel</button>}
+          </Explained>
         </div>
         {create.isError && <ErrorState error={create.error} />}
         {create.error instanceof ApiError && create.error.code === "outpost_receipt_unavailable" && <p className="note">
@@ -139,7 +151,7 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
             <li>Choose replacement files, then use <strong>Add source</strong> to put the replacement in the draft.</li>
             <li>Use <strong>Make dataset</strong> to try the build again.</li>
           </ol>
-          <button className="button" type="button" onClick={() => setShowUploads(value => value + 1)}>Choose replacement files</button>
+          <button className="button" type="button" data-no-explain="navigation" onClick={() => setShowUploads(value => value + 1)}>Choose replacement files</button>
         </div>}
       </form>
     </fieldset>

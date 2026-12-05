@@ -7,6 +7,7 @@ import type { DatasetInfo } from "../../api/types";
 import { Layout } from "../../app/Layout";
 import { eventSources, fakeEventSource, fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
+import { expectEveryControlExplained } from "../../test/explained";
 import { NewTokeniserForm } from "../tokenisers/NewTokeniserForm";
 import { DatasetsScreen } from "./DatasetsScreen";
 
@@ -36,6 +37,7 @@ it("shows Spark's background stages and keeps the same saved build through cance
   });
   renderDataset();
   const cancel = await screen.findByRole("button", { name: "Cancel build" });
+  expectEveryControlExplained();
   act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: dataset.id,
     stage: "spark", label: "Running local Spark", done: 0, total: null }));
   expect(screen.getByText("Running local Spark", { exact: true })).toBeVisible();
@@ -94,6 +96,7 @@ it("shows only the available actions, displays cancellation and retry results, a
   await user.click(await screen.findByRole("button", { name: "Delete dataset" }));
   expect(fetch.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
   const confirmation = screen.getByRole("group", { name: "Confirm deletion" });
+  expectEveryControlExplained();
   expect(confirmation).toHaveTextContent(/token files.*downloads/i);
   expect(confirmation).toHaveTextContent(/other drives/i);
   expect(confirmation).toHaveTextContent(/original source files.*keep|keep.*original source files/i);

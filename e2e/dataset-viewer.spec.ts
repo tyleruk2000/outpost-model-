@@ -43,7 +43,7 @@ test("read saved splits and inspect the same page through its real tokeniser", a
     await page.getByRole("button", { name: "View dataset as tokens" }).press("Enter");
     await page.getByLabel("Dataset split", { exact: true }).selectOption("val");
     await expect(saved).toHaveJSProperty("textContent", heldBack);
-    await page.getByRole("button", { name: "Tokenise this page" }).press("Enter");
+    await page.getByRole("button", { name: "Tokenise this page", exact: true }).press("Enter");
     const expectedIds = Array.from(heldBack, char => ids.get(char) ?? 0);
     await expect(page.getByLabel("Token ids on this page")).toHaveText(expectedIds.join(" "));
     await expect(page.getByRole("listbox", { name: "Token pieces on this page" }).locator(".token")).toHaveCount(expectedIds.length);

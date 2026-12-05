@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { ErrorState } from "../../components/StateViews";
-import { type AddSource, SourceField } from "./SourceFields";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
+import { type AddSource } from "./SourceFields";
 
 type Entry = { path: string; bytes: number; selectable: boolean; reason: string | null };
 type Preview = { name: string; entries: Entry[] };
@@ -14,6 +15,8 @@ export function ArchiveUpload({ id, onAdd, onDone, onPendingChange }: { id: stri
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [column, setColumn] = useState("");
+  const includeHelp = useExplained("datasets.zip.include");
+  const rowId = useId();
   const importing = useRef(false);
   const controller = useRef<AbortController | null>(null);
 
@@ -46,34 +49,42 @@ export function ArchiveUpload({ id, onAdd, onDone, onPendingChange }: { id: stri
   }
   return <div className="archive-upload" aria-label="ZIP contents">
     {error != null && <ErrorState error={error} />}
-    {!preview ? error != null ? <button type="button" className="button" onClick={() => setAttempt(value => value + 1)}>Retry ZIP preview</button>
+    {!preview ? error != null ? <Explained action="datasets.zip.retry">
+      {control => <button {...control} type="button" className="button" onClick={() => setAttempt(value => value + 1)}>Retry ZIP preview</button>}
+    </Explained>
       : <p role="status">Reading ZIP contents…</p> : <>
       <p><strong>Choose files from {preview.name}</strong></p>
       <p>These are the files inside the ZIP. Add your selection, then choose Make dataset to read, clean and split their text. Training starts separately.</p>
       <p>A Notion export is a snapshot: editing Notion later does not change this dataset. Images and nested ZIPs are skipped. CSV and JSON-lines files need a text column or field; they start unselected.</p>
       {!readable.length && <p role="status">No readable files in this ZIP. Export your notes as Markdown &amp; CSV.</p>}
       <div className="source-chips">
-        <button type="button" className="button button--small" disabled={busy || !readable.length}
+        <button type="button" className="button button--small" data-no-explain="selection" disabled={busy || !readable.length}
           onClick={() => setSelected(new Set(readable.map(item => item.path)))}>Select all readable files</button>
-        <button type="button" className="button button--small" disabled={busy || !selected.size} onClick={() => setSelected(new Set())}>Clear selection</button>
+        <button type="button" className="button button--small" data-no-explain="selection" disabled={busy || !selected.size} onClick={() => setSelected(new Set())}>Clear selection</button>
         <span role="status">{selected.size} selected · {preview.entries.length - readable.length} skipped · {preview.entries.reduce((total, entry) => selected.has(entry.path) ? total + entry.bytes : total, 0).toLocaleString("en-GB")} expanded bytes selected</span>
       </div>
-      {preview.entries.length > 0 && <><p className="section__note">Each row is one path inside the ZIP. Bytes gives its expanded size before text extraction and cleaning. The lab learns the final text length of a checked file during dataset preparation.</p><div className="archive-upload__table" tabIndex={0} role="region" aria-label="Files inside ZIP">
+      {preview.entries.length > 0 && <><ControlHelp {...includeHelp.help} /><p className="section__note">Each row is one path inside the ZIP. Bytes gives its expanded size before text extraction and cleaning. The lab learns the final text length of a checked file during dataset preparation.</p><div className="archive-upload__table" tabIndex={0} role="region" aria-label="Files inside ZIP">
         <table className="data-table"><caption>File paths and sizes before text preparation</caption><thead><tr><th scope="col">Include</th><th scope="col">File</th><th scope="col">Bytes</th><th scope="col">Status</th></tr></thead>
-          <tbody>{preview.entries.map(item => <tr key={item.path}>
-            <td>{item.selectable ? <input type="checkbox" aria-label={`Include ${item.path}`} disabled={busy}
+          <tbody>{preview.entries.map((item, index) => <tr key={item.path}>
+            <td>{item.selectable ? <input type="checkbox" aria-label="Include" data-explain="datasets.zip.include"
+              aria-describedby={`${includeHelp.control["aria-describedby"]} ${rowId}-${index}`} disabled={busy}
               checked={selected.has(item.path)} onChange={() => setSelected(current => {
                 const next = new Set(current); if (next.has(item.path)) next.delete(item.path); else next.add(item.path); return next;
               })} /> : "—"}</td>
-            <td>{item.path}</td><td>{item.bytes.toLocaleString()}</td><td>{item.reason ?? "Available; text checked when dataset is made"}</td>
+            <th scope="row" id={`${rowId}-${index}`}>{item.path}</th><td>{item.bytes.toLocaleString()}</td><td>{item.reason ?? "Available; text checked when dataset is made"}</td>
           </tr>)}</tbody></table>
       </div></>}
       <details><summary>ZIP size limits</summary><p>Up to 50 MB uploaded, 2,048 entries, 16 MiB per file and 64 MiB expanded in total. Very highly compressed archives, encrypted files and unsafe paths are refused. For larger exports, unzip locally and use a folder source.</p></details>
-      {structured && <><SourceField label="Text column for selected ZIP files" name="archive_column" value={column}
-        maxLength={200} onChange={event => setColumn(event.target.value)} disabled={busy} />
+      {structured && <><Explained id="datasets.zip.column">
+        {control => <label className="field"><span className="field__label">Text column for selected ZIP files</span>
+          <input {...control} className="field__input" name="archive_column" value={column}
+            maxLength={200} onChange={event => setColumn(event.target.value)} disabled={busy} /></label>}
+      </Explained>
         <p>Enter the column or field that contains the text to learn from. One choice applies to all selected CSV or JSON-lines files.</p></>}
-      <button className="button" type="button" disabled={busy || !selected.size || (structured && !column.trim())} onClick={() => void add()}>
-        {busy ? "Adding selected files…" : `Add ${selected.size} selected ${selected.size === 1 ? "file" : "files"}`}</button>
+      <Explained action="datasets.zip.add">
+        {control => <button {...control} className="button" type="button" disabled={busy || !selected.size || (structured && !column.trim())} onClick={() => void add()}>
+          {busy ? "Adding selected files…" : `Add ${selected.size} selected ${selected.size === 1 ? "file" : "files"}`}</button>}
+      </Explained>
     </>}
   </div>;
 }

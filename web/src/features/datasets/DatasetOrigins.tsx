@@ -26,7 +26,7 @@ function VisitedPages({ pages }: { pages: Visits }) {
           </tr>)}</tbody>
         </table>
       </TableScroll>
-      {limit < pages.length && <button type="button" className="button" onClick={() => setLimit(limit + 25)}>Show more pages</button>}
+      {limit < pages.length && <button type="button" className="button" data-no-explain="paging" onClick={() => setLimit(limit + 25)}>Show more pages</button>}
     </>}
   </details>;
 }

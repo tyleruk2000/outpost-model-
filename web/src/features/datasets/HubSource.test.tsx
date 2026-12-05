@@ -1,7 +1,8 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { fakeFetch, type Routes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { NewDatasetForm } from "./NewDatasetForm";
 import { HubSource, validateHubSource } from "./HubSource";
@@ -46,7 +47,10 @@ async function open() {
   await screen.findByText("It was raining.");
 }
 const addButton = () => screen.getByRole("button", { name: "Add Hub source" });
-const confirm = () => screen.getByRole("checkbox", { name: /allow.*download/i });
+/** The Use checkbox in the row of the column named `name`. */
+const column = (name: string) =>
+  within(screen.getByRole("rowheader", { name }).closest("tr")!).getByRole("checkbox", { name: "Use" });
+const confirm = () => screen.getByRole("checkbox", { name: "Allow this download" });
 
 describe("Hub sources", () => {
   it("sends the search only on request, shows the filtered count and card, and adds only after confirming the file budget", async () => {
@@ -61,9 +65,10 @@ describe("Hub sources", () => {
     await userEvent.click(await screen.findByRole("button", { name: id }));
     expect(await screen.findByText("It was raining.")).toBeVisible();
     expect(screen.getByText("Short stories for readers.")).toBeVisible();
-    expect(screen.getByRole("checkbox", { name: /count/ })).toBeDisabled();
+    expect(column("count")).toBeDisabled();
+    expectEveryControlExplained();
     expect(addButton()).toBeDisabled();
-    await userEvent.click(screen.getByRole("checkbox", { name: /turns/ }));
+    await userEvent.click(column("turns"));
     await userEvent.click(confirm());
     expect(addButton()).toBeEnabled();
     await userEvent.click(addButton());
@@ -163,7 +168,7 @@ describe("Hub sources", () => {
     await userEvent.selectOptions(screen.getByLabelText("Configuration"), "fr");
     expect(await screen.findByText("Bonjour")).toBeVisible();
     expect(screen.queryByText("It was raining.")).toBeNull();
-    expect(screen.queryByRole("checkbox", { name: /allow.*download/i })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Allow this download" })).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText("Between rows"), " ");
     await userEvent.click(addButton());
     expect(add).toHaveBeenCalledWith({ type: "hub", id, config: "fr", split: "validation", columns: ["récit"], max_bytes: 50000000, join: " " }, expect.any(String));

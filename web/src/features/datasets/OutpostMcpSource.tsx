@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { LearningFlow } from "../../components/LearningFlow";
 import { ErrorState } from "../../components/StateViews";
-import { type OutpostPassage, type SourcePickerProps, SourceField } from "./SourceFields";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
+import { type OutpostPassage, type SourcePickerProps } from "./SourceFields";
 
 interface Hit { passage_id: number; kind: string; label: string; excerpt: string; display_text?: string }
 interface Results { results: Hit[]; next_page: number | null }
@@ -40,6 +41,7 @@ function canonicalEndpoint(entered: string): string | null {
 
 export function OutpostMcpSource({ onAdd, addedPassages }: SourcePickerProps) {
   const [address, setAddress] = useState("");
+  const readHelp = useExplained("datasets.outpost.read", "action");
   const [endpoint, setEndpoint] = useState("");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Results | null>(null);
@@ -119,35 +121,49 @@ export function OutpostMcpSource({ onAdd, addedPassages }: SourcePickerProps) {
       ]} />
     </details>
     <form className="form-panel__form" onSubmit={event => { event.preventDefault(); connect(); }}>
-      <SourceField label="Outpost address" placeholder="http://192.168.1.10:8080" value={address} maxLength={256}
-        spellCheck={false} onChange={event => {
-          closePreview(); setAddress(event.target.value); setEndpoint(""); setQuery(""); setResults(null);
-        }} />
+      <Explained id="datasets.outpost.address">
+        {control => <label className="field"><span className="field__label">Outpost address</span>
+          <input {...control} className="field__input" placeholder="http://192.168.1.10:8080" value={address} maxLength={256}
+            spellCheck={false} onChange={event => {
+              closePreview(); setAddress(event.target.value); setEndpoint(""); setQuery(""); setResults(null);
+            }} /></label>}
+      </Explained>
       <p className="field__help">{destination ? `Connect checks the library tools at ${destination}.`
         : entered ? "Enter a supported local address with an optional port and /mcp."
         : "Enter the local IP address and port of Outpost, or localhost if it runs on the lab computer."}</p>
-      <button className="button" type="submit" disabled={!destination || Boolean(pending)}>Connect</button>
+      <Explained action="datasets.outpost.connect">
+        {control => <button {...control} className="button" type="submit" disabled={!destination || Boolean(pending)}>Connect</button>}
+      </Explained>
     </form>
     {endpoint && <>
       <p role="status">Connected to {endpoint}</p>
       <form className="form-panel__form" onSubmit={event => { event.preventDefault(); search(1); }}>
-        <SourceField label="Search words" value={query} maxLength={200} onChange={event => {
-          closePreview(); setQuery(event.target.value); setResults(null);
-        }} />
+        <Explained id="datasets.outpost.query">
+          {control => <label className="field"><span className="field__label">Search words</span>
+            <input {...control} className="field__input" value={query} maxLength={200} onChange={event => {
+              closePreview(); setQuery(event.target.value); setResults(null);
+            }} /></label>}
+        </Explained>
         <p className="field__help">Search finds up to 30 matching passages, six at a time. Outpost can shorten long passages.
           Its search and read tools do not export the whole library.</p>
-        <button className="button" type="submit" disabled={!query.trim() || Boolean(pending)}>Search</button>
+        <Explained action="datasets.outpost.search">
+          {control => <button {...control} className="button" type="submit" disabled={!query.trim() || Boolean(pending)}>Search</button>}
+        </Explained>
       </form>
     </>}
-    {pending && selected === null && <div><p role="status">{pending}</p><button type="button" className="button" onClick={cancel}>Cancel request</button></div>}
+    {pending && selected === null && <div><p role="status">{pending}</p><Explained action="datasets.outpost.cancel">
+      {control => <button {...control} type="button" className="button" onClick={cancel}>Cancel request</button>}
+    </Explained></div>}
     {error && selected === null && <ErrorState error={error} />}
     {results && (results.results.length ? <>
       <p className="field__help">Select a result to preview the passage and add it to your sources.</p>
+      <ControlHelp {...readHelp.help} />
       <ul className="outpost-results">{results.results.map(hit => {
         const expanded = selected === hit.passage_id;
         const added = addedPassages.find(item => item.endpoint === endpoint && item.passage_id === hit.passage_id);
         return <li key={hit.passage_id}>
-          <button type="button" className="button outpost-result" aria-expanded={expanded} onClick={event => {
+          <button type="button" className="button outpost-result" aria-expanded={expanded}
+            data-action="datasets.outpost.read" aria-describedby={readHelp.control["aria-describedby"]} onClick={event => {
             selectedButton.current = event.currentTarget;
             if (expanded) closePreview();
             else read(hit.passage_id, added);
@@ -160,18 +176,22 @@ export function OutpostMcpSource({ onAdd, addedPassages }: SourcePickerProps) {
           </button>
           {expanded && <section className="outpost-preview" aria-label="Passage preview">
             {pending && <><p role="status">{pending}</p>
-              <button type="button" className="button" onClick={() => {
-                selectedButton.current?.focus(); closePreview();
-              }}>Cancel request</button></>}
+              <Explained action="datasets.outpost.cancel">
+                {control => <button {...control} type="button" className="button" onClick={() => {
+                  selectedButton.current?.focus(); closePreview();
+                }}>Cancel request</button>}
+              </Explained></>}
             {error && <ErrorState error={error} retry={() => {
               selectedButton.current?.focus(); read(hit.passage_id);
             }} />}
             {preview && <>
               <div className="source-chips">
                 <h3>Text returned by Outpost</h3>
-                <button className="button" type="button" disabled={Boolean(added)} onClick={() => {
-                  onAdd({ type: "outpost_mcp", receipt_id: preview.receipt_id }, `Passage ${preview.passage_id} · ${preview.heading}`, preview);
-                }}>{added ? "Added" : "Add passage"}</button>
+                <Explained action="datasets.outpost.add">
+                  {control => <button {...control} className="button" type="button" disabled={Boolean(added)} onClick={() => {
+                    onAdd({ type: "outpost_mcp", receipt_id: preview.receipt_id }, `Passage ${preview.passage_id} · ${preview.heading}`, preview);
+                  }}>{added ? "Added" : "Add passage"}</button>}
+                </Explained>
               </div>
               <pre className="outpost-passage" tabIndex={0} aria-label="Passage text">{preview.text}</pre>
               <p className="field__help">The lab saved this reply as a local passage upload. Unused previews can be removed in Storage.</p>
@@ -179,8 +199,10 @@ export function OutpostMcpSource({ onAdd, addedPassages }: SourcePickerProps) {
           </section>}
         </li>;
       })}</ul>
-      {results.next_page !== null && <button className="button" type="button" disabled={Boolean(pending)}
-        onClick={() => search(results.next_page!)}>Next six results</button>}
+      {results.next_page !== null && <Explained action="datasets.outpost.next">
+        {control => <button {...control} className="button" type="button" disabled={Boolean(pending)}
+          onClick={() => search(results.next_page!)}>Next six results</button>}
+      </Explained>}
     </> : <p role="status">No passages matched those words.</p>)}
   </div>;
 }

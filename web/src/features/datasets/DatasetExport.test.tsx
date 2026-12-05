@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { expectEveryControlExplained } from "../../test/explained";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { fakeFetch } from "../../test/fakes";
@@ -13,7 +14,7 @@ it("shows the saved folder and any staging notice after an explicit request", as
   const post = vi.fn((_init?: RequestInit) => ({ body: { folder: "/tmp/new", notice: "Inspect /tmp/.modellab-export-123." } }));
   fakeFetch({ [path]: post });
   render(<DatasetExport dataset={dataset} />);
-  const save = screen.getByRole("button", { name: /save to folder/i });
+  const save = screen.getByRole("button", { name: "Save to folder" });
   expect(save).toBeDisabled();
   await user.type(screen.getByRole("textbox", { name: /new folder/i }), "/tmp/new");
   await user.click(save);
@@ -36,7 +37,8 @@ it("shows the server's private refusal and disk hints, and starts a ZIP download
   const downloads: string[] = [];
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { downloads.push(this.download); });
   render(<DatasetExport dataset={dataset} />);
-  const download = screen.getByRole("button", { name: /download zip/i });
+  const download = screen.getByRole("button", { name: "Download ZIP" });
+  expectEveryControlExplained();
   await user.click(download);
   expect(await screen.findByRole("alert")).toHaveTextContent("Confirm its export.");
   expect(download).toBeDisabled();
@@ -53,12 +55,12 @@ it("shows the server's private refusal and disk hints, and starts a ZIP download
 it("requires a fresh acknowledgement when the private dataset selection changes", async () => {
   const user = userEvent.setup();
   const { rerender } = render(<DatasetExport dataset={{ ...dataset, private: true }} />);
-  const zip = screen.getByRole("button", { name: /download zip/i });
+  const zip = screen.getByRole("button", { name: "Download ZIP" });
   expect(zip).toBeDisabled();
   await user.click(screen.getByRole("checkbox", { name: /export this private dataset/i }));
   expect(zip).toBeEnabled();
   rerender(<DatasetExport dataset={{ ...dataset, id: "bbbbbbbbbbbb", private: true }} />);
-  expect(screen.getByRole("button", { name: /download zip/i })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Download ZIP" })).toBeDisabled();
 });
 
 it("discards an old ZIP response after opening another dataset", async () => {
@@ -69,7 +71,7 @@ it("discards an old ZIP response after opening another dataset", async () => {
   const create = vi.fn();
   vi.stubGlobal("URL", class extends URL { static createObjectURL = create; });
   const { rerender } = render(<DatasetExport dataset={dataset} />);
-  await user.click(screen.getByRole("button", { name: /download zip/i }));
+  await user.click(screen.getByRole("button", { name: "Download ZIP" }));
   expect(screen.getByRole("status")).toHaveTextContent("Preparing");
   rerender(<DatasetExport dataset={{ ...dataset, id: "bbbbbbbbbbbb" }} />);
   expect(signal?.aborted).toBe(true);
@@ -85,7 +87,7 @@ it("keeps keyboard focus on the pending folder export and ignores repeat submiss
   fakeFetch({ [path]: post });
   render(<DatasetExport dataset={dataset} />);
   await user.type(screen.getByRole("textbox", { name: /new folder/i }), "/tmp/new");
-  const save = screen.getByRole("button", { name: /save to folder/i });
+  const save = screen.getByRole("button", { name: "Save to folder" });
   save.focus();
   await user.keyboard("{Enter}");
   expect(save).toHaveFocus();

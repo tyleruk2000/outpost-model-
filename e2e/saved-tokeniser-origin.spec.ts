@@ -26,12 +26,12 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Two field notes");
   for (const text of ["Field labels: ab ab ab ab ab ab ab ab.\nThe first note uses a short repeated label. Z",
     "ab ab ab ab. " + "x\n".repeat(320) + "y".repeat(80) + "Z"]) {
-    await page.getByLabel("Source type").selectOption("upload");
-    await page.getByLabel("Choose files").setInputFiles({ name: "field-notes.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+    await page.getByRole("combobox", { name: "Source type", exact: true }).selectOption("upload");
+    await page.getByLabel("Choose files", { exact: true }).setInputFiles({ name: "field-notes.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
     await expect(page.getByText("Uploaded", { exact: true }).last()).toBeVisible();
     await page.getByRole("button", { name: "Add source", exact: true }).click();
   }
-  await page.getByRole("button", { name: "Make dataset" }).click();
+  await page.getByRole("button", { name: "Make dataset", exact: true }).click();
   await page.getByRole("link", { name: "Two field notes", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "Dataset views" })).toBeVisible();
   const datasetId = new URL(page.url()).pathname.split("/").at(-1)!;
@@ -91,7 +91,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   await open.press("Enter");
   await expect(viewer.getByText("Current saved training text", { exact: true })).toBeVisible();
   expect(sourceRequests[0]).toContain("split=train&with_origin=true");
-  const segment = viewer.getByLabel("Excerpt from this page");
+  const segment = viewer.getByRole("combobox", { name: "Excerpt from this page", exact: true });
   const firstDocument = await segment.getByRole("option", { name: /field-notes\.txt.*Source 1.*Document 1/ }).getAttribute("value");
   await segment.selectOption(firstDocument!);
   const stored = viewer.getByLabel("Saved text in this excerpt");
@@ -100,7 +100,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
 
   const encoded = page.waitForResponse(response => response.url().includes("/encode?with_revision=true")
     && response.request().postDataJSON().text === excerpt);
-  await viewer.getByRole("button", { name: "Tokenise this excerpt" }).press("Enter");
+  await viewer.getByRole("button", { name: "Tokenise this excerpt", exact: true }).press("Enter");
   expect((await (await encoded).json()).revision).toBe(snapshot.revision);
   const pieces = viewer.getByRole("listbox", { name: "Token pieces on this excerpt" });
   await pieces.getByRole("option", { name: new RegExp(`^␣ab ${rule.new.id}$`) }).first().press("Enter");
@@ -136,12 +136,12 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   await viewer.getByLabel("Dataset split", { exact: true }).selectOption("val");
   await expect(viewer.getByText("Held-back validation text", { exact: true })).toBeVisible();
   await expect(viewer.getByLabel("Saved text on this page")).toContainText("Z");
-  await viewer.getByRole("button", { name: "Tokenise this page" }).press("Enter");
+  await viewer.getByRole("button", { name: "Tokenise this page", exact: true }).press("Enter");
   await expect(viewer.getByLabel("Token ids on this page")).toBeVisible();
 
   const tryIt = page.getByRole("region", { name: "Try it" });
   const input = tryIt.getByRole("textbox", { name: "Text to tokenise" });
-  await viewer.getByRole("button", { name: "Use this page in Try it" }).press("Enter");
+  await viewer.getByRole("button", { name: "Use this page in Try it", exact: true }).press("Enter");
   await expect(input).toBeFocused();
   await expect(input).toHaveValue((await viewer.getByLabel("Saved text on this page").textContent())!);
 

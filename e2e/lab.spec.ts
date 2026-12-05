@@ -59,10 +59,10 @@ function header(page: Page) {
 async function makeDatasetAndTokeniser(page: Page, name: string, type: "Character" | "Byte-pair" = "Character"): Promise<void> {
   await page.goto("/");
   await page.getByRole("button", { name: "New dataset" }).first().click();
-  await page.getByLabel("Name").fill(name);
-  await page.getByLabel("Source type").selectOption("sample");
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByRole("combobox", { name: "Source type", exact: true }).selectOption("sample");
   await page.getByRole("button", { name: "Add source", exact: true }).click();
-  await page.getByRole("button", { name: "Make dataset" }).click();
+  await page.getByRole("button", { name: "Make dataset", exact: true }).click();
   await expect(page.getByRole("table", { name: "Datasets" }).getByRole("link", { name, exact: true })).toBeVisible();
 
   await nav(page).getByRole("link", { name: "Tokenisers" }).click();
@@ -378,7 +378,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(main.getByRole("img", { name: "Line lengths in characters" })).toBeVisible();
     await reachByTab(page, main.getByRole("textbox", { name: "Word or phrase" }));
     await page.keyboard.type("wren");
-    await reachByTab(page, main.getByRole("button", { name: "Search text" }));
+    await reachByTab(page, main.getByRole("button", { name: "Search text", exact: true }));
     await page.keyboard.press("Enter");
     await expect(main.locator("mark").filter({ hasText: "wren" }).first()).toBeVisible();
     await checkPhoneWidth(page);
@@ -389,7 +389,7 @@ for (const theme of ["light", "dark"] as const) {
     await checkPhoneWidth(page);
     await reachByTab(page, views.getByRole("link", { name: "Export" }));
     await page.keyboard.press("Enter");
-    const download = main.getByRole("button", { name: "Download ZIP" });
+    const download = main.getByRole("button", { name: "Download ZIP", exact: true });
     await expect(download).toBeDisabled();
     await reachByTab(page, main.getByRole("checkbox"));
     await page.keyboard.press("Space");
@@ -582,12 +582,12 @@ test("reads a folder in place and chooses a download drive at phone width", asyn
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/datasets");
     await page.getByRole("button", { name: "New dataset" }).first().click();
-    await page.getByLabel("Source location").selectOption(locationId);
-    await page.getByLabel("Folder within the location").fill("books");
+    await page.getByRole("combobox", { name: "Source location", exact: true }).selectOption(locationId);
+    await page.getByLabel("Folder within the location", { exact: true }).fill("books");
     await page.getByRole("button", { name: "Add source", exact: true }).click();
     await page.getByLabel("Name", { exact: true }).fill(label);
     const created = page.waitForResponse(response => response.url().endsWith("/api/datasets") && response.request().method() === "POST");
-    await page.getByRole("button", { name: "Make dataset" }).click();
+    await page.getByRole("button", { name: "Make dataset", exact: true }).click();
     datasetId = (await (await created).json()).id;
     await page.getByRole("link", { name: label, exact: true }).click();
     await expect(page.getByText(/originals stay on their registered drive/)).toBeVisible();

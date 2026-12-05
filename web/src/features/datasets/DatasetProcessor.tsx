@@ -1,3 +1,4 @@
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import type { QueryState } from "@tanstack/react-query";
 import { useId } from "react";
 import { Link } from "react-router";
@@ -47,19 +48,21 @@ const mib = 1024 * 1024;
 
 export function DatasetProcessor({ processor, onChange, limits, issue, issueId, recheck }: DatasetProcessorProps) {
   const id = useId();
+  const help = useExplained("datasets.new.processor");
   return <fieldset className="field dataset-processor">
     <legend className="field__label">Split processor</legend>
+    <ControlHelp {...help.help} />
     <p>After the lab reads and cleans the text, the processor divides each document into training text and validation text for later checks.</p>
     <label className="choice">
-      <input type="radio" name="processor" value="python" checked={processor === "python"}
-        onChange={() => onChange("python")} aria-describedby={id + "-python"} />
+      <input type="radio" name="processor" value="python" data-explain="datasets.new.processor" checked={processor === "python"}
+        onChange={() => onChange("python")} aria-describedby={`${help.control["aria-describedby"]} ${id}-python`} />
       Python (default)
     </label>
     <p className="field__help dataset-processor__help" id={id + "-python"}>Use the lab’s usual split with any supported source.</p>
     <label className="choice">
-      <input type="radio" name="processor" value="spark" checked={processor === "spark"}
+      <input type="radio" name="processor" value="spark" data-explain="datasets.new.processor" checked={processor === "spark"}
         disabled={issue !== null && processor !== "spark"} onChange={() => onChange("spark")}
-        aria-describedby={id + "-spark " + issueId} />
+        aria-describedby={`${help.control["aria-describedby"]} ${id}-spark ${issueId}`} />
       Apache Spark (local)
     </label>
     <p className="field__help dataset-processor__help" id={id + "-spark"}>Try the split in a real table-processing engine
@@ -70,8 +73,10 @@ export function DatasetProcessor({ processor, onChange, limits, issue, issueId, 
     <p className={issue ? "note" : "field__help"} role="status" id={issueId}>
       {issue ?? "The lab found the local Spark files. Making a dataset checks that Spark runs."}
     </p>
-    {recheck && <button className="button button--small" type="button" aria-disabled={recheck.pending}
-      onClick={recheck.run}>Check Spark setup again</button>}
+    {recheck && <Explained action="datasets.new.recheck_spark">
+      {control => <button {...control} className="button button--small" type="button" aria-disabled={recheck.pending}
+        onClick={recheck.run}>Check Spark setup again</button>}
+    </Explained>}
     <p className="field__help"><Link to="/guides/spark-processing">Spark setup and terminal guide</Link> has
       the separate installation steps, encoded file limits and a hands-on exercise.</p>
   </fieldset>;

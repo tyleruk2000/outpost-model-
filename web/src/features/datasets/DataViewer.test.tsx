@@ -4,6 +4,7 @@ import { Route, Routes } from "react-router";
 import { expect, it } from "vitest";
 import { fakeEventSource, fakeFetch, type Route as FakeRoute } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
+import { expectEveryControlExplained } from "../../test/explained";
 import { TokenisersScreen } from "../tokenisers/TokenisersScreen";
 import { DatasetsScreen } from "./DatasetsScreen";
 
@@ -213,14 +214,15 @@ it("uses the open tokeniser only on request and clears its pieces when the page 
   expect(encoded).not.toContain("ab");
   await userEvent.click(screen.getByRole("button", { name: "Tokenise this page" }));
   expect(await screen.findByText("8 3", { selector: "pre" })).toBeVisible();
+  expectEveryControlExplained();
   expect(encoded).toContain("ab");
   const pieces = screen.getByRole("listbox", { name: "Token pieces on this page" });
   const selectedPiece = within(pieces).getAllByRole("option")[0]!;
   await userEvent.click(selectedPiece);
   expect(selectedPiece).toHaveAttribute("aria-selected", "true");
-  const help = screen.getByRole("button", { name: "Help with Dataset split" });
+  const help = screen.getByRole("button", { name: "Help with why text is held back" });
   await userEvent.click(help);
-  expect(screen.getByRole("region", { name: "About Dataset split" })).toBeVisible();
+  expect(screen.getByRole("region", { name: "About why text is held back" })).toBeVisible();
   expect(selectedPiece).toHaveAttribute("aria-selected", "true");
   await userEvent.keyboard("{Escape}");
   expect(selectedPiece).toHaveAttribute("aria-selected", "true");
@@ -244,9 +246,9 @@ it("teaches the selected split beside the field without rereading the selected p
   expect(await screen.findByText("Held-back text", { selector: "pre" })).toBeVisible();
   expect(split).toHaveAccessibleDescription(/held back.*without updating the weights/);
   const count = fetch.mock.calls.length;
-  const help = screen.getByRole("button", { name: "Help with Dataset split" });
+  const help = screen.getByRole("button", { name: "Help with why text is held back" });
   await userEvent.click(help);
-  const panel = screen.getByRole("region", { name: "About Dataset split" });
+  const panel = screen.getByRole("region", { name: "About why text is held back" });
   expect(panel).toHaveTextContent(/lower validation loss.*factual accuracy/i);
   expect(split).toHaveValue("val");
   expect(fetch.mock.calls).toHaveLength(count);

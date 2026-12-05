@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { api } from "../../api/client";
 import { formatBytes, formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { type AddSource, ColumnField, columnFrom, SourceField } from "./SourceFields";
+import { Explained } from "../../components/ControlHelp";
+import { type AddSource, ColumnField, columnFrom } from "./SourceFields";
 
 interface PublicText {
   id: string; title: string; about: string; url: string; bytes: number; licence: string; needs_download: boolean;
@@ -21,6 +22,7 @@ export function RemoteSource({ kind, onAdd }: { kind: "public" | "url"; onAdd: A
   const [id, setId] = useState("");
   const [address, setAddress] = useState("");
   const [allowed, setAllowed] = useState(false);
+  const allowSize = useId();
   const entry = list.data?.find(item => item.id === id) ?? list.data?.[0];
   const url = kind === "public" ? entry?.url ?? "" : address.trim();
   const check = useMutation({
@@ -56,27 +58,34 @@ export function RemoteSource({ kind, onAdd }: { kind: "public" | "url"; onAdd: A
   };
   return <form onSubmit={submit} className="form-panel__form">
     {kind === "url" ? <>
-      <SourceField label="Web address" type="url" value={address} maxLength={2000} required
-        onChange={event => { setAddress(event.target.value); edit(); }} placeholder="https://" />
+      <Explained id="datasets.source.url">
+        {control => <label className="field"><span className="field__label">Web address</span>
+          <input {...control} className="field__input" type="url" value={address} maxLength={2000} required
+            onChange={event => { setAddress(event.target.value); edit(); }} placeholder="https://" /></label>}
+      </Explained>
       <ColumnField />
     </> : <>
       {list.isPending && <Loading label="Loading public texts" />}
       {list.isError && <ErrorState error={list.error} retry={() => void list.refetch()} />}
       {list.data?.length === 0 && <p>No public texts are listed.</p>}
       {entry && <>
-        <label className="field"><span className="field__label">Public text</span>
-          <select className="field__input" value={entry.id} onChange={event => { setId(event.target.value); edit(); }}>
-            {list.data?.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-          </select></label>
+        <Explained id="datasets.source.public">
+          {control => <label className="field"><span className="field__label">Public text</span>
+            <select {...control} className="field__input" value={entry.id} onChange={event => { setId(event.target.value); edit(); }}>
+              {list.data?.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+            </select></label>}
+        </Explained>
         <p>{entry.about}</p>
         <p className="field__help">Listed size {formatCount(entry.bytes)} bytes. Licence: {entry.licence}.<br />Source: {entry.url}</p>
       </>}
     </>}
     {needsCheck && <>
       <p className="field__help">Check download size asks the host at the address above for the first byte and the file size.</p>
-      <button className="button" type="button" disabled={!url || check.isPending} onClick={() => { setAllowed(false); check.mutate(url); }}>
-        {check.isPending ? "Checking size…" : "Check download size"}
-      </button>
+      <Explained action="datasets.source.check_size">
+        {control => <button {...control} className="button" type="button" disabled={!url || check.isPending} onClick={() => { setAllowed(false); check.mutate(url); }}>
+          {check.isPending ? "Checking size…" : "Check download size"}
+        </button>}
+      </Explained>
       {check.isError && <ErrorState error={check.error} />}
     </>}
     {checked && <>
@@ -88,10 +97,18 @@ export function RemoteSource({ kind, onAdd }: { kind: "public" | "url"; onAdd: A
       {diskLow && <p role="alert">Too little free disk space after planned downloads and the reserve.</p>}
       {(checked.over_cap || (bytes != null && bytes > checked.cap_bytes)) && <p role="alert">This file exceeds the dataset size limit.</p>}
       {mismatch && <p role="alert">The host's size differs from the catalogue. Choose another public text or check its web address as a separate source.</p>}
-      {needsConsent && !blocked && <label className="choice"><input type="checkbox" checked={allowed}
-        onChange={event => setAllowed(event.target.checked)} />Allow this download of {bytes == null ? `unknown size, up to ${formatCount(checked.cap_bytes)} bytes` : `${formatCount(bytes)} bytes`}.</label>}
+      {needsConsent && !blocked && <Explained id="datasets.source.allow_download">
+        {control => <>
+          <label className="choice"><input {...control} type="checkbox" checked={allowed}
+            aria-describedby={`${control["aria-describedby"]} ${allowSize}`}
+            onChange={event => setAllowed(event.target.checked)} />Allow this download</label>
+          <p className="field__help" id={allowSize}>Size allowed: {bytes == null ? `unknown, up to ${formatCount(checked.cap_bytes)} bytes` : `${formatCount(bytes)} bytes`}.</p>
+        </>}
+      </Explained>}
     </>}
     <p className="field__help">Make dataset fetches the text from the selected address.</p>
-    <button type="submit" className="button" disabled={!ready}>Add source</button>
+    <Explained action="datasets.source.add_web">
+      {control => <button {...control} type="submit" className="button" disabled={!ready}>Add source</button>}
+    </Explained>
   </form>;
 }
