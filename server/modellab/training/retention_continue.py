@@ -36,6 +36,7 @@ _Row = Annotated[tuple[_Id, ...], Field(min_length=1, max_length=1024)]
 _Rows = Annotated[tuple[_Row, ...], Field(min_length=1, max_length=64)]
 _guard = threading.Lock()
 _running = WeakSet()
+_issued = WeakSet()
 
 
 class _Record(BaseModel):
@@ -68,7 +69,7 @@ class Result(_Record):
     next_update: int | None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class ContinuationProof:
     """The structural/native update evidence and a check on its current version."""
 
@@ -80,7 +81,7 @@ class ContinuationProof:
 
     def check(self):
         """Require the original full file and its exact training inputs to remain current."""
-        if monotonic() >= self.expires:
+        if self not in _issued or monotonic() >= self.expires:
             raise unavailable()
         try:
             self._recheck()
@@ -245,7 +246,9 @@ def verify(data_dir, source: SaveIdentity, *, confirm_private: bool = False, che
             raise unavailable()
         _running.add(host)
     try:
-        return _observe(data_dir, source, host, confirm_private, check_stop)
+        proof = _observe(data_dir, source, host, confirm_private, check_stop)
+        _issued.add(proof)
+        return proof
     except (LabError, OSError, RuntimeError, KeyError, TypeError, ValueError, OverflowError, RecursionError) as error:
         raise unavailable() from error
     finally:

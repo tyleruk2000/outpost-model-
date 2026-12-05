@@ -366,7 +366,7 @@ def _check_full_proof(approval, proof):
     keeper = approval.usable_full
     if keeper is None:
         return
-    if not isinstance(proof, ContinuationProof) or proof.source != keeper or proof.next_update != keeper.step + 1:
+    if type(proof) is not ContinuationProof or proof.source != keeper or proof.next_update != keeper.step + 1:
         raise _refused()
     proof.check()
 
@@ -400,6 +400,9 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, proof=Non
         rebind_source(present=present)
 
     def current_protections():
+        # Authority checks can perform filesystem I/O after the earlier proof.
+        # Resample exact continuation inputs before either destructive boundary.
+        _check_full_proof(intent.approval, proof)
         _check_protections(host, intent.approval, fresh_owner=fresh_owner)
         if intent.approval.usable_full is not None and monotonic() >= proof.expires:
             raise _refused()
