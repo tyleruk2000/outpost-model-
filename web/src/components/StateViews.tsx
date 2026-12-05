@@ -5,6 +5,7 @@
 
 import type { ReactNode } from "react";
 import { ApiError } from "../api/client";
+import { Explained } from "./ControlHelp";
 import "./StateViews.css";
 
 /** A quiet placeholder while data loads; announced to screen readers. */
@@ -52,9 +53,11 @@ export function ErrorState({ error, retry }: ErrorStateProps) {
       <div className="state__footer">
         {code ? <code className="state__code">{code}</code> : null}
         {retry ? (
-          <button type="button" className="button button--small" onClick={retry}>
-            Try again
-          </button>
+          <Explained action="components.error.retry">
+            {control => <button type="button" className="button button--small" {...control} onClick={retry}>
+              Try again
+            </button>}
+          </Explained>
         ) : null}
       </div>
     </div>

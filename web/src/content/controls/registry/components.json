@@ -1,0 +1,110 @@
+{
+ "controls": {
+  "components.generation.temperature": {
+   "kind": "setting",
+   "label": "Temperature",
+   "short": "Divides every next-token score before softmax turns the scores into probabilities. Below 1 the likeliest tokens get more of the probability, above 1 it spreads out, and 0 always takes the highest score.",
+   "up": "Flatter probabilities: more varied, more surprising text, with unlikely tokens picked more often, and more mistakes. The code notes that far above 1 every token is about equally likely.",
+   "down": "Sharper probabilities: the favourite wins more often, so text is more predictable and repetitive. Below 0.0001 it is treated as 0, greedy decoding: the single highest score every time, and the seed then changes nothing.",
+   "defaultValue": "1",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: at 1 the scores are not changed, so the picks follow the model's own probabilities (server/modellab/model/sampling.py adjust).",
+   "range": "0 to 100. A number typed outside is held at the nearest limit as you type, with no message; the server refuses anything else (MAX_TEMPERATURE, whose comment says higher \"would show nothing new\").",
+   "term": "Temperature",
+   "notMeasured": "No recorded experiment in docs/experiments.md changes the temperature. Chat's temperature experiment measures two temperatures on this computer when you run it.",
+   "source": "server/modellab/model/sampling.py adjust, MAX_TEMPERATURE; web/src/components/GenerationSettings.tsx"
+  },
+  "components.generation.top_k": {
+   "kind": "setting",
+   "label": "Top-k",
+   "short": "Keeps only the k highest-scoring tokens before the random pick; every other token's probability becomes exactly 0. 0 keeps every token.",
+   "up": "More candidates stay possible. At the vocabulary size or above, nothing is cut.",
+   "down": "Fewer candidates: the long tail of unlikely tokens, which can derail the text, is cut off. 1 always takes the highest score, like greedy decoding.",
+   "defaultValue": "0: keep every token",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: with 0 the picks follow the full distribution after temperature (server/modellab/model/sampling.py adjust).",
+   "range": "Whole numbers from 0; a fraction is rounded down and an empty field becomes 0 at once. In Explore's Step through the field stops at the model's vocabulary size. In Chat it has no upper limit; the server accepts any whole number from 0 and keeps every token when k is at least the vocabulary size.",
+   "term": "Top-k",
+   "notMeasured": "No recorded experiment changes top-k.",
+   "source": "server/modellab/model/sampling.py adjust; web/src/components/GenerationSettings.tsx; server/modellab/chat/routes.py GenerateOptions"
+  },
+  "components.generation.max_new_tokens": {
+   "kind": "setting",
+   "label": "Maximum new tokens",
+   "short": "The most tokens one Chat reply may write. A reply can end sooner: at the first line break the model writes, or when you press Stop.",
+   "up": "Longer replies become possible. Each token is one more pass through the model, so a reply that uses the room takes proportionally longer.",
+   "down": "Replies are cut off sooner, even in the middle of a word or sentence.",
+   "defaultValue": "500 in Chat",
+   "defaultWhy": "Chat's own text says: \"Up to 500 tokens per reply keeps a model that never writes a new line from running endlessly\" (web/src/features/chat/ChatView.tsx). The server's default when a request names none is 100 (server/modellab/chat/routes.py GenerateOptions).",
+   "range": "Whole numbers from 1 to 500 (the server's MAX_NEW_TOKENS). A number outside is held at the nearest limit as you type, with no message; an empty field keeps the last value. Only Chat shows this field; Step through writes one token or 20 at a time.",
+   "term": "Reply budget",
+   "notMeasured": "No recorded experiment changes the reply length.",
+   "source": "server/modellab/chat/routes.py MAX_NEW_TOKENS; server/modellab/model/sampling.py generate (the loop runs at most this many times)"
+  },
+  "components.generation.seed": {
+   "kind": "setting",
+   "label": "Seed",
+   "short": "The starting number of the random generator that makes each pick. With the same model, text, settings and seed, the same tokens are written every time.",
+   "choices": [
+    [
+     "The same seed",
+     "Repeats the same picks, so a reply or a step can be reproduced exactly."
+    ],
+    [
+     "Another seed",
+     "Another sequence of random draws: different text, which is no more and no less likely to be good."
+    ]
+   ],
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 0; out-of-range values are held at the nearest limit as you type. Chat stops at 2^53 − 1 − 1,000,000 and Step through at 2^53 − 1 − 500, so each can still count up from it exactly; the server takes up to 2^63 − 1. Chat draws reply n with seed + n − 1; Step through draws step i with seed + i, and Run 20 from step n uses one generator seeded seed + n. With temperature 0 or top-k 1 the seed changes nothing.",
+   "term": "Seed",
+   "notMeasured": "Not an amount: a seed chooses which random draws are made, not how good they are.",
+   "source": "server/modellab/model/sampling.py generate (torch.Generator().manual_seed); web/src/features/chat/useConversation.ts; web/src/features/explore/branching.ts stepSeed"
+  },
+  "components.private_model.consent": {
+   "kind": "setting",
+   "label": "Use this private model",
+   "short": "Confirms that you want to use a model trained on a dataset marked private, which may repeat parts of that writing word for word. Until it is ticked, the screen sends no request to that model.",
+   "choices": [
+    [
+     "Ticked",
+     "Requests to this model carry confirm_private, and the server lets them through."
+    ],
+    [
+     "Clear",
+     "The screen's actions for this model stay unavailable; the server refuses an unconfirmed request with a 403."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is never saved, and is cleared again whenever the page shows a different run or training dataset (web/src/components/PrivateModelConsent.tsx usePrivateModelConsent).",
+   "range": "On or off, for the model and dataset shown, on this page only.",
+   "term": "Private dataset",
+   "notMeasured": "A confirmation, not an amount.",
+   "source": "web/src/components/PrivateModelConsent.tsx; server/modellab/datasets/provenance.py require_private_training_confirmation"
+  },
+  "components.reproduce.copy": {
+   "kind": "action",
+   "label": "Copy Python",
+   "does": "Copies the whole Python program shown below to your clipboard, to paste into a file and run yourself. Nothing is sent or run.",
+   "undo": "Nothing in the lab changes. The clipboard keeps the program until you copy something else.",
+   "connectsOut": false,
+   "source": "web/src/components/ReproduceBody.tsx Program"
+  },
+  "components.run_by_hand.copy": {
+   "kind": "action",
+   "label": "Copy these commands",
+   "does": "Copies the shell commands shown beside it to your clipboard, to paste into a terminal yourself. Nothing is sent or run from here.",
+   "undo": "Nothing in the lab changes. The clipboard keeps the commands until you copy something else.",
+   "connectsOut": false,
+   "source": "web/src/components/RunTrainingByHand.tsx CommandBlock"
+  },
+  "components.error.retry": {
+   "kind": "action",
+   "label": "Try again",
+   "does": "Repeats what just failed. On most screens that reads the data again; on some it repeats the request that failed, such as a submission, a calculation or an export.",
+   "undo": "As for the request it repeats; a repeated read changes nothing.",
+   "connectsOut": "Only if the request it repeats does; that request's own explanation says where.",
+   "source": "web/src/components/StateViews.tsx ErrorState (the retry each screen passes)"
+  }
+ },
+ "drafts": []
+}

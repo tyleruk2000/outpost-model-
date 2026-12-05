@@ -128,7 +128,7 @@ test("fit, inspect and compare a count model on the same held-back IDs", async (
     await main.getByRole("spinbutton", { name: "Seed", exact: true }).fill("13");
     await main.getByRole("spinbutton", { name: "Temperature", exact: true }).fill("0");
     await expect(button("Continue text")).toBeDisabled();
-    await main.getByLabel("Use this private model").press("Space");
+    await main.getByLabel("Use this private model", { exact: true }).press("Space");
     await press(button("Continue text"));
     await expect(main.locator('pre[aria-label="Decoded text"]')).toHaveText("ababab");
     await main.getByText("Exact token IDs (6)", { exact: true }).press("Enter");

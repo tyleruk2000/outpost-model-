@@ -41,7 +41,7 @@ test("separates a downloads outage from the task board and recovers by keyboard"
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({ path: info.outputPath("downloads-separate-outage-390.png"), animations: "disabled" });
   unavailable = false;
-  await failure.getByRole("button", { name: "Try again" }).press("Enter");
+  await failure.getByRole("button", { name: "Try again", exact: true }).press("Enter");
   await expect(page.getByText("Nothing is downloading or waiting to download.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "No tasks under way" })).toBeVisible();
   expect(writes).toEqual([]);
@@ -136,7 +136,7 @@ test("offers real chooser links for missing Run, Experiment and invalid Knowledg
     await page.goto(path);
     expect((await unavailable).status()).toBe(404);
     await expect(main.getByRole("alert")).toContainText(id);
-    await expect(main.getByRole("button", { name: "Try again" })).toHaveCount(0);
+    await expect(main.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
     await main.getByRole("link", { name: label, exact: true }).press("Enter");
     await expect(page).toHaveURL(new RegExp(next + "$"));
     await expect(main.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();

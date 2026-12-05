@@ -1,8 +1,15 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router";
 import { expect, it } from "vitest";
 import type { RunInfo } from "../api/types";
+import { componentsControls } from "../content/controls/components";
+import { expectEveryControlExplained } from "../test/explained";
 import { runPrivacyWarning, usePrivateModelConsent } from "./PrivateModelConsent";
+
+/** The help's glossary link needs a router. */
+const inRouter = (ui: ReactElement) => <MemoryRouter>{ui}</MemoryRouter>;
 
 const run: RunInfo = {
   id: "aaaaaaaaaaaa",
@@ -26,12 +33,15 @@ function ModelChoice({ selectedRun }: { selectedRun: RunInfo }) {
 it("describes the private input before and after training and keeps consent scoped to the run", async () => {
   const user = userEvent.setup();
   const initialSave = { ...run, step: 0, checkpoints: [0] };
-  const initial = render(<ModelChoice selectedRun={initialSave} />);
+  const initial = render(inRouter(<ModelChoice selectedRun={initialSave} />));
   const consent = () => screen.getByRole("checkbox", { name: "Use this private model" });
   const useCheckpoint = () => screen.getByRole("button", { name: "Use checkpoint" });
-  const description = "This run uses the private dataset “Harbour notes”. A model trained on it may repeat parts of its writing word for word.";
+  const warning = "This run uses the private dataset “Harbour notes”. A model trained on it may repeat parts of its writing word for word.";
+  // The warning first, then the registry's short line for the checkbox.
+  const description = `${warning} ${componentsControls["components.private_model.consent"].short}`;
 
   expect(consent()).toHaveAccessibleDescription(description);
+  expectEveryControlExplained();
   expect(consent()).not.toBeChecked();
   expect(useCheckpoint()).toBeDisabled();
   await user.tab();
@@ -39,14 +49,14 @@ it("describes the private input before and after training and keeps consent scop
   await user.keyboard(" ");
   expect(useCheckpoint()).toBeEnabled();
 
-  initial.rerender(<ModelChoice selectedRun={run} />);
+  initial.rerender(inRouter(<ModelChoice selectedRun={run} />));
   expect(consent()).toHaveAccessibleDescription(description);
   expect(consent()).toBeChecked();
   await user.keyboard(" ");
   expect(useCheckpoint()).toBeDisabled();
 
   initial.unmount();
-  render(<ModelChoice selectedRun={run} />);
+  render(inRouter(<ModelChoice selectedRun={run} />));
   expect(consent()).not.toBeChecked();
   expect(useCheckpoint()).toBeDisabled();
 });

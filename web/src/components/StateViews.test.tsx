@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
+import { expectEveryControlExplained } from "../test/explained";
 import { Empty, ErrorState, Loading } from "./StateViews";
 
 describe("ErrorState", () => {
@@ -27,6 +28,7 @@ describe("ErrorState", () => {
   it("offers a retry when given one", async () => {
     const retry = vi.fn();
     render(<ErrorState error={new Error("x")} retry={retry} />);
+    expectEveryControlExplained();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledOnce();
   });

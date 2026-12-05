@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import { guideHref } from "../features/guides/guideSlugs";
+import { Explained } from "./ControlHelp";
 import { LearningFlow, type FlowStep } from "./LearningFlow";
 import { SourceListing } from "./SourceCode";
 import "./RunTrainingByHand.css";
@@ -61,7 +62,9 @@ function CommandBlock({ heading, terminal, command, copyLabel }: {
         <strong id={title}>{heading}</strong>
         <p>{terminal} · Model lab checkout</p>
       </div>
-      <button className="button button--small" type="button" onClick={() => void copy()}>{copyLabel}</button>
+      <Explained action="components.run_by_hand.copy">
+        {control => <button className="button button--small" type="button" {...control} onClick={() => void copy()}>{copyLabel}</button>}
+      </Explained>
     </div>
     <SourceListing source={command} language="sh" label={`${heading} shell commands`} />
     <p className="run-by-hand__copy-status" role="status">{message}</p>

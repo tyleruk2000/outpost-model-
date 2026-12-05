@@ -6,6 +6,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { eventSources, fakeEventSource, fakeFetch } from "../test/fakes";
+import { expectEveryControlExplained } from "../test/explained";
 import { renderWithApp } from "../test/render";
 import { RunTrainingByHand } from "./RunTrainingByHand";
 
@@ -103,6 +104,7 @@ it("shows and copies the first three shell blocks byte for byte from the guide",
     expect(await navigator.clipboard.readText()).toBe(blocks[index]);
     expect(within(block).getByRole("status")).toHaveTextContent("Copied");
   }
+  expectEveryControlExplained();
 });
 
 it("leaves the selectable command visible when clipboard access is denied", async () => {

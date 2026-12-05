@@ -9,6 +9,7 @@ import { api } from "../api/client";
 import type { Snippet, SnippetName, SnippetRequest } from "../api/types";
 import { SourceListing, sourceLineCount } from "./SourceCode";
 import { ExplainPanel } from "./ExplainPanel";
+import { Explained } from "./ControlHelp";
 import { LearningFlow } from "./LearningFlow";
 import { Empty, ErrorState, Loading } from "./StateViews";
 import "./CodeExcerpt.css";
@@ -78,9 +79,11 @@ function Program({ name, snippet }: { name: SnippetName; snippet: Snippet }) {
         <header className="code-excerpt__header reproduce__header">
           <span className="code-excerpt__file">{filename}</span>
           <span className="code-excerpt__line-ref">{count} {count === 1 ? "line" : "lines"}</span>
-          <button type="button" className="button button--small reproduce__copy" onClick={() => void copy()}>
-            Copy Python
-          </button>
+          <Explained action="components.reproduce.copy">
+            {control => <button type="button" className="button button--small reproduce__copy" {...control} onClick={() => void copy()}>
+              Copy Python
+            </button>}
+          </Explained>
           <span className="reproduce__copied" role="status" aria-live="polite">
             {copied === "copied" ? "Copied" : copied === "failed" ? "Select the code and copy it manually. The browser could not copy it." : ""}
           </span>

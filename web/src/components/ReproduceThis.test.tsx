@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import { fakeFetch } from "../test/fakes";
+import { expectEveryControlExplained } from "../test/explained";
 import { renderWithApp } from "../test/render";
 import { ReproduceThis } from "./ReproduceThis";
 
@@ -22,6 +23,7 @@ it("shows a saved-file workflow for the requested programme", async () => {
   await user.keyboard("{Enter}");
   expect(await screen.findByRole("heading", { name: "Run this yourself" })).toBeVisible();
   const copy = await screen.findByRole("button", { name: "Copy Python" });
+  expectEveryControlExplained();
   const workflow = screen.getByRole("figure", { name: "From setup to output" });
   expect(within(workflow).getAllByRole("listitem").map(stage => stage.querySelector("strong")?.textContent)).toEqual([
     "Terminal setup", "Plain-text editor", "Terminal run",

@@ -64,7 +64,7 @@ test("saved text, dictionary and count states explain their evidence and recover
   await expect(main.getByRole("alert")).toContainText("Saved text is temporarily unavailable.");
   await capture("dataset-text-read-error-controlled");
   await context.unroute(textRoute);
-  await main.getByRole("button", { name: "Try again" }).press("Enter");
+  await main.getByRole("button", { name: "Try again", exact: true }).press("Enter");
   await expect(main.getByLabel("Saved text on this page")).toHaveText(authored.slice(0,512));
   await main.getByLabel("Dataset split", { exact: true }).selectOption("val");
   await expect(main.getByLabel("Saved text on this page")).toHaveText("ab".repeat(90));
@@ -78,7 +78,7 @@ test("saved text, dictionary and count states explain their evidence and recover
   await expect(main.getByRole("alert")).toContainText("The linked source text is unavailable.");
   await capture("tokeniser-source-unavailable-controlled");
   await context.unroute(textRoute);
-  await main.getByRole("button", { name: "Try again" }).press("Enter");
+  await main.getByRole("button", { name: "Try again", exact: true }).press("Enter");
   await expect(main.getByLabel("Saved text on this page")).toHaveText("ab".repeat(90));
 
   const fit = await request.post("/api/ngram/fit", { data: { dataset_id: dataset.id, tokeniser_id: tokeniser.id, order: 3 } });
@@ -101,7 +101,7 @@ test("saved text, dictionary and count states explain their evidence and recover
   await expect(main.getByRole("alert")).toContainText("The saved count table is unavailable.");
   await capture("ngram-lookup-error-controlled");
   await context.unroute(inspectRoute);
-  await main.getByRole("button", { name: "Try again" }).press("Enter");
+  await main.getByRole("button", { name: "Try again", exact: true }).press("Enter");
   await expect(main.getByRole("alert")).toHaveCount(0);
   await expect(main.getByText(/this history never occurred/i)).toContainText("1 / 3");
   await page.reload();

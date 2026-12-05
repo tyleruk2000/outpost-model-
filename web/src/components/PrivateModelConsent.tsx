@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import type { PrivateModelWarning, RunInfo, TrainedOn } from "../api/types";
+import { Explained } from "./ControlHelp";
 import "./PrivateModelConsent.css";
 
 /** Read the provenance saved with this run, even if the original dataset has gone. */
@@ -40,10 +41,12 @@ export function PrivateModelConsent({ warning, checked, onChange }: {
   return (
     <div className="private-writing">
       <p id={description}>{warning.message}</p>
-      <label className="choice">
-        <input type="checkbox" checked={checked} aria-describedby={description} onChange={event => onChange(event.target.checked)} />
-        Use this private model
-      </label>
+      <Explained id="components.private_model.consent">
+        {control => <label className="choice">
+          <input type="checkbox" {...control} checked={checked} aria-describedby={`${description} ${control["aria-describedby"]}`} onChange={event => onChange(event.target.checked)} />
+          Use this private model
+        </label>}
+      </Explained>
     </div>
   );
 }

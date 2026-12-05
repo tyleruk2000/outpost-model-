@@ -7,6 +7,7 @@
  */
 
 import { type ReactNode, useId } from "react";
+import { Explained } from "./ControlHelp";
 
 /** The routes' limit on temperature (`sampling.py` `MAX_TEMPERATURE`). */
 export const MAX_TEMPERATURE = 100;
@@ -44,9 +45,11 @@ export function GenerationSettings({ values, onChange, maxSeed, vocabSize, seedH
   const ids = { temperature: useId(), topK: useId(), maxNewTokens: useId(), seed: useId(), seedHelp: useId() };
   return (
     <>
-      <label className="field" htmlFor={ids.temperature}>
+      <Explained id="components.generation.temperature">
+      {control => <label className="field" htmlFor={ids.temperature}>
         <span className="field__label">Temperature</span>
         <input
+          {...control}
           id={ids.temperature}
           type="number"
           className="field__input field__input--mono field__input--short"
@@ -60,10 +63,13 @@ export function GenerationSettings({ values, onChange, maxSeed, vocabSize, seedH
             if (event.target.value !== "" && Number.isFinite(value)) onChange({ temperature: Math.max(0, Math.min(MAX_TEMPERATURE, value)) });
           }}
         />
-      </label>
-      <label className="field" htmlFor={ids.topK}>
+      </label>}
+      </Explained>
+      <Explained id="components.generation.top_k">
+      {control => <label className="field" htmlFor={ids.topK}>
         <span className="field__label">Top-k</span>
         <input
+          {...control}
           id={ids.topK}
           type="number"
           className="field__input field__input--mono field__input--short"
@@ -76,11 +82,14 @@ export function GenerationSettings({ values, onChange, maxSeed, vocabSize, seedH
             onChange({ topK: value > 0 ? Math.min(value, vocabSize ?? value) : 0 });
           }}
         />
-      </label>
+      </label>}
+      </Explained>
       {values.maxNewTokens !== undefined ? (
-        <label className="field" htmlFor={ids.maxNewTokens}>
+        <Explained id="components.generation.max_new_tokens">
+        {control => <label className="field" htmlFor={ids.maxNewTokens}>
           <span className="field__label">Maximum new tokens</span>
           <input
+            {...control}
             id={ids.maxNewTokens}
             type="number"
             className="field__input field__input--mono field__input--short"
@@ -93,14 +102,17 @@ export function GenerationSettings({ values, onChange, maxSeed, vocabSize, seedH
               if (value !== null) onChange({ maxNewTokens: Math.max(1, Math.min(MAX_NEW_TOKENS, value)) });
             }}
           />
-        </label>
+        </label>}
+        </Explained>
       ) : null}
       {/* A div, so the help line describes the field rather than joining its name. */}
-      <div className="field">
+      <Explained id="components.generation.seed">
+      {control => <div className="field">
         <label className="field__label" htmlFor={ids.seed}>
           Seed
         </label>
         <input
+          {...control}
           id={ids.seed}
           type="number"
           className="field__input field__input--mono field__input--short"
@@ -108,7 +120,7 @@ export function GenerationSettings({ values, onChange, maxSeed, vocabSize, seedH
           max={maxSeed}
           value={values.seed}
           disabled={disabled}
-          aria-describedby={seedHelp ? ids.seedHelp : undefined}
+          aria-describedby={seedHelp ? `${ids.seedHelp} ${control["aria-describedby"]}` : control["aria-describedby"]}
           onChange={(event) => onChange({ seed: Math.max(0, Math.min(maxSeed, wholeNumber(event.target.value) ?? 0)) })}
         />
         {seedHelp ? (
@@ -116,7 +128,8 @@ export function GenerationSettings({ values, onChange, maxSeed, vocabSize, seedH
             {seedHelp}
           </span>
         ) : null}
-      </div>
+      </div>}
+      </Explained>
     </>
   );
 }
