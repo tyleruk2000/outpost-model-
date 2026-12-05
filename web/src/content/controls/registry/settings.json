@@ -35,7 +35,8 @@
    "defaultValue": "The first name in the list, which is the newest run",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: the server lists runs newest first (server/modellab/training/runs.py RunStore.list), and the screen takes the first name.",
    "range": "Only the names the server lists: runs with at least one saved step whose model can write text. A name the server no longer lists drops back to the first one. With none, the screen says \"No models yet\".",
-   "term": "Model alias",
+   "term": null,
+   "noTermReason": "The lab's model names for the compatible API; the API's field is simply model.",
    "notMeasured": "A choice of model, not an amount.",
    "source": "web/src/features/settings/SettingsScreen.tsx AvailableModels; server/modellab/openai/routes.py list_models, find_model"
   },
@@ -55,16 +56,16 @@
    "down": "A shorter message gives less to continue from. A blank message cannot be sent: the button stays unavailable.",
    "defaultValue": "The rain fell on",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "Any text that is not blank. The reply is at most 32 new tokens and ends at the first line break the model writes.",
+   "range": "Any text that is not blank; the whole request may be at most 1 MiB, or the server refuses it. A line break inside the message becomes a space. The reply is at most 32 new tokens and ends at the first line break the model writes.",
    "term": "Chat completion",
    "notMeasured": "Free text, not an amount.",
-   "source": "web/src/features/settings/SettingsScreen.tsx TryMessage; server/modellab/openai/routes.py lab_conversation, _prepare_completion"
+   "source": "web/src/features/settings/SettingsScreen.tsx TryMessage; server/modellab/openai/routes.py lab_conversation, _prepare_completion, MAX_COMPLETION_BYTES; server/modellab/chat/routes.py _one_line"
   },
   "settings.test.send": {
    "kind": "action",
    "label": "Send test message",
    "does": "Sends the message to the chosen model through the chat API and shows its reply. It asks for up to 32 new tokens, sets no temperature (so 1), no top-k (every token kept) and no seed (so a random one), and changes no weights.",
-   "undo": "Nothing is saved, so there is nothing to undo. Sending again usually gives a different reply, because each request draws a new random seed.",
+   "undo": "Nothing is saved, so there is nothing to undo. Sending again draws a new random seed, so the reply can differ.",
    "connectsOut": false,
    "source": "web/src/features/settings/SettingsScreen.tsx TryMessage; server/modellab/openai/routes.py chat_completions, _options"
   },
