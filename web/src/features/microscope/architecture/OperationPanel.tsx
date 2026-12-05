@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ApiError } from "../../../api/client";
+import { Explained } from "../../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { useAccessRequired } from "../../access/session";
 import { readChatHandoffKey } from "../../chat/chatHandoff";
@@ -49,16 +50,6 @@ function initial(node: string, preferred: Operation, head: number, prompt?: Prom
     position: prompt?.position ?? prior?.position ?? "", coordinate: "0", part: "query", start: 0,
     key: String(prompt?.observation?.selected?.key ?? 0), suffix: prompt?.suffix ?? prior?.suffix ?? false,
     expires: recorded?.expires ?? prompt?.expires ?? prior?.expires, retained };
-}
-
-function NumberField({ label, max, value, update, optional }: {
-  label: string; max: number; value: string; update: (next: string) => void; optional?: boolean;
-}) {
-  return <label className="field">
-    <span className="field__label">{label}</span>
-    <input className="field__input" type="number" min={0} max={max} required={!optional} value={value}
-      onChange={event => update(event.target.value)} />
-  </label>;
 }
 
 export function OperationPanel({ node, build, pair, draft, prompt, recorded, onDeadline, onRetain, onOpenWeight, onReopen, onPrivateRefusal }: Props) {
@@ -186,36 +177,79 @@ export function OperationPanel({ node, build, pair, draft, prompt, recorded, onD
     </div>
     <form className="architecture-operation__form" onSubmit={submit}>
       {recorded ? <p>This reads the last retained token that led to the recorded reply. The original sampled choice stays above.</p>
-        : retained ? <p>Using the same {retained.ids.length} retained token IDs. <button className="button button--small" type="button"
-          onClick={() => { setExpired(false); edit({ retained: undefined, position: "", key: "0" }); }}>Use different input</button></p>
-        : <label className="field"><span className="field__label">Input text</span>
-          <textarea className="field__input" required rows={2} maxLength={4096} value={state.text}
-            onChange={event => { setExpired(false); edit({ text: event.target.value }); }} />
-        </label>}
-      {!recorded && !retained && <label className="prompt-option">
-        <input type="checkbox" checked={state.suffix} onChange={event => edit({ suffix: event.target.checked })} />
-        If the input is longer, take the last {limit} tokens
-      </label>}
+        : retained ? <><p>Using the same {retained.ids.length} retained token IDs.</p>
+          <Explained action="microscope.operation.different_input">
+            {control => <button {...control} className="button button--small" type="button"
+              onClick={() => { setExpired(false); edit({ retained: undefined, position: "", key: "0" }); }}>Use different input</button>}
+          </Explained></>
+        : <Explained id="microscope.operation.text">
+          {control => <label className="field"><span className="field__label">Input text</span>
+            <textarea {...control} className="field__input" required rows={2} maxLength={4096} value={state.text}
+              onChange={event => { setExpired(false); edit({ text: event.target.value }); }} />
+          </label>}
+        </Explained>}
+      {!recorded && !retained && <Explained id="microscope.operation.suffix">
+        {control => <div>
+          <label className="prompt-option">
+            <input {...control} type="checkbox" checked={state.suffix} onChange={event => edit({ suffix: event.target.checked })} />
+            If the input is longer, take the last tokens
+          </label>
+          <p>This saved model reads up to {limit} tokens at once.</p>
+        </div>}
+      </Explained>}
       {expired && !recorded && <p role="status">The previous input and calculation have expired. Enter an input again.</p>}
       <div className="architecture-operation__fields">
-        {operations.length > 1 && <label className="field"><span className="field__label">Operation</span>
-          <select className="field__input" value={state.operation}
-            onChange={event => edit({ operation: event.target.value as Operation, coordinate: "0", start: 0 })}>
-            {operations.map(operation => <option value={operation} key={operation}>{operationDescriptions[operation].label}</option>)}
-          </select>
-        </label>}
-        {!recorded && <NumberField label="Position in the retained input" max={keyLimit} value={state.position}
-          update={position => edit({ position })} optional />}
-        {withHead && pinnedHead === undefined && <NumberField label="Head index" max={build.n_head - 1} value={String(head)}
-          update={head => edit({ head: head === "" ? 0 : Number(head) })} />}
-        {state.operation === "qkv_projection" && <label className="field"><span className="field__label">Projection part</span>
-          <select className="field__input" value={state.part} onChange={event => edit({ part: event.target.value as OperationDraft["part"] })}>
-            <option value="query">Query</option><option value="key">Key</option><option value="value">Value</option>
-          </select>
-        </label>}
-        {needsKey && <NumberField label="Key position" max={keyLimit} value={state.key} update={key => edit({ key })} />}
-        {coordinateCount > 0 && <NumberField label={state.operation === "vocabulary_logit" ? "Vocabulary ID" : "Output feature index"}
-          max={coordinateCount - 1} value={state.coordinate} update={coordinate => edit({ coordinate })} />}
+        {operations.length > 1 && <Explained id="microscope.operation.operation">
+          {control => <label className="field"><span className="field__label">Operation</span>
+            <select {...control} className="field__input" value={state.operation}
+              onChange={event => edit({ operation: event.target.value as Operation, coordinate: "0", start: 0 })}>
+              {operations.map(operation => <option value={operation} key={operation}>{operationDescriptions[operation].label}</option>)}
+            </select>
+          </label>}
+        </Explained>}
+        {!recorded && <Explained id="microscope.operation.position">
+          {control => <label className="field">
+            <span className="field__label">Position in the retained input</span>
+            <input {...control} className="field__input" type="number" min={0} max={keyLimit} required={false} value={state.position}
+              onChange={event => edit({ position: event.target.value })} />
+          </label>}
+        </Explained>}
+        {withHead && pinnedHead === undefined && <Explained id="microscope.operation.head">
+          {control => <label className="field">
+            <span className="field__label">Head index</span>
+            <input {...control} className="field__input" type="number" min={0} max={build.n_head - 1} required={true} value={String(head)}
+              onChange={event => edit({ head: event.target.value === "" ? 0 : Number(event.target.value) })} />
+          </label>}
+        </Explained>}
+        {state.operation === "qkv_projection" && <Explained id="microscope.operation.part">
+          {control => <label className="field"><span className="field__label">Projection part</span>
+            <select {...control} className="field__input" value={state.part} onChange={event => edit({ part: event.target.value as OperationDraft["part"] })}>
+              <option value="query">Query</option><option value="key">Key</option><option value="value">Value</option>
+            </select>
+          </label>}
+        </Explained>}
+        {needsKey && <Explained id="microscope.operation.key">
+          {control => <label className="field">
+            <span className="field__label">Key position</span>
+            <input {...control} className="field__input" type="number" min={0} max={keyLimit} required={true} value={state.key}
+              onChange={event => edit({ key: event.target.value })} />
+          </label>}
+        </Explained>}
+        {coordinateCount > 0 && (state.operation === "vocabulary_logit"
+          ? <Explained id="microscope.operation.vocabulary_id">
+          {control => <label className="field">
+            <span className="field__label">Vocabulary ID</span>
+            <input {...control} className="field__input" type="number" min={0} max={coordinateCount - 1} required={true} value={state.coordinate}
+              onChange={event => edit({ coordinate: event.target.value })} />
+          </label>}
+        </Explained>
+          : <Explained id="microscope.operation.feature">
+          {control => <label className="field">
+            <span className="field__label">Output feature index</span>
+            <input {...control} className="field__input" type="number" min={0} max={coordinateCount - 1} required={true} value={state.coordinate}
+              onChange={event => edit({ coordinate: event.target.value })} />
+          </label>}
+        </Explained>)}
       </div>
       <p>{layer !== undefined && `Layer ${layer + 1} · `}{withHead && `Head ${head + 1} · `}{description.label}. Indices start at 0. A blank position chooses the last token.</p>
       <div className="architecture-operation__flow">
@@ -224,25 +258,35 @@ export function OperationPanel({ node, build, pair, draft, prompt, recorded, onD
       <p>{description.formula}</p>
       <p>Calculate with fixed saved weights. Dropout passes through during this evaluation, including at saved drop rate {build.dropout}.</p>
       <div className="prompt-actions">
-        <button className="button button--primary" type="submit" disabled={pending || !valid || (!retained && !state.text.trim())}>Calculate this cell</button>
-        {pending && <button className="button" type="button" onClick={cancel}>Stop reading</button>}
+        <Explained action="microscope.operation.calculate">
+          {control => <button {...control} className="button button--primary" type="submit" disabled={pending || !valid || (!retained && !state.text.trim())}>Calculate this cell</button>}
+        </Explained>
+        {pending && <Explained action="microscope.operation.stop">
+          {control => <button {...control} className="button" type="button" onClick={cancel}>Stop reading</button>}
+        </Explained>}
       </div>
     </form>
     {pending && <Loading label="Calculating one operation with the saved model" />}
     {error !== undefined && <div>
       <ErrorState error={error} />
-      {!recorded && isStalePromptSource(error) && <button type="button" className="button button--small"
-        onClick={() => onReopen?.(pair.primary.step)}>Reopen step {pair.primary.step}</button>}
+      {!recorded && isStalePromptSource(error) && <Explained action="microscope.saved.reopen">
+        {control => <button {...control} type="button" className="button button--small"
+          onClick={() => onReopen?.(pair.primary.step)}>{`Reopen step ${pair.primary.step}`}</button>}
+      </Explained>}
     </div>}
     {state.receipt && !accessNeeded && <OperationReadout receipt={state.receipt} pair={pair}
       onOpen={cell => { if (state.expires && state.expires > Date.now()) onOpenWeight?.(cell, state.expires); }}
       activeKey={needsKey ? Number(state.key) : undefined}
       onChoose={needsKey ? key => edit({ key: String(key) }) : undefined} />}
     {row?.kind === "operation" && (row.omitted_count > 0 || state.start > 0) && <div className="prompt-actions">
-      <button className="button button--small" type="button" disabled={pending || state.start === 0}
-        onClick={() => void run(Math.max(0, state.start - 32))}>Read previous operands</button>
-      <button className="button button--small" type="button" disabled={pending || state.start + row.terms.length >= row.terms.length + row.omitted_count}
-        onClick={() => void run(state.start + 32)}>Read next operands</button>
+      <Explained action="microscope.operation.previous">
+        {control => <button {...control} className="button button--small" type="button" disabled={pending || state.start === 0}
+          onClick={() => void run(Math.max(0, state.start - 32))}>Read previous operands</button>}
+      </Explained>
+      <Explained action="microscope.operation.next">
+        {control => <button {...control} className="button button--small" type="button" disabled={pending || state.start + row.terms.length >= row.terms.length + row.omitted_count}
+          onClick={() => void run(state.start + 32)}>Read next operands</button>}
+      </Explained>
     </div>}
     <p><Link to="/guides/source/server/modellab/model/gpt.py">Read the native model operation</Link>
       {" · "}<Link to={`/microscope?${view}`} replace={reply !== null}>{recorded ? "Return to the recorded prediction" : "Open the prompt inspector"}</Link></p>

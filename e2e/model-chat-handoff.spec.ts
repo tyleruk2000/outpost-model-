@@ -251,7 +251,7 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
   await operation.getByRole("spinbutton", { name: "Vocabulary ID" }).fill(String(candidate));
   expect(posted.filter(call => call.path === "/api/model-prompt/observe")).toHaveLength(4);
   const operationRead = page.waitForResponse(response => response.url().endsWith("/api/model-prompt/observe"));
-  await operation.getByRole("button", { name: "Calculate this cell" }).press("Enter");
+  await operation.getByRole("button", { name: "Calculate this cell", exact: true }).press("Enter");
   const operationResponse = await operationRead;
   expect(operationResponse.ok(), await operationResponse.text()).toBeTruthy();
   const calculated: PromptObservation = await operationResponse.json();

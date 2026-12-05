@@ -6,6 +6,7 @@ import { fakeFetch, type Routes } from "../../../test/fakes";
 import { MicroscopeSelectionContext, type MicroscopeSelectionPair } from "../selection";
 import { ArchitecturePanel } from "./ArchitecturePanel";
 import { catalogueFixture, revision, runId } from "./architectureFixtures";
+import { expectEveryControlExplained } from "../../../test/explained";
 
 const endpoint = "POST /api/model-tensors/catalogue";
 const primary = { runId, step: 0, revision, confirmPrivate: true };
@@ -183,6 +184,7 @@ it("rotates a spatial map of the same two-layer catalogue without reading new ev
   const vertices = () => [...diagram.querySelectorAll("polygon")].map(face => face.getAttribute("points"));
   const initial = vertices();
   expect(initial.length).toBeGreaterThan(12);
+  expectEveryControlExplained();
   await user.click(screen.getByRole("button", { name: "Rotate right" }));
   expect(vertices()).not.toEqual(initial);
   await user.click(screen.getByRole("button", { name: "Reset camera" }));
@@ -234,6 +236,7 @@ it("calculates a selected occurrence explicitly and explains the native cell and
   expect(await screen.findByText("Observed FP32 output")).toBeVisible();
   expect(screen.getByText("0.75", { exact: true })).toBeVisible();
   expect(screen.getByText(/39 unshown terms/)).toBeVisible();
+  expectEveryControlExplained();
   expect(screen.getByRole("link", { name: "Open saved weight at row 1 · column 0" })).toBeVisible();
   expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toMatchObject({
     input: { kind: "text", text: "aa" }, position: 0,

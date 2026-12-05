@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { Explained } from "../../../components/ControlHelp";
 import { Link, useSearchParams } from "react-router";
 import { ApiError } from "../../../api/client";
 import { ContextHelp } from "../../../components/ContextHelp";
@@ -218,7 +219,7 @@ function Architecture({ model, pair, actions }: { model: ArchitectureModel; pair
     const options = expandMap ? { onExpand: expand } : {};
     return <>
       <div className="architecture-map__tools" role="group" aria-label="Architecture view">
-        {([2, 3] as const).map(value => <button key={value} className="button button--small" type="button"
+        {([2, 3] as const).map(value => <button key={value} className="button button--small" type="button" data-no-explain="view"
           aria-pressed={mode === value} onClick={() => moveDiagram({ mode: value, camera })}>{value}D view</button>)}
       </div>
       {mode === 3
@@ -253,7 +254,7 @@ function Architecture({ model, pair, actions }: { model: ArchitectureModel; pair
       {showDialog && <>
         <div className="architecture-dialog__header">
           <h3 id={`${base}-map-title`}>Expanded architecture map</h3>
-          <button className="button" type="button" onClick={close} autoFocus>Close map</button>
+          <button className="button" type="button" data-no-explain="disclosure" onClick={close} autoFocus>Close map</button>
         </div>
         {renderMap(false)}
       </>}
@@ -321,7 +322,9 @@ function VerifiedArchitecture({ pair, onReopen, onPrivateRefusal }: Actions & { 
         setResult(undefined);
         setAttempt(previous => previous + 1);
       }} />
-      {stale && !address.has("reply") && <button className="button button--small" type="button" onClick={() => onReopen(step)}>Reopen step {step}</button>}
+      {stale && !address.has("reply") && <Explained action="microscope.saved.reopen">
+        {control => <button {...control} className="button button--small" type="button" onClick={() => onReopen(step)}>{`Reopen step ${step}`}</button>}
+      </Explained>}
     </>;
   }
   return <Architecture model={result.model} pair={pair} actions={{ onReopen, onPrivateRefusal }} />;

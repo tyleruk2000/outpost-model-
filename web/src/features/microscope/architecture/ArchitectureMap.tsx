@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { ControlHelp, useExplained } from "../../../components/ControlHelp";
 import { architecturePath, type ArchitectureModel, type ArchitectureNode } from "./architectureModel";
 
 const ZOOM_FACTOR = 1.25;
@@ -41,6 +42,7 @@ function StagePreview({ node, model }: { node: ArchitectureNode; model: Architec
 }
 
 export function ArchitectureMap({ model, selected, onSelect, onExpand }: Props) {
+  const fitHelp = useExplained("microscope.map.fit", "action");
   const path = selected ? architecturePath(model.nodes, selected) : [];
   const active = path.at(-1);
   const viewport = useRef<HTMLDivElement>(null);
@@ -110,13 +112,13 @@ export function ArchitectureMap({ model, selected, onSelect, onExpand }: Props) 
 
   return <div className="architecture-map">
     <div className="architecture-map__tools" role="group" aria-label="Map controls">
-      <button className="button button--small" type="button" onClick={() => changeZoom(1 / ZOOM_FACTOR)}
+      <button className="button button--small" type="button" data-no-explain="view" onClick={() => changeZoom(1 / ZOOM_FACTOR)}
         disabled={zoom <= Math.min(MIN_ZOOM, fit)}>Zoom out</button>
-      <button className="button button--small" type="button" onClick={() => changeZoom(ZOOM_FACTOR)}
+      <button className="button button--small" type="button" data-no-explain="view" onClick={() => changeZoom(ZOOM_FACTOR)}
         disabled={zoom === MAX_ZOOM}>Zoom in</button>
-      <button className="button button--small" type="button" onClick={reset}>Fit map</button>
+      <button className="button button--small" type="button" {...fitHelp.control} data-action="microscope.map.fit" onClick={reset}>Fit map</button>
       <output className="architecture-map__zoom" aria-label="Map zoom">{Math.round(zoom * 100)}%</output>
-      {onExpand && <button className="button button--small architecture-map__expand" type="button"
+      {onExpand && <button className="button button--small architecture-map__expand" type="button" data-no-explain="disclosure"
         onClick={event => onExpand(event.currentTarget)}>Expand map</button>}
     </div>
     <div className="architecture-map__viewport" ref={viewport} role="region" aria-label="Architecture map" tabIndex={0}
@@ -126,7 +128,7 @@ export function ArchitectureMap({ model, selected, onSelect, onExpand }: Props) 
         ? { inlineSize: Math.ceil(geometry.width * zoom), blockSize: Math.ceil(geometry.height * zoom) } : undefined}>
         <ol className="architecture-map__flow" ref={flow} style={{ transform: `scale(${zoom})` }}>
           {model.nodes.map((node, index) => <li className="architecture-map__stage" key={node.id}>
-            <button className="architecture-map__node" data-component={node.id}
+            <button className="architecture-map__node" data-component={node.id} data-no-explain="selection"
               type="button" aria-pressed={path[0]?.id === node.id} aria-label={`Inspect ${node.title}`} onClick={() => onSelect(node.id)}>
               <strong>{node.title}</strong>
               <StagePreview node={node} model={model} />
@@ -137,12 +139,13 @@ export function ArchitectureMap({ model, selected, onSelect, onExpand }: Props) 
       </div>
     </div>
     {active && <div className="architecture-map__tools" role="group" aria-label="Selected component">
-      {path.slice(0, -1).map(node => <button type="button" className="button button--small" key={node.id}
+      {path.slice(0, -1).map(node => <button type="button" className="button button--small" key={node.id} data-no-explain="selection"
         onClick={() => onSelect(node.id)}>{node.title}</button>)}
       <strong>{active.title}</strong>
-      {active.children.map(node => <button type="button" className="button button--small" key={node.id}
+      {active.children.map(node => <button type="button" className="button button--small" key={node.id} data-no-explain="selection"
         onClick={() => onSelect(node.id)} aria-label={`Inspect ${node.title}`}>{node.title}</button>)}
     </div>}
+    <ControlHelp {...fitHelp.help} />
     <p className="architecture-map__hint">Drag or use the arrow keys to move around the map. Use + and − to zoom and 0 to fit it.</p>
   </div>;
 }

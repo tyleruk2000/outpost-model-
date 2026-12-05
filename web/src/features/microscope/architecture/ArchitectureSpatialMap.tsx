@@ -1,4 +1,5 @@
 import { useId, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { ControlHelp, useExplained } from "../../../components/ControlHelp";
 import { cameraKeys, homeCamera, moveCamera, offset, type Camera } from "../embeddings/plotCamera";
 import { projectArchitecture, spatialHeight, spatialWidth } from "./architectureLayout";
 import type { ArchitectureModel } from "./architectureModel";
@@ -15,6 +16,8 @@ export function ArchitectureSpatialMap({ model, selected, camera, onCamera, onSe
   onExpand?: (trigger: HTMLButtonElement) => void;
 }) {
   const id = useId();
+  const fit = useExplained("microscope.map3d.fit", "action");
+  const home = useExplained("microscope.map3d.reset", "action");
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const { projected, surfaces, path, children } = projectArchitecture(model, selected, camera);
   const byId = new Map(projected.map(box => [box.node.id, box]));
@@ -42,15 +45,15 @@ export function ArchitectureSpatialMap({ model, selected, camera, onCamera, onSe
 
   return <div className="architecture-map">
     <div className="architecture-map__tools" role="group" aria-label="Spatial map controls">
-      {directions.map(direction => <button className="button button--small" key={direction} type="button"
+      {directions.map(direction => <button className="button button--small" key={direction} type="button" data-no-explain="view"
         onClick={() => onCamera(moveCamera(camera, direction, 3))}>Rotate {direction}</button>)}
-      {directions.map(direction => <button className="button button--small" key={direction} type="button"
+      {directions.map(direction => <button className="button button--small" key={direction} type="button" data-no-explain="view"
         onClick={() => onCamera(moveCamera(camera, direction, 3, true))}>Pan {direction}</button>)}
-      <button className="button button--small" type="button" onClick={() => onCamera(moveCamera(camera, "zoom-out", 3))}>Zoom out</button>
-      <button className="button button--small" type="button" onClick={() => onCamera(moveCamera(camera, "zoom-in", 3))}>Zoom in</button>
-      <button className="button button--small" type="button" onClick={() => onCamera({ ...camera, zoom: 1, x: 0, y: 0 })}>Fit map</button>
-      <button className="button button--small" type="button" onClick={() => onCamera(homeCamera)}>Reset camera</button>
-      {onExpand && <button className="button button--small architecture-map__expand" type="button"
+      <button className="button button--small" type="button" data-no-explain="view" onClick={() => onCamera(moveCamera(camera, "zoom-out", 3))}>Zoom out</button>
+      <button className="button button--small" type="button" data-no-explain="view" onClick={() => onCamera(moveCamera(camera, "zoom-in", 3))}>Zoom in</button>
+      <button className="button button--small" type="button" {...fit.control} data-action="microscope.map3d.fit" onClick={() => onCamera({ ...camera, zoom: 1, x: 0, y: 0 })}>Fit map</button>
+      <button className="button button--small" type="button" {...home.control} data-action="microscope.map3d.reset" onClick={() => onCamera(homeCamera)}>Reset camera</button>
+      {onExpand && <button className="button button--small architecture-map__expand" type="button" data-no-explain="disclosure"
         onClick={event => onExpand(event.currentTarget)}>Expand map</button>}
     </div>
     <svg className="architecture-spatial-map" viewBox={`0 0 ${spatialWidth} ${spatialHeight}`} tabIndex={0}
@@ -69,10 +72,12 @@ export function ArchitectureSpatialMap({ model, selected, camera, onCamera, onSe
       </polygon>)}
       {projected.map(box => <text key={box.node.id} x={box.centre[0]} y={box.centre[1]} textAnchor="middle">{box.index}</text>)}
     </svg>
+    <ControlHelp {...fit.help} />
+    <ControlHelp {...home.help} />
     <p id={id} className="architecture-map__hint">Boxes follow the model’s stages. Linked boxes below show the open branch. Their size and spacing describe the diagram. Use the arrows to rotate, Shift with the arrows to pan, + and − to zoom, or Home to reset.</p>
     {path.length > 1 && <p className="architecture-map__hint">{path.map(node => node.title).join(" → ")}</p>}
     <div className="architecture-map__tools" role="group" aria-label="Spatial map components">
-      {[...model.nodes, ...children].map(node => <button key={node.id} className="button button--small"
+      {[...model.nodes, ...children].map(node => <button key={node.id} className="button button--small" data-no-explain="selection"
         type="button" aria-pressed={path.some(part => part.id === node.id)} aria-label={`Inspect ${node.title}`}
         onClick={() => onSelect(node.id)}>
         {byId.get(node.id)?.index && `${byId.get(node.id)!.index}. `}{node.title} · {stateLabels[node.state]}

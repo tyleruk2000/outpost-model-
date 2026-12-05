@@ -297,7 +297,7 @@ test("follows a single saved occurrence through spatial attention, one exact wei
   const initial = await points();
   await spatial.press("ArrowRight");
   expect(await points()).not.toEqual(initial);
-  await panel.getByRole("button", { name: "Reset camera" }).press("Enter");
+  await panel.getByRole("button", { name: "Reset camera", exact: true }).press("Enter");
   expect(await points()).toEqual(initial);
   const expand = panel.getByRole("button", { name: "Expand map" });
   await expand.press("Enter");
@@ -312,13 +312,13 @@ test("follows a single saved occurrence through spatial attention, one exact wei
   await expect(panel.getByText("Head 2", { exact: true }).and(panel.locator("summary"))).toBeFocused();
   await panel.getByRole("combobox", { name: "Operation", exact: true }).selectOption("attention_softmax");
   await panel.getByRole("textbox", { name: "Input text" }).fill("a".repeat(70));
-  await panel.getByRole("checkbox", { name: /take the last 64 tokens/ }).check();
+  await panel.getByRole("checkbox", { name: "If the input is longer, take the last tokens", exact: true }).check();
   await panel.getByRole("spinbutton", { name: "Position in the retained input" }).fill("2");
   await panel.getByRole("spinbutton", { name: "Key position" }).fill("3");
   expect(reads).toEqual(["/api/model-tensors/catalogue"]);
   const calculate = async () => {
     const response = page.waitForResponse(reply => new URL(reply.url()).pathname === "/api/model-prompt/observe");
-    await panel.getByRole("button", { name: "Calculate this cell" }).press("Enter");
+    await panel.getByRole("button", { name: "Calculate this cell", exact: true }).press("Enter");
     const reply = await response;
     expect(reply.ok(), await reply.text()).toBeTruthy();
     const result = await reply.json();
