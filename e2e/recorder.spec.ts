@@ -198,7 +198,7 @@ for (const theme of ["light", "dark"] as const) {
         await press(main.getByRole("link", { name: "Recorder guide" }));
         await expect(main.getByRole("heading", { name: "Record and inspect an Outpost chat", exact: true })).toBeVisible();
         await expect(main.locator(".guide-diagram img")).toHaveCount(5);
-        await expect(main.getByRole("link", { name: "Runtime requirements and defaults" })).toHaveAttribute("href", "/guides/source/runtime/recorder/README.md");
+        await expect(main.getByRole("link", { name: "Runtime requirements and defaults" })).toHaveAttribute("href", "/guides/runtime-recorder");
         await fit();
         expect(errors).toEqual([]);
       });

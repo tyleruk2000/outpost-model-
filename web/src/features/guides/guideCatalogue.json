@@ -99,6 +99,31 @@
     ]
   },
   {
+    "title": "Exercises and examples",
+    "paths": [
+      "exercises/README.md",
+      "exercises/01_char_tokeniser/HINTS.md",
+      "exercises/02_bpe_merge_step/HINTS.md",
+      "exercises/03_embeddings/HINTS.md",
+      "exercises/04_one_attention_head/HINTS.md",
+      "exercises/05_causal_mask/HINTS.md",
+      "exercises/06_multi_head_attention/HINTS.md",
+      "exercises/07_mlp/HINTS.md",
+      "exercises/08_block/HINTS.md",
+      "exercises/09_full_model/HINTS.md",
+      "exercises/10_loss/HINTS.md",
+      "exercises/11_training_step/HINTS.md",
+      "exercises/12_sampling/HINTS.md",
+      "examples/README.md",
+      "examples/standard_tools/README.md",
+      "examples/embeddings/README.md",
+      "examples/embeddings/minilm/README.md",
+      "examples/data_tools/spark/README.md",
+      "examples/data_tools/delta/README.md",
+      "examples/data_tools/mlflow/README.md"
+    ]
+  },
+  {
     "title": "Reference",
     "paths": [
       "docs/glossary.md",
@@ -106,6 +131,9 @@
       "docs/adding-a-model-kind.md",
       "docs/settings-inventory.md",
       "docs/resources.md",
+      "runtime/recorder/README.md",
+      "runtime/chat_tuning/README.md",
+      "runtime/chat_tuning_device/README.md",
       "CONTRIBUTING.md",
       "THIRD-PARTY.md"
     ]

@@ -12,6 +12,8 @@ COPY exercises ./exercises
 COPY scripts ./scripts
 COPY runtime/gpt2_product ./runtime/gpt2_product
 COPY runtime/recorder ./runtime/recorder
+COPY runtime/chat_tuning/README.md ./runtime/chat_tuning/README.md
+COPY runtime/chat_tuning_device/README.md ./runtime/chat_tuning_device/README.md
 COPY server/modellab ./server/modellab
 COPY server/tests/test_kinds.py server/tests/test_examples.py server/tests/test_recorder_proxy.py \
      server/tests/test_knowledge_example.py server/tests/test_changed_note_experiment.py ./server/tests/

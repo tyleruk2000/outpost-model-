@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, it } from "vitest";
 import { Guides, GuideReader, GuideSource } from "./Guides";
+import { readerPaths } from "./catalogue";
 import { guideHref } from "./guideSlugs";
 import { expectEveryControlExplained } from "../../test/explained";
 
@@ -18,13 +19,10 @@ function open(path: string) {
 
 it("lists every reader document in the grouped contents", () => {
   open("/guides");
-  const files = Object.keys(import.meta.glob([
-    "../../../../README.md",
-    "../../../../CONTRIBUTING.md",
-    "../../../../THIRD-PARTY.md",
-    "../../../../docs/**/*.md",
-    "!../../../../docs/superpowers/**",
-  ])).map(path => guideHref(path.replace("../../../../", ""))).sort();
+  // readerPaths are the bundled files; the server's test_guides.py checks that every
+  // reader Markdown file in the repository is among them.
+  const files = readerPaths.map(path => guideHref(path)).sort();
+  expect(files).toContain(guideHref("exercises/07_mlp/HINTS.md"));
   const contents = within(screen.getByRole("navigation", { name: "Guide contents" }));
   expect(contents.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(4);
   expect(contents.getAllByRole("link").map(link => link.getAttribute("href")).sort()).toEqual(files);
