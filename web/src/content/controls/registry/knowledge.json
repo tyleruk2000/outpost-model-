@@ -602,7 +602,7 @@
   "knowledge.input.temperature": {
    "kind": "setting",
    "label": "Temperature",
-   "short": "For the lab GPT, divides the scores before they become probabilities for the next token: 0 (or anything below 0.0001) always takes the most likely token, and higher values give less likely tokens more chance. For Ollama the value is passed on as its temperature option; the lab does not check how Ollama uses it.",
+   "short": "For the lab GPT, divides the scores before they become probabilities for the next token: 0 (or anything below 0.0001) always takes the most likely token. For Ollama the value is passed on as its temperature option.",
    "up": "More varied answers, and more unlikely tokens.",
    "down": "More predictable answers. For the lab GPT, below 0.0001 the pick is greedy and the seed has no effect. For Ollama the lab does not check what a low value does.",
    "defaultValue": "0",
@@ -610,7 +610,8 @@
    "range": "0 to 2 here; the server refuses others. Chat and Explore accept up to 100 for the same lab GPT. For Ollama the value is passed on as its temperature option.",
    "term": "Temperature",
    "notMeasured": "No experiment in the repository varies this setting.",
-   "source": "server/modellab/model/sampling.py adjust; server/modellab/knowledge/generation_types.py GenerationSettings"
+   "source": "server/modellab/model/sampling.py adjust; server/modellab/knowledge/generation_types.py GenerationSettings",
+   "technical": "For the lab GPT, higher values give less likely tokens more chance. For Ollama the value is passed on as its temperature option; the lab does not check how Ollama uses it."
   },
   "knowledge.input.top_k": {
    "kind": "setting",
@@ -691,7 +692,8 @@
   "knowledge.input.generate": {
    "kind": "action",
    "label": "Compare answers",
-   "does": "Generates the answers from the previewed inputs, one after the other (with Ollama, through Ollama on the lab computer), and saves the inputs and answers as a private answer attempt. Weights do not change. It refuses if the inputs changed since the preview.",
+   "does": "Generates both answers from the previewed inputs and saves the inputs and answers as a private answer attempt. Weights do not change.",
+   "technical": "The answers are generated one after the other (with Ollama, through Ollama on the lab computer). It refuses if the inputs changed since the preview.",
    "undo": "Stop it while it runs (answers already finished are kept in a cancelled attempt), or delete it under Saved evidence and model comparisons (Review deletion). Deleting also removes the saved copies that depend on it.",
    "connectsOut": false,
    "source": "server/modellab/knowledge/workflow.py compare_work; server/modellab/knowledge/native.py; server/modellab/knowledge/ollama.py OllamaProvider.generate"
@@ -699,7 +701,8 @@
   "knowledge.input.generate_model_only": {
    "kind": "action",
    "label": "Generate model-only answer",
-   "does": "Generates one answer from the previewed input, which holds the question and instructions and no passages (with Ollama, through Ollama on the lab computer), and saves the input and answer as a private answer attempt. Weights do not change. It refuses if the input changed since the preview.",
+   "does": "Generates one answer from the previewed input, the question and instructions with no passages, and saves the input and answer as a private answer attempt. Weights do not change.",
+   "technical": "With Ollama, the answer is generated through Ollama on the lab computer. It refuses if the input changed since the preview.",
    "undo": "Stop it while it runs (answers already finished are kept in a cancelled attempt), or delete it under Saved evidence and model comparisons (Review deletion). Deleting also removes the saved copies that depend on it.",
    "connectsOut": false,
    "source": "server/modellab/knowledge/workflow.py compare_work; server/modellab/knowledge/native.py; server/modellab/knowledge/ollama.py OllamaProvider.generate"

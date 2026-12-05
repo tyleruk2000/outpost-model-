@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
+import { datasetsControls } from "../content/controls/datasets";
 import { trainControls as controls } from "../content/controls/train";
 import { fakeFetch } from "../test/fakes";
 import { renderWithApp } from "../test/render";
@@ -74,4 +75,16 @@ it("shows the server's own text for a server field the registry does not know", 
   expect(screen.getByText("Only the server knows.")).toHaveAttribute("id", "unknown");
   await user.click(screen.getByRole("button", { name: "Help with Width" }));
   expect(screen.getByText("Too narrow.")).toBeVisible();
+});
+
+it("keeps a button's line short and shows the rest of what it does in the panel", async () => {
+  const user = userEvent.setup();
+  const entry = datasetsControls["datasets.new.make"];
+  renderWithApp(<Explained action="datasets.new.make">{control => <button type="button" {...control}>Make dataset</button>}</Explained>);
+  expect(screen.getByRole("button", { name: "Make dataset" })).toHaveAccessibleDescription(entry.does);
+  expect(screen.queryByText(entry.technical)).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Help with Make dataset" }));
+  const panel = within(screen.getByRole("region", { name: "About Make dataset" }));
+  expect(panel.getByText("In detail", { exact: true })).toBeVisible();
+  expect(panel.getByText(entry.technical)).toBeVisible();
 });

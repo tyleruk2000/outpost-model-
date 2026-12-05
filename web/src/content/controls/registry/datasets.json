@@ -41,7 +41,8 @@
   "datasets.new.make": {
    "kind": "action",
    "label": "Make dataset",
-   "does": "Sends the name, sources, cleaning steps, processor and private mark to the lab's server, which reads every source, cleans the text, splits it and saves it. When the dataset is made, the last tenth of each document's text, by characters, is held back as the validation split (server/modellab/datasets/store.py VALIDATION_FRACTION, split_texts). A small dataset is ready at once; a larger one builds in the background.",
+   "does": "Sends the name, sources, cleaning steps, processor and private mark to the lab's server, which reads every source, cleans the text, splits it and saves it.",
+   "technical": "When the dataset is made, the last tenth of each document's text, by characters, is held back as the validation split (server/modellab/datasets/store.py VALIDATION_FRACTION, split_texts). A small dataset is ready at once; a larger one builds in the background.",
    "undo": "Delete it later from its page, with its saved text and token files; the lab refuses while a tokeniser or run uses it, while it is building or while it is being converted to records (server/modellab/datasets/store.py delete_dataset). Your original files are not touched.",
    "connectsOut": "Only for web sources in the list: a web address, a public text, a Hugging Face split or website pages are fetched from the lab computer when you press it",
    "source": "web/src/features/datasets/NewDatasetForm.tsx; server/modellab/datasets/routes.py new_dataset; server/modellab/datasets/builds.py"
@@ -1066,7 +1067,8 @@
   "datasets.outpost.read": {
    "kind": "action",
    "label": "Read this passage",
-   "does": "Opens the passage: asks Outpost for its full text and saves the reply in the lab as a temporary passage upload, so a dataset can use it even when Outpost is offline. For a passage already added, it shows the saved copy and asks Outpost nothing. Pressing it again closes the preview. Each button is named \"Read this passage\" followed by the result's text.",
+   "does": "Opens the passage: asks Outpost for its full text and saves the reply in the lab as a temporary passage upload, so a dataset can use it even when Outpost is offline.",
+   "technical": "For a passage already added, it shows the saved copy and asks Outpost nothing. Pressing it again closes the preview. Each button is named \"Read this passage\" followed by the result's text.",
    "undo": "The saved copy stays as a temporary upload; unused previews can be removed in Storage. Outpost is not changed.",
    "connectsOut": "Yes, unless the passage is already added: to the Outpost address you entered (localhost or a private network address), at its /mcp endpoint, from the lab computer",
    "source": "web/src/features/datasets/OutpostMcpSource.tsx read; server/modellab/datasets/outpost_mcp_routes.py read; server/modellab/datasets/outpost_mcp_receipts.py"
