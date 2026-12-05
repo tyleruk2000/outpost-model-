@@ -1,0 +1,72 @@
+[
+  {
+    "source": "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-4_va_xsf/evidence/queue-fault-d400bcf698c9400184f872c7f66c6b1a/intent.json",
+    "archive": "queue-fault-d400bcf698c9400184f872c7f66c6b1a/intent.json",
+    "sha256": "bfd327db403223e3d9a824eaca08cbe2dad422a5b192d4a44d7668b63b66b4de"
+  },
+  {
+    "source": "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-4_va_xsf/evidence/queue-fault-d400bcf698c9400184f872c7f66c6b1a/result.json",
+    "archive": "queue-fault-d400bcf698c9400184f872c7f66c6b1a/result.json",
+    "sha256": "e58210883127defb948ccd3fdb2962c1d6e127dca334d5287b9348b1d213d841"
+  },
+  {
+    "source": "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-4_va_xsf/evidence/queue-fault-d400bcf698c9400184f872c7f66c6b1a/replacement.json",
+    "archive": "queue-fault-d400bcf698c9400184f872c7f66c6b1a/replacement.json",
+    "sha256": "e515273671d1e55133f130734864d878519f279ccd49efb784614ed7f09b752f"
+  },
+  {
+    "source": "/private/var/folders/ph/bmmc3r015h16lyfcr3rz4j1c0000gn/T/modellab-gpt2-acceptance-4_va_xsf/evidence/queue-fault-f232fdedadfb45cdbd5e9bbb0fa05d64/intent.json",
+    "archive": "queue-fault-f232fdedadfb45cdbd5e9bbb0fa05d64/intent.json",
+    "sha256": "91a794e90e2ba40391e4e27a4699c6ccb0a0e7356d9351dac1a37ccfeb085fcf"
+  },
+  {
+    "source": "/private/tmp/gpt2-queue-proof-v2/remaining_proof.py",
+    "archive": "remaining_proof.py",
+    "sha256": "f3f9c78129ab16824a8ac0681f90b37c7b4d8d5ec93a4158689f526d83f8e79b"
+  },
+  {
+    "source": "/private/tmp/gpt2-queue-proof-v2/test_constructor_boundary.py",
+    "archive": "test_constructor_boundary.py",
+    "sha256": "71945c82a4865ec4484f777b62b4e153ed8f95d8913510777089dc7f8e46abc0"
+  },
+  {
+    "source": "/private/tmp/gpt2-queue-proof-v2/test_remaining_proof.py",
+    "archive": "test_remaining_proof.py",
+    "sha256": "9a9e0aad848a9c419bfd03f395f116f8eb51571d0a49d7d6262a8498eb1ed694"
+  },
+  {
+    "source": "/private/tmp/gpt2-queue-proof-v2/fix.patch",
+    "archive": "fix.patch",
+    "sha256": "a0e75702f61458670f56309e321b75a66e0c2a613462573b1feb971845c13341"
+  },
+  {
+    "source": "/private/tmp/gpt2-queue-proof-v2/REPORT.md",
+    "archive": "REPORT.md",
+    "sha256": "15ea8ac705d110bf19c1fa3e7c278e923ea38edd006ccf41831bc52b83621d16"
+  },
+  {
+    "source": "/private/tmp/gpt2-queue-proof-v2/joined-green.log",
+    "archive": "joined-green.log",
+    "sha256": "825b6727fceaedd7feedac51e0d0c095b7ccde29fe9cf165ccb025cb0b6672ac"
+  },
+  {
+    "source": "/private/tmp/gpt2-queue-preflight-failure-independent-review.md",
+    "archive": "failed-preflight-review.md",
+    "sha256": "f57f6c188fc1027a99f8b328de1822171b05c22b8993e4ff0cbe7fa556b4d296"
+  },
+  {
+    "source": "/private/tmp/gpt2-queue-proof-v2-independent-review.md",
+    "archive": "helper-review.md",
+    "sha256": "b0277f46018086385cc4a00a9868fc5d105c70a548f3d54d14c5e1fd9b2c84eb"
+  },
+  {
+    "source": "/private/tmp/gpt2-queued-replacement-actual.log",
+    "archive": "failed-preflight.log",
+    "sha256": "3d88e2f62bfa0e3ccdca00c65e54179cfd94a93fdf2ddb05fa55b5199732d3ff"
+  },
+  {
+    "source": "/private/tmp/gpt2-queued-replacement-v2-actual.log",
+    "archive": "actual.log",
+    "sha256": "009d27d70d865e2d9701441dfb5eba5196607ae1b42e535ab26c98086a6fcc85"
+  }
+]

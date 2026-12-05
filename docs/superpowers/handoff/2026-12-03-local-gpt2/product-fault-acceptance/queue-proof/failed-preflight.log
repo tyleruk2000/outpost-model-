@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/private/tmp/gpt2-resource-recovery/remaining_proof.py", line 293, in <module>
+    if __name__=='__main__':raise SystemExit(main())
+                                             ~~~~^^
+  File "/private/tmp/gpt2-resource-recovery/remaining_proof.py", line 291, in main
+    return execute(args)
+  File "/private/tmp/gpt2-resource-recovery/remaining_proof.py", line 194, in execute
+    worker=None;assets=jobs=None;calls=[];observations=[];old_owned=None;old_read=None;old_construct=gpt2_training.construct_owned
+                                                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'modellab.fine_tuning.gpt2_training' has no attribute 'construct_owned'
