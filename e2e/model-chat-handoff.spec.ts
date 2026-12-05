@@ -277,7 +277,7 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
   await views.getByRole("link", { name: "Embedding maps", exact: true }).press("Enter");
   const embeddings = page.getByRole("region", { name: "Embedding maps" });
   const projection = page.waitForResponse(response => response.url().endsWith("/api/model-projections/start"));
-  await embeddings.getByRole("button", { name: "Analyse saved embeddings" }).press("Enter");
+  await embeddings.getByRole("button", { name: "Analyse saved embeddings", exact: true }).press("Enter");
   expect((await projection).ok()).toBeTruthy();
   await embeddings.getByRole("button", { name: "Show raw coordinates" }).press("Enter");
   await expect(embeddings.getByRole("table", { name: "Raw projected coordinates" })).toBeVisible();

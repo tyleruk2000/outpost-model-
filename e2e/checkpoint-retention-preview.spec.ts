@@ -59,11 +59,11 @@ test("protects verified saves from two tabs and previews their actual sizes with
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/microscope?run=${run}&step=0&compare=3&view=embeddings`);
   const panel = page.getByRole("region", { name: "Embedding maps" });
-  await expect(panel.getByRole("button", { name: "Analyse saved embeddings" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Analyse saved embeddings", exact: true })).toBeVisible();
   expect(receipts).toHaveLength(0);
   await panel.getByRole("combobox", { name: "Another saved frame" }).selectOption("2");
   await panel.getByRole("button", { name: "Add frame" }).press("Enter");
-  await panel.getByRole("button", { name: "Analyse saved embeddings" }).press("Enter");
+  await panel.getByRole("button", { name: "Analyse saved embeddings", exact: true }).press("Enter");
   await expect(panel.getByText("Active frame: Before training — saved step 0")).toBeVisible();
   await page.getByRole("button", { name: "Protect these saved steps", exact: true }).press("Enter");
   await expect(page.getByText("3 saved steps protected while this tab is active.")).toBeVisible();
