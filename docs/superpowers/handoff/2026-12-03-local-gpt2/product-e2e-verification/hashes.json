@@ -1,0 +1,26 @@
+{
+  "first-failed.log": {
+    "length": 22777,
+    "sha256": "bd3a535bcd9478283f932c5a244f41b847b0e2dd6d23676281f2e3abdfe691fc"
+  },
+  "reset-diagnostic-failed.log": {
+    "length": 20745,
+    "sha256": "c91ec08010a47fab961d4f8a9660413725fa48c95ff5f4db7d2415a7081c05e1"
+  },
+  "targeted-sequence-passed.log": {
+    "length": 1742,
+    "sha256": "b97f0de64fcccd7586fc5a5caede80f9c0f2ce9247296f1c2ede8c4f72c31eb8"
+  },
+  "full-passed.log": {
+    "length": 16954,
+    "sha256": "3116102a1832413e587b81ba006a6b92400539948642ec49db8f417a70e6a082"
+  },
+  "fixture-implementation-report.md": {
+    "length": 2775,
+    "sha256": "9ee72e80c0cb0daba6948ba6e1acf20cb777aa6a42188ddcd024c2773f78721c"
+  },
+  "initial-diagnosis-review.md": {
+    "length": 5666,
+    "sha256": "02d334b728b2675f34846a8d93cff0f115be9db8ef2eabc5aab53c6b191e8d5b"
+  }
+}

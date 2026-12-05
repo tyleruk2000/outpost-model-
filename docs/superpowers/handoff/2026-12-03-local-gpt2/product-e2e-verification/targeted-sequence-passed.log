@@ -1,0 +1,24 @@
+[WebServer] (node:76670) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:76691) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] INFO:     Started server process [76729]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:51232 (Press CTRL+C to quit)
+
+Running 5 tests using 1 worker
+
+(node:76755) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › context-trace.spec.ts:309:1 › reads the two authored tool exchanges from Recorder without a live provider (2.2s)
+  ✓  2 [chromium] › embedding-corpus.spec.ts:234:1 › previews a local source, imports sparse labels, refuses a stale save and resets only lab data (985ms)
+  ✓  3 [chromium] › lab.spec.ts:96:1 › a first model, from the sample text to a chat (7.4s)
+  ✓  4 [chromium] › lab.spec.ts:410:1 › previews and confirms a local data reset without accidental keyboard submission (1.3s)
+  ✓  5 [chromium] › teaching-explore-recorder.spec.ts:171:1 › reads real Recorder capture files and follows the fixture-first guide without an Outpost session (2.0s)
+[WebServer] INFO:     Shutting down
+[WebServer] INFO:     Waiting for application shutdown.
+[WebServer] INFO:     Application shutdown complete.
+[WebServer] INFO:     Finished server process [76729]
+
+  5 passed (19.3s)
