@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { fakeFetch, type Routes } from "../../../test/fakes";
 import { MicroscopeSelectionContext, type MicroscopeSelectionPair } from "../selection";
 import { DebuggerPanel } from "./DebuggerPanel";
+import { expectEveryControlExplained } from "../../../test/explained";
 
 const source = { runId: "0123456789ab", step: 0, revision: "a".repeat(64), confirmPrivate: true };
 const pair = { primary: source, comparison: { ...source, step: 1, revision: "b".repeat(64) } };
@@ -75,6 +76,8 @@ describe("the captured training debugger", () => {
     const { fetch } = setup();
     expect(fetch).not.toHaveBeenCalled();
     expect(screen.getByText(/uses the primary saved step 0/)).toBeVisible();
+    await screen.findByRole("button", { name: "Capture next update" });
+    expectEveryControlExplained();
     await user.click(await screen.findByRole("button", { name: "Capture next update" }));
     expect(await screen.findByRole("heading", { name: "Prepare the batch" })).toBeVisible();
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([`${base}/start`, `${base}/status`]);

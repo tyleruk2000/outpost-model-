@@ -293,14 +293,14 @@ export function CapturedReplay({ capture }: { capture: CapturedStep }) {
       {record.state_policy === "dropout_disabled" ? " Training dropout was disabled." : " Training dropout used the recorded CPU random state."}</p>
     <ol className="debugger-stage-list" aria-label="Captured operations">
       {stages.map(([name], stage) => <li key={name}>
-        <button type="button" className="button button--small" aria-current={stage === index ? "step" : undefined}
+        <button type="button" className="button button--small" data-no-explain="selection" aria-current={stage === index ? "step" : undefined}
           onClick={() => visit(stage)}>{name}</button>
       </li>)}
     </ol>
     <div className="debugger-controls">
-      <button type="button" className="button" disabled={index === 0} onClick={() => visit(index - 1)}>Previous stage</button>
-      <button type="button" className="button button--primary" disabled={index === lastStage} onClick={() => visit(index + 1)}>Next stage</button>
-      <button type="button" className="button" onClick={() => {
+      <button type="button" className="button" data-no-explain="selection" disabled={index === 0} onClick={() => visit(index - 1)}>Previous stage</button>
+      <button type="button" className="button button--primary" data-no-explain="selection" disabled={index === lastStage} onClick={() => visit(index + 1)}>Next stage</button>
+      <button type="button" className="button" data-no-explain="view" onClick={() => {
         if (playing) setPlaying(false);
         else { setIndex(0); setPlaying(true); }
       }}>{playing ? "Pause replay" : "Replay"}</button>

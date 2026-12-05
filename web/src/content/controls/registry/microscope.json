@@ -1113,6 +1113,147 @@
    "undo": "Rotate, pan and zoom again. It changes only the drawing.",
    "connectsOut": false,
    "source": "web/src/features/microscope/embeddings/EmbeddingPlot.tsx CameraControls (homeCamera)"
+  },
+  "microscope.debugger.capture": {
+   "kind": "action",
+   "label": "Capture next update",
+   "does": "Has the lab's server replay the next scheduled training update of this full CPU checkpoint in a separate process: the same batch, learning rate and optimiser state. It records the chosen values through the forward pass, loss, gradients and AdamW step, then discards the updated copy.",
+   "undo": "Nothing to undo: the saved checkpoint and the run are not changed. The capture is kept on this page for 15 minutes.",
+   "connectsOut": false,
+   "source": "web/src/features/microscope/debugger/debuggerApi.ts startCapture; server/modellab/inspect/model_debugger_capture.py; server/modellab/inspect/model_debugger_worker.py"
+  },
+  "microscope.debugger.stop": {
+   "kind": "action",
+   "label": "Stop capture",
+   "does": "Abandons the capture and asks the server to cancel its job.",
+   "undo": "Nothing to undo: nothing was saved. Run the request again to get the result.",
+   "connectsOut": false,
+   "source": "web/src/features/microscope/debugger/DebuggerPanel.tsx stop; web/src/features/microscope/debugger/debuggerApi.ts cancelCapture"
+  },
+  "microscope.debugger.name": {
+   "kind": "setting",
+   "label": "Parameter name",
+   "short": "Which saved weight array's window is recorded before the update, with its gradient, AdamW moments and value after the update.",
+   "choices": [
+    [
+     "tok_emb.weight",
+     "The token table: one row per vocabulary ID."
+    ],
+    [
+     "Another name",
+     "Any array listed in Saved tensors, such as a layer's weight. Its name in the saved file is used."
+    ]
+   ],
+   "defaultValue": "tok_emb.weight",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: every GPT in the lab has this table.",
+   "range": "Up to 80 characters: lower-case letters, digits, underscores and dots, starting with a letter. A name the save does not hold is refused when the capture runs.",
+   "term": "Parameter",
+   "notMeasured": "A choice of array, not an amount.",
+   "source": "server/modellab/inspect/model_debugger_capture.py _window; server/modellab/inspect/model_debugger_frames.py Probe"
+  },
+  "microscope.debugger.batch_row": {
+   "kind": "setting",
+   "label": "Batch row",
+   "short": "Which sequence of the next training batch is followed through the forward pass, counted from 0.",
+   "up": "A later sequence of the same batch.",
+   "down": "An earlier sequence, down to 0.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is the first index.",
+   "range": "0 to 3; the server also refuses a row at or past the run's batch size, and captures only runs of at most 4 sequences per batch.",
+   "term": "Batch",
+   "notMeasured": "An index, not an amount.",
+   "source": "web/src/features/microscope/debugger/DebuggerPanel.tsx defaultProbe, CaptureForm; server/modellab/inspect/model_debugger_frames.py Probe"
+  },
+  "microscope.debugger.position": {
+   "kind": "setting",
+   "label": "Input position",
+   "short": "Which position of the followed sequence is traced, counted from 0.",
+   "up": "A later position, which attends to more earlier tokens.",
+   "down": "An earlier position, down to 0.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is the first index.",
+   "range": "0 to 63; the server also refuses a position at or past the model's context length, and captures only models of at most 64 positions.",
+   "term": "Context length",
+   "notMeasured": "An index, not an amount.",
+   "source": "web/src/features/microscope/debugger/DebuggerPanel.tsx defaultProbe, CaptureForm; server/modellab/inspect/model_debugger_frames.py Probe"
+  },
+  "microscope.debugger.layer": {
+   "kind": "setting",
+   "label": "Layer index",
+   "short": "Which transformer block's attention and activations are recorded for the followed position, counted from 0.",
+   "up": "A later block.",
+   "down": "An earlier block, down to 0.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is the first index.",
+   "range": "0 to 3; the server refuses a layer outside the model, and captures only models of at most 4 layers.",
+   "term": "Layers",
+   "notMeasured": "An index, not an amount.",
+   "source": "web/src/features/microscope/debugger/DebuggerPanel.tsx defaultProbe, CaptureForm; server/modellab/inspect/model_debugger_frames.py Probe"
+  },
+  "microscope.debugger.head": {
+   "kind": "setting",
+   "label": "Head index",
+   "short": "Which attention head of the chosen layer is recorded, counted from 0.",
+   "up": "Another head.",
+   "down": "Another head, down to 0.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is the first index.",
+   "range": "0 to 3; the server refuses a head outside the model, and captures only models of at most 4 heads.",
+   "term": "Attention heads",
+   "notMeasured": "An index, not an amount.",
+   "source": "web/src/features/microscope/debugger/DebuggerPanel.tsx defaultProbe, CaptureForm; server/modellab/inspect/model_debugger_frames.py Probe"
+  },
+  "microscope.debugger.row": {
+   "kind": "setting",
+   "label": "Array row",
+   "short": "The first row of the parameter window that is recorded, counted from 0. In tok_emb.weight a row is one token ID's vector.",
+   "up": "A window further down the array.",
+   "down": "A window nearer the top, down to row 0.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is the first index.",
+   "range": "0 to 511. The window (row plus rows) must fit inside the array, or the capture is refused. A one-dimensional parameter uses row 0.",
+   "term": "Coordinate",
+   "notMeasured": "An index, not an amount.",
+   "source": "web/src/features/microscope/debugger/DebuggerPanel.tsx defaultProbe, CaptureForm; server/modellab/inspect/model_debugger_frames.py Probe"
+  },
+  "microscope.debugger.column": {
+   "kind": "setting",
+   "label": "Array column",
+   "short": "The first column of the parameter window that is recorded, counted from 0; for a one-dimensional parameter, the first index.",
+   "up": "A window further right.",
+   "down": "A window nearer the left edge, down to 0.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is the first index.",
+   "range": "0 to 511. The window (column plus columns) must fit inside the array, or the capture is refused.",
+   "term": "Coordinate",
+   "notMeasured": "An index, not an amount.",
+   "source": "web/src/features/microscope/debugger/DebuggerPanel.tsx defaultProbe, CaptureForm; server/modellab/inspect/model_debugger_frames.py Probe"
+  },
+  "microscope.debugger.rows": {
+   "kind": "setting",
+   "label": "Array rows to capture",
+   "short": "How many rows of the parameter window are recorded at each stage of the update.",
+   "up": "More values recorded and replayed.",
+   "down": "Fewer values, easier to follow.",
+   "defaultValue": "1",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: one row of four values is the starting window (web/src/features/microscope/debugger/DebuggerPanel.tsx defaultProbe).",
+   "range": "1 to 8, and the window must fit inside the array.",
+   "term": "Tensor shape",
+   "notMeasured": "A window size, not a measured effect.",
+   "source": "web/src/features/microscope/debugger/DebuggerPanel.tsx defaultProbe, CaptureForm; server/modellab/inspect/model_debugger_frames.py Probe"
+  },
+  "microscope.debugger.columns": {
+   "kind": "setting",
+   "label": "Array columns to capture",
+   "short": "How many columns of the parameter window are recorded at each stage of the update.",
+   "up": "More values recorded and replayed.",
+   "down": "Fewer values, easier to follow.",
+   "defaultValue": "4",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: one row of four values is the starting window (web/src/features/microscope/debugger/DebuggerPanel.tsx defaultProbe).",
+   "range": "1 to 8, and the window must fit inside the array.",
+   "term": "Tensor shape",
+   "notMeasured": "A window size, not a measured effect.",
+   "source": "web/src/features/microscope/debugger/DebuggerPanel.tsx defaultProbe, CaptureForm; server/modellab/inspect/model_debugger_frames.py Probe"
   }
  },
  "drafts": []

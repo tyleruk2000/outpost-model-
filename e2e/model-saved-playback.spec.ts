@@ -92,7 +92,7 @@ test("plays actual saved GPT revisions, waits, and preserves the older history e
   await slider.press("ArrowLeft");
   await expect(heading("Before training — saved step 0")).toBeVisible();
   await page.getByRole("link", { name: "Training debugger" }).click();
-  await expect(page.getByRole("button", { name: "Capture next update" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Capture next update", exact: true })).toBeVisible();
 
   let resume!: () => void;
   const withheld = new Promise<void>(resolve => { resume = resolve; });

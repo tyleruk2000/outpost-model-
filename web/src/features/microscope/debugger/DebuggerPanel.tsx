@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../../api/client";
+import { Explained } from "../../../components/ControlHelp";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { useAccessRequired } from "../../access/session";
 import { guideHref } from "../../guides/guideSlugs";
@@ -13,16 +14,6 @@ import "./debugger.css";
 const defaultProbe: Probe = {
   name: "tok_emb.weight", row: 0, column: 0, rows: 1, columns: 4, batch_row: 0, position: 0, layer: 0, head: 0,
 };
-const fields = [
-  ["batch_row", "Batch row", 0, 3],
-  ["position", "Input position", 0, 63],
-  ["layer", "Layer index", 0, 3],
-  ["head", "Head index", 0, 3],
-  ["row", "Array row", 0, 511],
-  ["column", "Array column", 0, 511],
-  ["rows", "Array rows to capture", 1, 8],
-  ["columns", "Array columns to capture", 1, 8],
-] as const;
 
 const phaseLabels: Record<WorkingPhase, string> = {
   preparing: "Checking the saved state and drawing its next batch",
@@ -71,23 +62,85 @@ function CaptureForm({ busy, again, onCapture }: {
     onCapture(probe);
   }
   return <form className="debugger-capture-form" onSubmit={submit}>
-    <button className="button button--primary" type="submit" disabled={busy}>
-      {again ? "Run a new capture" : "Capture next update"}
-    </button>
+    <Explained action="microscope.debugger.capture">
+      {control => <button {...control} className="button button--primary" type="submit" disabled={busy}>
+        {again ? "Run a new capture" : "Capture next update"}
+      </button>}
+    </Explained>
     <details className="debugger-detail">
       <summary>Choose an input position and parameter window</summary>
       <div className="debugger-fields">
-        <label className="field">
-          <span className="field__label">Parameter name</span>
-          <input className="field__input" value={probe.name} disabled={busy} required maxLength={80}
-            pattern="[a-z][a-z0-9_.]*" onChange={event => setProbe({ ...probe, name: event.target.value })} />
-        </label>
-        {fields.map(([name, label, min, max]) => <label className="field" key={name}>
-          <span className="field__label">{label}</span>
-          <input className="field__input" type="number" min={min} max={max} required disabled={busy}
-            value={Number.isNaN(probe[name]) ? "" : probe[name]}
-            onChange={event => setProbe({ ...probe, [name]: event.target.valueAsNumber })} />
-        </label>)}
+        <Explained id="microscope.debugger.name">
+          {control => <label className="field">
+            <span className="field__label">Parameter name</span>
+            <input {...control} className="field__input" value={probe.name} disabled={busy} required maxLength={80}
+              pattern="[a-z][a-z0-9_.]*" onChange={event => setProbe({ ...probe, name: event.target.value })} />
+          </label>}
+        </Explained>
+        <Explained id="microscope.debugger.batch_row">
+          {control => <label className="field">
+            <span className="field__label">Batch row</span>
+            <input {...control} className="field__input" type="number" min={0} max={3} required disabled={busy}
+              value={Number.isNaN(probe.batch_row) ? "" : probe.batch_row}
+              onChange={event => setProbe({ ...probe, batch_row: event.target.valueAsNumber })} />
+          </label>}
+        </Explained>
+        <Explained id="microscope.debugger.position">
+          {control => <label className="field">
+            <span className="field__label">Input position</span>
+            <input {...control} className="field__input" type="number" min={0} max={63} required disabled={busy}
+              value={Number.isNaN(probe.position) ? "" : probe.position}
+              onChange={event => setProbe({ ...probe, position: event.target.valueAsNumber })} />
+          </label>}
+        </Explained>
+        <Explained id="microscope.debugger.layer">
+          {control => <label className="field">
+            <span className="field__label">Layer index</span>
+            <input {...control} className="field__input" type="number" min={0} max={3} required disabled={busy}
+              value={Number.isNaN(probe.layer) ? "" : probe.layer}
+              onChange={event => setProbe({ ...probe, layer: event.target.valueAsNumber })} />
+          </label>}
+        </Explained>
+        <Explained id="microscope.debugger.head">
+          {control => <label className="field">
+            <span className="field__label">Head index</span>
+            <input {...control} className="field__input" type="number" min={0} max={3} required disabled={busy}
+              value={Number.isNaN(probe.head) ? "" : probe.head}
+              onChange={event => setProbe({ ...probe, head: event.target.valueAsNumber })} />
+          </label>}
+        </Explained>
+        <Explained id="microscope.debugger.row">
+          {control => <label className="field">
+            <span className="field__label">Array row</span>
+            <input {...control} className="field__input" type="number" min={0} max={511} required disabled={busy}
+              value={Number.isNaN(probe.row) ? "" : probe.row}
+              onChange={event => setProbe({ ...probe, row: event.target.valueAsNumber })} />
+          </label>}
+        </Explained>
+        <Explained id="microscope.debugger.column">
+          {control => <label className="field">
+            <span className="field__label">Array column</span>
+            <input {...control} className="field__input" type="number" min={0} max={511} required disabled={busy}
+              value={Number.isNaN(probe.column) ? "" : probe.column}
+              onChange={event => setProbe({ ...probe, column: event.target.valueAsNumber })} />
+          </label>}
+        </Explained>
+        <Explained id="microscope.debugger.rows">
+          {control => <label className="field">
+            <span className="field__label">Array rows to capture</span>
+            <input {...control} className="field__input" type="number" min={1} max={8} required disabled={busy}
+              value={Number.isNaN(probe.rows) ? "" : probe.rows}
+              onChange={event => setProbe({ ...probe, rows: event.target.valueAsNumber })} />
+          </label>}
+        </Explained>
+        <Explained id="microscope.debugger.columns">
+          {control => <label className="field">
+            <span className="field__label">Array columns to capture</span>
+            <input {...control} className="field__input" type="number" min={1} max={8} required disabled={busy}
+              value={Number.isNaN(probe.columns) ? "" : probe.columns}
+              onChange={event => setProbe({ ...probe, columns: event.target.valueAsNumber })} />
+          </label>}
+        </Explained>
       </div>
       <p>Indices start at 0. A one-dimensional parameter uses row 0 and the column as its index.</p>
     </details>
@@ -158,14 +211,18 @@ function Session({ source, onReopen, onPrivateRefusal }: Callbacks & { source: M
     <CaptureForm busy={state.kind === "working"} again={state.kind === "ready"} onCapture={probe => void capture(probe)} />
     {state.kind === "working" && <div className="debugger-controls">
       <Loading label={phaseLabels[state.phase]} />
-      <button className="button" type="button" onClick={stop}>Stop capture</button>
+      <Explained action="microscope.debugger.stop">
+        {control => <button {...control} className="button" type="button" onClick={stop}>Stop capture</button>}
+      </Explained>
     </div>}
     {state.kind === "cancelled" && <p role="status">Training capture stopped.</p>}
     {state.kind === "expired" && <p role="status">This capture expired. You can capture the selected step again.</p>}
     {state.kind === "error" && <>
       <ErrorState error={state.error} />
       {onReopen && state.error instanceof ApiError && stale.has(state.error.code) &&
-        <button className="button" type="button" onClick={() => onReopen(source.step)}>Reopen step {source.step}</button>}
+        <Explained action="microscope.saved.reopen">
+          {control => <button {...control} className="button" type="button" onClick={() => onReopen(source.step)}>{`Reopen step ${source.step}`}</button>}
+        </Explained>}
     </>}
     {state.kind === "ready" && <CapturedReplay key={state.capture.checksum} capture={state.capture} />}
   </>;

@@ -78,14 +78,14 @@ test("captures a real mature private CPU update and replays every stage locally 
   await accept.press("Space");
   const panel = page.getByRole("region", { name: "Training debugger", exact: true });
   await waitForDebuggerSave(page, panel, 1);
-  await expect(panel.getByRole("button", { name: "Capture next update" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Capture next update", exact: true })).toBeVisible();
   expect(observationRequests.filter(path => path.includes("/model-debugger/"))).toHaveLength(0);
 
   const ready = page.waitForResponse(async response => {
     if (!response.url().endsWith("/api/model-debugger/status") || !response.ok()) return false;
     return (await response.json()).phase === "ready";
   });
-  await panel.getByRole("button", { name: "Capture next update" }).press("Enter");
+  await panel.getByRole("button", { name: "Capture next update", exact: true }).press("Enter");
   const response = await ready;
   expect(response.headers()["cache-control"]).toBe("no-store");
   const { capture }: { capture: CapturedStep } = await response.json();
@@ -154,7 +154,7 @@ test("captures a real mature private CPU update and replays every stage locally 
     if (!response.url().endsWith("/api/model-debugger/status") || !response.ok()) return false;
     return (await response.json()).phase === "ready";
   });
-  await panel.getByRole("button", { name: "Run a new capture" }).press("Enter");
+  await panel.getByRole("button", { name: "Run a new capture", exact: true }).press("Enter");
   const another = await (await anotherReady).json();
   expect(another.capture.checksum).toBe(capture.checksum);
   expect(observationRequests.filter(path => path === "/api/model-debugger/start")).toHaveLength(2);
