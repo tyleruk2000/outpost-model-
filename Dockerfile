@@ -10,8 +10,11 @@ COPY docs ./docs
 COPY examples ./examples
 COPY exercises ./exercises
 COPY scripts ./scripts
+COPY runtime/gpt2_product ./runtime/gpt2_product
+COPY runtime/recorder ./runtime/recorder
 COPY server/modellab ./server/modellab
-COPY server/tests/test_kinds.py server/tests/test_examples.py ./server/tests/
+COPY server/tests/test_kinds.py server/tests/test_examples.py server/tests/test_recorder_proxy.py \
+     server/tests/test_knowledge_example.py server/tests/test_changed_note_experiment.py ./server/tests/
 COPY web ./web
 RUN pnpm --dir web build
 

@@ -53,11 +53,92 @@ def test_build_context_excludes_local_data_and_packages():
     assert {"data", "**/node_modules", "**/.venv", ".git", "**/.beads-credential-key"} <= patterns
 
 
-def test_web_stage_copies_the_linked_compose_and_test_sources():
-    web_stage = (ROOT / "Dockerfile").read_text().split("RUN pnpm --dir web build", 1)[0]
-    inputs = {source for line in web_stage.splitlines() if line.startswith("COPY ")
-              for source in shlex.split(line)[1:-1]}
-    assert {"compose.yaml", "server/tests/test_kinds.py", "server/tests/test_examples.py"} <= inputs
+def _expand_braces(pattern):
+    match = re.search(r"\{([^{}]*)\}", pattern)
+    if match is None:
+        return [pattern]
+    return [expanded for choice in match.group(1).split(",")
+            for expanded in _expand_braces(pattern[:match.start()] + choice + pattern[match.end():])]
+
+
+def _web_build_inputs():
+    """Every repository file outside web/ that the web build's source names."""
+    web = ROOT / "web"
+    files = set()
+    sources = [web / "vite.config.ts", *(web / "src").rglob("*.ts"), *(web / "src").rglob("*.tsx")]
+    for source in sources:
+        if re.search(r"\.test\.tsx?$", source.name) or source.parent.name == "test":
+            continue
+        # A "!" pattern only narrows the import.meta.glob call it belongs to.
+        for segment in re.split(r"(?=import\.meta\.glob)", source.read_text()):
+            patterns, excluded = set(), set()
+            for negate, text in re.findall(r"[\"'`](!?)(\.\.?/[^\"'`\n]*)[\"'`]", segment):
+                if "${" in text:
+                    continue
+                for expanded in _expand_braces(text.split("?", 1)[0]):
+                    relative = os.path.relpath(os.path.normpath(source.parent / expanded), ROOT)
+                    if relative == "." or relative.startswith("..") or relative.startswith("web" + os.sep):
+                        continue
+                    (excluded if negate else patterns).add(Path(relative).as_posix())
+            for pattern in patterns:
+                if any(character in pattern for character in "*?["):
+                    matched = {path.relative_to(ROOT).as_posix() for path in ROOT.glob(pattern) if path.is_file()}
+                else:
+                    matched = {pattern}
+                files |= {path for path in matched if not any(Path(path).full_match(rule) for rule in excluded)}
+    return files
+
+
+def _dockerignore_excludes(path):
+    """Apply .dockerignore the way Docker does: the last matching rule wins."""
+    excluded = False
+    for line in (ROOT / ".dockerignore").read_text().splitlines():
+        rule = line.strip()
+        if not rule or rule.startswith("#"):
+            continue
+        negate = rule.startswith("!")
+        rule = rule.removeprefix("!").strip("/")
+        parts = Path(path).parts
+        # A rule that names a folder also covers everything inside it.
+        if any(Path(*parts[:end]).full_match(rule) for end in range(1, len(parts) + 1)):
+            excluded = not negate
+    return excluded
+
+
+def _web_stage_copies():
+    """Repository paths the web-build stage copies to the same place under /app."""
+    dockerfile = (ROOT / "Dockerfile").read_text().replace("\\\n", " ")
+    web_stage = dockerfile.split("\nFROM ", 1)[0].split("RUN pnpm --dir web build", 1)[0]
+    assert re.search(r"^WORKDIR /app$", web_stage, re.MULTILINE)
+    copied = set()
+    for line in web_stage.splitlines():
+        if not line.startswith("COPY "):
+            continue
+        *sources, destination = shlex.split(line)[1:]
+        assert not any(source.startswith("--") for source in sources), line
+        for source in sources:
+            if destination.endswith("/"):
+                target = destination + Path(source).name
+            else:
+                assert len(sources) == 1, line
+                target = destination
+            if os.path.normpath(target) == os.path.normpath(source):
+                copied.add(os.path.normpath(source))
+    return copied
+
+
+def test_web_stage_copies_every_file_the_web_build_reads():
+    inputs = _web_build_inputs()
+    # The source views that Guides open, as a check that the scan finds them.
+    assert {"runtime/gpt2_product/policy.json", "server/tests/test_recorder_proxy.py",
+            "compose.yaml", "docs/glossary.md", "LICENSE"} <= inputs
+    copies = _web_stage_copies()
+    missing = sorted(path for path in inputs
+                     if not any(path == copy or path.startswith(copy + "/") for copy in copies))
+    assert missing == [], "The Dockerfile's web-build stage does not copy these files"
+    ignored = sorted(path for path in inputs if _dockerignore_excludes(path))
+    assert ignored == [], ".dockerignore leaves these files out of the build context"
+    assert {"data", "e2e"} & copies == set()
 
 
 @pytest.fixture
