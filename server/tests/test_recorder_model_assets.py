@@ -158,8 +158,10 @@ def test_process_cancel_while_silent_and_stream_without_buffering():
     def feed(data):
         seen.append(data)
         cancel.set()
+    # One write: print() makes two ("chunk", then "\n") when PYTHONUNBUFFERED is set,
+    # and the stream rightly passes on whatever one read returns.
     with pytest.raises(Cancelled):
-        _run([sys.executable, "-c", "import time; print('chunk', flush=True); time.sleep(10)"],
+        _run([sys.executable, "-c", "import os, time; os.write(1, b'chunk\\n'); time.sleep(10)"],
              stream=feed, checkpoint=lambda:check_cancel(cancel), timeout=2)
     assert seen == [b"chunk\n"]
 
