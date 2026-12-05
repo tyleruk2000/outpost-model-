@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { guideHref } from "../guides/guideSlugs";
 import { DataText, Facts, object } from "./Display";
@@ -51,7 +52,11 @@ function BodyDetails({ data, sid, x, kind }: { data: BodyPreview; sid: string; x
     <p>{data.shown_bytes} of {data.total_bytes} recorded bytes in this preview.{data.truncated && " The byte preview is truncated."}</p>
     {!data.truncated && text !== null && !completeText && <p>Only the readable UTF-8 prefix can be displayed. The attachment retains all recorded bytes.</p>}
     {text === null ? <p>This body cannot be previewed as UTF-8 text.</p> : <DataText value={text} label={`Raw ${kind} text`} />}
-    <a href={bodyPath(sid, x.id, kind) + "?download=true"} target="_blank" rel="noreferrer">Download exact {kind} bytes</a>
+    {kind === "request" ? <Explained action="recorder.exchange.download_request">
+      {control => <a {...control} href={bodyPath(sid, x.id, kind) + "?download=true"} target="_blank" rel="noreferrer">Download exact request bytes</a>}
+    </Explained> : <Explained action="recorder.exchange.download_response">
+      {control => <a {...control} href={bodyPath(sid, x.id, kind) + "?download=true"} target="_blank" rel="noreferrer">Download exact response bytes</a>}
+    </Explained>}
   </details>;
 }
 

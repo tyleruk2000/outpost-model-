@@ -29,9 +29,12 @@ described first.
   the glossary.
 - **The drift tests, per feature.** `web/src/content/controls/controls.test.ts` runs
   `scripts/settings_inventory.mjs` over `web/src` and, for each feature on its own
-  (`CONTROLS_FEATURE=<feature>` runs one), holds one rule: every control and every
-  acting button is linked to a registry entry, or is a button exempted with a counted
-  reason in `exempt/<feature>.json`. It also fails on a missing or empty field, a term
+  (`CONTROLS_FEATURE=<feature>` runs one), holds one rule: every control, every
+  acting button and every link that downloads or exports is linked to a registry entry,
+  or is a button exempted with a counted reason in `exempt/<feature>.json`. A link acts
+  when it has `download`, is marked `data-action`, or is an `<a>` whose address names an
+  export or a download (`…/export`, `?download=`); it stays a real link, so it can be
+  opened, copied and middle-clicked. It also fails on a missing or empty field, a term
   missing from the glossary, a label that differs from the control's, a lazy short line,
   a missing source file, a recorded number its document does not hold, a default's reason
   with no source, an unused entry, or a stale `registry/<feature>.json`. Each feature's

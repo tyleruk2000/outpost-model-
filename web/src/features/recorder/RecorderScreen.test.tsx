@@ -172,13 +172,10 @@ it("keeps prior session responses out of the selected session even when exchange
   expect(await screen.findByText("New fixture reply")).toBeVisible();
   release();
   await waitFor(() => expect(screen.queryByText("Old fixture reply")).toBeNull());
-  const followed: string[] = [];
-  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
-    followed.push(`${this.getAttribute("href")} ${this.target} ${this.rel}`);
-  });
-  await userEvent.click(screen.getByRole("button", { name: "Export exact capture" }));
-  expect(followed).toEqual([newPath + "/export _blank noreferrer"]);
-  click.mockRestore();
+  const exported = screen.getByRole("link", { name: "Export exact capture" });
+  expect(exported).toHaveAttribute("href", newPath + "/export");
+  expect(exported).toHaveAttribute("target", "_blank");
+  expect(exported).toHaveAccessibleDescription(/Downloads the saved capture through your browser as one ZIP file/);
 });
 
 it("keeps the admitted turn's identity if another browser replaces the latest operation", async () => {
@@ -314,7 +311,9 @@ it.each([
   expect(await screen.findByText("Synthetic prefix.")).toBeVisible();
   expect(screen.getByText(/incomplete or unreadable event/i)).toBeVisible();
   await userEvent.click(screen.getByText(/Raw response body/));
-  expect(screen.getByRole("link", { name: "Download exact response bytes" })).toHaveAttribute("href", root + "/sessions/one/exchanges/" + x.id + "/response?download=true");
+  const exact = screen.getByRole("link", { name: "Download exact response bytes" });
+  expect(exact).toHaveAttribute("href", root + "/sessions/one/exchanges/" + x.id + "/response?download=true");
+  expect(exact).toHaveAccessibleDescription(/the HTTP response body Ollama returned in this exchange/);
 });
 
 const assets = { model: "qwen3:0.6b", image: "ollama/ollama:latest", model_root: "/example/.ollama/models", verified: null, local_manifest: "missing" };

@@ -242,4 +242,20 @@ export const recorderControls = {
     connectsOut: false,
     source: "server/modellab/recorder/service.py export; web/src/features/recorder/CaptureDetail.tsx",
   },
+  "recorder.exchange.download_request": {
+    kind: "action",
+    label: "Download exact request bytes",
+    does: "Downloads, from the lab's own server through your browser, the HTTP request body Outpost sent to Ollama in this exchange, exactly as the recorder saved it, as one file named after the exchange with the ending .request. The preview above can be truncated; this file is not.",
+    undo: "Delete the file from where your browser saved it. The capture itself is unchanged.",
+    connectsOut: false,
+    source: "server/modellab/recorder/routes.py raw, FileDownload; server/modellab/recorder/service.py body; web/src/features/recorder/ExchangeEvidence.tsx",
+  },
+  "recorder.exchange.download_response": {
+    kind: "action",
+    label: "Download exact response bytes",
+    does: "Downloads, from the lab's own server through your browser, the HTTP response body Ollama returned in this exchange, exactly as the recorder saved it, as one file named after the exchange with the ending .response. While the reply is still being recorded, the file holds the bytes saved when the download began.",
+    undo: "Delete the file from where your browser saved it. The capture itself is unchanged.",
+    connectsOut: false,
+    source: "server/modellab/recorder/routes.py raw, FileDownload; server/modellab/recorder/service.py body; web/src/features/recorder/ExchangeEvidence.tsx",
+  },
 } as const satisfies Record<string, ControlExplanation>;

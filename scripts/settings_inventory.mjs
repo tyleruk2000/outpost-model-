@@ -12,7 +12,12 @@
  *   or spinbutton;
  * - uses of the project's own control components (`WRAPPERS` below);
  * - every `<button>`, with a guess at whether it only navigates or discloses
- *   (`nav`), so the reader can classify it.
+ *   (`nav`), so the reader can classify it;
+ * - every link that acts (`type: "link"`, `linkActs` below): an `<a>` (or router
+ *   `<Link>`) with `download`, one marked `data-action` or linked by
+ *   `<Explained action=…>`, and an `<a>` whose address names an export or a download
+ *   (`…/export`, `…/download`, `?download=`). Such a link needs an entry like an
+ *   acting button; a link that only goes somewhere is not recorded.
  *
  * For each: file, line, the enclosing component, a label (from `label`,
  * `aria-label`, `aria-labelledby`, an enclosing or `htmlFor` `<label>`, `title`,
@@ -157,6 +162,19 @@ function rawAttribute(opening, code, wanted) {
   const value = attribute?.value;
   if (!value) return "";
   return value.type === "JSXExpressionContainer" ? `{${code.slice(value.expression.start, value.expression.end)}}` : code.slice(value.start, value.end);
+}
+
+/**
+ * Whether a link downloads or exports, so it acts and needs an entry: it says
+ * `download`, it is marked `data-action` (literally, or by spreading the render
+ * argument of an enclosing `<Explained>`), or it is an `<a>` whose address names an
+ * export or a download. A link is better than a button that clicks a hidden link: it
+ * can be opened, copied and middle-clicked, so it is recorded as it is.
+ */
+export function linkActs(tag, a, explained) {
+  if (a.download !== undefined || a["data-action"] !== undefined) return true;
+  if (explained?.param && (a["{...}"] ?? []).includes(`{...${explained.param}}`)) return true;
+  return tag === "a" && typeof a.href === "string" && /\/(export|download)\b|[?&]download=/i.test(a.href);
 }
 
 const ROLES = new Set(["switch", "slider", "checkbox", "radio", "radiogroup", "combobox", "spinbutton", "listbox"]);
@@ -324,6 +342,7 @@ function scanFile(file) {
       else if (ROLES.has(role)) kind = `role:${role}`;
       else if (tag in WRAPPERS) kind = `wrapper:${tag}`;
       else if (tag === "button" || role === "button") kind = "button";
+      else if ((tag === "a" || tag === "Link") && linkActs(tag, a, scope.explained)) kind = "link";
       if (kind) {
         const enclosingLabel = scope.labelText ?? null;
         const visible = squash(textOf(node, code));

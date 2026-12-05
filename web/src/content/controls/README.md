@@ -53,6 +53,11 @@ and the drift test refuses an empty one:
 
 A button that acts (`kind: "action"`) needs `label`, `does` (the visible line), `undo`
 (whether and how it can be undone), `connectsOut` (`false`, or where to) and `source`.
+So does a link that downloads or exports: an `<a>` with `download`, one marked
+`data-action`, or an `<a>` whose address names an export or a download (`…/export`,
+`…/download`, `?download=`). Keep it a real link, so it can be opened, copied and
+middle-clicked, and spread `{...control}` from `<Explained action="…">` on the `<a>`
+(see `features/recorder/CaptureDetail.tsx`). A link that only goes somewhere needs nothing.
 
 ## 2. Wire the control
 
@@ -162,8 +167,8 @@ checked against that feature's `registry/<feature>.json`, so another agent's
 half-written file does not fail your run. A `.tsx` file that does not parse fails only
 its own feature.
 
-The rule is simple: every control and every acting button is linked to an entry, or is
-a button exempted with a counted reason. There is no pending list.
+The rule is simple: every control, every acting button and every link that downloads
+or exports is linked to an entry, or is a button exempted with a counted reason. There is no pending list.
 
 In your screen's test, after drawing the screen in its usual state, call
 `expectEveryControlExplained()` from `web/src/test/explained.ts`. It checks that every

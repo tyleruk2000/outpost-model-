@@ -5,10 +5,11 @@
  *
  * A feature is a folder under `web/src/features/` (or `components`, `app`): its
  * controls are the ones the inventory script finds in that folder, and its entries
- * are in `<feature>.ts` here, with ids that start `<feature>.`. The rule: every control
- * and every acting button is linked to a registry entry, or is a button exempted with a
+ * are in `<feature>.ts` here, with ids that start `<feature>.`. The rule: every control,
+ * every acting button and every link that downloads or exports (`type: "link"`, the
+ * script's `linkActs`) is linked to a registry entry, or is a button exempted with a
  * counted reason. For each feature it fails when:
- * - a control or acting button is not linked to a registry entry (a shared component
+ * - a control, acting button or acting link is not linked to a registry entry (a shared component
  *   that takes its link from the caller, `PASSED_LINKS` in the script, is checked at
  *   each call site);
  * - a `data-no-explain` exemption is not in `exempt/<feature>.json` with its count and

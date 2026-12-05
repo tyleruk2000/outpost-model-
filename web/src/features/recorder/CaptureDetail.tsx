@@ -116,15 +116,6 @@ function Inspector({ detail, live }: { detail: Detail; live: boolean }) {
   </>;
 }
 
-/** Follows the export address exactly as a link opening in a new tab would; the server sends the ZIP as a download. */
-function exportCapture(sid: string) {
-  const link = document.createElement("a");
-  link.href = sessionPath(sid) + "/export";
-  link.target = "_blank";
-  link.rel = "noreferrer";
-  link.click();
-}
-
 function CaptureActions({ sid, allowed, onDeleted }: { sid: string; allowed: boolean; onDeleted: (pending: boolean) => void }) {
   const [confirm, setConfirm] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -136,8 +127,7 @@ function CaptureActions({ sid, allowed, onDeleted }: { sid: string; allowed: boo
   return <section className="rec-section"><h3>Keep or remove this capture</h3>
     <p>The record can hold private questions, document passages, history, tool results and replies. Export contains the exact available body files, the manifest and saved Outpost observations.</p>
     {allowed ? <div className="rec-actions"><Explained action="recorder.captures.export">
-      {control => <button type="button" className="button" {...control}
-        onClick={() => exportCapture(sid)}>Export exact capture</button>}
+      {control => <a className="button" {...control} href={sessionPath(sid) + "/export"} target="_blank" rel="noreferrer">Export exact capture</a>}
     </Explained>
       <button ref={opener} className="button" aria-expanded={confirm} onClick={() => setConfirm(true)}>Delete capture</button></div>
       : <p>Stop this instance and let all recorder operations and exchanges settle before exporting or deleting it.</p>}
