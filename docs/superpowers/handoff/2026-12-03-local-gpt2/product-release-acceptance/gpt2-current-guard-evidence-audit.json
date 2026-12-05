@@ -1,0 +1,62 @@
+[
+  {
+    "asset_id": "asset_9afd9a42ea7445149c8bedf02d1c06f8",
+    "operation_id": "f38f80b8-8e62-4ac7-948d-64c4457b7720",
+    "source": "3907d24ab05d413f03f5da2b7345852051413b02dcc7f963cc160ad3a75259f1",
+    "runtime": "39a9ed0a39d7cdfb5958d1a80c5fe2cab7ecff856e3aab5bed8053a757e568e3",
+    "profile": "c4a4b511a57cb38a8877f34b1e4eed70c9cd23ad874c159de406911231c5b689",
+    "guard": {
+      "network_refused": true,
+      "outside_read_refused": true,
+      "outside_write_refused": true
+    }
+  },
+  {
+    "asset_id": "asset_2c433b681dc249f08e2ee66f3cbf9bc3",
+    "operation_id": "27395b28-5bc5-4141-a53b-bdfd1617765b",
+    "source": "3907d24ab05d413f03f5da2b7345852051413b02dcc7f963cc160ad3a75259f1",
+    "runtime": "39a9ed0a39d7cdfb5958d1a80c5fe2cab7ecff856e3aab5bed8053a757e568e3",
+    "profile": "e5bdd6588805ffc7c93fd3f103f65494be5c883cb50c9df76c891884fbe363cc",
+    "guard": {
+      "network_refused": true,
+      "outside_read_refused": true,
+      "outside_write_refused": true
+    }
+  },
+  {
+    "asset_id": "asset_da94b9b4ef5b4ab7bbc302adda809297",
+    "operation_id": "a0613305-a662-4b1c-99f1-37a0f5dc7905",
+    "source": "3907d24ab05d413f03f5da2b7345852051413b02dcc7f963cc160ad3a75259f1",
+    "runtime": "39a9ed0a39d7cdfb5958d1a80c5fe2cab7ecff856e3aab5bed8053a757e568e3",
+    "profile": "d7619a5d5c0dfe41cf237163c10bdca4666ac33d08519934f9a7888a061402d8",
+    "guard": {
+      "network_refused": true,
+      "outside_read_refused": true,
+      "outside_write_refused": true
+    }
+  },
+  {
+    "asset_id": "asset_57629d56225f4dd3a0344c9e45e9e127",
+    "operation_id": "2e3166ed-c491-4c66-8d16-ec5131a55f87",
+    "source": "3907d24ab05d413f03f5da2b7345852051413b02dcc7f963cc160ad3a75259f1",
+    "runtime": "39a9ed0a39d7cdfb5958d1a80c5fe2cab7ecff856e3aab5bed8053a757e568e3",
+    "profile": "db612ec0cbdb35381c4b3b8a9fd18c857ec7ea9deb31c3f1239f3b021f9a56a3",
+    "guard": {
+      "network_refused": true,
+      "outside_read_refused": true,
+      "outside_write_refused": true
+    }
+  },
+  {
+    "asset_id": "asset_5534e6d87d454373afa689b4df52d45c",
+    "operation_id": "679fe9e2-135b-4b68-afbd-961cdb2bf155",
+    "source": "3907d24ab05d413f03f5da2b7345852051413b02dcc7f963cc160ad3a75259f1",
+    "runtime": "39a9ed0a39d7cdfb5958d1a80c5fe2cab7ecff856e3aab5bed8053a757e568e3",
+    "profile": "5f9ce09359df02c292bf44c00e09a1df4d842cc6c05c5807c5c3d91dee069d13",
+    "guard": {
+      "network_refused": true,
+      "outside_read_refused": true,
+      "outside_write_refused": true
+    }
+  }
+]
