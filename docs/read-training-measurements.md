@@ -151,6 +151,30 @@ change AdamW actually made, including weight decay. The recorded measurement
 time covers copying and reduction, and that work also takes time inside the
 update interval.
 
+### Gradients by layer, live
+
+The layer table records each parameter's gradient only at each evaluation. To see the
+gradients layer by layer at every step while a run trains, turn on **Record gradients by
+layer** under **Where it runs** on Train. After each update the loop adds, for the
+embeddings, each block and the final layer norm, the square root of the sum of every
+gradient number squared (`layer_gradient_norms` in `server/modellab/training/loop.py`),
+as the optimiser used them, after clipping. The run's page draws them beside the loss.
+
+How much it costs was measured on 5 December 2026 on the owner's Mac (Apple M2 Max,
+the CPU, six PyTorch threads, the device Auto picks for both sizes), with a batch of 32
+windows and random token ids from a vocabulary of 100. Seven alternating repeats of 100
+training steps each, with and without the extra norms:
+
+| Model | Parameters | Median time per step, off | Median time per step, on | Norms alone |
+| --- | --- | --- | --- | --- |
+| Tiny (2 layers, width 64, context 64) | 110,592 | 12.16 ms | 12.21 ms | 0.087 ms |
+| Small (4 layers, width 128, context 128) | 822,528 | 95.85 ms | 96.19 ms | 0.233 ms |
+
+The difference is about 0.4 per cent for both, smaller than the spread between repeats
+(12.00 to 12.71 ms for Tiny with the norms off). Other programs were running on the
+machine at the time. A graphics processor was not measured: there, reading the norms
+makes the CPU wait for the GPU once per step.
+
 A difference between two saved files can span many updates. It is displacement
 between those endpoints, not a sum of all movement along the route. A large
 movement does not prove that the model improved: compare actual predictions and

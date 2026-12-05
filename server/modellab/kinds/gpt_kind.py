@@ -378,6 +378,15 @@ FIELDS: list[dict] = [
         group="Where it runs",
     ),
     _field(
+        "record_layer_gradients", "Record gradients by layer", "switch", False, None, None,
+        "After each update, record the size (norm) of the gradients in each layer, as the "
+        "optimiser used them after clipping, so the run's page can draw them live beside the loss.",
+        "Leave off for ordinary training; the layer table still shows them at each evaluation.",
+        "Each step reads every gradient once more: measured on the lab's M2 Max on the CPU, about "
+        "0.4 per cent more time for a Tiny or a Small step.",
+        group="Where it runs",
+    ),
+    _field(
         "token_location_id", "Training token files", "text", "local", None, None,
         "Where to keep this run's encoded training and validation text.",
         "The lab data folder is the default.", "Reconnect the chosen folder to read its saved token files.",

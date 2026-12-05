@@ -884,6 +884,8 @@ export interface RunStepRow {
   weight_update_norm?: number;
   weight_update_measure_s?: number;
   weight_update_unavailable?: "non_finite";
+  /** With Record gradients by layer on: each part's gradient norm after clipping (`training/loop.py` `layer_gradient_norms`). */
+  layer_grad_norms?: Record<string, number>;
 }
 
 /** Equal-width buckets from `min` to `max`: `training/loop.py` `histogram`. */

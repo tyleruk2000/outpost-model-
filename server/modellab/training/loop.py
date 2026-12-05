@@ -360,6 +360,30 @@ def layer_stats(model: GPT) -> list[dict]:
     return stats
 
 
+def layer_gradient_norms(model: GPT) -> dict[str, float]:
+    """The size of the latest gradients in each part of the model, by layer.
+
+    For each part (the embeddings, each block, the final layer norm), the square root of
+    the sum of every gradient number squared, the same sum `clip_gradients` takes for
+    the whole model. Read after the update, so these are the gradients as the optimiser
+    used them: after clipping. A part whose layers vanish from the gradient (very small
+    numbers) or explode shows here step by step, instead of only at each evaluation.
+    """
+    squares: dict[str, Tensor] = {}
+    for name, parameter in model.named_parameters():
+        if parameter.grad is None:
+            continue
+        # "blocks.2.attn.qkv.weight" belongs to block 3; "tok_emb.weight" to the embeddings.
+        parts = name.split(".")
+        group = (f"block {int(parts[1]) + 1}" if parts[0] == "blocks"
+                 else "embeddings" if parts[0] in ("tok_emb", "pos_emb")
+                 else "final layer norm" if parts[0] == "ln_f" else "output")
+        squares[group] = squares.get(group, 0) + parameter.grad.pow(2).sum()
+    # One trip to read the sums: each `.item()` would make the CPU wait for a GPU.
+    values = torch.stack(list(squares.values())).sqrt().tolist() if squares else []
+    return dict(zip(squares, values))
+
+
 def _save_tensors(saved: dict, target) -> None:
     """Pass a Python file to torch.save so a failed write keeps the system's
     error (including a user's disk quota on a volume with free space)."""
@@ -817,6 +841,8 @@ def train_gpt(ctx: TrainContext) -> None:
                     row["weight_update_unavailable"] = "non_finite"
                 else:
                     row["weight_update_norm"] = weight_measurement.norm
+            if config.get("record_layer_gradients") is True:
+                row["layer_grad_norms"] = layer_gradient_norms(model)
             if epochs is not None:
                 row["epoch"] = epochs.epoch(step)  # which pass over the text, from 1
                 row["epochs_done"] = epochs.epochs_done(step)  # passes so far, as a fraction

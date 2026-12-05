@@ -496,6 +496,30 @@
    "notMeasured": "Its cost is recorded for each step of a run that uses it, on that run's page; nothing is measured before the run.",
    "source": "server/modellab/training/weight_updates.py WeightUpdateMeasurement, weight_update_budget"
   },
+  "train.gpt.record_layer_gradients": {
+   "kind": "setting",
+   "label": "Record gradients by layer",
+   "short": "After each update, records one gradient size (norm) for the embeddings, each block and the final layer norm, after clipping, so the run's page draws them live beside the loss.",
+   "choices": [
+    [
+     "On",
+     "Reads every gradient once more after each update and adds one number per layer to the step's record."
+    ],
+    [
+     "Off",
+     "Ordinary training; the layer table still shows each parameter's gradient at each evaluation."
+    ]
+   ],
+   "defaultValue": "Off",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: off, each step's record stays as it was.",
+   "range": "On or off, for any GPT run on any device. Runs made before the setting existed have no per-step layer norms.",
+   "term": "Gradients by layer",
+   "measured": {
+    "recorded": "On the owner's Mac (Apple M2 Max, CPU), the median step took 12.16 ms off and 12.21 ms on for Tiny, and 95.85 ms off and 96.19 ms on for Small: about 0.4 per cent. A graphics processor was not measured.",
+    "where": "docs/read-training-measurements.md: \"Gradients by layer, live\""
+   },
+   "source": "server/modellab/training/loop.py layer_gradient_norms, train_gpt; server/modellab/kinds/gpt_kind.py FIELDS"
+  },
   "train.gpt.token_location_id": {
    "kind": "setting",
    "label": "Training token files",

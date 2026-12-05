@@ -597,6 +597,13 @@ way and how strongly to move it. `loss.backward()` computes every one. See
 scaled down to it before the optimiser sees it; 0 switches clipping off. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
+### Gradients by layer (Record gradients by layer, `record_layer_gradients`)
+
+*(setting)* The size (norm) of the gradients in each part of the model: the embeddings,
+each block and the final layer norm, recorded at every step when the setting is on, after
+clipping. Off by default. See
+[read training measurements](read-training-measurements.md#gradients-by-layer-live).
+
 ### Gradient norm
 
 The size of all the gradients together: the square root of the sum of every gradient
