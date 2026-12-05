@@ -2,7 +2,8 @@
 
 `TrainingWorker.start` refuses an unconfirmed Continue in exactly these cases, so the
 run page asks for the confirmation the server will demand instead of guessing from
-the run's kind (lab-zd9). tests/test_continue_confirmation.py keeps the two in step.
+the run's kind (lab-zd9). tests/test_native_fine_tuning.py checks the native case end to
+end and tests/test_continue_confirmation.py the others.
 """
 
 
