@@ -166,6 +166,38 @@
 }
 
 /* Theme: three small segments. */
+/* The theme's short line sits beside the switch so the header keeps its height; the
+   help panel opens over the page, below the header, with its own surface. */
+.theme-control {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.theme-control .control-help {
+  align-items: center;
+  max-inline-size: 15rem;
+}
+
+.theme-control .control-help__short {
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+}
+
+.theme-control .context-help__panel:not([hidden]) {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  z-index: 1;
+  inline-size: min(var(--measure), calc(100vw - 2 * var(--space-4)));
+  max-block-size: 70vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-raised);
+}
+
 .theme-switch {
   display: inline-flex;
   flex: none;
@@ -395,8 +427,16 @@
     inline-size: auto;
   }
 
-  .theme-switch {
+  .theme-control {
+    flex-wrap: wrap;
     margin-inline-start: auto;
+  }
+
+  .theme-control .context-help__panel:not([hidden]) {
+    position: static;
+    inline-size: auto;
+    max-block-size: none;
+    box-shadow: none;
   }
 
   .shell__status {

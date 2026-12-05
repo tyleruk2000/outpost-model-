@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { expect, it } from "vitest";
 import { GuideMarkdown } from "./GuideMarkdown";
+import { expectEveryControlExplained } from "../../test/explained";
 
 function show(text: string, sourcePath = "docs/concepts/tokens.md") {
   return render(<MemoryRouter><GuideMarkdown text={text} sourcePath={sourcePath} /></MemoryRouter>);
@@ -113,6 +114,7 @@ it("links the first prose occurrence of a glossary entry while preserving author
 it("copies the contents of a fence and preserves the indentation", async () => {
   const user = userEvent.setup();
   show("```python\nif ready:\n    print('yes')\n```");
+  expectEveryControlExplained();
   await user.click(screen.getByRole("button", { name: "Copy code" }));
   expect(await navigator.clipboard.readText()).toBe("if ready:\n    print('yes')");
   expect(screen.getByRole("status")).toHaveTextContent("Copied");

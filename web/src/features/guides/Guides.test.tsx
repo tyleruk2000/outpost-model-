@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, it } from "vitest";
 import { Guides, GuideReader, GuideSource } from "./Guides";
 import { guideHref } from "./guideSlugs";
+import { expectEveryControlExplained } from "../../test/explained";
 
 function open(path: string) {
   render(<MemoryRouter initialEntries={[path]}>
@@ -33,6 +34,7 @@ it("finds a guide by a phrase in its body and focuses the reader when opened", a
   const user = userEvent.setup();
   open("/guides");
   const search = screen.getByRole("searchbox", { name: "Search guides" });
+  expectEveryControlExplained();
   await user.type(search, "a7zzbq9uf");
   expect(screen.getByText("No guides found")).toBeVisible();
   await user.clear(search);

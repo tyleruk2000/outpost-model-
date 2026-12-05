@@ -1,0 +1,3 @@
+{
+ "web/src/features/map/MapScreen.tsx :: MapScreen :: button :: {layer.name}": { "count": 1, "reason": "selection", "why": "Chooses which layer's description is shown beside the drawing. It changes only what this page shows; nothing is saved or sent." }
+}

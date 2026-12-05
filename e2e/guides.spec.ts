@@ -51,7 +51,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.keyboard.press("Enter");
     await expect(main.getByRole("heading", { name: "Install and first run" })).toBeFocused();
     const code = main.locator(".guide-code").first();
-    await code.getByRole("button", { name: "Copy code" }).focus();
+    await code.getByRole("button", { name: "Copy code", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(code.getByRole("status")).toHaveText("Copied");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await code.locator("pre").textContent());

@@ -1,6 +1,0 @@
-{
- "controls": {
-  "web/src/features/guides/GuideMarkdown.tsx :: GuideCode :: button :: Copy code": 1,
-  "web/src/features/guides/Guides.tsx :: Guides :: input:search :: Search guides": 1
- }
-}

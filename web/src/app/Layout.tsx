@@ -18,6 +18,7 @@ import { LessonGuard } from "../features/follow/LessonGuard";
 import { clearLesson, readLesson, subscribeLesson } from "../features/follow/session";
 import { AccessPage } from "../features/access/AccessPage";
 import { clearChatHandoff, readChatHandoffKey, revokeUnrelatedChatHandoff } from "../features/chat/chatHandoff";
+import { ControlHelp, useExplained } from "../components/ControlHelp";
 import { HardwareMeter } from "./HardwareMeter";
 import { currentNavItem, navItems } from "./nav";
 import { applyTheme, storedTheme, THEME_CHOICES, type ThemeChoice } from "./theme";
@@ -134,13 +135,17 @@ const THEME_LABELS: Record<ThemeChoice, string> = { system: "Auto", light: "Ligh
 
 function ThemeSwitch() {
   const [choice, setChoice] = useState<ThemeChoice>(storedTheme);
+  const { control, help } = useExplained("app.layout.theme");
   return (
+    <div className="theme-control">
     <div className="theme-switch" role="group" aria-label="Theme">
       {THEME_CHOICES.map((option) => (
         <button
           key={option}
           type="button"
           className="theme-switch__option"
+          {...control}
+          data-explain="app.layout.theme"
           aria-pressed={choice === option}
           title={option === "system" ? "Follow the system setting" : undefined}
           onClick={() => {
@@ -151,6 +156,8 @@ function ThemeSwitch() {
           {THEME_LABELS[option]}
         </button>
       ))}
+    </div>
+    <ControlHelp {...help} />
     </div>
   );
 }

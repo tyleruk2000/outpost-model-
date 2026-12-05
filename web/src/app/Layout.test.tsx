@@ -4,6 +4,7 @@ import { createMemoryRouter, Route, RouterProvider, Routes } from "react-router"
 import { beforeEach, describe, expect, it } from "vitest";
 import type { RunInfo } from "../api/types";
 import { eventSources, fakeEventSource, fakeFetch } from "../test/fakes";
+import { expectEveryControlExplained } from "../test/explained";
 import { renderWithApp, testQueryClient } from "../test/render";
 import { Layout } from "./Layout";
 import { appRoutes } from "./routes";
@@ -122,6 +123,7 @@ describe("Layout", () => {
     }
     expect(within(nav).getByRole("link", { name: "Datasets" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByText("Datasets page")).toBeInTheDocument();
+    expectEveryControlExplained();
   });
 
   it("carries each step's accent from its navigation link to the current screen", async () => {

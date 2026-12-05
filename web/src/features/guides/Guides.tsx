@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
+import { Explained } from "../../components/ControlHelp";
 import { SourceListing, sourceLineCount } from "../../components/SourceCode";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -23,10 +24,14 @@ export function Guides() {
   const count = results.reduce((sum, group) => sum + group.entries.length, 0);
 
   return <Page title="Guides" lede="Read the walkthrough, explanations, experiments and reference guides without leaving the lab.">
-    <label className="field guides-search">
-      <span className="field__label">Search guides</span>
-      <input className="field__input" type="search" value={query} onChange={event => setQuery(event.target.value)} />
-    </label>
+    <div className="guides-search">
+      <Explained id="guides.contents.search">
+        {control => <label className="field">
+          <span className="field__label">Search guides</span>
+          <input {...control} className="field__input" type="search" value={query} onChange={event => setQuery(event.target.value)} />
+        </label>}
+      </Explained>
+    </div>
     {words.length > 0 && <p role="status">{count} {count === 1 ? "guide" : "guides"} found</p>}
     {results.length === 0 ? <Empty title="No guides found" hint="Try another word or clear the search." /> :
       <nav className="guides-contents" aria-label="Guide contents">

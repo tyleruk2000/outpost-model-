@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import type { Root } from "mdast";
 import remarkGfm from "remark-gfm";
+import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import { SourceText, sourceLineCount } from "../../components/SourceCode";
 import { TableScroll } from "../../components/TableScroll";
 import { GuideDiagram } from "./GuideDiagram";
@@ -22,12 +23,14 @@ function GuideCode({ code, language }: { code: string; language: string }) {
     }
   }
   const count = sourceLineCount(code);
+  const { control, help } = useExplained("guides.code.copy", "action");
   const content = <div className="guide-code">
     <div className="guide-code__actions">
       {language && <span>{language}</span>}
-      <button className="button button--small" type="button" onClick={() => void copy()}>Copy code</button>
+      <button className="button button--small" type="button" {...control} data-action="guides.code.copy" onClick={() => void copy()}>Copy code</button>
       <span role="status">{message}</span>
     </div>
+    <ControlHelp {...help} />
     <pre tabIndex={0} aria-label={language ? `${language} code` : "Code"}><code><SourceText source={code} language={language} /></code></pre>
   </div>;
   if (count < 12) return content;

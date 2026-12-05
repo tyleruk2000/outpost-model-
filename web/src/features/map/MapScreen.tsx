@@ -13,7 +13,7 @@ export function MapScreen() {
         <svg className="stack-map__diagram" viewBox="0 0 320 288" role="group" aria-label="Application layers">
           {layers.map((layer, index) => (
             <g key={layer.name} className="stack-map__layer" transform={`translate(0 ${index * 47 + 2})`}
-              role="button" tabIndex={0} aria-label={layer.name} aria-pressed={selected === layer}
+              role="button" data-no-explain="selection" tabIndex={0} aria-label={layer.name} aria-pressed={selected === layer}
               aria-controls="layer-details" onClick={() => select(layer)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {

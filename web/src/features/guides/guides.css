@@ -206,6 +206,11 @@
   font-size: var(--text-sm);
 }
 
+.guide-code > .control-help {
+  padding: var(--space-2) var(--space-3);
+  border-block-end: var(--line-width) solid var(--line-1);
+}
+
 .guide-code pre,
 .guide-diagram pre,
 .guide-source__code {
