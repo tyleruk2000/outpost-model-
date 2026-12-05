@@ -171,6 +171,8 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
   const steps = savedSteps(run);
   const first = steps[0];
   const last = steps.at(-1);
+  const canCompareEnds = first !== undefined && last !== undefined && first !== last;
+  const compareEnds = () => update({ step: first ?? null, run2: run.id, step2: last ?? null, pos: null, pos2: null });
 
   const pickers = (
     <div className="compare-pickers">
@@ -195,17 +197,13 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
           onChange={(id, at) => update({ run2: id === "" ? null : id, step2: at, pos2: null })}
         />
       </div>
-      <Explained action="explore.compare.first_last">
-      {control => <button
-        {...control}
-        type="button"
-        className="button button--small"
-        disabled={first === undefined || last === undefined || first === last}
-        onClick={() => update({ step: first ?? null, run2: run.id, step2: last ?? null, pos: null, pos2: null })}
-      >
-        {run.snapshots?.length ? "First saved step against the last of this run" : "First checkpoint against the last of this run"}
-      </button>}
-      </Explained>
+      {run.snapshots?.length ? <Explained action="explore.compare.first_last_saved">
+        {control => <button {...control} type="button" className="button button--small" disabled={!canCompareEnds} onClick={compareEnds}>
+          First saved step against the last of this run</button>}
+      </Explained> : <Explained action="explore.compare.first_last">
+        {control => <button {...control} type="button" className="button button--small" disabled={!canCompareEnds} onClick={compareEnds}>
+          First checkpoint against the last of this run</button>}
+      </Explained>}
     </div>
   );
 
