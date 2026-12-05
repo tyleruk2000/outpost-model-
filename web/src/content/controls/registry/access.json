@@ -3,7 +3,7 @@
   "access.signin.token": {
    "kind": "setting",
    "label": "Access token",
-   "short": "The secret the lab printed when it started in network mode. The server compares it with the copy in its data folder before it lets this browser in.",
+   "short": "The secret in the file access-token in the lab's data folder. The lab prints it once, on the start that creates it; later starts print the file's path. The server compares what you type with the copy it read when it started, before it lets this browser in.",
    "choices": [
     [
      "The lab's token",
@@ -20,13 +20,13 @@
    "term": "Access token",
    "notMeasured": "A secret to type, not an amount.",
    "source": "web/src/features/access/AccessPage.tsx AccessPage; server/modellab/access.py sign_in, Access.allowed, load_token",
-   "technical": "The token is made once with secrets.token_urlsafe(32) and kept in the file access-token in the data folder, readable only by its owner (permissions 0600). The cookie is httponly and SameSite=Strict, and is marked secure only over HTTPS. The server sets no expiry on it, so a browser usually forgets it when it closes. The comparison uses hmac.compare_digest, which takes the same time whichever character differs."
+   "technical": "The token is made once with secrets.token_urlsafe(32) and kept in the file access-token in the data folder, readable only by its owner (permissions 0600). The cookie is httponly and SameSite=Strict, and is marked secure only over HTTPS. The server sets no expiry on it, so it lasts until the browser discards its session cookies. The comparison uses hmac.compare_digest, which takes the same time whichever character differs."
   },
   "access.signin.open": {
    "kind": "action",
    "label": "Open lab",
    "does": "Sends the token to the lab server at this page's address. If it is accepted, the server sets a sign-in cookie, the page drops everything it had read and the lab opens.",
-   "undo": "There is no sign-out button. The cookie usually goes when the browser closes, or clear this site's cookies. Changing the token file on the lab's computer signs every browser out.",
+   "undo": "There is no sign-out button. The server sets no expiry on the cookie, so the browser keeps it until it discards its session cookies or you clear this site's cookies. To sign every browser out, stop the lab, delete access-token from its data folder and start the lab again: it makes a new token, and cookies made from the old one are refused. Restarting with the same file keeps every browser signed in.",
    "connectsOut": "the computer running the lab, at the address in this browser's address bar",
    "source": "web/src/features/access/AccessPage.tsx submit; server/modellab/access.py sign_in"
   },
@@ -46,7 +46,7 @@
    ],
    "defaultValue": "Choose a shared folder",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: the list starts unchosen, so a folder is only read after you pick one.",
-   "range": "Only the folders named in MODELLAB_ROOTS when the lab started (server/modellab/config.py). A shared folder that is disconnected is still listed; choosing it shows \"This folder is unavailable.\" The lab's own data folder is never listed or browsable.",
+   "range": "Only the folders named in MODELLAB_ROOTS when the lab started (server/modellab/config.py). A shared folder that is disconnected is still listed; choosing it shows \"This folder is unavailable.\" The lab's own data folder is never browsable: a subfolder inside it is left out of the list, and if the operator named it (or a folder inside it) in MODELLAB_ROOTS it is listed, but choosing it shows \"The lab's own data folder is private.\"",
    "term": null,
    "noTermReason": "A folder an operator shares for others to read has no single wider name. The lab's glossary describes these folders under Network mode.",
    "notMeasured": "A choice of folder, not an amount.",

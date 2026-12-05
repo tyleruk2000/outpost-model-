@@ -3,7 +3,7 @@
   "coding-laboratory.runner.key": {
    "kind": "setting",
    "label": "Local session key",
-   "short": "The key the lab printed as \"Coding runner key\" when it started with the runner on. Every runner command carries it, and the lab refuses commands whose key differs.",
+   "short": "The key printed in the terminal when the runner started: \"Coding runner key\" when Model lab started it (MODELLAB_CODING_RUNNER=1), or \"Local session key\" when the coding helper runs on its own. Every runner command carries it, and the runner refuses commands whose key differs.",
    "choices": [
     [
      "The printed key",
@@ -11,12 +11,12 @@
     ],
     [
      "Any other text",
-     "Refused: \"Enter the current runner key printed on the lab computer.\" If a later command is refused this way, the page forgets the key and asks again."
+     "Refused: in Model lab \"Enter the current runner key printed on the lab computer.\", on the helper's own page \"Enter the key printed by the local launcher.\" If a later command is refused (HTTP 403), the page forgets the key and asks again."
     ]
    ],
    "defaultValue": "Empty",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: the page never fills the key in; it is only in the terminal on the lab's computer.",
-   "range": "Spaces at either end are removed and an empty key cannot be sent. The lab makes a new key at every start (secrets.token_urlsafe(32), 43 characters), so a key from an earlier start is refused. The runner also refuses any address it was not started for, whatever the key; by default only 127.0.0.1. Unlike the access token, refused keys are not counted or slowed down.",
+   "range": "Spaces at either end are removed and an empty key cannot be sent. A new key is made at every start (secrets.token_urlsafe(32), 43 characters), so a key from an earlier start is refused. The runner also refuses any address it was not started for, whatever the key; by default only 127.0.0.1. Unlike the access token, refused keys are not counted or slowed down.",
    "term": null,
    "noTermReason": "The lab's own key for its runner. It is separate from the access token used for network mode.",
    "notMeasured": "A secret to type, not an amount.",
@@ -53,8 +53,8 @@
     ]
    ],
    "defaultValue": "No file: the editor starts with the bundled tiny_model.py",
-   "defaultWhy": "The walkthrough on this page follows the bundled example (web/src/features/coding-laboratory/CodingLaboratory.tsx ExerciseWalkthrough), so the editor starts with it.",
-   "range": "Files ending .py or plain text, up to 32,768 bytes (the runner refuses longer source too, server/modellab/coding_laboratory/commands.py Run). Disabled while a run is open. The contents are not checked when opened; Python reports any error when it runs.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the walkthrough on this page (web/src/features/coding-laboratory/CodingLaboratory.tsx ExerciseWalkthrough) describes the bundled tiny_model.py.",
+   "range": "The file chooser offers .py and plain-text files, but the page does not check the type: any file up to 32,768 bytes is read as text (the runner refuses longer source too, server/modellab/coding_laboratory/commands.py Run). Disabled while a run is open. The contents are not checked when opened; Python reports any error when it runs.",
    "term": null,
    "noTermReason": "Opening a file has no special name.",
    "notMeasured": "A choice of file, not an amount.",
@@ -84,7 +84,7 @@
   "coding-laboratory.runner.run": {
    "kind": "action",
    "label": "Run Python",
-   "does": "Sends the editor's text to the lab, which runs it from start to end in a new container and shows what it printed. Breakpoints are ignored. Each run gets a new container from the local image modellab-coding:1 with no network, a read-only file system, 1 CPU, 1 GiB of memory, 64 processes and 32 MiB of temporary files (server/modellab/coding_laboratory/session.py container_arguments). It is closed after 3 minutes, paused time included, or after 128 KiB of output.",
+   "does": "Sends the editor's text to the lab, which runs it from start to end in a new container and shows what it printed. Breakpoints do not pause it, but they are still sent and checked: one on the empty line after a final line break makes the runner refuse the run (\"Check the session, source and breakpoints.\"). Each run gets a new container from the local image modellab-coding:1 with no network, a read-only file system, 1 CPU, 1 GiB of memory, 64 processes and 32 MiB of temporary files (server/modellab/coding_laboratory/session.py container_arguments). It is closed after 3 minutes, paused time included, or after 128 KiB of output.",
    "undo": "Nothing is saved: the container and its files are removed when the run ends. Anything the code printed stays in Output until the next run.",
    "connectsOut": false,
    "source": "web/src/features/coding-laboratory/CodingLaboratory.tsx execute; server/modellab/coding_laboratory/helper.py command; server/modellab/coding_laboratory/session.py"
@@ -92,7 +92,7 @@
   "coding-laboratory.runner.debug": {
    "kind": "action",
    "label": "Debug Python",
-   "does": "Runs the editor's text under Python's debugger (pdb) in a new container. It pauses before the first statement and at each breakpoint, and shows the paused function's variables (up to 32 names, 16 cells of each array). Each run gets a new container from the local image modellab-coding:1 with no network, a read-only file system, 1 CPU, 1 GiB of memory, 64 processes and 32 MiB of temporary files (server/modellab/coding_laboratory/session.py container_arguments). It is closed after 3 minutes, paused time included, or after 128 KiB of output.",
+   "does": "Runs the editor's text under Python's debugger (pdb) in a new container. It pauses before the first statement and at each breakpoint, and shows up to 32 of the paused function's variables whose names do not start with _ and whose values are Python numbers, text, True/False, None or PyTorch tensors (the first 16 cells of a tensor; text cut to 512 bytes). Lists, dictionaries, NumPy arrays and other objects are not shown. Each run gets a new container from the local image modellab-coding:1 with no network, a read-only file system, 1 CPU, 1 GiB of memory, 64 processes and 32 MiB of temporary files (server/modellab/coding_laboratory/session.py container_arguments). It is closed after 3 minutes, paused time included, or after 128 KiB of output.",
    "undo": "Nothing is saved. Stop ends the run and removes the container.",
    "connectsOut": false,
    "source": "web/src/features/coding-laboratory/CodingLaboratory.tsx execute; runtime/coding-laboratory/worker.py LessonDebugger"
@@ -108,7 +108,7 @@
   "coding-laboratory.runner.step_over": {
    "kind": "action",
    "label": "Step over",
-   "does": "Runs the highlighted line, including any function it calls, and pauses at the next line of the same function, or where that function returns (pdb's next).",
+   "does": "Runs the highlighted line, including any function it calls, and pauses at the next line of the same function (pdb's next). If a breakpoint is reached inside a called function, it pauses there first. If the function ends, it pauses at the next line of your file that runs after it returns.",
    "undo": "Python cannot run backwards. To see a line again, Stop and debug from the start.",
    "connectsOut": false,
    "source": "runtime/coding-laboratory/worker.py LessonDebugger.interaction; web/src/features/coding-laboratory/CodingLaboratory.tsx execute"
@@ -124,7 +124,7 @@
   "coding-laboratory.runner.stop": {
    "kind": "action",
    "label": "Stop",
-   "does": "Ends the open run: the lab stops its container and removes it with its working files. The page keeps trying for up to 15 seconds and says whether the stop was confirmed.",
+   "does": "Ends the open run: the lab stops its container and removes it with its working files. If a Run or step request for this run is still on its way and the runner answers \"Start a new session for this editor.\", the page tries again, waiting 0.15 seconds between tries, for up to 15 seconds; any other failure is shown at once with \"Stop was not confirmed. You can retry Stop.\"",
    "undo": "Cannot be undone. The editor's text is kept, so you can run again from the start.",
    "connectsOut": false,
    "source": "web/src/features/coding-laboratory/CodingLaboratory.tsx stop; server/modellab/coding_laboratory/helper.py command; server/modellab/coding_laboratory/session.py Session.close"

@@ -26,8 +26,8 @@ export const learningControls = {
   "learning.playback.play": {
     kind: "action",
     label: "Play lessons",
-    does: "Starts, or pauses, a timer in this page that moves to the next lesson after each Time per lesson. It stops by itself on the last lesson.",
-    undo: "Press Pause lessons, then go back to any lesson; nothing is saved.",
+    does: "Starts, or pauses, a timer in this page that moves to the next lesson after each Time per lesson. While lessons play the button shows as pressed. It stops by itself on the last lesson.",
+    undo: "Press Play lessons again to pause, then go back to any lesson; nothing is saved.",
     connectsOut: false,
     source: "web/src/features/learning/ReadingPlayback.tsx ReadingPlayback",
   },

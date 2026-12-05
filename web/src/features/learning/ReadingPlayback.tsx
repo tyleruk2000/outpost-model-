@@ -16,7 +16,7 @@ export function ReadingPlayback({ index, count, move }: {index: number; count: n
   const play = useExplained("learning.playback.play", "action");
   return <div className="reading-playback" role="group" aria-label="Lesson playback">
     <div className="explained">
-      <button className="button" type="button" {...play.control} data-action="learning.playback.play" disabled={index >= count - 1} onClick={() => setPlaying(!playing)}>{playing ? "Pause lessons" : "Play lessons"}</button>
+      <button className="button" type="button" {...play.control} data-action="learning.playback.play" aria-pressed={playing} disabled={index >= count - 1} onClick={() => setPlaying(!playing)}>Play lessons</button>
       <ControlHelp {...play.help} />
     </div>
     <Explained id="learning.playback.seconds">

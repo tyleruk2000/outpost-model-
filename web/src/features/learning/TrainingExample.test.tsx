@@ -38,7 +38,11 @@ it("explains the playback pace and buttons, and plays only through open lessons"
   render(<ReadingPlayback index={0} count={3} move={move} />);
   expectEveryControlExplained();
   fireEvent.change(screen.getByLabelText("Time per lesson"), { target: { value: "2" } });
-  fireEvent.click(screen.getByRole("button", { name: "Play lessons" }));
+  const play = screen.getByRole("button", { name: "Play lessons" });
+  expect(play).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(play);
+  expect(play).toHaveAttribute("aria-pressed", "true");
+  expectEveryControlExplained();
   vi.advanceTimersByTime(2000);
   expect(move).toHaveBeenCalledWith(1);
   fireEvent.click(screen.getByRole("button", { name: "Restart reading" }));
