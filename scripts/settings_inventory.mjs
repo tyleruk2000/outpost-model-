@@ -110,7 +110,8 @@ function attrs(opening, code) {
   const result = {};
   for (const attribute of opening.attributes) {
     if (attribute.type !== "JSXAttribute") {
-      result["{...}"] = code.slice(attribute.start, attribute.end);
+      // Every spread, as written (`{...control}`), so a link can name the one it needs.
+      (result["{...}"] ??= []).push(squash(code.slice(attribute.start, attribute.end)));
       continue;
     }
     const name = jsxName(attribute.name);
@@ -185,7 +186,15 @@ function navReason(a, label, onClick) {
 function scanFile(file) {
   const code = fs.readFileSync(file, "utf8");
   const relative = path.relative(root, file).split(path.sep).join("/");
-  const ast = parseAst(code, { lang: "tsx" }, file);
+  let ast;
+  try {
+    ast = parseAst(code, { lang: "tsx" }, file);
+  } catch (error) {
+    // A file being edited may not parse. Say so in one record, so that a test can
+    // report it for that file's feature alone instead of failing for every feature.
+    return [{ file: relative, line: 0, component: "(module)", type: "parse-error", label: String(error?.message ?? error).split("\n")[0].slice(0, 200),
+      describedBy: null, inWrapper: false, explain: null, action: null, exempt: null }];
+  }
   const starts = lineStarts(code);
   const records = [];
 
@@ -232,8 +241,11 @@ function scanFile(file) {
         const inWrapper = scope.some((name) => name in WRAPPERS) && !kind.startsWith("wrapper:");
         // The link to the explanation registry (`web/src/content/controls`): a
         // `data-explain` or `data-action` attribute on the control (an `explain` prop on
-        // a wrapper), or the `<Explained id=…>` or `<Explained action=…>` around it.
-        const enclosing = scope.explained ?? {};
+        // a wrapper), or the `<Explained id=…>` or `<Explained action=…>` around it, but
+        // only for the element that spreads the render function's argument
+        // (`{...control}`): another control nested inside is not linked by it.
+        const spreads = a["{...}"] ?? [];
+        const enclosing = scope.explained && spreads.includes(`{...${scope.explained.param}}`) ? scope.explained : {};
         const record = {
           file: relative,
           line: lineOf(starts, node.start),
@@ -246,7 +258,12 @@ function scanFile(file) {
           action: a["data-action"] ?? enclosing.action ?? null,
           exempt: a["data-no-explain"] ?? null,
         };
-        if (kind === "button") record.nav = navReason(a, record.label, onClick);
+        if (kind === "button") {
+          record.nav = navReason(a, record.label, onClick);
+          // For the exemption check: a submit button, and what its click handler calls.
+          record.submit = a.type === "submit";
+          record.handler = onClick.slice(0, 200);
+        }
         if (role) record.role = role;
         records.push(record);
       }
@@ -259,7 +276,10 @@ function scanFile(file) {
       }
       if (tag === "Explained") {
         const explainedScope = Object.assign([...scope], { labelText: scope.labelText });
-        explainedScope.explained = { explain: typeof a.id === "string" ? a.id : null, action: typeof a.action === "string" ? a.action : null };
+        // The render function's argument, `{control => …}`: only what spreads it is linked.
+        const render = node.children.find((child) => child.type === "JSXExpressionContainer")?.expression;
+        const param = render?.params?.[0]?.type === "Identifier" ? render.params[0].name : null;
+        explainedScope.explained = { explain: typeof a.id === "string" ? a.id : null, action: typeof a.action === "string" ? a.action : null, param };
         for (const child of children(node)) visit(child, node, explainedScope);
         return;
       }
@@ -293,6 +313,7 @@ export const EXEMPT_REASONS = {
 
 /** Whether a record must be linked to the registry (or be on the pending list). */
 export function needsExplanation(record) {
+  if (record.type === "parse-error") return false; // reported on its own
   if (record.type.startsWith("wrapper:")) return false; // the controls inside it are counted
   if (record.type === "input:hidden") return false;
   if (record.type === "button" && record.nav && NEVER_ACTS.has(record.nav)) return false;
