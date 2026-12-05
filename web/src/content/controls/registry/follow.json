@@ -31,7 +31,7 @@
      "Weights after that many updates. A weights-only snapshot cannot recreate the next batch or run an update."
     ]
    ],
-   "defaultValue": "The run's first save",
+   "defaultValue": "The step a link named, or the current lesson's step, otherwise 0; choosing a run sets it to that run's first save",
    "defaultWhy": "The code records no reason for this default.",
    "range": "The run's saved steps.",
    "term": "Checkpoint",
@@ -49,7 +49,7 @@
     ],
     [
      "Recreate the next training batch",
-     "Draws the batch the checkpoint's saved random state would give the next update. Needs a full checkpoint before the last step, and rows of at most 64 tokens."
+     "Recreates the batch the next update would use: from the checkpoint's saved random state for random windows, or from the run's shuffled pass order for epochs. Shows up to 4 of its rows. Needs a full checkpoint before the last step, and rows of at most 64 tokens."
     ]
    ],
    "defaultValue": "Choose a short passage from training text",
@@ -91,7 +91,7 @@
   "follow.lesson.pin": {
    "kind": "action",
    "label": "Pin this example",
-   "does": "Keeps the current row, position, input id, expected id and any recorded target probability on screen while you move on. Pressed again, it replaces the pin.",
+   "does": "Keeps the current row, position, input id, expected id and any recorded target probability on screen while you move on. While a pin exists the button reads \"Replace pinned example\" and replaces it.",
    "undo": "Remove pin takes it away. Only this page's lesson, which is kept in memory for at most 15 minutes and never saved.",
    "connectsOut": false,
    "source": "web/src/features/follow/FollowScreen.tsx FollowWorkspace"
@@ -142,7 +142,7 @@
    ],
    "defaultValue": "0, the first position",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "The positions of the chosen row, from 0. A new position moves the current recording to Previous recording and clears the prediction.",
+   "range": "The positions of the chosen row, from 0. A new position moves the current recording to Previous recording, clears the prediction, and resets the layer, head, weight tensor, row and column chosen for the next recording.",
    "term": "Token",
    "notMeasured": "A choice of what to show, not an amount.",
    "source": "web/src/features/follow/session.ts selectLessonInput"

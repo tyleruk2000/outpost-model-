@@ -35,7 +35,7 @@
    "label": "Download the training model",
    "does": "Queues nine files of Qwen/Qwen3-0.6B at one pinned revision in Downloads and tasks, about 1.5 GB in all, each checked against its expected size and SHA-256 digest. It first refuses if there is not enough free disk.",
    "undo": "Queued downloads can be cancelled in Downloads and tasks. Files that finished stay until Delete lab data removes them.",
-   "connectsOut": "huggingface.co, for the files of Qwen/Qwen3-0.6B at the revision the lab pins",
+   "connectsOut": "huggingface.co, for the nine files of Qwen/Qwen3-0.6B at the pinned revision, and any address huggingface.co redirects a file to, which the lab checks before following (server/modellab/downloads/fetcher.py)",
    "source": "server/modellab/tuning/chat_assets.py download; server/modellab/tuning/chat_asset_manifest.json"
   },
   "tuning.setup.device": {
@@ -171,7 +171,8 @@
    "defaultValue": "The first case",
    "defaultWhy": "The code records no reason for this default.",
    "range": "The cases in the saved comparison.",
-   "term": "Validation split",
+   "term": null,
+   "noTermReason": "A choice of which held-back case to show.",
    "notMeasured": "A choice of what to show.",
    "source": "web/src/features/tuning/ChatTuningEvidence.tsx Replies; server/modellab/tuning/chat_comparison.py"
   },

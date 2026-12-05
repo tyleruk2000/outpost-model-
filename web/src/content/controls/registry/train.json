@@ -19,7 +19,7 @@
     ]
    ],
    "defaultValue": "Text generator (GPT)",
-   "defaultWhy": "The address names no kind for a GPT. The code's comment says this keeps GPT addresses used by retry links working (web/src/features/train/TrainScreen.tsx TrainSettings); it records no other reason.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: an address without ?kind= opens the GPT form (web/src/features/train/TrainScreen.tsx TrainSettings), and choosing GPT removes kind from the address; the comment there says that keeps GPT addresses used by retry links working.",
    "range": "The kinds the server lists (GET /api/kinds) that this screen has a form for, so a server that does not offer one of the three described here leaves it out of the list. Any other kind in the address shows \"This model kind is unavailable\".",
    "term": null,
    "noTermReason": "The lab's own name for the sort of model a form trains; it has no wider name.",
@@ -823,11 +823,11 @@
    "kind": "setting",
    "label": "Training temperature",
    "short": "Divides each cosine score before softmax turns a question's allowed passages into shares. The loss is minus the log of the share on its useful passages.",
-   "up": "Flatter shares. Cosines lie between −1 and 1, so at 1 the scores differ by at most 2 and even a perfect ranking leaves a large share on unrelated passages.",
+   "up": "Flatter shares. Cosines lie between −1 and 1, so at 1 the scores differ by at most 2: even with the useful passage at cosine 1 and an unrelated one at −1, the unrelated passage keeps e⁻² ≈ 0.14 times the useful passage's share.",
    "down": "Sharper shares: the highest-scoring passages take most of it, so a wrongly top-ranked unrelated passage dominates the loss and its gradient.",
    "defaultValue": "0.2",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "From 0.05 to 1. Others are refused (\"Temperature must be between 0.05 and 1\"). At 0.05 the scores span −20 to 20.",
+   "range": "From 0.05 to 1. Outside that the field says \"At least 0.05.\" or \"At most 1.\" and Start stays unavailable; the server refuses it too. At 0.05 the scores span −20 to 20.",
    "term": "Temperature",
    "notMeasured": "No experiment in the repository changes this setting for an encoder, so there is no measurement to show.",
    "source": "server/modellab/training/embedding_math.py masked_contrastive_loss"
@@ -836,7 +836,7 @@
    "kind": "setting",
    "label": "Dropout",
    "short": "The fraction of values set to zero at random during updates: in the summed token and position vectors, and in the attention and feed-forward outputs before they join the residual stream.",
-   "up": "The encoder cannot rely on any single value. Too much leaves too little signal for a model this small.",
+   "up": "More values are set to zero in each update, so each update trains a noisier version of the encoder; ranking checks and search never drop values. Its effect on this encoder's ranking was not measured.",
    "down": "Keeps every value. 0 turns dropout off.",
    "defaultValue": "0",
    "defaultWhy": "The code records no reason for this default.",
@@ -973,8 +973,8 @@
   "train.minilm.checkpoint_interval": {
    "kind": "setting",
    "label": "Checkpoint interval",
-   "short": "Updates between MiniLM's full saves. Each holds the model's weights, AdamW's running averages, the random states and the input text.",
-   "up": "Fewer large files and less time writing them, with fewer points to compare or continue from.",
+   "short": "Updates between MiniLM's full saves. Each holds the model's weights, AdamW's running averages, the random states and the input text, and each also ranks the training and validation questions with the saved weights.",
+   "up": "Fewer large files and less time saving and ranking, with fewer points to compare or continue from.",
    "down": "More points to compare. The disk estimate allows up to 320 MiB for each save.",
    "defaultValue": "6",
    "defaultWhy": "The code records no reason for this default.",
@@ -1000,7 +1000,7 @@
    "kind": "setting",
    "label": "Training temperature",
    "short": "Divides MiniLM's cosine scores before softmax shares them among a question's allowed passages; the same loss as the scratch encoder.",
-   "up": "Flatter shares. At 1 the scores differ by at most 2, so even a perfect ranking leaves a large share on unrelated passages.",
+   "up": "Flatter shares. Cosines lie between −1 and 1, so at 1 the scores differ by at most 2: even with the useful passage at cosine 1 and an unrelated one at −1, the unrelated passage keeps e⁻² ≈ 0.14 times the useful passage's share.",
    "down": "Sharper shares: the top-scoring passages dominate the loss and its gradient.",
    "defaultValue": "0.2",
    "defaultWhy": "The code records no reason for this default.",
@@ -1013,7 +1013,7 @@
    "kind": "setting",
    "label": "Dropout",
    "short": "Replaces the rate of every dropout layer in MiniLM during updates: after the embeddings, on the attention weights, and on each attention and feed-forward output.",
-   "up": "More values dropped in each update. Ranking checks and search never drop values.",
+   "up": "More values are set to zero in each update; above 0.1 the rate is higher than the pinned model's own dropout layers hold. Ranking checks and search never drop values. Its effect on MiniLM's ranking was not measured.",
    "down": "Fewer values dropped. 0 turns dropout off.",
    "defaultValue": "0.1",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: 0.1 is the rate the pinned model's own dropout layers hold; the code checks that before changing it (examples/embeddings/minilm/adapt.py _configure_dropout).",
@@ -1026,7 +1026,7 @@
    "kind": "setting",
    "label": "Learning rate",
    "short": "The AdamW learning rate for MiniLM's pretrained weights. The rate stays fixed at every update; gradients are clipped to a combined size of 1 first, and the pooler is not trained.",
-   "up": "Moves further from the pretrained weights each update, which can undo what they learnt elsewhere.",
+   "up": "Moves the weights further from the pretrained ones at each update. No experiment in the repository measures what this does to MiniLM's ranking; check the held-back questions.",
    "down": "Stays closer to the pretrained weights; the run may end with little change.",
    "defaultValue": "0.00002",
    "defaultWhy": "The code records no reason for this default.",
@@ -1110,9 +1110,9 @@
      "Shows its useful passages (up to two) and one reviewed unrelated passage."
     ]
    ],
-   "defaultValue": "The brine-pump priming question, or the first eligible one",
+   "defaultValue": "The brine-pump priming question (id prime-brine-pump), or the first listed one",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: the question with id prime-brine-pump is the one the page's field-station example describes.",
-   "range": "The corpus's eligible training questions.",
+   "range": "Training-example questions from the first page (up to 12) of the corpus's Train split, whether or not they are eligible; a question with no useful or reviewed unrelated passage shows fewer rows.",
    "term": null,
    "noTermReason": "A choice of what to show.",
    "notMeasured": "It changes what is shown, not training.",
@@ -1121,7 +1121,7 @@
   "train.encoder.start_scratch": {
    "kind": "action",
    "label": "Start encoder training",
-   "does": "Asks the server to check these settings and the corpus, save a new encoder run and start it, or add it to the queue behind the run that is training. Then opens the run.",
+   "does": "Asks the server to check these settings and the corpus, save a new encoder run and start it, or add it to the queue behind the run that is training. Then opens the run if this form is still showing; otherwise it shows a link to the accepted run. The button reads \"Add encoder to the queue\" while a run is training or waiting, and \"Asking the queue…\" while the request is sent.",
    "undo": "Starting cannot be undone. On the run's page you can stop it, which keeps what it saved, or delete it with its files.",
    "connectsOut": false,
    "source": "web/src/features/train/EncoderAdmission.tsx useEncoderAdmission; server/modellab/training/routes.py new_run"
@@ -1161,7 +1161,7 @@
   "train.encoder.minilm_start": {
    "kind": "action",
    "label": "Start MiniLM run",
-   "does": "Asks the server to check the input again, save a new MiniLM run and start it, or queue it behind the run that is training. Then opens the run.",
+   "does": "Asks the server to check the input again, save a new MiniLM run and start it, or queue it behind the run that is training. Then opens the run if this form is still showing; otherwise it shows a link to the accepted run. The button reads \"Queue MiniLM run\" while a run is training or waiting.",
    "undo": "Starting cannot be undone. On the run's page you can stop it, which keeps what it saved, or delete it with its files.",
    "connectsOut": false,
    "source": "web/src/features/train/EncoderAdmission.tsx useEncoderAdmission; server/modellab/training/minilm_input.py prepare_minilm_inputs"
@@ -1255,14 +1255,15 @@
    "defaultValue": "The first connected registered folder",
    "defaultWhy": "The code records no reason for this default.",
    "range": "Connected registered folders only; disconnected ones are listed but cannot be chosen. The server refuses the lab data folder or a disconnected folder for this pair.",
-   "term": "Training token files",
+   "term": null,
+   "noTermReason": "A choice of folder, which has no wider name.",
    "notMeasured": "Nothing is recorded in the repository; running the pair measures it on this computer.",
    "source": "server/modellab/training/experiments.py build_configs, STORAGE_PAIR; server/modellab/training/routes.py new_experiment"
   },
   "train.experiments.run_both": {
    "kind": "action",
    "label": "Run both",
-   "does": "Saves an experiment record and two new runs, baseline then variant, from the Tiny preset with this experiment's change. The baseline starts if nothing is training; the variant waits behind it.",
+   "does": "Saves an experiment record and two new runs, baseline then variant, from the Tiny preset with this experiment's change. The baseline starts if nothing is training; the variant waits behind it. The button reads \"Starting…\" while the request is sent.",
    "undo": "Starting cannot be undone. Each run can be stopped or deleted from its page. If either run's settings are refused, neither is made.",
    "connectsOut": false,
    "source": "server/modellab/training/routes.py new_experiment; server/modellab/training/experiments.py build_configs"
@@ -1270,7 +1271,7 @@
   "train.lesson.dataset": {
    "kind": "setting",
    "label": "Saved dataset",
-   "short": "The text the short lesson run practises on: its 24 updates read windows from the training split, and its loss checks read the validation split.",
+   "short": "The text the short lesson run practises on: its 24 updates read windows from the training split, and its loss checks at steps 0, 12 and 24 measure 20 batches from each of the training and validation splits.",
    "choices": [
     [
      "The built-in sample",
