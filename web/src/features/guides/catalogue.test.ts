@@ -5,6 +5,7 @@ import { appRoutes } from "../../app/routes";
 import { allTopics } from "../../content/explain";
 import { explainGuides } from "../../content/explainGuides";
 import { catalogue, findGuide, readerPaths } from "./catalogue";
+import guideGroups from "./guideCatalogue.json";
 import { findSource } from "./guideAssets";
 import { guideHeadings, parseGuide } from "./guideHeadings";
 import { guideForScreen, guideForSettings } from "./guideSlugs";
@@ -48,6 +49,12 @@ async function targetProblem(href: string): Promise<string | undefined> {
 it("has one catalogue entry and unique address for every reader file", () => {
   expect(entries.map(entry => entry.sourcePath).sort()).toEqual(readerPaths.slice().sort());
   expect(new Set(entries.map(entry => entry.slug)).size).toBe(entries.length);
+});
+
+it("bundles every path guideCatalogue.json lists, so no listed guide is silently dropped", () => {
+  // catalogue.ts skips a listed path whose file the glob in TEXTS did not pick up.
+  const listed = guideGroups.flatMap(group => group.paths);
+  expect(listed.filter(path => !readerPaths.includes(path))).toEqual([]);
 });
 
 it("resolves rendered guide, source, image and lab screen destinations", async () => {

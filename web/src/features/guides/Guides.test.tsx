@@ -19,8 +19,9 @@ function open(path: string) {
 
 it("lists every reader document in the grouped contents", () => {
   open("/guides");
-  // readerPaths are the bundled files; the server's test_guides.py checks that every
-  // reader Markdown file in the repository is among them.
+  // readerPaths are the files the glob in catalogue.ts bundled. The server's test_guides.py
+  // checks that every reader Markdown file is listed in guideCatalogue.json, and
+  // catalogue.test.ts checks that every listed path is among readerPaths.
   const files = readerPaths.map(path => guideHref(path)).sort();
   expect(files).toContain(guideHref("exercises/07_mlp/HINTS.md"));
   const contents = within(screen.getByRole("navigation", { name: "Guide contents" }));

@@ -10,7 +10,8 @@ const TEXTS = import.meta.glob<string>([
   "!../../../../docs/superpowers/**",
   // Literal folders, not "**": the example folders hold local virtual environments
   // whose packages ship their own Markdown. server/tests/test_guides.py checks that every
-  // reader Markdown file in the repository is listed in guideCatalogue.json.
+  // reader Markdown file in the repository is listed in guideCatalogue.json;
+  // catalogue.test.ts checks that every listed path is matched here.
   "../../../../examples/README.md",
   "../../../../examples/{standard_tools,embeddings,embeddings/minilm,data_tools/spark,data_tools/delta,data_tools/mlflow}/README.md",
   "../../../../exercises/README.md",
