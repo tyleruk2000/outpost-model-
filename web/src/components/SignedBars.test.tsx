@@ -22,7 +22,7 @@ describe("SignedBars", () => {
     const onSelect = vi.fn();
     render(<SignedBars items={items} label="Pushes" negativeName="Lowers" positiveName="Raises" action="explore.attribution.switch_off" onSelect={onSelect} />);
     expect(screen.getAllByRole("button", { name: /^Switch off/ })).toHaveLength(2);
-    expect(screen.getByRole("button", { name: /^Switch off layer 1 MLP/ })).toHaveAccessibleDescription(/Marks the head, MLP or block of the bar you press/);
+    expect(screen.getByRole("button", { name: /^Switch off layer 1 MLP/ })).toHaveAccessibleDescription(/Marks the head or MLP of the bar you press/);
     const mlp = screen.getByRole("button", { name: /Switch off layer 1 MLP/ });
     expect(mlp).toHaveAttribute("aria-pressed", "true");
     expect(mlp).toHaveTextContent("off");

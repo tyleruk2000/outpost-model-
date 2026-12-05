@@ -61,7 +61,7 @@ describe("TokenStrip", () => {
     expect(within(listbox).getAllByRole("option")[0]).toHaveAttribute("aria-selected", "false");
     expect(within(listbox).queryByRole("button")).not.toBeInTheDocument();
     // What choosing does is explained after the strip, by the caller's entry.
-    expect(listbox).toHaveAccessibleDescription(/Chooses the token every panel reads/);
+    expect(listbox).toHaveAccessibleDescription(/Chooses the token the panels read/);
   });
 
   it("puts the whole strip at one Tab stop, and moves between tokens with the arrow keys", async () => {
