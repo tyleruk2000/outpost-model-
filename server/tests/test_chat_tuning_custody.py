@@ -63,6 +63,9 @@ def assert_recoverable(error,children):
     assert any('injected original probe failure' in text for text in chain)
 
 
+# The constructor checks the machine's real available memory (8 GiB) before it
+# starts the child; keep the other workers' children out of that measurement.
+@pytest.mark.serial
 @needs_optional_runtime
 def test_evaluation_constructor_failure_retains_child_and_never_starts_tuned(injected_lifecycle,tmp_path):
     receipt,identity,saved,children,attempts=injected_lifecycle
@@ -72,6 +75,9 @@ def test_evaluation_constructor_failure_retains_child_and_never_starts_tuned(inj
     assert_recoverable(caught.value,children)
 
 
+# The constructor checks the machine's real available memory (8 GiB) before it
+# starts the child; keep the other workers' children out of that measurement.
+@pytest.mark.serial
 @needs_measured_mac
 @needs_optional_runtime
 def test_device_constructor_failure_retains_child(injected_lifecycle,tmp_path):

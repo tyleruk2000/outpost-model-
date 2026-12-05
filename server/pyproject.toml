@@ -59,7 +59,7 @@ testpaths = ["tests"]
 # in tests/conftest.py); `-n 2` on the command line still chooses a fixed number.
 addopts = "-n auto --dist=loadfile -m 'not slow'"
 markers = [
-    "serial: requires the other test workers to be idle for its timing measurement",
+    "serial: requires the other test workers to be idle for its timing or memory measurement",
     "slow: trains real models for minutes; excluded by default, run with -m slow",
 ]
 filterwarnings = [
