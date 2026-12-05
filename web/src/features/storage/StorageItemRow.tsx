@@ -32,6 +32,16 @@ function Transfer({ reading }: { reading: StorageProgress }) {
   </div>;
 }
 
+/** What Archive would copy out of the data folder for a private run, from the server's report. */
+function ArchivePrivacy({ item }: { item: StorageItem }) {
+  if (item.private === false || item.private === undefined) return null;
+  const where = " Archive asks no question before copying them, so choose an archive folder that is not on a synced or shared drive.";
+  if (item.private === null) return <p className="section__note">The lab cannot read whether this run's input was private. If it was, its saved steps carry that text to the archive folder.{where}</p>;
+  return <p className="section__note">{item.saved_steps_hold_text
+    ? "This run is private: its saved steps contain a copy of its private text."
+    : "This run was trained on private text, and its saved weights may repeat parts of it."}{where}</p>;
+}
+
 interface Props {
   item: StorageItem;
   run: RunInfo | undefined;
@@ -118,6 +128,7 @@ function StoredItem({ item, type, run, connected, reading, onDeleted }: Props & 
     {item.error && <ErrorState error={new ApiError({ status: 0, ...item.error })} />}
     {missingArchive && <p className="section__note">Connect the archive containing this run to restore or delete it.</p>}
     {active && <p className="section__note">Stop this run before archiving or deleting it.</p>}
+    {isRun && !item.error && !item.archived && <ArchivePrivacy item={item} />}
     {reading && !item.error && <Transfer reading={reading} />}
     {isRun && !item.error && <RetentionPreview runId={item.id}
       placementVersion={JSON.stringify([item.archived, connected, run?.checkpoint_location_connected, run?.status,

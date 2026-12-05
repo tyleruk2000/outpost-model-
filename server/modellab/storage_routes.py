@@ -36,6 +36,41 @@ def _item_folder(data_dir: Path, kind: str, item_id: str) -> Path:
     return directory
 
 
+# Kinds whose saved steps hold a copy of their corpus text, not only weights: a scratch
+# encoder's file keeps `bundle_jsonl` (training/embedding_saved.py) and a MiniLM step
+# keeps `input.bundle.jsonl` (examples/embeddings/minilm/saved.py).
+_STEPS_HOLD_TEXT = frozenset({"embedding", "minilm"})
+
+
+def saved_steps_privacy(kind: str, config: dict) -> dict:
+    """What Archive would copy: {"private": True, False or None when the run's privacy
+    record cannot be read, "saved_steps_hold_text": whether the files hold the text}.
+    Archive asks for no confirmation (the owner chose its folder); the Storage page
+    states this instead."""
+    from modellab.datasets.provenance import private_training_warning
+
+    private: bool | None
+    try:
+        if kind == "embedding":
+            from modellab.training.embedding_input import INPUT_EVIDENCE
+            record = config.get(INPUT_EVIDENCE)
+            private = record.get("private") if isinstance(record, dict) else None
+            private = private if type(private) is bool else None
+        elif kind == "minilm":
+            from modellab.training.minilm_input import recorded_evidence
+            private = recorded_evidence(config)[1].private
+        elif kind == "gpt2_lora":
+            from modellab.fine_tuning.gpt2_training import recorded_inputs
+            private = recorded_inputs(config).effective_private
+        elif kind == "chat_tuning":
+            private = False  # the fixed authored lesson (kinds/chat_tuning_kind.py)
+        else:
+            private = private_training_warning(config) is not None
+    except (LabError, ValueError, TypeError, KeyError, AttributeError):
+        private = None
+    return {"private": private, "saved_steps_hold_text": kind in _STEPS_HOLD_TEXT}
+
+
 def _storage_item(state, kind: str, item_id: str) -> dict:
     directory = _item_folder(state.data_dir, kind, item_id)
     if kind == "run":
@@ -50,6 +85,7 @@ def _storage_item(state, kind: str, item_id: str) -> dict:
         return {
             "type": kind, "id": item_id, "name": "GPT run" if run.kind == "gpt" else f"{run.kind} run",
             "archived": run.archived, "bytes": run.disk_bytes, "archived_bytes": run.archive_bytes,
+            **saved_steps_privacy(run.kind, run.config),
         }
     if kind == "dataset":
         name = read_dataset(state.data_dir, item_id).name

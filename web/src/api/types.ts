@@ -1137,6 +1137,10 @@ export interface StorageItem {
   bytes: number | null;
   archived: boolean | null;
   archived_bytes?: number;
+  /** A run only: whether its input was private, or null when its record cannot be read. */
+  private?: boolean | null;
+  /** A run only: whether its saved steps hold a copy of its corpus text, not only weights. */
+  saved_steps_hold_text?: boolean;
   error?: ErrorInfo;
 }
 

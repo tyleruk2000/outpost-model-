@@ -112,6 +112,21 @@ describe("Storage", () => {
     expect(row.getByText(/100 kB local/)).toBeVisible();
     expect(row.getByText(/1.0 MB in archive \(last recorded\)/)).toBeVisible();
   });
+  it("says what Archive copies for a private run, as the server reports it", async () => {
+    open({ "/api/storage": { body: { ...storage, items: [
+      { ...run, private: true, saved_steps_hold_text: true },
+      { ...run, id: "g", name: "GPT run", private: true, saved_steps_hold_text: false },
+      { ...run, id: "u", name: "Unread run", private: null, saved_steps_hold_text: false },
+      { ...run, id: "p", name: "Public run", private: false, saved_steps_hold_text: true },
+      { ...run, id: "a", name: "Archived run", archived: true, archived_bytes: 1e6, private: true, saved_steps_hold_text: true },
+    ] } } });
+    const encoder = within(await screen.findByRole("group", { name: run.name }));
+    expect(encoder.getByText(/saved steps contain a copy of its private text.*not on a synced or shared drive/)).toBeVisible();
+    expect(within(screen.getByRole("group", { name: "GPT run" })).getByText(/saved weights may repeat parts of it.*synced or shared drive/)).toBeVisible();
+    expect(within(screen.getByRole("group", { name: "Unread run" })).getByText(/cannot read whether this run's input was private/)).toBeVisible();
+    expect(within(screen.getByRole("group", { name: "Public run" })).queryByText(/Archive asks no question before copying them/)).toBeNull();
+    expect(within(screen.getByRole("group", { name: "Archived run" })).queryByText(/Archive asks no question before copying them/)).toBeNull();
+  });
   it("shows a disconnected archive and keeps archived sizes distinct from free space", async () => {
     open({ "/api/storage": { body: { ...storage, archive: { ...storage.archive, connected: false, free_bytes: null },
       items: [{ ...run, archived: true, archived_bytes: 1e6 }] } } });
