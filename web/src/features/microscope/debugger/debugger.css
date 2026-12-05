@@ -105,10 +105,33 @@
   font-size: var(--text-sm);
 }
 
-.debugger-fields {
+/* Two groups of fields, each with one sentence; columns wide enough that a field's
+   short line wraps to two or three lines rather than a narrow column of words. */
+.debugger-group {
   display: grid;
   gap: var(--space-3);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+}
+
+.debugger-group > legend {
+  padding-inline: var(--space-2);
+  font-weight: var(--weight-bold);
+}
+
+.debugger-group__note {
+  margin: 0;
+  max-inline-size: var(--measure);
+  color: var(--ink-2);
+}
+
+.debugger-fields {
+  display: grid;
+  gap: var(--space-5) var(--space-5);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
   min-inline-size: 0;
 }
 

@@ -62,86 +62,96 @@ function CaptureForm({ busy, again, onCapture }: {
     onCapture(probe);
   }
   return <form className="debugger-capture-form" onSubmit={submit}>
-    <Explained action="microscope.debugger.capture">
-      {control => <button {...control} className="button button--primary" type="submit" disabled={busy}>
-        {again ? "Run a new capture" : "Capture next update"}
-      </button>}
-    </Explained>
+    {again ? <Explained action="microscope.debugger.capture_again">
+      {control => <button {...control} className="button button--primary" type="submit" disabled={busy}>Run a new capture</button>}
+    </Explained> : <Explained action="microscope.debugger.capture">
+      {control => <button {...control} className="button button--primary" type="submit" disabled={busy}>Capture next update</button>}
+    </Explained>}
     <details className="debugger-detail">
       <summary>Choose an input position and parameter window</summary>
-      <div className="debugger-fields">
-        <Explained id="microscope.debugger.name">
-          {control => <label className="field">
-            <span className="field__label">Parameter name</span>
-            <input {...control} className="field__input" value={probe.name} disabled={busy} required maxLength={80}
-              pattern="[a-z][a-z0-9_.]*" onChange={event => setProbe({ ...probe, name: event.target.value })} />
-          </label>}
-        </Explained>
-        <Explained id="microscope.debugger.batch_row">
-          {control => <label className="field">
-            <span className="field__label">Batch row</span>
-            <input {...control} className="field__input" type="number" min={0} max={3} required disabled={busy}
-              value={Number.isNaN(probe.batch_row) ? "" : probe.batch_row}
-              onChange={event => setProbe({ ...probe, batch_row: event.target.valueAsNumber })} />
-          </label>}
-        </Explained>
-        <Explained id="microscope.debugger.position">
-          {control => <label className="field">
-            <span className="field__label">Input position</span>
-            <input {...control} className="field__input" type="number" min={0} max={63} required disabled={busy}
-              value={Number.isNaN(probe.position) ? "" : probe.position}
-              onChange={event => setProbe({ ...probe, position: event.target.valueAsNumber })} />
-          </label>}
-        </Explained>
-        <Explained id="microscope.debugger.layer">
-          {control => <label className="field">
-            <span className="field__label">Layer index</span>
-            <input {...control} className="field__input" type="number" min={0} max={3} required disabled={busy}
-              value={Number.isNaN(probe.layer) ? "" : probe.layer}
-              onChange={event => setProbe({ ...probe, layer: event.target.valueAsNumber })} />
-          </label>}
-        </Explained>
-        <Explained id="microscope.debugger.head">
-          {control => <label className="field">
-            <span className="field__label">Head index</span>
-            <input {...control} className="field__input" type="number" min={0} max={3} required disabled={busy}
-              value={Number.isNaN(probe.head) ? "" : probe.head}
-              onChange={event => setProbe({ ...probe, head: event.target.valueAsNumber })} />
-          </label>}
-        </Explained>
-        <Explained id="microscope.debugger.row">
-          {control => <label className="field">
-            <span className="field__label">Array row</span>
-            <input {...control} className="field__input" type="number" min={0} max={511} required disabled={busy}
-              value={Number.isNaN(probe.row) ? "" : probe.row}
-              onChange={event => setProbe({ ...probe, row: event.target.valueAsNumber })} />
-          </label>}
-        </Explained>
-        <Explained id="microscope.debugger.column">
-          {control => <label className="field">
-            <span className="field__label">Array column</span>
-            <input {...control} className="field__input" type="number" min={0} max={511} required disabled={busy}
-              value={Number.isNaN(probe.column) ? "" : probe.column}
-              onChange={event => setProbe({ ...probe, column: event.target.valueAsNumber })} />
-          </label>}
-        </Explained>
-        <Explained id="microscope.debugger.rows">
-          {control => <label className="field">
-            <span className="field__label">Array rows to capture</span>
-            <input {...control} className="field__input" type="number" min={1} max={8} required disabled={busy}
-              value={Number.isNaN(probe.rows) ? "" : probe.rows}
-              onChange={event => setProbe({ ...probe, rows: event.target.valueAsNumber })} />
-          </label>}
-        </Explained>
-        <Explained id="microscope.debugger.columns">
-          {control => <label className="field">
-            <span className="field__label">Array columns to capture</span>
-            <input {...control} className="field__input" type="number" min={1} max={8} required disabled={busy}
-              value={Number.isNaN(probe.columns) ? "" : probe.columns}
-              onChange={event => setProbe({ ...probe, columns: event.target.valueAsNumber })} />
-          </label>}
-        </Explained>
-      </div>
+      <fieldset className="debugger-group">
+        <legend>Follow one input</legend>
+        <p className="debugger-group__note">Which sequence of the next batch is followed through the forward pass, which position in it is traced, and which layer and attention head are recorded for that position.</p>
+        <div className="debugger-fields">
+          <Explained id="microscope.debugger.batch_row">
+            {control => <label className="field">
+              <span className="field__label">Batch row</span>
+              <input {...control} className="field__input" type="number" min={0} max={3} required disabled={busy}
+                value={Number.isNaN(probe.batch_row) ? "" : probe.batch_row}
+                onChange={event => setProbe({ ...probe, batch_row: event.target.valueAsNumber })} />
+            </label>}
+          </Explained>
+          <Explained id="microscope.debugger.position">
+            {control => <label className="field">
+              <span className="field__label">Input position</span>
+              <input {...control} className="field__input" type="number" min={0} max={63} required disabled={busy}
+                value={Number.isNaN(probe.position) ? "" : probe.position}
+                onChange={event => setProbe({ ...probe, position: event.target.valueAsNumber })} />
+            </label>}
+          </Explained>
+          <Explained id="microscope.debugger.layer">
+            {control => <label className="field">
+              <span className="field__label">Layer index</span>
+              <input {...control} className="field__input" type="number" min={0} max={3} required disabled={busy}
+                value={Number.isNaN(probe.layer) ? "" : probe.layer}
+                onChange={event => setProbe({ ...probe, layer: event.target.valueAsNumber })} />
+            </label>}
+          </Explained>
+          <Explained id="microscope.debugger.head">
+            {control => <label className="field">
+              <span className="field__label">Head index</span>
+              <input {...control} className="field__input" type="number" min={0} max={3} required disabled={busy}
+                value={Number.isNaN(probe.head) ? "" : probe.head}
+                onChange={event => setProbe({ ...probe, head: event.target.valueAsNumber })} />
+            </label>}
+          </Explained>
+        </div>
+      </fieldset>
+      <fieldset className="debugger-group">
+        <legend>Record one weight window</legend>
+        <p className="debugger-group__note">A window of one saved weight array, recorded at each stage of the update: its value before, its gradient, AdamW's moments and its value after.</p>
+        <div className="debugger-fields">
+          <Explained id="microscope.debugger.name">
+            {control => <label className="field">
+              <span className="field__label">Parameter name</span>
+              <input {...control} className="field__input" value={probe.name} disabled={busy} required maxLength={80}
+                pattern="[a-z][a-z0-9_.]*" onChange={event => setProbe({ ...probe, name: event.target.value })} />
+            </label>}
+          </Explained>
+          <Explained id="microscope.debugger.row">
+            {control => <label className="field">
+              <span className="field__label">Array row</span>
+              <input {...control} className="field__input" type="number" min={0} max={511} required disabled={busy}
+                value={Number.isNaN(probe.row) ? "" : probe.row}
+                onChange={event => setProbe({ ...probe, row: event.target.valueAsNumber })} />
+            </label>}
+          </Explained>
+          <Explained id="microscope.debugger.column">
+            {control => <label className="field">
+              <span className="field__label">Array column</span>
+              <input {...control} className="field__input" type="number" min={0} max={511} required disabled={busy}
+                value={Number.isNaN(probe.column) ? "" : probe.column}
+                onChange={event => setProbe({ ...probe, column: event.target.valueAsNumber })} />
+            </label>}
+          </Explained>
+          <Explained id="microscope.debugger.rows">
+            {control => <label className="field">
+              <span className="field__label">Array rows to capture</span>
+              <input {...control} className="field__input" type="number" min={1} max={8} required disabled={busy}
+                value={Number.isNaN(probe.rows) ? "" : probe.rows}
+                onChange={event => setProbe({ ...probe, rows: event.target.valueAsNumber })} />
+            </label>}
+          </Explained>
+          <Explained id="microscope.debugger.columns">
+            {control => <label className="field">
+              <span className="field__label">Array columns to capture</span>
+              <input {...control} className="field__input" type="number" min={1} max={8} required disabled={busy}
+                value={Number.isNaN(probe.columns) ? "" : probe.columns}
+                onChange={event => setProbe({ ...probe, columns: event.target.valueAsNumber })} />
+            </label>}
+          </Explained>
+        </div>
+      </fieldset>
       <p>Indices start at 0. A one-dimensional parameter uses row 0 and the column as its index.</p>
     </details>
   </form>;

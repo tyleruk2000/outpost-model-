@@ -28,6 +28,7 @@ export function SavedPlayback({ frames, step, onStep, toggle, playing, notice, p
   };
 
   return <section className="saved-playback" aria-label="Saved-step playback">
+    <div className="saved-playback__buttons">
     <div className="saved-playback__controls">
       <button type="button" className="button button--small" aria-label="Previous saved step" data-no-explain="navigation" disabled={at <= 0}
         onClick={() => move(at - 1)}>Previous</button>
@@ -38,6 +39,8 @@ export function SavedPlayback({ frames, step, onStep, toggle, playing, notice, p
       </button>
       <button type="button" className="button button--small" aria-label="Next saved step" data-no-explain="navigation"
         disabled={at < 0 || at >= frames.length - 1} onClick={() => move(at + 1)}>Next</button>
+    </div>
+    <ControlHelp {...play.help} />
     </div>
     <div className="saved-playback__track">
       <label htmlFor={labelId} className="visually-hidden">Saved step timeline</label>
@@ -50,7 +53,6 @@ export function SavedPlayback({ frames, step, onStep, toggle, playing, notice, p
       <p id={descriptionId} aria-live="polite">{active ? active.label : "Selected save unavailable"}{gap && ` · ${gap}`}</p>
       <ControlHelp {...timeline.help} />
     </div>
-    <ControlHelp {...play.help} />
     {notice && <p role="status" className="saved-playback__notice">{notice}</p>}
     <details className="saved-playback__explanation">
       <summary>Why saved steps have gaps</summary>
