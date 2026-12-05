@@ -1,0 +1,44 @@
+import importlib
+import pytest
+
+
+def api():
+    try:return importlib.import_module('qwen_examples.execution')
+    except ModuleNotFoundError:pytest.fail('custom launch description missing')
+
+
+def record():
+    return dict(version=1,protocol='qwen-examples-v1',role='prepare-train',device='cpu',
+        operation_revision='a'*64,binding_revision='b'*64,source_revision='c'*64,
+        runtime_revision='d'*64,guard_revision='e'*64,profile_revision='f'*64,
+        acceptance_session='a'*32,interpreter_sha256='b'*64,startup_sha256='c'*64,
+        argv_revision='d'*64,environment_revision='e'*64,deadline_ns=123456789,request_bytes=8192,reply_bytes=262144,
+        inherited=[dict(role=role,fd=i,device=1,inode=i+1,mode=mode)
+            for i,(role,mode) in enumerate([('startup',0o100400),('job',0o40700),('input',0o40700),
+              ('output',0o40700),('model',0o40700),('native_lock',0o100600)],3)])
+
+
+def test_launch_contract_is_opaque_and_exact():
+    m=api();r=record();p=m.LaunchDescription.from_record(r)
+    assert p.revision==m.digest(r) and p.record==r
+    r['role']='prepare-heldout';assert p.record['role']=='prepare-train'
+    assert 'path' not in str(p.record)
+
+
+@pytest.mark.parametrize('change',[dict(role='train'),dict(device='mps'),dict(request_bytes=262144),
+    dict(version=True),dict(deadline_ns=True),dict(extra='private text')])
+def test_launch_contract_rejects_wrong_role_bounds_types_or_payload(change):
+    with pytest.raises(ValueError):api().LaunchDescription.from_record({**record(),**change})
+
+
+def test_fd_allowlist_identity_and_exact_plan_join():
+    m=api();r=record();r['inherited'][1]['fd']=r['inherited'][0]['fd']
+    with pytest.raises(ValueError):m.LaunchDescription.from_record(r)
+    p=m.LaunchDescription.from_record(record())
+    with pytest.raises(ValueError):p.match('0'*64,p.record['profile_revision'])
+    with pytest.raises(ValueError):p.match(p.revision,'0'*64)
+    p.match(p.revision,p.record['profile_revision'])
+
+
+def test_launch_description_cannot_bypass_validation_with_raw_bytes():
+    with pytest.raises(TypeError):api().LaunchDescription(b'{}')
