@@ -39,7 +39,7 @@ test("keeps a real starting checkpoint for an ordinary private GPT run", async (
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const admitted = page.waitForResponse(response => new URL(response.url()).pathname === "/api/runs" && response.request().method() === "POST");
-  await page.getByRole("button", { name: "Start training" }).press("Enter");
+  await page.getByRole("button", { name: "Start training", exact: true }).press("Enter");
   const response = await admitted;
   expect(response.ok(), await response.text()).toBeTruthy();
   const run: RunInfo = await response.json();

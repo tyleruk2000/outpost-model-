@@ -127,7 +127,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
     await page.getByRole("button", { name: "Tiny", exact: true }).click();
     await page.getByRole("combobox", { name: "Device" }).selectOption("cpu");
     await page.getByRole("textbox", { name: "Training steps" }).fill("5000");
-    await page.getByRole("button", { name: "Start training" }).click();
+    await page.getByRole("button", { name: "Start training", exact: true }).click();
     await expect(page).toHaveURL(/\/runs\/[\da-f]+$/);
     const activeUrl = new URL(page.url()).pathname;
     const status = page.getByRole("region", { name: "Run status" });
@@ -150,7 +150,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
       }) });
     });
     const queued = responseAt(page, "/api/experiments");
-    await preset.getByRole("button", { name: "Run both" }).click();
+    await preset.getByRole("button", { name: "Run both", exact: true }).click();
     const accepted = await queued;
     expect(accepted.ok(), await accepted.text()).toBeTruthy();
     const experiment: ExperimentRecord = await accepted.json();

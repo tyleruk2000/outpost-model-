@@ -82,7 +82,7 @@ async function startTinyRun(page: Page, dataset: string, steps: number, tokenise
   await expect(page.getByRole("combobox", { name: "Tokeniser" })).toContainText(tokeniser);
   await page.getByRole("button", { name: "Tiny" }).click();
   await page.getByRole("textbox", { name: "Training steps" }).fill(String(steps));
-  await page.getByRole("button", { name: "Start training" }).click();
+  await page.getByRole("button", { name: "Start training", exact: true }).click();
   await expect(page).toHaveURL(/\/runs\/[0-9a-f]+$/);
   return new URL(page.url()).pathname.split("/").pop() as string;
 }

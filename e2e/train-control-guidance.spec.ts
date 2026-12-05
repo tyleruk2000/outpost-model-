@@ -114,8 +114,8 @@ test("explains the live settings for all three model kinds while keeping trainin
   }
   const rate = page.getByLabel("Learning rate", { exact: true });
   await expect(rate).toHaveAccessibleDescription(/rate stays fixed/i);
-  await expect(page.getByRole("button", { name: "Check training input" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Start MiniLM run" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Check training input", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Start MiniLM run", exact: true })).toBeDisabled();
   const checkpoint = page.getByRole("combobox", { name: "Checkpoint location", exact: true });
   await expect(checkpoint.getByRole("option", { name: "Lab data folder", exact: true })).toHaveCount(1);
   await save(rate.locator("xpath=ancestor::div[contains(@class, 'setting')][last()]"), "train-minilm-learning-rate");

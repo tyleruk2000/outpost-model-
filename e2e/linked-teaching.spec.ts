@@ -120,11 +120,11 @@ test("reads the same authored text from token cuts through an exact run evaluati
   for (const theme of ["Dark", "Light"]) {
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).press("Enter");
     await noPageOverflow(page);
-    await expect(action.getByRole("button", { name: "Start training" })).toBeEnabled();
+    await expect(action.getByRole("button", { name: "Start training", exact: true })).toBeEnabled();
   }
   await page.setViewportSize({ width: 1440, height: 1024 });
   const training = page.waitForResponse(result => result.url().endsWith("/api/runs") && result.request().method() === "POST");
-  await action.getByRole("button", { name: "Start training" }).press("Enter");
+  await action.getByRole("button", { name: "Start training", exact: true }).press("Enter");
   const started = await training;
   expect(started.ok(), await started.text()).toBeTruthy();
   const run = await started.json() as RunInfo;

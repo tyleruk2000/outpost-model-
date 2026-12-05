@@ -81,8 +81,8 @@ test("trains the real field-station encoder and follows one real vector, update 
   await page.goto("/embeddings");
   const bundle = await posted<{ bundle_id: string }>(page, page.getByRole("button", { name: "Open the field-station example" }), corpusApi + "/authored");
   await page.getByRole("link", { name: "Train an embedding model from scratch", exact: true }).press("Enter");
-  await expect(page.getByLabel("Model kind")).toHaveValue("embedding");
-  await expect(page.getByLabel("Saved corpus")).toHaveValue(bundle.bundle_id);
+  await expect(page.getByRole("combobox", { name: "Model kind", exact: true })).toHaveValue("embedding");
+  await expect(page.getByRole("combobox", { name: "Saved corpus", exact: true })).toHaveValue(bundle.bundle_id);
   await expect(page.getByRole("heading", { name: "Train an embedding model from scratch" })).toBeVisible();
   const lesson = page.getByText("See the field-station example and how training works", { exact: true });
   await lesson.press("Enter");
@@ -101,9 +101,9 @@ test("trains the real field-station encoder and follows one real vector, update 
   await expect(primeEvidence).toContainText("Model lab field-station lesson v1");
   await page.getByText("Training settings", { exact: true }).press("Enter");
   // Use all three eligible authored questions in this verified first update.
-  await page.getByLabel("Questions per update").fill("3");
+  await page.getByLabel("Questions per update", { exact: true }).fill("3");
   await screenshot(page.getByRole("figure", { name: "What training does" }), info, "encoder-train-flow");
-  const actual = await posted<RunReceipt>(page, page.getByRole("button", { name: /Start encoder training|Add encoder to the queue/ }), "/api/runs");
+  const actual = await posted<RunReceipt>(page, page.getByRole("button", { name: /^(Start encoder training|Add encoder to the queue)$/ }), "/api/runs");
   expect(actual.kind).toBe("embedding");
   expect(actual.config.pair_bundle_id).toBe(bundle.bundle_id);
   expect(actual.config.embedding_input_evidence.eligible_training_queries).toBe(3);
@@ -407,7 +407,7 @@ test("trains the staged Outpost encoder and opens a real partial final ranking w
   await expect(page.getByText("Weak labels from headings · 45 judgements")).toBeVisible();
   await page.getByRole("link", { name: "Train an embedding model from scratch", exact: true }).press("Enter");
   await expect(page.getByText(/Fitted on all 13 Train passages and 9 eligible Train questions/)).toBeVisible();
-  const actual = await posted<RunReceipt>(page, page.getByRole("button", { name: /Start encoder training|Add encoder to the queue/ }), "/api/runs");
+  const actual = await posted<RunReceipt>(page, page.getByRole("button", { name: /^(Start encoder training|Add encoder to the queue)$/ }), "/api/runs");
   expect(actual.config.pair_bundle_id).toBe(bundle.bundle_id);
   await waitForRun(request, actual.id);
   await page.getByRole("link", { name: "Evaluate this encoder at update 24" }).press("Enter");
@@ -472,11 +472,11 @@ test("recovers one real encoder admission after its receipt is held across selec
   });
 
   try {
-    await page.getByRole("button", { name: "Start encoder training" }).press("Enter");
+    await page.getByRole("button", { name: "Start encoder training", exact: true }).press("Enter");
     await expect.poll(() => accepted.length).toBe(1);
     const notice = page.getByRole("region", { name: "Encoder admission" });
-    const corpus = page.getByLabel("Saved corpus");
-    const kind = page.getByLabel("Model kind");
+    const corpus = page.getByRole("combobox", { name: "Saved corpus", exact: true });
+    const kind = page.getByRole("combobox", { name: "Model kind", exact: true });
     const switchSelections = async () => {
       await corpus.selectOption("");
       await corpus.selectOption(bundle);
@@ -486,15 +486,15 @@ test("recovers one real encoder admission after its receipt is held across selec
       await corpus.selectOption(bundle);
     };
     await switchSelections();
-    await expect(page.getByRole("button", { name: "Asking the queue…" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Asking the queue…", exact: true })).toBeDisabled();
     expect(accepted).toHaveLength(1);
 
     loseReceipt();
     await expect(notice.getByText("The lab could not confirm the start. A run may already be queued.")).toBeVisible();
     await switchSelections();
-    await expect(page.getByRole("button", { name: /Start encoder training|Add encoder to the queue/ })).toBeDisabled();
-    await expect(notice.getByRole("button", { name: "I’ve checked Runs" })).toHaveCount(0);
-    await notice.getByRole("button", { name: "Check for the encoder run" }).press("Enter");
+    await expect(page.getByRole("button", { name: /^(Start encoder training|Add encoder to the queue)$/ })).toBeDisabled();
+    await expect(notice.getByRole("button", { name: "I’ve checked Runs", exact: true })).toHaveCount(0);
+    await notice.getByRole("button", { name: "Check for the encoder run", exact: true }).press("Enter");
     const recovered = notice.getByRole("link", { name: /Open matching run/ });
     await expect(recovered).toHaveCount(1);
     await expect(recovered).toHaveAttribute("href", `/runs/${accepted[0]}`);

@@ -92,7 +92,7 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
     await expect(page.getByRole("combobox", { name: "Saved dataset" })).toHaveValue(dataset.id);
     const savedTokeniser = page.getByRole("combobox", { name: "Saved tokeniser" });
     await expect(savedTokeniser).toHaveValue(tokeniser.id);
-    const start = page.getByRole("button", { name: "Start short training run" });
+    const start = page.getByRole("button", { name: "Start short training run", exact: true });
     const setup = page.getByRole("region", { name: "Will 24 updates change the most likely next piece?" });
     await page.getByRole("button", { name: "Light", exact: true }).click();
     await capture(setup, info, "training-setup-desktop-light");

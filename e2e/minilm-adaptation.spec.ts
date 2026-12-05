@@ -26,9 +26,9 @@ test("trains the pinned MiniLM and follows exact saved weights into Inspect and 
   await page.getByRole("spinbutton", { name: "Updates", exact: true }).fill("1");
   await page.getByRole("spinbutton", { name: "Checkpoint interval" }).fill("1");
   await page.getByRole("spinbutton", { name: "Questions per update" }).fill("1");
-  await page.getByRole("button", { name: "Check training input" }).press("Enter");
+  await page.getByRole("button", { name: "Check training input", exact: true }).press("Enter");
   await expect(page.getByText(/eligible questions retained/)).toBeVisible();
-  await page.getByRole("button", { name: "Start MiniLM run" }).press("Enter");
+  await page.getByRole("button", { name: "Start MiniLM run", exact: true }).press("Enter");
   await expect(page).toHaveURL(/\/runs\/[a-f0-9]+$/, { timeout: 30_000 });
   await expect(page.getByText("Finished", { exact: true })).toBeVisible({ timeout: 80_000 });
   await expect(page.getByRole("heading", { name: "Contrastive batch loss", exact: true })).toBeVisible();

@@ -102,11 +102,11 @@ test("reaches own documents and both training routes from the first Embeddings v
 
     await train.press("Enter");
     await expect(page).toHaveURL("/train?kind=embedding");
-    await expect(page.getByLabel("Model kind")).toHaveValue("embedding");
+    await expect(page.getByRole("combobox", { name: "Model kind", exact: true })).toHaveValue("embedding");
     await page.goBack();
     await adapt.press("Enter");
     await expect(page).toHaveURL("/train?kind=minilm");
-    await expect(page.getByLabel("Model kind")).toHaveValue("minilm");
+    await expect(page.getByRole("combobox", { name: "Model kind", exact: true })).toHaveValue("minilm");
   }
   expect(writes).toEqual([]);
   expect(outside).toEqual([]);

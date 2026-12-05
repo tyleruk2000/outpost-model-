@@ -134,10 +134,10 @@ test("follows a private Markdown passage into training and a held-back rank back
     await expect(table.getByRole("row", { name: /Bicycle tyres/ })).toContainText("Reviewed unrelated passage");
     await capture(page, table, info, "grades");
     await train.getByText("Training settings", { exact: true }).press("Enter");
-    await train.getByLabel("Updates").fill("2");
-    await train.getByLabel("Checkpoint interval").fill("1");
+    await train.getByLabel("Updates", { exact: true }).fill("2");
+    await train.getByLabel("Checkpoint interval", { exact: true }).fill("1");
     const run = await posted<{ id: string; config: { pair_bundle_id: string } }>(page,
-      train.getByRole("button", { name: "Start encoder training" }), "/api/runs");
+      train.getByRole("button", { name: "Start encoder training", exact: true }), "/api/runs");
     expect(run.config.pair_bundle_id).toBe(labelled.bundle_id);
     await expect(page).toHaveURL(`/runs/${run.id}`);
     await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json() as { status: string }).status).toBe("finished");

@@ -56,7 +56,7 @@ test("plays actual saved GPT revisions, waits, and preserves the older history e
   await page.goto(`/train?${new URLSearchParams(Object.entries(config).map(([key, value]) => [key, String(value)]))}`);
   await expect(page.getByRole("checkbox", { name: "Save starting weights" })).toBeChecked();
   const admitted = page.waitForResponse(response => new URL(response.url()).pathname === "/api/runs" && response.request().method() === "POST");
-  await page.getByRole("button", { name: "Start training" }).press("Enter");
+  await page.getByRole("button", { name: "Start training", exact: true }).press("Enter");
   const started = await admitted;
   expect(started.ok(), await started.text()).toBeTruthy();
   const run: RunInfo = await started.json();
