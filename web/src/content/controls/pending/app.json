@@ -1,0 +1,5 @@
+{
+ "controls": {
+  "web/src/app/Layout.tsx :: ThemeSwitch :: button :: {THEME_LABELS[option]}": 1
+ }
+}

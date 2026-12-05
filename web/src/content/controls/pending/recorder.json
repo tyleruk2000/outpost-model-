@@ -1,0 +1,27 @@
+{
+ "controls": {
+  "web/src/features/recorder/CaptureDetail.tsx :: CaptureActions :: button :: Confirm deletion": 1,
+  "web/src/features/recorder/CaptureDetail.tsx :: CaptureActions :: button :: Keep capture": 1,
+  "web/src/features/recorder/CaptureDetail.tsx :: CaptureDetail :: select :: Capture": 1,
+  "web/src/features/recorder/CaptureDetail.tsx :: Inspector :: button :: Exchange {i + 1} · {e.method} {e.path}": 1,
+  "web/src/features/recorder/CaptureDetail.tsx :: Inspector :: button :: {i + 1} . {label}": 1,
+  "web/src/features/recorder/CaptureDetail.tsx :: Inspector :: select :: Recorded turn": 1,
+  "web/src/features/recorder/RecorderQuestion.tsx :: QuestionForm :: button :: Ask Outpost": 1,
+  "web/src/features/recorder/RecorderQuestion.tsx :: QuestionForm :: button :: Import document": 1,
+  "web/src/features/recorder/RecorderQuestion.tsx :: QuestionForm :: button :: Test an empty library": 1,
+  "web/src/features/recorder/RecorderQuestion.tsx :: QuestionForm :: input:checkbox :: Search the isolated library for this question": 1,
+  "web/src/features/recorder/RecorderQuestion.tsx :: QuestionForm :: input:text :: Filename": 1,
+  "web/src/features/recorder/RecorderQuestion.tsx :: QuestionForm :: select :: Conversation": 1,
+  "web/src/features/recorder/RecorderQuestion.tsx :: QuestionForm :: textarea :: Document text": 1,
+  "web/src/features/recorder/RecorderQuestion.tsx :: QuestionForm :: textarea :: Question": 1,
+  "web/src/features/recorder/RecorderScreen.tsx :: RecorderScreen :: button :: Stop reply": 1,
+  "web/src/features/recorder/RecorderSetup.tsx :: RecorderSetup :: button :: Cancel model download": 1,
+  "web/src/features/recorder/RecorderSetup.tsx :: RecorderSetup :: button :: Check": 1,
+  "web/src/features/recorder/RecorderSetup.tsx :: RecorderSetup :: button :: Prepare": 1,
+  "web/src/features/recorder/RecorderSetup.tsx :: RecorderSetup :: button :: Start": 1,
+  "web/src/features/recorder/RecorderSetup.tsx :: RecorderSetup :: button :: Stop setup": 1,
+  "web/src/features/recorder/RecorderSetup.tsx :: RecorderSetup :: button :: {download?.state === \"failed\" || download?.state === \"cancell}": 1,
+  "web/src/features/recorder/RecorderSetup.tsx :: RecorderSetup :: input:checkbox :: Allow Outpost to offer supported tools for this session": 1,
+  "web/src/features/recorder/RecorderSetup.tsx :: RecorderSetup :: input:text :: Installed Ollama model tag": 1
+ }
+}

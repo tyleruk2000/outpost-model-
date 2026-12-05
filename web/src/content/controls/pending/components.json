@@ -1,0 +1,15 @@
+{
+ "controls": {
+  "web/src/components/BarList.tsx :: BarList :: button :: {body}": 1,
+  "web/src/components/GenerationSettings.tsx :: GenerationSettings :: input:number :: Maximum new tokens": 1,
+  "web/src/components/GenerationSettings.tsx :: GenerationSettings :: input:number :: Seed": 1,
+  "web/src/components/GenerationSettings.tsx :: GenerationSettings :: input:number :: Temperature": 1,
+  "web/src/components/GenerationSettings.tsx :: GenerationSettings :: input:number :: Top-k": 1,
+  "web/src/components/PrivateModelConsent.tsx :: PrivateModelConsent :: input:checkbox :: Use this private model": 1,
+  "web/src/components/ReproduceBody.tsx :: Program :: button :: Copy Python": 1,
+  "web/src/components/RunTrainingByHand.tsx :: CommandBlock :: button :: {copyLabel}": 1,
+  "web/src/components/SignedBars.tsx :: SignedBars :: button :: {item.action ? <span className=\"visually-hidden\">{item.action} {body}": 1,
+  "web/src/components/StateViews.tsx :: ErrorState :: button :: Try again": 1,
+  "web/src/components/TokenStrip.tsx :: TokenStrip :: role:listbox :: {label}": 1
+ }
+}

@@ -2,9 +2,10 @@
 
 The web keeps one explanation per control in `web/src/content/controls/` (lab-3uy). The
 Train form draws its fields from each model kind's `settings()`, so the web's own drift
-test cannot see them; this test can. It reads `registry.json`, the copy of the registry
-the web test keeps up to date, and `pending.json`, the list of controls still waiting
-for an explanation, and fails when:
+test cannot see them; this test can. It reads every `registry/<feature>.json`, the
+copies of each feature's entries the web test keeps up to date, and the `serverFields`
+of every `pending/<feature>.json`, the fields still waiting for an explanation, and
+fails when:
 
 - a field of any model kind has neither an entry (`train.<kind>.<name>`) nor a place
   on the pending list;
@@ -35,8 +36,21 @@ def _builtin_kinds() -> list:
         registry._kinds.update(saved)
 
 
-def _load(name: str) -> dict:
-    return json.loads((CONTROLS / name).read_text(encoding="utf-8"))
+def _explained() -> dict:
+    """Every entry, from each feature's generated copy (one file per feature, so that
+    agents working on different features never write the same file)."""
+    entries = {}
+    for path in sorted((CONTROLS / "registry").glob("*.json")):
+        entries.update(json.loads(path.read_text(encoding="utf-8"))["controls"])
+    return entries
+
+
+def _pending_fields() -> set[str]:
+    return {
+        name
+        for path in sorted((CONTROLS / "pending").glob("*.json"))
+        for name in json.loads(path.read_text(encoding="utf-8")).get("serverFields", [])
+    }
 
 
 def _fields() -> dict[str, dict]:
@@ -58,18 +72,18 @@ def _number(value: float) -> str:
 def test_every_server_field_is_explained_or_pending():
     fields = _fields()
     assert any(name.startswith("train.gpt.") for name in fields), "no GPT fields found; has the kind moved?"
-    explained = _load("registry.json")["controls"]
-    pending = set(_load("pending.json")["serverFields"])
+    explained = _explained()
+    pending = _pending_fields()
     missing = sorted(name for name in fields if name not in explained and name not in pending)
     assert missing == [], "add a registry entry, web/src/content/controls/README.md"
     stale = sorted(name for name in pending if name not in fields or name in explained)
-    assert stale == [], "remove these from serverFields in pending.json"
+    assert stale == [], "remove these from serverFields in pending/<feature>.json"
 
 
 def test_every_train_field_entry_names_a_real_field():
     kinds = {kind.id for kind in _builtin_kinds()}
     fields = _fields()
-    explained = _load("registry.json")["controls"]
+    explained = _explained()
     unknown = sorted(name for name in explained
                      if name.split(".")[0] == "train" and name.split(".")[1] in kinds and name not in fields)
     assert unknown == []
@@ -77,7 +91,7 @@ def test_every_train_field_entry_names_a_real_field():
 
 def test_entries_agree_with_the_server_fields():
     fields = _fields()
-    explained = _load("registry.json")["controls"]
+    explained = _explained()
     problems = []
     for name, entry in explained.items():
         field = fields.get(name)
@@ -105,7 +119,7 @@ def test_entries_agree_with_the_server_fields():
 
 def test_the_preset_entry_gives_the_servers_preset_values():
     gpt = next(kind for kind in _builtin_kinds() if kind.id == "gpt").settings()["presets"]
-    entry = _load("registry.json")["controls"]["train.screen.preset"]
+    entry = _explained()["train.screen.preset"]
     choices = {label.lower(): text for label, text in entry["choices"]}
     for name, preset in gpt.items():
         text = choices[name]

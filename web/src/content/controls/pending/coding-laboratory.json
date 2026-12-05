@@ -1,0 +1,15 @@
+{
+ "controls": {
+  "web/src/features/coding-laboratory/CodingLaboratory.tsx :: CodingLaboratory :: button :: Check runner": 1,
+  "web/src/features/coding-laboratory/CodingLaboratory.tsx :: CodingLaboratory :: button :: Debug Python": 1,
+  "web/src/features/coding-laboratory/CodingLaboratory.tsx :: CodingLaboratory :: button :: Download Python file": 1,
+  "web/src/features/coding-laboratory/CodingLaboratory.tsx :: CodingLaboratory :: button :: Run Python": 1,
+  "web/src/features/coding-laboratory/CodingLaboratory.tsx :: CodingLaboratory :: button :: Stop": 1,
+  "web/src/features/coding-laboratory/CodingLaboratory.tsx :: CodingLaboratory :: button :: Toggle breakpoint": 1,
+  "web/src/features/coding-laboratory/CodingLaboratory.tsx :: CodingLaboratory :: button :: Unlock runner": 1,
+  "web/src/features/coding-laboratory/CodingLaboratory.tsx :: CodingLaboratory :: button :: {[\"Step into\", \"Step over\", \"Continue\"][index]}": 1,
+  "web/src/features/coding-laboratory/CodingLaboratory.tsx :: CodingLaboratory :: input:file :: Open Python file": 1,
+  "web/src/features/coding-laboratory/CodingLaboratory.tsx :: CodingLaboratory :: input:number :: Breakpoint line": 1,
+  "web/src/features/coding-laboratory/CodingLaboratory.tsx :: CodingLaboratory :: input:password :: Local session key": 1
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "controls": {
+  "web/src/features/tuning/ChatTuning.tsx :: LearningStages :: button :: {s.name}": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SavedRun :: button :: Continue from latest save": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SavedRun :: button :: Pause": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SavedRun :: button :: Reopen current comparison": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SavedRun :: button :: Reopen current evidence": 2,
+  "web/src/features/tuning/ChatTuning.tsx :: SavedRun :: button :: Resume paused training": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SavedRun :: button :: Stop": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SavedRun :: select :: Saved step": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SetupPanel :: button :: Check training device": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SetupPanel :: button :: Download the training model": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SetupPanel :: button :: Prepare authored examples": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SetupPanel :: button :: Refresh local readiness": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SetupPanel :: button :: Start training": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SetupPanel :: button :: Stop waiting": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SetupPanel :: button :: Use a verified local copy": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SetupPanel :: input:checkbox :: Allow this fixed model download": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SetupPanel :: select :: Prepared training case": 1,
+  "web/src/features/tuning/ChatTuning.tsx :: SetupPanel :: select :: Training device": 1,
+  "web/src/features/tuning/ChatTuningEvidence.tsx :: Replies :: select :: Held-back case": 1
+ }
+}

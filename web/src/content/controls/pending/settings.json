@@ -1,0 +1,13 @@
+{
+ "controls": {
+  "web/src/features/settings/ResetData.tsx :: ResetData :: button :: Keep my data": 1,
+  "web/src/features/settings/ResetData.tsx :: ResetData :: button :: Permanently delete lab data": 1,
+  "web/src/features/settings/ResetData.tsx :: ResetData :: button :: Preview deletion": 1,
+  "web/src/features/settings/ResetData.tsx :: ResetData :: input:text :: Type {plan.confirmation} to confirm": 1,
+  "web/src/features/settings/SettingsScreen.tsx :: AvailableModels :: button :: Refresh model names": 1,
+  "web/src/features/settings/SettingsScreen.tsx :: AvailableModels :: select :: Model": 1,
+  "web/src/features/settings/SettingsScreen.tsx :: SettingsScreen :: input:checkbox :: Chat API": 1,
+  "web/src/features/settings/SettingsScreen.tsx :: TryMessage :: button :: Send test message": 1,
+  "web/src/features/settings/SettingsScreen.tsx :: TryMessage :: textarea :: Message": 1
+ }
+}

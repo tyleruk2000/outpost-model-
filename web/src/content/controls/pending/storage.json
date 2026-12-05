@@ -1,0 +1,24 @@
+{
+ "controls": {
+  "web/src/features/storage/ArchiveSetting.tsx :: ArchiveSetting :: button :: Clear archive folder": 1,
+  "web/src/features/storage/ArchiveSetting.tsx :: ArchiveSetting :: button :: Save archive folder": 1,
+  "web/src/features/storage/ArchiveSetting.tsx :: ArchiveSetting :: input:text :: Archive folder": 1,
+  "web/src/features/storage/LocationsPanel.tsx :: LocationsPanel :: button :: Add location": 1,
+  "web/src/features/storage/LocationsPanel.tsx :: LocationsPanel :: button :: Forget {location.name}": 1,
+  "web/src/features/storage/LocationsPanel.tsx :: LocationsPanel :: button :: Refresh locations": 1,
+  "web/src/features/storage/LocationsPanel.tsx :: LocationsPanel :: button :: Test speed of {location.name}": 1,
+  "web/src/features/storage/LocationsPanel.tsx :: LocationsPanel :: input:text :: Folder on the server": 1,
+  "web/src/features/storage/LocationsPanel.tsx :: LocationsPanel :: input:text :: Location name": 1,
+  "web/src/features/storage/RetentionPreview.tsx :: RetentionPreview :: button :: Check current files again": 1,
+  "web/src/features/storage/RetentionPreview.tsx :: RetentionPreview :: button :: Close saved-file preview": 1,
+  "web/src/features/storage/RetentionPreview.tsx :: RetentionPreview :: button :: Preview this limit": 1,
+  "web/src/features/storage/RetentionPreview.tsx :: RetentionPreview :: input:checkbox :: Keep the final full checkpoint": 1,
+  "web/src/features/storage/RetentionPreview.tsx :: RetentionPreview :: input:checkbox :: Keep the starting save": 1,
+  "web/src/features/storage/RetentionPreview.tsx :: RetentionPreview :: input:text :: Proposed limit in bytes": 1,
+  "web/src/features/storage/RetentionPreview.tsx :: SavedFileList :: button :: Show more saved files": 1,
+  "web/src/features/storage/StorageItemRow.tsx :: StoredItem :: button :: Confirm deletion": 1,
+  "web/src/features/storage/StorageItemRow.tsx :: StoredItem :: button :: Keep it": 1,
+  "web/src/features/storage/StorageItemRow.tsx :: StoredItem :: button :: {item.archived ? \"Restore\" : \"Archive\"}": 1,
+  "web/src/features/storage/StorageScreen.tsx :: StorageScreen :: button :: Refresh storage": 1
+ }
+}

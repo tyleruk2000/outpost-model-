@@ -4,7 +4,9 @@
  *
  * Every `*.ts` file here except this one and `types.ts` is read: its exports whose
  * names end in `Controls` are entries, and those ending in `Drafts` are drafts. A new
- * feature only adds its own file. See `README.md` in this folder.
+ * feature only adds its own file. The drift test loads each file on its own instead,
+ * so that one feature's unfinished file does not hide the others' results. See
+ * `README.md` in this folder.
  */
 
 import type { ControlExplanation, DraftExplanation } from "./types";

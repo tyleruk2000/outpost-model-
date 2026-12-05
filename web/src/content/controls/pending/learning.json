@@ -1,0 +1,11 @@
+{
+ "controls": {
+  "web/src/features/learning/ReadingModes.tsx :: ReadingModes :: button :: {value}": 1,
+  "web/src/features/learning/ReadingPlayback.tsx :: ReadingPlayback :: button :: Restart reading": 1,
+  "web/src/features/learning/ReadingPlayback.tsx :: ReadingPlayback :: button :: {playing ? \"Pause lessons\" : \"Play lessons\"}": 1,
+  "web/src/features/learning/ReadingPlayback.tsx :: ReadingPlayback :: select :: Time per lesson": 1,
+  "web/src/features/learning/TrainingExample.tsx :: TrainingExample :: button :: {`Position ${i+1}, token ${id}`}": 1,
+  "web/src/features/learning/TrainingExample.tsx :: TrainingExample :: button :: {revealed ? \"Hide the answer\" : \"Reveal the answer\"}": 1,
+  "web/src/features/learning/TrainingExample.tsx :: TrainingExample :: select :: Your choice": 1
+ }
+}

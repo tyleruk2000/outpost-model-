@@ -9,36 +9,48 @@ described first.
 ## The mechanism, and what is still to do
 
 - **The registry.** `web/src/content/controls/` holds one explanation per control id, in
-  one file per feature (`train.ts` first), gathered by `index.ts`. The type
-  (`types.ts`) makes every part of the rule a required field: `short` (what it changes,
-  naming the mechanism), `up` and `down` or `choices`, `defaultValue` and `defaultWhy`,
-  `range`, `term` (checked against `docs/glossary.md`; `null` needs a `noTermReason`),
-  `measured` (recorded, live or the server's own text) or `notMeasured` with the reason,
-  and `source`. A button that acts has `does`, `undo`, `connectsOut` and `source`.
-  `web/src/content/controls/README.md` says how to write and wire an entry.
+  one file per feature (`train.ts` first, ids starting `train.`), gathered by `index.ts`
+  for the app. The type (`types.ts`) makes every part of the rule a required field:
+  `short` (what it changes, naming the mechanism), `up` and `down` or `choices`,
+  `defaultValue` and `defaultWhy`, `range`, `term` (checked against `docs/glossary.md`;
+  `null` with a `noTermReason` for a name the lab made up), `measured` (recorded, live or
+  the server's own text) or `notMeasured` with the reason, and `source`. A button that
+  acts has `does`, `undo`, `connectsOut` and `source`. `web/src/content/controls/README.md`
+  says how to write and wire an entry, and which files each agent may touch.
 - **One component.** `web/src/components/ControlHelp.tsx`, built from `ContextHelp`: the
   short line always visible and read with the control through `aria-describedby`, the
   rest one action away in the in-flow `ContextHelp` panel (keyboard, click and touch;
   Escape returns focus; no fetch). `<Explained id="…">` wraps a field and sets
-  `data-explain` (or `data-action` for a button that acts) on the control. It replaced
-  pattern H1 (`settingGuidance`/`ControlAdvice`, deleted); the server's own field text,
-  which H1 used to hide, is now shown as the measurement where an entry says it holds
-  one (context length, gradient clipping, the break-it switches).
-- **The drift tests.** `web/src/content/controls/controls.test.ts` runs
-  `scripts/settings_inventory.mjs` over `web/src` and fails on a control or acting button
-  that is neither linked to the registry nor on the pending list, on an empty field, a
-  term missing from the glossary, an unused entry, or a stale `registry.json`.
+  `data-explain` (or `data-action` for a button that acts) on the element that spreads
+  its argument. It replaced pattern H1 (`settingGuidance`/`ControlAdvice`, deleted); the
+  server's own field text, which H1 used to hide, is shown under "The server says" where
+  an entry points to it (context length, gradient clipping, the break-it switches). The
+  glossary link for a term is worked out when a panel opens, from the app's own copy of
+  the glossary.
+- **The drift tests, per feature.** `web/src/content/controls/controls.test.ts` runs
+  `scripts/settings_inventory.mjs` over `web/src` and, for each feature on its own
+  (`CONTROLS_FEATURE=<feature>` runs one), fails on a control or acting button that is
+  neither linked nor pending, an unlisted or unjustified `data-no-explain`, a missing or
+  empty field, a term missing from the glossary, a label that differs from the control's,
+  a lazy short line, a missing source file, a recorded number its document does not hold,
+  a default's reason with no source, an unused entry, or a stale
+  `registry/<feature>.json`. Each feature's entry file is loaded separately, so one that
+  does not compile fails only its own feature. `web/src/test/explained.ts`
+  (`expectEveryControlExplained`) is the render-time half: each screen's test checks that
+  every linked control on the page is described by its own drawn help.
   `server/tests/test_controls_registry.py` checks every model kind's server-defined
-  fields against `registry.json`: each is explained or pending, and the entry's label,
-  default, limits and choices agree with the server.
-- **The pending list.** `web/src/content/controls/pending.json` lists what is not yet
-  explained, by file, component, control type and label (no line numbers). It may only
-  shrink: the test fails when a listed control no longer needs to be there. On
-  5 December 2026, after the Train GPT form (34 settings, the start button and "About
-  20 across the run"), **963 controls and buttons and 22 server fields** were pending.
-  The count includes buttons that only navigate or show something; each needs either an
-  entry or a `data-no-explain` reason. When the list is empty it is deleted, with its
-  branch in both tests.
+  fields against all `registry/*.json`: each is explained or pending, and the entry's
+  label, default, limits and choices agree with the server.
+- **The pending lists.** `web/src/content/controls/pending/<feature>.json` lists what is
+  not yet explained, by file, component, control type and label (no line numbers). Each
+  only shrinks: the test fails when a listed control no longer needs to be there, and
+  when a feature's count passes its ceiling in the test (its count on 5 December, which may only
+  be lowered). On 5 December 2026, after the Train GPT form (34 settings, the start
+  button and "About 20 across the run"), **963 controls and buttons and 22 server
+  fields** were pending. The count includes buttons that only navigate or show
+  something; each needs either an entry or a `data-no-explain` reason, listed in
+  `exempt/<feature>.json`. When a feature's list is empty its file is deleted and its
+  ceiling is 0.
 
 The rest of this record is the audit as read on 5 December, kept for the line-by-line
 findings that the remaining screens will be explained from. The help pattern names
