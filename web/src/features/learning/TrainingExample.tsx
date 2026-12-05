@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Explained } from "../../components/ControlHelp";
 import "./workspace.css";
 
 type Piece = { id: number; text: string; kind?: string; bytes_hex?: string | null };
@@ -31,12 +32,14 @@ export function TrainingExample({ inputs, targets, pieces, decoded, position, se
       : decoded}</blockquote>}
     {!whole && <p>Read the pieces below in order. An older capture or byte fragments can prevent an exact highlight in the decoded passage.</p>}
     <div className="learning-pieces" role="group" aria-label="Select an input position">{inputs.map((id, i) => <button type="button" className="button button--small"
-      key={i} aria-pressed={position === i} aria-label={`Position ${i+1}, token ${id}`} disabled={disabled} onClick={() => select(i)}>
+      key={i} aria-pressed={position === i} data-no-explain="selection" aria-label={`Position ${i+1}, token ${id}`} disabled={disabled} onClick={() => select(i)}>
       <small>{i + 1}</small> {pieces[i] ? pieceName(pieces[i]!) : `ID ${id}`}</button>)}</div>
     <p>Position {position + 1} reads <strong>{pieceName(current)}</strong> (ID {current.id}). Its position in a zero-based table is {position}.</p>
-    {exercise && <><label>Your choice <select value={guess} onChange={event => { setGuess(event.target.value); setRevealed(false); }}>
-      <option value="">Choose a piece</option>{choices.map(piece => <option key={piece.id} value={piece.id}>{pieceName(piece)} · ID {piece.id}</option>)}</select></label>
-      <button className="button" type="button" onClick={() => setRevealed(!revealed)}>{revealed ? "Hide the answer" : "Reveal the answer"}</button>
+    {exercise && <><Explained id="learning.example.guess">
+      {control => <label>Your choice <select {...control} value={guess} onChange={event => { setGuess(event.target.value); setRevealed(false); }}>
+        <option value="">Choose a piece</option>{choices.map(piece => <option key={piece.id} value={piece.id}>{pieceName(piece)} · ID {piece.id}</option>)}</select></label>}
+      </Explained>
+      <button className="button" type="button" data-no-explain="disclosure" onClick={() => setRevealed(!revealed)}>{revealed ? "Hide the answer" : "Reveal the answer"}</button>
       {revealed && <p role="status">{guess && (Number(guess) === next.id ? "Your choice matches the text. " : "Your choice differs from the text. ")}
         The next piece was <strong>{pieceName(next)}</strong> (ID {next.id}). The training target comes from shifting this same window forward by one piece.</p>}</>}
   </section>;

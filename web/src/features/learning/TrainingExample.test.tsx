@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { expectEveryControlExplained } from "../../test/explained";
+import { ReadingPlayback } from "./ReadingPlayback";
 import { TrainingExample } from "./TrainingExample";
 
 const ids = [1, 2, 1, 3];
@@ -13,6 +15,7 @@ it("marks the exact repeated occurrence and reveals the final target with its or
   expect(passage.textContent).toBe("a a\n");
   expect(passage.querySelector("mark")?.previousSibling?.textContent).toBe("a ");
   expect(screen.queryByRole("status")).toBeNull();
+  expectEveryControlExplained();
   fireEvent.change(screen.getByLabelText("Your choice"), {target:{value:"1"}});
   fireEvent.click(screen.getByRole("button", {name:"Reveal the answer"}));
   expect(screen.getByRole("status")).toHaveTextContent("ID 3");
@@ -27,4 +30,18 @@ it("keeps partial byte pieces separate from a full Unicode decode", () => {
   expect(screen.getByLabelText("Decoded training window")).toHaveTextContent("éa");
   expect(screen.getByLabelText("Decoded training window").querySelector("mark")).toBeNull();
   expect(screen.getByText(/byte fragments/)).toBeVisible();
+});
+
+it("explains the playback pace and buttons, and plays only through open lessons", () => {
+  vi.useFakeTimers();
+  const move = vi.fn();
+  render(<ReadingPlayback index={0} count={3} move={move} />);
+  expectEveryControlExplained();
+  fireEvent.change(screen.getByLabelText("Time per lesson"), { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Play lessons" }));
+  vi.advanceTimersByTime(2000);
+  expect(move).toHaveBeenCalledWith(1);
+  fireEvent.click(screen.getByRole("button", { name: "Restart reading" }));
+  expect(move).toHaveBeenLastCalledWith(0);
+  vi.useRealTimers();
 });
