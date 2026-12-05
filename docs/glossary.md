@@ -1345,8 +1345,12 @@ Completed work per unit of time. For text generation, tokens per second: how man
 tokens a model writes in a second. Chat's Generation speed divides the tokens after the
 first by the sum of their recorded step times (`server/modellab/model/sampling.py`), and
 with inference measurements on, by the server's wall clock as well
-(`server/modellab/chat/measurements.py`). See [Latency](#latency). Source: NVIDIA NIM
-LLM benchmarking documentation, Metrics (tokens per second).
+(`server/modellab/chat/measurements.py`). NVIDIA's per-user figure is different: a
+reply's output tokens divided by its whole time from request to last token, so it
+includes the wait for the first token, which Chat's later-token rate leaves out. See
+[Latency](#latency). Source: NVIDIA NIM LLM benchmarking documentation, Metrics
+(<https://docs.nvidia.com/nim/benchmarking/llm/latest/metrics.html>, tokens per second),
+read on 5 December 2026.
 
 ### Time to first token (TTFT)
 
@@ -1355,7 +1359,9 @@ definition runs from submitting the request to receiving the first token, so it 
 queuing, reading the prompt and the network. In Chat, the first step's time covers
 reading the prompt and choosing the first token; with inference measurements on, the
 wall-clock figure also counts opening the saved model and preparing the input tokens.
-Source: NVIDIA NIM LLM benchmarking documentation, Metrics (time to first token).
+Source: NVIDIA NIM LLM benchmarking documentation, Metrics
+(<https://docs.nvidia.com/nim/benchmarking/llm/latest/metrics.html>, time to first token),
+read on 5 December 2026.
 
 ### Time travel (tables)
 
