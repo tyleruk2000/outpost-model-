@@ -222,7 +222,7 @@ test("compares real saved vectors in 2D and 3D and plays only saved frames", asy
   expect(new URL(page.url()).searchParams.get("row")).toBeNull();
   await expect(page.getByRole("spinbutton", { name: "Start row" })).toHaveValue(String(tokenId));
   const linkedWindow = page.waitForResponse(response => response.url().endsWith("/api/model-tensors/window"));
-  await page.getByRole("button", { name: "Show values" }).press("Enter");
+  await page.getByRole("button", { name: "Show values", exact: true }).press("Enter");
   const shownWindow = await linkedWindow;
   expect(shownWindow.ok(), await shownWindow.text()).toBeTruthy();
   expect(shownWindow.request().postDataJSON().primary).toEqual({

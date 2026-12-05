@@ -79,7 +79,7 @@ test("opens exact private tensor values, checkpoint differences, a download and 
 
   const nextWindow = () => page.waitForResponse(response => new URL(response.url()).pathname === "/api/model-tensors/window");
   const ready = nextWindow();
-  await panel.getByRole("button", { name: "Show values" }).press("Enter");
+  await panel.getByRole("button", { name: "Show values", exact: true }).press("Enter");
   const compared = await ready;
   expect(compared.ok(), await compared.text()).toBeTruthy();
   const paired: TensorWindow = await compared.json();
@@ -96,7 +96,7 @@ test("opens exact private tensor values, checkpoint differences, a download and 
   await expect(panel.getByText("Signed difference scale for this window")).toBeVisible();
 
   const downloading = page.waitForEvent("download");
-  await panel.getByRole("button", { name: "Download window" }).press("Enter");
+  await panel.getByRole("button", { name: "Download window", exact: true }).press("Enter");
   const download = await downloading;
   expect(download.suggestedFilename()).toBe("step-0-tok_emb.weight-weight.npz");
   const filename = info.outputPath(download.suggestedFilename());
@@ -174,7 +174,7 @@ test("opens exact private tensor values, checkpoint differences, a download and 
   await expect(grid).toHaveCount(0);
   await expect(panel.getByRole("combobox", { name: "Tensor", exact: true })).toBeVisible();
   const snapshotReady = nextWindow();
-  await panel.getByRole("button", { name: "Show values" }).press("Enter");
+  await panel.getByRole("button", { name: "Show values", exact: true }).press("Enter");
   const snapshot: TensorWindow = await (await snapshotReady).json();
   expect(snapshot.comparison?.source.format).toBe("snapshot");
   expect(snapshot.comparison?.values).toEqual(native["2"]!.a);
@@ -184,7 +184,7 @@ test("opens exact private tensor values, checkpoint differences, a download and 
   await panel.getByRole("combobox", { name: "Array", exact: true }).selectOption("first_moment");
   await expect(panel.getByText(/saves an AdamW counter of 3/)).toBeVisible();
   const momentReady = nextWindow();
-  await panel.getByRole("button", { name: "Show values" }).press("Enter");
+  await panel.getByRole("button", { name: "Show values", exact: true }).press("Enter");
   const moment: TensorWindow = await (await momentReady).json();
   expect(moment.primary.values).toEqual(native["3"]!.first);
   expect(moment.primary.optimiser_step).toBe(native["3"]!.counter);

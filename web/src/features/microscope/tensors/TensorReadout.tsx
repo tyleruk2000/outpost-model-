@@ -118,7 +118,7 @@ function WindowTable({ result, selected, choose }: { result: TensorWindow } & Ce
           const chosen = selected.row === cell.row && selected.col === cell.col;
           return <tr key={index} className={chosen ? "tensor-selected-row" : undefined}>
           {result.axes.length === 2 && <td>{row + Math.floor(index / columns)}</td>}
-          <td><button type="button" className="button button--small" aria-label={`Select ${coordinates(result, cell).toLowerCase()}`}
+          <td><button type="button" className="button button--small" data-no-explain="selection" aria-label={`Select ${coordinates(result, cell).toLowerCase()}`}
             aria-pressed={chosen} onClick={() => choose(cell)}>{result.axes.length ? column + cell.col : "Scalar"}</button></td>
           <td>{displayCell(value)}</td>
           {result.comparison && <><td>{displayCell(result.comparison.values[index])}</td>

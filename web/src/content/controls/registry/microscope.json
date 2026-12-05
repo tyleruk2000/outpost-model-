@@ -627,6 +627,167 @@
    "undo": "Nothing to undo: it only reads. The saved model and its files are unchanged.",
    "connectsOut": false,
    "source": "web/src/features/microscope/architecture/OperationPanel.tsx run (start + 32); server/modellab/inspect/model_prompt_types.py OPERANDS_PER_PAGE"
+  },
+  "microscope.tensors.find": {
+   "kind": "setting",
+   "label": "Find a tensor",
+   "short": "Narrows the Tensor list to arrays whose name, alias or role contains what you type. It filters this page only.",
+   "choices": [
+    [
+     "Empty",
+     "Lists every saved tensor, 24 per page."
+    ],
+    [
+     "Some text",
+     "Keeps tensors whose name, alias or role contains it, ignoring capitals."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: empty lists every tensor.",
+   "range": "Any text. It does not change which tensor is open until you choose one.",
+   "term": null,
+   "noTermReason": "A text filter on this page; it has no wider name.",
+   "notMeasured": "A filter, not an amount.",
+   "source": "web/src/features/microscope/tensors/TensorPanel.tsx TensorPicker"
+  },
+  "microscope.tensors.tensor": {
+   "kind": "setting",
+   "label": "Tensor",
+   "short": "Chooses which saved array of the model to read, by its name in the saved file, such as tok_emb.weight (the token table).",
+   "choices": [
+    [
+     "Weight matrices",
+     "Two-dimensional: a row and a column locate one number."
+    ],
+    [
+     "Vectors",
+     "One-dimensional, such as biases and layer-norm scales: one index locates a number."
+    ]
+   ],
+   "defaultValue": "The first tensor in the catalogue, or the one named in the address",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: links from other views name a tensor in the address (?tensor=).",
+   "range": "The tensors saved in this file. Choosing one resets the start row and column to 0 and the array to Saved weights. Two names for one tied table are listed as aliases and counted once.",
+   "term": "Tensor",
+   "notMeasured": "A choice of array, not an amount.",
+   "source": "web/src/features/microscope/tensors/TensorPanel.tsx TensorPicker, Windows changeTensor; server/modellab/inspect/model_tensor_routes.py"
+  },
+  "microscope.tensors.array": {
+   "kind": "setting",
+   "label": "Array",
+   "short": "Chooses whether the window shows the saved weights themselves or one of AdamW's two running averages kept for them in a full checkpoint.",
+   "choices": [
+    [
+     "Saved weights",
+     "The parameter values the model uses."
+    ],
+    [
+     "AdamW first moment",
+     "The running average of this parameter's gradients that AdamW keeps."
+    ],
+    [
+     "AdamW second moment",
+     "The running average of the squared gradients. Its square root scales each update."
+    ]
+   ],
+   "defaultValue": "Saved weights",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: weights exist in every save; moments only in a full checkpoint.",
+   "range": "Moments are offered only when this save holds them for this tensor (not in a snapshot). Moments are read from the primary save only; a comparison is refused for them.",
+   "term": "AdamW moments",
+   "notMeasured": "A choice of array, not an amount.",
+   "source": "server/modellab/inspect/model_tensor_routes.py _window (moment_window), WindowRequest.limit_cells"
+  },
+  "microscope.tensors.row": {
+   "kind": "setting",
+   "label": "Start row",
+   "short": "The first row of the matrix shown in the window, counted from 0. In tok_emb.weight a row is one token ID's vector.",
+   "up": "A window further down the matrix.",
+   "down": "A window nearer the top, down to row 0.",
+   "defaultValue": "0, or the row of the token you came from",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: a link from the embedding map opens the token's own row.",
+   "range": "0 to the rows minus 1. The server also refuses a start at row 8,192 or later, even in a larger matrix.",
+   "term": "Row-major order",
+   "notMeasured": "A position, not an amount.",
+   "source": "server/modellab/inspect/model_tensor_routes.py WindowRequest (row)"
+  },
+  "microscope.tensors.column": {
+   "kind": "setting",
+   "label": "Start column",
+   "short": "The first column of the matrix shown in the window, counted from 0: one coordinate of each row's vector.",
+   "up": "A window further right in the matrix.",
+   "down": "A window nearer the left edge, down to column 0.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the window starts at the first coordinate.",
+   "range": "0 to the columns minus 1, and below 8,192 (server). Locked at 0 while One complete row is chosen.",
+   "term": "Coordinate",
+   "notMeasured": "A position, not an amount.",
+   "source": "server/modellab/inspect/model_tensor_routes.py WindowRequest (column)"
+  },
+  "microscope.tensors.index": {
+   "kind": "setting",
+   "label": "Start index",
+   "short": "The first value of a one-dimensional tensor shown in the window, counted from 0.",
+   "up": "Values further along the vector.",
+   "down": "Values nearer its start, down to index 0.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the window starts at the first value.",
+   "range": "0 to the length minus 1, and below 8,192 (server).",
+   "term": "Coordinate",
+   "notMeasured": "A position, not an amount.",
+   "source": "server/modellab/inspect/model_tensor_routes.py WindowRequest (column)"
+  },
+  "microscope.tensors.size": {
+   "kind": "setting",
+   "label": "Window size",
+   "short": "How many rows and columns (or values) one read returns. The window stops at the tensor's edge.",
+   "up": "More values in one read: a larger grid and table to scan. 32 × 32 is the server's limit of 1,024 values.",
+   "down": "Fewer values, easier to follow one number at a time.",
+   "defaultValue": "Up to 8 × 8, or one complete row when opened from a token",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: 8 × 8 is the second of the four sizes the code offers.",
+   "range": "4, 8, 16 or 32 on each side, or one complete row of tok_emb.weight when it has at most 1,024 columns. The server refuses more than 1,024 values in one window. Statistics and the histogram always describe the whole tensor, whatever the window.",
+   "term": "Tensor shape",
+   "notMeasured": "Read times for each size were not recorded.",
+   "source": "web/src/features/microscope/tensors/TensorPanel.tsx (steps); server/modellab/inspect/checkpoint_tensors.py MAX_WINDOW"
+  },
+  "microscope.tensors.show": {
+   "kind": "action",
+   "label": "Show values",
+   "does": "Asks the lab's server to read this window of the saved array (and of the comparison save, with their difference), with statistics for the whole tensor.",
+   "undo": "Nothing to undo: it only reads. The saved model and its files are unchanged.",
+   "connectsOut": false,
+   "source": "web/src/features/microscope/tensors/tensorApi.ts readWindow; server/modellab/inspect/model_tensor_routes.py"
+  },
+  "microscope.tensors.format": {
+   "kind": "setting",
+   "label": "Download format",
+   "short": "The file type of the downloaded window. Every format holds the same values with their coordinates and the save's run, step and revision.",
+   "choices": [
+    [
+     "NumPy archive (.npz)",
+     "Arrays a (and b and delta_b_minus_a when comparing) in the window's shape, plus a metadata entry. Load with numpy.load."
+    ],
+    [
+     "CSV (.csv)",
+     "One line per value with its row, column or index and the source details; opens in a spreadsheet."
+    ],
+    [
+     "JSON (.json)",
+     "The values and their details as one JSON document."
+    ]
+   ],
+   "defaultValue": "NumPy archive (.npz)",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the guide's example below the panel loads an .npz file.",
+   "range": "Three formats. In the .npz file, a and b are 32-bit floats and the difference is a 64-bit float; an unavailable difference is stored as NaN.",
+   "term": "NPZ",
+   "notMeasured": "A choice of format, not an amount.",
+   "source": "server/modellab/inspect/model_tensor_routes.py _export_npz, _export_csv, export_tensor"
+  },
+  "microscope.tensors.download": {
+   "kind": "action",
+   "label": "Download window",
+   "does": "Has the server check the save again and send this window as a file, which your browser saves to its downloads folder. If the model was trained on private data, the file holds values from it.",
+   "undo": "The lab cannot remove the downloaded file; delete it from your downloads folder.",
+   "connectsOut": false,
+   "source": "web/src/features/microscope/tensors/tensorApi.ts downloadWindow; server/modellab/inspect/model_tensor_routes.py export_tensor"
   }
  },
  "drafts": []

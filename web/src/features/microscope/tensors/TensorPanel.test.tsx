@@ -6,6 +6,7 @@ import { api } from "../../../api/client";
 import { fakeFetch, jsonResponse, type Routes } from "../../../test/fakes";
 import { MicroscopeSelectionContext, type MicroscopeSelectionPair } from "../selection";
 import { TensorPanel, type TensorWindowDraft } from "./TensorPanel";
+import { expectEveryControlExplained } from "../../../test/explained";
 
 const base = "/api/model-tensors";
 const id = "0123456789ab";
@@ -135,6 +136,8 @@ describe("saved tensor panel", () => {
         message: "The saved step changed.", hint: "Reopen it." } } },
     });
     await user.click(await screen.findByRole("button", { name: "Show values" }));
+    await screen.findByRole("button", { name: "Download window" });
+    expectEveryControlExplained();
     await user.click(await screen.findByRole("button", { name: "Download window" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The saved step changed.");
     expect(screen.queryByRole("group", { name: /A · saved step 0/ })).not.toBeInTheDocument();

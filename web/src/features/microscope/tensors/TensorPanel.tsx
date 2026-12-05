@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
+import { Explained } from "../../../components/ControlHelp";
 import { usePlaybackReadiness } from "../timeline/readiness";
 import { Link, useSearchParams } from "react-router";
 import { ApiError } from "../../../api/client";
@@ -44,8 +45,10 @@ function TensorError({ error, pair, onReopen, retry }: PanelProps & { error: unk
   return <div className="tensor-cluster">
     <ErrorState error={error} retry={stale ? undefined : retry} />
     {stale && [search.has("reply") ? undefined : pair.primary, pair.comparison].map(source => source &&
-      <button className="button button--small" type="button" key={source.revision}
-        onClick={() => onReopen(source.step)}>Reopen step {source.step}</button>)}
+      <Explained action="microscope.saved.reopen" key={source.revision}>
+        {control => <button {...control} className="button button--small" type="button"
+          onClick={() => onReopen(source.step)}>{`Reopen step ${source.step}`}</button>}
+      </Explained>)}
   </div>;
 }
 
@@ -59,28 +62,32 @@ function TensorPicker({ entries, selected, disabled, onSelect }: {
   const shown = matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const selectedVisible = shown.some(tensor => tensor.name === selected.name);
   return <div className="tensor-selector">
-    <label className="field">
-      <span className="field__label">Find a tensor</span>
-      <input className="field__input" type="search" value={filter} onChange={event => { setFilter(event.target.value); setPage(0); }}
-        placeholder="Name, alias or role" />
-    </label>
-    <label className="field">
-      <span className="field__label">Tensor</span>
-      <select className="field__input" value={selected.name} disabled={disabled} onChange={event => {
-        const next = entries.find(tensor => tensor.name === event.target.value);
-        if (next) onSelect(next);
-      }}>
-        {!selectedVisible && <option value={selected.name}>{selected.name} (current)</option>}
-        {shown.map(tensor => <option key={tensor.name} value={tensor.name}>{tensor.name}</option>)}
-      </select>
-    </label>
+    <Explained id="microscope.tensors.find">
+      {control => <label className="field">
+        <span className="field__label">Find a tensor</span>
+        <input {...control} className="field__input" type="search" value={filter} onChange={event => { setFilter(event.target.value); setPage(0); }}
+          placeholder="Name, alias or role" />
+      </label>}
+    </Explained>
+    <Explained id="microscope.tensors.tensor">
+      {control => <label className="field">
+        <span className="field__label">Tensor</span>
+        <select {...control} className="field__input" value={selected.name} disabled={disabled} onChange={event => {
+          const next = entries.find(tensor => tensor.name === event.target.value);
+          if (next) onSelect(next);
+        }}>
+          {!selectedVisible && <option value={selected.name}>{selected.name} (current)</option>}
+          {shown.map(tensor => <option key={tensor.name} value={tensor.name}>{tensor.name}</option>)}
+        </select>
+      </label>}
+    </Explained>
     <div className="tensor-cluster tensor-selector__pages">
       <small role="status">{matches.length ? `Showing ${page * PAGE_SIZE + 1}–${page * PAGE_SIZE + shown.length} of ${matches.length} tensors`
         : "No tensor names or roles match this search."}</small>
       {matches.length > PAGE_SIZE && <>
-        <button type="button" className="button button--small" disabled={page === 0}
+        <button type="button" className="button button--small" data-no-explain="paging" disabled={page === 0}
           onClick={() => setPage(old => old - 1)}>Previous tensors</button>
-        <button type="button" className="button button--small" disabled={(page + 1) * PAGE_SIZE >= matches.length}
+        <button type="button" className="button button--small" data-no-explain="paging" disabled={(page + 1) * PAGE_SIZE >= matches.length}
           onClick={() => setPage(old => old + 1)}>Next tensors</button>
       </>}
     </div>
@@ -227,17 +234,19 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
     <TensorFacts tensor={tensor} />
     <div className="tensor-array">
       {moment ? <>
-        <label className="field">
-          <span className="field__label">Array</span>
-          <select className="field__input" value={array} disabled={Boolean(busy)} onChange={event => {
-            clear();
-            setArray(event.target.value as TensorArray);
-          }}>
-            <option value="weight">Saved weights</option>
-            <option value="first_moment">AdamW first moment</option>
-            <option value="second_moment">AdamW second moment</option>
-          </select>
-        </label>
+        <Explained id="microscope.tensors.array">
+          {control => <label className="field">
+            <span className="field__label">Array</span>
+            <select {...control} className="field__input" value={array} disabled={Boolean(busy)} onChange={event => {
+              clear();
+              setArray(event.target.value as TensorArray);
+            }}>
+              <option value="weight">Saved weights</option>
+              <option value="first_moment">AdamW first moment</option>
+              <option value="second_moment">AdamW second moment</option>
+            </select>
+          </label>}
+        </Explained>
         {array !== "weight" && <p>Step {pair.primary.step} saves an AdamW counter of {formatCount(moment.step)} for this tensor.
           {typeof rate === "number" && <> Its group’s saved learning rate is {rate}.</>}
           {pair.comparison && " Moments are inspected in the primary save."}</p>}
@@ -245,20 +254,31 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
         ? "No moment arrays are saved yet." : "This parameter has no saved optimiser moments.")}</p>}
     </div>
     <form className="tensor-window-form" onSubmit={submit}>
-      {matrix && <label className="field">
-        <span className="field__label">Start row</span>
-        <input className="field__input" type="number" inputMode="numeric" min={0} max={maxRows - 1} value={row}
-          disabled={Boolean(busy)} onChange={event => { clear(); setRow(event.target.value); }} />
-      </label>}
+      {matrix && <Explained id="microscope.tensors.row">
+        {control => <label className="field">
+          <span className="field__label">Start row</span>
+          <input {...control} className="field__input" type="number" inputMode="numeric" min={0} max={maxRows - 1} value={row}
+            disabled={Boolean(busy)} onChange={event => { clear(); setRow(event.target.value); }} />
+        </label>}
+      </Explained>}
       {tensor.shape.length > 0 && <>
-        <label className="field">
-          <span className="field__label">{matrix ? "Start column" : "Start index"}</span>
-          <input className="field__input" type="number" inputMode="numeric" min={0} max={maxColumns - 1} value={column}
-            disabled={Boolean(busy) || size === "row"} onChange={event => { clear(); setColumn(event.target.value); }} />
-        </label>
-        <label className="field">
+        {matrix ? <Explained id="microscope.tensors.column">
+          {control => <label className="field">
+            <span className="field__label">Start column</span>
+            <input {...control} className="field__input" type="number" inputMode="numeric" min={0} max={maxColumns - 1} value={column}
+              disabled={Boolean(busy) || size === "row"} onChange={event => { clear(); setColumn(event.target.value); }} />
+          </label>}
+        </Explained> : <Explained id="microscope.tensors.index">
+          {control => <label className="field">
+            <span className="field__label">Start index</span>
+            <input {...control} className="field__input" type="number" inputMode="numeric" min={0} max={maxColumns - 1} value={column}
+              disabled={Boolean(busy) || size === "row"} onChange={event => { clear(); setColumn(event.target.value); }} />
+          </label>}
+        </Explained>}
+        <Explained id="microscope.tensors.size">
+          {control => <label className="field">
           <span className="field__label">Window size</span>
-          <select className="field__input" value={size} disabled={Boolean(busy)}
+          <select {...control} className="field__input" value={size} disabled={Boolean(busy)}
             onChange={event => {
               clear();
               const choice = event.target.value;
@@ -269,9 +289,12 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
             {size === "row" && !canReadRow && <option value="row" disabled>Previous row size unavailable</option>}
             {steps.map(edge => <option key={edge} value={edge}>{matrix ? `Up to ${edge} × ${edge}` : `Up to ${edge} values`}</option>)}
           </select>
-        </label>
+          </label>}
+        </Explained>
       </>}
-      <button className="button button--primary" type="submit" disabled={!valid || Boolean(busy)}>Show values</button>
+      <Explained action="microscope.tensors.show">
+        {control => <button {...control} className="button button--primary" type="submit" disabled={!valid || Boolean(busy)}>Show values</button>}
+      </Explained>
     </form>
     {!valid && playbackDraft && <p role="status">Choose coordinates and a window size available in this saved tensor.</p>}
     <p className="tensor-muted">{matrix
@@ -279,15 +302,15 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
       : tensor.shape.length ? `Indices run from 0 to ${maxColumns - 1}.` : "This scalar has one value."}</p>
     {(maxRows > windowRows || maxColumns > windowColumns) && <div className="tensor-cluster" role="group" aria-label="Move the window">
       {maxRows > windowRows && <>
-        <button className="button button--small" type="button" disabled={!valid || Boolean(busy) || r === 0}
+        <button className="button button--small" type="button" data-no-explain="paging" disabled={!valid || Boolean(busy) || r === 0}
           onClick={() => move("row", Math.max(0, r - windowRows))}>Previous rows</button>
-        <button className="button button--small" type="button" disabled={!valid || Boolean(busy) || r + windowRows >= maxRows}
+        <button className="button button--small" type="button" data-no-explain="paging" disabled={!valid || Boolean(busy) || r + windowRows >= maxRows}
           onClick={() => move("row", r + windowRows)}>Next rows</button>
       </>}
       {maxColumns > windowColumns && <>
-        <button className="button button--small" type="button" disabled={!valid || Boolean(busy) || c === 0}
+        <button className="button button--small" type="button" data-no-explain="paging" disabled={!valid || Boolean(busy) || c === 0}
           onClick={() => move("column", Math.max(0, c - windowColumns))}>{matrix ? "Previous columns" : "Previous indices"}</button>
-        <button className="button button--small" type="button" disabled={!valid || Boolean(busy) || c + windowColumns >= maxColumns}
+        <button className="button button--small" type="button" data-no-explain="paging" disabled={!valid || Boolean(busy) || c + windowColumns >= maxColumns}
           onClick={() => move("column", c + windowColumns)}>{matrix ? "Next columns" : "Next indices"}</button>
       </>}
     </div>}
@@ -296,19 +319,23 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
     {result && <>
       <TensorReadout result={result} initialCell={cell} onCell={setCell} />
       <div className="tensor-cluster tensor-export">
-        <label className="field">
-          <span className="field__label">Download format</span>
-          <select className="field__input" value={format} disabled={Boolean(busy)}
-            onChange={event => { setDownloaded(false); setFormat(event.target.value as ExportFormat); }}>
-            <option value="npz">NumPy archive (.npz)</option>
-            <option value="csv">CSV (.csv)</option>
-            <option value="json">JSON (.json)</option>
-          </select>
-        </label>
-        <button className="button" type="button" disabled={Boolean(busy)}
-          onClick={() => void perform("export", { name: result.name, array: result.array, ...result.window })}>
-          {busy === "export" ? "Checking saved files…" : "Download window"}
-        </button>
+        <Explained id="microscope.tensors.format">
+          {control => <label className="field">
+            <span className="field__label">Download format</span>
+            <select {...control} className="field__input" value={format} disabled={Boolean(busy)}
+              onChange={event => { setDownloaded(false); setFormat(event.target.value as ExportFormat); }}>
+              <option value="npz">NumPy archive (.npz)</option>
+              <option value="csv">CSV (.csv)</option>
+              <option value="json">JSON (.json)</option>
+            </select>
+          </label>}
+        </Explained>
+        <Explained action="microscope.tensors.download">
+          {control => <button {...control} className="button" type="button" disabled={Boolean(busy)}
+            onClick={() => void perform("export", { name: result.name, array: result.array, ...result.window })}>
+            {busy === "export" ? "Checking saved files…" : "Download window"}
+          </button>}
+        </Explained>
         {downloaded && <span role="status">Window download started</span>}
       </div>
       <p className="tensor-muted">The download contains these coordinates and their saved revision details.
@@ -368,7 +395,7 @@ function VerifiedTensorPanel({ pair, onReopen, onPrivateRefusal, requestedTensor
     });
     return <Empty title="Requested tensor unavailable" hint="This saved build does not include the selected array."
       action={requestedTensor ? <Link replace={reply !== null} to={`/microscope?${search}`}>Browse saved tensors</Link> :
-        <button className="button button--small" type="button" onClick={() => {
+        <button className="button button--small" type="button" data-no-explain="navigation" onClick={() => {
           if (playbackDraft) playbackDraft.current = undefined;
           setForgetDraft(true);
         }}>Browse saved tensors</button>} />;

@@ -100,7 +100,7 @@ test("compares real saved GPTs and keeps validation and unrelated tasks honest",
   await page.getByRole("link", { name: "Compare starting weights with step 3" }).press("Enter");
   await expect(page).toHaveURL(new RegExp(`run=${a.id}&step=0&compare=3&view=tensors`));
   const weightRead = page.waitForResponse(response => response.url().endsWith("/api/model-tensors/window"));
-  await page.getByRole("button", { name: "Show values" }).press("Enter");
+  await page.getByRole("button", { name: "Show values", exact: true }).press("Enter");
   const pairedWeights = await weightRead;
   expect(pairedWeights.ok(), await pairedWeights.text()).toBeTruthy();
   const window: TensorWindow = await pairedWeights.json();

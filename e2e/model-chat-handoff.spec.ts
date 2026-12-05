@@ -270,7 +270,7 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
   await tokenLookup.getByRole("link", { name: "Open tok_emb.weight in Saved tensors" }).press("Enter");
   expect(new URL(page.url()).searchParams.get("reply")).toBe(replyKey);
   const tensors = page.getByRole("region", { name: "Saved tensors" });
-  await tensors.getByRole("button", { name: "Show values" }).press("Enter");
+  await tensors.getByRole("button", { name: "Show values", exact: true }).press("Enter");
   await tensors.getByText("Exact window values", { exact: true }).press("Enter");
   await expect(tensors.getByRole("table", { name: "Exact window values" })).toBeVisible();
 

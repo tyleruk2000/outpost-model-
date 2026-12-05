@@ -171,7 +171,7 @@ for (const custom of [false, true]) test(`inspects the saved ${custom ? "custom 
       await expect(page.getByRole("combobox", { name: "Tensor", exact: true })).toHaveValue("head.weight");
       expect(numbers).toEqual([]);
       const read = page.waitForResponse(response => new URL(response.url()).pathname === "/api/model-tensors/window");
-      await page.getByRole("button", { name: "Show values" }).press("Enter");
+      await page.getByRole("button", { name: "Show values", exact: true }).press("Enter");
       const result: TensorWindow = await (await read).json();
       expect(result.primary.values).toEqual(primary.tensors["head.weight"]!.window);
     } else {
@@ -249,7 +249,7 @@ for (const custom of [false, true]) test(`inspects the saved ${custom ? "custom 
       await expect(page.getByRole("combobox", { name: "Tensor", exact: true })).toHaveValue("tok_emb.weight");
       expect(numbers).toEqual([]);
       const read = page.waitForResponse(response => new URL(response.url()).pathname === "/api/model-tensors/window");
-      await page.getByRole("button", { name: "Show values" }).press("Enter");
+      await page.getByRole("button", { name: "Show values", exact: true }).press("Enter");
       const result: TensorWindow = await (await read).json();
       expect(result.primary.values).toEqual(snapshot.tensors["tok_emb.weight"]!.window);
       expect(result.comparison?.values).toEqual(primary.tensors["tok_emb.weight"]!.window);
@@ -402,7 +402,7 @@ test("follows a single saved occurrence through spatial attention, one exact wei
   await expect(page.getByRole("spinbutton", { name: "Start column" })).toHaveValue("0");
   expect(reads).toEqual(["/api/model-tensors/catalogue", "/api/model-prompt/observe", "/api/model-prompt/observe"]);
   const windowResponse = page.waitForResponse(response => new URL(response.url()).pathname === "/api/model-tensors/window");
-  await page.getByRole("button", { name: "Show values" }).press("Enter");
+  await page.getByRole("button", { name: "Show values", exact: true }).press("Enter");
   const window: TensorWindow = await (await windowResponse).json();
   expect(window.name).toBe(weight.name);
   expect(window.window).toMatchObject({ row: 36, column: 0 });
