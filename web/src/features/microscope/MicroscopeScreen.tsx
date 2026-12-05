@@ -299,7 +299,7 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
     setRetainedPositionCount(undefined);
     setPromptExpired(false);
   }, [promptDraft]);
-  const { progress, verifyAgain } = useSavedObservations({
+  const { progress, waitingFor, verifyAgain } = useSavedObservations({
     runId: run.id, step, compare, confirmPrivate: confirmed, pins, onPrivateRefusal, entry, frame: frameNavigation?.frame,
     catalogueFormats: `${run.checkpoints.includes(step)}:${compare === undefined ? "" : run.checkpoints.includes(compare)}`,
     primaryRevision: recorded?.point.revision ?? undefined,
@@ -362,6 +362,15 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
     readiness, open: (frame, position) => move(frame.step, { frame, position, replace: frame.step === step }),
   });
   const pausePlayback = playback.pause;
+  // Playback moves between saves; it never changes the stage. A stage change is the
+  // person choosing what to read (a tab, or Back), so like a reading-mode change it
+  // pauses playback and the stage they chose holds still. Play resumes from this step.
+  const shownStage = useRef(stage);
+  useEffect(() => {
+    if (shownStage.current === stage) return;
+    shownStage.current = stage;
+    pausePlayback();
+  }, [pausePlayback, stage]);
   const expirePrompt = useCallback((deadline: number) => {
     const currentDeadline = promptDraft.current?.expires ?? promptPlayback.current?.expires ?? frameInput.current?.draft.expires;
     if (currentDeadline !== deadline) return;
@@ -508,14 +517,16 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
       onStep={chooseStep} toggle={pauseOrPlay} />}
     {playback.error !== undefined && <ErrorState error={playback.error} />}
     {view === "prompt" && promptExpired && <p role="status">The retained prompt has expired. Enter another input to follow it.</p>}
-    {!progress && <Loading label="Checking selected saved step" />}
+    {!progress && <Loading label={waitingFor === "primary"
+      ? "Waiting for an earlier saved model read to finish" : "Checking selected saved step"} />}
     {primaryResult && "error" in primaryResult &&
       <ObservationError error={primaryResult.error} step={step} retry={verifyAgain} reopen={recorded ? undefined : reopen} />}
     {primary && <SavedState run={run} manifest={primary.manifest} onRefresh={checkingComparison || view ? undefined : () => {
       playback.pause();
       verifyAgain();
     }} />}
-    {checkingComparison && <Loading label="Checking comparison step" />}
+    {checkingComparison && <Loading label={waitingFor === "comparison"
+      ? "Waiting for an earlier saved model read to finish" : "Checking comparison step"} />}
     {compare !== undefined && comparisonResult && "error" in comparisonResult && <>
       <h2 className="microscope-comparison-error">Could not verify comparison step {compare}</h2>
       <ObservationError error={comparisonResult.error} step={compare} retry={verifyAgain} reopen={reopen} />

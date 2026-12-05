@@ -2,12 +2,13 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunInfo } from "../../api/types";
 import { appRoutes } from "../../app/routes";
 import { fakeEventSource, fakeFetch, type Route, type Routes } from "../../test/fakes";
 import { testQueryClient } from "../../test/render";
 import { catalogueFixture } from "./architecture/architectureFixtures";
+import { BUSY_RETRY_DELAYS_MS } from "./useSavedObservations";
 
 const id = "0123456789ab";
 const otherId = "123456789abc";
@@ -73,6 +74,11 @@ function refusal(code: string, message: string, status = 409): Route {
 const primary = () => screen.getByRole("combobox", { name: "Saved step" });
 const secondary = () => screen.getByRole("combobox", { name: "Compare with" });
 const summary = () => screen.getByRole("region", { name: "Saved model state" });
+/** Every read a busy selection makes before it shows the refusal: the first and each retry. */
+const BUSY_READS = BUSY_RETRY_DELAYS_MS.length + 1;
+const BUSY_WAIT_MS = BUSY_RETRY_DELAYS_MS.reduce((total, delay) => total + delay, 0);
+/** Run fake timers forward, letting each read settle between them. */
+const flush = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   fakeEventSource();
@@ -340,7 +346,7 @@ describe("the microscope route", () => {
     expect(within(summary()).getByText("120,003 bytes")).toBeVisible();
   });
 
-  it("reopens a private selected save only when asked after an earlier read leaves it busy", async () => {
+  it("reopens a private selected save only when asked after an earlier read keeps it busy past the retries", async () => {
     const held = pending();
     const calls: Array<ReturnType<typeof body>> = [];
     let firstSignal: AbortSignal | null | undefined;
@@ -361,45 +367,141 @@ describe("the microscope route", () => {
     expect(calls).toEqual([]);
     await user.click(consent);
     await waitFor(() => expect(calls).toEqual([{ step: 0, confirm_private: true }]));
-    await user.selectOptions(primary(), "3");
-    const retry = await screen.findByRole("button", { name: "Try selected save again" });
+    vi.useFakeTimers();
+    try {
+      fireEvent.change(primary(), { target: { value: "3" } });
+      await flush(BUSY_WAIT_MS);
+    } finally {
+      vi.useRealTimers();
+    }
+    const retry = screen.getByRole("button", { name: "Try selected save again" });
     expect(firstSignal?.aborted).toBe(true);
     expect(consent).toBeChecked();
-    expect(calls).toEqual([{ step: 0, confirm_private: true }, { step: 3, confirm_private: true }]);
+    expect(calls).toEqual([{ step: 0, confirm_private: true }, ...Array(BUSY_READS).fill({ step: 3, confirm_private: true })]);
     expect(screen.queryByRole("region", { name: "Saved model state" })).not.toBeInTheDocument();
 
     reading = false;
     await act(() => held.resolve({ body: saved(0) }));
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1 + BUSY_READS);
     retry.focus();
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("heading", { name: "Saved step 3" })).toBeVisible();
     expect(calls).toEqual([
-      { step: 0, confirm_private: true }, { step: 3, confirm_private: true }, { step: 3, confirm_private: true },
+      { step: 0, confirm_private: true }, ...Array(BUSY_READS + 1).fill({ step: 3, confirm_private: true }),
     ]);
     expect(screen.queryByRole("heading", { name: "Before training — saved step 0" })).not.toBeInTheDocument();
   });
 
-  it("pins on refresh, retries busy once per action and requires reopening stale evidence", async () => {
+  it("pins on refresh, retries busy a bounded number of times per action and requires reopening stale evidence", async () => {
     const calls: Array<ReturnType<typeof body>> = [];
     const user = userEvent.setup();
+    const changedAt = 2 + BUSY_READS;
     setup(`${route}&step=0`, [run()], init => {
       calls.push(body(init));
-      if (calls.length === 2) return refusal("model_state_busy", "Another inspection is in progress.");
-      if (calls.length === 3) return refusal("checkpoint_changed", "The saved file changed.");
-      return { body: { ...saved(0), ...(calls.length > 3 ? { revision: "f".repeat(64) } : {}) } };
+      if (calls.length > 1 && calls.length < changedAt) return refusal("model_state_busy", "Another inspection is in progress.");
+      if (calls.length === changedAt) return refusal("checkpoint_changed", "The saved file changed.");
+      return { body: { ...saved(0), ...(calls.length > changedAt ? { revision: "f".repeat(64) } : {}) } };
     });
     await screen.findByRole("heading", { name: "Before training — saved step 0" });
-    await user.click(screen.getByRole("button", { name: "Verify saved state again" }));
-    expect(await screen.findByText("Another inspection is in progress.")).toBeVisible();
-    expect(calls).toHaveLength(2);
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Verify saved state again" }));
+      await flush(BUSY_WAIT_MS);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(screen.getByText("Another inspection is in progress.")).toBeVisible();
+    expect(calls).toHaveLength(1 + BUSY_READS);
     await user.click(screen.getByRole("button", { name: "Try selected save again" }));
     expect(await screen.findByText("The saved file changed.")).toBeVisible();
-    expect(calls.slice(1).map(call => call.expected_revision)).toEqual([revision(0), revision(0)]);
+    expect(calls.slice(1).map(call => call.expected_revision)).toEqual(Array(BUSY_READS + 1).fill(revision(0)));
     expect(screen.queryByRole("region", { name: "Saved model state" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Reopen step 0" }));
     expect(await screen.findByRole("heading", { name: "Before training — saved step 0" })).toBeVisible();
     expect(calls.at(-1)).toEqual({ step: 0, confirm_private: false });
+  });
+
+  describe("when an earlier read still holds the server's one inspection slot", () => {
+    const busy = () => refusal("model_state_busy", "Another inspection is in progress.");
+    /** Step 3's read holds the slot until `held` resolves, as the server does after a browser cancels it. */
+    function slot(answer: (step: number, taken: boolean) => Route | undefined) {
+      const held = pending();
+      const calls: number[] = [];
+      let taken = false;
+      setup(`${route}&step=0`, [run()], init => {
+        const { step } = body(init);
+        calls.push(step);
+        if (step === 3 && calls.filter(value => value === 3).length === 1) {
+          taken = true;
+          return held.reply.then(reply => { taken = false; return reply; });
+        }
+        return answer(step, taken) ?? { body: saved(step) };
+      });
+      return { calls, release: () => held.resolve({ body: saved(3) }) };
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("waits for the earlier read and then shows the newest step without being asked", async () => {
+      const { calls, release } = slot((step, taken) => step === 6 && taken ? busy() : undefined);
+      await screen.findByRole("heading", { name: "Before training — saved step 0" });
+      vi.useFakeTimers();
+      fireEvent.change(primary(), { target: { value: "3" } });
+      await flush();
+      fireEvent.change(primary(), { target: { value: "6" } });
+      await flush();
+      expect(calls).toEqual([0, 3, 6]);
+      expect(screen.getByText("Waiting for an earlier saved model read to finish…")).toBeVisible();
+      expect(screen.queryByRole("region", { name: "Saved model state" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Try selected save again" })).not.toBeInTheDocument();
+      release();
+      await flush(BUSY_RETRY_DELAYS_MS[0]);
+      expect(screen.getByRole("heading", { name: "Finished model — saved step 6" })).toBeVisible();
+      expect(screen.queryByText(/Waiting for an earlier saved model read/)).not.toBeInTheDocument();
+      expect(screen.queryByText("Another inspection is in progress.")).not.toBeInTheDocument();
+      await flush(BUSY_WAIT_MS);
+      expect(calls).toEqual([0, 3, 6, 6]);
+    });
+
+    it("shows the busy refusal and its retry button once the bounded retries are spent", async () => {
+      const { calls, release } = slot((step, taken) => step === 6 && taken ? busy() : undefined);
+      await screen.findByRole("heading", { name: "Before training — saved step 0" });
+      vi.useFakeTimers();
+      fireEvent.change(primary(), { target: { value: "3" } });
+      await flush();
+      fireEvent.change(primary(), { target: { value: "6" } });
+      await flush(BUSY_WAIT_MS);
+      expect(screen.getByText("Another inspection is in progress.")).toBeVisible();
+      expect(screen.queryByText(/Waiting for an earlier saved model read/)).not.toBeInTheDocument();
+      const retry = screen.getByRole("button", { name: "Try selected save again" });
+      expect(calls).toEqual([0, 3, ...Array(BUSY_READS).fill(6)]);
+      await flush(60_000);
+      expect(calls).toHaveLength(2 + BUSY_READS);
+      release();
+      fireEvent.click(retry);
+      await flush();
+      expect(screen.getByRole("heading", { name: "Finished model — saved step 6" })).toBeVisible();
+    });
+
+    it("never retries a selection the person has already left", async () => {
+      const { calls } = slot((step, taken) => step === 6 && taken ? busy() : undefined);
+      await screen.findByRole("heading", { name: "Before training — saved step 0" });
+      vi.useFakeTimers();
+      fireEvent.change(primary(), { target: { value: "3" } });
+      await flush();
+      fireEvent.change(primary(), { target: { value: "6" } });
+      await flush();
+      expect(calls).toEqual([0, 3, 6]);
+      fireEvent.change(primary(), { target: { value: "0" } });
+      await flush();
+      expect(screen.getByRole("heading", { name: "Before training — saved step 0" })).toBeVisible();
+      await flush(BUSY_WAIT_MS * 2);
+      expect(calls).toEqual([0, 3, 6, 0]);
+      expect(screen.getByRole("heading", { name: "Before training — saved step 0" })).toBeVisible();
+      expect(screen.queryByText("Another inspection is in progress.")).not.toBeInTheDocument();
+    });
   });
 
   it("shows a deleted comparison as a failure without moving the verified primary", async () => {
@@ -936,6 +1038,28 @@ it("keeps playing an explicitly pinned snapshot when a full save also occupies t
   await user.click(play);
   await waitFor(() => expect(requests.some(request => request.step === 3 && request.format === "snapshot")).toBe(true));
   expect(await screen.findByRole("heading", { name: "Finished model — saved step 6" }, { timeout: 4300 })).toBeVisible();
+}, 6000);
+
+it("pauses playback when the person chooses another stage, so the stage they read holds still", async () => {
+  const user = userEvent.setup();
+  const reads: number[] = [];
+  setup(`${route}&step=0`, [run()], init => {
+    reads.push(body(init).step);
+    return { body: saved(body(init).step) };
+  }, { [`POST /api/runs/${id}/model-frames`]: {
+    body: { run_id: id, frames: [0, 3, 6].map(step => ({ step, format: step === 3 ? "snapshot" : "checkpoint", stamp: "b".repeat(64) })) },
+  } });
+  const play = await screen.findByRole("button", { name: "Play saved steps" });
+  await waitFor(() => expect(play).toBeEnabled());
+  await user.click(play);
+  expect(await screen.findByRole("button", { name: "Pause playback" })).toBeVisible();
+  await user.click(screen.getByRole("tab", { name: "Token IDs" }));
+  expect(screen.getByRole("tab", { name: "Token IDs" })).toHaveAttribute("aria-selected", "true");
+  expect(await screen.findByRole("button", { name: "Play saved steps" })).toBeVisible();
+  const shown = reads.length;
+  await new Promise(resolve => setTimeout(resolve, 2_500));
+  expect(reads).toHaveLength(shown);
+  expect(screen.getByRole("tab", { name: "Token IDs" })).toHaveAttribute("aria-selected", "true");
 }, 6000);
 
 it("protects the two exact saved formats only after a deliberate action", async () => {
