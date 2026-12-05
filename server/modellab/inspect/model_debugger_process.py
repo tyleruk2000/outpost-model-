@@ -36,13 +36,15 @@ def _terminate(process: subprocess.Popen) -> None:
     process.wait()
 
 
-def _exchange(packet: bytes, archive: bytes, check_stop: Callable[[], None], timeout: float) -> bytes:
+def _exchange(packet: bytes, archive: bytes, check_stop: Callable[[], None], timeout: float, *,
+              worker: str | None = None, max_output: int | None = None) -> bytes:
     check_stop()
     parts = iter((memoryview(LENGTHS.pack(len(packet), len(archive))), memoryview(packet), memoryview(archive)))
     pending = next(parts)
     # Keep the inherited working directory out of module lookup. Only the
     # installed interpreter and the lab source path select the worker module.
-    program = [sys.executable, "-B", "-P", "-m", _WORKER]
+    program = [sys.executable, "-B", "-P", "-m", worker or _WORKER]
+    output_limit = MAX_RECORD_BYTES if max_output is None else max_output
     env = {
         "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
         "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
@@ -83,12 +85,12 @@ def _exchange(packet: bytes, archive: bytes, check_stop: Callable[[], None], tim
                                         child.stdin.close()
                             else:
                                 try:
-                                    chunk = os.read(key.fd, min(_CHUNK_BYTES, MAX_RECORD_BYTES + 1 - len(output)))
+                                    chunk = os.read(key.fd, min(_CHUNK_BYTES, output_limit + 1 - len(output)))
                                 except BlockingIOError:
                                     continue
                                 if not chunk:
                                     selector.unregister(read_fd)
-                                elif len(output) + len(chunk) > MAX_RECORD_BYTES:
+                                elif len(output) + len(chunk) > output_limit:
                                     raise failure("debugger_budget")
                                 else:
                                     output.extend(chunk)
