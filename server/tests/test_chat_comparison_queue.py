@@ -192,9 +192,11 @@ def test_normal_stop_callback_never_takes_worker_condition(final_run,monkeypatch
 
 
 from test_chat_tuning_custody import injected_lifecycle
+from prerequisites import needs_measured_mac, needs_optional_runtime
 
 
-@pytest.mark.parametrize('kind',['evaluation','device'])
+@pytest.mark.parametrize('kind',[pytest.param('evaluation',marks=needs_optional_runtime),
+                                  pytest.param('device',marks=[needs_measured_mac,needs_optional_runtime])])
 def test_service_retains_actual_failed_constructor_until_reap(final_run,injected_lifecycle,kind,tmp_path):
     import time
     ctx,_,_=final_run

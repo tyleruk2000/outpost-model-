@@ -8,6 +8,7 @@ import sys
 from types import SimpleNamespace
 import pytest
 from modellab.tuning import chat_evaluation as e, chat_device_probe as d, chat_process as p, chat_lesson_contract as c
+from prerequisites import needs_measured_mac, needs_optional_runtime
 
 @pytest.fixture
 def injected_lifecycle(tmp_path,monkeypatch):
@@ -62,6 +63,7 @@ def assert_recoverable(error,children):
     assert any('injected original probe failure' in text for text in chain)
 
 
+@needs_optional_runtime
 def test_evaluation_constructor_failure_retains_child_and_never_starts_tuned(injected_lifecycle,tmp_path):
     receipt,identity,saved,children,attempts=injected_lifecycle
     with pytest.raises(RuntimeError) as caught:
@@ -70,6 +72,8 @@ def test_evaluation_constructor_failure_retains_child_and_never_starts_tuned(inj
     assert_recoverable(caught.value,children)
 
 
+@needs_measured_mac
+@needs_optional_runtime
 def test_device_constructor_failure_retains_child(injected_lifecycle,tmp_path):
     receipt,_,_,children,_=injected_lifecycle
     with pytest.raises(RuntimeError) as caught:
