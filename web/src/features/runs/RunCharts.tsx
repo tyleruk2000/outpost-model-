@@ -269,7 +269,7 @@ export const UpdateSpeedChart = memo(function UpdateSpeedChart({ steps, selected
   return <div className="run-chart">
     <h2 className="section__title">Speed</h2>
     <LineChart series={speed} xLabel="Step" yLabel="Tokens per second" selectedMarkers={selectedMarkers} height={180} />
-    <p className="run-chart__note">Input positions divided by that update’s logged time, from preparing the batch through the weight adjustment. Evaluation and saving happen outside this interval.</p>
+    <p className="run-chart__note">Input positions divided by that update’s logged time, from preparing the batch through the weight adjustment. Evaluation and saving happen outside this interval, and so does recording gradients by layer when that setting is on.</p>
   </div>;
 });
 

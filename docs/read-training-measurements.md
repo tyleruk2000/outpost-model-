@@ -156,24 +156,47 @@ update interval.
 The layer table records each parameter's gradient only at each evaluation. To see the
 gradients layer by layer at every step while a run trains, turn on **Record gradients by
 layer** under **Where it runs** on Train. After each update the loop adds, for the
-embeddings, each block and the final layer norm, the square root of the sum of every
-gradient number squared (`layer_gradient_norms` in `server/modellab/training/loop.py`),
-as the optimiser used them, after clipping. The run's page draws them beside the loss.
+embeddings (with tied weights, the default, the output layer shares the token table, so
+its gradient is counted there), each block, the final layer norm, and the output layer
+when its weights are untied, the square root of the sum of every gradient number squared
+(`layer_gradient_norms` in `server/modellab/training/loop.py`), as the optimiser used
+them, after clipping. Clipping scales every gradient by one factor, so the ratios between
+layers are unchanged and only the absolute sizes are capped. The run's page draws them
+beside the loss.
+
+The run's step time and tokens per second leave this cost out: the loop takes a step's
+duration (`step_duration_s`) when the update finishes, before it records the norms.
 
 How much it costs was measured on 5 December 2026 on the owner's Mac (Apple M2 Max,
-the CPU, six PyTorch threads, the device Auto picks for both sizes), with a batch of 32
-windows and random token ids from a vocabulary of 100. Seven alternating repeats of 100
-training steps each, with and without the extra norms:
+macOS 15.6, PyTorch 2.15.0, the CPU, six PyTorch threads), with a batch of 32 windows of
+random token ids from a vocabulary of 100. Other agents were using the machine at the
+same time (load average about 5 to 6), so the times are rough. The command, run from the
+`server` folder:
 
-| Model | Parameters | Median time per step, off | Median time per step, on | Norms alone |
+    uv run python ../scripts/measure_layer_gradients.py
+
+`scripts/measure_layer_gradients.py` times whole steps with a wall clock: cutting the
+batch, the forward and backward passes, clipping, the AdamW update, the check for
+non-finite values and, when on, recording the norms. It trains a fresh model for 10
+untimed and 100 timed steps per block, seven repeats, alternating which setting goes
+first. Each figure is the median over the seven repeats of each repeat's median step,
+with the lowest and highest repeat in brackets. Its temporary data folder is removed
+afterwards.
+
+| Model | Parameters | Whole step, off | Whole step, on | Norms alone |
 | --- | --- | --- | --- | --- |
-| Tiny (2 layers, width 64, context 64) | 110,592 | 12.16 ms | 12.21 ms | 0.087 ms |
-| Small (4 layers, width 128, context 128) | 822,528 | 95.85 ms | 96.19 ms | 0.233 ms |
+| Tiny (2 layers, width 64, context 64) | 110,592 | 13.44 ms (13.22 to 15.10) | 13.67 ms (13.15 to 13.88) | 0.188 ms (0.182 to 0.192) |
+| Small (4 layers, width 128, context 128) | 822,528 | 97.04 ms (90.07 to 103.71) | 97.37 ms (91.96 to 101.44) | 1.710 ms (1.354 to 1.756) |
 
-The difference is about 0.4 per cent for both, smaller than the spread between repeats
-(12.00 to 12.71 ms for Tiny with the norms off). Other programs were running on the
-machine at the time. A graphics processor was not measured: there, reading the norms
-makes the CPU wait for the GPU once per step.
+Recording the norms alone took about 1.4 per cent of a Tiny step and 1.8 per cent of a
+Small one. The whole-step medians differ by 1.7 and 0.3 per cent, less than the spread
+between repeats, so on this machine the cost was too small to separate from the noise. A
+graphics processor was not measured: there, reading the norms makes the CPU wait for the
+GPU once per step.
+
+An earlier version of this table (12.16 and 12.21 ms for Tiny, 95.85 and 96.19 ms for
+Small) was produced without a committed script, and how its steps were timed was not
+recorded, so it has been replaced.
 
 A difference between two saved files can span many updates. It is displacement
 between those endpoints, not a sum of all movement along the route. A large

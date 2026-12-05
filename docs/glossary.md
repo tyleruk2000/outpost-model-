@@ -599,9 +599,10 @@ scaled down to it before the optimiser sees it; 0 switches clipping off. See
 
 ### Gradients by layer (Record gradients by layer, `record_layer_gradients`)
 
-*(setting)* The size (norm) of the gradients in each part of the model: the embeddings,
-each block and the final layer norm, recorded at every step when the setting is on, after
-clipping. Off by default. See
+*(setting)* The size (norm) of the gradients in each part of the model: the embeddings
+(with tied weights, the default, this includes the output layer's gradient), each block,
+the final layer norm, and the output layer when its weights are untied, recorded at every
+step when the setting is on, after clipping. Off by default. See
 [read training measurements](read-training-measurements.md#gradients-by-layer-live).
 
 ### Gradient norm

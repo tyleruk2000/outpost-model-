@@ -428,7 +428,7 @@ export const trainControls = {
   "train.gpt.record_layer_gradients": {
     kind: "setting",
     label: "Record gradients by layer",
-    short: "After each update, records one gradient size (norm) for the embeddings, each block and the final layer norm, after clipping, so the run's page draws them live beside the loss.",
+    short: "After each update, records one gradient size (norm) for the embeddings (with tied weights, the default, this includes the output layer's gradient), each block, the final layer norm, and the output layer when its weights are untied, after clipping, so the run's page draws them live beside the loss.",
     choices: [
       ["On", "Reads every gradient once more after each update and adds one number per layer to the step's record."],
       ["Off", "Ordinary training; the layer table still shows each parameter's gradient at each evaluation."],
@@ -438,7 +438,7 @@ export const trainControls = {
     range: "On or off, for any GPT run on any device. Runs made before the setting existed have no per-step layer norms.",
     term: "Gradients by layer",
     measured: {
-      recorded: "On the owner's Mac (Apple M2 Max, CPU), the median step took 12.16 ms off and 12.21 ms on for Tiny, and 95.85 ms off and 96.19 ms on for Small: about 0.4 per cent. A graphics processor was not measured.",
+      recorded: "On the owner's Mac (Apple M2 Max, CPU, other work running), recording the norms alone took 0.19 ms of a 13.4 ms Tiny step and 1.7 ms of a 97 ms Small step, about 2 per cent or less; the whole-step medians differed by less than the spread between repeats. The run page's step time leaves this cost out. A graphics processor was not measured.",
       where: `docs/read-training-measurements.md: "Gradients by layer, live"`,
     },
     source: "server/modellab/training/loop.py layer_gradient_norms, train_gpt; server/modellab/kinds/gpt_kind.py FIELDS",

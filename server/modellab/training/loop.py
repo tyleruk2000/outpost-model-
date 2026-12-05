@@ -363,7 +363,9 @@ def layer_stats(model: GPT) -> list[dict]:
 def layer_gradient_norms(model: GPT) -> dict[str, float]:
     """The size of the latest gradients in each part of the model, by layer.
 
-    For each part (the embeddings, each block, the final layer norm), the square root of
+    For each part (the embeddings, each block, the final layer norm, and "output" when
+    the head's weights are untied; tied, the head's gradient is summed into
+    `tok_emb.weight`, so it counts in the embeddings), the square root of
     the sum of every gradient number squared, the same sum `clip_gradients` takes for
     the whole model. Read after the update, so these are the gradients as the optimiser
     used them: after clipping. A part whose layers vanish from the gradient (very small

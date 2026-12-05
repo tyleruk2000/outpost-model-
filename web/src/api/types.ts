@@ -665,7 +665,10 @@ export interface GPTConfig {
 }
 
 /** A run's settings: any kind's, so a plain record; a GPT run's is a `GPTConfig`. */
-export type RunConfig = Record<string, unknown>;
+export type RunConfig = Record<string, unknown> & {
+  /** Record gradients by layer: `training/loop.py` adds `layer_grad_norms` to each step's row when true. */
+  record_layer_gradients?: boolean;
+};
 
 /** `training/runs.py` `RunInfo`: `GET /api/runs`, `GET /api/runs/{id}`, and every run action. */
 export interface RunInfo {

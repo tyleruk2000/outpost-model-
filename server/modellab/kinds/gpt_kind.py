@@ -379,11 +379,13 @@ FIELDS: list[dict] = [
     ),
     _field(
         "record_layer_gradients", "Record gradients by layer", "switch", False, None, None,
-        "After each update, record the size (norm) of the gradients in each layer, as the "
+        "After each update, record the size (norm) of the gradients in each part of the model: the "
+        "embeddings (with tied weights, the default, this includes the output layer's gradient), each "
+        "block, the final layer norm, and the output layer when its weights are untied, as the "
         "optimiser used them after clipping, so the run's page can draw them live beside the loss.",
         "Leave off for ordinary training; the layer table still shows them at each evaluation.",
         "Each step reads every gradient once more: measured on the lab's M2 Max on the CPU, about "
-        "0.4 per cent more time for a Tiny or a Small step.",
+        "2 per cent or less of a Tiny or a Small step. The run page's step time leaves it out.",
         group="Where it runs",
     ),
     _field(

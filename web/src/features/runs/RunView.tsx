@@ -248,7 +248,8 @@ export function RunView() {
           />
           {info.kind === "gpt" && <LossComparison steps={steps} evals={evals} vocabSize={tokeniser.data?.vocab_size ?? null}
             vocabLoading={tokeniser.isLoading} />}
-          {info.kind === "gpt" && <LayerGradientsChart steps={steps} runId={info.id} />}
+          {info.kind === "gpt" && <LayerGradientsChart steps={steps} runId={info.id}
+            recording={info.config.record_layer_gradients === true} status={info.status} />}
         </RunSection>
         {steps.length > 0 && <>
           <RunSection title="Learning rate" topic="learning_rate">
