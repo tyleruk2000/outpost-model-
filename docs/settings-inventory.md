@@ -67,13 +67,91 @@ described first.
   shows, pages, selects, discloses or navigates; reading from the lab's own server to show
   something (a status, a preview, a deletion preview) is counted as showing.
 - **Method, honestly.** Every entry was written from the source: the control, through
-  `web/src/api`, to the line in `server/modellab` where the value takes effect. No screen
-  has yet been walked in a browser against the entries; the screens' own tests and the
-  end-to-end suite draw them, which checks the wiring, not the wording.
+  `web/src/api`, to the line in `server/modellab` where the value takes effect. On
+  5 December every screen this machine can reach was also walked in a real browser (see
+  "Browser walk" below): that checks that each linked control shows its line, opens its
+  help by keyboard and fits at 390 px, and how the screen reads. It does not check that
+  the wording is true; that is still the source review's job. Screens that need the Mac's
+  GPT-2 or Qwen files, MiniLM assets, Docker, Ollama, network mode or a network download
+  were reached only in their empty or unavailable state, or not at all; the walk says which.
 
 The rest of this record is the audit as read on 5 December, kept for the line-by-line
 findings that the remaining screens will be explained from. The help pattern names
 (H1 to H9) and the gaps describe the app before the mechanism above.
+
+## Browser walk (5 December 2026)
+
+**Method.** The web app was built (`pnpm --dir web build`; once before the fixes below and once after) and served by its own
+server on a spare loopback port with a temporary data folder, as the end-to-end suite does;
+the owner's lab and `data/` were not used. Real small fixtures were made through the app's
+own API: two datasets of authored text, a character tokeniser, two Tiny GPT runs (6 and 3
+steps), a bigram model, a Tiny laboratory run, a knowledge snapshot, search and answer
+comparison, and a debugger capture. Playwright scripts (kept outside the repository) opened
+each state at 1440 px and 390 px, in the Light and Dark themes, with every `<details>`
+opened, and for every visible element with `data-explain` or `data-action` checked: (a) its
+`aria-describedby` names a visible short line inside the `ControlHelp` for the same id;
+(b) the help button opens by Enter, the panel shows the detail, Escape closes it and focus
+returns to the button (Light theme, both widths); (c) the page is no wider than 390 px with
+help closed and with each help open; (d) the short line is not clipped, off screen or over
+its control; (e) the control's accessible name is its entry's label (or a choice, or the
+label followed by what tells it apart). It also listed every visible interactive element
+with no link and no `data-no-explain`. Full-page screenshots at both widths were read by eye.
+
+**Totals.** 119 screen states were reached, each at 1440 px and 390 px, in the Light and Dark
+themes (the lesson pages, the microscope stages and the knowledge Ollama state in Light only). 375 registry ids were seen live (the theme switch aside), about 5,600 control
+checks in all, and about 2,300 help panels were opened by keyboard. On the build after the
+fixes below, every visible linked control had its own visible short line, every help opened
+with Enter and closed with Escape back to its button, and no state scrolled sideways at
+390 px with help closed or open. The checks that still flag something are listed in the
+table as accepted, with the reason. The fixes added seven entries to the counts under "Where it stands"
+(four Tiny laboratory buttons, one Explore button, one debugger button and the coding
+laboratory's editor, which the inventory script now sees as the wrapper `PythonEditor`),
+and gave a button's entry an optional `technical` field, shown as "In detail", so its
+visible line can stay one or two sentences.
+
+**What was found and done.**
+
+| Screen / state | Reached? | Controls found live | Problems found | Fixed / ticket |
+|---|---|---|---|---|
+| Datasets list and detail (Overview, View data, Statistics, Build report, Pipeline, Export) | Yes | 10 | None | – |
+| New dataset: each of the 10 source types, Hugging Face tab, cleaning steps, processor, private mark | Yes | 42 | Make dataset's line was a 9-line paragraph; Cancel stretched to that height; at 390 px the two squeezed side by side; checkbox lines started under the box, not the label; Read this passage's line was 354 characters | Fixed: `bbe5442` (layout), `436cf0a` (lines) |
+| Tokenisers: list, detail, new (character and byte-pair), compare | Yes | 13 | Make tokeniser's line was 374 characters | Fixed: `436cf0a` |
+| Train: GPT, embedding, MiniLM, experiments, lesson | Yes | 47 | None in the controls. `/api/schedule/preview` answered 404 on this server: the schedule preview is being built by other work | Not this walk's |
+| Fine-tuning (saved lab model; local GPT-2 without its files) and chat tuning setup | Form and unavailable states only | 13 | None | – |
+| Runs: list, run page, one-step, timeline, compare of two runs | Yes | 25 | None | – |
+| Explore, every panel opened | Yes | 40 | First checkpoint / First saved step against the last changed name with one help; per-part buttons (Switch off …, Copy … as a list, attribution bars) are named for their part, not exactly the entry label | Fixed: `d4b53df`. Per-part names accepted: one help for alike buttons, each name says which part |
+| Chat: empty, sampling opened, after a reply | Yes | 17 | Send and Run both replies stretched across the column | Fixed: `bbe5442` |
+| N-gram lab: fit form, saved model | Yes | 21 | None | – |
+| Embeddings: start, field-station example, own documents; inspect and evaluate empty | Partly (no trained encoder) | 9 | None | – |
+| Knowledge: stages 1 to 4 with the native GPT, Ollama chosen, practice, changed note | Yes (Ollama not running) | 39 | Pin answer model, Preview model input and Compare answers stretched across their columns (they read as text boxes); Temperature and the two Generate lines were paragraphs | Fixed: `bbe5442`, `436cf0a` |
+| Tiny laboratory: new, initialised, step 0 open, a captured update, a checkpoint-only step | Yes | 22 | Open and Inspect buttons changed name (six names) with one help each (lab-12e item 6); capture line 549 characters | Fixed: `8997bba` |
+| Microscope: 9 stages, 8 views, the debugger before and after a capture | Yes | 44 | Debugger fields in 9 narrow columns, lines wrapping a few words at a time; Capture next update / Run a new capture shared one help; Play's line drawn below the timeline, away from its button; opening Learning controls and weight charts at 390 px made the page 622 px wide; Play / Pause is one toggle with one help | Fixed: `e0d56b7`, `e86b7b2`. Play / Pause accepted as one toggle |
+| Coding laboratory, runner off | Yes | 5 | The Python editor (drawn by CodeMirror) had no explanation: the inventory script cannot see it | Fixed: `14df64a`. The check still flags its line as overlapping because CodeMirror's text element is taller than its scroll box; the screenshot shows the line clear below the editor |
+| Learning path (11 lessons), Follow one example, Guides and a guide | Yes | 18 | None | – |
+| Recorder: setup screen live; the other views through the end-to-end suite's protocol fixtures | Setup live; rest with fixtures | 7 live | None. Export exact capture and both Download exact request / response bytes are real links (`<a href>`, `data-action`, line linked) and each produced a download in Chromium at 390 and 1280 px, Light and Dark (lab-12e item 7) | Confirmed |
+| Downloads (empty), Storage, Map, Resources, Settings | Yes | 16 | Add location and Test speed stretched across the column; Test speed's line was 445 characters | Fixed: `bbe5442`, `5f3c567` |
+| Every screen | – | – | Explore's Surprise rows (`BarList`) carry no `data-no-explain` in the page: their exemption is recorded at the call site, so the walk's unmarked-control check lists them | Accepted: the drift test covers the call site |
+| Every screen | – | – | The theme switch's line takes three small lines in the header at 1440 px; the New dataset form's own "Choose by where the text is now" help repeats Source type's line | Not changed; noted for a later tidy |
+
+**Not reached, and why.**
+
+- **Fine-tuning a local GPT-2 and chat tuning past setup:** need the Mac's GPT-2 and Qwen
+  model files, which this disposable data folder does not have; their forms were reached in
+  the unavailable state.
+- **MiniLM adaptation runs and MiniLM search:** need the MiniLM assets; the form was reached.
+- **Embeddings inspect and evaluate with a trained encoder:** no encoder was trained in the
+  walk; their empty states were reached.
+- **Anything that talks to Ollama:** the knowledge Ollama model list and pins, practice
+  answers, changed-note pins, and the recorder's real sessions. Ollama was not running.
+- **Coding runner (Run, Debug, step buttons, console):** needs Docker and
+  `MODELLAB_CODING_RUNNER=1`; the editor and unlock form were reached.
+- **Recorder beyond its setup screen, live:** needs Docker and Ollama; reached only with the
+  end-to-end suite's protocol fixtures.
+- **Access (sign-in) page:** shown only in network mode; this server ran locally.
+- **Downloads with items, Hugging Face, web address, public text and website sources past
+  their forms:** would connect out; the forms were reached and nothing was fetched.
+- **Storage with a second location and a speed result, the settings reset confirmation,
+  deletions:** not pressed, to keep the walk from writing 256 MB or deleting.
 
 ## How this was counted
 
@@ -146,8 +224,8 @@ findings that the remaining screens will be explained from. The help pattern nam
   records.
 - **Coverage:** **source only, throughout.** No screen was rendered for this step; the app
   and the browser were not started. A screen's "Reached" line says how the route and
-  component chain were worked out from `web/src/app/routes.tsx` and the components. A later
-  step walks every screen in the browser against this list.
+  component chain were worked out from `web/src/app/routes.tsx` and the components. The
+  browser walk above came after this audit and is reported separately.
 - **Line numbers** are as read on 5 December. Other work was editing `features/chat`,
   `features/microscope`, `e2e/` and `server/tests/` at the same time, so lines there may
   already have moved; re-run the script to find them again.
