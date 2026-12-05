@@ -54,7 +54,7 @@ test("makes the real local Settings send a short test and opens ordinary Chat wi
     if (["POST", "PUT", "DELETE"].includes(event.method())) writes.push(`${event.method()} ${new URL(event.url()).pathname}`);
   });
   await page.goto("/settings");
-  const toggle = page.getByRole("switch", { name: "Chat API" });
+  const toggle = page.getByRole("switch", { name: "Chat API", exact: true });
   await expect(toggle).not.toBeChecked();
   await toggle.press("Space");
   await expect(toggle).toBeChecked();

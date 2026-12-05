@@ -68,7 +68,7 @@ test("ZIP selection makes a real dataset and Settings offers safe deletion previ
   await expect(page.getByLabel('Saved text on this page')).toContainText('A radio sends a signal.');
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Delete lab data' })).toBeVisible();
-  await page.getByRole('button', { name: 'Preview deletion' }).click();
-  await expect(page.getByRole('button', { name: 'Permanently delete lab data' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Preview deletion', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Permanently delete lab data', exact: true })).toBeDisabled();
   expect(errors).toEqual([]);
 });

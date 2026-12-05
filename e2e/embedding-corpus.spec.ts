@@ -347,12 +347,12 @@ test("previews a local source, imports sparse labels, refuses a stale save and r
     const resetter = await context.newPage();
     await resetter.goto("/settings");
     const reset = resetter.getByRole("region", { name: "Delete lab data" });
-    await reset.getByRole("button", { name: "Preview deletion" }).press("Enter");
+    await reset.getByRole("button", { name: "Preview deletion", exact: true }).press("Enter");
     await expect(reset.getByText("Embedding corpora, copied source text, questions and grades")).toBeVisible();
-    await reset.getByRole("textbox", { name: "Type DELETE MODEL LAB DATA to confirm" }).fill("DELETE MODEL LAB DATA");
+    await reset.getByRole("textbox", { name: "Type DELETE MODEL LAB DATA to confirm", exact: true }).fill("DELETE MODEL LAB DATA");
     await disposableLab(request);
     const resetResponse = resetter.waitForResponse(response => new URL(response.url()).pathname === "/api/settings/reset" && response.request().method() === "POST");
-    await reset.getByRole("button", { name: "Permanently delete lab data" }).press("Enter");
+    await reset.getByRole("button", { name: "Permanently delete lab data", exact: true }).press("Enter");
     const resetResult = await resetResponse;
     expect(resetResult.ok(), resetResult.ok() ? undefined : await resetResult.text()).toBeTruthy();
     await expect(page).toHaveURL("/settings");

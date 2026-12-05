@@ -287,7 +287,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
 
   await test.step("enable the local chat API and send one real completion", async () => {
     await mainNav(page).getByRole("link", { name: "Settings" }).click();
-    const apiSwitch = page.getByRole("switch", { name: "Chat API" });
+    const apiSwitch = page.getByRole("switch", { name: "Chat API", exact: true });
     await expect(apiSwitch).not.toBeChecked();
     await apiSwitch.press("Space");
     await expect(apiSwitch).toBeChecked();

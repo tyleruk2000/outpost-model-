@@ -422,10 +422,10 @@ test("previews and confirms a local data reset without accidental keyboard submi
   }).toBe(false);
   await page.goto("/settings");
   const section = page.getByRole("region", { name: "Delete lab data" });
-  await section.getByRole("button", { name: "Preview deletion" }).click();
-  const confirmation = section.getByRole("textbox", { name: "Type DELETE MODEL LAB DATA to confirm" });
+  await section.getByRole("button", { name: "Preview deletion", exact: true }).click();
+  const confirmation = section.getByRole("textbox", { name: "Type DELETE MODEL LAB DATA to confirm", exact: true });
   await expect(confirmation).toBeFocused();
-  const remove = section.getByRole("button", { name: "Permanently delete lab data" });
+  const remove = section.getByRole("button", { name: "Permanently delete lab data", exact: true });
   await expect(remove).toBeDisabled();
   await confirmation.fill("DELETE MODEL LAB DATA");
   await page.keyboard.press("Enter");
@@ -436,7 +436,7 @@ test("previews and confirms a local data reset without accidental keyboard submi
   expect(resetResult.ok(), resetResult.ok() ? undefined : await resetResult.text()).toBeTruthy();
   await expect.poll(async () => (await (await request.get("/api/datasets")).json()).length).toBe(0);
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-  await expect(section.getByRole("button", { name: "Preview deletion" })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Preview deletion", exact: true })).toBeVisible();
 });
 
 /** Wait for the measurement started by this keypress, even if a previous one is still charted. */

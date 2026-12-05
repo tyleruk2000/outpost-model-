@@ -4,6 +4,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { fakeFetch, type Route, type Routes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { SettingsScreen } from "./SettingsScreen";
 
@@ -59,6 +60,7 @@ it("posts exactly one chosen model and message with Send test message and shows 
   openSettings({ "POST /v1/chat/completions": completion });
   await user.selectOptions(await screen.findByRole("combobox", { name: "Model" }), secondModel);
   const message = screen.getByRole("textbox", { name: "Message" });
+  expectEveryControlExplained();
   await user.clear(message);
   expect(screen.getByRole("button", { name: "Send test message" })).toBeDisabled();
   await user.type(message, "Rain on");
@@ -228,7 +230,7 @@ it("binds private consent to the selected model and the recorded dataset", async
   });
   const send = await screen.findByRole("button", { name: "Send test message" });
   const models = screen.getByRole("combobox", { name: "Model" });
-  const consent = screen.getByRole("checkbox", { name: /use this private model/i });
+  const consent = screen.getByRole("checkbox", { name: /^use this private model$/i });
   expect(screen.getByText(/Travel diary.*word for word/i)).toBeVisible();
   expect(send).toBeDisabled();
   await user.click(consent);
@@ -241,7 +243,7 @@ it("binds private consent to the selected model and the recorded dataset", async
   expect(send).toBeDisabled();
   await user.click(consent);
   datasetId = "different-id";
-  await user.click(screen.getByRole("button", { name: /Refresh model names/ }));
+  await user.click(screen.getByRole("button", { name: "Refresh model names" }));
   await waitFor(() => expect(send).toBeDisabled());
   expect(requests).toHaveLength(1);
 });
@@ -259,7 +261,7 @@ it("never queues a private test message to send after a reconnect", async () => 
       throw new TypeError("Network unavailable");
     },
   });
-  const consent = await screen.findByRole("checkbox", { name: /use this private model/i });
+  const consent = await screen.findByRole("checkbox", { name: /^use this private model$/i });
   const send = screen.getByRole("button", { name: "Send test message" });
   try {
     await user.click(consent);

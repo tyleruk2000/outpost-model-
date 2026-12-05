@@ -2,6 +2,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { fakeFetch } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { ResetData } from "./ResetData";
 import { reloadAfterReset } from "../../api/resetNavigation";
@@ -33,8 +34,9 @@ it("requires preview and exact typing; Enter in the text box never deletes", asy
   await user.click(screen.getByRole("button", { name: "Preview deletion" }));
   expect(await screen.findByText("/lab/data")).toBeVisible();
   expect(screen.getByText(/original source files/i)).toBeVisible();
-  const input = screen.getByRole("textbox", { name: /type DELETE MODEL LAB DATA/i });
+  const input = screen.getByRole("textbox", { name: /^type DELETE MODEL LAB DATA to confirm$/i });
   const button = screen.getByRole("button", { name: "Permanently delete lab data" });
+  expectEveryControlExplained();
   expect(button).toBeDisabled();
   await user.type(input, "DELETE MODEL LAB DATA{Enter}");
   expect(remove).not.toHaveBeenCalled();
@@ -51,6 +53,8 @@ it("cancels a preview without submitting", async () => {
   renderWithApp(<ResetData />);
   await user.click(screen.getByRole("button", { name: "Preview deletion" }));
   expect(await screen.findByRole("textbox")).toHaveFocus();
+  await user.tab();
+  expect(screen.getByRole("button", { name: "Help with Type DELETE MODEL LAB DATA to confirm" })).toHaveFocus();
   await user.tab();
   expect(screen.getByRole("button", { name: "Keep my data" })).toHaveFocus();
   await user.keyboard("{Enter}");

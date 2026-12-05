@@ -5,6 +5,7 @@ import { systemQuery } from "../../api/queries";
 import { api } from "../../api/client";
 import type { ChatApiCompletion, ChatApiModels, LabSettings, PrivateModelWarning } from "../../api/types";
 import { ContextHelp } from "../../components/ContextHelp";
+import { Explained } from "../../components/ControlHelp";
 import { usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
@@ -42,17 +43,21 @@ function TryMessage({ model, warning, completionPath }: { model?: string; warnin
         sending.current = true;
         reply.mutate({ model, message, confirmed: consent.confirmed });
       }}>
-        <label className="field">
-          <span className="field__label">Message</span>
-          <textarea className="field__input" rows={2} value={message} onChange={(event) => setMessage(event.target.value)} />
-        </label>
+        <Explained id="settings.test.message">
+          {control => <label className="field">
+            <span className="field__label">Message</span>
+            <textarea {...control} className="field__input" rows={2} value={message} onChange={(event) => setMessage(event.target.value)} />
+          </label>}
+        </Explained>
         <ul id={testEffect} className="section__note">
           <li>Send one message to <code>{model}</code> through the lab’s chat API.</li>
           <li>This short connection test requests up to {testTokenLimit} new tokens. The reply may stop sooner. The model’s weights stay fixed.</li>
         </ul>
         {consent.notice}
-        <div><button type="submit" className="button button--primary" aria-describedby={testEffect}
-          disabled={consent.blocked || !message.trim()} aria-disabled={reply.isPending || undefined}>Send test message</button></div>
+        <Explained action="settings.test.send">
+          {control => <div><button type="submit" className="button button--primary" {...control} aria-describedby={`${testEffect} ${control["aria-describedby"]}`}
+            disabled={consent.blocked || !message.trim()} aria-disabled={reply.isPending || undefined}>Send test message</button></div>}
+        </Explained>
         <p className="section__note"><Link to="/chat">Open Chat</Link> for a normal conversation.</p>
       </form>}
       {reply.isPending && <Loading label={`Waiting for the reply from ${reply.variables.model}`} />}
@@ -84,9 +89,11 @@ function AvailableModels({ network }: { network: boolean }) {
     <section className="section settings-card" aria-labelledby="settings-models">
       <div className="section__header">
         <h2 className="section__title" id="settings-models">Available models</h2>
-        <button className="button button--small" type="button" aria-disabled={models.isFetching || undefined} onClick={() => {
-          if (!models.isFetching) void models.refetch({ cancelRefetch: false });
-        }}>Refresh model names</button>
+        <Explained action="settings.models.refresh">
+          {control => <button className="button button--small" type="button" {...control} aria-disabled={models.isFetching || undefined} onClick={() => {
+            if (!models.isFetching) void models.refetch({ cancelRefetch: false });
+          }}>Refresh model names</button>}
+        </Explained>
       </div>
       {models.isFetching && <Loading label="Loading model names" />}
       {models.isError && <ErrorState error={models.error} />}
@@ -95,7 +102,8 @@ function AvailableModels({ network }: { network: boolean }) {
           action={<Link to="/train">Train a model</Link>} />
       )}
       {current && (
-        <div className="field">
+        <Explained id="settings.models.model">
+        {control => <div className="field">
           <div className="context-help-row">
             <label className="field__label" htmlFor="settings-model-name">Model</label>
             <ContextHelp term="model names">
@@ -104,11 +112,12 @@ function AvailableModels({ network }: { network: boolean }) {
               <Link to={guideHref("docs/chat-and-generation.md", "try-the-compatible-api-in-a-terminal")}>Try the compatible API in a terminal</Link>
             </ContextHelp>
           </div>
-          <select id="settings-model-name" className="field__input field__input--mono" value={current} onChange={(event) => setSelected(event.target.value)}>
+          <select {...control} id="settings-model-name" className="field__input field__input--mono" value={current} onChange={(event) => setSelected(event.target.value)}>
             {names.map((name) => <option value={name} key={name}>{name}</option>)}
           </select>
           <p className="section__note">The server lists these names for other programs to call. A lab model name uses the latest eligible save when the request starts. A new save can change which weights it opens.</p>
-        </div>
+        </div>}
+        </Explained>
       )}
       <TryMessage completionPath={network ? "/api/settings/chat/completions" : "/v1/chat/completions"} model={current} warning={models.data?.data.find(model => model.id === current)?.privacy_warning} />
     </section>
@@ -149,13 +158,15 @@ export function SettingsScreen() {
             : "Switching this on lets any program on this computer list your models and use your processor to generate replies without a key."}
             {" "}The lab still checks the request’s host and origin. Private models still need explicit confirmation.
           </p>
-          {settings.data && <label className="choice">
-            <input type="checkbox" role="switch" checked={settings.data.openai_api} aria-disabled={change.isPending || undefined}
-              aria-label="Chat API" aria-describedby="chat-api-risk" onChange={(event) => {
-                if (!change.isPending) change.mutate(event.target.checked);
-              }} />
-            Chat API {settings.data.openai_api ? "on" : "off"}
-          </label>}
+          {settings.data && <Explained id="settings.chat_api.switch">
+            {control => <label className="choice">
+              <input type="checkbox" role="switch" {...control} checked={settings.data.openai_api} aria-disabled={change.isPending || undefined}
+                aria-label="Chat API" aria-describedby={`chat-api-risk ${control["aria-describedby"]}`} onChange={(event) => {
+                  if (!change.isPending) change.mutate(event.target.checked);
+                }} />
+              Chat API {settings.data.openai_api ? "on" : "off"}
+            </label>}
+          </Explained>}
           <dl className="facts"><div><dt>Address for another program</dt><dd><code>{address.href}</code></dd></div></dl>
         </>}
         {change.isPending && <Loading label="Saving the setting" />}
