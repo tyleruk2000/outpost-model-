@@ -55,6 +55,8 @@ RUN groupadd --gid 10001 modellab && \
 COPY --from=server-build /opt/venv /opt/venv
 COPY --from=server-build /app/server/modellab ./modellab
 COPY --from=web-build /app/web/dist /app/web/dist
+# The server checks the GPT-2 product policy at start-up.
+COPY runtime/gpt2_product /app/runtime/gpt2_product
 COPY LICENSE /app/LICENSE
 
 USER modellab

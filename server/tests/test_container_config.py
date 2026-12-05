@@ -48,6 +48,14 @@ def test_image_runs_as_an_unprivileged_user_with_a_data_volume():
     assert re.search(r'^VOLUME\s+\["/data"\]$', runtime, re.MULTILINE)
 
 
+def test_runtime_stage_has_the_policy_the_server_checks_at_start_up():
+    # GPT-2 fine-tuning reads this folder beside server/ when the app starts.
+    dockerfile = (ROOT / "Dockerfile").read_text().replace("\\\n", " ")
+    runtime = dockerfile.rsplit("\nFROM ", 1)[-1]
+    assert re.search(r"^COPY runtime/gpt2_product /app/runtime/gpt2_product$", runtime, re.MULTILINE)
+    assert re.search(r"^WORKDIR /app/server$", runtime, re.MULTILINE)
+
+
 def test_build_context_excludes_local_data_and_packages():
     patterns = set((ROOT / ".dockerignore").read_text().splitlines())
     assert {"data", "**/node_modules", "**/.venv", ".git", "**/.beads-credential-key"} <= patterns
