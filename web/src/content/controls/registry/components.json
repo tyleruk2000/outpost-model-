@@ -30,14 +30,14 @@
    "kind": "setting",
    "label": "Maximum new tokens",
    "short": "The most tokens one Chat reply may write. A reply can end sooner: at the first line break the model writes, or when you press Stop.",
-   "up": "Longer replies become possible. Each token is one more pass through the model, so a reply that uses the room takes proportionally longer.",
+   "up": "Longer replies become possible. Each token is one more pass through the model: with the key-value cache it runs only the new token, but once the text is longer than the context length every pass reruns the whole window, so later tokens can cost more. Time per token is not recorded in docs/experiments.md; Chat's Measure native inference option times your own replies.",
    "down": "Replies are cut off sooner, even in the middle of a word or sentence.",
    "defaultValue": "500 in Chat",
    "defaultWhy": "Chat's own text says: \"Up to 500 tokens per reply keeps a model that never writes a new line from running endlessly\" (web/src/features/chat/ChatView.tsx). The server's default when a request names none is 100 (server/modellab/chat/routes.py GenerateOptions).",
    "range": "Whole numbers from 1 to 500 (the server's MAX_NEW_TOKENS). A number outside is held at the nearest limit as you type, with no message; an empty field keeps the last value. Only Chat shows this field; Step through writes one token or 20 at a time.",
    "term": "Reply budget",
    "notMeasured": "No recorded experiment changes the reply length.",
-   "source": "server/modellab/chat/routes.py MAX_NEW_TOKENS; server/modellab/model/sampling.py generate (the loop runs at most this many times)"
+   "source": "server/modellab/chat/routes.py MAX_NEW_TOKENS; server/modellab/model/sampling.py generate (the loop runs at most this many times), _next_logits"
   },
   "components.generation.seed": {
    "kind": "setting",
@@ -50,7 +50,7 @@
     ],
     [
      "Another seed",
-     "Another sequence of random draws: different text, which is no more and no less likely to be good."
+     "Another sequence of random draws, which can give different text; when one token holds nearly all the probability the picks may be the same. No seed is better than another."
     ]
    ],
    "defaultValue": "0",
@@ -91,7 +91,7 @@
   },
   "components.run_by_hand.copy": {
    "kind": "action",
-   "label": "Copy these commands",
+   "label": "Copy",
    "does": "Copies the shell commands shown beside it to your clipboard, to paste into a terminal yourself. Nothing is sent or run from here.",
    "undo": "Nothing in the lab changes. The clipboard keeps the commands until you copy something else.",
    "connectsOut": false,
