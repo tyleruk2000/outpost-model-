@@ -142,6 +142,8 @@ function textOf(node, code) {
     if (node.type === "JSXElement") {
       const a = attrs(node.openingElement, code);
       if (a["aria-hidden"] === "true" || a["aria-hidden"] === true) return "";
+      // A control inside a label is not part of the label's name (its options are not).
+      if (NATIVE.has(jsxName(node.openingElement.name))) return "";
     }
     return node.children.map((child) => textOf(child, code)).join(" ");
   }
@@ -204,6 +206,7 @@ function scanFile(file) {
       if (name) {
         scope = [...stack, name];
         scope.labelText = stack.labelText;
+        scope.explained = stack.explained;
       }
     }
     if (node.type === "JSXElement") {
@@ -227,6 +230,10 @@ function scanFile(file) {
         const onClick = typeof a.onClick === "string" ? a.onClick : "";
         const component = scope.filter((name) => /^[A-Z]/.test(name)).at(-1) ?? scope.at(-1) ?? "(module)";
         const inWrapper = scope.some((name) => name in WRAPPERS) && !kind.startsWith("wrapper:");
+        // The link to the explanation registry (`web/src/content/controls`): a
+        // `data-explain` or `data-action` attribute on the control (an `explain` prop on
+        // a wrapper), or the `<Explained id=…>` or `<Explained action=…>` around it.
+        const enclosing = scope.explained ?? {};
         const record = {
           file: relative,
           line: lineOf(starts, node.start),
@@ -235,6 +242,9 @@ function scanFile(file) {
           label: squash(String(label)).slice(0, 120),
           describedBy: a["aria-describedby"] ?? null,
           inWrapper,
+          explain: a["data-explain"] ?? (tag in WRAPPERS ? a.explain : undefined) ?? enclosing.explain ?? null,
+          action: a["data-action"] ?? enclosing.action ?? null,
+          exempt: a["data-no-explain"] ?? null,
         };
         if (kind === "button") record.nav = navReason(a, record.label, onClick);
         if (role) record.role = role;
@@ -243,17 +253,59 @@ function scanFile(file) {
       if (tag === "label") {
         const labelScope = [...scope];
         labelScope.labelText = squash(textOf(node, code)).slice(0, 120);
+        labelScope.explained = scope.explained;
         for (const child of children(node)) visit(child, node, labelScope);
+        return;
+      }
+      if (tag === "Explained") {
+        const explainedScope = Object.assign([...scope], { labelText: scope.labelText });
+        explainedScope.explained = { explain: typeof a.id === "string" ? a.id : null, action: typeof a.action === "string" ? a.action : null };
+        for (const child of children(node)) visit(child, node, explainedScope);
         return;
       }
     }
     for (const child of children(node)) {
-      const next = Object.assign([...scope], { labelText: scope.labelText });
+      const next = Object.assign([...scope], { labelText: scope.labelText, explained: scope.explained });
       visit(child, node, next);
     }
   }
   visit(ast, null, []);
   return records;
+}
+
+/**
+ * Buttons left out of the explanation check without a mark in the source: they
+ * cannot act, because they are tabs, links, disclosures, help buttons or navigation
+ * calls. Every other button, and every native and role control, needs an entry in
+ * the registry, or a `data-no-explain` reason (buttons only), or a place on the
+ * pending list.
+ */
+const NEVER_ACTS = new Set(["tab", "link role", "disclosure (aria-expanded)", "help disclosure", "navigate()"]);
+
+/** The reasons a button may give in `data-no-explain="…"` for having no entry. */
+export const EXEMPT_REASONS = {
+  navigation: "goes to another screen or place on the page",
+  disclosure: "shows or hides something already on the page",
+  paging: "shows more or another page of a list already fetched",
+  view: "changes only what is shown, nothing saved and nothing started",
+  selection: "chooses which saved item, row or token to show, changing nothing saved and starting nothing",
+};
+
+/** Whether a record must be linked to the registry (or be on the pending list). */
+export function needsExplanation(record) {
+  if (record.type.startsWith("wrapper:")) return false; // the controls inside it are counted
+  if (record.type === "input:hidden") return false;
+  if (record.type === "button" && record.nav && NEVER_ACTS.has(record.nav)) return false;
+  return true;
+}
+
+/**
+ * A record's key for the pending list: stable when lines move, because it is the
+ * file, the enclosing component, the control's type and its label, without a line.
+ * Records that share a key are counted.
+ */
+export function recordKey(record) {
+  return `${record.file} :: ${record.component} :: ${record.type} :: ${record.label}`;
 }
 
 /** The feature folder a file belongs to: `features/<name>`, or `components`, `app`. */
