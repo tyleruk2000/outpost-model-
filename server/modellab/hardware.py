@@ -60,8 +60,10 @@ MIN_CPU_SECONDS = 0.1
 MAX_ROWS = 2000
 
 MPS_NOTE = (
-    "PyTorch has no way to ask how busy Apple's GPU is, or how hot, so the lab shows its memory only. "
-    "macOS shows how busy it is in Activity Monitor: Window, then GPU History."
+    "PyTorch has no way to ask how busy Apple's GPU is, or how hot, so on a Mac neither is measured. "
+    "The lab reads the GPU's memory only, from PyTorch's torch.mps counters: the bytes the lab's tensors occupy, "
+    "the bytes the Metal driver has allocated for the lab (cached blocks included) and Metal's recommended limit. "
+    "macOS shows how busy the GPU is in Activity Monitor: Window, then GPU History."
 )
 
 

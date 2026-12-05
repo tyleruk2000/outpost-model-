@@ -255,7 +255,7 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps, extern
             </>
           ) : (
             <p className="run-chart__note hardware__missing" role="note">
-              {gpuNote ?? (gpuKind === "mps" ? "PyTorch has no way to ask how busy Apple's GPU is. macOS shows it in Activity Monitor: Window, then GPU History." : CUDA_NO_USE)}
+              {gpuNote ?? (gpuKind === "mps" ? "PyTorch has no way to ask how busy Apple's GPU is, so on a Mac it is not measured; the lab reads the GPU's memory only. macOS shows how busy it is in Activity Monitor: Window, then GPU History." : CUDA_NO_USE)}
             </p>
           )}
         </div>
