@@ -11,7 +11,7 @@ import type { ControlExplanation } from "./types";
 
 const NO_REASON = "The code records no reason for this default.";
 const HANDOFF = "Opening keeps a frozen copy of this conversation in this tab's memory for up to 15 minutes, stops any reply still being written, then";
-const HANDOFF_UNDO = "Back returns to the frozen conversation. The reply that was being written stays stopped where it was.";
+const HANDOFF_UNDO = "Back returns to the frozen conversation for up to 15 minutes, unless the tab is closed or you go to an unrelated page first. The reply that was being written stays stopped where it was.";
 
 export const chatControls = {
   "chat.composer.message": {
@@ -47,9 +47,9 @@ export const chatControls = {
     kind: "action",
     label: "New conversation",
     does: "Clears the conversation on screen and stops any reply being written. It asks nothing first. The settings are kept.",
-    undo: "It cannot be undone: the conversation is kept nowhere else. Save reply as JSON first to keep a copy.",
+    undo: "It cannot be undone: the conversation is kept nowhere else, and any frozen copy kept for Back is discarded too. To keep a copy first, open the reply in Explore, the model microscope or playback and use Download reply JSON there.",
     connectsOut: false,
-    source: "web/src/features/chat/ChatView.tsx startAgain; web/src/features/chat/useConversation.ts clear",
+    source: "web/src/features/chat/ChatView.tsx startAgain; web/src/features/chat/useConversation.ts clear; web/src/features/chat/chatHandoff.ts clearChatHandoff",
   },
   "chat.view.inspect": {
     kind: "setting",
@@ -253,9 +253,9 @@ export const chatControls = {
     kind: "action",
     label: "Open reply JSON",
     does: "Reads the chosen file in the browser, checks it, keeps it as one recorded reply in this tab's memory, and opens it in Chat as a past conversation. Nothing is uploaded.",
-    undo: "Nothing is saved; closing the tab or opening another reply forgets it.",
+    undo: "Nothing is saved. The opened reply is forgotten after 15 minutes, when the tab closes, when another reply is opened, or when you go to a page other than Chat, Explore or the model microscope.",
     connectsOut: false,
-    source: "web/src/features/chat/PortableReplyActions.tsx PortableReplyImport; web/src/features/chat/chatHandoff.ts openChatHandoff",
+    source: "web/src/features/chat/PortableReplyActions.tsx PortableReplyImport; web/src/features/chat/chatHandoff.ts openChatHandoff, CHAT_HANDOFF_MS, revokeUnrelatedChatHandoff",
   },
   "chat.playback.speed": {
     kind: "setting",
