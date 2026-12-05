@@ -1029,9 +1029,17 @@ Its previous training does not establish performance on your own task. See
 
 ### Private dataset
 
-A dataset marked as containing private writing. The lab records the mark when it
-sets up a run with that dataset, so the warning also applies to an initial save.
-A model trained on the dataset may repeat parts of its writing word for word.
+A dataset marked as containing private writing. Exporting it needs a confirmation,
+and the export's README says it is private. The lab copies the mark into a run's record
+of what it trained on when it sets up a run with that dataset, so the mark also covers
+the run's initial save. While a run carries the mark, the lab's server refuses to
+generate text with its model, inspect it or serve it through the OpenAI-compatible API
+unless the request confirms (`confirm_private`; `require_private_training_confirmation`
+in `server/modellab/datasets/provenance.py`). The refusal warns that such a model may
+repeat parts of the writing word for word. The lab has not measured how often a model
+does; the nearest observation is the byte-pair run in "Characters against byte-pair
+tokens" (`docs/experiments.md`), whose samples held short phrases from the built-in
+sample it trained on.
 
 ### Profiling
 
