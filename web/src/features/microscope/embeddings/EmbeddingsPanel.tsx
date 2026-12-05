@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Explained } from "../../../components/ControlHelp";
 import { Link } from "react-router";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { formatCount } from "../../../components/format";
@@ -73,17 +74,17 @@ function ExactCoordinates({ frame, dimension, rank, pieces, selected, onSelect, 
         <thead><tr><th scope="col">Saved token</th>{Array.from({ length: dimension }, (_, i) =>
           <th scope="col" key={i}>PC {i + 1}{i >= rank && " (unavailable)"}</th>)}</tr></thead>
         <tbody>{visible.map(piece => <tr key={piece.id} data-selected={piece.id === selected}>
-          <th scope="row"><button className="button button--small" type="button" onClick={() => onSelect(piece.id)}
+          <th scope="row"><button className="button button--small" type="button" data-no-explain="selection" onClick={() => onSelect(piece.id)}
             aria-pressed={piece.id === selected}><TokenLabel piece={piece} /></button></th>
           {frame.coordinates[piece.id]!.slice(0, dimension).map((coordinate, i) => <td key={i}>{coordinate}</td>)}
         </tr>)}</tbody>
       </table>
     </div>
     <div className="embeddings-controls">
-      <button type="button" className="button button--small" disabled={busy || !current}
+      <button type="button" className="button button--small" data-no-explain="paging" disabled={busy || !current}
         onClick={() => void changePage(current - 1)}>Previous rows</button>
       <span role="status">Page {current + 1} of {count}</span>
-      <button type="button" className="button button--small" disabled={busy || current + 1 >= count}
+      <button type="button" className="button button--small" data-no-explain="paging" disabled={busy || current + 1 >= count}
         onClick={() => void changePage(current + 1)}>Next rows</button>
     </div>
   </div>;
@@ -113,7 +114,7 @@ function SavedToken({ evidence, receipt, title, openRow, verify, canRead, busy }
       {evidence.frames.map(frame => <article className="embeddings-card" key={frame.source.step}>
         <h4>{title(frame.source.step)}</h4>
         <p>{sourceFormat(frame.source)} · Row norm {formatAxis(frame.norm)}</p>
-        {openRow && <button type="button" className="button button--small" disabled={busy}
+        {openRow && <button type="button" className="button button--small" data-no-explain="navigation" disabled={busy}
           onClick={() => openRow(frame.source, evidence.token_id)}>Open saved tensor row {evidence.token_id} at step {frame.source.step}</button>}
         <button type="button" className="button button--small" disabled={busy}
           aria-expanded={rowsOpen.has(frame.source.step)} onClick={() => void toggleRow(frame.source.step)}>
@@ -273,10 +274,10 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow, pause
     <p role="status">Active frame: {title(active)}</p>
     <div className="embeddings-controls">
       <div className="embeddings-controls" role="group" aria-label="Map dimensions">
-        {([2, 3] as const).map(value => <button key={value} type="button" className="button button--small"
+        {([2, 3] as const).map(value => <button key={value} type="button" className="button button--small" data-no-explain="view"
           aria-pressed={value === dimension} disabled={service.claiming} onClick={() => void changeDimension(value)}>{value}D</button>)}
       </div>
-      <button ref={opener} type="button" className="button button--small" disabled={service.claiming}
+      <button ref={opener} type="button" className="button button--small" data-no-explain="disclosure" disabled={service.claiming}
         onClick={() => void expand()}>Expand embedding map</button>
       {service.claiming && <span role="status">Checking saved evidence…</span>}
     </div>
@@ -293,7 +294,7 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow, pause
     }}>
       <header className="embeddings-controls">
         <h3 id={dialogTitle}>Expanded embedding map</h3>
-        <button type="button" className="button" autoFocus onClick={() => dialog.current?.close()}>Close expanded map</button>
+        <button type="button" className="button" data-no-explain="disclosure" autoFocus onClick={() => dialog.current?.close()}>Close expanded map</button>
       </header>
       {expanded && <>
         <p id={`${graphHelp}-expanded`}>{cameraHelp}</p>
@@ -302,34 +303,38 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow, pause
       </>}
     </dialog>
     <div className="embeddings-card embeddings-token-picker">
-      <label className="field">
-        <span className="field__label">Find a token</span>
-        <input type="search" className="field__input" value={query}
-          placeholder="Text, ID or bytes" onChange={event => {
-            tableAttempt.current += 1;
-            setTableOpen(false);
-            setQuery(event.target.value);
-          }} />
-      </label>
+      <Explained id="microscope.embeddings.find">
+        {control => <label className="field">
+          <span className="field__label">Find a token</span>
+          <input {...control} type="search" className="field__input" value={query}
+            placeholder="Text, ID or bytes" onChange={event => {
+              tableAttempt.current += 1;
+              setTableOpen(false);
+              setQuery(event.target.value);
+            }} />
+        </label>}
+      </Explained>
       <p role="status">{formatCount(matching.length)} matching IDs{matching.length > 8 ? ", first eight below" : ""}.</p>
       <div className="embeddings-controls" role="group" aria-label="Matching token IDs">
-        {matching.slice(0, 8).map(piece => <button type="button" className="button button--small" key={piece.id}
+        {matching.slice(0, 8).map(piece => <button type="button" className="button button--small" data-no-explain="selection" key={piece.id}
           aria-label={`Select token ID ${piece.id}, ${pieceLabel(piece)}`} aria-pressed={selected === piece.id}
           disabled={service.claiming} onClick={() => void select(piece.id)}><TokenLabel piece={piece} /></button>)}
       </div>
       {selected !== undefined && <>
         <p>Selected <TokenLabel piece={receipt.pieces[selected]!} /></p>
-        {!evidence && <button type="button" className="button button--small" disabled={service.claiming}
-          onClick={() => void select(selected)}>Read this token at the active frame</button>}
+        {!evidence && <Explained action="microscope.embeddings.read_token">
+          {control => <button {...control} type="button" className="button button--small" disabled={service.claiming}
+            onClick={() => void select(selected)}>Read this token at the active frame</button>}
+        </Explained>}
       </>}
       <div className="embeddings-frame-grid">
         {groups.map((group, index) => <div className="embeddings-card embeddings-group" key={index}>
           <h4><span className="embeddings-group__mark" data-group={index} aria-hidden="true" />Group {index + 1}</h4>
-          <button type="button" className="button button--small"
+          <button type="button" className="button button--small" data-no-explain="view"
             disabled={selected === undefined || group.has(selected) || group.size >= groupLimit}
             onClick={() => selected !== undefined && groupChange(index, selected, true)}>Add selected token to group {index + 1}</button>
           {group.size > 0 && <ul>{[...group].map(id => <li key={id}><TokenLabel piece={receipt.pieces[id]!} />{" "}
-            <button type="button" className="button button--small" aria-label={`Remove ID ${id} from group ${index + 1}`}
+            <button type="button" className="button button--small" data-no-explain="view" aria-label={`Remove ID ${id} from group ${index + 1}`}
               onClick={() => groupChange(index, id, false)}>Remove</button></li>)}</ul>}
         </div>)}
       </div>
@@ -346,8 +351,10 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow, pause
           if (tableOpen) { setTableOpen(false); return; }
           void showCoordinates();
         }}>{tableOpen ? "Hide raw coordinates" : "Show raw coordinates"}</button>
-      <button type="button" className="button button--small" disabled={service.claiming}
-        onClick={() => void save()}>Download coordinates as JSON</button>
+      <Explained action="microscope.embeddings.download">
+        {control => <button {...control} type="button" className="button button--small" disabled={service.claiming}
+          onClick={() => void save()}>Download coordinates as JSON</button>}
+      </Explained>
     </div>
     {pair.primary.confirmPrivate && <p className="embeddings-caption">A download includes values from this private model.</p>}
     {tableOpen && <ExactCoordinates key={query} frame={activeFrame} dimension={dimension} rank={receipt.basis.rank} pieces={matching}
@@ -460,15 +467,17 @@ function SelectedEmbeddings({ pair, availableSteps, onPrivateRefusal, onReopen, 
     service.status.phase === "error" || service.status.phase === "cancelling" || !coherent ? "failed" : "ready");
   return <>
     <div className="embeddings-card embeddings-selection">
-      <label className="field">
-        <span className="field__label">Reference saved step</span>
-        <select className="field__input" value={reference} disabled={locked}
-          onChange={event => setReference(Number(event.target.value))}>
-          {!availableSteps.some(choice => choice.step === reference) &&
-            <option value={reference}>Reference step {reference} unavailable</option>}
-          {availableSteps.map(choice => <option key={choice.step} value={choice.step}>{choice.label}</option>)}
-        </select>
-      </label>
+      <Explained id="microscope.embeddings.reference">
+        {control => <label className="field">
+          <span className="field__label">Reference saved step</span>
+          <select {...control} className="field__input" value={reference} disabled={locked}
+            onChange={event => setReference(Number(event.target.value))}>
+            {!availableSteps.some(choice => choice.step === reference) &&
+              <option value={reference}>Reference step {reference} unavailable</option>}
+            {availableSteps.map(choice => <option key={choice.step} value={choice.step}>{choice.label}</option>)}
+          </select>
+        </label>}
+      </Explained>
       <p>Analyses include every token in up to four chosen saves. The reference stays fixed for those frames.</p>
       <details>
         <summary>Embedding analysis limits</summary>
@@ -479,32 +488,38 @@ function SelectedEmbeddings({ pair, availableSteps, onPrivateRefusal, onReopen, 
       <div className="embeddings-controls">
         <ul className="embeddings-step-list" aria-label="Chosen saves">{chosen.map(step => <li key={step}>
           {title(step)}{step === reference && " (reference)"}
-          {extras.includes(step) && <button className="button button--small" type="button" disabled={locked}
+          {extras.includes(step) && <button className="button button--small" type="button" data-no-explain="selection" disabled={locked}
             aria-label={`Remove step ${step} from playback`} onClick={() => setExtras(current => current.filter(item => item !== step))}>Remove</button>}
         </li>)}</ul>
       </div>
       {!!adding.length && <div className="embeddings-controls">
-        <label className="embeddings-field">
-          <span>Another saved frame</span>
-          <select className="field__input" value={additional} disabled={locked || chosen.length >= maxFrames}
-            onChange={event => setAdditional(event.target.value)}>
-            <option value="">Choose a saved step</option>
-            {adding.map(choice => <option key={choice.step} value={choice.step}>{choice.label}</option>)}
-          </select>
-        </label>
-        <button type="button" className="button button--small"
+        <Explained id="microscope.embeddings.frame">
+          {control => <label className="embeddings-field">
+            <span>Another saved frame</span>
+            <select {...control} className="field__input" value={additional} disabled={locked || chosen.length >= maxFrames}
+              onChange={event => setAdditional(event.target.value)}>
+              <option value="">Choose a saved step</option>
+              {adding.map(choice => <option key={choice.step} value={choice.step}>{choice.label}</option>)}
+            </select>
+          </label>}
+        </Explained>
+        <button type="button" className="button button--small" data-no-explain="selection"
           disabled={locked || chosen.length >= maxFrames || !adding.some(choice => String(choice.step) === additional)}
           onClick={() => { setExtras(current => [...current, Number(additional)]); setAdditional(""); }}>Add frame</button>
       </div>}
       {missing.length > 0 && <p role="alert">Unavailable saved steps: {missing.join(", ")}. Choose a saved reference or remove the missing extra.</p>}
       {chosen.length > maxFrames && <p role="alert">Choose no more than four saved steps.</p>}
       <div className="embeddings-controls">
-        <button type="button" className="button button--primary" disabled={locked || missing.length > 0 || chosen.length > maxFrames}
-          onClick={() => { setAnalysedSteps(chosen); void service.start(reference, chosen); }}>Analyse saved embeddings</button>
-        {active && <button type="button" className="button" onClick={() =>
-          void service.clear(service.status.phase === "ready" ? "Analysis cleared." : "The analysis was cancelled.")}>
-          {service.status.phase === "ready" ? "Clear analysis" : "Cancel analysis"}
-        </button>}
+        <Explained action="microscope.embeddings.analyse">
+          {control => <button {...control} type="button" className="button button--primary" disabled={locked || missing.length > 0 || chosen.length > maxFrames}
+            onClick={() => { setAnalysedSteps(chosen); void service.start(reference, chosen); }}>Analyse saved embeddings</button>}
+        </Explained>
+        {active && <Explained action="microscope.embeddings.clear">
+          {control => <button {...control} type="button" className="button" onClick={() =>
+            void service.clear(service.status.phase === "ready" ? "Analysis cleared." : "The analysis was cancelled.")}>
+            {service.status.phase === "ready" ? "Clear analysis" : "Cancel analysis"}
+          </button>}
+        </Explained>}
       </div>
     </div>
     {service.status.phase === "idle" && service.status.notice && <p role="status">{service.status.notice}</p>}
@@ -518,10 +533,12 @@ function SelectedEmbeddings({ pair, availableSteps, onPrivateRefusal, onReopen, 
       : <Loading label="Cancelling saved embedding analysis" />)}
     {service.status.phase === "error" && <>
       <ErrorState error={service.status.error} />
-      {canReopen && <button type="button" className="button button--small" onClick={() => {
-        service.reopen(failedStep);
-        onReopen?.(failedStep);
-      }}>Reopen saved step {failedStep}</button>}
+      {canReopen && <Explained action="microscope.saved.reopen">
+        {control => <button {...control} type="button" className="button button--small" onClick={() => {
+          service.reopen(failedStep);
+          onReopen?.(failedStep);
+        }}>{`Reopen saved step ${failedStep}`}</button>}
+      </Explained>}
     </>}
     {receipt && !missing.length && coherent && <WorkspaceProjection workspace={workspace} receipt={receipt} pair={pair}
       title={title} service={service} openTensorRow={openTensorRow} />}

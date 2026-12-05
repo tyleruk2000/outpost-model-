@@ -103,11 +103,11 @@ test("compares real saved vectors in 2D and 3D and plays only saved frames", asy
 
   await page.goto(`/microscope?run=${run.id}&step=0&compare=3&view=embeddings`);
   const panel = page.getByRole("region", { name: "Embedding maps" });
-  await expect(panel.getByRole("button", { name: "Analyse saved embeddings" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Analyse saved embeddings", exact: true })).toBeVisible();
   expect(calls).toEqual([]);
   await panel.getByRole("combobox", { name: "Another saved frame" }).selectOption("2");
   await panel.getByRole("button", { name: "Add frame" }).press("Enter");
-  await panel.getByRole("button", { name: "Analyse saved embeddings" }).press("Enter");
+  await panel.getByRole("button", { name: "Analyse saved embeddings", exact: true }).press("Enter");
   await expect.poll(() => receipt?.frames.length).toBe(3);
   const exact = receipt!;
   expect(starts).toHaveLength(1);
@@ -170,7 +170,7 @@ test("compares real saved vectors in 2D and 3D and plays only saved frames", asy
   expect(starts).toHaveLength(1);
 
   const downloaded = page.waitForEvent("download");
-  await panel.getByRole("button", { name: "Download coordinates as JSON" }).press("Enter");
+  await panel.getByRole("button", { name: "Download coordinates as JSON", exact: true }).press("Enter");
   const saved = await downloaded;
   expect(JSON.parse(readFileSync((await saved.path())!, "utf8"))).toEqual(exact);
 
@@ -247,9 +247,9 @@ test("keeps the projection off until there is explicit private confirmation", as
   const permission = page.getByRole("checkbox", { name: "Use this private model" });
   await expect(permission).not.toBeChecked();
   expect(projections).toEqual([]);
-  expect(await page.getByRole("button", { name: "Analyse saved embeddings" }).count()).toBe(0);
+  expect(await page.getByRole("button", { name: "Analyse saved embeddings", exact: true }).count()).toBe(0);
   await permission.press("Space");
-  await page.getByRole("button", { name: "Analyse saved embeddings" }).press("Enter");
+  await page.getByRole("button", { name: "Analyse saved embeddings", exact: true }).press("Enter");
   await expect(page.getByRole("img", { name: "2D map, Before training — saved step 0" })).toBeVisible();
   await permission.press("Space");
   await expect(page.getByRole("img", { name: "2D map, Before training — saved step 0" })).toHaveCount(0);
@@ -271,7 +271,7 @@ test("holds a new coordinate reveal and reopens only the replaced reference pin"
   const panel = page.getByRole("region", { name: "Embedding maps" });
   const reference = panel.getByRole("combobox", { name: "Reference saved step" });
   await reference.selectOption("2");
-  const analyse = panel.getByRole("button", { name: "Analyse saved embeddings" });
+  const analyse = panel.getByRole("button", { name: "Analyse saved embeddings", exact: true });
   await analyse.press("Enter");
   await expect(panel.getByRole("img", { name: "2D map, Finished model — saved step 3" })).toBeVisible();
 

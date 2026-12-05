@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { Explained } from "../../../components/ControlHelp";
 import { pieceLabel, type Coordinates, type Frame, type TokenPiece } from "./embeddingsApi";
 
 import { cameraKeys, homeCamera, moveCamera, offset, rotate, type Camera, type Dimension } from "./plotCamera";
@@ -13,13 +14,15 @@ export function CameraControls({ camera, dimension, onChange }: {
 }) {
   const directions = ["left", "up", "down", "right"] as const;
   return <div className="embeddings-controls" role="group" aria-label="Embedding camera controls">
-    {dimension === 3 && directions.map(direction => <button className="button button--small" type="button" key={direction}
+    {dimension === 3 && directions.map(direction => <button className="button button--small" type="button" data-no-explain="view" key={direction}
       onClick={() => onChange(moveCamera(camera, direction, dimension))}>Rotate {direction}</button>)}
-    {directions.map(direction => <button className="button button--small" type="button" key={direction}
+    {directions.map(direction => <button className="button button--small" type="button" data-no-explain="view" key={direction}
       onClick={() => onChange(moveCamera(camera, direction, dimension, true))}>Pan {direction}</button>)}
-    <button className="button button--small" type="button" onClick={() => onChange(moveCamera(camera, "zoom-in", dimension))}>Zoom in</button>
-    <button className="button button--small" type="button" onClick={() => onChange(moveCamera(camera, "zoom-out", dimension))}>Zoom out</button>
-    <button className="button button--small" type="button" onClick={() => onChange(homeCamera)}>Reset camera</button>
+    <button className="button button--small" type="button" data-no-explain="view" onClick={() => onChange(moveCamera(camera, "zoom-in", dimension))}>Zoom in</button>
+    <button className="button button--small" type="button" data-no-explain="view" onClick={() => onChange(moveCamera(camera, "zoom-out", dimension))}>Zoom out</button>
+    <Explained action="microscope.embeddings.camera_reset">
+      {control => <button {...control} className="button button--small" type="button" onClick={() => onChange(homeCamera)}>Reset camera</button>}
+    </Explained>
   </div>;
 }
 

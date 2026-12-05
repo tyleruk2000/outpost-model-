@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import { fakeFetch, type Routes } from "../../../test/fakes";
 import { MicroscopeSelectionContext, type MicroscopeSelectionPair } from "../selection";
 import { EmbeddingsPanel } from "./EmbeddingsPanel";
+import { expectEveryControlExplained } from "../../../test/explained";
 
 const runId = "a".repeat(12);
 const primary = { runId, step: 0, revision: "b".repeat(64), confirmPrivate: true };
@@ -67,6 +68,7 @@ it("analyses explicitly, shows raw saved coordinates and opens the exact native 
   const user = userEvent.setup();
   const { fetch, openTensorRow, replace } = setup();
   expect(fetch).not.toHaveBeenCalled();
+  expectEveryControlExplained();
   await user.click(screen.getByRole("button", { name: "Analyse saved embeddings" }));
   await screen.findByText("Reference revision", { exact: true, selector: "dt" });
   const request = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body));
@@ -74,6 +76,7 @@ it("analyses explicitly, shows raw saved coordinates and opens the exact native 
     { run_id: runId, step: 0, expected_revision: primary.revision, confirm_private: true },
     { run_id: runId, step: 2, expected_revision: comparison.revision, confirm_private: true },
   ]);
+  expectEveryControlExplained();
   await user.type(screen.getByRole("searchbox", { name: "Find a token" }), "ID 1");
   await user.click(screen.getByRole("button", { name: "Select token ID 1, ␣" }));
   await screen.findByRole("heading", { name: "Saved row for ID 1" });
