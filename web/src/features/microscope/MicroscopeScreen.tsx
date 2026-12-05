@@ -728,7 +728,11 @@ function SavedMicroscope() {
     setSearch(microscopeSearch(next), { replace: options.replace, state: { savedFrame: { entry, frame, position: options.position } } });
     return entry;
   }
-  const onStage = (panel: StageId) => change({ ...selection, panel });
+  // A stage is another view of the same verified save, so it stays in this history
+  // entry's frame: a new entry would read the save again, and the server refuses a
+  // read while an earlier one (say from a quick key press) is still running.
+  const onStage = (panel: StageId) => setSearch(microscopeSearch({ ...selection, panel }),
+    { state: { ...location.state, savedFrame: frameNavigation ?? { entry } } });
   const moveStep = (next: number, options?: NavigationOptions) =>
     change({ ...selection, step: next, format: next === step ? selection.format : undefined }, options);
   function openTensorRow(source: EmbeddingSource, row: number) {

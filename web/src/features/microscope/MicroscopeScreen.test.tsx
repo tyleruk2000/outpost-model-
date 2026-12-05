@@ -489,6 +489,31 @@ describe("the microscope route", () => {
     expect(within(lesson).getByText(/The entry may have changed/)).toBeVisible();
     expect(await screen.findByRole("link", { name: "Open tokeniser catalogue entry" })).toHaveAttribute("href", "/tokenisers/authored-tokeniser");
   });
+
+  it("keeps the verified save while moving between stages, so quick key presses never meet a busy read", async () => {
+    // The server holds one inspection at a time. A stage is a view of the same verified
+    // save, so changing stage must not read the save again: a second read sent while the
+    // first is still running would be refused as busy and hide the saved evidence.
+    const { fetch, router } = setup(`${route}&step=0`, [run()], init => {
+      const request = body(init);
+      return reads().length > 1 ? refusal("model_state_busy", "Another inspection is in progress.") : { body: saved(request.step) };
+    });
+    const reads = () => fetch.mock.calls.filter(([url]) => String(url).endsWith("/model-state"));
+    const text = await screen.findByRole("tab", { name: "Saved text" });
+    await screen.findByRole("heading", { name: "Before training — saved step 0" });
+    expect(reads()).toHaveLength(1);
+    text.focus();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Embeddings" })).toHaveFocus();
+    const lesson = screen.getByRole("tabpanel", { name: "Embeddings" });
+    expect(await within(lesson).findByText(/^The token table has 29 rows with 16 values each\./)).toBeVisible();
+    expect(router.state.location.search).toContain("panel=embeddings");
+    await act(() => router.navigate(-1));
+    expect(screen.getByRole("tabpanel", { name: "Token IDs" })).toBeVisible();
+    expect(within(screen.getByRole("tabpanel")).getByText(/^There are 29 possible IDs/)).toBeVisible();
+    expect(screen.queryByText("Another inspection is in progress.")).not.toBeInTheDocument();
+    expect(reads()).toHaveLength(1);
+  });
 });
 
 describe("the saved token frequencies stage link", () => {
