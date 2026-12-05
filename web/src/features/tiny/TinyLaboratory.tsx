@@ -215,6 +215,7 @@ function SavedRun({id, depth, exit, focusStartingWeights}: {
   const uncertain = run.operations.find(op => op.status === "uncertain");
   const latest = run.receipts.at(-1);
   const selected = run.receipts.find(r => r.step === desired) ?? latest;
+  const inspectSelected = () => { if (selected) openReceipt(selected); };
   const selectedModel = run.receipts.find(r => r.step === predictionStep) ?? latest;
   const refresh = (next?: Detail) => {
     if (next) client.setQueryData(["tiny-run", id], next);
@@ -251,9 +252,12 @@ function SavedRun({id, depth, exit, focusStartingWeights}: {
         ? "Initialising creates the model’s numerical tables. Most weights start randomly; biases and normalisation scales have fixed starting values. Your training text is still a separate dataset: no learning update has used it to adjust these numbers yet."
         : selected.status === "captured" ? "The recording keeps the actual text pieces, guesses, error and weight changes from this update. Open it to follow what happened. Reading it does not apply the update again."
         : "You can inspect the saved numerical tables. This step has no available recording of the temporary calculations; choose a captured step to follow those calculations."}</p>
-      <Explained action="tiny.saved.open">{control => <button {...control} type="button" className="button button--primary" disabled={!canRead} onClick={()=>openReceipt(selected)}>
-        {selected.step === 0 ? "Begin with starting weights" : selected.status === "captured" ? "Open captured lesson" : "Open these saved numbers"}
-      </button>}</Explained>
+      {selected.step === 0 ? <Explained action="tiny.saved.open">{control => <button {...control} type="button" className="button button--primary" disabled={!canRead} onClick={()=>openReceipt(selected)}>
+        Begin with starting weights</button>}</Explained>
+      : selected.status === "captured" ? <Explained action="tiny.saved.open_lesson">{control => <button {...control} type="button" className="button button--primary" disabled={!canRead} onClick={()=>openReceipt(selected)}>
+        Open captured lesson</button>}</Explained>
+      : <Explained action="tiny.saved.open_numbers">{control => <button {...control} type="button" className="button button--primary" disabled={!canRead} onClick={()=>openReceipt(selected)}>
+        Open these saved numbers</button>}</Explained>}
     </section>}
     <div className="tiny-actions">
       <Explained action="tiny.saved.capture">{control => <button {...control} className="button button--primary" disabled={!canRead || busy || !!uncertain || !remaining || !run.revision || action.pending}
@@ -277,7 +281,9 @@ function SavedRun({id, depth, exit, focusStartingWeights}: {
       pendingCapture.current = null; setDesired(Number(e.target.value)); setView(null); setPrediction(null);
     }}>
       {run.receipts.map(r => <option value={r.step} key={r.step}>Step {r.step} · {r.status.replaceAll("_", " ")}</option>)}</select></label>}</Explained>
-      <Explained action="tiny.saved.inspect">{control => <button {...control} className="button" disabled={!canRead || !selected} onClick={() => selected && openReceipt(selected)}>{selected?.status !== "captured" ? "Inspect saved weights" : selected?.step ? "Replay saved update" : "Inspect starting weights"}</button>}</Explained>
+      {selected?.status !== "captured" ? <Explained action="tiny.saved.inspect_weights">{control => <button {...control} className="button" disabled={!canRead || !selected} onClick={inspectSelected}>Inspect saved weights</button>}</Explained>
+      : selected.step ? <Explained action="tiny.saved.inspect">{control => <button {...control} className="button" disabled={!canRead} onClick={inspectSelected}>Replay saved update</button>}</Explained>
+      : <Explained action="tiny.saved.inspect_start">{control => <button {...control} className="button" disabled={!canRead} onClick={inspectSelected}>Inspect starting weights</button>}</Explained>}
       {hasView && <button className="button" data-no-explain="view" onClick={() => {pendingCapture.current = null; setView(null); setPrediction(null);}}>Clear evidence</button>}
     </div>
     {selected && <p>Full checkpoint · {count(selected.checkpoint_bytes)} bytes. {selected.status === "missing_trace" ?
