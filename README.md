@@ -56,8 +56,9 @@ For a direct installation:
   those settings. Runs shows the device actually recorded.
 - Python through [uv](https://docs.astral.sh/uv/). The start script checks
   the Python environment and uv can fetch a supported interpreter.
-- [Node.js](https://nodejs.org/) 22 or later and [pnpm](https://pnpm.io/) for the
-  web application build.
+- [Node.js](https://nodejs.org/) and [pnpm](https://pnpm.io/) for the web
+  application build. The lab is tested with Node.js 24; the start script checks
+  only that Node.js is installed, not its version.
 - About 1 to 2 GB for the tools, plus space for datasets and saved steps.
 
 ## Install and first run

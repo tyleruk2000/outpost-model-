@@ -8,9 +8,9 @@ the explanations clear and correct, as well as on whether it works. Read the
 ## Set-up
 
 You need Python 3.13 through [uv](https://docs.astral.sh/uv/), Node.js and
-[pnpm](https://pnpm.io/). On a Mac: `brew install uv node pnpm`. No minimum Node.js
-version is enforced; the checks on GitHub (`.github/workflows/gates.yml`) use Node.js 24
-and pnpm 9.15.9.
+[pnpm](https://pnpm.io/). On a Mac: `brew install uv node pnpm`. The lab is tested with
+Node.js 24, the version the checks on GitHub (`.github/workflows/gates.yml`) and the
+container build use, with pnpm 9.15.9; nothing checks for a minimum Node.js version.
 
 ```bash
 (cd server && uv sync)              # the server's virtual environment, with PyTorch
@@ -38,13 +38,15 @@ The server suite runs two pytest workers, one module at a time per worker. Tests
 marked `serial` have both workers’ test time to themselves while they measure CPU
 performance. Use `uv run pytest -n 0` for a single process, including when debugging
 one test. Tests marked `slow` train real models for minutes and are left out unless
-you ask for them with `uv run pytest -m slow`. Nothing in the configuration limits how
-long the suite may take.
+you ask for them with `uv run pytest -m slow`. pytest itself sets no time limit; on
+GitHub the server job stops after 60 minutes, the web job after 30 and the end-to-end
+job after 90.
 
 Measured on the owner's Mac on 5 December 2026: the server suite passed 4,894 tests and
 skipped 21 in 8 minutes 27 seconds; the web suite has about 1,800 tests in about 150
 files; the end-to-end suite has 108 tests, of which 98 passed and 10 were skipped
-without their optional prerequisites, in about 7 minutes.
+without their optional prerequisites, in about 7 minutes. On GitHub's Linux runner the
+server suite took about 14 minutes on the same day.
 
 The end-to-end suite builds the web app,
 starts the server on a spare port with a temporary data folder, and trains Tiny models

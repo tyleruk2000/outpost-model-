@@ -39,7 +39,7 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 if ! command -v node >/dev/null 2>&1; then
   missing="$missing
-  Node.js 22 or later (builds the web app): https://nodejs.org/
+  Node.js (builds the web app; tested with version 24): https://nodejs.org/
      on a Mac: brew install node"
 fi
 if ! command -v pnpm >/dev/null 2>&1; then

@@ -45,8 +45,8 @@ The pinned versions and licences are recorded in [.agents/skills/UPSTREAM.md](.a
 - Work on `main` in small commits. Do not open a pull request unless the owner asks.
 - Commit with explicit paths, in small steps, with tests green.
 - Gates: `cd server && uv run pytest` (4,894 passed and 21 skipped in 8 minutes
-  27 seconds on the owner's Mac on 5 December 2026; about 16 minutes on a small Linux
-  machine); `cd web && pnpm test && pnpm typecheck && pnpm build` (about 1,800 tests);
+  27 seconds on the owner's Mac on 5 December 2026; about 14 minutes on GitHub's Linux
+  runner the same day); `cd web && pnpm test && pnpm typecheck && pnpm build` (about 1,800 tests);
   `pnpm --dir e2e exec playwright test --trace off` (108 tests: 98 passed and 10
   skipped without optional prerequisites, in about 7 minutes).
   The same three run on GitHub for every push (`.github/workflows/gates.yml`).
