@@ -4,7 +4,7 @@ import os
 import re
 import stat
 from contextlib import ExitStack, contextmanager
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from functools import partial
 from pathlib import Path
 from typing import Literal, get_args
@@ -370,8 +370,34 @@ def _as_preview(inventory, stored, policy_status, supports, proposed, estimate):
                    protected_excess_bytes=plan.protected_excess_bytes, estimate=estimate)
 
 
+@dataclass(frozen=True)
+class ObservedInventory:
+    """Keep the physical observations internal to a preview or confirmation."""
+
+    inventory: Inventory
+    recorded_policy: Policy | None
+    policy_status: str
+    supported: bool
+    estimate: Estimate | None
+    catalogue: tuple[int, int]
+    local: tuple[int, int]
+    record_versions: tuple
+    payload_folders: tuple
+    operation_generation: int
+    browser_generation: int
+
+    def view(self, proposed: Policy | None) -> Preview:
+        """Explain a proposal without exposing physical file versions."""
+        return _as_preview(self.inventory, self.recorded_policy, self.policy_status, self.supported, proposed, self.estimate)
+
+
 def preview(data_dir, run_id: str, request: Request) -> Preview:
     """Measure one selected run and project retention without authorising changes."""
+    return observe(data_dir, run_id).view(request.policy)
+
+
+def observe(data_dir, run_id: str) -> ObservedInventory:
+    """Check the entire selected inventory while holding its actual directory descriptors."""
     not_found = LabError("run_not_found", "There is no run with this id.", "Choose a run from Storage.", status=404)
     if not _RUN.fullmatch(run_id):
         raise not_found
@@ -390,12 +416,12 @@ def preview(data_dir, run_id: str, request: Request) -> Preview:
             except OSError as error:
                 raise _changed() from error
             try:
-                return _preview_run(data_dir, catalogue, local, reopen, request.policy, managed, held)
+                return _observe_run(data_dir, catalogue, local, reopen, managed, held)
             except (OSError, KeyError, TypeError, ValueError, RecursionError) as error:
                 raise _changed() from error
 
 
-def _preview_run(data_dir, catalogue, local, reopen, proposed, managed, held):
+def _observe_run(data_dir, catalogue, local, reopen, managed, held):
     run_id = local.path.name
     stamps = {name: _node_version(local.lstat(name)) for name in _CATALOGUE_RECORDS}
     settings_stamp = _node_version(catalogue.lstat(SETTINGS_FILE))
@@ -437,8 +463,8 @@ def _preview_run(data_dir, catalogue, local, reopen, proposed, managed, held):
     if (status.get("status") != "finished" or type(finished) is not int or not 0 < finished < 10**18
             or type(status.get("step")) is not int or status["step"] != finished):
         finished = None
-    operations = retention_sources.protected(data_dir, run_id)[1]
-    browser = retention_browser.protected(data_dir, run_id)[1]
+    operation_generation, operations = retention_sources.protected(data_dir, run_id)
+    browser_generation, browser = retention_browser.protected(data_dir, run_id)
     with reopen() as current:
         if (_node_version(current.stat()) != local_stamp
                 or _node_version(catalogue.lstat(SETTINGS_FILE)) != settings_stamp
@@ -449,5 +475,10 @@ def _preview_run(data_dir, catalogue, local, reopen, proposed, managed, held):
             verify_destination()
     inventory = Inventory(run_id=run_id, saves=saves, placement=placement, finished_step=finished,
                           operations=tuple(operations), browser_selections=tuple(browser))
+    records = tuple((name, stamp) for name, stamp in stamps.items() if name != "status.json")
+    folders = tuple((name, _node_version(folder.stat())[:2], version) for folder, name, version in checks
+                    if name in ("checkpoints", "snapshots"))
     supports = managed and ordinary and placement == "settled"
-    return _as_preview(inventory, policy, policy_status, supports, proposed, estimate)
+    return ObservedInventory(inventory, policy, policy_status, supports, estimate, _node_version(catalogue.stat())[:2],
+                             local_stamp[:2], (*records, (SETTINGS_FILE, settings_stamp)), folders,
+                             operation_generation, browser_generation)
