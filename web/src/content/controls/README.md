@@ -143,3 +143,34 @@ In your screen's test, after drawing the screen in its usual state, call
 `[data-help-for="<same id>"]`, and that each setting is named as its entry's label (or
 one of its choices). Every batch must call it in its screen's test. Then run your
 screen's own tests and the full web gate.
+
+## 6. After wiring a control: tests
+
+Every explained control now has a help button named "Help with <label>" and a help
+region named "About <label>". Those names are right for screen-reader users, so keep
+them; but each one contains the control's own name, so a query that matches by
+substring finds two or three elements and fails.
+
+- **Playwright matches by substring unless told otherwise.** `getByLabel("Model kind")`
+  and `getByRole("button", { name: "Start training" })` now fail in strict mode. Write
+  `getByRole("button", { name: "Start training", exact: true })` and
+  `getByLabel("Updates", { exact: true })`. For a `<select>` inside its `<label>`, the
+  label's text includes the options, so `getByLabel(…, { exact: true })` finds nothing:
+  use `getByRole("combobox", { name: "Model kind", exact: true })`. A regular expression
+  for a name must be anchored: `/^(Start encoder training|Add encoder to the queue)$/`.
+  A helper such as `const button = (name: string) => page.getByRole("button", { name })`
+  must pass `exact: true`.
+- **Testing Library (Vitest) is exact by default** for a string: `getByLabelText("Model kind")`
+  and `getByRole("button", { name: "Start training" })` are safe. Unsafe forms are
+  `{ exact: false }` and an unanchored regular expression (`{ name: /Start training/ }`).
+
+Each batch must run the end-to-end specs that touch its screens, from the repository root:
+
+```bash
+grep -ln "<route or label>" e2e/*.spec.ts      # for example "/train" or "Model kind"
+pnpm --dir e2e exec playwright test <names…> --trace off   # names without "e2e/", such as lab.spec.ts
+```
+
+It builds the web app and starts its own server on a spare port with a temporary data
+folder. The whole suite (`pnpm --dir e2e exec playwright test --trace off`) takes about
+seven minutes.
