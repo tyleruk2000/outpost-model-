@@ -669,7 +669,16 @@ function SavedMicroscope() {
   const steps = run ? savedSteps(run) : [];
   // Record the newest available save as soon as one is chosen by default. Later
   // run events can add choices but cannot move the step the address now names.
-  const step = requested.step ?? (requested.format === undefined ? steps.at(-1) : "invalid");
+  // The router applies that recorded address in a transition, so a run event can
+  // render this history entry again before it arrives: keep the same default then.
+  const defaultStep = useRef<{ key: string; runId: string; step: number } | undefined>(undefined);
+  let latest = steps.at(-1);
+  if (requested.step === undefined && requested.format === undefined && requested.runId !== undefined) {
+    const held = defaultStep.current;
+    if (held?.key === location.key && held.runId === requested.runId && steps.includes(held.step)) latest = held.step;
+    else if (latest !== undefined) defaultStep.current = { key: location.key, runId: requested.runId, step: latest };
+  }
+  const step = requested.step ?? (requested.format === undefined ? latest : "invalid");
   const pinnedFormat = typeof step === "number" && requested.format !== "invalid" ? requested.format : undefined;
   const view = requested.view;
   const stageForView: Partial<Record<NonNullable<MicroscopeRoute["view"]>, StageId>> = {
