@@ -1,0 +1,72 @@
+{
+ "web/src/features/learn/TokeniserLesson.tsx :: TokeniserLesson :: button :: {stages[key].label}": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves the lesson to another of its six stages, showing results already returned. It sends nothing and saves nothing."
+ },
+ "web/src/features/learn/TokeniserLesson.tsx :: TokeniserLesson :: button :: Back": {
+  "count": 4,
+  "reason": "navigation",
+  "why": "Moves the lesson back one stage or one fitting round, showing results already returned. It sends nothing and saves nothing."
+ },
+ "web/src/features/learn/TokeniserLesson.tsx :: TokeniserLesson :: button :: See the winning pair join": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves to the Merge stage for the round already recorded; nothing is fitted again."
+ },
+ "web/src/features/learn/TokeniserLesson.tsx :: TokeniserLesson :: button :: Count again": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves to the next recorded counting round; the counts were returned when the lesson was fitted."
+ },
+ "web/src/features/learn/TokeniserLesson.tsx :: TokeniserLesson :: button :: See the vocabulary": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves to the Vocabulary stage, showing the vocabularies already returned."
+ },
+ "web/src/features/learn/TokeniserLesson.tsx :: TokeniserLesson :: button :: Try new text": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves to the Encode stage; nothing is sent until Encode both ways."
+ },
+ "web/src/features/learn/TokeniserLesson.tsx :: TokeniserLesson :: button :: Decode the IDs": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves to the Decode stage; the decoded text came back with the encoding."
+ },
+ "web/src/features/learn/TokeniserLesson.tsx :: TokeniserLesson :: button :: Try different practice text": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves back to the Practice text stage. The text and the recording stay until you fit again."
+ },
+ "web/src/features/learn/TokeniserLessonReplay.tsx :: RankedPairs :: button :: {`Pair ${i + 1}, ${labelOf(pair)}, IDs ${pair.left} and ${pair.right}, count ${pair.count}${i === 0 && merge ? \", learne": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Selects which counted pair is highlighted in the replay; the counts are already in the page."
+ },
+ "web/src/features/learn/TokeniserLessonReplay.tsx :: FittingChart :: button :: {`Step ${step}, ${value} ${name.toLowerCase()}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Jumps the replay to a recorded fitting round, as the slider does."
+ },
+ "web/src/features/learn/TokeniserLessonReplay.tsx :: FittingReplay :: button :: Previous fitting step": {
+  "count": 1,
+  "reason": "view",
+  "why": "Moves the replay one recorded round back, as the slider does."
+ },
+ "web/src/features/learn/TokeniserLessonReplay.tsx :: FittingReplay :: button :: Next fitting step": {
+  "count": 1,
+  "reason": "view",
+  "why": "Moves the replay one recorded round on, as the slider does."
+ },
+ "web/src/features/learn/TokeniserLessonReplay.tsx :: FittingReplay :: button :: Group {i + 1} · {exactText(label)} · {count} × {copies} = {count * copies}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Selects which occurrence of a group is traced in the practice text."
+ },
+ "web/src/features/learn/TokeniserLessonTrace.tsx :: TraceGraph :: button :: {`${token.join ? `Rule ${token.join.rule.index + 1} ·` : \"Starting byte\"} ID ${token.id} · bytes ${interval(token)}`}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Selects a box in the piece's join tree to highlight its bytes."
+ }
+}

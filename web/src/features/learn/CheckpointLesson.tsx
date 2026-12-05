@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api } from "../../api/client";
 import { runsQuery } from "../../api/queries";
 import type { NeuronCalculation, RunInfo } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
 import { LearningFlow } from "../../components/LearningFlow";
 import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
@@ -111,22 +112,34 @@ function Experiment({ run }: { run: RunInfo }) {
   };
   return <>
     <form className="neuron-form" onSubmit={submit} onChange={() => setSubmitted(null)}>
-      <label className="field"><span className="field__label">Saved step</span>
-        <select className="field__input" value={step} onChange={e => setStep(Number(e.target.value))}>
-          {steps.map(s => <option key={s} value={s}>{s}</option>)}</select></label>
-      <label className="field"><span className="field__label">Prompt</span>
-        <textarea className="field__input" rows={2} value={text} required placeholder="Type a few words"
-          onChange={e => { setText(e.target.value); setPosition(""); }} /></label>
+      <Explained id="learn.neuron.step">
+        {control => <label className="field"><span className="field__label">Saved step</span>
+          <select {...control} className="field__input" value={step} onChange={e => setStep(Number(e.target.value))}>
+            {steps.map(s => <option key={s} value={s}>{s}</option>)}</select></label>}
+      </Explained>
+      <Explained id="learn.neuron.prompt">
+        {control => <label className="field"><span className="field__label">Prompt</span>
+          <textarea {...control} className="field__input" rows={2} value={text} required placeholder="Type a few words"
+            onChange={e => { setText(e.target.value); setPosition(""); }} /></label>}
+      </Explained>
       <div className="neuron-fields">
-        <label className="field"><span className="field__label">Token position</span>
-          <input className="field__input" type="number" min="0" step="1" placeholder="Last token" value={position} onChange={e => setPosition(e.target.value)} /></label>
-        <label className="field"><span className="field__label">Layer</span>
-          <input className="field__input" type="number" min="0" step="1" required value={layer} onChange={e => setLayer(e.target.value)} /></label>
-        <label className="field"><span className="field__label">Neuron</span>
-          <input className="field__input" type="number" min="0" step="1" required value={neuron} onChange={e => setNeuron(e.target.value)} /></label>
+        <Explained id="learn.neuron.position">
+          {control => <label className="field"><span className="field__label">Token position</span>
+            <input {...control} className="field__input" type="number" min="0" step="1" placeholder="Last token" value={position} onChange={e => setPosition(e.target.value)} /></label>}
+        </Explained>
+        <Explained id="learn.neuron.layer">
+          {control => <label className="field"><span className="field__label">Layer</span>
+            <input {...control} className="field__input" type="number" min="0" step="1" required value={layer} onChange={e => setLayer(e.target.value)} /></label>}
+        </Explained>
+        <Explained id="learn.neuron.neuron">
+          {control => <label className="field"><span className="field__label">Neuron</span>
+            <input {...control} className="field__input" type="number" min="0" step="1" required value={neuron} onChange={e => setNeuron(e.target.value)} /></label>}
+        </Explained>
       </div>
       <p className="note">For your first calculation, leave the position blank to inspect the final token. Layer zero is the first block. Neuron zero is its first hidden neuron.</p>
-      <button className="button button--primary" disabled={!text.length || (submitted !== null && query.isFetching)}>Calculate</button>
+      <Explained action="learn.neuron.calculate">
+        {control => <button {...control} className="button button--primary" disabled={!text.length || (submitted !== null && query.isFetching)}>Calculate</button>}
+      </Explained>
     </form>
     {submitted && (query.isFetching || query.isPending ? <Loading label="Calculating the neuron" />
       : query.isError ? <ErrorState error={query.error} retry={() => void query.refetch()} />
@@ -156,10 +169,12 @@ function RunExperiment({ runs }: { runs: RunInfo[] }) {
   return <section className="checkpoint-lesson" aria-label="Checkpoint experiment">
     <h3>Calculate one real neuron</h3>
     <p>Choose a saved model and type a short prompt. This reads its weights and shows what one neuron does with your words.</p>
-    <label className="field"><span className="field__label">Run</span>
-      <select className="field__input" value={run?.id ?? ""} onChange={e => setChosen(e.target.value)}>
-        {!run && <option value="" disabled>Choose another run</option>}
-        {runs.map(item => <option value={item.id} key={item.id}>{item.id} · {item.kind}</option>)}</select></label>
+    <Explained id="learn.neuron.run">
+      {control => <label className="field"><span className="field__label">Run</span>
+        <select {...control} className="field__input" value={run?.id ?? ""} onChange={e => setChosen(e.target.value)}>
+          {!run && <option value="" disabled>Choose another run</option>}
+          {runs.map(item => <option value={item.id} key={item.id}>{item.id} · {item.kind}</option>)}</select></label>}
+    </Explained>
     {!run ? <p role="status">The selected run is no longer available. Choose another run to start a calculation.</p>
       : <RunContent key={run.id} run={run} />}
   </section>;

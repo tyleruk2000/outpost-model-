@@ -311,3 +311,7 @@
   border-radius: var(--radius-sm);
 }
 .lesson-origin-rule-audit li { padding-block-end: var(--space-2); border-block-end: var(--line-width) solid var(--line-1); }
+
+/* An explained action keeps its short line beside the other buttons, and wraps below them on a narrow screen. */
+.tokeniser-lesson__actions > .explained { flex: 1 1 16rem; }
+.tokeniser-lesson__actions .explained > .button, .tokeniser-lesson__form .explained > .button { justify-self: start; }

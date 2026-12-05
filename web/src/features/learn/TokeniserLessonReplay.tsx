@@ -2,6 +2,7 @@ import { scaleLinear } from "d3-scale";
 import { useId, useState, type ReactNode } from "react";
 import type { Merge, Token } from "../../api/types";
 import { exactText, visibleText } from "../../components/TokenStrip";
+import { Explained } from "../../components/ControlHelp";
 import { BYTE_COUNT } from "../tokenisers/bpe";
 import type { PairCount, TokeniserLessonResult, TrainingRound } from "./tokeniserLessonApi";
 import { byteSpan, interval, pairPlaces, placeIds, type PositionedId, type SourceCharacter } from "./tokeniserLessonOrigin";
@@ -23,7 +24,7 @@ function RankedPairs({ pairs, selected, onSelect, vocabulary, merge }: {
       {preview.map(i => {
         const pair = pairs[i]!;
         return <li key={`${pair.left}-${pair.right}`}>
-          <button type="button" className="lesson-origin-pair" onClick={() => onSelect(i)} aria-pressed={selected === i}
+          <button type="button" className="lesson-origin-pair" data-no-explain="selection" onClick={() => onSelect(i)} aria-pressed={selected === i}
             aria-label={`Pair ${i + 1}, ${labelOf(pair)}, IDs ${pair.left} and ${pair.right}, count ${pair.count}${i === 0 && merge ? ", learned here" : ""}`}>
             <span className="lesson-origin-pair__label">
               <code>{labelOf(pair)}</code>
@@ -37,12 +38,17 @@ function RankedPairs({ pairs, selected, onSelect, vocabulary, merge }: {
         </li>;
       })}
     </ol>
-    {pairs.length > 6 ? <label className="field lesson-origin-select">
-      <span className="field__label">Choose from all {pairs.length} counted pairs</span>
-      <select className="field__input" value={selected} onChange={event => onSelect(Number(event.target.value))}>
-        {pairs.map((pair, i) => <option key={i} value={i}>{i + 1}. {labelOf(pair)} · {pair.count}</option>)}
-      </select>
-    </label> : null}
+    {pairs.length > 6 ? <Explained id="learn.tokeniser.pair">
+      {control => <>
+        <label className="field lesson-origin-select">
+          <span className="field__label">Choose a counted pair</span>
+          <select {...control} className="field__input" value={selected} onChange={event => onSelect(Number(event.target.value))}>
+            {pairs.map((pair, i) => <option key={i} value={i}>{i + 1}. {labelOf(pair)} · {pair.count}</option>)}
+          </select>
+        </label>
+        <p className="tokeniser-lesson__hint">All {pairs.length} pairs counted at this step, highest count first.</p>
+      </>}
+    </Explained> : null}
   </>;
 }
 
@@ -79,7 +85,7 @@ function FittingChart({ values, selected, name, baseline, onStep }: {
       <text className="lesson-origin-chart__axis-label" x={(left + right) / 2} y={bottom + 34} textAnchor="middle">Fitting step</text>
     </svg>
     <div className="lesson-origin-chart__hit-targets" role="group" aria-label={`Jump to a step on ${name.toLowerCase()}`}>
-      {values.map((value, step) => <button type="button" key={step} aria-current={step === selected ? "step" : undefined}
+      {values.map((value, step) => <button type="button" data-no-explain="view" key={step} aria-current={step === selected ? "step" : undefined}
         aria-label={`Step ${step}, ${value} ${name.toLowerCase()}`}
         style={{ left: `${x(step) / 330 * 100}%`, top: `${y(value) / 152 * 100}%` }} onClick={() => onStep(step)} />)}
     </div>
@@ -173,14 +179,16 @@ export function FittingReplay({ result, characters, frames, step, onStep, editor
 
   return <>
     <section className="lesson-origin-step" aria-label="Replay the recorded fitting steps">
-      <label className="lesson-origin-step__label"><strong>Fitting step</strong><span className="num" aria-live="polite">{description}</span>
-        <input type="range" aria-label="Fitting step" min={0} max={frames.length - 1} value={step}
-          aria-valuemin={0} aria-valuemax={frames.length - 1} aria-valuetext={description} disabled={frames.length === 1}
-          onChange={event => onStep(Number(event.target.value))} />
-      </label>
+      <Explained id="learn.tokeniser.fitting_step">
+        {control => <label className="lesson-origin-step__label"><strong>Fitting step</strong><span className="num" aria-live="polite">{description}</span>
+          <input {...control} type="range" aria-label="Fitting step" min={0} max={frames.length - 1} value={step}
+            aria-valuemin={0} aria-valuemax={frames.length - 1} aria-valuetext={description} disabled={frames.length === 1}
+            onChange={event => onStep(Number(event.target.value))} />
+        </label>}
+      </Explained>
       <div className="tokeniser-lesson__actions">
-        <button type="button" className="button" disabled={step === 0} onClick={() => onStep(step - 1)}>Previous fitting step</button>
-        <button type="button" className="button" disabled={!next} onClick={() => onStep(step + 1)}>Next fitting step</button>
+        <button type="button" className="button" data-no-explain="view" disabled={step === 0} onClick={() => onStep(step - 1)}>Previous fitting step</button>
+        <button type="button" className="button" data-no-explain="view" disabled={!next} onClick={() => onStep(step + 1)}>Next fitting step</button>
       </div>
     </section>
     <div className="lesson-origin-columns">
@@ -221,7 +229,7 @@ export function FittingReplay({ result, characters, frames, step, onStep, editor
               const first = occurrences.findIndex(occurrence => occurrence.group_index === i);
               const source = occurrences[first]!;
               const label = characters.slice(source.char_start, source.char_end).map(char => char.text).join("");
-              return <li key={i}><button className="button lesson-origin-contribution" type="button" onClick={() => setSelections({ ...selected, occurrence: first })}>
+              return <li key={i}><button className="button lesson-origin-contribution" type="button" data-no-explain="selection" onClick={() => setSelections({ ...selected, occurrence: first })}>
                 <span>Group {i + 1} · <code>{exactText(label)}</code> · {count} × {copies} = {count * copies}</span>
               </button></li>;
             })}

@@ -29,7 +29,7 @@ test("fits, follows, compares and decodes real tokenisers with a keyboard at pho
   const stageNav = lab.getByRole("navigation", { name: "Tokeniser lesson stages" });
   await expect(stageNav.getByRole("button", { name: "Vocabulary" })).toBeDisabled();
   const fit = page.waitForResponse(response => response.url().endsWith("/api/tokenisers/lesson"));
-  await lab.getByRole("button", { name: "Run lesson" }).press("Enter");
+  await lab.getByRole("button", { name: "Run lesson", exact: true }).press("Enter");
   expect((await fit).ok()).toBeTruthy();
   await expect(lab.getByRole("heading", { name: "Count neighbouring pairs" })).toBeFocused();
   const steps = lab.getByRole("slider", { name: "Fitting step" });
@@ -90,7 +90,7 @@ test("fits, follows, compares and decodes real tokenisers with a keyboard at pho
   await stageNav.getByRole("button", { name: "Encode" }).press("Enter");
   await expect(lab.getByRole("heading", { name: "Turn new text into IDs" })).toBeFocused();
   await expect(lab.getByRole("textbox", { name: "New text" })).toHaveValue("hello heloo");
-  await lab.getByRole("button", { name: "Encode both ways" }).press("Enter");
+  await lab.getByRole("button", { name: "Encode both ways", exact: true }).press("Enter");
   const char = lab.getByRole("listbox", { name: "Character tokens" });
   const bpe = lab.getByRole("listbox", { name: "Byte-pair tokens" });
   await expect(char.getByRole("option")).toHaveCount(11);
@@ -133,7 +133,7 @@ test("long learned pieces stay within the lesson at phone width", async ({ page 
   const piece = "a".repeat(64);
   const width = () => page.evaluate(() => document.documentElement.scrollWidth);
   await lab.getByRole("textbox", { name: "Practice text" }).fill("a".repeat(120));
-  await lab.getByRole("button", { name: "Run lesson" }).click();
+  await lab.getByRole("button", { name: "Run lesson", exact: true }).click();
   await lab.getByText("Follow each group’s contribution").click();
   await expect(lab.getByRole("button", { name: /119 × 1 = 119/ })).toBeVisible();
   expect(await width(), "long source group in count details").toBeLessThanOrEqual(390);
@@ -157,7 +157,7 @@ test("long learned pieces stay within the lesson at phone width", async ({ page 
   expect(await width(), "long piece in the vocabulary").toBeLessThanOrEqual(390);
   await lab.getByRole("button", { name: "Try new text" }).click();
   await lab.getByRole("textbox", { name: "New text" }).fill(piece);
-  await lab.getByRole("button", { name: "Encode both ways" }).click();
+  await lab.getByRole("button", { name: "Encode both ways", exact: true }).click();
   const encoded = lab.getByRole("listbox", { name: "Byte-pair tokens" }).getByRole("option");
   await expect(encoded).toContainText(piece);
   expect(await width(), "long encoded piece").toBeLessThanOrEqual(390);
@@ -175,12 +175,12 @@ test("announces incomplete bytes separately from a literal replacement character
   await page.goto("/learn?lesson=text-and-tokenisation");
   const lab = page.getByRole("region", { name: "Build two tokenisers" });
   await lab.getByRole("textbox", { name: "Practice text" }).fill("��");
-  await lab.getByRole("button", { name: "Run lesson" }).click();
+  await lab.getByRole("button", { name: "Run lesson", exact: true }).click();
   await lab.getByRole("slider", { name: "Fitting step" }).press("End");
   await lab.getByRole("button", { name: "See the vocabulary" }).click();
   await lab.getByRole("button", { name: "Try new text" }).click();
   const text = lab.getByRole("textbox", { name: "New text" });
-  const encode = lab.getByRole("button", { name: "Encode both ways" });
+  const encode = lab.getByRole("button", { name: "Encode both ways", exact: true });
   const char = lab.getByRole("listbox", { name: "Character tokens" }).getByRole("option");
   const bpe = lab.getByRole("listbox", { name: "Byte-pair tokens" }).getByRole("option");
   await text.fill("�");
@@ -202,16 +202,16 @@ test("announces incomplete bytes separately from a literal replacement character
 test("links accent and emoji from practice text to code points, bytes and Character IDs", async ({ page }, info) => {
   await page.goto("/learn?lesson=text-and-tokenisation");
   const lab = page.getByRole("region", { name: "Build two tokenisers" });
-  await lab.getByRole("button", { name: "Use an accent and emoji example" }).click();
+  await lab.getByRole("button", { name: "Use an accent and emoji example", exact: true }).click();
   const input = lab.getByRole("textbox", { name: "Practice text" });
   const unicodeExample = "café 🙂\ncafé 🙂\ncafé 🙂";
   await expect(input).toHaveValue(unicodeExample);
-  await lab.getByRole("button", { name: "Run lesson" }).click();
+  await lab.getByRole("button", { name: "Run lesson", exact: true }).click();
   const steps = lab.getByRole("slider", { name: "Fitting step" });
   await expect(steps).toHaveValue("0");
   await input.fill(unicodeExample + "\n");
   const refit = page.waitForResponse(response => response.url().endsWith("/api/tokenisers/lesson"));
-  await lab.getByRole("button", { name: "Fit edited practice text" }).press("Enter");
+  await lab.getByRole("button", { name: "Fit edited practice text", exact: true }).press("Enter");
   expect((await refit).ok()).toBeTruthy();
   await expect(lab.getByRole("heading", { name: "Count neighbouring pairs" })).toBeFocused();
   await steps.press("ArrowRight");

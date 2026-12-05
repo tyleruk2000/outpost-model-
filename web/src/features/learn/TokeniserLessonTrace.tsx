@@ -1,6 +1,7 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import type { Merge } from "../../api/types";
 import { exactText, TokenStrip, visibleText, VisibleWhitespace, type TokenStripProps } from "../../components/TokenStrip";
+import { Explained } from "../../components/ControlHelp";
 import { BYTE_COUNT, bytesText } from "../tokenisers/bpe";
 import type { SourceOccurrence } from "./tokeniserLessonApi";
 import { byteSpan, completeUtf8, intersects, interval, pieceAncestry,
@@ -43,15 +44,15 @@ export function SourceTrace({ characters, label, highlights, occurrences, select
 export function OccurrenceSelect({ characters, occurrences, index, onChange }: {
   characters: SourceCharacter[]; occurrences: SourceOccurrence[]; index: number; onChange: (index: number) => void;
 }) {
-  return <label className="field lesson-origin-select">
+  return <Explained id="learn.tokeniser.occurrence">{control => <label className="field lesson-origin-select">
     <span className="field__label">Inspect a source group</span>
-    <select className="field__input" value={index} onChange={event => onChange(Number(event.target.value))}>
+    <select {...control} className="field__input" value={index} onChange={event => onChange(Number(event.target.value))}>
       {occurrences.map((one, i) => {
         const start = characters.slice(one.char_start, Math.min(one.char_start + 14, one.char_end)).map(char => char.text).join("");
         return <option key={one.char_start} value={i}>Group {one.group_index + 1} · {exactText(start)}{one.char_end - one.char_start > 14 ? "…" : ""} · bytes {interval(byteSpan(one))}</option>;
       })}
     </select>
-  </label>;
+  </label>}</Explained>;
 }
 
 export function CharacterNumbers({ character, characterId }: { character: SourceCharacter; characterId: number }) {
@@ -117,7 +118,7 @@ function TraceGraph({ nodes, selected, select, byteVocabulary }: {
           return <path key={i} d={`M ${x(from.token)} ${y(from.depth)} L ${x(token)} ${y(depth)}`} data-active={i === selected || parent === selected ? "" : undefined} />;
         })}
       </svg>
-      {nodes.map(({ token, depth }, i) => <button type="button" key={i}
+      {nodes.map(({ token, depth }, i) => <button type="button" data-no-explain="selection" key={i}
         className="lesson-origin-node" data-node={i} data-join={token.join ? "" : undefined}
         aria-label={`${token.join ? `Rule ${token.join.rule.index + 1} ·` : "Starting byte"} ID ${token.id} · bytes ${interval(token)}`}
         aria-pressed={selected === i} tabIndex={selected === i ? 0 : -1}

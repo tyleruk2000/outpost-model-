@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
+import { expectEveryControlExplained } from "../../test/explained";
 import { fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { CheckpointLesson } from "./CheckpointLesson";
@@ -26,6 +27,7 @@ it("shows only the calculation for the current selection, with all inputs and th
   });
   renderWithApp(<CheckpointLesson />);
   const prompt = await screen.findByRole("textbox", { name: "Prompt" });
+  expectEveryControlExplained();
   await userEvent.type(prompt, "a b");
   await userEvent.click(screen.getByRole("button", { name: "Calculate" }));
   expect(await screen.findByText(/Only the last 2 tokens/)).toBeVisible();

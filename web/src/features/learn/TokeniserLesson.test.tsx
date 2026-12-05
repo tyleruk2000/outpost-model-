@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
+import { expectEveryControlExplained } from "../../test/explained";
 import { fakeFetch, type Route } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { LearningPath } from "./LearningPath";
@@ -59,9 +60,11 @@ it("links a lower-ranked pair to its exact practice bytes and replays measured f
   await user.clear(panel.getByRole("textbox", { name: "Practice text" }));
   await user.type(panel.getByRole("textbox", { name: "Practice text" }), "aaa aaa");
   expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
+  expectEveryControlExplained();
   await user.click(panel.getByRole("button", { name: "Run lesson" }));
 
   const slider = await panel.findByRole("slider", { name: "Fitting step" });
+  expectEveryControlExplained();
   expect(slider).toHaveAttribute("aria-valuemax", "2");
   expect(panel.getByRole("button", { name: /IDs 97 and 97/ })).toHaveAttribute("aria-pressed", "true");
   await user.click(panel.getByRole("button", { name: /IDs 32 and 97/ }));
@@ -127,6 +130,7 @@ it("keeps the recorded rules for new input and distinguishes its bytes from Char
   await user.click(panel.getByRole("button", { name: "Try new text" }));
   expect(panel.getByRole("region", { name: "Rules from practice text" })).toHaveTextContent("256 + 0 = 256");
   const prompt = panel.getByRole("textbox", { name: "New text" });
+  expectEveryControlExplained();
   await user.clear(prompt);
   await user.type(prompt, "aaaa🙂");
   await user.click(panel.getByRole("button", { name: "Encode both ways" }));

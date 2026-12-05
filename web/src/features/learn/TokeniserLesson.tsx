@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
+import { Explained } from "../../components/ControlHelp";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
 import { charCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
@@ -93,18 +94,26 @@ export function TokeniserLesson() {
   };
 
   const editor = <form className="tokeniser-lesson__form" onSubmit={submit(runFit)}>
-    <label className="field">
-      <span className="field__label">Practice text</span>
-      <textarea className="field__input" rows={stage === "practice" ? 4 : 3} value={corpus} spellCheck={false} disabled={fit.isPending}
-        aria-describedby={`${titleId}-practice-hint`} onChange={event => editCorpus(event.target.value)} />
-    </label>
-    <p className="tokeniser-lesson__hint" id={`${titleId}-practice-hint`}>{!corpusLength ? "Add some practice text to start." : `Up to ${lessonTextLimit} characters · ${corpusLength} entered`}</p>
+    <Explained id="learn.tokeniser.practice_text">
+      {control => <>
+        <label className="field">
+          <span className="field__label">Practice text</span>
+          <textarea {...control} className="field__input" rows={stage === "practice" ? 4 : 3} value={corpus} spellCheck={false} disabled={fit.isPending}
+            aria-describedby={`${control["aria-describedby"]} ${titleId}-practice-hint`} onChange={event => editCorpus(event.target.value)} />
+        </label>
+        <p className="tokeniser-lesson__hint" id={`${titleId}-practice-hint`}>{!corpusLength ? "Add some practice text to start." : `Up to ${lessonTextLimit} characters · ${corpusLength} entered`}</p>
+      </>}
+    </Explained>
     {stage !== "practice" && editingDraft ? <p role="status">The recording still shows the previous practice text. Run again to use your edits.</p> : null}
     <div className="tokeniser-lesson__actions">
-      <button type="submit" className="button button--primary" disabled={!corpusLength || corpusLength > lessonTextLimit || fit.isPending || (stage !== "practice" && !editingDraft)}>
-        {stage === "practice" ? "Run lesson" : "Fit edited practice text"}
-      </button>
-      {stage === "practice" ? <button type="button" className="button" disabled={fit.isPending} onClick={() => editCorpus(unicodeCorpus)}>Use an accent and emoji example</button> : null}
+      <Explained action="learn.tokeniser.fit">
+        {control => <button {...control} type="submit" className="button button--primary" disabled={!corpusLength || corpusLength > lessonTextLimit || fit.isPending || (stage !== "practice" && !editingDraft)}>
+          {stage === "practice" ? "Run lesson" : "Fit edited practice text"}
+        </button>}
+      </Explained>
+      {stage === "practice" ? <Explained action="learn.tokeniser.accent_example">
+        {control => <button {...control} type="button" className="button" disabled={fit.isPending} onClick={() => editCorpus(unicodeCorpus)}>Use an accent and emoji example</button>}
+      </Explained> : null}
     </div>
     {fit.isPending ? <Loading label="Fitting both tokenisers" /> : null}
     {fit.isError ? <ErrorState error={fit.error} retry={runFit} /> : null}
@@ -122,7 +131,7 @@ export function TokeniserLesson() {
     <nav aria-label="Tokeniser lesson stages">
       <ol className="tokeniser-lesson__steps" aria-label="Steps in this experiment">
         {(Object.keys(stages) as Stage[]).map(key => <li key={key}>
-          <button type="button" disabled={!canOpen(key)} aria-current={key === stage ? "step" : undefined}
+          <button type="button" data-no-explain="navigation" disabled={!canOpen(key)} aria-current={key === stage ? "step" : undefined}
             onClick={() => moveTo(key, key === "merge" && !merge ? Math.max(0, (result?.merges.length ?? 0) - 1) : roundIndex)}>
             {stages[key].label}
           </button>
@@ -148,20 +157,20 @@ export function TokeniserLesson() {
           if (stage === "merge" && !result.merges[step]) setStage("count");
         }} editor={editor} characters={characters} byteVocabulary={byteVocabulary} showRule={stage === "merge"} />
         <div className="tokeniser-lesson__actions">
-          <button type="button" className="button" disabled={fit.isPending} onClick={() => stage === "merge" ? moveTo("count")
+          <button type="button" className="button" data-no-explain="navigation" disabled={fit.isPending} onClick={() => stage === "merge" ? moveTo("count")
             : roundIndex ? moveTo("merge", roundIndex - 1) : moveTo("practice")}>Back</button>
-          {stage === "count" && merge ? <button type="button" className="button button--primary" disabled={fit.isPending} onClick={() => moveTo("merge")}>See the winning pair join</button>
+          {stage === "count" && merge ? <button type="button" className="button button--primary" data-no-explain="navigation" disabled={fit.isPending} onClick={() => moveTo("merge")}>See the winning pair join</button>
             : stage === "merge" && canCountAgain
-              ? <button type="button" className="button button--primary" disabled={fit.isPending} onClick={() => moveTo("count", roundIndex + 1)}>Count again</button>
-              : <button type="button" className="button button--primary" disabled={fit.isPending} onClick={() => moveTo("vocabulary")}>See the vocabulary</button>}
+              ? <button type="button" className="button button--primary" data-no-explain="navigation" disabled={fit.isPending} onClick={() => moveTo("count", roundIndex + 1)}>Count again</button>
+              : <button type="button" className="button button--primary" data-no-explain="navigation" disabled={fit.isPending} onClick={() => moveTo("vocabulary")}>See the vocabulary</button>}
         </div>
       </> : null}
 
       {stage === "vocabulary" && result ? <>
         <ReadVocabularies result={result} characters={characters} byteVocabulary={byteVocabulary} />
         <div className="tokeniser-lesson__actions">
-          <button type="button" className="button" onClick={() => moveTo(merge ? "merge" : "count")}>Back</button>
-          <button type="button" className="button button--primary" onClick={() => moveTo("encode")}>Try new text</button>
+          <button type="button" className="button" data-no-explain="navigation" onClick={() => moveTo(merge ? "merge" : "count")}>Back</button>
+          <button type="button" className="button button--primary" data-no-explain="navigation" onClick={() => moveTo("encode")}>Try new text</button>
         </div>
       </> : null}
 
@@ -169,14 +178,20 @@ export function TokeniserLesson() {
         <p>Encoding turns text into IDs. Predict what changing <code>hello</code> to <code>heloo</code> will do, then compare the two tokenisers.</p>
         <div className="lesson-origin-columns">
           <form className="tokeniser-lesson__form lesson-origin-panel" onSubmit={submit(runComparison)}>
-            <label className="field">
-              <span className="field__label">New text</span>
-              <textarea className="field__input" rows={3} value={text} spellCheck={false} disabled={compare.isPending} aria-describedby={`${titleId}-encode-hint`}
-                onChange={event => { setText(event.target.value); compare.reset(); }} />
-            </label>
-            <p className="tokeniser-lesson__hint" id={`${titleId}-encode-hint`}>{!textLength ? "Type something to see its pieces." : `Up to ${lessonTextLimit} characters · ${textLength} entered`}</p>
+            <Explained id="learn.tokeniser.new_text">
+              {control => <>
+                <label className="field">
+                  <span className="field__label">New text</span>
+                  <textarea {...control} className="field__input" rows={3} value={text} spellCheck={false} disabled={compare.isPending} aria-describedby={`${control["aria-describedby"]} ${titleId}-encode-hint`}
+                    onChange={event => { setText(event.target.value); compare.reset(); }} />
+                </label>
+                <p className="tokeniser-lesson__hint" id={`${titleId}-encode-hint`}>{!textLength ? "Type something to see its pieces." : `Up to ${lessonTextLimit} characters · ${textLength} entered`}</p>
+              </>}
+            </Explained>
             {editingDraft ? <p>The rules below come from the last fitted practice text. Fit any edits there first to use new rules.</p> : null}
-            <button type="submit" className="button button--primary" disabled={!textLength || textLength > lessonTextLimit || compare.isPending}>Encode both ways</button>
+            <Explained action="learn.tokeniser.encode">
+              {control => <button {...control} type="submit" className="button button--primary" disabled={!textLength || textLength > lessonTextLimit || compare.isPending}>Encode both ways</button>}
+            </Explained>
             {compare.isPending ? <Loading label="Encoding the new text" /> : null}
             {compare.isError ? <ErrorState error={compare.error} retry={runComparison} /> : null}
             <details>
@@ -188,16 +203,16 @@ export function TokeniserLesson() {
         </div>
         {encoding && !compare.isPending ? <ComparedTokens encoding={encoding} merges={result.merges} byteVocabulary={byteVocabulary} text={text} /> : null}
         <div className="tokeniser-lesson__actions">
-          <button type="button" className="button" disabled={compare.isPending} onClick={() => moveTo("vocabulary")}>Back</button>
-          {encoding && !compare.isPending ? <button type="button" className="button button--primary" onClick={() => moveTo("decode")}>Decode the IDs</button> : null}
+          <button type="button" className="button" data-no-explain="navigation" disabled={compare.isPending} onClick={() => moveTo("vocabulary")}>Back</button>
+          {encoding && !compare.isPending ? <button type="button" className="button button--primary" data-no-explain="navigation" onClick={() => moveTo("decode")}>Decode the IDs</button> : null}
         </div>
       </> : null}
 
       {stage === "decode" && encoding ? <>
         <DecodedText encoding={encoding} />
         <div className="tokeniser-lesson__actions">
-          <button type="button" className="button" onClick={() => moveTo("encode")}>Back</button>
-          <button type="button" className="button button--primary" onClick={() => moveTo("practice", 0)}>Try different practice text</button>
+          <button type="button" className="button" data-no-explain="navigation" onClick={() => moveTo("encode")}>Back</button>
+          <button type="button" className="button button--primary" data-no-explain="navigation" onClick={() => moveTo("practice", 0)}>Try different practice text</button>
         </div>
       </> : null}
     </div>
