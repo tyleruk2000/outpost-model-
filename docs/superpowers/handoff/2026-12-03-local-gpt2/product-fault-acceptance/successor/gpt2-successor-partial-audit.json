@@ -1,0 +1,25 @@
+{
+  "original_head": "2e013c8b2c5196067fc39d786ea2f73a2b90782a75689c7d77c2386732aa1396",
+  "completed_successor_head15": "8acfba5bd0e69a46d8abb6c8af051f4563a891e3577676111c30a492de6deef8",
+  "completed_records": 15,
+  "refused_continue": {
+    "request": {
+      "confirm_private": true,
+      "expected_revision": "f375637d424f8eecc4af07b3497b7c551987ac4d42061ea6b8b8c68860bdb81a",
+      "operation_id": "86aea379-63f1-4b33-bd8a-9a6614b1a87e"
+    },
+    "run_id": "ce897fab5a6f"
+  },
+  "http_status": 409,
+  "owned_base_restored_hash": {
+    "length": 497774176,
+    "sha256": "e448a9f22479d59a62e1dab7c1f60e57b49a84f2050a89051f5e7f3637875235"
+  },
+  "retained_corrupt_hash": {
+    "length": 497774176,
+    "sha256": "9ef4e487f45359179ad654929b10a76c1be6d854edb2f31087b765983bfd5ac3"
+  },
+  "prefix_preserved": true,
+  "servers_9_10_11_recorded_settled_and_identities_gone": true,
+  "scope": "Completed reconciliation/corrupt only; finish running, no global settled claim"
+}
