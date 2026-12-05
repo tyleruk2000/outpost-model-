@@ -34,7 +34,7 @@ it("links a control to its short line and opens the full explanation by keyboard
   expect(panel.getByText(entry.up)).toBeVisible();
   expect(panel.getByText(entry.defaultWhy, { exact: false })).toBeVisible();
   expect(panel.getByText(entry.measured.recorded)).toBeVisible();
-  expect(panel.getByRole("link", { name: "Learning rate" })).toHaveAttribute("href", "/guides/glossary#learning-rate-learning_rate");
+  expect(await panel.findByRole("link", { name: "Learning rate" })).toHaveAttribute("href", "/guides/glossary#learning-rate-learning_rate");
   await user.keyboard("{Escape}");
   expect(help).toHaveFocus();
   expect(input).toHaveValue("0.003");
@@ -62,6 +62,9 @@ it("shows the server's measured text where the entry says the measurement is the
   expect(screen.queryByText("Server help.")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Help with Context length" }));
   expect(screen.getByText("Measured: 1.86 against 1.89.")).toBeVisible();
+  // The server's text mixes measurements with expectations, so it is not called measured.
+  expect(screen.getByText("The server says", { exact: true })).toBeVisible();
+  expect(screen.queryByText("Measured", { exact: true })).not.toBeInTheDocument();
   expect(screen.queryByText("Slower.")).not.toBeInTheDocument();
 });
 
@@ -74,7 +77,7 @@ it("shows a draft, or the server's own text, for a control still pending", async
   expect(screen.getByText(/Divides passage similarity scores/)).toHaveAttribute("id", "draft");
   await user.click(screen.getByRole("button", { name: "Help with Training temperature" }));
   expect(screen.getByText("From the server.")).toBeVisible();
-  expect(screen.getByText(/Still to write/)).toBeVisible();
+  expect(screen.getByText(/has not been written yet/)).toBeVisible();
   expect(screen.getByText("Only the server knows.")).toHaveAttribute("id", "unknown");
   await user.click(screen.getByRole("button", { name: "Help with Width" }));
   expect(screen.getByText("Too narrow.")).toBeVisible();

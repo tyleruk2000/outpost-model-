@@ -22,7 +22,7 @@ import { ErrorState } from "../../components/StateViews";
 import { typeLabel } from "../tokenisers/queries";
 import { useDebounced } from "../tokenisers/useDebounced";
 import { BreakIt } from "./BreakIt";
-import { Explained } from "../../components/ControlHelp";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { trainControlId } from "../../content/controls";
 import { Estimate } from "./Estimate";
 import { RuntimeMemorySummary } from "./MemoryEstimate";
@@ -305,28 +305,8 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
     );
     if (field.name === "snapshot_interval") {
       const steps = number("steps");
-      return (
-        <>
-          <span className="setting__with-action">
-            {input}
-            <button
-              type="button"
-              className="button button--small"
-              data-action="train.screen.twenty_snapshots"
-              disabled={steps === null}
-              aria-describedby={steps === null ? `${inputId}-twenty` : `${helpId}`}
-              onClick={() => steps !== null && change(field.name, String(twentySnapshots(steps)))}
-            >
-              About 20 across the run
-            </button>
-          </span>
-          {steps === null ? (
-            <span className="field__help" id={`${inputId}-twenty`}>
-              Correct the training steps to work out about 20 across the run.
-            </span>
-          ) : null}
-        </>
-      );
+      return <TwentySnapshots input={input} steps={steps} blockedId={`${inputId}-twenty`}
+        pick={(value) => change(field.name, String(value))} />;
     }
     return input;
   };
@@ -430,5 +410,39 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
         <BreakIt fields={switches} values={values} onChange={change} idPrefix={formId} />
       </div>
     </form>
+  );
+}
+
+/**
+ * The Snapshot every field with its "About 20 across the run" button, and that
+ * button's own explanation (`train.screen.twenty_snapshots`) after them.
+ */
+function TwentySnapshots({ input, steps, blockedId, pick }: {
+  input: ReactNode; steps: number | null; blockedId: string; pick: (value: number) => void;
+}) {
+  const { control, help } = useExplained("train.screen.twenty_snapshots", "action");
+  return (
+    <>
+      <span className="setting__with-action">
+        {input}
+        <button
+          type="button"
+          className="button button--small"
+          {...control}
+          data-action="train.screen.twenty_snapshots"
+          disabled={steps === null}
+          aria-describedby={steps === null ? `${help.describedId} ${blockedId}` : help.describedId}
+          onClick={() => steps !== null && pick(twentySnapshots(steps))}
+        >
+          About 20 across the run
+        </button>
+      </span>
+      {steps === null ? (
+        <span className="field__help" id={blockedId}>
+          Correct the training steps to work out about 20 across the run.
+        </span>
+      ) : null}
+      <ControlHelp {...help} />
+    </>
   );
 }

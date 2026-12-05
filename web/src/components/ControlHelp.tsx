@@ -15,12 +15,9 @@
  *   (`features/train/SettingRow.tsx`).
  */
 
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { explanationFor, type Explanation, type Measured } from "../content/controls";
-// Each term's glossary heading id, kept up to date by the drift test, so that this
-// component does not carry the glossary itself into every screen's code.
-import glossaryAnchors from "../content/controls/glossaryAnchors.json";
 import { guideHref } from "../features/guides/guideSlugs";
 import { ContextHelp } from "./ContextHelp";
 import "./ControlHelp.css";
@@ -80,8 +77,20 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
   return <div><dt>{name}</dt><dd>{children}</dd></div>;
 }
 
+/**
+ * The term, linked to its glossary entry. The glossary is loaded (from this app's own
+ * files, never from outside) only when a help panel shows a term, so it is not part of
+ * every screen's code. Until then, or for a term not yet in the glossary, it is plain text.
+ */
 function Term({ term }: { term: string }) {
-  const anchor = (glossaryAnchors as Record<string, string>)[term];
+  const [anchor, setAnchor] = useState<string>();
+  useEffect(() => {
+    let current = true;
+    import("../features/guides/guideGlossary")
+      .then(glossary => { if (current) setAnchor(glossary.glossaryAnchor(term)); })
+      .catch(() => undefined);
+    return () => { current = false; };
+  }, [term]);
   return anchor ? <Link to={guideHref("docs/glossary.md", anchor)}>{term}</Link> : <>{term}</>;
 }
 
@@ -110,7 +119,7 @@ function Details({ entry, live, server }: { entry: Explanation; live: ReactNode;
       {entry.choices.map(([label, effect]) => <Fact key={label} name={label}>{effect}</Fact>)}
       {entry.technical && <Fact name="Technical detail">{entry.technical}</Fact>}
       {server?.help && server.help !== entry.short && <Fact name="The server says">{server.help}</Fact>}
-      <Fact name="Still to write">The default's reason, the limits, the real-world name and any measurement.</Fact>
+      <Fact name="Not written yet">The full explanation of this setting, with its default, its limits, its real-world name and any measurement, has not been written yet. What is shown here is what the lab has said about it so far.</Fact>
     </dl>;
   }
   return <dl className="control-help__facts">
@@ -120,8 +129,10 @@ function Details({ entry, live, server }: { entry: Explanation; live: ReactNode;
     <Fact name="Default"><strong>{entry.defaultValue}.</strong> {entry.defaultWhy}</Fact>
     <Fact name="Allowed values">{entry.range}</Fact>
     <Fact name="Real-world name">{entry.term === null ? entry.noTermReason : <Term term={entry.term} />}</Fact>
+    {/* The server's field text mixes measurements with what it expects, so it is shown
+        as what the server says, not under "Measured". */}
     {entry.measured
-      ? <Fact name="Measured"><Measurement measured={entry.measured} live={live} server={server} /></Fact>
+      ? <Fact name={"server" in entry.measured ? "The server says" : "Measured"}><Measurement measured={entry.measured} live={live} server={server} /></Fact>
       : <Fact name="Not measured">{entry.notMeasured}</Fact>}
     {entry.technical && <Fact name="Technical detail">{entry.technical}</Fact>}
     <Fact name="In the code"><code>{entry.source}</code></Fact>

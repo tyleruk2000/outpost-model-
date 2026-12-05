@@ -5,6 +5,7 @@ import { Layout } from "../../app/Layout";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatasetInfo, KindEstimate, KindInfo, RunConfig, RunInfo, SystemInfo, TokeniserInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { trainControls as controls } from "../../content/controls/train";
 import kindsFixture from "./fixtures/kinds.json";
@@ -173,6 +174,7 @@ describe("Train", () => {
     expect(await screen.findByRole("heading", { name: "Train an embedding model from scratch" })).toBeVisible();
     expect(await screen.findByRole("option", { name: "Training fixture · 1 eligible" })).toBeVisible();
     expect(screen.getByLabelText("Saved corpus")).toHaveValue(id);
+    expectEveryControlExplained();
     expect(fetch.mock.calls.some(([path]) => path === "/api/datasets" || path === "/api/tokenisers")).toBe(false);
     const start = screen.getByRole("button", { name: "Start encoder training" });
     const form = start.closest("form")!;
@@ -368,12 +370,17 @@ describe("Train", () => {
     expect(kind).toHaveAccessibleDescription(controls["train.screen.kind"].short);
     expect(screen.getByRole("button", { name: "Start training" })).toHaveAttribute("data-action", "train.screen.start");
     expect(screen.getByRole("button", { name: "Tiny" })).toHaveAttribute("data-explain", "train.screen.preset");
+    const twenty = screen.getByRole("button", { name: "About 20 across the run" });
+    expect(twenty).toHaveAttribute("data-action", "train.screen.twenty_snapshots");
+    expect(twenty).toHaveAccessibleDescription(controls["train.screen.twenty_snapshots"].does);
+    // Every linked control on the screen shows its own help and is read with it.
+    expectEveryControlExplained();
     const clipping = within(screen.getByLabelText("Gradient clipping").closest(".setting") as HTMLElement);
     await user.click(clipping.getByRole("button", { name: "Help with Gradient clipping" }));
     const panel = within(clipping.getByRole("region", { name: "About Gradient clipping" }));
     expect(panel.getByText("Default")).toBeVisible();
     expect(panel.getByText("Allowed values")).toBeVisible();
-    expect(panel.getByRole("link", { name: "Gradient clipping" })).toHaveAttribute("href", expect.stringMatching(/^\/guides\/glossary#/));
+    expect(await panel.findByRole("link", { name: "Gradient clipping" })).toHaveAttribute("href", expect.stringMatching(/^\/guides\/glossary#/));
     const field = fields.find(item => item.name === "grad_clip")!;
     expect(panel.getByText(field.too_low!)).toBeVisible();
     expect(panel.getByText(field.too_high!)).toBeVisible();
@@ -851,7 +858,7 @@ describe("Train", () => {
     await user.clear(screen.getByLabelText("Training steps"));
     const button = screen.getByRole("button", { name: "About 20 across the run" });
     expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleDescription("Correct the training steps to work out about 20 across the run.");
+    expect(button).toHaveAccessibleDescription(`${controls["train.screen.twenty_snapshots"].does} Correct the training steps to work out about 20 across the run.`);
   });
 
   it("offers only ready datasets, and says when others are not ready", async () => {
