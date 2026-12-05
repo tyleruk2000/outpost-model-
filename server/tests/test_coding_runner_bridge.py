@@ -181,3 +181,58 @@ def test_stop_for_lost_before_admission_is_terminal_and_delayed_run_never_starts
             late = await api.post(base+"run", json=identity | {"source":"x=1","debug":True,"breakpoints":[]})
             assert late.json()["event"]["kind"] == "stopped"
     asyncio.run(check())
+
+
+def test_runner_key_is_256_bits_and_only_accepted_from_configured_peers(monkeypatch):
+    """Why the runner key needs no attempt limit (unlike the access token).
+
+    The key is secrets.token_urlsafe(32): 32 random bytes, 256 bits, new on every
+    launch. It is only read from the peers the operator configured (127.0.0.1 alone
+    unless MODELLAB_CODING_RUNNER_LAN_PEERS names private addresses in network mode,
+    where the access middleware also demands the access token first), and each slot
+    takes one request at a time (429 otherwise). Even a million guesses a second,
+    about 2**31.7 an hour, would need about 2**223 hours on average, so a limit would
+    add only a way to lock the owner out.
+    """
+    import base64
+    from types import SimpleNamespace
+    from modellab.coding_laboratory import launcher
+
+    sizes = []
+    real = launcher.secrets.token_urlsafe
+    monkeypatch.setattr(launcher.secrets, "token_urlsafe", lambda n: sizes.append(n) or real(n))
+
+    class Child:
+        stdin = SimpleNamespace(write=lambda data: written.append(data), flush=lambda: None, close=lambda: None)
+        def __enter__(self): return self
+        def __exit__(self, *exc): return False
+        def wait(self, timeout=None): return 0
+
+    written = []
+    monkeypatch.setattr(launcher.subprocess, "Popen", lambda *a, **k: Child())
+    monkeypatch.setattr(launcher, "wait_socket", lambda path, child: None)
+    monkeypatch.setenv("MODELLAB_CODING_RUNNER", "1")
+    monkeypatch.delenv("MODELLAB_CODING_RUNNER_LAN_ORIGIN", raising=False)
+    monkeypatch.delenv("MODELLAB_CODING_RUNNER_LAN_PEERS", raising=False)
+    with launcher.launch_runner(8321, SimpleNamespace(enabled=True, hosts=())) as bridge:
+        assert sizes == [32]
+        assert len(base64.urlsafe_b64decode(bridge.secret + "=")) * 8 == 256
+        assert written == [bridge.secret.encode() + b"\n"]
+        assert bridge.hosts == {"127.0.0.1:8321": {"127.0.0.1"}}
+        assert bridge.path.endswith("http.sock")
+        key = bridge.secret
+
+    from modellab.coding_laboratory.bridge import router
+
+    async def check():
+        app = FastAPI()
+        app.include_router(router)
+        app.state.coding_runner = bridge
+        bridge.forward = lambda action, fields: asyncio.sleep(0, {"ready": True})
+        for peer, status in (("192.168.1.4", 403), ("10.0.0.2", 403), ("127.0.0.1", 200)):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=(peer, 1234)),
+                                         base_url="http://127.0.0.1:8321") as client:
+                response = await client.post("/api/coding-runner/control/unlock", content=b"{}", headers={
+                    "origin": "http://127.0.0.1:8321", "x-modellab-runner-key": key, "content-type": "application/json"})
+                assert response.status_code == status, peer
+    asyncio.run(check())
