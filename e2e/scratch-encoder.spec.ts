@@ -79,7 +79,7 @@ test("trains the real field-station encoder and follows one real vector, update 
 
   await page.setViewportSize({ width: 1440, height: 1060 });
   await page.goto("/embeddings");
-  const bundle = await posted<{ bundle_id: string }>(page, page.getByRole("button", { name: "Open the field-station example" }), corpusApi + "/authored");
+  const bundle = await posted<{ bundle_id: string }>(page, page.getByRole("button", { name: "Open the field-station example", exact: true }), corpusApi + "/authored");
   await page.getByRole("link", { name: "Train an embedding model from scratch", exact: true }).press("Enter");
   await expect(page.getByRole("combobox", { name: "Model kind", exact: true })).toHaveValue("embedding");
   await expect(page.getByRole("combobox", { name: "Saved corpus", exact: true })).toHaveValue(bundle.bundle_id);
@@ -115,17 +115,17 @@ test("trains the real field-station encoder and follows one real vector, update 
   await expect(page.getByRole("link", { name: /Chat with step/ })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Inspect encoder at update 0" }).press("Enter");
-  await expect(page.getByLabel("Saved update")).toHaveValue("0");
-  await page.getByLabel("Question to inspect").selectOption({ label: priming });
-  await page.getByLabel("Comparison input kind").selectOption("passage");
-  const passages = page.getByLabel("Comparison passage");
+  await expect(page.getByRole("combobox", { name: "Saved update", exact: true })).toHaveValue("0");
+  await page.getByRole("combobox", { name: "Question to inspect", exact: true }).selectOption({ label: priming });
+  await page.getByRole("combobox", { name: "Comparison input kind", exact: true }).selectOption("passage");
+  const passages = page.getByRole("combobox", { name: "Comparison passage", exact: true });
   await expect(passages).toBeEnabled();
   if (!(await passages.getByRole("option", { name: /Prime the brine pump/ }).count())) {
     await page.getByRole("button", { name: "Load more passages" }).press("Enter");
   }
   await passages.selectOption({ label: "Prime the brine pump · Train" });
   const passageId = await passages.inputValue();
-  await page.getByRole("checkbox", { name: "Compare with padding up to 64 pieces" }).check();
+  await page.getByRole("checkbox", { name: "Compare with padding up to 64 pieces", exact: true }).check();
   const api = `/api/runs/${actual.id}/embedding`;
   const observed = await posted<{
     step: number; revision: string; input: { mask: boolean[]; pieces: unknown[]; coordinate: { value: number };
@@ -133,7 +133,7 @@ test("trains the real field-station encoder and follows one real vector, update 
     against: { id: string; trace: { vectors: number[][] } };
     similarity: { contribution: number; cosine: number }; padding: { unpadded_count: number; padded_count: number; max_abs_difference: number; tolerance: number; within_tolerance: boolean };
     observation: { splits: { train: { success_at_3: { numerator: number; denominator: number } } } };
-  }>(page, page.getByRole("button", { name: "Inspect saved weights" }), api + "/inspect");
+  }>(page, page.getByRole("button", { name: "Inspect saved weights", exact: true }), api + "/inspect");
   expect(observed.step).toBe(0);
   expect(observed.against.id).toBe(passageId);
   expect(observed.input.pieces).toHaveLength(64);
@@ -176,14 +176,14 @@ test("trains the real field-station encoder and follows one real vector, update 
   await page.setViewportSize({ width: 1440, height: 1060 });
 
   await page.getByText("Replay the next update", { exact: true }).press("Enter");
-  await page.getByRole("checkbox", { name: "Replay a second copy at another temperature" }).check();
+  await page.getByRole("checkbox", { name: "Replay a second copy at another temperature", exact: true }).check();
   const replay = await posted<{
     revision: string; step: number; standard: { step: number; trace: {
       batch: { query_ids: string[]; positive_mask: boolean[][]; allowed_mask: boolean[][] };
       coordinate: { gradient: number; after: number };
     } };
     alternate: { trace: { batch: { query_ids: string[]; positive_mask: boolean[][]; allowed_mask: boolean[][] } } };
-  }>(page, page.getByRole("button", { name: "Replay saved update" }), api + "/next-update");
+  }>(page, page.getByRole("button", { name: "Replay saved update", exact: true }), api + "/next-update");
   expect(replay.revision).toBe(observed.revision);
   expect(replay.standard.step).toBe(1);
   expect(replay.standard.trace.batch).toEqual(replay.alternate.trace.batch);
@@ -196,12 +196,12 @@ test("trains the real field-station encoder and follows one real vector, update 
 
   const stages = page.getByRole("navigation", { name: "Embeddings stages" });
   await stages.getByRole("link", { name: "Evaluate" }).press("Enter");
-  await expect(page.getByLabel("Earlier saved update")).toHaveValue("0");
-  await expect(page.getByLabel("Later saved update")).toHaveValue("24");
-  await page.getByLabel("Question split").selectOption("final");
-  await page.getByLabel("Saved evaluation question").selectOption("mark-wet-arrivals");
-  await page.getByLabel("Show first results").selectOption("4");
-  const comparison = await posted<RankReceipt>(page, page.getByRole("button", { name: "Compare saved ranks" }), api + "/evaluate");
+  await expect(page.getByRole("combobox", { name: "Earlier saved update", exact: true })).toHaveValue("0");
+  await expect(page.getByRole("combobox", { name: "Later saved update", exact: true })).toHaveValue("24");
+  await page.getByRole("combobox", { name: "Question split", exact: true }).selectOption("final");
+  await page.getByRole("combobox", { name: "Saved evaluation question", exact: true }).selectOption("mark-wet-arrivals");
+  await page.getByRole("combobox", { name: "Show first results", exact: true }).selectOption("4");
+  const comparison = await posted<RankReceipt>(page, page.getByRole("button", { name: "Compare saved ranks", exact: true }), api + "/evaluate");
   expect(comparison.held_back).toBe(true);
   expect([comparison.inventory_count, comparison.judged_count, comparison.known_answer_count]).toEqual([4, 4, 2]);
   expect([comparison.earlier.step, comparison.later.step]).toEqual([0, 24]);
@@ -249,21 +249,21 @@ test("trains the real field-station encoder and follows one real vector, update 
     await writeFile(info.outputPath("encoder-authored-evidence.json"), JSON.stringify({ bundle, run, observed, replay, comparison, ...handoff }, null, 2));
   }
   await page.goto(`/embeddings/evaluate?run=${actual.id}&step=24`);
-  await page.getByLabel("Question split").selectOption("validation");
-  await page.getByLabel("Saved evaluation question").selectOption({ label: jam });
-  await posted(page, page.getByRole("button", { name: "Compare saved ranks" }), api + "/evaluate");
+  await page.getByRole("combobox", { name: "Question split", exact: true }).selectOption("validation");
+  await page.getByRole("combobox", { name: "Saved evaluation question", exact: true }).selectOption({ label: jam });
+  await posted(page, page.getByRole("button", { name: "Compare saved ranks", exact: true }), api + "/evaluate");
   await expect(ranking.getByText(/Declared no answer. The rows show similarity scores/)).toBeVisible();
   await page.goto(`/chat?run=${actual.id}&step=0`);
   await expect(page.getByText("This run is an encoder")).toBeVisible();
   await page.goto(`/explore?run=${actual.id}&step=12`);
   await expect(page).toHaveURL(`/embeddings/inspect?run=${actual.id}&step=12`);
-  await expect(page.getByLabel("Saved update")).toHaveValue("12");
+  await expect(page.getByRole("combobox", { name: "Saved update", exact: true })).toHaveValue("12");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByLabel("Primary input kind").selectOption("text");
-  await page.getByLabel("Text to inspect").fill("café 🚲 " + "field station ".repeat(8));
-  await page.getByLabel("Attention head").selectOption("1");
+  await page.getByRole("combobox", { name: "Primary input kind", exact: true }).selectOption("text");
+  await page.getByLabel("Text to inspect", { exact: true }).fill("café 🚲 " + "field station ".repeat(8));
+  await page.getByRole("combobox", { name: "Attention head", exact: true }).selectOption("1");
   const later = await posted<{ step: number; input: { kept_count: number; omitted_count: number; unknown_count: number;
-    trace: { head_indices: number[] } } }>(page, page.getByRole("button", { name: "Inspect saved weights" }), api + "/inspect");
+    trace: { head_indices: number[] } } }>(page, page.getByRole("button", { name: "Inspect saved weights", exact: true }), api + "/inspect");
   expect(later.step).toBe(12);
   expect(later.input.kept_count).toBe(64);
   expect(later.input.unknown_count).toBeGreaterThan(0);
@@ -402,8 +402,8 @@ test("trains the staged Outpost encoder and opens a real partial final ranking w
 
   await page.goto("/embeddings");
   await page.getByText("Prepare or import your own corpus", { exact: true }).press("Enter");
-  await page.getByRole("button", { name: "Prepare from Outpost documentation" }).press("Enter");
-  await page.getByRole("button", { name: "Preview chunks" }).press("Enter");
+  await page.getByRole("button", { name: "Prepare from Outpost documentation", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Preview chunks", exact: true }).press("Enter");
   const bundle = await posted<{ bundle_id: string }>(page, page.getByRole("button", { name: "Save corpus", exact: true }), corpusApi + "/prepare");
   await expect(page.getByText("Weak labels from headings · 45 judgements")).toBeVisible();
   await page.getByRole("link", { name: "Train an embedding model from scratch", exact: true }).press("Enter");
@@ -412,11 +412,11 @@ test("trains the staged Outpost encoder and opens a real partial final ranking w
   expect(actual.config.pair_bundle_id).toBe(bundle.bundle_id);
   await waitForRun(request, actual.id);
   await page.getByRole("link", { name: "Evaluate this encoder at update 24" }).press("Enter");
-  await page.getByLabel("Question split").selectOption("final");
-  await page.getByLabel("Saved evaluation question").selectOption("weak-messages-1");
+  await page.getByRole("combobox", { name: "Question split", exact: true }).selectOption("final");
+  await page.getByRole("combobox", { name: "Saved evaluation question", exact: true }).selectOption("weak-messages-1");
   const comparison = await posted<{ held_back: boolean; inventory_count: number; judged_count: number; earlier: { first_known_answer_rank: number };
     later: { first_known_answer_rank: number; rows: { grade: number | null }[] } }>(
-    page, page.getByRole("button", { name: "Compare saved ranks" }), `/api/runs/${actual.id}/embedding/evaluate`);
+    page, page.getByRole("button", { name: "Compare saved ranks", exact: true }), `/api/runs/${actual.id}/embedding/evaluate`);
   expect(comparison.held_back).toBe(true);
   expect([comparison.judged_count, comparison.inventory_count]).toEqual([1, 3]);
   expect(comparison.later.rows.some(row => row.grade === null)).toBeTruthy();
@@ -450,14 +450,14 @@ test("recovers one real encoder admission after its receipt is held across selec
   await expect(page.getByRole("heading", { name: "Hardware" })).toBeVisible();
 
   await page.goto(`/explore?run=${previousId}&step=-1`);
-  await expect(page.getByLabel("Saved update")).toHaveValue("-1");
+  await expect(page.getByRole("combobox", { name: "Saved update", exact: true })).toHaveValue("-1");
   await expect(page.getByText("Update -1 is unavailable. Choose a full saved checkpoint.")).toBeVisible();
   await page.goto(`/chat?run=${previousId}&step=-1`);
   await page.getByRole("link", { name: "Inspect encoder", exact: true }).press("Enter");
-  await expect(page.getByLabel("Saved update")).toHaveValue("-1");
+  await expect(page.getByRole("combobox", { name: "Saved update", exact: true })).toHaveValue("-1");
   await page.goto(`/runs/${previousId}/one-step`);
   await page.getByRole("link", { name: "Inspect encoder", exact: true }).press("Enter");
-  await expect(page.getByLabel("Saved update")).toHaveValue("0");
+  await expect(page.getByRole("combobox", { name: "Saved update", exact: true })).toHaveValue("0");
 
   await page.goto(`/train?kind=embedding&bundle=${bundle}`);
   const accepted: string[] = [];

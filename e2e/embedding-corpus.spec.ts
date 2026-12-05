@@ -29,9 +29,9 @@ async function capture(panel: Locator, info: TestInfo, name: string, style = "")
 async function beginFolder(page: Page, folder: string) {
   await page.goto("/embeddings");
   await page.getByRole("button", { name: "Use my own documents" }).press("Enter");
-  await expect(page.getByRole("button", { name: "Prepare a local folder" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Prepare a local folder", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
-  await page.getByRole("textbox", { name: "Folder on the lab machine" }).fill(folder);
+  await page.getByRole("textbox", { name: "Folder on the lab machine", exact: true }).fill(folder);
 }
 
 async function publishFrom(page: Page, button: Locator, action: string) {
@@ -46,7 +46,7 @@ async function publishFrom(page: Page, button: Locator, action: string) {
 
 async function showGrades(page: Page, question: string) {
   await page.getByRole("button", { name: "Questions and grades" }).click();
-  await page.getByLabel("Saved question").selectOption({ label: question });
+  await page.getByRole("combobox", { name: "Saved question", exact: true }).selectOption({ label: question });
   const selected = page.getByRole("region", { name: question });
   await expect(selected).toBeVisible();
   return selected;
@@ -75,7 +75,7 @@ test("reaches own documents and both training routes from the first Embeddings v
     const own = start.getByRole("button", { name: "Use my own documents" });
     const train = start.getByRole("link", { name: "Train an embedding model from scratch" });
     const adapt = start.getByRole("link", { name: "Adapt a pretrained embedding model" });
-    for (const action of [start.getByRole("button", { name: "Open the field-station example" }), own, train, adapt]) {
+    for (const action of [start.getByRole("button", { name: "Open the field-station example", exact: true }), own, train, adapt]) {
       await expect(action).toBeInViewport({ ratio: 0.99 });
     }
     if (width === 390) await fitsPhone(page);
@@ -85,13 +85,13 @@ test("reaches own documents and both training routes from the first Embeddings v
     await capture(start, info, `embedding-actions-${variant}`);
     await own.press("Enter");
     await expect(own).toHaveAttribute("aria-expanded", "true");
-    const local = page.getByRole("button", { name: "Prepare a local folder" });
+    const local = page.getByRole("button", { name: "Prepare a local folder", exact: true });
     await expect(local).toBeFocused();
     await expect(local).toBeInViewport({ ratio: 0.99 });
-    await expect(page.getByRole("button", { name: "Import JSONL" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Import JSONL", exact: true })).toBeVisible();
     await capture(page.getByRole("group", { name: "Preparation source" }).locator(".."), info, `embedding-sources-${variant}`);
     await page.keyboard.press("Enter");
-    const folder = page.getByRole("textbox", { name: "Folder on the lab machine" });
+    const folder = page.getByRole("textbox", { name: "Folder on the lab machine", exact: true });
     await folder.fill("/documents-draft");
     await page.getByText("Prepare or import your own corpus", { exact: true }).press("Enter");
     await expect(own).toHaveAttribute("aria-expanded", "false");
@@ -141,10 +141,10 @@ test("follows the real field-station lookup, alternative answers and explicit no
   await page.getByRole("link", { name: "Read the preparation guide" }).press("Enter");
   await expect(page.getByRole("heading", { name: "Build a library you can test search against", level: 1 })).toBeVisible();
   await page.goBack();
-  const example = await publishFrom(page, page.getByRole("button", { name: "Open the field-station example" }), "authored");
+  const example = await publishFrom(page, page.getByRole("button", { name: "Open the field-station example", exact: true }), "authored");
   await expect(page.getByRole("heading", { name: "Field-station example" })).toBeFocused();
   const lookup = page.getByRole("region", { name: "Exact code lookup" });
-  const field = lookup.getByRole("textbox", { name: "Exact ID or passage ID" });
+  const field = lookup.getByRole("textbox", { name: "Exact ID or passage ID", exact: true });
   const matches = lookup.getByRole("list", { name: "Exact lookup matches" });
 
   await lookup.getByRole("button", { name: "BRINE-410" }).press("Enter");
@@ -203,8 +203,8 @@ test("follows the real field-station lookup, alternative answers and explicit no
     await page.getByRole("button", { name: "Sources and passages" }).press("Enter");
     const sources = page.getByRole("region", { name: "Sources and passages" });
     await expect(sources.getByRole("figure", { name: "Passage counts by split" })).toContainText("Train7 passages");
-    await sources.getByLabel("Source family").selectOption("brine-pump");
-    await sources.getByLabel("Source file").selectOption({ label: "train/brine-pump/primer.md" });
+    await sources.getByRole("combobox", { name: "Source family", exact: true }).selectOption("brine-pump");
+    await sources.getByRole("combobox", { name: "Source file", exact: true }).selectOption({ label: "train/brine-pump/primer.md" });
     await sources.getByRole("button", { name: "Prime the brine pump" }).press("Enter");
     const selectedPassage = sources.getByRole("region", { name: "Passage inspector" });
     await selectedPassage.getByText("Byte ranges and source details").press("Enter");
@@ -214,7 +214,7 @@ test("follows the real field-station lookup, alternative answers and explicit no
 
   await page.setViewportSize({ width: 1440, height: 1060 });
   const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export JSONL" }).press("Enter");
+  await page.getByRole("button", { name: "Export JSONL", exact: true }).press("Enter");
   const download = await downloading;
   expect(download.suggestedFilename()).toBe(`${example.bundle_id}.jsonl`);
   const exported = await request.post(`${api}/${example.bundle_id}/export`, { data: { confirm_private: false } });
@@ -222,11 +222,11 @@ test("follows the real field-station lookup, alternative answers and explicit no
   expect(await readFile((await download.path())!)).toEqual(await exported.body());
   await page.getByRole("link", { name: "All saved corpora" }).click();
   await page.getByText("Prepare or import your own corpus", { exact: true }).press("Enter");
-  await page.getByRole("button", { name: "Import JSONL" }).press("Enter");
-  await page.getByLabel("JSONL file").setInputFiles({
+  await page.getByRole("button", { name: "Import JSONL", exact: true }).press("Enter");
+  await page.getByLabel("JSONL file", { exact: true }).setInputFiles({
     name: download.suggestedFilename(), mimeType: "application/x-ndjson", buffer: await exported.body(),
   });
-  const imported = await publishFrom(page, page.getByRole("button", { name: "Import selected file" }), "import-jsonl");
+  const imported = await publishFrom(page, page.getByRole("button", { name: "Import selected file", exact: true }), "import-jsonl");
   expect(imported).toMatchObject(example);
   expect(errors).toEqual([]);
 });
@@ -245,10 +245,10 @@ test("previews a local source, imports sparse labels, refuses a stale save and r
     page.on("request", req => seen.push(req.url()));
     page.on("pageerror", error => pageErrors.push(error.message));
     await beginFolder(page, folder);
-    await page.getByRole("button", { name: "Preview chunks" }).press("Enter");
+    await page.getByRole("button", { name: "Preview chunks", exact: true }).press("Enter");
     const proposed = page.getByRole("region", { name: "Prepared passage preview" });
     await expect(proposed.getByRole("heading", { name: "Proposed corpus" })).toBeVisible();
-    const local = await publishFrom(page, page.getByRole("button", { name: "Save corpus" }), "prepare");
+    const local = await publishFrom(page, page.getByRole("button", { name: "Save corpus", exact: true }), "prepare");
     expect(local.private).toBe(true);
     await expect(page.getByText(/No saved questions or grades/)).toBeVisible();
     const readiness = page.getByRole("region", { name: "What these saved passages can do" });
@@ -286,12 +286,12 @@ test("previews a local source, imports sparse labels, refuses a stale save and r
     ];
     await page.getByRole("link", { name: "All saved corpora" }).click();
     await page.getByText("Prepare or import your own corpus", { exact: true }).click();
-    await page.getByRole("button", { name: "Import JSONL" }).click();
-    await page.getByLabel("JSONL file").setInputFiles({
+    await page.getByRole("button", { name: "Import JSONL", exact: true }).click();
+    await page.getByLabel("JSONL file", { exact: true }).setInputFiles({
       name: "field-labels.jsonl", mimeType: "application/x-ndjson",
       buffer: Buffer.from(labels.map(line => JSON.stringify(line)).join("\n") + "\n"),
     });
-    const labelled = await publishFrom(page, page.getByRole("button", { name: "Import selected file" }), "import-jsonl");
+    const labelled = await publishFrom(page, page.getByRole("button", { name: "Import selected file", exact: true }), "import-jsonl");
     expect(labelled.private).toBe(true);
     expect(labelled.bundle_id).not.toBe(local.bundle_id);
     expect(labelled.corpus_id).toBe(local.corpus_id);
@@ -301,10 +301,10 @@ test("previews a local source, imports sparse labels, refuses a stale save and r
     await expect(selected.getByRole("list", { name: "Passage grades" }).getByText("Ungraded")).toHaveCount(passageIds.length - 1);
     await expect(selected.getByText(/Author-supplied independent human label · Browser fixture/)).toBeVisible();
 
-    await page.getByRole("button", { name: "Export JSONL" }).press("Enter");
+    await page.getByRole("button", { name: "Export JSONL", exact: true }).press("Enter");
     const consent = page.getByRole("checkbox", { name: /includes source text, questions and judgements/ });
     await expect(consent).toBeFocused();
-    const confirm = page.getByRole("button", { name: "Download private JSONL" });
+    const confirm = page.getByRole("button", { name: "Download private JSONL", exact: true });
     await expect(confirm).toBeDisabled();
     await consent.press("Space");
     const downloading = page.waitForEvent("download");
@@ -315,13 +315,13 @@ test("previews a local source, imports sparse labels, refuses a stale save and r
     await expect(page.getByRole("button", { name: "Export JSONL", exact: true })).toBeFocused();
 
     await page.getByRole("link", { name: "Compare with a new preparation" }).press("Enter");
-    await expect(page.getByLabel("Compare with a saved version")).toHaveValue(labelled.bundle_id);
-    await page.getByRole("textbox", { name: "Folder on the lab machine" }).fill(folder);
-    const previewButton = page.getByRole("button", { name: "Preview chunks" });
+    await expect(page.getByRole("combobox", { name: "Compare with a saved version", exact: true })).toHaveValue(labelled.bundle_id);
+    await page.getByRole("textbox", { name: "Folder on the lab machine", exact: true }).fill(folder);
+    const previewButton = page.getByRole("button", { name: "Preview chunks", exact: true });
     await previewButton.press("Enter");
     const save = page.getByRole("button", { name: "Save corpus", exact: true });
     await expect(save).toBeEnabled();
-    const limit = page.getByLabel("Maximum passage size");
+    const limit = page.getByRole("combobox", { name: "Maximum passage size", exact: true });
     await limit.selectOption("512");
     await expect(save).toHaveCount(0);
     await previewButton.press("Enter");
@@ -374,16 +374,16 @@ test("explains the fixed pin and missing staging, then reads a verified stage if
   page.on("request", request => requests.push(request.url()));
   await page.goto("/embeddings");
   await page.getByText("Prepare or import your own corpus", { exact: true }).press("Enter");
-  await page.getByRole("button", { name: "Prepare from Outpost documentation" }).press("Enter");
+  await page.getByRole("button", { name: "Prepare from Outpost documentation", exact: true }).press("Enter");
   await expect(page.getByText("2ff2e7f16f9c621bedce2c154d15fdc171b2ce92")).toBeVisible();
   await expect(page.getByText("10 of 91 Markdown files · 34 heading sections")).toBeVisible();
   await expect(page.getByRole("textbox", { name: /folder on the lab machine/i })).toHaveCount(0);
-  const preview = page.getByRole("button", { name: "Preview chunks" });
+  const preview = page.getByRole("button", { name: "Preview chunks", exact: true });
   await preview.press("Enter");
   await expect(page.getByRole("alert")).toContainText("embedding_outpost_not_staged");
   await expect(page.getByLabel("Terminal preparation command")).toHaveText(
     "uv run --project server --offline --no-sync python examples/embeddings/prepare.py --data-dir <lab-data-dir> stage-outpost --repo <trusted-local-checkout>");
-  await expect(page.getByRole("button", { name: "Save corpus" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save corpus", exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await fitsPhone(page);
   await capture(page.locator(".corpus-prepare"), info, "embedding-missing-stage");
@@ -415,11 +415,11 @@ test("explains the fixed pin and missing staging, then reads a verified stage if
   await expect(chart.getByText("13 passages", { exact: true })).toBeVisible();
   await expect(chart.getByText("32 passages", { exact: true })).toBeVisible();
   await expect(chart.getByText("3 passages", { exact: true })).toBeVisible();
-  const saved = await publishFrom(page, page.getByRole("button", { name: "Save corpus" }), "prepare");
+  const saved = await publishFrom(page, page.getByRole("button", { name: "Save corpus", exact: true }), "prepare");
   expect(saved.private).toBe(false);
   await expect(page.getByText("Weak labels from headings · 45 judgements")).toBeVisible();
   await expect(page.getByText("Reviewed labels · 9 judgements")).toBeVisible();
-  await page.getByLabel("Saved question").selectOption({ index: 1 });
+  await page.getByRole("combobox", { name: "Saved question", exact: true }).selectOption({ index: 1 });
   await expect(page.getByRole("list", { name: "Passage grades" }).getByText(/Weak labels from headings/).first()).toBeVisible();
   expect(requests.every(url => new URL(url).origin === new URL(baseURL!).origin)).toBeTruthy();
 });

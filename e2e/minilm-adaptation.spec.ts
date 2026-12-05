@@ -21,7 +21,7 @@ test("trains the pinned MiniLM and follows exact saved weights into Inspect and 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/train?kind=minilm&bundle=" + bundle.bundle_id);
   await expect(page.getByRole("heading", { name: "Adapt a pretrained embedding model" })).toBeVisible();
-  await page.getByRole("button", { name: "Verify local MiniLM" }).press("Enter");
+  await page.getByRole("button", { name: "Verify local MiniLM", exact: true }).press("Enter");
   await expect(page.getByText(/Pinned model verified/)).toBeVisible();
   await page.getByRole("spinbutton", { name: "Updates", exact: true }).fill("1");
   await page.getByRole("spinbutton", { name: "Checkpoint interval", exact: true }).fill("1");
@@ -36,7 +36,7 @@ test("trains the pinned MiniLM and follows exact saved weights into Inspect and 
   await expect(page.getByRole("link", { name: "Inspect encoder at update 1" })).toBeVisible();
   await page.getByRole("link", { name: "Inspect encoder at update 1" }).press("Enter");
   await expect(page.getByRole("heading", { name: "MiniLM at saved update 1" })).toBeVisible();
-  await page.getByRole("button", { name: "Inspect MiniLM" }).press("Enter");
+  await page.getByRole("button", { name: "Inspect MiniLM", exact: true }).press("Enter");
   await expect(page.getByRole("figure", { name: "How MiniLM makes a search vector" })).toBeVisible();
   const measured = page.getByRole("region", { name: "Measured MiniLM states" });
   await expect(measured.getByText(/6 layers · 12 attention heads · 384 coordinates/)).toBeVisible({ timeout: 20_000 });
@@ -68,7 +68,7 @@ test("trains the pinned MiniLM and follows exact saved weights into Inspect and 
   if (process.env.MODELLAB_MINILM_TEST_EXPORT === "1") {
     const exportView = page.getByRole("region", { name: "ONNX worker comparison" });
     await expect(exportView.getByRole("figure", { name: "From saved weights to a worker's rank" })).toBeVisible();
-    await exportView.getByRole("button", { name: "Check saved export in the worker" }).press("Enter");
+    await exportView.getByRole("button", { name: "Check saved export in the worker", exact: true }).press("Enter");
     await expect(exportView.getByText("Passed these frozen numerical checks", { exact: true })).toBeVisible({ timeout: 65_000 });
     await expect(exportView.getByText("46,881,792", { exact: true })).toBeVisible();
     await expect(exportView.getByText(/pairs changed order/)).toBeVisible();
@@ -81,23 +81,23 @@ test("trains the pinned MiniLM and follows exact saved weights into Inspect and 
         if (process.env.MODELLAB_LEARNING_SCREENSHOTS) await exportView.screenshot({ path: info.outputPath("minilm-onnx-" + width + "-" + theme + ".png") });
       }
     }
-    await exportView.getByRole("combobox", { name: "Quantised weight scale" }).selectOption("tensor");
+    await exportView.getByRole("combobox", { name: "Quantised weight scale", exact: true }).selectOption("tensor");
     await expect(exportView.getByText("Passed these frozen numerical checks", { exact: true })).toHaveCount(0);
-    await exportView.getByRole("button", { name: "Check saved export in the worker" }).press("Enter");
+    await exportView.getByRole("button", { name: "Check saved export in the worker", exact: true }).press("Enter");
     await expect(exportView.getByText("Missed one or more frozen numerical checks", { exact: true })).toBeVisible({ timeout: 65_000 });
     await page.route("**/api/embeddings/minilm/onnx/setup", route => route.fulfill({ json: { configured: false } }));
     await page.reload();
     await expect(exportView.getByRole("heading", { name: "Local ONNX export tools required" })).toBeVisible();
-    await expect(exportView.getByRole("button", { name: "Check saved export in the worker" })).toHaveCount(0);
-    await exportView.getByRole("combobox", { name: "Quantised weight scale" }).selectOption("tensor");
+    await expect(exportView.getByRole("button", { name: "Check saved export in the worker", exact: true })).toHaveCount(0);
+    await exportView.getByRole("combobox", { name: "Quantised weight scale", exact: true }).selectOption("tensor");
     const requestPromise = page.waitForRequest(event => event.method() === "POST" && event.url().endsWith("/compare"));
-    await exportView.getByRole("button", { name: "Open saved comparison" }).press("Enter");
+    await exportView.getByRole("button", { name: "Open saved comparison", exact: true }).press("Enter");
     expect((await requestPromise).postDataJSON()).toMatchObject({ per_channel: false, reuse_only: true });
     await expect(exportView.getByText("Missed one or more frozen numerical checks", { exact: true })).toBeVisible();
   }
   await page.getByRole("navigation", { name: "Embeddings stages" }).getByRole("link", { name: "Evaluate" }).press("Enter");
   await expect(page).toHaveURL(new RegExp("/embeddings/evaluate\\?run=" + run + "&step=1"));
-  await page.getByRole("button", { name: "Measure saved evaluation" }).press("Enter");
+  await page.getByRole("button", { name: "Measure saved evaluation", exact: true }).press("Enter");
   const evaluation = page.getByRole("region", { name: "MiniLM held-back evaluation" });
   await expect(evaluation.getByRole("heading", { name: "Held-back validation" })).toBeVisible({ timeout: 35_000 });
   await expect(evaluation.getByText(/worsened/).first()).toBeVisible();

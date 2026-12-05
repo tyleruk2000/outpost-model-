@@ -1,0 +1,97 @@
+{
+ "web/src/features/embeddings/Bundle.tsx :: BundleView :: button :: {code}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Puts an example code into the exact lookup field; the lookup runs only when Look up is pressed."
+ },
+ "web/src/features/embeddings/Bundle.tsx :: BundleView :: button :: Sources and passages": {
+  "count": 1,
+  "reason": "view",
+  "why": "Switches the saved corpus view to its sources and passages."
+ },
+ "web/src/features/embeddings/Bundle.tsx :: BundleView :: button :: Questions and grades": {
+  "count": 1,
+  "reason": "view",
+  "why": "Switches the saved corpus view to its questions and grades."
+ },
+ "web/src/features/embeddings/Catalogue.tsx :: Catalogue :: button :: {list.isFetchingNextPage ? \"Loading corpora…\" : \"Load more co}": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Asks for the next page of the saved corpus list; it saves and starts nothing."
+ },
+ "web/src/features/embeddings/Catalogue.tsx :: ImportForm :: button :: Refresh catalogue": {
+  "count": 1,
+  "reason": "view",
+  "why": "Reads the saved corpus list again to see whether a cancelled upload was saved; it changes nothing."
+ },
+ "web/src/features/embeddings/DevelopmentEvaluation.tsx :: DevelopmentEvaluation :: button :: Open recorded example": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens the recorded development report shipped with the lab instead of your saved one; nothing is run or saved."
+ },
+ "web/src/features/embeddings/DevelopmentEvaluation.tsx :: DevelopmentEvaluation :: button :: Open my saved comparison": {
+  "count": 1,
+  "reason": "view",
+  "why": "Returns to your own saved development report; nothing is run or saved."
+ },
+ "web/src/features/embeddings/EncoderRanks.tsx :: RankTable :: button :: {`Read passage: ${title}`}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Shows or hides the text of a ranked passage; it changes nothing."
+ },
+ "web/src/features/embeddings/EncoderReplay.tsx :: ReplayResult :: button :: Previous passages": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Shows the previous eight passages of the replayed batch already loaded."
+ },
+ "web/src/features/embeddings/EncoderReplay.tsx :: ReplayResult :: button :: Next passages": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Shows the next eight passages of the replayed batch already loaded."
+ },
+ "web/src/features/embeddings/Grades.tsx :: Grades :: button :: {list.isFetchingNextPage ? \"Loading questions…\" : \"Load more }": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Asks for the next page of saved questions; it saves and starts nothing."
+ },
+ "web/src/features/embeddings/Grades.tsx :: QuestionGrades :: button :: Put this question in exact lookup": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Copies the question's text into the exact lookup field; nothing is looked up until Look up is pressed."
+ },
+ "web/src/features/embeddings/Grades.tsx :: QuestionGrades :: button :: Put CHART-116 in exact lookup": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Copies the code into the exact lookup field; nothing is looked up until Look up is pressed."
+ },
+ "web/src/features/embeddings/Grades.tsx :: QuestionGrades :: button :: {passageTitle(row)}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Opens the text of a graded passage beside the list; it changes nothing."
+ },
+ "web/src/features/embeddings/Grades.tsx :: QuestionGrades :: button :: Show more passage grades": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Shows ten more of the grades already loaded for this question."
+ },
+ "web/src/features/embeddings/Passages.tsx :: PassageCard :: button :: {passageTitle(passage)}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Opens the text of a passage beside the list; it changes nothing."
+ },
+ "web/src/features/embeddings/Passages.tsx :: PassageList :: button :: {query.isFetchingNextPage ? \"Loading passages…\" : query.isFet}": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Asks for the next page of passages matching the filters; it saves and starts nothing."
+ },
+ "web/src/features/embeddings/ScratchControls.tsx :: SavedQuestionPicker :: button :: Load more questions": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Asks for the next page of saved questions for the picker; it saves and starts nothing."
+ },
+ "web/src/features/embeddings/ScratchControls.tsx :: SavedPassagePicker :: button :: Load more passages": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Asks for the next page of saved passages for the picker; it saves and starts nothing."
+ }
+}

@@ -1,4 +1,5 @@
 import { VisualReading } from "../../components/VisualReading";
+import { Explained } from "../../components/ControlHelp";
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { RunInfo } from "../../api/types";
@@ -76,22 +77,22 @@ export function EncoderStudy({ run, bundle, step, confirmed, permission, rankIns
           change={input => { setAgainst(input); evidence.clear(); }} />
       </div>
       <div className="corpus-fields">
-        <label>Attention head
-          <select value={head} onChange={event => { setHead(Number(event.target.value)); evidence.clear(); }}>
+        <Explained id="embeddings.inspect.head">{control => <label>Attention head
+          <select {...control} value={head} onChange={event => { setHead(Number(event.target.value)); evidence.clear(); }}>
             <option value={0}>Head 1</option><option value={1}>Head 2</option>
           </select>
-        </label>
-        <label>Vector coordinate
-          <select value={coordinate} onChange={event => { setCoordinate(Number(event.target.value)); evidence.clear(); }}>
+        </label>}</Explained>
+        <Explained id="embeddings.inspect.coordinate">{control => <label>Vector coordinate
+          <select {...control} value={coordinate} onChange={event => { setCoordinate(Number(event.target.value)); evidence.clear(); }}>
             {coordinateNames.map(index => <option key={index} value={index}>{index}</option>)}
           </select>
-        </label>
+        </label>}</Explained>
       </div>
-      <label className="corpus-check"><input type="checkbox" checked={pad} onChange={event => { setPad(event.target.checked); evidence.clear(); }} />
-        Compare with padding up to 64 pieces</label>
+      <Explained id="embeddings.inspect.padding" live={result?.padding ? <p>Largest difference {result.padding.max_abs_difference} against a tolerance of {result.padding.tolerance}.</p> : undefined}>{control => <label className="corpus-check"><input {...control} type="checkbox" checked={pad} onChange={event => { setPad(event.target.checked); evidence.clear(); }} />
+        Compare with padding up to 64 pieces</label>}</Explained>
       {([primary, against] as const).some(item => item?.kind === "text" && !fits(item)) &&
         <p role="status">Each text field accepts at most 1,024 UTF-8 bytes. </p>}
-      <button type="submit" className="button button--primary" disabled={!canRead}>Inspect saved weights</button>
+      <Explained action="embeddings.inspect.run">{control => <button {...control} type="submit" className="button button--primary" disabled={!canRead}>Inspect saved weights</button>}</Explained>
     </form>
     {evidence.busy && <p role="status">Wait for the storage or run action to finish before inspecting.</p>}
     {evidence.state.status === "pending" && <Loading label="Measuring the exact saved encoder" />}

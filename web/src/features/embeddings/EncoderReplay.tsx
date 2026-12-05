@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { Explained } from "../../components/ControlHelp";
 import { Link } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { Heatmap } from "../../components/Heatmap";
@@ -41,15 +42,15 @@ export function EncoderReplay({ run, bundle, step, confirmed, permission, inspec
     <form className="corpus-stack" onSubmit={submit}>
       <p><strong>Why replay?</strong> See which passages the model could learn from and follow one number that changed. The replay uses a copy of the saved weights.</p>
       <p>Make a prediction. If this batch has two known answers, do you expect both to compete for the allowed probability? Which scores should the loss reward?</p>
-      <label className="corpus-check"><input type="checkbox" checked={alternate} onChange={event => {
+      <Explained id="embeddings.replay.alternate">{control => <label className="corpus-check"><input {...control} type="checkbox" checked={alternate} onChange={event => {
         setAlternate(event.target.checked); evidence.clear();
-      }} /> Replay a second copy at another temperature</label>
-      {alternate && <label>Alternate temperature<input inputMode="decimal" value={temperature}
-        onChange={event => { setTemperature(event.target.value); evidence.clear(); }} /></label>}
+      }} /> Replay a second copy at another temperature</label>}</Explained>
+      {alternate && <Explained id="embeddings.replay.temperature">{control => <label>Alternate temperature<input {...control} inputMode="decimal" value={temperature}
+        onChange={event => { setTemperature(event.target.value); evidence.clear(); }} /></label>}</Explained>}
       {!validTemperature && <p role="status">Choose a temperature from 0.05 to 1.</p>}
       {finished && <p>There is no scheduled update after this checkpoint. Choose an earlier saved update to replay.</p>}
       {evidence.busy && <p role="status">Wait for the storage or run action to finish.</p>}
-      <button type="submit" className="button button--primary" disabled={!canCompare}>Replay saved update</button>
+      <Explained action="embeddings.replay.run">{control => <button {...control} type="submit" className="button button--primary" disabled={!canCompare}>Replay saved update</button>}</Explained>
     </form>
     {evidence.state.status === "pending" && <Loading label="Replaying the actual batch from saved weights" />}
     <RequestFeedback status={!matching ? "stale" : evidence.state.status}
@@ -82,16 +83,16 @@ function ReplayResult({ result }: { result: ReplayReceipt }) {
       <ReplayFacts title="Saved settings" update={result.standard} row={row} />
       {result.alternate && <ReplayFacts title="Alternate temperature" update={result.alternate} row={row} />}
     </div>
-    {result.alternate && <label>Replay score row
-      <select value={arm} onChange={event => setArm(event.target.value === "alternate" ? "alternate" : "standard")}>
+    {result.alternate && <Explained id="embeddings.replay.arm">{control => <label>Replay score row
+      <select {...control} value={arm} onChange={event => setArm(event.target.value === "alternate" ? "alternate" : "standard")}>
         <option value="standard">Saved settings</option><option value="alternate">Alternate temperature</option>
       </select>
-    </label>}
-    <label>Training question in this batch
-      <select value={row} onChange={event => { setRow(Number(event.target.value)); setOffset(0); }}>
+    </label>}</Explained>}
+    <Explained id="embeddings.replay.row">{control => <label>Training question in this batch
+      <select {...control} value={row} onChange={event => { setRow(Number(event.target.value)); setOffset(0); }}>
         {batch.query_ids.map((id, index) => <option key={id} value={index}>{id}</option>)}
       </select>
-    </label>
+    </label>}</Explained>
     {queryId && <Link to={prepareEvidencePath(result.bundle_id, { question: queryId })}>Open this question’s saved grades</Link>}
     <p>{batch.positive_mask[row]?.filter(Boolean).length ?? 0} known useful passages share the positive probability in this row. The values below were measured before the weights changed.</p>
     {!!line.length && <Heatmap label="Allowed probability across this passage slice" values={[line]} domain={[0, largestProbability || 1]}
@@ -118,13 +119,13 @@ function ReplayResult({ result }: { result: ReplayReceipt }) {
       </table>
     </TableScroll>
     {count > 8 && <div className="corpus-actions">
-      <button type="button" className="button" disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - 8))}>Previous passages</button>
-      <button type="button" className="button" disabled={end >= count} onClick={() => setOffset(value => value + 8)}>Next passages</button>
-      <label>Passage slice <select value={offset} onChange={event => setOffset(Number(event.target.value))}>
+      <button type="button" className="button" data-no-explain="paging" disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - 8))}>Previous passages</button>
+      <button type="button" className="button" data-no-explain="paging" disabled={end >= count} onClick={() => setOffset(value => value + 8)}>Next passages</button>
+      <Explained id="embeddings.replay.slice">{control => <label>Passage slice <select {...control} value={offset} onChange={event => setOffset(Number(event.target.value))}>
         {Array.from({ length: Math.ceil(count / 8) }, (_, page) => <option key={page} value={page * 8}>
           {page * 8 + 1}–{Math.min((page + 1) * 8, count)}
         </option>)}
-      </select></label>
+      </select></label>}</Explained>
     </div>}
     <GradientTrail update={update} />
     <details><summary>Exact batch and weight identity</summary>

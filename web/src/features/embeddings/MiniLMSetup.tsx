@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Explained } from "../../components/ControlHelp";
 import { Link } from "react-router";
 import { formatBytes } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -22,7 +23,7 @@ export function MiniLMSetup() {
       action={<Link to="/guides/embedding-training#adapt-the-pinned-minilm-encoder">Open the local setup instructions</Link>} /> : <>
       <p>The files and Python environment are present. The lab can check their revision and installed versions.</p>
       <div className="corpus-actions">
-        <button className="button" type="button" disabled={verify.isPending} onClick={() => verify.mutate()}>Verify local MiniLM</button>
+        <Explained action="embeddings.minilm.verify">{control => <button {...control} className="button" type="button" disabled={verify.isPending} onClick={() => verify.mutate()}>Verify local MiniLM</button>}</Explained>
         <Link to="/guides/embedding-training#adapt-the-pinned-minilm-encoder">Repeat the check in the terminal</Link>
       </div>
     </>}

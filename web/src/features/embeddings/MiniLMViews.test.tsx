@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Link, Route, Routes } from "react-router";
 import { expect, it } from "vitest";
 import { fakeEventSource, fakeFetch, type Routes as Fixtures } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { CompareView } from "../runs/CompareRuns";
 import { EncoderEvaluate, EncoderInspect } from "./ScratchScreen";
@@ -112,6 +113,7 @@ it("connects measured attention and the selected layer coordinate to their exact
   expect(within(measured).getByRole("img", { name: /Measured value/ })).toBeVisible();
   await user.click(within(measured).getByText("Read the layer values as numbers"));
   expect(within(measured).getByText("After layer 1 · 0.60000")).toBeVisible();
+  expectEveryControlExplained();
 });
 
 it("opens the saved MiniLM evaluation instead of a text generator loss comparison", async () => {
@@ -155,4 +157,5 @@ it("requires an explicit comparison and shows actual coverage and worsened ranks
   await user.click(screen.getByText("Read saved passage text"));
   expect(screen.getByText("Add priming fluid before starting the pump.")).toBeVisible();
   expect(requests).toEqual([{ expected_revision: revision, confirm_private: false, compare_base: true, query_id: null }]);
+  expectEveryControlExplained();
 });

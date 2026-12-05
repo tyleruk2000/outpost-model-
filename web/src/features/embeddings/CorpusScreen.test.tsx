@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { CorpusScreen } from "./CorpusScreen";
 
@@ -140,6 +141,7 @@ describe("embedding corpus preparation", () => {
     expect(results).toHaveTextContent(first.preview);
     expect(results).toHaveTextContent(second.preview);
     expect(results).not.toHaveTextContent("BRINE-401");
+    expectEveryControlExplained();
   });
 
   it("keeps a sparse row ungraded and preserves both direct answers", async () => {
@@ -153,6 +155,7 @@ describe("embedding corpus preparation", () => {
     expect(ungraded).toHaveTextContent("Ungraded");
     expect(ungraded).not.toHaveTextContent("0 · Irrelevant");
     expect(screen.getByText("2 of 3 passages judged")).toBeVisible();
+    expectEveryControlExplained();
   });
 
   it("leaves an obsolete question response behind when selection changes", async () => {
@@ -231,6 +234,7 @@ describe("embedding corpus preparation", () => {
     await user.click(await screen.findByRole("button", { name: "Save corpus" }));
     expect(await screen.findByText("Source changed. Preview it again")).toBeVisible();
     expect(screen.getByRole("button", { name: "Save corpus" })).toBeDisabled();
+    expectEveryControlExplained();
   });
 
   it("waits for a private acknowledgement and uses the attachment filename", async () => {
@@ -251,6 +255,7 @@ describe("embedding corpus preparation", () => {
     const confirm = screen.getByRole("button", { name: "Download private JSONL" });
     expect(confirm).toBeDisabled();
     await user.click(screen.getByRole("checkbox", { name: /includes source text, questions and judgements/i }));
+    expectEveryControlExplained();
     confirm.focus();
     await user.keyboard("{Enter}");
     expect(await screen.findByText("JSONL download started")).toBeVisible();
@@ -274,6 +279,7 @@ describe("embedding corpus preparation", () => {
     await user.upload(screen.getByLabelText("JSONL file"), new File(["{}\n"], "example.jsonl"));
     await user.click(screen.getByRole("button", { name: "Import selected file" }));
     const cancel = await screen.findByRole("button", { name: "Cancel upload" });
+    expectEveryControlExplained();
     expect(screen.getByLabelText("JSONL file")).toBeDisabled();
     cancel.focus();
     await user.keyboard("{Enter}");

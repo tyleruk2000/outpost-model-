@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Explained } from "../../components/ControlHelp";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { runsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
@@ -54,8 +55,8 @@ function ScratchScreen({ mode }: { mode: "inspect" | "evaluate" }) {
       </nav>
       {runs.isPending && <Loading label="Loading embedding model runs" />}
       {runs.isError && <ErrorState error={runs.error} retry={() => void runs.refetch()} />}
-      {(runs.isSuccess || base) && <label className="scratch-run-choice">Embedding model
-        <select value={base ? "base" : run?.id ?? requested ?? ""} onChange={event => change(event.target.value)}>
+      {(runs.isSuccess || base) && <Explained id="embeddings.model.run">{control => <label className="scratch-run-choice">Embedding model
+        <select {...control} value={base ? "base" : run?.id ?? requested ?? ""} onChange={event => change(event.target.value)}>
           <option value="" disabled>Choose a run</option>
           <option value="base">Untouched MiniLM</option>
           {(requested && (!run || !isEncoderRun(run))) && <option value={requested} disabled>Requested run · {requested}</option>}
@@ -64,7 +65,7 @@ function ScratchScreen({ mode }: { mode: "inspect" | "evaluate" }) {
               : inputEvidence(item)?.corpus_label ?? "Embedding model from scratch"} · {item.id.slice(0, 8)} · {item.status}
           </option>)}
         </select>
-      </label>}
+      </label>}</Explained>}
       {base && <MiniLMBase mode={mode} />}
       {runs.isSuccess && !base && !run && <Empty title={requested === null ? "No trained embedding model runs yet" : "Requested run unavailable"}
         hint={requested === null ? "Train on prepared questions and passages, then open the saved updates here." : "Choose another run or return to Runs."}
@@ -109,7 +110,7 @@ function ScratchRun({ run, mode, requested, setStep }: {
     </div>
     <ArchiveNotice run={run} />
     {!bundleId && <Empty title="Saved corpus identity unavailable" hint="Open Runs to check this model’s recorded settings." />}
-    {mode === "inspect" && !!steps.length && <StepSelect label="Saved update" steps={steps} value={selected} select={setStep} />}
+    {mode === "inspect" && !!steps.length && <StepSelect use="saved" steps={steps} value={selected} select={setStep} />}
     {!steps.length && <Empty title="No full checkpoint yet" hint="Wait for the run to save its starting weights." />}
     {mode === "inspect" && !!steps.length && !valid && <p className="corpus-warning" role="status">
       {selected ? `Update ${selected}` : "The requested update"} is unavailable. Choose a full saved checkpoint.

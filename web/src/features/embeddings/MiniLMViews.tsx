@@ -1,4 +1,5 @@
 import { useIsMutating, useMutation, useQuery } from "@tanstack/react-query";
+import { Explained } from "../../components/ControlHelp";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { RunInfo } from "../../api/types";
@@ -23,13 +24,15 @@ import { fullStep } from "./scratchState";
 import "./minilm.css";
 
 const INITIAL_TRACE: TracePosition = { stretch: 0, layer: 0, head: 0, position: 1, coordinate: 0 };
-const TRACE_CONTROLS: { key: keyof TracePosition; label: string; max: number; purpose: string }[] = [
-  { key: "stretch", label: "Stretch", max: 196, purpose: "Which block of up to 256 positions to inspect." },
-  { key: "layer", label: "Layer", max: 5, purpose: "Which of the six rounds of mixing positions to inspect." },
-  { key: "head", label: "Attention head", max: 11, purpose: "Which mixing calculation inside that layer to read." },
-  { key: "position", label: "Token position", max: 255, purpose: "Which piece draws information from the others." },
-  { key: "coordinate", label: "Vector coordinate", max: 383, purpose: "Which numbered value to follow through the layers." },
-];
+/** The largest value of each trace field (`minilm_routes.py` `TracePosition`), and what it picks. */
+const TRACE_MAX: Record<keyof TracePosition, number> = { stretch: 196, layer: 5, head: 11, position: 255, coordinate: 383 };
+const TRACE_PURPOSE: Record<keyof TracePosition, string> = {
+  stretch: "Which block of up to 256 positions to inspect.",
+  layer: "Which of the six rounds of mixing positions to inspect.",
+  head: "Which mixing calculation inside that layer to read.",
+  position: "Which piece draws information from the others.",
+  coordinate: "Which numbered value to follow through the layers.",
+};
 const FLOW = [
   { visual: "pieces", label: "Split into word pieces", detail: "The tokeniser gives each piece an ID and adds opening and closing markers.", why: "Each ID selects the starting numbers for one position." },
   { visual: "layers", label: "Mix nearby and distant positions", detail: "Six layers update each position using the text on both sides.", why: "A piece can have different values in different sentences." },
@@ -74,7 +77,7 @@ export function MiniLMRun({ run, mode, requested, setStep }: {
     {catalogue.isError && <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} />}
     {catalogue.isSuccess && !steps.length && <Empty title="No full MiniLM checkpoint yet"
       hint="Wait for the lab to save step zero and its initial evaluation." />}
-    {!!steps.length && <StepSelect label="Saved update" steps={steps.map(item => item.step)} value={chosen} select={setStep} />}
+    {!!steps.length && <StepSelect use="saved" steps={steps.map(item => item.step)} value={chosen} select={setStep} />}
     {!step && !!steps.length && <p role="status">The requested update is unavailable. Choose a full saved checkpoint.</p>}
     {step && <p className="minilm-revision">Saved revision <code>{step.revision}</code></p>}
     {consent.notice}
@@ -98,8 +101,12 @@ function MiniLMInspect({ label, read }: {
   const [trace, setTrace] = useState<TracePosition>(INITIAL_TRACE);
   const reading = useMiniLMReading();
   const inspect = useMutation({ mutationKey: miniLMReadingKey, mutationFn: () => read(text, trace), retry: false });
-  const valid = TRACE_CONTROLS.every(({ key, max }) => Number.isInteger(trace[key]) && trace[key] >= 0 && trace[key] <= max);
+  const valid = (Object.keys(TRACE_MAX) as (keyof TracePosition)[]).every(key => Number.isInteger(trace[key]) && trace[key] >= 0 && trace[key] <= TRACE_MAX[key]);
   const locked = reading || inspect.isPending;
+  const traceField = (key: keyof TracePosition, value: number) => {
+    inspect.reset();
+    setTrace(current => ({ ...current, [key]: value }));
+  };
   return <form className="corpus-stack minilm-evidence" onSubmit={event => {
     event.preventDefault();
     if (valid && !locked) inspect.mutate();
@@ -108,24 +115,48 @@ function MiniLMInspect({ label, read }: {
     <p>Follow how the saved encoder turns this text into the numbers used to rank a passage for a question.</p>
     <LearningFlow label="How MiniLM makes a search vector" steps={FLOW} />
     <fieldset className="corpus-stack minilm-controls" disabled={locked}>
-      <label className="corpus-textfield">Text for MiniLM
-        <textarea rows={3} value={text} maxLength={50_000} onChange={event => { inspect.reset(); setText(event.target.value); }} />
-      </label>
+      <Explained id="embeddings.minilm.text">{control => <label className="corpus-textfield">Text for MiniLM
+        <textarea {...control} rows={3} value={text} maxLength={50_000} onChange={event => { inspect.reset(); setText(event.target.value); }} />
+      </label>}</Explained>
       <div className="corpus-fields">
-        {TRACE_CONTROLS.map(({ key, label: title, max, purpose }) => <div className="corpus-stack" key={key}>
-          <label>{title}
-            <input type="number" min={0} max={max} aria-describedby={"minilm-position-" + key}
-              value={Number.isFinite(trace[key]) ? trace[key] : ""} onChange={event => {
-                const value = event.target.valueAsNumber;
-                inspect.reset();
-                setTrace(current => ({ ...current, [key]: value }));
-              }} />
-          </label>
-          <p id={"minilm-position-" + key} className="section__note">{purpose}</p>
-        </div>)}
+        <div className="corpus-stack">
+          <Explained id="embeddings.minilm.stretch">{control => <label>Stretch
+            <input {...control} type="number" min={0} max={TRACE_MAX.stretch} aria-describedby={`${control["aria-describedby"]} minilm-position-stretch`}
+              value={Number.isFinite(trace.stretch) ? trace.stretch : ""} onChange={event => traceField("stretch", event.target.valueAsNumber)} />
+          </label>}</Explained>
+          <p id="minilm-position-stretch" className="section__note">{TRACE_PURPOSE.stretch}</p>
+        </div>
+        <div className="corpus-stack">
+          <Explained id="embeddings.minilm.layer">{control => <label>Layer
+            <input {...control} type="number" min={0} max={TRACE_MAX.layer} aria-describedby={`${control["aria-describedby"]} minilm-position-layer`}
+              value={Number.isFinite(trace.layer) ? trace.layer : ""} onChange={event => traceField("layer", event.target.valueAsNumber)} />
+          </label>}</Explained>
+          <p id="minilm-position-layer" className="section__note">{TRACE_PURPOSE.layer}</p>
+        </div>
+        <div className="corpus-stack">
+          <Explained id="embeddings.minilm.head">{control => <label>Attention head
+            <input {...control} type="number" min={0} max={TRACE_MAX.head} aria-describedby={`${control["aria-describedby"]} minilm-position-head`}
+              value={Number.isFinite(trace.head) ? trace.head : ""} onChange={event => traceField("head", event.target.valueAsNumber)} />
+          </label>}</Explained>
+          <p id="minilm-position-head" className="section__note">{TRACE_PURPOSE.head}</p>
+        </div>
+        <div className="corpus-stack">
+          <Explained id="embeddings.minilm.position">{control => <label>Token position
+            <input {...control} type="number" min={0} max={TRACE_MAX.position} aria-describedby={`${control["aria-describedby"]} minilm-position-position`}
+              value={Number.isFinite(trace.position) ? trace.position : ""} onChange={event => traceField("position", event.target.valueAsNumber)} />
+          </label>}</Explained>
+          <p id="minilm-position-position" className="section__note">{TRACE_PURPOSE.position}</p>
+        </div>
+        <div className="corpus-stack">
+          <Explained id="embeddings.minilm.coordinate">{control => <label>Vector coordinate
+            <input {...control} type="number" min={0} max={TRACE_MAX.coordinate} aria-describedby={`${control["aria-describedby"]} minilm-position-coordinate`}
+              value={Number.isFinite(trace.coordinate) ? trace.coordinate : ""} onChange={event => traceField("coordinate", event.target.valueAsNumber)} />
+          </label>}</Explained>
+          <p id="minilm-position-coordinate" className="section__note">{TRACE_PURPOSE.coordinate}</p>
+        </div>
       </div>
       <p>The controls count from zero. A position must be in the stretch you choose.</p>
-      <button className="button button--primary" type="submit" disabled={!valid || locked}>Inspect MiniLM</button>
+      <Explained action="embeddings.minilm.inspect">{control => <button {...control} className="button button--primary" type="submit" disabled={!valid || locked}>Inspect MiniLM</button>}</Explained>
     </fieldset>
     {inspect.isPending && <Loading label="Reading the selected MiniLM states" />}
     {reading && !inspect.isPending && <p role="status">Wait for the current MiniLM read to finish.</p>}
@@ -211,17 +242,17 @@ function MiniLMRank({ runId, step, selected, hasBase }: {
     <h3 className="corpus-heading">Measure rank at saved update {step.step}</h3>
     <p>Cosine measures how closely the question and passage vectors point in the same direction. The grade records whether a passage helps answer the question.</p>
     <p>Success at 3 shows how often a known useful passage appears among the first three results. Grade coverage counts candidates with a recorded judgement.</p>
-    {hasBase && step.step > 0 && <label className="choice minilm-compare-choice"><input type="checkbox" checked={reference} disabled={reading}
-      onChange={event => { evaluate.reset(); setReference(event.target.checked); }} />Compare with starting weights at step zero</label>}
-    {evaluate.data && <label className="corpus-textfield">Measured question
-      <select disabled={reading} value={question ?? evaluate.data.query_id ?? ""} onChange={event => setQuestion(event.target.value)}>
-        {Object.entries(evaluate.data.compact.splits).map(([split, outcome]) => <optgroup label={split === "validation" ? "Held-back validation" : "Train"} key={split}>
+    {hasBase && step.step > 0 && <Explained id="embeddings.minilm.compare_base">{control => <label className="choice minilm-compare-choice"><input {...control} type="checkbox" checked={reference} disabled={reading}
+      onChange={event => { evaluate.reset(); setReference(event.target.checked); }} />Compare with starting weights at step zero</label>}</Explained>}
+    {evaluate.data && <Explained id="embeddings.minilm.question">{control => <label className="corpus-textfield">Measured question
+      <select {...control} disabled={reading} value={question ?? evaluate.data?.query_id ?? ""} onChange={event => setQuestion(event.target.value)}>
+        {Object.entries(evaluate.data?.compact.splits ?? {}).map(([split, outcome]) => <optgroup label={split === "validation" ? "Held-back validation" : "Train"} key={split}>
           {outcome.queries.map(query => <option value={query.query_id} key={query.query_id}>{query.query_id}</option>)}
         </optgroup>)}
       </select>
-    </label>}
-    <button className="button button--primary" type="button" disabled={reading || evaluate.isPending}
-      onClick={() => evaluate.mutate(question)}>Measure saved evaluation</button>
+    </label>}</Explained>}
+    <Explained action="embeddings.minilm.measure">{control => <button {...control} className="button button--primary" type="button" disabled={reading || evaluate.isPending}
+      onClick={() => evaluate.mutate(question)}>Measure saved evaluation</button>}</Explained>
     {evaluate.isPending && <Loading label="Ranking the frozen MiniLM candidate inventory" />}
     {reading && !evaluate.isPending && <p role="status">Wait for the current MiniLM read to finish.</p>}
     {evaluate.isError && <ErrorState error={evaluate.error} />}
@@ -286,11 +317,11 @@ function RankPassageText({ rows, passages }: {
   if (!current) return null;
   return <details className="corpus-inset minilm-passage-text">
     <summary>Read saved passage text</summary>
-    {choices.length > 1 && <label>Passage to read
-      <select value={current.id} onChange={event => setChosen(event.target.value)}>
+    {choices.length > 1 && <Explained id="embeddings.minilm.passage">{control => <label>Passage to read
+      <select {...control} value={current.id} onChange={event => setChosen(event.target.value)}>
         {choices.map((row, index) => <option value={row.id} key={row.id}>{row.rank === null ? "Unranked passage " + (index + 1) : "Passage ranked " + row.rank}</option>)}
       </select>
-    </label>}
+    </label>}</Explained>}
     <p>{passages[current.id]}</p>
   </details>;
 }
@@ -299,7 +330,7 @@ function TunedExport({ runId, step, selected }: { runId: string; step: MiniLMSte
   const reading = useMiniLMReading();
   const save = useMutation({ mutationKey: miniLMReadingKey, mutationFn: () => miniLMApi.export(runId, step.step, selected), retry: false });
   return <section className="corpus-inset corpus-stack" aria-label="MiniLM inference export">
-    <button type="button" className="button" disabled={reading || save.isPending} onClick={() => save.mutate()}>Save FP32 inference export</button>
+    <Explained action="embeddings.minilm.export">{control => <button {...control} type="button" className="button" disabled={reading || save.isPending} onClick={() => save.mutate()}>Save FP32 inference export</button>}</Explained>
     {save.isPending && <Loading label="Saving the exact MiniLM inference files" />}
     {save.isError && <ErrorState error={save.error} />}
     {save.data && <p className="minilm-revision" role="status">Saved in the lab data folder at <code>{save.data.folder}</code>.</p>}

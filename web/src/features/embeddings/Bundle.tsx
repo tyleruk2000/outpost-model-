@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ContextHelp } from "../../components/ContextHelp";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { corpusApi, downloadAttachment, volatileReads, type Detail, type Lookup } from "./api";
 import { Grades } from "./Grades";
@@ -72,18 +73,18 @@ function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detai
         <Link to="/guides/embedding-lab#first-find-an-exact-code">Try the exact-code exercise</Link>
       </div>
       {authored && <div className="corpus-actions" role="group" aria-label="Example codes">
-        {["BRINE-410", "BRINE-401"].map(code => <button key={code} type="button" className="button corpus-code"
+        {["BRINE-410", "BRINE-401"].map(code => <button key={code} type="button" className="button corpus-code" data-no-explain="selection"
           onClick={() => enterLookup(code, true)}>{code}</button>)}
       </div>}
       <form className="corpus-lookup__form" onSubmit={event => { event.preventDefault(); submitLookup(); }}>
-        <label>Exact ID or passage ID
-          <input ref={input} value={text} onChange={event => enterLookup(event.target.value)}
-            spellCheck={false} autoComplete="off" aria-describedby={tooLong ? "corpus-lookup-limit" : undefined}
+        <Explained id="embeddings.lookup.text">{control => <label>Exact ID or passage ID
+          <input {...control} ref={input} value={text} onChange={event => enterLookup(event.target.value)}
+            spellCheck={false} autoComplete="off" aria-describedby={tooLong ? `${control["aria-describedby"]} corpus-lookup-limit` : control["aria-describedby"]}
             aria-invalid={tooLong || undefined} />
-        </label>
-        <button className="button button--primary" type="submit" disabled={!validLookup || lookup.pending}>
+        </label>}</Explained>
+        <Explained action="embeddings.lookup.run">{control => <button {...control} className="button button--primary" type="submit" disabled={!validLookup || lookup.pending}>
           {lookup.pending ? "Looking up…" : "Look up"}
-        </button>
+        </button>}</Explained>
       </form>
       {tooLong && <p id="corpus-lookup-limit" role="status">Exact lookup accepts at most 128 UTF-8 bytes. Shorten the text to try it.</p>}
       {lookup.pending && <Loading label="Looking up the exact text" />}
@@ -114,8 +115,8 @@ function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detai
     {local ? <CorpusReadiness bundle={bundle} /> : exactLookup}
 
     <div className="corpus-view-switch" role="group" aria-label="Inspect the saved corpus">
-      <button type="button" className="button" aria-pressed={view === "sources"} onClick={() => setView("sources")}>Sources and passages</button>
-      <button type="button" className="button" aria-pressed={view === "grades"} onClick={() => setView("grades")}>Questions and grades</button>
+      <button type="button" className="button" data-no-explain="view" aria-pressed={view === "sources"} onClick={() => setView("sources")}>Sources and passages</button>
+      <button type="button" className="button" data-no-explain="view" aria-pressed={view === "grades"} onClick={() => setView("grades")}>Questions and grades</button>
     </div>
     {view === "sources"
       ? <Sources bundle={bundle} initialPassage={initialPassage} />
@@ -156,6 +157,7 @@ function BundleFiles({ bundle }: { bundle: Detail }) {
   const checkbox = useRef<HTMLInputElement>(null);
   const exportButton = useRef<HTMLButtonElement>(null);
   const exportStatus = exportAction.state.status;
+  const exportHelp = useExplained("embeddings.files.export", "action");
   useEffect(() => {
     if (asking) checkbox.current?.focus();
   }, [asking]);
@@ -176,13 +178,14 @@ function BundleFiles({ bundle }: { bundle: Detail }) {
     <h2 id="corpus-files-heading">Saved version and files</h2>
     <p><b>Why keep the version?</b> Reopen the same source text and grades, or compare a different passage size with this one.</p>
     <div className="corpus-actions">
-      <button className="button" ref={exportButton} type="button" disabled={exportAction.pending}
+      <button className="button" data-action="embeddings.files.export" aria-describedby={exportHelp.control["aria-describedby"]} ref={exportButton} type="button" disabled={exportAction.pending}
         aria-expanded={bundle.private ? asking : undefined} onClick={() => {
           if (bundle.private) { exportAction.clear(); setAsking(true); }
           else exportFile(false);
         }}>{exportAction.pending ? "Preparing download…" : "Export JSONL"}</button>
       <Link className="button" to="/embeddings" state={{ previousBundleId: bundle.bundle_id }}>Compare with a new preparation</Link>
     </div>
+    <ControlHelp {...exportHelp.help} />
     <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
       <p>JSONL packages the prepared corpus and its grades so you can open the same evidence again.</p>
       <ContextHelp term="the corpus export">
@@ -191,16 +194,16 @@ function BundleFiles({ bundle }: { bundle: Detail }) {
       </ContextHelp>
     </div>
     {asking && <div className="corpus-stack corpus-export-consent">
-      <label className="corpus-check">
-        <input ref={checkbox} type="checkbox" checked={acknowledged} disabled={exportAction.pending}
+      <Explained id="embeddings.files.private_ack">{control => <label className="corpus-check">
+        <input {...control} ref={checkbox} type="checkbox" checked={acknowledged} disabled={exportAction.pending}
           onChange={event => setAcknowledged(event.target.checked)} />
         I understand that this file includes source text, questions and judgements.
-      </label>
+      </label>}</Explained>
       <div className="corpus-actions">
-        <button type="button" className="button button--primary" disabled={!acknowledged || exportAction.pending}
-          onClick={() => exportFile(true)}>Download private JSONL</button>
-        <button type="button" className="button" disabled={exportAction.pending}
-          onClick={() => { setAsking(false); setAcknowledged(false); exportAction.clear(); exportButton.current?.focus(); }}>Cancel</button>
+        <Explained action="embeddings.files.download_private">{control => <button {...control} type="button" className="button button--primary" disabled={!acknowledged || exportAction.pending}
+          onClick={() => exportFile(true)}>Download private JSONL</button>}</Explained>
+        <Explained action="embeddings.files.cancel">{control => <button {...control} type="button" className="button" disabled={exportAction.pending}
+          onClick={() => { setAsking(false); setAcknowledged(false); exportAction.clear(); exportButton.current?.focus(); }}>Cancel</button>}</Explained>
       </div>
     </div>}
     {exportAction.state.status === "success" && <p role="status">JSONL download started</p>}

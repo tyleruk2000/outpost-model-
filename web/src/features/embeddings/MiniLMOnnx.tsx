@@ -1,4 +1,5 @@
 import { useIsMutating, useMutation, useQuery } from "@tanstack/react-query";
+import { Explained } from "../../components/ControlHelp";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api/client";
@@ -59,19 +60,19 @@ export function MiniLMOnnx({ run, step, selected }: { run: string; step: number;
       action={<Link to={GUIDE}>Open local export setup</Link>} />}
     {setup.data && <>
       <LearningFlow label="From saved weights to a worker's rank" steps={FLOW} />
-      <label className="corpus-textfield">Quantised weight scale
-        <select value={perChannel ? "channel" : "tensor"} disabled={reading} onChange={event => {
+      <Explained id="embeddings.onnx.scale">{control => <label className="corpus-textfield">Quantised weight scale
+        <select {...control} value={perChannel ? "channel" : "tensor"} disabled={reading} onChange={event => {
           compare.reset();
           setPerChannel(event.target.value === "channel");
         }}>
           <option value="channel">One scale per output channel</option>
           <option value="tensor">One scale per weight matrix</option>
         </select>
-      </label>
-      {setup.data.configured && <button type="button" className="button" disabled={reading || compare.isPending}
-        onClick={() => compare.mutate({ choice: perChannel, reuseOnly: false })}>Check saved export in the worker</button>}
-      <button type="button" className="button" disabled={reading || compare.isPending}
-        onClick={() => compare.mutate({ choice: perChannel, reuseOnly: true })}>Open saved comparison</button>
+      </label>}</Explained>
+      {setup.data.configured && <Explained action="embeddings.onnx.check">{control => <button {...control} type="button" className="button" disabled={reading || compare.isPending}
+        onClick={() => compare.mutate({ choice: perChannel, reuseOnly: false })}>Check saved export in the worker</button>}</Explained>}
+      <Explained action="embeddings.onnx.open">{control => <button {...control} type="button" className="button" disabled={reading || compare.isPending}
+        onClick={() => compare.mutate({ choice: perChannel, reuseOnly: true })}>Open saved comparison</button>}</Explained>
     </>}
     {compare.isPending && <Loading label={compare.variables?.reuseOnly
       ? "Verifying the saved comparison"

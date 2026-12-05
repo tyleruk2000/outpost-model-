@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Explained } from "../../components/ControlHelp";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "../../api/client";
@@ -81,11 +82,11 @@ export function DevelopmentEvaluation() {
     <h2 id="development-title">Compare retrieval on fixed development questions</h2>
     <p>Pick a question to see what matched, how it was ranked and what its grade did to the score.</p>
     <div>
-      <button type="button" onClick={() => showRecorded(true)} disabled={recorded && (example.isPending || example.isSuccess)}>
+      <button type="button" data-no-explain="view" onClick={() => showRecorded(true)} disabled={recorded && (example.isPending || example.isSuccess)}>
         Open recorded example
       </button>
       <p>Follow actual saved results on public fixture texts. Opens without loading either model.</p>
-      {recorded && overview.data?.revision && <button type="button" onClick={() => showRecorded(false)}>Open my saved comparison</button>}
+      {recorded && overview.data?.revision && <button type="button" data-no-explain="view" onClick={() => showRecorded(false)}>Open my saved comparison</button>}
     </div>
     {opened.isPending && <Loading label={recorded ? "Opening the recorded example" : "Loading saved development comparisons"} />}
     {recorded && example.isError && <ErrorState error={example.error} retry={() => void example.refetch()} />}
@@ -94,7 +95,7 @@ export function DevelopmentEvaluation() {
       hint="Configure the pinned local materials to run this exercise." />}
     {overview.isSuccess && (overview.data.configured
       ? <div>
-        <button type="button" disabled={rerun.isPending} onClick={() => rerun.mutate()}>Rerun the frozen comparison</button>
+        <Explained action="embeddings.development.rerun">{control => <button {...control} type="button" disabled={rerun.isPending} onClick={() => rerun.mutate()}>Rerun the frozen comparison</button>}</Explained>
         <ul><li>Rebuild two disposable indexes and measure the same saved questions.</li>
           <li>The existing report stays open while the new measurements run.</li></ul>
       </div>
@@ -107,13 +108,13 @@ export function DevelopmentEvaluation() {
         <strong>Recorded development example</strong> · <time dateTime={opened.data.recorded_on}>2 December 2026</time>
         <br />An earlier measurement on fixed public fixtures.
       </p>}
-      <fieldset className="development-corpora">
+      <Explained id="embeddings.development.corpus">{control => <fieldset className="development-corpora">
         <legend>Measured corpus</legend>
         {(Object.keys(corpora) as Corpus[]).map(id => <label key={id}>
-          <input type="radio" name="development-corpus" checked={corpus === id} onChange={() => setCorpus(id)} />
+          <input {...control} type="radio" name="development-corpus" checked={corpus === id} onChange={() => setCorpus(id)} />
           {corpora[id]}
         </label>)}
-      </fieldset>
+      </fieldset>}</Explained>
       {collection && <DevelopmentRanks key={`${revision}/${corpus}/${recorded}`} corpus={corpus} revision={revision} recorded={recorded} collection={collection} index={opened.data.index} />}
     </>}
   </section>;
@@ -137,12 +138,12 @@ function DevelopmentRanks({ corpus, revision, collection, index, recorded }: {
       ? <p>Both searches used {index?.entities} library items and {index?.chunks} indexed passages. The shipped model’s meaning-only floor was 0.46, and the tuned model’s was 0. These results compare Outpost’s actual policies, including word matches, spelling and regrouping.</p>
       : <p>Every arm scored the full fixed passage inventory by cosine. For declared no-answer questions, every encoder used the same raw cosine floor of 0.46. Scores near that floor can behave differently across models.</p>}
     {corpus === "outpost" && <p>The documentation grades were derived from headings and reviewed passage selections. They cover only part of the inventory.</p>}
-    <label>Development query <select value={selected} onChange={event => choose(event.target.value)}>
+    <Explained id="embeddings.development.query">{control => <label>Development query <select {...control} value={selected} onChange={event => choose(event.target.value)}>
       {collection.questions.map(row => <option key={row.id} value={row.id}>{row.text}</option>)}
-    </select></label>
-    <label>Show ranks for <select value={arm} onChange={event => chooseArm(event.target.value)}>
+    </select></label>}</Explained>
+    <Explained id="embeddings.development.arm">{control => <label>Show ranks for <select {...control} value={arm} onChange={event => chooseArm(event.target.value)}>
       {options.map(([id]) => <option key={id} value={id}>{names[id]}</option>)}
-    </select></label>
+    </select></label>}</Explained>
     {details.isPending && <Loading label="Opening saved ranks" />}
     {details.isError && <ErrorState error={details.error} retry={() => void details.refetch()} />}
     {current && <QuestionReading reading={current} hybrid={hybrid}

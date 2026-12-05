@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Link, Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as Fixtures } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { EncoderEvaluate, EncoderInspect } from "./ScratchScreen";
 
@@ -157,6 +158,7 @@ describe("scratch checkpoint evidence", () => {
       input: { kind: "query", id: question.id }, against: { kind: "passage", id: passage.id } });
     expect(await screen.findByText(/The saved weights changed since this rank comparison/)).toBeVisible();
     expect(screen.queryByRole("region", { name: "Measured encoder calculation" })).not.toBeInTheDocument();
+    expectEveryControlExplained();
   });
 
   it("asks again when a selected checkpoint is republished during evaluation", async () => {
@@ -209,5 +211,6 @@ describe("scratch checkpoint evidence", () => {
     expect(within(screen.getByRole("region", { name: "Ranks at update 12" }))
       .getByText("Checkpoint measurements unavailable at this update.")).toBeVisible();
     expect(screen.queryByText(/Success@3 0/)).not.toBeInTheDocument();
+    expectEveryControlExplained();
   });
 });

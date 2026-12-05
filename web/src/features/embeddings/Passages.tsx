@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Explained } from "../../components/ControlHelp";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { corpusApi, SPLITS, volatileReads, type Counts, type Detail, type PassageDetail, type PassageRow, type Split } from "./api";
@@ -55,12 +56,12 @@ export function SplitChart({ splits }: { splits: Record<Split, Counts> }) {
 }
 
 export function SplitSelect({ value, onChange }: { value: "" | Split; onChange: (split: "" | Split) => void }) {
-  return <label>Split
-    <select value={value} onChange={event => onChange(event.target.value as "" | Split)}>
+  return <Explained id="embeddings.corpus.split">{control => <label>Split
+    <select {...control} value={value} onChange={event => onChange(event.target.value as "" | Split)}>
       <option value="">All splits</option>
       {SPLITS.map(split => <option key={split} value={split}>{splitNames[split]}</option>)}
     </select>
-  </label>;
+  </label>}</Explained>;
 }
 
 export function passageTitle(passage: PassageRow) {
@@ -74,7 +75,7 @@ export function PassageCard({ passage, select, selected }: {
 }) {
   return <article className="corpus-card">
     <div>
-      <button type="button" className="corpus-title-button" onClick={() => select(passage.id)} aria-pressed={selected}>
+      <button type="button" className="corpus-title-button" data-no-explain="selection" onClick={() => select(passage.id)} aria-pressed={selected}>
         {passageTitle(passage)}
       </button>
       <p className="corpus-muted">{splitNames[passage.split]} · {passage.family_id} · <code>{passage.source_path}</code></p>
@@ -162,18 +163,18 @@ export function Sources({ bundle, initialPassage = "" }: { bundle: Detail; initi
     <SplitChart splits={bundle.splits} />
     <div className="corpus-fields">
       <SplitSelect value={split} onChange={value => { setSplit(value); setFamily(""); setSource(""); setSelected(""); }} />
-      <label>Source family
-        <select value={family} onChange={event => { setFamily(event.target.value); setSource(""); setSelected(""); }}>
+      <Explained id="embeddings.corpus.family">{control => <label>Source family
+        <select {...control} value={family} onChange={event => { setFamily(event.target.value); setSource(""); setSelected(""); }}>
           <option value="">All families</option>
           {families.map(item => <option key={item.id} value={item.id}>{item.id} · {splitNames[item.split]}</option>)}
         </select>
-      </label>
-      <label>Source file
-        <select value={source} onChange={event => { setSource(event.target.value); setSelected(""); }}>
+      </label>}</Explained>
+      <Explained id="embeddings.corpus.source_file">{control => <label>Source file
+        <select {...control} value={source} onChange={event => { setSource(event.target.value); setSelected(""); }}>
           <option value="">All source files</option>
           {sources.map(item => <option key={item.id} value={item.id}>{item.path}</option>)}
         </select>
-      </label>
+      </label>}</Explained>
     </div>
     <div className={selected ? "corpus-pair" : undefined}>
       <PassageList bundleId={bundle.bundle_id} split={split} source={source} family={family}
@@ -218,7 +219,7 @@ function PassageList({ bundleId, split, source, family, selected, onSelect }: {
     {!rows.length && <Empty title={query.hasNextPage ? "No matches on the loaded pages" : "No passages match these filters"}
       hint={query.hasNextPage ? "Load the next page or choose a source file within this family." : "Try another split or source file."} />}
     {query.isFetchNextPageError && <ErrorState error={query.error} />}
-    {query.hasNextPage && <button type="button" className="button" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+    {query.hasNextPage && <button type="button" className="button" data-no-explain="paging" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
       {query.isFetchingNextPage ? "Loading passages…" : query.isFetchNextPageError ? "Retry loading passages" : "Load more passages"}
     </button>}
   </div>;

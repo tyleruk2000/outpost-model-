@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
+import { Explained } from "../../components/ControlHelp";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { guideHref } from "../guides/guideSlugs";
@@ -81,10 +82,10 @@ export function Catalogue() {
     <section className="corpus-panel corpus-start" aria-label="Prepare a corpus">
       <BundleHeading>Prepare a corpus</BundleHeading>
       <div className="corpus-actions">
-        <button type="button" className="button button--primary" disabled={publication.pending}
+        <Explained action="embeddings.prepare.authored">{control => <button {...control} type="button" className="button button--primary" disabled={publication.pending}
           onClick={() => authored.run(corpusApi.authored)}>
           {lane === "authored" && authored.pending ? "Opening the example…" : "Open the field-station example"}
-        </button>
+        </button>}</Explained>
         <button type="button" className="button" disabled={publication.pending}
           aria-controls={sourceId} aria-expanded={advanced} onClick={() => {
             setAdvanced(true);
@@ -102,15 +103,15 @@ export function Catalogue() {
 
     <details className="corpus-panel" id={sourceId} open={advanced} onToggle={event => setAdvanced(event.currentTarget.open)}>
       <summary>Prepare or import your own corpus</summary>
-      <div className="corpus-view-switch corpus-source-choices" role="group" aria-label="Preparation source" ref={sourceChoices}>
+      <Explained id="embeddings.prepare.source">{control => <div className="corpus-view-switch corpus-source-choices" role="group" aria-label="Preparation source" ref={sourceChoices}>
         {([
           ["local", "Prepare a local folder"],
           ["outpost_docs", "Prepare from Outpost documentation"],
           ["jsonl", "Import JSONL"],
-        ] as const).map(([kind, label]) => <button type="button" key={kind} className="button"
+        ] as const).map(([kind, label]) => <button type="button" key={kind} className="button" {...control}
           aria-pressed={mode === kind} disabled={publication.pending}
           onClick={() => { if (mode !== kind) { publication.clear(); setMode(kind); } }}>{label}</button>)}
-      </div>
+      </div>}</Explained>
       <p>Preparation copies the selected text into lab storage. Choose Markdown or plain text in a folder on the lab machine, use reviewed Outpost documentation, or import the lab’s JSONL format for corpora and grades.</p>
       {(mode === "local" || mode === "outpost_docs") && <PrepareForm key={mode} mode={mode} bundles={bundles}
         previous={previous} publication={publish("prepare")} />}
@@ -138,7 +139,7 @@ export function Catalogue() {
         </ul>
       </div>}
       {list.isSuccess && !bundles.length && !unavailable.length && <Empty title="No saved corpora yet" hint="Open the example or prepare your own corpus above." />}
-      {list.hasNextPage && !list.isFetchNextPageError && <button type="button" className="button" disabled={list.isFetchingNextPage}
+      {list.hasNextPage && !list.isFetchNextPageError && <button type="button" className="button" data-no-explain="paging" disabled={list.isFetchingNextPage}
         onClick={() => void list.fetchNextPage()}>{list.isFetchingNextPage ? "Loading corpora…" : "Load more corpora"}</button>}
     </section>
 
@@ -182,10 +183,10 @@ function PrepareForm({ mode, bundles, previous, publication }: {
         ? <><h3>Prepare a local folder</h3>
           <p>Use UTF-8 <code>.md</code> or <code>.txt</code> files at the top of the folder, or group them under <code>train/&lt;family&gt;/</code>, <code>validation/&lt;family&gt;/</code> and <code>final/&lt;family&gt;/</code>. A <code>sources.json</code> file can list the files and families explicitly.</p>
           <p>The server checks the selected folder and files. <Link to="/guides/embedding-lab#keep-related-examples-together-before-splitting">How to assign families and splits</Link></p>
-          <label>Folder on the lab machine
-            <input value={root} disabled={publication.busy} autoComplete="off" spellCheck={false}
+          <Explained id="embeddings.prepare.folder">{control => <label>Folder on the lab machine
+            <input {...control} value={root} disabled={publication.busy} autoComplete="off" spellCheck={false}
               placeholder="/path/on/the/lab-machine" onChange={event => { edited(); setRoot(event.target.value); }} />
-          </label></>
+          </label>}</Explained></>
         : <><h3>Prepare from Outpost documentation</h3>
           <p>Stage the reviewed documentation on the lab machine before previewing. The browser reads the lab’s staged copy.</p>
           <dl className="corpus-data">
@@ -196,24 +197,25 @@ function PrepareForm({ mode, bundles, previous, publication }: {
           </dl></>}
       <p><b>Why preview?</b> Changing the maximum size can change what text appears together in a passage.</p>
       <div className="corpus-fields">
-        <label>Maximum passage size
-          <select value={bytes} disabled={publication.busy} onChange={event => { edited(); setBytes(Number(event.target.value) as ChunkBytes); }}>
+        <Explained id="embeddings.prepare.passage_size" live={preview.state.status === "success"
+          ? <p>This size made {preview.state.value.counts.passages} {preview.state.value.counts.passages === 1 ? "passage" : "passages"} in the last preview.</p> : undefined}>{control => <label>Maximum passage size
+          <select {...control} value={bytes} disabled={publication.busy} onChange={event => { edited(); setBytes(Number(event.target.value) as ChunkBytes); }}>
             {[512, 768, 1024, 1536].map(size => <option key={size} value={size}>{size} UTF-8 bytes</option>)}
           </select>
-        </label>
-        <label>Compare with a saved version
-          <select value={base} disabled={publication.busy} onChange={event => { edited(); setBase(event.target.value); }}>
+        </label>}</Explained>
+        <Explained id="embeddings.prepare.compare_with">{control => <label>Compare with a saved version
+          <select {...control} value={base} disabled={publication.busy} onChange={event => { edited(); setBase(event.target.value); }}>
             <option value="">No comparison</option>
             {base && !bundles.some(item => item.bundle_id === base) && <option value={base}>{base}</option>}
             {bundles.map(bundle => <option key={bundle.bundle_id} value={bundle.bundle_id}>
               {bundle.label} · {bundle.bundle_id.slice(-8)}
             </option>)}
           </select>
-        </label>
+        </label>}</Explained>
       </div>
-      <button type="submit" className="button" disabled={!eligible || preview.pending || publication.busy}>
+      <Explained action="embeddings.prepare.preview">{control => <button {...control} type="submit" className="button" disabled={!eligible || preview.pending || publication.busy}>
         {preview.pending ? "Previewing chunks…" : "Preview chunks"}
-      </button>
+      </button>}</Explained>
     </form>
     {preview.pending && <Loading label="Reading sources and preparing a preview" />}
     {previewError !== undefined && <ErrorState error={missingStage
@@ -222,13 +224,13 @@ function PrepareForm({ mode, bundles, previous, publication }: {
     {preview.state.status === "success" && <div className="corpus-stack">
       <PreparedPreview key={preview.state.value.corpus_id} preview={preview.state.value} />
       {stale && <p className="corpus-warning" role="alert">Source changed. Preview it again</p>}
-      <button type="button" className="button button--primary" disabled={stale || publication.busy}
+      <Explained action="embeddings.prepare.save">{control => <button {...control} type="button" className="button button--primary" disabled={stale || publication.busy}
         onClick={() => {
           if (preview.state.status === "success") {
             const expected = preview.state.value.corpus_id;
             publication.run(() => corpusApi.save(selection, expected));
           }
-        }}>{publication.pending ? "Saving corpus…" : "Save corpus"}</button>
+        }}>{publication.pending ? "Saving corpus…" : "Save corpus"}</button>}</Explained>
       {publication.pending && <Loading label="Saving the corpus version" />}
     </div>}
     {publication.error !== undefined && !stale && <ErrorState error={publication.error} />}
@@ -305,25 +307,25 @@ function ImportForm({ publication, refreshCatalogue, labelBase }: {
     </div>}
     <p>Choose a file in the lab’s JSONL format, with one record per line and a limit of 8 MiB. A label-only import saves a new private version of the named corpus.</p>
     <form className="corpus-stack" onSubmit={event => { event.preventDefault(); submit(); }}>
-      <label>JSONL file
-        <input type="file" accept=".jsonl,.ndjson,application/x-ndjson" ref={fileInput} disabled={publication.busy}
+      <Explained id="embeddings.import.file">{control => <label>JSONL file
+        <input {...control} type="file" accept=".jsonl,.ndjson,application/x-ndjson" ref={fileInput} disabled={publication.busy}
           onChange={event => choose(event.target.files?.[0] ?? null)} />
-      </label>
+      </label>}</Explained>
       {tooLarge && <p className="corpus-warning" role="alert">This file exceeds the 8 MiB limit. Choose a smaller JSONL file.</p>}
       {empty && <p className="corpus-warning" role="alert">This file is empty. Choose a JSONL file that contains records.</p>}
       <div className="corpus-actions">
-        <button className="button button--primary" type="submit" disabled={!file || tooLarge || empty || publication.busy}>
+        <Explained action="embeddings.import.run">{control => <button {...control} className="button button--primary" type="submit" disabled={!file || tooLarge || empty || publication.busy}>
           {publication.pending ? "Importing JSONL…" : "Import selected file"}
-        </button>
-        {publication.pending && <button type="button" className="button" onClick={() => {
+        </button>}</Explained>
+        {publication.pending && <Explained action="embeddings.import.cancel">{control => <button {...control} type="button" className="button" onClick={() => {
           publication.clear();
           setCancelled(true);
-        }}>Cancel upload</button>}
+        }}>Cancel upload</button>}</Explained>}
       </div>
     </form>
     {cancelled && <div className="corpus-stack">
       <p role="status">Upload cancelled in this browser. Refresh the catalogue to see whether the server finished saving the file.</p>
-      <button type="button" className="button" onClick={refreshCatalogue}>Refresh catalogue</button>
+      <button type="button" className="button" data-no-explain="view" onClick={refreshCatalogue}>Refresh catalogue</button>
     </div>}
     {publication.error !== undefined && <ErrorState error={publication.error} retry={submit} />}
   </div>;

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { Explained } from "../../components/ControlHelp";
 import { Link } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { LearningFlow } from "../../components/LearningFlow";
@@ -67,8 +68,8 @@ export function EncoderRanks({ run, bundle, requested, steps, confirmed, permiss
     {steps.length < 2 && <Empty title="Two saved checkpoints are needed" hint="Wait for another full checkpoint before comparing ranks." />}
     <form className="corpus-stack" onSubmit={submit}>
       <div className="corpus-fields">
-        <StepSelect label="Earlier saved update" steps={steps} value={earlierValue} select={value => { setEarlier(value); evidence.clear(); }} />
-        <StepSelect label="Later saved update" steps={steps} value={laterValue} select={value => { setLater(value); evidence.clear(); }} />
+        <StepSelect use="earlier" steps={steps} value={earlierValue} select={value => { setEarlier(value); evidence.clear(); }} />
+        <StepSelect use="later" steps={steps} value={laterValue} select={value => { setLater(value); evidence.clear(); }} />
       </div>
       {metrics.isPending && laterChoice === null && <Loading label="Checking which checkpoints have recorded evaluations" />}
       {metrics.isError && laterChoice === null && <ErrorState error={metrics.error} retry={() => void metrics.refetch()} />}
@@ -82,21 +83,21 @@ export function EncoderRanks({ run, bundle, requested, steps, confirmed, permiss
         <p role="status">No later full save has a recorded evaluation. Choose a later saved update to compare.</p>}
       {unordered && <p role="status">Choose a later update with more completed updates than the earlier one.</p>}
       <div className="corpus-fields">
-        <label>Question split
-          <select value={split} onChange={event => { setSplit(event.target.value as Split); setQuestion(""); evidence.clear(); }}>
+        <Explained id="embeddings.ranks.split">{control => <label>Question split
+          <select {...control} value={split} onChange={event => { setSplit(event.target.value as Split); setQuestion(""); evidence.clear(); }}>
             <option value="train">Train</option><option value="validation">Validation</option>
             <option value="final" disabled={!settledEncoder(run)}>Final · held back</option>
           </select>
-        </label>
-        <label>Show first results <select value={topK} onChange={event => { setTopK(Number(event.target.value)); evidence.clear(); }}>
+        </label>}</Explained>
+        <Explained id="embeddings.ranks.top_k">{control => <label>Show first results <select {...control} value={topK} onChange={event => { setTopK(Number(event.target.value)); evidence.clear(); }}>
           {Array.from({ length: 10 }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
-        </select></label>
+        </select></label>}</Explained>
       </div>
       {finalBlocked && <p role="status">Finish or stop this run before choosing a Final question.</p>}
-      {!finalBlocked && <SavedQuestionPicker label="Saved evaluation question" bundle={bundle} split={split} allowFinal
+      {!finalBlocked && <SavedQuestionPicker use="evaluation" bundle={bundle} split={split} allowFinal
         value={question} select={value => { setQuestion(value); evidence.clear(); }} />}
       {split === "final" && !finalBlocked && <p>Compare will open a held-back Final question for these two exact checkpoints.</p>}
-      <button type="submit" className="button button--primary" disabled={!canCompare}>Compare saved ranks</button>
+      <Explained action="embeddings.ranks.run">{control => <button {...control} type="submit" className="button button--primary" disabled={!canCompare}>Compare saved ranks</button>}</Explained>
     </form>
     {evidence.busy && <p role="status">Wait for the storage or run action to finish before comparing.</p>}
     {evidence.state.status === "pending" && <Loading label="Calculating both ranks on the same passage set" />}
@@ -185,7 +186,7 @@ function RankTable({ result, selected, onSelect }: { result: RankReceipt; select
       <tbody>{candidates.map(row => {
         const title = row.heading_path.join(" › ") || row.source_path;
         return <tr key={row.passage_id}>
-          <th scope="row"><button className="button button--small" type="button"
+          <th scope="row"><button className="button button--small" type="button" data-no-explain="selection"
             aria-pressed={selected === row.passage_id}
             aria-label={`Read passage: ${title}`}
             onClick={() => onSelect(selected === row.passage_id ? "" : row.passage_id)}>{title}</button></th>

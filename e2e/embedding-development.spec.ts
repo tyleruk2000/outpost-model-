@@ -23,7 +23,7 @@ test("opens the bundled public example on demand without model tools", async ({ 
   await expect(report.getByText("Recorded development example", { exact: true })).toBeVisible();
   await expect(report.locator("time")).toHaveAttribute("datetime", "2026-12-02");
   await expect(report.getByText("29 of 704").first()).toBeVisible();
-  const hybrid = report.getByRole("radio", { name: "Outpost hybrid fixture" });
+  const hybrid = report.getByRole("radio", { name: "Outpost hybrid fixture", exact: true });
   await hybrid.press("Space");
   await expect(report.getByText("122 of 127 eligible")).toBeVisible();
   await expect(report.getByRole("figure", { name: "Follow this question from text to score" })).toBeVisible();
@@ -57,7 +57,7 @@ test("opens the frozen development report and reruns it by keyboard when configu
   await expect(metric.getByText("Known-gain nDCG@5")).toBeVisible();
   await expect(report.getByText(/same raw cosine floor of 0.46/)).toBeVisible();
   await expect(metric.getByText("29 of 704").first()).toBeVisible();
-  const selector = report.getByRole("radio", { name: "Outpost hybrid fixture" });
+  const selector = report.getByRole("radio", { name: "Outpost hybrid fixture", exact: true });
   await selector.press("Space");
   await expect(selector).toBeChecked();
   await expect(report.getByText(/meaning-only floor was 0.46, and the tuned model’s was 0/)).toBeVisible();
@@ -72,7 +72,7 @@ test("opens the frozen development report and reruns it by keyboard when configu
   await shown.press("Enter");
   await expect(shown.locator("..")).toHaveAttribute("open", "");
 
-  const arm = report.getByLabel("Show ranks for");
+  const arm = report.getByRole("combobox", { name: "Show ranks for", exact: true });
   await arm.selectOption("tuned");
   await expect(arm).toHaveValue("tuned");
   const timings = report.getByText("Read the timing and storage measurements");
@@ -87,7 +87,7 @@ test("opens the frozen development report and reruns it by keyboard when configu
     }
   }
   if (local) {
-    const rerun = report.getByRole("button", { name: "Rerun the frozen comparison" });
+    const rerun = report.getByRole("button", { name: "Rerun the frozen comparison", exact: true });
     await rerun.press("Enter");
     await expect(rerun).toBeDisabled();
     await expect(report.getByText("Saved a new development comparison.")).toBeVisible({ timeout: 150_000 });

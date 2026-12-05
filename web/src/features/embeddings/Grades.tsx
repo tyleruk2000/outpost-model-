@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Explained } from "../../components/ControlHelp";
 import { useId, useState } from "react";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { corpusApi, volatileReads, type Detail, type Evidence, type Grade, type QuestionDetail, type Split } from "./api";
@@ -49,18 +50,18 @@ export function Grades({ bundle, compare, initialQuestion = "", initialPassage =
       {bundle.private && <p className="corpus-muted">Imported files declare who supplied their labels. The lab keeps that declaration as submitted.</p>}
       <div className="corpus-fields">
         <SplitSelect value={split} onChange={value => { setSplit(value); setQuestion(""); }} />
-        <label>Saved question
-          <select value={question} disabled={!rows.length && !question} onChange={event => setQuestion(event.target.value)}>
+        <Explained id="embeddings.grades.question">{control => <label>Saved question
+          <select {...control} value={question} disabled={!rows.length && !question} onChange={event => setQuestion(event.target.value)}>
             <option value="">Choose a question</option>
             {question && !rows.some(row => row.id === question) && <option value={question}>Linked question · {question}</option>}
             {rows.map(row => <option key={row.id} value={row.id}>{row.text}</option>)}
           </select>
-        </label>
+        </label>}</Explained>
       </div>
       {list.isPending && <Loading label="Loading questions" />}
       {list.isError && <ErrorState error={list.error} retry={() => void (list.isFetchNextPageError ? list.fetchNextPage() : list.refetch())} />}
       {list.isSuccess && !rows.length && <Empty title="No questions in this split" hint="Choose another split." />}
-      {list.hasNextPage && !list.isFetchNextPageError && <button type="button" className="button" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
+      {list.hasNextPage && !list.isFetchNextPageError && <button type="button" className="button" data-no-explain="paging" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
         {list.isFetchingNextPage ? "Loading questions…" : "Load more questions"}
       </button>}
       {question && <SelectedQuestion key={question} id={question} bundleId={bundle.bundle_id} compare={compare}
@@ -117,8 +118,8 @@ function QuestionGrades({ question, bundleId, compare, jamExample, initialPassag
     </dl>
     {question.answer_source && <p>Declaration source <EvidenceText evidence={question.answer_source} /></p>}
     <div className="corpus-actions">
-      <button type="button" className="button" onClick={() => compare(question.text)}>Put this question in exact lookup</button>
-      {jamExample && <button type="button" className="button" onClick={() => compare("CHART-116")}>Put CHART-116 in exact lookup</button>}
+      <button type="button" className="button" data-no-explain="selection" onClick={() => compare(question.text)}>Put this question in exact lookup</button>
+      {jamExample && <button type="button" className="button" data-no-explain="selection" onClick={() => compare("CHART-116")}>Put CHART-116 in exact lookup</button>}
     </div>
     {jamExample && <p>Look up the exact chart code to find chart slips. Then check the passages for the warning lamp the question asks about.</p>}
     <div className="corpus-eligibility">
@@ -142,7 +143,7 @@ function QuestionGrades({ question, bundleId, compare, jamExample, initialPassag
               {row.split !== "train" && <span className="corpus-tag">Held back · {splitNames[row.split]}</span>}
             </div>
             <div className="corpus-stack corpus-grade-row__body">
-              <button type="button" className="corpus-title-button" aria-pressed={selected === row.id} onClick={() => setSelected(row.id)}>
+              <button type="button" className="corpus-title-button" data-no-explain="selection" aria-pressed={selected === row.id} onClick={() => setSelected(row.id)}>
                 {passageTitle(row)}
               </button>
               <p className="corpus-muted">{splitNames[row.split]} · {row.family_id}</p>
@@ -154,6 +155,6 @@ function QuestionGrades({ question, bundleId, compare, jamExample, initialPassag
       </ul>
       {selected && <SavedPassage bundleId={bundleId} selected={selected} />}
     </div>}
-    {ranked.length > limit && <button className="button" type="button" onClick={() => setLimit(limit + 10)}>Show more passage grades</button>}
+    {ranked.length > limit && <button className="button" type="button" data-no-explain="paging" onClick={() => setLimit(limit + 10)}>Show more passage grades</button>}
   </section>;
 }
