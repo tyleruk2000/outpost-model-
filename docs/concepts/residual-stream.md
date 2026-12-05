@@ -83,6 +83,14 @@ about 6.1 M.
 
 ## See it
 
+**Model microscope**, **Architecture**, open a layer and its **Feed-forward layer**: a
+drawing of that block's MLP for the selected saved model, from its tensors' shapes. The
+row enters at the stream's width, the expansion (`mlp.fc`) widens it to four times the
+width, GELU bends each value, the projection (`mlp.proj`) brings it back, and the result
+is added to the stream, or replaces it when residual connections are off. It gives the
+real parameter count of each linear layer; inspect the expansion, GELU or projection with
+a prompt to read the values for one token.
+
 **Explore**, the **Layers** panel:
 
 - **Size of the residual stream**: a bar per stage (after the embeddings, after each

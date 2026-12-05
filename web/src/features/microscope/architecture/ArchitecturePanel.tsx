@@ -1,3 +1,4 @@
+import { FeedForwardDiagram } from "./FeedForwardDiagram";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Explained } from "../../../components/ControlHelp";
 import { Link, useSearchParams } from "react-router";
@@ -115,6 +116,7 @@ function Component({ node, pair, base, build, actions }: {
         <div><dt>Unique parameters</dt><dd>{formatCount(node.total.parameters)}</dd></div>
         <div><dt>Unique weight data</dt><dd>{formatCount(node.total.bytes)} bytes</dd></div>
       </dl>
+      {/-feed-forward$/.test(node.id) && node.state === "active" && <FeedForwardDiagram node={node} build={build} />}
       {trail.selected === node.id && operationChoices(node.id).operations.length > 0 &&
         <OperationPanel node={node.id} build={build} pair={pair} draft={trail.operation}
           prompt={trail.prompt} recorded={trail.recorded} onDeadline={trail.operationDeadline} onRetain={trail.retained}
