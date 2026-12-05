@@ -7,7 +7,7 @@
    "choices": [
     [
      "A folder",
-     "Once saved, each run's Archive button can move its saved steps there. A shared or network drive is slower to copy to and to open saves from."
+     "Once saved, each run's Archive button can move its saved steps there. How fast it copies depends on that drive; Test speed under Storage locations measures a registered folder."
     ],
     [
      "None",
@@ -16,7 +16,7 @@
    ],
    "defaultValue": "None",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: the lab cannot know of a second drive until you name one.",
-   "range": "An existing, writable folder given by its absolute path (or one starting ~), outside the lab's data folder and not containing it, on a drive that can rename a folder. The server checks these, then writes a marker file there so it can recognise the drive if it later mounts at another path. Refused while a run's files are being moved.",
+   "range": "An existing, writable folder given by its absolute path (or one starting ~), outside the lab's data folder and not containing it, on a drive that can rename a folder. If the lab was started with a list of allowed folders (or in network mode), the folder must be inside one of them (server/modellab/path_policy.py confined_path). The server checks these, then writes a marker file there so it can recognise the drive if it later mounts at another path. Refused while a run's files are being moved.",
    "term": "Archive location",
    "notMeasured": "Under Storage locations, Test speed measures a folder; the archive folder is not measured unless it is also registered there.",
    "source": "server/modellab/storage.py archive_setting, _archive_root; server/modellab/settings.py put_settings"
@@ -32,7 +32,7 @@
   "storage.archive.clear": {
    "kind": "action",
    "label": "Clear archive folder",
-   "does": "Forgets the archive folder. Nothing is moved or deleted, but runs already archived there cannot be opened, restored or deleted until the same folder is set again.",
+   "does": "Forgets the archive folder. Nothing is moved or deleted, but runs already archived there cannot be opened, restored or deleted until the same folder is set again. Refused while a run's files are being moved.",
    "undo": "Type the same folder and save it: the lab recognises it by its marker file and those runs open again.",
    "connectsOut": false,
    "source": "server/modellab/settings.py update_settings (archive_dir removed); server/modellab/storage.py _archive_root"
@@ -62,12 +62,12 @@
     ],
     [
      "A mounted network share",
-     "A NAS or other share mounted on this computer. It works like a local folder but is usually slower, and it is disconnected whenever the share is."
+     "A NAS or other share mounted on this computer. The lab treats it like a local folder; it is disconnected whenever the share is. Test speed measures it after it is added."
     ]
    ],
    "defaultValue": "Empty",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "1 to 4,096 characters: an absolute path (or one starting ~) to a folder that exists, separate from the lab's data folder (neither inside the other), and not already registered. Adding writes nothing into the folder.",
+   "range": "1 to 4,096 characters: an absolute path (or one starting ~) to a folder that exists, separate from the lab's data folder (neither inside the other), and not already registered. If the lab was started with a list of allowed folders (or in network mode), the folder must be inside one of them (server/modellab/path_policy.py confined_path). Adding writes nothing into the folder.",
    "term": null,
    "noTermReason": "The lab's own name for a registered folder; it has no wider name.",
    "notMeasured": "Test speed measures a folder after it is added.",
@@ -83,15 +83,15 @@
   },
   "storage.locations.test_speed": {
    "kind": "action",
-   "label": "Test speed of a location",
-   "does": "In the background, writes one temporary 256 MB file of random bytes to the folder, flushes it to the disk, reads it back in order, then makes 128 reads of 4 kB at random positions, deletes the file and saves the timings. Refused if the folder has less than 256 MB free.",
+   "label": "Test speed",
+   "does": "In the background, writes one temporary 256 MB file of random bytes to the folder, flushes it to the disk, reads it back in order, then makes 128 reads of 4 kB at random positions, deletes the file and saves the timings. Both reads follow the write at once, so the system may answer them from its memory cache: the read figures can be far above the drive's own speed (the code's comment says so). Refused if the folder has less than 256 MB free.",
    "undo": "The temporary file is deleted at the end. The new result replaces the folder's earlier one.",
    "connectsOut": "Only if the folder is a mounted network share: the file goes over that connection.",
    "source": "server/modellab/locations.py start_benchmark, measure, BENCHMARK_BYTES"
   },
   "storage.locations.forget": {
    "kind": "action",
-   "label": "Forget a location",
+   "label": "Forget",
    "does": "Removes the folder from the lab's list and drops its speed result. Its files are not touched. Refused while a saved run, dataset or download still uses it, or while its speed test runs.",
    "undo": "Add the folder again. The earlier speed result is gone.",
    "connectsOut": false,
@@ -116,7 +116,7 @@
   "storage.item.delete": {
    "kind": "action",
    "label": "Confirm deletion",
-   "does": "Permanently deletes the item. For a run: its folder, metrics and saved steps, including those in the archive or on a named location; refused while it trains or waits. For a dataset: its lab-owned files, token files and downloaded payloads, but not original source documents; refused while something uses it.",
+   "does": "Permanently deletes the item. For a run: its folder, metrics and saved steps, including those in the archive or on a named location; refused while it trains or waits. For a dataset: its lab-owned files, token files and downloaded payloads, but not original source documents; refused while something uses it. For a tokeniser: its folder; refused while it is training or while any run uses it. For an upload: the uploaded copy; refused while a dataset being made uses it (a finished dataset has its own copy).",
    "undo": "It cannot be undone.",
    "connectsOut": false,
    "source": "server/modellab/training/routes.py delete_run; server/modellab/datasets/routes.py remove_dataset; server/modellab/storage_routes.py delete_tokeniser, delete_upload"
@@ -124,9 +124,9 @@
   "storage.retention.limit": {
    "kind": "setting",
    "label": "Proposed limit in bytes",
-   "short": "A byte budget to try on this run's saved files. The preview keeps the newest saves that fit, newest step first, and marks the rest as removable. It deletes nothing and records nothing.",
-   "up": "More saved steps fit, so fewer are marked removable. At or above the run's total, nothing is.",
-   "down": "Fewer steps fit and more older ones are marked removable. Protected files (the newest full checkpoint, the starting or final save if ticked, anything in use) are always kept, even if they alone exceed the limit; the preview then says how many bytes over.",
+   "short": "A byte budget to try on this run's saved files. The preview keeps every full checkpoint, then the newest snapshots that fit in what is left, and marks older snapshots as removable. It deletes nothing and records nothing.",
+   "up": "More snapshots fit, so fewer are marked removable. At or above the run's total, nothing is.",
+   "down": "Fewer snapshots fit, so more older ones are marked removable. Every full checkpoint is protected in this preview (shown as \"Continuation still needs verification\"), as are files in use. They are kept even if they alone exceed the limit; the preview then says how many bytes over.",
    "defaultValue": "Empty: the run keeps every saved file",
    "defaultWhy": "A run with no recorded policy keeps every saved file: \"Keep every saved file, including for a run created before the policy existed\" (server/modellab/training/checkpoint_retention.py KeepAllPolicy).",
    "range": "A whole number from 1 to 9,007,199,254,740,991 (2^53 − 1), typed without a leading zero, at most 16 digits. Preview this limit stays unavailable otherwise.",
@@ -135,7 +135,7 @@
     "live": "The measured size of this run's saved files, after a preview"
    },
    "source": "server/modellab/training/checkpoint_retention.py plan_retention",
-   "technical": "Saves are ranked by step, highest first, checkpoints before snapshots at the same step. Each unprotected save is kept if it still fits in what the limit leaves after the protected ones, else marked removable, so a smaller older save can be kept after a larger newer one is not. No screen records or applies a policy yet."
+   "technical": "Saves are ranked by step, highest first, checkpoints before snapshots at the same step. Full checkpoints are always protected here, because the preview supplies no verified continuation checkpoint (server/modellab/training/retention_preview.py builds the Inventory without usable_full). Each unprotected snapshot is kept if it still fits in what the limit leaves after the protected files, else marked removable. So a smaller older snapshot can be kept after a larger newer one is not. No screen records or applies a policy yet."
   },
   "storage.retention.keep_initial": {
    "kind": "setting",
@@ -148,7 +148,7 @@
     ],
     [
      "Clear",
-     "Step 0 is treated like any other save. It is the oldest, and saves are kept newest first, so it is the last to fit in the limit."
+     "Step 0 loses only this protection. A GPT run's step 0 save is a full checkpoint (server/modellab/training/loop.py), and every full checkpoint is protected in this preview anyway, so for those runs the result does not change."
     ]
    ],
    "defaultValue": "Ticked",
@@ -169,7 +169,7 @@
     ],
     [
      "Clear",
-     "It loses only this protection. The newest full checkpoint is protected whatever you choose, and a GPT run's last step always saves a full checkpoint (server/modellab/training/loop.py), so in a finished GPT run that has not been continued the two are the same file."
+     "It loses only this protection. Every full checkpoint, the final one included, is protected in this preview whatever you choose (reason \"Continuation still needs verification\"), so the result does not change."
     ]
    ],
    "defaultValue": "Ticked",
