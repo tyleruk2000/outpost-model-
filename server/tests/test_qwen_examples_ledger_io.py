@@ -91,9 +91,27 @@ def _complete_fixture(tmp_path):
     for role,child in zip(('prepare-train','prepare-heldout'),children.values()):
         binding=records[f'{role}-binding.json'];binding['child']=child['identity']
         records[f'{role}-launch.json']['binding_sha256']=digest(binding)
+        child['plan']['binding_revision']=digest(binding)
+        descriptors={item['role']:item for item in child['plan']['inherited']}
+        descriptors['job'].update(device=child['identity']['device'],inode=child['identity']['inode'])
+        for name in ('input','output','model'):
+            directory=root/child['identity']['name']/name;directory.mkdir(mode=0o700);node=directory.stat()
+            descriptors[name].update(device=node.st_dev,inode=node.st_ino,mode=node.st_mode)
+        import hashlib
+        for filename,key,raw in (('profile.sb','profile_revision',b'(version 1)'),('startup.json','startup_sha256',b'{}')):
+            p=root/child['identity']['name']/filename;p.write_bytes(raw);p.chmod(0o400)
+            child['plan'][key]=hashlib.sha256(raw).hexdigest()
+            if filename=='startup.json':
+                node=p.stat();descriptors['startup'].update(device=node.st_dev,inode=node.st_ino,mode=node.st_mode)
+        records[f'{role}-launch.json']['profile_revision']=child['plan']['profile_revision']
+        child['supervisor']['profile_revision']=child['plan']['profile_revision']
+        records[f'{role}-launch.json']['plan_revision']=digest(child['plan'])
+        child['supervisor']['plan_revision']=digest(child['plan'])
         terminal=records[f'{role}-terminal.json'];terminal['binding_sha256']=digest(binding)
+        terminal['supervisor_sha256']=digest(child['supervisor'])
         records['composite-terminal.json']['roles'][0 if role=='prepare-train' else 1]['terminal_sha256']=digest(terminal)
-        p=root/child['identity']['name']/'supervisor.json';p.write_bytes(canonical(child['supervisor']));p.chmod(0o400)
+        for filename,key in (('supervisor.json','supervisor'),('launch-plan.json','plan')):
+            p=root/child['identity']['name']/filename;p.write_bytes(canonical(child[key]));p.chmod(0o400)
     for name,value in records.items():
         p=root/name;p.chmod(0o600);p.write_bytes(canonical(value));p.chmod(0o400)
     return root,op

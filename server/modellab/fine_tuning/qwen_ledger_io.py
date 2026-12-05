@@ -147,7 +147,7 @@ def read_ledger(path,operation,check_stop=lambda:None):
     entries, partial writes or missing terminals refuse rather than prove absence.
     """
     from .qwen_constructor import validate_ledger
-    check_stop();files=LedgerFiles(path,operation);children={};held=[];pins=[];child_inventories={};failure=None
+    check_stop();files=LedgerFiles(path,operation);children={};held=[];pins=[];directory_pins=[];child_inventories={};failure=None
     try:
         names=files.names();record_names=(names&NAMES)-{'operation.json'}
         child_names=names-NAMES
@@ -160,18 +160,44 @@ def read_ledger(path,operation,check_stop=lambda:None):
             entries=[]
             with os.scandir(folder.fd) as stream:
                 for entry in stream:require(len(entries)<16);entries.append(entry.name)
-            require(set(entries)<={'input','output','model','cache','startup.json','profile.sb','supervisor.json','stderr.log'})
+            require(set(entries)<={'input','output','model','cache','startup.json','profile.sb','supervisor.json','launch-plan.json','stderr.log'})
             child_inventories[name]=set(entries)
-            supervisor=None
-            if 'supervisor.json' in entries:
-                fd=os.open('supervisor.json',os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=folder.fd)
-                pins.append((fd,folder,None))
+            child_records={'supervisor.json':None,'launch-plan.json':None}
+            for record_name in child_records:
+                if record_name not in entries:continue
+                fd=os.open(record_name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=folder.fd)
+                pins.append((fd,folder,record_name,None))
                 observed=os.fstat(fd);before=stamp(observed)
                 require(stat.S_ISREG(observed.st_mode) and observed.st_nlink==1 and observed.st_uid==os.getuid()
                         and stat.S_IMODE(observed.st_mode)==0o400 and 0<observed.st_size<=MAX_RECORD_BYTES)
                 raw=os.pread(fd,MAX_RECORD_BYTES+1,0);require(len(raw)==observed.st_size)
-                supervisor=decode(raw);pins[-1]=(fd,folder,before)
-            children[name]=dict(identity=identity,supervisor=supervisor)
+                child_records[record_name]=decode(raw);pins[-1]=(fd,folder,record_name,before)
+            plan=child_records['launch-plan.json']
+            if plan is not None:
+                from .qwen_launch import LaunchDescription
+                LaunchDescription.from_record(plan)
+                descriptors={item['role']:item for item in plan['inherited']}
+                for directory in ('input','output','model'):
+                    observed=os.stat(directory,dir_fd=folder.fd,follow_symlinks=False)
+                    expected=descriptors[directory]
+                    require(stat.S_ISDIR(observed.st_mode) and observed.st_uid==os.getuid()
+                            and observed.st_mode==expected['mode'] and observed.st_dev==expected['device']
+                            and observed.st_ino==expected['inode'])
+                    directory_pins.append((folder,directory,stamp(observed)))
+                for record_name,key,limit in (('profile.sb','profile_revision',65536),('startup.json','startup_sha256',8192)):
+                    require(record_name in entries)
+                    fd=os.open(record_name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=folder.fd)
+                    pins.append((fd,folder,record_name,None));observed=os.fstat(fd);before=stamp(observed)
+                    require(stat.S_ISREG(observed.st_mode) and observed.st_nlink==1 and observed.st_uid==os.getuid()
+                            and stat.S_IMODE(observed.st_mode)==0o400 and 0<observed.st_size<=limit)
+                    if record_name=='startup.json':
+                        expected=descriptors['startup']
+                        require(observed.st_dev==expected['device'] and observed.st_ino==expected['inode']
+                                and observed.st_mode==expected['mode'])
+                    raw=os.pread(fd,limit+1,0)
+                    require(len(raw)==observed.st_size and hashlib.sha256(raw).hexdigest()==plan.get(key))
+                    pins[-1]=(fd,folder,record_name,before)
+            children[name]=dict(identity=identity,supervisor=child_records['supervisor.json'],plan=plan)
         result=validate_ledger(operation,records,children)
         check_stop();files.recheck();require(files.names()==names)
         for folder in held:
@@ -180,13 +206,15 @@ def read_ledger(path,operation,check_stop=lambda:None):
                 for entry in entries:
                     require(len(current)<16);current.add(entry.name)
             require(current==child_inventories[folder.path.name])
-        for fd,folder,before in pins:
+        for folder,directory,before in directory_pins:
+            require(stamp(os.stat(directory,dir_fd=folder.fd,follow_symlinks=False))==before)
+        for fd,folder,record_name,before in pins:
             require(before is not None and stamp(os.fstat(fd))==before
-                    and stamp(os.stat('supervisor.json',dir_fd=folder.fd,follow_symlinks=False))==before)
+                    and stamp(os.stat(record_name,dir_fd=folder.fd,follow_symlinks=False))==before)
         return result
     finally:
         while pins:
-            fd,_,_=pins.pop()
+            fd,_,_,_=pins.pop()
             try:os.close(fd)
             except BaseException as error:
                 if failure is None:failure=error

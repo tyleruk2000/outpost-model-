@@ -8,6 +8,7 @@ import json
 import re
 from uuid import UUID
 from .qwen_contracts import canonical, digest
+from .qwen_launch import LaunchDescription
 
 ROLES=('prepare-train','prepare-heldout')
 KIND='qwen_examples_prepare'
@@ -100,12 +101,14 @@ def _child(value):
 
 def _supervisor(value,op,role):
     _exact(value,('version','kind','role','operation_revision','execution','launch_attempted',
-                  'child_exit_confirmed','return_code','profile_revision'))
+                  'child_exit_confirmed','return_code','profile_revision','plan_revision','commands_completed','output_sha256'))
     _require(type(value['version']) is int and value['version']==1 and value['kind']==KIND
              and value['role']==role and value['operation_revision']==digest(op)
              and _same(value['execution'],_execution(op)) and value['launch_attempted'] is True
              and value['child_exit_confirmed'] is True and type(value['return_code']) is int
-             and _hex(value['profile_revision']))
+             and _hex(value['profile_revision']) and _hex(value['plan_revision'])
+             and type(value['commands_completed']) is bool
+             and (value['output_sha256'] is None or _hex(value['output_sha256'])))
 
 
 def _role(records,children,op,cl,role,ordinal,summary):
@@ -128,8 +131,15 @@ def _role(records,children,op,cl,role,ordinal,summary):
              and binding['claim_sha256']==digest(cl) and binding['intent_sha256']==digest(intent) and binding['role']==role)
     child=binding['child'];_child(child)
     _require(child['name']=='qwen-worker-'+intent['child_id'] and child['name'] in children)
-    observed=children[child['name']];_exact(observed,('identity','supervisor'))
+    observed=children[child['name']];_exact(observed,('identity','supervisor','plan'))
     _require(_same(observed['identity'],child))
+    plan=observed['plan']
+    if plan is not None:
+        LaunchDescription.from_record(plan)
+        job=next(item for item in plan['inherited'] if item['role']=='job')
+        _require(job['device']==child['device'] and job['inode']==child['inode'])
+        _require(plan['operation_revision']==digest(op) and plan['binding_revision']==digest(binding)
+                 and plan['role']==role and all(plan[k]==op[k] for k in EXECUTION_KEYS))
     _exact(terminal,('version','owner_id','claim_sha256','intent_sha256','binding_sha256','role','outcome',
                      'constructor_finished','launch_attempted','return_code','supervisor_sha256','native_lock_released',
                      'watchdog_joined','work_descriptors_closed','ledger_handles_pending'))
@@ -147,14 +157,20 @@ def _role(records,children,op,cl,role,ordinal,summary):
     _require(terminal['outcome']=='child_exited' and f'{role}-launch.json' in present
              and terminal['launch_attempted'] is True and type(terminal['return_code']) is int)
     launch=records[f'{role}-launch.json']
-    _exact(launch,('version','owner_id','claim_sha256','binding_sha256','role','launch_attempted'))
+    _exact(launch,('version','owner_id','claim_sha256','binding_sha256','role','launch_attempted','plan_revision','profile_revision'))
     _require(type(launch['version']) is int and launch['version']==1 and launch['owner_id']==cl['owner_id']
              and launch['claim_sha256']==digest(cl) and launch['binding_sha256']==digest(binding)
-             and launch['role']==role and launch['launch_attempted'] is True)
+             and launch['role']==role and launch['launch_attempted'] is True
+             and plan is not None and launch['plan_revision']==digest(plan)
+             and launch['profile_revision']==plan['profile_revision'])
     _supervisor(observed['supervisor'],op,role)
     _require(terminal['supervisor_sha256']==digest(observed['supervisor'])
-             and terminal['return_code']==observed['supervisor']['return_code'])
-    return present,child['name'],terminal['return_code']==0
+             and terminal['return_code']==observed['supervisor']['return_code']
+             and observed['supervisor']['plan_revision']==launch['plan_revision']
+             and observed['supervisor']['profile_revision']==launch['profile_revision'])
+    return present,child['name'],(terminal['return_code']==0
+        and observed['supervisor']['commands_completed'] is True
+        and observed['supervisor']['output_sha256'] is not None)
 
 
 def _registration_failure(value,op):

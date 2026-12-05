@@ -54,14 +54,28 @@ def failed_before_child():
     return op,{'composite.json':cl,'composite-terminal.json':terminal(op,cl,never_attempted())},{}
 
 
+def launch_plan(op,binding,role):
+    plan=dict(version=1,protocol='qwen-examples-v1',role=role,device='cpu',
+        operation_revision=digest(op),binding_revision=digest(binding),**execution(op),profile_revision=D,
+        acceptance_session='a'*32,interpreter_sha256=D,startup_sha256=D,argv_revision=D,environment_revision=D,
+        deadline_ns=123456789,request_bytes=8192,reply_bytes=262144,
+        inherited=[dict(role=name,fd=i,device=1,inode=i+1,mode=mode)
+            for i,(name,mode) in enumerate([('startup',0o100400),('job',0o40700),('input',0o40700),
+              ('output',0o40700),('model',0o40700),('native_lock',0o100600)],3)])
+    job=next(item for item in plan['inherited'] if item['role']=='job')
+    job.update(device=binding['child']['device'],inode=binding['child']['inode'])
+    return plan
+
+
 def complete_one(op,cl,role,ordinal):
     child_id=str(ordinal+1)*32
     intent=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),role=role,ordinal=ordinal,child_id=child_id)
     child=dict(name='qwen-worker-'+child_id,device=1,inode=100+ordinal)
     binding=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),intent_sha256=digest(intent),role=role,child=child)
-    launch=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),binding_sha256=digest(binding),role=role,launch_attempted=True)
+    plan=launch_plan(op,binding,role)
+    launch=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),binding_sha256=digest(binding),role=role,launch_attempted=True,plan_revision=digest(plan),profile_revision=D)
     supervisor=dict(version=1,kind='qwen_examples_prepare',role=role,operation_revision=digest(op),execution=execution(op),
-                    launch_attempted=True,child_exit_confirmed=True,return_code=0,profile_revision=D)
+                    launch_attempted=True,child_exit_confirmed=True,return_code=0,profile_revision=D,plan_revision=digest(plan),commands_completed=True,output_sha256=D)
     ended=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),intent_sha256=digest(intent),binding_sha256=digest(binding),
                role=role,outcome='child_exited',constructor_finished=True,launch_attempted=True,return_code=0,
                supervisor_sha256=digest(supervisor),native_lock_released=True,watchdog_joined=True,
@@ -74,7 +88,7 @@ def complete():
     op=operation();cl=claim(op);records={'composite.json':cl};children={};roles=[]
     for ordinal,role in enumerate(ROLES):
         added,child,supervisor=complete_one(op,cl,role,ordinal);records.update(added)
-        children[child['name']]=dict(identity=child,supervisor=supervisor)
+        children[child['name']]=dict(identity=child,supervisor=supervisor,plan=launch_plan(op,added[f'{role}-binding.json'],role))
         roles.append(dict(role=role,outcome='settled',terminal_sha256=digest(added[f'{role}-terminal.json'])))
     records['composite-terminal.json']=terminal(op,cl,roles,'completed')
     return op,records,children
