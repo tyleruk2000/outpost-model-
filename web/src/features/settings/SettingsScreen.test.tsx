@@ -353,3 +353,27 @@ it("withholds the address and model request until the server's mode is known", a
   expect(fetch.mock.calls.filter(([path]) => String(path).includes("/models")).map(([path]) => path))
     .toEqual(["/api/settings/chat/models"]);
 });
+
+it("signs a browser that used the access token out and returns to the sign-in page", async () => {
+  const { accessRequired, requireAccess } = await import("../access/session");
+  requireAccess(false);
+  const net = openSettings({
+    "/api/system": { body: { network: true, access_token_required: true, signed_in_with_cookie: true, machine: "lab-machine" } },
+    "/api/settings/chat/models": { body: { data: [] } },
+    "POST /api/access/sign-out": { body: { signed_in: false } },
+  });
+  const button = await screen.findByRole("button", { name: "Sign out of this browser" });
+  expectEveryControlExplained();
+  button.focus();
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(accessRequired()).toBe(true));
+  expect(net.mock.calls.filter(([path, init]) => path === "/api/access/sign-out" && init?.method === "POST")).toHaveLength(1);
+  requireAccess(false);
+});
+
+it("offers no sign-out on the lab's own computer or without a token", async () => {
+  openSettings({ "/api/system": { body: { network: true, access_token_required: true, signed_in_with_cookie: false, machine: "lab-machine" } },
+    "/api/settings/chat/models": { body: { data: [] } } });
+  await screen.findByText("Address for another program");
+  expect(screen.queryByRole("button", { name: "Sign out of this browser" })).toBeNull();
+});

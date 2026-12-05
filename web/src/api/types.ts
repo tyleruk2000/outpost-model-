@@ -192,6 +192,8 @@ export interface SystemInfo {
   network: boolean;
   saved_source_protection?: boolean;
   access_token_required?: boolean;
+  /** True when this request came from outside loopback with the sign-in cookie. */
+  signed_in_with_cookie?: boolean;
   machine: string;
   roots: string[];
   version: string;

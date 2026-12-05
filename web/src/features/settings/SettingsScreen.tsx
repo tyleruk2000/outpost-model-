@@ -10,6 +10,7 @@ import { usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { requireAccess } from "../access/session";
 import { guideForSettings, guideHref } from "../guides/guideSlugs";
 import { ResetData } from "./ResetData";
 import "./settings.css";
@@ -124,6 +125,32 @@ function AvailableModels({ network }: { network: boolean }) {
   );
 }
 
+function SignOut() {
+  const queries = useQueryClient();
+  const leave = useMutation({
+    networkMode: "always",
+    retry: false,
+    mutationFn: () => api.post<{ signed_in: boolean }>("/api/access/sign-out", {}),
+    onSuccess: async () => {
+      await queries.cancelQueries();
+      queries.clear();
+      requireAccess(true);
+    },
+  });
+  return (
+    <section className="section settings-card" aria-labelledby="settings-sign-out">
+      <h2 id="settings-sign-out" className="section__title">This browser</h2>
+      <p>This browser opened the lab with the access token. Its sign-in lasts until the browser ends its session.</p>
+      <Explained action="settings.access.sign_out">
+        {control => <div><button type="button" className="button" {...control} aria-disabled={leave.isPending || undefined}
+          onClick={() => { if (!leave.isPending) leave.mutate(); }}>Sign out of this browser</button></div>}
+      </Explained>
+      {leave.isPending && <Loading label="Signing out" />}
+      {leave.isError && <ErrorState error={leave.error} />}
+    </section>
+  );
+}
+
 export function SettingsScreen() {
   const client = useQueryClient();
   const settings = useQuery({
@@ -189,6 +216,7 @@ export function SettingsScreen() {
           <p>The replies are continuations of a script. A model trained to predict the next token can produce text that sounds like an answer even when it has the facts wrong.</p>
         </details>
       </section>}
+      {network && requiresToken && system.data?.signed_in_with_cookie && <SignOut />}
       <ResetData />
       <ExplainPanel topic="chat_api" />
     </Page>

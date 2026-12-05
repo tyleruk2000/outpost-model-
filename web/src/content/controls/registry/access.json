@@ -16,17 +16,17 @@
    ],
    "defaultValue": "Empty",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: the page never fills the token in, so it has to be copied from the computer running the lab.",
-   "range": "The page trims spaces from both ends and will not send an empty token. The token the lab makes is 43 characters of letters, digits, - and _. The server reads at most 1,024 bytes of the request. After 8 refused tries from one address, every try from that address is refused, even the right token, until 30 seconds after the first refused try. Computers that connect through loopback (the lab's own machine) are never asked for a token.",
+   "range": "The page trims spaces from both ends and will not send an empty token. The token the lab makes is 43 characters of letters, digits, - and _. The server reads at most 1,024 bytes of the request. After 8 refused tries from one address, every try from that address is refused, even the right token, until 30 seconds after the first refused try. Other addresses are not affected: once the lab is tracking 4,096 addresses, a further address's wrong tries are refused without being counted and its right token is still accepted. Computers that connect through loopback (the lab's own machine) are never asked for a token.",
    "term": "Access token",
    "notMeasured": "A secret to type, not an amount.",
    "source": "web/src/features/access/AccessPage.tsx AccessPage; server/modellab/access.py sign_in, Access.allowed, load_token",
-   "technical": "The token is made once with secrets.token_urlsafe(32) and kept in the file access-token in the data folder, readable only by its owner (permissions 0600). The cookie is httponly and SameSite=Strict, and is marked secure only over HTTPS. The server sets no expiry on it, so it lasts until the browser discards its session cookies. The comparison uses hmac.compare_digest, which takes the same time whichever character differs."
+   "technical": "The token is made once with secrets.token_urlsafe(32) and kept in the file access-token in the data folder, readable only by its owner (permissions 0600). The cookie is httponly, SameSite=Strict and Path=/, and is marked secure only over HTTPS. The server sets no expiry on it, so it lasts until the browser discards its session cookies. The comparison uses hmac.compare_digest, which takes the same time whichever character differs."
   },
   "access.signin.open": {
    "kind": "action",
    "label": "Open lab",
    "does": "Sends the token to the lab server at this page's address. If it is accepted, the server sets a sign-in cookie, the page drops everything it had read and the lab opens.",
-   "undo": "There is no sign-out button. The server sets no expiry on the cookie, so the browser keeps it until it discards its session cookies or you clear this site's cookies. To sign every browser out, stop the lab, delete access-token from its data folder and start the lab again: it makes a new token, and cookies made from the old one are refused. Restarting with the same file keeps every browser signed in.",
+   "undo": "Sign out of this browser, on the Settings page, deletes this browser's cookie. The server sets no expiry on the cookie (a session cookie, by design), so otherwise the browser keeps it until it ends its session or you clear this site's cookies. To sign every browser out, stop the lab, delete access-token from its data folder and start the lab again: it makes a new token, and cookies made from the old one are refused. Restarting with the same file keeps every browser signed in.",
    "connectsOut": "the computer running the lab, at the address in this browser's address bar",
    "source": "web/src/features/access/AccessPage.tsx submit; server/modellab/access.py sign_in"
   },

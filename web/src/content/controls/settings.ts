@@ -71,6 +71,14 @@ export const settingsControls = {
     connectsOut: false,
     source: "web/src/features/settings/SettingsScreen.tsx TryMessage; server/modellab/openai/routes.py chat_completions, _options",
   },
+  "settings.access.sign_out": {
+    kind: "action",
+    label: "Sign out of this browser",
+    does: "Asks the lab to delete this browser's sign-in cookie, then shows the sign-in page. Only browsers that opened the lab with the access token see it. Other browsers stay signed in.",
+    undo: "Enter the access token again to sign back in. Signing out does not change the token: the cookie holds a code made from the token, so a copy of the cookie taken earlier still works until the token file is replaced (stop the lab, delete access-token from its data folder, start it again).",
+    connectsOut: false,
+    source: "web/src/features/settings/SettingsScreen.tsx SignOut; server/modellab/access.py sign_out",
+  },
   "settings.reset.preview": {
     kind: "action",
     label: "Preview deletion",

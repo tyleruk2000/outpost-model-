@@ -37,7 +37,7 @@ The first port in the command belongs to your browser's computer. If it is in us
 5. Open **Datasets**, choose **New dataset**, name it and choose **Folder**. Select a **Shared folder**, choose a subfolder if needed, then choose **Add source** and **Make dataset**. Open the new dataset from the list. When it says **Ready**, look under **The start of the text** for writing from the folder on the lab computer.
 6. Stop the lab with Ctrl-C on the lab computer. To return to local-only use, start it again without the network settings.
 
-The server keeps the token in `access-token` inside its data folder, readable and writable only by the account running it. Later starts print the file's location. Open it locally to copy the token again. The browser keeps a sign-in cookie for its session. Clearing the site's cookies signs that browser out. Resetting datasets and runs keeps the token. To replace a lost or shared token, stop the server, remove its `access-token` file deliberately and restart in network mode. All browsers must sign in again.
+The server keeps the token in `access-token` inside its data folder, readable and writable only by the account running it. Later starts print the file's location. Open it locally to copy the token again. The browser keeps a sign-in cookie for its session. **Sign out of this browser** on the Settings page, or clearing the site's cookies, signs that browser out. The cookie holds a code made from the token, so a copy of it keeps working until the token is replaced. Resetting datasets and runs keeps the token. To replace a lost or shared token, stop the server, remove its `access-token` file deliberately and restart in network mode. All browsers must sign in again.
 
 ### Choose addresses and folders
 
