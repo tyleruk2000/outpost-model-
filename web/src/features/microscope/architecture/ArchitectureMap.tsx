@@ -3,6 +3,12 @@ import { architecturePath, type ArchitectureModel, type ArchitectureNode } from 
 
 const ZOOM_FACTOR = 1.25;
 const MAX_ZOOM = 2;
+const MIN_ZOOM = 0.65;
+// Until the person zooms, a map a little wider than its frame is shown fitted, as long as
+// its body text (--text-md, 13 px) stays at least the smallest type size (--text-xs,
+// 11 px). Text width depends on the system font, so the same map can fit on one machine
+// and not on another; a map that needs more shrinking than this scrolls at 100% instead.
+const AUTO_FIT = 11 / 13;
 const PAN = 72;
 
 interface Props {
@@ -41,8 +47,10 @@ export function ArchitectureMap({ model, selected, onSelect, onExpand }: Props) 
   const flow = useRef<HTMLOListElement>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const [geometry, setGeometry] = useState({ width: 0, height: 0, viewportWidth: 0 });
-  const [zoom, setZoom] = useState(1);
+  // null: the person has not zoomed, so the map follows its frame (see AUTO_FIT).
+  const [chosenZoom, setZoom] = useState<number | null>(null);
   const fit = geometry.width && geometry.viewportWidth ? Math.min(1, geometry.viewportWidth / geometry.width) : 1;
+  const zoom = chosenZoom ?? (fit >= AUTO_FIT ? fit : 1);
 
   useEffect(() => {
     const content = flow.current;
@@ -61,7 +69,7 @@ export function ArchitectureMap({ model, selected, onSelect, onExpand }: Props) 
   }, []);
 
   function changeZoom(factor: number) {
-    setZoom(before => Math.max(Math.min(0.65, fit), Math.min(MAX_ZOOM, before * factor)));
+    setZoom(Math.max(Math.min(MIN_ZOOM, fit), Math.min(MAX_ZOOM, zoom * factor)));
   }
 
   function reset() {
@@ -103,7 +111,7 @@ export function ArchitectureMap({ model, selected, onSelect, onExpand }: Props) 
   return <div className="architecture-map">
     <div className="architecture-map__tools" role="group" aria-label="Map controls">
       <button className="button button--small" type="button" onClick={() => changeZoom(1 / ZOOM_FACTOR)}
-        disabled={zoom <= Math.min(0.65, fit)}>Zoom out</button>
+        disabled={zoom <= Math.min(MIN_ZOOM, fit)}>Zoom out</button>
       <button className="button button--small" type="button" onClick={() => changeZoom(ZOOM_FACTOR)}
         disabled={zoom === MAX_ZOOM}>Zoom in</button>
       <button className="button button--small" type="button" onClick={reset}>Fit map</button>
