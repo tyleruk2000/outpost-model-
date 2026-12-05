@@ -109,7 +109,7 @@ export function Pipeline({ arch, panels, current, onGo, tokens, position, onSele
                   </span>
                 ) : null}
                 {section ? (
-                  <button type="button" className={className} aria-current={here ? "step" : undefined} onClick={() => onGo(section)}>
+                  <button type="button" className={className} data-no-explain="navigation" aria-current={here ? "step" : undefined} onClick={() => onGo(section)}>
                     {content}
                   </button>
                 ) : (
@@ -122,7 +122,7 @@ export function Pipeline({ arch, panels, current, onGo, tokens, position, onSele
       </nav>
       {token ? (
         <div className="pipeline__token" role="group" aria-label="Chosen token">
-          <button type="button" className="button button--small" onClick={() => onSelectPosition(position - 1)} disabled={position === 0} aria-label="Previous token">
+          <button type="button" className="button button--small" data-no-explain="selection" onClick={() => onSelectPosition(position - 1)} disabled={position === 0} aria-label="Previous token">
             ‹
           </button>
           <span className="pipeline__token-text">
@@ -131,6 +131,7 @@ export function Pipeline({ arch, panels, current, onGo, tokens, position, onSele
           <button
             type="button"
             className="button button--small"
+            data-no-explain="selection"
             onClick={() => onSelectPosition(position + 1)}
             disabled={position === tokens.length - 1}
             aria-label="Next token"

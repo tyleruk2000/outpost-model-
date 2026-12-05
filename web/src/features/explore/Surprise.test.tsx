@@ -4,6 +4,7 @@ import { Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { InspectRequest, KindInfo, RunInfo, SurpriseRequest, SurpriseToken } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { ExploreScreen } from "./ExploreScreen";
 import { changeShades, directionOf, formatChance, hardest, NOTHING_BEFORE, PAGE_TOKENS, surpriseShades } from "./Surprise";
@@ -161,6 +162,7 @@ describe("Surprise", () => {
     expect(view).toHaveTextContent("Uniform guess, ln Vln 10 = 2.30 nats");
     expect(view).toHaveTextContent("read in 3 overlapping windows of 8 tokens");
     expect(view).toHaveTextContent("Tokens scored" + (tokens.length - 1) + " of " + tokens.length);
+    expectEveryControlExplained();
   });
 
   it("keeps the last target when the last scoring window starts before the nominal stride", async () => {
@@ -351,7 +353,7 @@ describe("Surprise", () => {
     expect(await view.findByRole("alert")).toHaveTextContent("Reconnect it.");
     expect(requests).toHaveLength(0);
     broken = false;
-    await userEvent.click(view.getByRole("button", { name: /try again/i }));
+    await userEvent.click(view.getByRole("button", { name: "Try again" }));
     await strip();
     expect(requests[0]?.text).toBe(PREVIEW);
   });

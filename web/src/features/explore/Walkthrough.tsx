@@ -20,6 +20,7 @@
  * which parts were left out.
  */
 
+import { Explained } from "../../components/ControlHelp";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { TraceStep } from "../../api/types";
 import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -216,25 +217,28 @@ export function Walkthrough({ inputs, position, result, onSelectPosition, untied
         <div className="walk__controls">
           {/* At either end the button says it does nothing (aria-disabled) but keeps its
               focus, so the arrow keys and Tab carry on from where the person is. */}
-          <button type="button" className="button button--small" onClick={() => setIndex(prevStep(index))} aria-disabled={index === 0}>
+          <button type="button" className="button button--small" data-no-explain="navigation" onClick={() => setIndex(prevStep(index))} aria-disabled={index === 0}>
             Previous step
           </button>
-          <button type="button" className="button button--small button--primary" onClick={() => setIndex(nextStep(index, steps.length))} aria-disabled={index === steps.length - 1}>
+          <button type="button" className="button button--small button--primary" data-no-explain="navigation" onClick={() => setIndex(nextStep(index, steps.length))} aria-disabled={index === steps.length - 1}>
             Next step
           </button>
-          <label className="field walk__field" htmlFor={headId}>
+          <Explained id="explore.walkthrough.head">
+            {control => <label className="field walk__field" htmlFor={headId}>
             <span className="field__label">Head</span>
-            <select id={headId} className="field__input" value={head} onChange={(event) => setHead(Number(event.target.value))}>
+            <select {...control} id={headId} className="field__input" value={head} onChange={(event) => setHead(Number(event.target.value))}>
               {Array.from({ length: arch.n_head }, (_, one) => (
                 <option key={one} value={one}>
                   Head {one + 1}
                 </option>
               ))}
             </select>
-          </label>
-          <label className="field walk__field" htmlFor={jumpId}>
+          </label>}
+          </Explained>
+          <Explained id="explore.walkthrough.jump">
+            {control => <label className="field walk__field" htmlFor={jumpId}>
             <span className="field__label">Jump to</span>
-            <select id={jumpId} className="field__input" value={jumpValue} onChange={(event) => jump(event.target.value)}>
+            <select {...control} id={jumpId} className="field__input" value={jumpValue} onChange={(event) => jump(event.target.value)}>
               <option value="embeddings">Embeddings</option>
               {Array.from({ length: blocks }, (_, layer) => (
                 <option key={layer} value={`block-${layer}`}>
@@ -243,7 +247,8 @@ export function Walkthrough({ inputs, position, result, onSelectPosition, untied
               ))}
               <option value="output">Output</option>
             </select>
-          </label>
+          </label>}
+          </Explained>
           <span className="walk__keys">or the ← and → keys</span>
         </div>
 
@@ -261,6 +266,7 @@ export function Walkthrough({ inputs, position, result, onSelectPosition, untied
                           className={at === index ? "walk__step walk__step--current" : "walk__step"}
                           aria-current={at === index ? "step" : undefined}
                           aria-label={`${group.title}: ${one.title}`}
+                          data-no-explain="navigation"
                           onClick={() => setIndex(at)}
                         >
                           {one.title}

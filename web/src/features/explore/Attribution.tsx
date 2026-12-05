@@ -16,6 +16,7 @@
  * not a damaged one's.
  */
 
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import type { AblationMode, AblationRequest, ArchInfo, AttributedComponent, Contribution, SwitchedOff } from "../../api/types";
@@ -88,6 +89,8 @@ export function Attribution({ inputs, position, result, arch, positions = true, 
   const [measure, setMeasure] = useState<Measure>("logit");
   const orderName = useId();
   const measureName = useId();
+  const orderHelp = useExplained("explore.attribution.order");
+  const measureHelp = useExplained("explore.attribution.measure");
 
   // The whole model's own odds: the candidates to choose from, the odds panel's request at its own settings.
   const whole = useQuery({ ...oddsQuery(inputs, position, 1, null), placeholderData: keepPreviousData });
@@ -180,11 +183,13 @@ export function Attribution({ inputs, position, result, arch, positions = true, 
       topics={["attribution", "ablation"]}
     >
       <div className="attribution-controls">
-        <div className="field">
+        <Explained id="explore.attribution.candidate">
+          {control => <div className="field">
           <label className="field__label" htmlFor={pickerId}>
             Candidate
           </label>
           <select
+            {...control}
             id={pickerId}
             className="field__input field__input--mono"
             value={listed ?? list[0]?.id ?? ""}
@@ -198,7 +203,8 @@ export function Attribution({ inputs, position, result, arch, positions = true, 
             ))}
           </select>
           <span className="field__help">The whole model's {list.length} likeliest next tokens.</span>
-        </div>
+        </div>}
+        </Explained>
         <fieldset className="attribution-controls__choice">
           <legend className="field__label">Order</legend>
           {(
@@ -208,9 +214,10 @@ export function Attribution({ inputs, position, result, arch, positions = true, 
             ] as const
           ).map(([value, label]) => (
             <label key={value}>
-              <input type="radio" name={orderName} checked={order === value} onChange={() => setOrder(value)} /> {label}
+              <input type="radio" data-explain="explore.attribution.order" aria-describedby={orderHelp.help.describedId} name={orderName} checked={order === value} onChange={() => setOrder(value)} /> {label}
             </label>
           ))}
+          <ControlHelp {...orderHelp.help} />
         </fieldset>
         <fieldset className="attribution-controls__choice">
           <legend className="field__label">Measure</legend>
@@ -221,9 +228,10 @@ export function Attribution({ inputs, position, result, arch, positions = true, 
             ] as const
           ).map(([value, label]) => (
             <label key={value}>
-              <input type="radio" name={measureName} checked={measure === value} onChange={() => setMeasure(value)} /> {label}
+              <input type="radio" data-explain="explore.attribution.measure" aria-describedby={measureHelp.help.describedId} name={measureName} checked={measure === value} onChange={() => setMeasure(value)} /> {label}
             </label>
           ))}
+          <ControlHelp {...measureHelp.help} />
         </fieldset>
       </div>
       {whole.isError ? <ErrorState error={whole.error} retry={() => void whole.refetch()} /> : null}

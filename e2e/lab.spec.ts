@@ -135,7 +135,7 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
     const promptTokens = page.getByRole("listbox", { name: "Tokens of the prompt" });
     await expect(promptTokens.getByRole("option").first()).toBeVisible();
     await page.getByRole("textbox", { name: "Prompt" }).fill("th");
-    await page.getByRole("button", { name: "Run the prompt" }).click();
+    await page.getByRole("button", { name: "Run the prompt", exact: true }).click();
     await expect(promptTokens.getByRole("option")).toHaveCount(2);
     await expect(promptTokens.getByRole("option").first()).toHaveAccessibleName(/^t \d+$/);
     await expect(promptTokens.getByRole("option").last()).toHaveAccessibleName(/^h \d+$/);
@@ -163,7 +163,7 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
     const stepThrough = page.getByRole("region", { name: "Step through" });
     const text = stepThrough.getByRole("listbox", { name: "The text so far" });
     for (let made = 1; made <= 3; made++) {
-      await stepThrough.getByRole("button", { name: "Next token" }).click();
+      await stepThrough.getByRole("button", { name: "Next token", exact: true }).click();
       await expect(text.getByRole("option", { name: /\(generated\)$/ })).toHaveCount(made);
     }
     await expect(text.getByRole("option")).toHaveCount(2 + 3);
@@ -296,7 +296,7 @@ test("hovering the heads never moves the attention grid (byte-pair tokens, a nar
   await page
     .getByRole("textbox", { name: "Prompt" })
     .fill("A household that keeps water in the cupboard and a torch by the door is not expecting the worst");
-  await page.getByRole("button", { name: "Run the prompt" }).click();
+  await page.getByRole("button", { name: "Run the prompt", exact: true }).click();
   await expect(promptTokens.getByRole("option").first()).toHaveAccessibleName(/^A /);
 
   const attention = page.getByRole("region", { name: "Attention" });

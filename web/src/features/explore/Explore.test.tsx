@@ -4,6 +4,7 @@ import { Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { InspectRequest, KindInfo, RunInfo, TokeniserInfo, TraceRequest } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { ExploreScreen } from "./ExploreScreen";
 import { NO_WALKTHROUGH } from "./ExploreView";
@@ -249,6 +250,7 @@ describe("Explore", () => {
     expect(requests[0]).toMatchObject({ run_id: NEW, step: 200, text: "Hi!" });
     expect(screen.getByRole("combobox", { name: "Checkpoint" })).toHaveValue("200");
     expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveValue("Hi!");
+    expectEveryControlExplained();
   });
 
   it("opens the run, checkpoint, prompt and token named in the address", async () => {

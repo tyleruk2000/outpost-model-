@@ -264,7 +264,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
               <span>
                 The prompt and the text generated up to step <span className="num">{moment.step + 1}</span> of Step through, as every panel below sees it.
               </span>
-              <button type="button" className="button button--small" onClick={() => setMoment(null)}>
+              <button type="button" className="button button--small" data-no-explain="view" onClick={() => setMoment(null)}>
                 Back to the prompt
               </button>
             </p>

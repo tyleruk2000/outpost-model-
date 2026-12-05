@@ -9,6 +9,7 @@
  * both sides, lined up from the end; otherwise each side keeps its own.
  */
 
+import { Explained } from "../../components/ControlHelp";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { microscopeSearch } from "../microscope/paths";
@@ -191,14 +192,17 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
           onChange={(id, at) => update({ run2: id === "" ? null : id, step2: at, pos2: null })}
         />
       </div>
-      <button
+      <Explained action="explore.compare.first_last">
+      {control => <button
+        {...control}
         type="button"
         className="button button--small"
         disabled={first === undefined || last === undefined || first === last}
         onClick={() => update({ step: first ?? null, run2: run.id, step2: last ?? null, pos: null, pos2: null })}
       >
-        First {run.snapshots?.length ? "saved step" : "checkpoint"} against the last of this run
-      </button>
+        {run.snapshots?.length ? "First saved step against the last of this run" : "First checkpoint against the last of this run"}
+      </button>}
+      </Explained>
     </div>
   );
 

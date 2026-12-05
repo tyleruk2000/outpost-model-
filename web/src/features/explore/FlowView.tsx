@@ -327,17 +327,17 @@ export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps)
           Drag to pan (two fingers on a touch screen). Ctrl or ⌘ and scroll, or pinch, to zoom. Use the arrow keys to move between parts, Enter to open one, and + or − to zoom.
         </span>
         <span className="flow__buttons">
-          <button type="button" className="button button--small" onClick={() => zoomBy(1.25)}>
+          <button type="button" className="button button--small" data-no-explain="view" onClick={() => zoomBy(1.25)}>
             Zoom in
           </button>
-          <button type="button" className="button button--small" onClick={() => zoomBy(0.8)}>
+          <button type="button" className="button button--small" data-no-explain="view" onClick={() => zoomBy(0.8)}>
             Zoom out
           </button>
-          <button type="button" className="button button--small" onClick={zoomFit}>
+          <button type="button" className="button button--small" data-no-explain="view" onClick={zoomFit}>
             Fit overview
           </button>
           {still ? null : (
-            <button type="button" className="button button--small" onClick={() => setPlay((value) => value + 1)}>
+            <button type="button" className="button button--small" data-no-explain="view" onClick={() => setPlay((value) => value + 1)}>
               Play again
             </button>
           )}
@@ -435,6 +435,7 @@ const FlowPart = memo(function FlowPart({ node, tabbable, current, lit, onActiva
       className={className}
       transform={`translate(${node.x},${node.y})`}
       role="button"
+      data-no-explain="navigation"
       tabIndex={tabbable ? 0 : -1}
       aria-label={node.detail}
       aria-current={current ? "step" : undefined}

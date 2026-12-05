@@ -4,6 +4,7 @@ import { Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AblationRequest, AppliedComponent, AttributionRequest, Candidate, Contribution, GenerateRequest, InspectRequest, KindInfo, RunInfo, SwitchedOff } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes, streamResponse } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { ExploreScreen } from "./ExploreScreen";
 import { SwitchOffControls } from "./SwitchOff";
@@ -268,6 +269,7 @@ describe("Attribution and switching off", () => {
     expect(rows[0]).toHaveTextContent("Switched off ≤ 15.0%");
     expect(rows[0]).toHaveTextContent("Whole model 50.0%");
     expect(rows[3]).toHaveTextContent("Switched off 25.0%");
+    expectEveryControlExplained();
     fireEvent.change(within(odds).getByRole("spinbutton", { name: "Temperature value" }), { target: { value: "0.6" } });
     fireEvent.change(within(odds).getByRole("spinbutton", { name: "Top-k" }), { target: { value: "2" } });
     await waitFor(() => expect(damagedOdds(recorded).at(-1)).toMatchObject({ temperature: 0.6, top_k: 2 }));

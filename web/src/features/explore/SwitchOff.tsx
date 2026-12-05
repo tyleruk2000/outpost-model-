@@ -12,6 +12,7 @@
  * screen's owner holds it and these only show and change it.
  */
 
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import type { AblationMode, AblationRequest, ArchInfo, SwitchedOff } from "../../api/types";
@@ -43,6 +44,9 @@ export interface SwitchOffControlsProps {
 
 export function SwitchOffControls({ arch, off, applied, mode, onChange, onMode }: SwitchOffControlsProps) {
   const name = useId();
+  const toggleHelp = useExplained("explore.switch_off.toggle", "action");
+  const toggleHelpId = toggleHelp.help.describedId;
+  const modeHelp = useExplained("explore.switch_off.mode");
   // Shown at once: the address, which holds the mode, catches up a moment later.
   const [shownMode, setShownMode] = useState(mode);
   useEffect(() => setShownMode(mode), [mode]);
@@ -61,6 +65,8 @@ export function SwitchOffControls({ arch, off, applied, mode, onChange, onMode }
       <td key={`${part.kind}-${part.kind === "head" ? part.head : ""}`}>
         <button
           type="button"
+          data-action="explore.switch_off.toggle"
+          aria-describedby={toggleHelpId}
           className={`switch-grid__toggle${effect ? " switch-grid__toggle--off" : selected ? " switch-grid__toggle--selected" : ""}`}
           // The visible state is in the name too ("…, now off"), and why a toggle cannot be used.
           aria-label={`${switchName(part)}, ${state}${inBlock ? `, with block ${part.layer + 1}` : ""}`}
@@ -105,6 +111,7 @@ export function SwitchOffControls({ arch, off, applied, mode, onChange, onMode }
           </tbody>
         </table>
       </TableScroll>
+      <ControlHelp {...toggleHelp.help} />
       {blocksOff.length ? (
         <p className="explore-panel__note">
           The heads{hasMlp ? " and MLP" : ""} of {blocksOff.length === 1 ? "block" : "blocks"} {listed(blocksOff.map(String))}
@@ -123,6 +130,8 @@ export function SwitchOffControls({ arch, off, applied, mode, onChange, onMode }
             <label key={one} className="switch-off__choice">
               <input
                 type="radio"
+                data-explain="explore.switch_off.mode"
+                aria-describedby={modeHelp.help.describedId}
                 name={name}
                 value={one}
                 checked={shownMode === one}
@@ -134,10 +143,13 @@ export function SwitchOffControls({ arch, off, applied, mode, onChange, onMode }
               {one === "zero" ? "Zeros" : "Its average over the prompt"}
             </label>
           ))}
+          <ControlHelp {...modeHelp.help} />
         </fieldset>
-        <button type="button" className="button button--small" disabled={off.length === 0} onClick={() => onChange([])}>
-          Put everything back
-        </button>
+        <Explained action="explore.switch_off.reset">
+          {control => <button {...control} type="button" className="button button--small" disabled={off.length === 0} onClick={() => onChange([])}>
+            Put everything back
+          </button>}
+        </Explained>
       </div>
     </div>
   );
@@ -167,9 +179,11 @@ export function DamagedBanner({ inputs, position, ablation, notes, onPutBack }: 
         <h2 className="damaged__title" id={heading}>
           {echo ? "The model is damaged" : "Requested model edits"}
         </h2>
-        <button type="button" className="button button--small" onClick={onPutBack}>
-          Put everything back
-        </button>
+        <Explained action="explore.switch_off.reset">
+          {control => <button {...control} type="button" className="button button--small" onClick={onPutBack}>
+            Put everything back
+          </button>}
+        </Explained>
       </div>
       <p>
         <span className="num">{formatCount(asked)}</span> {asked === 1 ? "part" : "parts"} {echo ? "switched off" : "selected"}, each {echo ? "replaced" : "to be replaced"} by {MODE_WORDS[ablation.mode]}.

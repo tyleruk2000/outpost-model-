@@ -251,7 +251,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
     const passage = "The stones shine after the rain.";
     await surprise.getByRole("textbox").fill(passage);
     const scored = responseAt(page, "/api/inspect/surprise", "POST", response => response.request().postDataJSON()?.text === passage);
-    await keyboardActivate(surprise.getByRole("button", { name: "Score this text" }));
+    await keyboardActivate(surprise.getByRole("button", { name: "Score this text", exact: true }));
     const response = await scored;
     expect(response.ok()).toBeTruthy();
     expect(response.request().postDataJSON()).toMatchObject({ run_id: baselineId, step: finalStep, text: passage });

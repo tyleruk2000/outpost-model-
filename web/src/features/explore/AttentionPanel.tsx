@@ -15,6 +15,7 @@
  * outline: the grid is memoised, so a 6 × 6 grid of 256-token strips is not redrawn.
  */
 
+import { Explained } from "../../components/ControlHelp";
 import { useQuery } from "@tanstack/react-query";
 import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
 import type { RunInfo, Token } from "../../api/types";
@@ -144,6 +145,7 @@ export const HeadGrid = memo(function HeadGrid({ pattern, tokens, position, caus
               className={isOpen ? "attn-grid__cell attn-grid__cell--open" : "attn-grid__cell"}
               aria-pressed={isOpen}
               aria-label={label}
+              data-no-explain="disclosure"
               onPointerEnter={() => onActivate?.(which)}
               onPointerLeave={() => onActivate?.(null)}
               onFocus={() => onActivate?.(which)}
@@ -267,10 +269,12 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition, run
             format={mode === "fixed" ? formatPercent : (value) => `${Math.round(value * 100)}%`}
             caption={mode === "fixed" ? "of the token's attention" : "of each head's own largest weight"}
           />
-          <label className="attn-scale__toggle" htmlFor={toggleId}>
-            <input id={toggleId} type="checkbox" checked={mode === "own"} onChange={(event) => setMode(event.target.checked ? "own" : "fixed")} />
-            Scale each strip and row to its own largest
-          </label>
+          <Explained id="explore.attention.own_scale">
+            {control => <label className="attn-scale__toggle" htmlFor={toggleId}>
+              <input {...control} id={toggleId} type="checkbox" checked={mode === "own"} onChange={(event) => setMode(event.target.checked ? "own" : "fixed")} />
+              Scale each strip and row to its own largest
+            </label>}
+          </Explained>
         </div>
         <HeadGrid pattern={pattern} tokens={tokens} position={position} causalMask={causalMask} opened={opened} mode={mode} onActivate={setActive} onOpen={onOpen} />
         <p className="explore-panel__note">
@@ -285,7 +289,7 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition, run
           <div className="attn-full">
             <div className="section__header">
               <h3 className="explore-panel__subtitle">{headName(opened)}: every token's attention</h3>
-              <button type="button" className="button button--small" onClick={() => setOpened(null)}>
+              <button type="button" className="button button--small" data-no-explain="disclosure" onClick={() => setOpened(null)}>
                 Close
               </button>
             </div>

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Explained } from "../../components/ControlHelp";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, ApiError } from "../../api/client";
@@ -50,7 +51,9 @@ function RecordedTrace({ receipt, pause }: { receipt: ChatHandoff; pause?: () =>
   return <section className="section recorded-chat" aria-label="Reconstruct this decision">
     <h2 className="section__title">Reconstruct this decision</h2>
     <p>A new CPU calculation reads the exact retained IDs and checks the original saved revision. Attention shows how it mixes the input positions.</p>
-    {!requested ? <div><button type="button" className="button" onClick={() => { pause?.(); setRequested(true); }}>Calculate this token’s path</button></div>
+    {!requested ? <Explained action="explore.recorded.trace">
+      {control => <div><button {...control} type="button" className="button" onClick={() => { pause?.(); setRequested(true); }}>Calculate this token’s path</button></div>}
+    </Explained>
       : query.isError ? <ErrorState error={query.error} retry={() => { pause?.(); void query.refetch(); }} />
         : query.isPending ? <Loading label="Checking the saved weights and calculating the token path" />
           : <MeasuredPath trace={query.data} />}
@@ -69,7 +72,9 @@ function RecordedContinuation({ receipt }: { receipt: ChatHandoff }) {
     <h2 className="section__title">Continue from the recorded token</h2>
     <p>The continuation starts with the selected piece included in the input. It is a new branch of writing. The saved reply stays above.</p>
     {!ids || !revision ? <p>The exact starting input is unavailable.</p>
-      : !requested ? <div><button type="button" className="button" onClick={() => setRequested(true)}>Check the starting input</button></div>
+      : !requested ? <Explained action="explore.recorded.check">
+        {control => <div><button {...control} type="button" className="button" onClick={() => setRequested(true)}>Check the starting input</button></div>}
+      </Explained>
         : query.isError ? <ErrorState error={query.error} retry={() => void query.refetch()} />
           : query.isPending ? <Loading label="Checking the saved revision and starting tokens" />
             : <StepThrough consent={{ blocked: false, confirmed: receipt.consent.confirmed, notice: null }}

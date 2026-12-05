@@ -15,6 +15,7 @@
  *   surprise less this one's) on the diverging scale.
  */
 
+import { Explained } from "../../components/ControlHelp";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import type { RunInfo, SurpriseResult, SurpriseToken } from "../../api/types";
@@ -272,30 +273,41 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, vocabSize, block
 
   const form = (
     <form className="surprise-form" onSubmit={onSubmit}>
-      <label className="field">
-        <span className="field__label">Text to score</span>
-        <textarea
-          className="field__input field__input--mono surprise-form__box"
-          value={shownDraft}
-          rows={4}
-          spellCheck={false}
-          aria-describedby={noteId}
-          onChange={(event) => setDraft({ for: inputKey, value: event.target.value })}
-        />
-      </label>
+      <Explained id="explore.surprise.text">
+        {control => <label className="field">
+          <span className="field__label">Text to score</span>
+          <textarea
+            {...control}
+            className="field__input field__input--mono surprise-form__box"
+            value={shownDraft}
+            rows={4}
+            spellCheck={false}
+            aria-describedby={`${control["aria-describedby"]} ${noteId}`}
+            onChange={(event) => setDraft({ for: inputKey, value: event.target.value })}
+          />
+        </label>}
+      </Explained>
       <div className="surprise-form__actions">
-        <button type="submit" className="button button--primary" disabled={shownDraft === ""}>
-          Score this text
-        </button>
+        <Explained action="explore.surprise.score">
+          {control => <button {...control} type="submit" className="button button--primary" disabled={shownDraft === ""}>
+            Score this text
+          </button>}
+        </Explained>
         {datasetId !== null && !missing ? (
           <>
-            <button type="button" className="button" onClick={() => score("", "validation")}>Use the validation text's opening</button>
-            <button type="button" className="button" onClick={() => score("", "training")}>Use the training text's opening</button>
+            <Explained action="explore.surprise.use_validation">
+              {control => <button {...control} type="button" className="button" onClick={() => score("", "validation")}>Use the validation text's opening</button>}
+            </Explained>
+            <Explained action="explore.surprise.use_training">
+              {control => <button {...control} type="button" className="button" onClick={() => score("", "training")}>Use the training text's opening</button>}
+            </Explained>
           </>
         ) : null}
-        <button type="button" className="button" onClick={() => score(promptText, "prompt")} disabled={promptText === "" && !promptIds}>
-          Use the prompt
-        </button>
+        <Explained action="explore.surprise.use_prompt">
+          {control => <button {...control} type="button" className="button" onClick={() => score(promptText, "prompt")} disabled={promptText === "" && !promptIds}>
+            Use the prompt
+          </button>}
+        </Explained>
       </div>
       <p className="explore-panel__note" id={noteId}>
         {params.ssrc === "history" && !opened ? "The previously scored passage is no longer in this visit’s history. " : ""}
@@ -333,9 +345,11 @@ function SurpriseBody({ run, runs, step, promptText, promptIds, vocabSize, block
           }}
         />
         {resolved ? (
-          <button type="button" className="button button--small" onClick={() => update({ scmp: null }, true)}>
-            Stop comparing
-          </button>
+          <Explained action="explore.surprise.stop_comparing">
+            {control => <button {...control} type="button" className="button button--small" onClick={() => update({ scmp: null }, true)}>
+              Stop comparing
+            </button>}
+          </Explained>
         ) : null}
       </div>
     </fieldset>
@@ -427,9 +441,11 @@ function History({ history, onOpen }: { history: Scored[]; onOpen: (entry: Score
                 <td className="data-table__num">{formatCount(entry.ids.length)}</td>
                 <td className="data-table__num">{entry.mean === null ? "–" : `${formatNats(entry.mean)} nats`}</td>
                 <td>
-                  <button type="button" className="button button--small" onClick={() => onOpen(entry)}>
-                    Open
-                  </button>
+                  <Explained action="explore.surprise.open_history">
+                    {control => <button {...control} type="button" className="button button--small" onClick={() => onOpen(entry)}>
+                      Open
+                    </button>}
+                  </Explained>
                 </td>
               </tr>
             ))}
@@ -580,13 +596,13 @@ function SurpriseResultView({ result, vocabSize, blockSize, chosen, onChoose, pa
 
       {pages > 1 ? (
         <div className="surprise__pager" role="group" aria-label="Pages of tokens">
-          <button type="button" className="button button--small" onClick={() => onPage(shownPage - 1)} disabled={shownPage === 0}>
+          <button type="button" className="button button--small" data-no-explain="paging" onClick={() => onPage(shownPage - 1)} disabled={shownPage === 0}>
             Previous tokens
           </button>
           <span className="num">
             Tokens {formatCount(start + 1)}–{formatCount(end)} of {formatCount(n)}
           </span>
-          <button type="button" className="button button--small" onClick={() => onPage(shownPage + 1)} disabled={shownPage === pages - 1}>
+          <button type="button" className="button button--small" data-no-explain="paging" onClick={() => onPage(shownPage + 1)} disabled={shownPage === pages - 1}>
             Next tokens
           </button>
         </div>

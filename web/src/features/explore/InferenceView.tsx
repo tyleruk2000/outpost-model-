@@ -12,6 +12,7 @@
  *   by step, with whether the two texts came out the same.
  */
 
+import { Explained } from "../../components/ControlHelp";
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import type { GenStep } from "../../api/types";
 import { formatCount } from "../../components/format";
@@ -328,9 +329,11 @@ function Race({ causal, settings, promptIds, blockSize, stepping, onRacing }: Ra
         context.
       </p>
       <div className="race__controls">
-        <label className="field" htmlFor={lengthId}>
+        <Explained id="explore.race.length">
+          {control => <label className="field" htmlFor={lengthId}>
           <span className="field__label">Tokens to write</span>
           <input
+            {...control}
             id={lengthId}
             type="number"
             className="field__input field__input--mono field__input--short"
@@ -343,17 +346,24 @@ function Race({ causal, settings, promptIds, blockSize, stepping, onRacing }: Ra
               if (Number.isFinite(value)) setLength(Math.max(1, Math.min(MAX_NEW_TOKENS, value)));
             }}
           />
-        </label>
-        <button type="button" className="button button--small" disabled={running !== null || length === pastLength} onClick={() => setLength(pastLength)}>
-          Run past the context ({formatCount(pastLength)})
-        </button>
-        <button type="button" className="button button--primary" disabled={settings.consent.blocked || running !== null || stepping} onClick={() => void race()}>
-          {causal === false ? "Time both runs" : "Race: cache on against cache off"}
-        </button>
+        </label>}
+        </Explained>
+        <Explained action="explore.race.past_context">
+          {control => <button {...control} type="button" className="button button--small" disabled={running !== null || length === pastLength} onClick={() => setLength(pastLength)}>
+            {`Run past the context (${formatCount(pastLength)})`}
+          </button>}
+        </Explained>
+        <Explained action="explore.race.start">
+          {control => <button {...control} type="button" className="button button--primary" disabled={settings.consent.blocked || running !== null || stepping} onClick={() => void race()}>
+            {causal === false ? "Time both runs" : "Race: cache on against cache off"}
+          </button>}
+        </Explained>
         {running !== null ? (
-          <button type="button" className="button" onClick={() => controller.current?.abort()}>
-            Stop the race
-          </button>
+          <Explained action="explore.race.stop">
+            {control => <button {...control} type="button" className="button" onClick={() => controller.current?.abort()}>
+              Stop the race
+            </button>}
+          </Explained>
         ) : null}
         <span className="field__help" aria-live="polite">
           {running === "on"
@@ -428,10 +438,12 @@ export function InferenceView({ step, cacheAsked, previousUsed, causal, position
     <div className="inference">
       <div className="section__header">
         <h3 className="explore-panel__subtitle">{step ? `Inside step ${formatCount(step.index + 1)}` : "The loop"}</h3>
-        <label className="cache-switch" htmlFor={switchId}>
-          <input id={switchId} type="checkbox" checked={useCache} disabled={causal === false} onChange={(event) => onUseCache(event.target.checked)} />
-          Use the key-value cache
-        </label>
+        <Explained id="explore.inference.use_cache">
+          {control => <label className="cache-switch" htmlFor={switchId}>
+            <input {...control} id={switchId} type="checkbox" checked={useCache} disabled={causal === false} onChange={(event) => onUseCache(event.target.checked)} />
+            Use the key-value cache
+          </label>}
+        </Explained>
       </div>
       <LoopDiagram step={step} before={before} blockSize={blockSize} pastContext={pastContext} />
       {step ? (

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { InspectRequest, InspectResult, TraceRequest } from "../../api/types";
 import { fakeFetch, type Route, type Routes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { ATTENTION_THRESHOLD } from "./flow";
 import type { PromptInputs } from "./queries";
@@ -135,6 +136,7 @@ describe("Walkthrough", () => {
     await screen.findByTestId("walk-current");
     expect(traces).toEqual([{ run_id: RUN, step: 200, ids: [1, 2, 3, 4], position: 3, head: 0 }]);
     expect(screen.getByRole("link", { name: "Transformer Explainer" })).toBeInTheDocument();
+    expectEveryControlExplained();
   });
 
   it("steps through every step in order and stops at both ends", async () => {

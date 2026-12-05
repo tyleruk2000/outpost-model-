@@ -6,6 +6,7 @@
  * With parts switched off, the panel also compares the edited model's raw odds with the whole model's.
  */
 
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { hashKey, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { BarList } from "../../components/BarList";
@@ -46,6 +47,8 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
     placeholderData: (previous, previousQuery) => previousQuery && hashKey(previousQuery.queryKey.slice(0, -1)) === subject ? previous : undefined,
   });
   const controlsId = useId();
+  const sliderHelp = useExplained("explore.odds.temperature_slider");
+  const valueHelp = useExplained("explore.odds.temperature_value");
   const chosen = result.tokens[position];
   const V = result.arch.vocab_size;
 
@@ -139,6 +142,8 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
           <div className="odds-controls__row">
             <input
               type="range"
+              data-explain="explore.odds.temperature_slider"
+              aria-describedby={sliderHelp.help.describedId}
               aria-label="Temperature"
               min={0}
               max={SLIDER_MAX}
@@ -148,6 +153,8 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
             />
             <input
               type="number"
+              data-explain="explore.odds.temperature_value"
+              aria-describedby={valueHelp.help.describedId}
               className="field__input field__input--mono field__input--short"
               aria-label="Temperature value"
               min={0}
@@ -158,15 +165,19 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
             />
           </div>
           <span className="field__help">0 is greedy; 1 is the model's own odds; up to {MAX_TEMPERATURE} in the box.</span>
+          <ControlHelp {...sliderHelp.help} />
+          <ControlHelp {...valueHelp.help} />
         </div>
-        <label className="field">
+        <Explained id="explore.odds.top_k">
+          {control => <label className="field">
           <span className="field__label">Top-k</span>
           <input
+            {...control}
             type="number"
             className="field__input field__input--mono field__input--short"
             min={0}
             aria-label="Top-k"
-            aria-describedby={`${controlsId}-top-k-help`}
+            aria-describedby={`${control["aria-describedby"]} ${controlsId}-top-k-help`}
             max={V}
             step={1}
             value={topK}
@@ -176,8 +187,11 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
             }}
           />
           <span className="field__help" id={`${controlsId}-top-k-help`}>0 keeps every token.</span>
-        </label>
-        <button
+        </label>}
+        </Explained>
+        <Explained action="explore.odds.reset">
+        {control => <button
+          {...control}
           type="button"
           className="button button--small odds-controls__reset"
           onClick={() => {
@@ -188,7 +202,8 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
           disabled={temperature === 1 && topK === 0}
         >
           Back to the model's own
-        </button>
+        </button>}
+        </Explained>
       </div>
       {damage}
       {content}

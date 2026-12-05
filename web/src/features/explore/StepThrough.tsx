@@ -16,6 +16,7 @@ import type { GenerateRequest } from "../../api/types";
  * checkpoint or what is switched off changes (the screen gives this panel a new key).
  */
 
+import { Explained } from "../../components/ControlHelp";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AblationRequest, ArchInfo, Token } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
@@ -213,23 +214,33 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, arch, pr
           vocabSize={arch.vocab_size}
         />
         <div className="step-controls__actions">
-          <button type="button" className="button button--primary" disabled={consent.blocked || busy !== null || racing} onClick={() => next(1)}>
-            Next token
-          </button>
-          <button type="button" className="button" disabled={consent.blocked || busy !== null || racing} onClick={() => next(RUN_LENGTH)}>
-            Run {RUN_LENGTH}
-          </button>
+          <Explained action="explore.step.next">
+            {control => <button {...control} type="button" className="button button--primary" disabled={consent.blocked || busy !== null || racing} onClick={() => next(1)}>
+              Next token
+            </button>}
+          </Explained>
+          <Explained action="explore.step.run">
+            {control => <button {...control} type="button" className="button" disabled={consent.blocked || busy !== null || racing} onClick={() => next(RUN_LENGTH)}>
+              {`Run ${RUN_LENGTH}`}
+            </button>}
+          </Explained>
           {busy !== null ? (
-            <button type="button" className="button" onClick={() => controller.current?.abort()}>
-              Stop
-            </button>
+            <Explained action="explore.step.stop">
+              {control => <button {...control} type="button" className="button" onClick={() => controller.current?.abort()}>
+                Stop
+              </button>}
+            </Explained>
           ) : null}
-          <button type="button" className="button button--small" disabled={undo === null} onClick={undoBranch}>
-            Undo the branch
-          </button>
-          <button type="button" className="button button--small" disabled={state.steps.length === 0 && busy === null} onClick={startAgain}>
-            Start again
-          </button>
+          <Explained action="explore.step.undo">
+            {control => <button {...control} type="button" className="button button--small" disabled={undo === null} onClick={undoBranch}>
+              Undo the branch
+            </button>}
+          </Explained>
+          <Explained action="explore.step.start_again">
+            {control => <button {...control} type="button" className="button button--small" disabled={state.steps.length === 0 && busy === null} onClick={startAgain}>
+              Start again
+            </button>}
+          </Explained>
         </div>
         <span className="field__help step-controls__help" aria-live="polite">
           {busy === "run"

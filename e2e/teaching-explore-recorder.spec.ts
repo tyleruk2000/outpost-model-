@@ -101,7 +101,7 @@ test("opens the real neuron index and executes the programmes from Explore's A a
   await help.press("Enter");
   await help.press("Escape");
   await expect(help).toBeFocused();
-  await neurons.getByRole("button", { name: "Build the index" }).press("Enter");
+  await neurons.getByRole("button", { name: "Build the index", exact: true }).press("Enter");
   await expect(neurons.getByRole("heading", { name: /Most active at token 5/ })).toBeVisible();
   expect(writes).toEqual([`${index}/build`]);
   const layer = await (await request.get(`${index}/layer?step=0&layer=0`)).json();

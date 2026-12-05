@@ -598,7 +598,7 @@
   "runs.one_step.step_again": {
    "kind": "action",
    "label": "Step again",
-   "does": "Takes one more training step from where the last one stopped, on the next batch, and shows it stage by stage.",
+   "does": "Takes one more training step from where the last one stopped, on the next batch, and shows it stage by stage. One start allows at most 20 steps. For a model of over 2 million parameters the server refuses a request that would take more than 5 new steps at once.",
    "undo": "Nothing is written to the run: the step is taken on a copy in the server's memory, so there is nothing to undo. Back to the first step shows the first again.",
    "connectsOut": false,
    "source": "web/src/features/runs/OneStep.tsx; server/modellab/training/one_step.py one_step (MAX_STEPS)"

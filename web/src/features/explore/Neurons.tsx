@@ -15,6 +15,7 @@
  *   directly, with the honest note that most neurons here have no tidy meaning.
  */
 
+import { Explained } from "../../components/ControlHelp";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -134,7 +135,9 @@ export function Neurons(props: NeuronsProps) {
   else if (status.data.state === "building") content = (
     <>
       <Building status={status.data} />
-      <button className="button" type="button" disabled={stop.isPending} onClick={() => stop.mutate(target)}>Stop building</button>
+      <Explained action="explore.neurons.stop">
+        {control => <button {...control} className="button" type="button" disabled={stop.isPending} onClick={() => stop.mutate(target)}>Stop building</button>}
+      </Explained>
       {stop.isError ? <ErrorState error={stop.error} /> : null}
     </>
   );
@@ -151,9 +154,11 @@ export function Neurons(props: NeuronsProps) {
             <ErrorState error={new ApiError({ status: 0, ...status.data.error })} />
           </div>
         ) : null}
-        <button type="button" className="button button--primary" onClick={() => build.mutate(target)} disabled={build.isPending}>
-          {build.isPending ? "Starting…" : status.data.error ? "Build the index again" : "Build the index"}
-        </button>
+        <Explained action="explore.neurons.build">
+          {control => <button {...control} type="button" className="button button--primary" onClick={() => build.mutate(target)} disabled={build.isPending}>
+            {build.isPending ? "Starting…" : status.data.error ? "Build the index again" : "Build the index"}
+          </button>}
+        </Explained>
         {build.isError ? <ErrorState error={build.error} /> : null}
       </div>
     );
@@ -212,20 +217,25 @@ function IndexedLayer({ runId, step, layer, selected, choose }: {
   if (rows.length === 0) return <p className="note">The index contains no neurons in this layer.</p>;
   return (
     <div className="neurons__rates">
-      <label className="field">
-        <span className="field__label">Order by firing rate</span>
-        <select className="field__input" value={order} onChange={event => setOrder(event.target.value)}>
-          <option value="descending">Highest first</option><option value="ascending">Lowest first</option>
-        </select>
-      </label>
-      <label className="field">
-        <span className="field__label">All neurons in layer {layer + 1}</span>
-        <select className="field__input" size={6} value={selected ?? ""} onChange={event => choose(Number(event.target.value))}>
+      <Explained id="explore.neurons.order">
+        {control => <label className="field">
+          <span className="field__label">Order by firing rate</span>
+          <select {...control} className="field__input" value={order} onChange={event => setOrder(event.target.value)}>
+            <option value="descending">Highest first</option><option value="ascending">Lowest first</option>
+          </select>
+        </label>}
+      </Explained>
+      <Explained id="explore.neurons.list">
+        {control => <label className="field">
+        <span className="field__label">All neurons in the chosen layer</span>
+        <span className="field__help" aria-hidden="true" id={`${control["aria-describedby"]}-layer`}>Layer {layer + 1}</span>
+        <select {...control} aria-describedby={`${control["aria-describedby"]} ${control["aria-describedby"]}-layer`} className="field__input" size={6} value={selected ?? ""} onChange={event => choose(Number(event.target.value))}>
           {rows.map(row => <option key={row.neuron} value={row.neuron}>
             Neuron {row.neuron} · {formatRate(row.firing_rate)} ({formatCount(row.fires)} of {formatCount(listing.data.tokens)})
           </option>)}
         </select>
-      </label>
+      </label>}
+      </Explained>
       <p className="explore-panel__note">The firing rate counts positions with a positive activation among the sampled training passages.
         Choose a neuron to open its passages and effects.</p>
     </div>
@@ -267,9 +277,11 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
         {status.window_note ? ` ${status.window_note}` : ""}
       </p>
       <div className="neurons__controls">
-        <label className="field" htmlFor={layerId}>
+        <Explained id="explore.neurons.layer">
+          {control => <label className="field" htmlFor={layerId}>
           <span className="field__label">Layer</span>
           <select
+            {...control}
             id={layerId}
             className="field__input"
             value={shownLayer}
@@ -281,30 +293,36 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
               </option>
             ))}
           </select>
-        </label>
+        </label>}
+        </Explained>
         <form className="neurons__jump" onSubmit={jump}>
-          <label className="field" htmlFor={numberId}>
+          <Explained id="explore.neurons.number">
+            {control => <label className="field" htmlFor={numberId}>
             <span className="field__label">Neuron number</span>
             <input
+              {...control}
               id={numberId}
               className="field__input field__input--mono field__input--short"
               inputMode="numeric"
               value={typed}
-              aria-describedby={numberHelpId}
+              aria-describedby={`${control["aria-describedby"]} ${numberHelpId}`}
               aria-invalid={typed.trim() !== "" && !typedValid}
               onChange={(event) => setTyped(event.target.value)}
               placeholder={open ? String(open.neuron) : "0"}
             />
-          </label>
-          <button type="submit" className="button" disabled={!typedValid}>
-            Open
-          </button>
+          </label>}
+          </Explained>
+          <Explained action="explore.neurons.open">
+            {control => <button {...control} type="submit" className="button" disabled={!typedValid}>
+              Open
+            </button>}
+          </Explained>
           {open ? (
             <>
-              <button type="button" className="button button--small" disabled={open.neuron === 0} onClick={() => choose(open.neuron - 1)}>
+              <button type="button" className="button button--small" data-no-explain="navigation" disabled={open.neuron === 0} onClick={() => choose(open.neuron - 1)}>
                 Previous neuron
               </button>
-              <button type="button" className="button button--small" disabled={width !== null && open.neuron >= width - 1} onClick={() => choose(open.neuron + 1)}>
+              <button type="button" className="button button--small" data-no-explain="navigation" disabled={width !== null && open.neuron >= width - 1} onClick={() => choose(open.neuron + 1)}>
                 Next neuron
               </button>
             </>
@@ -356,6 +374,7 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
                           <button
                             type="button"
                             className="button button--small neurons__pick"
+                            data-no-explain="selection"
                             aria-pressed={here}
                             onClick={() => choose(one.neuron)}
                           >
@@ -447,7 +466,7 @@ function NeuronDetail({ runId, step, layer, neuron, onOpenWalkthrough }: DetailP
       <Effects raises={data.raises} lowers={data.lowers} note={data.effect_note} />
       {onOpenWalkthrough ? (
         <p>
-          <button type="button" className="button button--small" onClick={() => onOpenWalkthrough(layer)}>
+          <button type="button" className="button button--small" data-no-explain="navigation" onClick={() => onOpenWalkthrough(layer)}>
             See block {layer + 1}'s MLP in the walkthrough
           </button>
         </p>

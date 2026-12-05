@@ -235,13 +235,13 @@ export function VocabScatter({ points, tokens, position, bounds, caption, moving
   return (
     <figure className="vocab-map">
       <div className="vocab-map__tools">
-        <button type="button" className="button button--small" onClick={zoomButton(1.5)} disabled={view.zoom >= MAX_ZOOM}>
+        <button type="button" className="button button--small" data-no-explain="view" onClick={zoomButton(1.5)} disabled={view.zoom >= MAX_ZOOM}>
           Zoom in
         </button>
-        <button type="button" className="button button--small" onClick={zoomButton(1 / 1.5)} disabled={view.zoom <= MIN_ZOOM}>
+        <button type="button" className="button button--small" data-no-explain="view" onClick={zoomButton(1 / 1.5)} disabled={view.zoom <= MIN_ZOOM}>
           Zoom out
         </button>
-        <button type="button" className="button button--small" onClick={() => setView(WHOLE)} disabled={view === WHOLE}>
+        <button type="button" className="button button--small" data-no-explain="view" onClick={() => setView(WHOLE)} disabled={view === WHOLE}>
           Whole map
         </button>
         <span className="vocab-map__zoom num">×{formatValue(view.zoom)}</span>

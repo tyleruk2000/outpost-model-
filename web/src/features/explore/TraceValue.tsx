@@ -12,6 +12,7 @@
  * score the causal mask set to minus infinity arrives as null and is drawn as none.
  */
 
+import { Explained } from "../../components/ControlHelp";
 import { type KeyboardEvent, type PointerEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { StepValue } from "../../api/types";
 import { HeatLegend, Heatmap, stepOf, useThemeVersion } from "../../components/Heatmap";
@@ -180,9 +181,11 @@ function VectorStrip({ value }: { value: StepValue }) {
           format={(one) => (share ? `${Math.round(one * 100)}%` : one.toFixed(2))}
           none={values.some((one) => one === null) ? "masked" : undefined}
         />
-        <button type="button" className="button button--small" onClick={() => void copy()} aria-label={`Copy ${value.name} as a list`}>
-          Copy as a list
-        </button>
+        <Explained action="explore.trace.copy">
+          {control => <button {...control} type="button" className="button button--small" onClick={() => void copy()} aria-label={`Copy ${value.name} as a list`}>
+            Copy as a list
+          </button>}
+        </Explained>
         <span className="trace-vector__copied" role="status">
           {copied === "yes" ? "Copied." : copied === "failed" ? "The browser would not copy; select the numbers from the readout instead." : ""}
         </span>

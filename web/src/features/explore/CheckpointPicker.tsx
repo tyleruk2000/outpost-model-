@@ -1,5 +1,6 @@
 /** A run and one of its checkpoints, chosen from two lists. */
 
+import { Explained } from "../../components/ControlHelp";
 import type { RunInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { describeShape, RUN_STATUS_LABELS, shortId } from "../runs/queries";
@@ -23,9 +24,10 @@ export function CheckpointPicker({ runs, run, step, runLabel, stepLabel, onChang
   const steps = run ? savedSteps(run) : [];
   return (
     <>
-      <label className="field">
+      <Explained id="explore.checkpoint.run">
+        {control => <label className="field">
         <span className="field__label">{runLabel}</span>
-        <select className="field__input" value={run?.id ?? ""} onChange={(event) => onChange(event.target.value, null)}>
+        <select {...control} className="field__input" value={run?.id ?? ""} onChange={(event) => onChange(event.target.value, null)}>
           {run === undefined ? <option value="">{placeholder ?? "Choose a run"}</option> : null}
           {choosable.map((one) => {
             const shape = describeShape(one.config);
@@ -37,11 +39,13 @@ export function CheckpointPicker({ runs, run, step, runLabel, stepLabel, onChang
             );
           })}
         </select>
-      </label>
+      </label>}
+      </Explained>
       {run && step !== null ? (
-        <label className="field">
-          <span className="field__label">{stepLabel}{Boolean(run.snapshots?.length) && " or snapshot"}</span>
-          <select className="field__input field__input--mono" value={String(step)} onChange={(event) => onChange(run.id, Number(event.target.value))}>
+        <Explained id="explore.checkpoint.step">
+          {control => <label className="field">
+          <span className="field__label">{`${stepLabel}${run.snapshots?.length ? " or snapshot" : ""}`}</span>
+          <select {...control} className="field__input field__input--mono" value={String(step)} onChange={(event) => onChange(run.id, Number(event.target.value))}>
             {!steps.includes(step) ? <option value={String(step)}>step {formatCount(step)}</option> : null}
             {[...steps].reverse().map((one, index) => (
               <option key={one} value={String(one)}>
@@ -51,7 +55,8 @@ export function CheckpointPicker({ runs, run, step, runLabel, stepLabel, onChang
               </option>
             ))}
           </select>
-        </label>
+        </label>}
+        </Explained>
       ) : null}
     </>
   );

@@ -4,6 +4,7 @@ import { Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { GenerateRequest, GenStep, InspectRequest, KindInfo, RunInfo, TokeniserInfo } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes, streamResponse } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { ExploreScreen } from "./ExploreScreen";
 
@@ -231,6 +232,7 @@ describe("Step through", () => {
     expect(generates[1]).toMatchObject({ ids: [11, 12, 1], max_new_tokens: 1, seed: 1 });
     const candidates = within(region).getByRole("list", { name: /Candidates at step 2/ });
     expect(within(candidates).getAllByRole("button")).toHaveLength(3);
+    expectEveryControlExplained();
   });
 
   it("keeps tokens the text would merge apart, from step to step, in Run 20 and in every panel", async () => {
@@ -711,7 +713,7 @@ it("gates private generation, including both laps of the cache race", async () =
   renderAt(`/explore?run=${NEW}`);
   const region = within(await stepThroughReady());
   const next = region.getByRole("button", { name: "Next token" });
-  const race = region.getByRole("button", { name: /Race: cache on/i });
+  const race = region.getByRole("button", { name: "Race: cache on against cache off" });
   expect(region.getByText(/Travel diary.*word for word/)).toBeVisible();
   expect(next).toBeDisabled();
   expect(region.getByRole("button", { name: "Run 20" })).toBeDisabled();
@@ -745,7 +747,7 @@ it("stops the private cache race before its second request when consent is withd
   const region = within(await stepThroughReady());
   const consent = region.getByRole("checkbox", { name: /use this private model/i });
   await user.click(consent);
-  await user.click(region.getByRole("button", { name: /Race: cache on/i }));
+  await user.click(region.getByRole("button", { name: "Race: cache on against cache off" }));
   await region.findByRole("button", { name: "Stop the race" });
   await user.click(consent);
   await waitFor(() => expect(firstSignal?.aborted).toBe(true));

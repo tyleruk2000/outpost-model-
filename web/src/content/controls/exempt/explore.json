@@ -1,0 +1,117 @@
+{
+ "web/src/features/explore/AttentionPanel.tsx :: HeadGrid :: button :: {label}": {
+  "count": 1,
+  "reason": "disclosure",
+  "why": "Opens or closes that head's whole attention pattern below the grid. Opening reads the pattern for this prompt from the server; nothing is changed or saved."
+ },
+ "web/src/features/explore/AttentionPanel.tsx :: AttentionPanel :: button :: Close": {
+  "count": 1,
+  "reason": "disclosure",
+  "why": "Closes the opened head's whole pattern."
+ },
+ "web/src/features/explore/ExploreView.tsx :: ExploreView :: button :: Back to the prompt": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows the panels for the prompt again instead of a moment of Step through; the written tokens are kept."
+ },
+ "web/src/features/explore/FlowView.tsx :: FlowView :: button :: Zoom in": {
+  "count": 1,
+  "reason": "view",
+  "why": "Zooms the diagram in; only the view changes."
+ },
+ "web/src/features/explore/FlowView.tsx :: FlowView :: button :: Zoom out": {
+  "count": 1,
+  "reason": "view",
+  "why": "Zooms the diagram out; only the view changes."
+ },
+ "web/src/features/explore/FlowView.tsx :: FlowView :: button :: Fit overview": {
+  "count": 1,
+  "reason": "view",
+  "why": "Fits the whole diagram in view; only the view changes."
+ },
+ "web/src/features/explore/FlowView.tsx :: FlowView :: button :: Play again": {
+  "count": 1,
+  "reason": "view",
+  "why": "Replays the diagram's animation from numbers already read."
+ },
+ "web/src/features/explore/FlowView.tsx :: FlowPart :: button :: {node.detail}": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves the walkthrough to the step for that part of the diagram."
+ },
+ "web/src/features/explore/Neurons.tsx :: NeuronPicker :: button :: Previous neuron": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Opens the neuron numbered one lower, from the same index."
+ },
+ "web/src/features/explore/Neurons.tsx :: NeuronPicker :: button :: Next neuron": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Opens the neuron numbered one higher, from the same index."
+ },
+ "web/src/features/explore/Neurons.tsx :: NeuronPicker :: button :: Neuron {one.neuron}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Opens that neuron from the list of the most active at the chosen token."
+ },
+ "web/src/features/explore/Neurons.tsx :: NeuronDetail :: button :: See block {layer + 1} 's MLP in the walkthrough": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Moves to the walkthrough at that block's MLP step."
+ },
+ "web/src/features/explore/Pipeline.tsx :: Pipeline :: button :: {content}": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Scrolls to that panel of the page."
+ },
+ "web/src/features/explore/Pipeline.tsx :: Pipeline :: button :: Previous token": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Chooses the token before as the one the panels read at. Nothing is saved."
+ },
+ "web/src/features/explore/Pipeline.tsx :: Pipeline :: button :: Next token": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Chooses the token after as the one the panels read at. Nothing is saved."
+ },
+ "web/src/features/explore/Surprise.tsx :: SurpriseResultView :: button :: Previous tokens": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Shows the previous page of tokens already scored."
+ },
+ "web/src/features/explore/Surprise.tsx :: SurpriseResultView :: button :: Next tokens": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Shows the next page of tokens already scored."
+ },
+ "web/src/features/explore/VocabMap.tsx :: VocabScatter :: button :: Zoom in": {
+  "count": 1,
+  "reason": "view",
+  "why": "Zooms the map in; only the view changes."
+ },
+ "web/src/features/explore/VocabMap.tsx :: VocabScatter :: button :: Zoom out": {
+  "count": 1,
+  "reason": "view",
+  "why": "Zooms the map out; only the view changes."
+ },
+ "web/src/features/explore/VocabMap.tsx :: VocabScatter :: button :: Whole map": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows the whole map again; only the view changes."
+ },
+ "web/src/features/explore/Walkthrough.tsx :: Walkthrough :: button :: Previous step": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Shows the previous step of the walkthrough, from numbers already read."
+ },
+ "web/src/features/explore/Walkthrough.tsx :: Walkthrough :: button :: Next step": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Shows the next step of the walkthrough, from numbers already read."
+ },
+ "web/src/features/explore/Walkthrough.tsx :: Walkthrough :: button :: {`${group.title}: ${one.title}`}": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Shows that step of the walkthrough, from numbers already read."
+ }
+}
