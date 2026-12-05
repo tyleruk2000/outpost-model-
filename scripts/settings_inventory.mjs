@@ -1,0 +1,306 @@
+#!/usr/bin/env node
+/**
+ * Lists every form control in the web app, for the settings inventory
+ * (`docs/settings-inventory.md`).
+ *
+ * It parses each `.tsx` file under `web/src` (test files and `web/src/test/` left
+ * out) with the OXC parser that Vite already installs (through rolldown), so it needs
+ * no dependency of its own. It records:
+ *
+ * - native `<input>`, `<select>` and `<textarea>`;
+ * - any element with `role` switch, slider, checkbox, radio, radiogroup, combobox
+ *   or spinbutton;
+ * - uses of the project's own control components (`WRAPPERS` below);
+ * - every `<button>`, with a guess at whether it only navigates or discloses
+ *   (`nav`), so the reader can classify it.
+ *
+ * For each: file, line, the enclosing component, a label (from `label`,
+ * `aria-label`, `aria-labelledby`, an enclosing or `htmlFor` `<label>`, `title`,
+ * `placeholder` or visible text), its type, and whether it carries
+ * `aria-describedby`. The output is sorted, so a re-run on unchanged code prints the
+ * same thing.
+ *
+ * Usage (from the repository root):
+ *   node scripts/settings_inventory.mjs            # table and counts per feature folder
+ *   node scripts/settings_inventory.mjs --json     # one JSON array, for a test or a diff
+ *   node scripts/settings_inventory.mjs --counts   # counts only
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const web = path.join(root, "web");
+const src = path.join(web, "src");
+
+// rolldown is Vite's own dependency; resolve it from Vite's real folder (pnpm links).
+const viteRequire = createRequire(fs.realpathSync(path.join(web, "node_modules/vite/package.json")));
+const { parseAst } = await import(viteRequire.resolve("rolldown/parseAst"));
+
+/**
+ * The project's own control components. A use of one of these is a control; the
+ * native element inside it is recorded too, marked `inWrapper`. Found by listing the
+ * components that render a native control and are used from another component.
+ * Components that render a whole form (TrainForm, PromptForm) are not wrappers: their
+ * fields are recorded where they are drawn.
+ */
+export const WRAPPERS = {
+  GenerationSettings: "temperature, top-k, maximum new tokens and seed (components/GenerationSettings.tsx)",
+  PrivateModelConsent: "consent checkbox before a private model is used (components/PrivateModelConsent.tsx)",
+  SettingRow: "one Train setting with its label, range and guidance (features/train/SettingRow.tsx)",
+  FolderPicker: "folder chooser for a storage location (features/access/FolderPicker.tsx)",
+  CheckpointPicker: "saved model and checkpoint picker (features/explore/CheckpointPicker.tsx)",
+  ModelPicker: "model picker for the knowledge-base lab (features/knowledge/ModelPicker.tsx)",
+  NumberField: "local number field, defined separately in three files (microscope, runs)",
+  SourceField: "one labelled dataset source field (features/datasets/SourceFields.tsx)",
+  StepSelect: "saved step picker (features/embeddings/ScratchControls.tsx, features/runs/TrainingLessonResult.tsx)",
+  OccurrenceSelect: "occurrence picker (features/learn/TokeniserLessonTrace.tsx)",
+  SplitSelect: "split picker (features/embeddings/Passages.tsx)",
+  EncoderInputPicker: "encoder input picker (features/embeddings/ScratchControls.tsx)",
+  SavedQuestionPicker: "saved question picker (features/embeddings/ScratchControls.tsx)",
+  Scrubber: "step scrubber over a run (features/runs/Scrubber.tsx)",
+};
+
+const ROLES = new Set(["switch", "slider", "checkbox", "radio", "radiogroup", "combobox", "spinbutton", "listbox"]);
+const NATIVE = new Set(["input", "select", "textarea"]);
+
+function walkFiles(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (full === path.join(src, "test")) continue;
+      walkFiles(full, out);
+    } else if (entry.name.endsWith(".tsx") && !entry.name.endsWith(".test.tsx")) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+function lineStarts(text) {
+  const starts = [0];
+  for (let i = 0; i < text.length; i += 1) if (text[i] === "\n") starts.push(i + 1);
+  return starts;
+}
+
+function lineOf(starts, offset) {
+  let lo = 0;
+  let hi = starts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (starts[mid] <= offset) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo + 1;
+}
+
+function jsxName(name) {
+  if (!name) return "";
+  if (name.type === "JSXIdentifier") return name.name;
+  if (name.type === "JSXMemberExpression") return `${jsxName(name.object)}.${name.property.name}`;
+  if (name.type === "JSXNamespacedName") return `${name.namespace.name}:${name.name.name}`;
+  return "";
+}
+
+const squash = (text) => text.replace(/\s+/g, " ").trim();
+
+function attrs(opening, code) {
+  const result = {};
+  for (const attribute of opening.attributes) {
+    if (attribute.type !== "JSXAttribute") {
+      result["{...}"] = code.slice(attribute.start, attribute.end);
+      continue;
+    }
+    const name = jsxName(attribute.name);
+    const value = attribute.value;
+    if (value === null) result[name] = true;
+    else if (value.type === "Literal") result[name] = String(value.value);
+    else if (value.type === "JSXExpressionContainer") {
+      const expression = value.expression;
+      if (expression.type === "Literal") result[name] = String(expression.value);
+      else if (expression.type === "TemplateLiteral" && expression.expressions.length === 0) result[name] = expression.quasis.map((q) => q.value.cooked).join("");
+      else result[name] = `{${squash(code.slice(expression.start, expression.end))}}`;
+    } else result[name] = squash(code.slice(value.start, value.end));
+  }
+  return result;
+}
+
+/** The visible text of an element: its JSX text, with expressions shown as `{…}`. */
+function textOf(node, code) {
+  if (!node) return "";
+  if (node.type === "JSXText") return node.value;
+  if (node.type === "JSXExpressionContainer") {
+    const expression = node.expression;
+    if (expression.type === "JSXEmptyExpression") return "";
+    if (expression.type === "Literal") return String(expression.value);
+    if (expression.type === "TemplateLiteral" && expression.expressions.length === 0) return expression.quasis.map((q) => q.value.cooked).join("");
+    return `{${squash(code.slice(expression.start, expression.end)).slice(0, 60)}}`;
+  }
+  if (node.type === "JSXElement" || node.type === "JSXFragment") {
+    if (node.type === "JSXElement") {
+      const a = attrs(node.openingElement, code);
+      if (a["aria-hidden"] === "true" || a["aria-hidden"] === true) return "";
+    }
+    return node.children.map((child) => textOf(child, code)).join(" ");
+  }
+  return "";
+}
+
+function children(node) {
+  const out = [];
+  for (const key of Object.keys(node)) {
+    if (key === "parent") continue;
+    const value = node[key];
+    if (Array.isArray(value)) {
+      for (const item of value) if (item && typeof item.type === "string") out.push(item);
+    } else if (value && typeof value.type === "string") out.push(value);
+  }
+  return out;
+}
+
+/** The name of a function node, when it is a component or a named helper. */
+function functionName(node, parent) {
+  if ((node.type === "FunctionDeclaration" || node.type === "FunctionExpression") && node.id) return node.id.name;
+  if (parent?.type === "VariableDeclarator" && parent.id?.type === "Identifier") return parent.id.name;
+  if (parent?.type === "Property" && parent.key?.type === "Identifier") return parent.key.name;
+  return null;
+}
+
+/** Why a button looks like navigation, a disclosure, a tab or paging, or null. */
+function navReason(a, label, onClick) {
+  if (a.role === "tab") return "tab";
+  if (a.role === "menuitem" || a.role === "link") return "link role";
+  if (a["aria-expanded"] !== undefined) return "disclosure (aria-expanded)";
+  if (/^help with /i.test(label)) return "help disclosure";
+  if (/\bnavigate\(/.test(onClick)) return "navigate()";
+  if (/^\s*(next|previous|back|earlier|later|first|last|close|show|hide|more|fewer|less|open|page|go to|scroll|jump|see|view|read|step forward|step back|←|→)\b/i.test(label)) return "label reads as navigation";
+  if (/\bset(Page|Tab|Open|Expanded|Index|Step|Stage|Selected|Selection|View|Mode|Panel|Show|Visible)\w*\(/.test(onClick)) return "changes view state only";
+  return null;
+}
+
+function scanFile(file) {
+  const code = fs.readFileSync(file, "utf8");
+  const relative = path.relative(root, file).split(path.sep).join("/");
+  const ast = parseAst(code, { lang: "tsx" }, file);
+  const starts = lineStarts(code);
+  const records = [];
+
+  // Labels attached by htmlFor, keyed by the id expression's source text.
+  const labelFor = new Map();
+  (function collect(node) {
+    if (node.type === "JSXElement" && jsxName(node.openingElement.name) === "label") {
+      const a = attrs(node.openingElement, code);
+      if (a.htmlFor) labelFor.set(a.htmlFor, squash(textOf(node, code)));
+    }
+    for (const child of children(node)) collect(child);
+  })(ast);
+
+  function visit(node, parent, stack) {
+    let scope = stack;
+    if (node.type === "FunctionDeclaration" || node.type === "FunctionExpression" || node.type === "ArrowFunctionExpression") {
+      const name = functionName(node, parent);
+      if (name) {
+        scope = [...stack, name];
+        scope.labelText = stack.labelText;
+      }
+    }
+    if (node.type === "JSXElement") {
+      const opening = node.openingElement;
+      const tag = jsxName(opening.name);
+      const a = attrs(opening, code);
+      const role = typeof a.role === "string" ? a.role : "";
+      let kind = null;
+      if (NATIVE.has(tag)) kind = tag === "input" ? `input:${a.type ?? "text"}` : tag;
+      else if (ROLES.has(role)) kind = `role:${role}`;
+      else if (tag in WRAPPERS) kind = `wrapper:${tag}`;
+      else if (tag === "button" || role === "button") kind = "button";
+      if (kind) {
+        const enclosingLabel = scope.labelText ?? null;
+        const visible = squash(textOf(node, code));
+        const label =
+          a.label ?? a["aria-label"] ?? (a["aria-labelledby"] ? `labelledby ${a["aria-labelledby"]}` : null) ??
+          (a.id && labelFor.has(a.id) ? labelFor.get(a.id) : null) ?? enclosingLabel ??
+          (visible || null) ?? a.title ?? a.placeholder ?? a.name ??
+          (tag in WRAPPERS ? `(labelled inside: ${WRAPPERS[tag]})` : "");
+        const onClick = typeof a.onClick === "string" ? a.onClick : "";
+        const component = scope.filter((name) => /^[A-Z]/.test(name)).at(-1) ?? scope.at(-1) ?? "(module)";
+        const inWrapper = scope.some((name) => name in WRAPPERS) && !kind.startsWith("wrapper:");
+        const record = {
+          file: relative,
+          line: lineOf(starts, node.start),
+          component,
+          type: kind,
+          label: squash(String(label)).slice(0, 120),
+          describedBy: a["aria-describedby"] ?? null,
+          inWrapper,
+        };
+        if (kind === "button") record.nav = navReason(a, record.label, onClick);
+        if (role) record.role = role;
+        records.push(record);
+      }
+      if (tag === "label") {
+        const labelScope = [...scope];
+        labelScope.labelText = squash(textOf(node, code)).slice(0, 120);
+        for (const child of children(node)) visit(child, node, labelScope);
+        return;
+      }
+    }
+    for (const child of children(node)) {
+      const next = Object.assign([...scope], { labelText: scope.labelText });
+      visit(child, node, next);
+    }
+  }
+  visit(ast, null, []);
+  return records;
+}
+
+/** The feature folder a file belongs to: `features/<name>`, or `components`, `app`. */
+export function folderOf(file) {
+  const parts = file.split("/");
+  const index = parts.indexOf("src");
+  if (parts[index + 1] === "features") return `features/${parts[index + 2]}`;
+  return parts[index + 1];
+}
+
+export function inventory() {
+  const records = walkFiles(src).flatMap(scanFile);
+  records.sort((x, y) => x.file.localeCompare(y.file) || x.line - y.line || x.type.localeCompare(y.type));
+  return records;
+}
+
+function main() {
+  const records = inventory();
+  const mode = process.argv[2];
+  if (mode === "--json") {
+    process.stdout.write(`${JSON.stringify(records, null, 1)}\n`);
+    return;
+  }
+  if (mode !== "--counts") {
+    for (const r of records) {
+      const flags = [r.inWrapper ? "in-wrapper" : "", r.nav ? `nav:${r.nav}` : "", r.describedBy ? "described" : ""].filter(Boolean).join(",");
+      console.log(`${r.file}:${r.line}\t${r.component}\t${r.type}\t${r.label}\t${flags}`);
+    }
+    console.log("");
+  }
+  const byFolder = new Map();
+  for (const r of records) {
+    const folder = folderOf(r.file);
+    const row = byFolder.get(folder) ?? { controls: 0, buttons: 0, navButtons: 0 };
+    if (r.type === "button") {
+      if (r.nav) row.navButtons += 1;
+      else row.buttons += 1;
+    } else row.controls += 1;
+    byFolder.set(folder, row);
+  }
+  console.log("folder\tcontrols\tbuttons (not flagged nav)\tbuttons flagged nav/disclosure");
+  const total = { controls: 0, buttons: 0, navButtons: 0 };
+  for (const [folder, row] of [...byFolder].sort((x, y) => x[0].localeCompare(y[0]))) {
+    console.log(`${folder}\t${row.controls}\t${row.buttons}\t${row.navButtons}`);
+    for (const key of Object.keys(total)) total[key] += row[key];
+  }
+  console.log(`total\t${total.controls}\t${total.buttons}\t${total.navButtons}`);
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();
