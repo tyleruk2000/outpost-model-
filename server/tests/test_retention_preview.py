@@ -311,3 +311,27 @@ def test_destination_detached_after_scan_refuses_current_totals(managed_root, tm
                 detached.rename(destination)
         assert response.status_code == 409, response.text
         assert response.json()["error"]["code"] == "retention_inventory_unavailable"
+
+
+def test_passive_preview_never_verifies_continuation_so_full_choices_change_nothing(managed_root, monkeypatch):
+    # The preview has no continuation proof (it runs no model and writes nothing),
+    # so every full checkpoint stays protected whatever the initial and final
+    # choices say. Only the later confirmed apply may supply a verified keeper.
+    from modellab.training import retention_continue
+
+    def no_proof(*args, **kwargs):
+        pytest.fail("A passive preview attempted a continuation proof.")
+
+    with running_lab(managed_root) as lab:
+        run = native(lab)
+        monkeypatch.setattr(retention_continue, "verify", no_proof)
+        results = []
+        for keep_initial in (True, False):
+            for keep_final in (True, False):
+                body = preview(lab, run, {**LIMIT, "keep_initial": keep_initial, "keep_final": keep_final}).json()
+                fulls = [entry for entry in body["entries"] if entry["format"] == "checkpoint"]
+                assert [entry["step"] for entry in fulls] == [3, 0]
+                assert all(not entry["would_remove"] and "continuation_unverified" in entry["protected"]
+                           for entry in fulls)
+                results.append({(entry["format"], entry["step"]): entry["would_remove"] for entry in body["entries"]})
+        assert all(result == results[0] for result in results)
