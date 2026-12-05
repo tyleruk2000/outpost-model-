@@ -9,6 +9,7 @@ import { formatCount } from "../../components/format";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { TokenStrip } from "../../components/TokenStrip";
+import { GenerationSpeedPanel } from "./GenerationSpeedPanel";
 import { InferenceMeasurements } from "./InferenceMeasurements";
 import { howItEnded, inScript, isIncomplete, type Reply, replyText, type TokenRef, type Turn } from "./conversation";
 
@@ -125,6 +126,8 @@ export function Transcript({ turns, plain, selection, onSelect, onRetry, onExpla
                 {reply.status === "failed" && !historical ? <ErrorState error={reply.error} /> : null}
                 {!historical && (reply.measureRequested || reply.measurement) &&
                   <InferenceMeasurements value={reply.measurement} running={reply.status === "streaming"} />}
+                {reply.steps.length > 0 &&
+                  <GenerationSpeedPanel steps={reply.steps} measurement={reply.measurement} running={reply.status === "streaming"} />}
                 <p className="chat-turn__meta">
                   <span>
                     {summary(reply)}

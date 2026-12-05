@@ -99,6 +99,20 @@ in this tab and are cleared when you choose another checkpoint. The first
 request is sent only when you run the pair. **Stop** keeps the pieces that
 already arrived.
 
+## How fast a reply was written
+
+Open **Generation speed** under a reply. With every token the server sends the time of
+one pass of the sampling loop (`generate` in `server/modellab/model/sampling.py`, timed
+with `time.perf_counter`): the forward pass, temperature and top-k, the draw and
+appending the token. The first step also reads every prompt position, so it is shown on
+its own. **Later tokens per second** divides the tokens after the first by the sum of their
+step times. That is throughput; the wait for the first token is latency. With inference
+measurements turned on before sending, the panel adds the server's wall-clock time to the
+first token, which also counts opening the saved model and preparing the input tokens,
+and a wall-clock rate for the later tokens, which includes waits while each token was
+sent. Chat runs on the CPU, so the numbers describe this computer, this model and this
+prompt; nothing is estimated.
+
 ## Why a reply ended
 
 | What happened | What to look for |

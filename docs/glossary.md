@@ -1331,6 +1331,24 @@ starts other programmes. Each shell has its own variables, so setting
 
 Examples kept for a final evaluation rather than used for weight updates or repeatedly choosing settings. This lab records training and validation splits; it does not automatically create a separate final test split. See [the learning path](learning-path.md).
 
+### Throughput (tokens per second)
+
+Completed work per unit of time. For text generation, tokens per second: how many
+tokens a model writes in a second. Chat's Generation speed divides the tokens after the
+first by the sum of their recorded step times (`server/modellab/model/sampling.py`), and
+with inference measurements on, by the server's wall clock as well
+(`server/modellab/chat/measurements.py`). See [Latency](#latency). Source: NVIDIA NIM
+LLM benchmarking documentation, Metrics (tokens per second).
+
+### Time to first token (TTFT)
+
+How long a person waits before the first token of a reply: a latency. The NVIDIA
+definition runs from submitting the request to receiving the first token, so it includes
+queuing, reading the prompt and the network. In Chat, the first step's time covers
+reading the prompt and choosing the first token; with inference measurements on, the
+wall-clock figure also counts opening the saved model and preparing the input tokens.
+Source: NVIDIA NIM LLM benchmarking documentation, Metrics (time to first token).
+
 ### Time travel (tables)
 
 Reading a particular earlier table version. It requires that version’s necessary log and data files to remain available; it is not an unlimited backup. See [data platforms](real-world/data-platforms.md).
