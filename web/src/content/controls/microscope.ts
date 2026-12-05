@@ -167,7 +167,7 @@ export const microscopeControls = {
     choices: [
       ["Next-token prediction", "The score (logit) and probability for every vocabulary ID at the chosen position, with the 12 likeliest. Also offers Write from this input."],
       ["Attention", "The full attention-weight table of one head in one layer: how much each position takes from each earlier one."],
-      ["Activations", "The chosen position's numbers after every block, plus, in the chosen layer, before and after each normalisation and a window of MLP features before and after GELU."],
+      ["Activations", "The chosen position's numbers after every block, plus, in the chosen layer, before and after each layer norm and a window of MLP features before and after GELU, where the model has them."],
     ],
     defaultValue: "Set by the stage you came from: Attention from the layers stage, Activations from the embeddings stage, otherwise Next-token prediction",
     defaultWhy: "The stage's link opens the view that matches it (web/src/features/microscope/MicroscopeScreen.tsx, initialView). The code records no further reason.",
