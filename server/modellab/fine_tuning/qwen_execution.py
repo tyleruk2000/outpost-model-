@@ -21,7 +21,7 @@ from .qwen_ledger_io import require,decode
 ROOT=Path(__file__).resolve().parents[3]
 ASSET='78c18f2779924e2f9427fd085d00022d91d7865a660777f35a047de7069cfd8f'
 IDENTITIES=frozenset(('source_revision','runtime_revision','guard_revision','asset_revision'))
-ROOT_MODULES=('modellab.fine_tuning.qwen_execution','modellab.fine_tuning.qwen_custody',
+ROOT_MODULES=('modellab.fine_tuning.qwen_execution','modellab.fine_tuning.qwen_admission','modellab.fine_tuning.qwen_custody',
  'modellab.fine_tuning.qwen_files','modellab.fine_tuning.qwen_preparation',
  'modellab.fine_tuning.qwen_process','qwen_examples.entrypoint','qwen_examples.execution','qwen_examples.supervision',
  'modellab.tuning.chat_assets')

@@ -82,7 +82,7 @@ def test_missing_supervisor_is_prospective_not_approved():
     m=api();paths=m.source_paths()
     missing=[p for p in paths if not (m.ROOT/p).is_file()]
     assert 'examples/standard_tools/qwen_examples/supervision.py' in missing
-    assert 'server/modellab/fine_tuning/qwen_process.py' in missing
+    assert 'server/modellab/fine_tuning/qwen_admission.py' in missing
 
 
 def test_acceptance_data_root_cannot_be_replaced(tmp_path):

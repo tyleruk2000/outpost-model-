@@ -141,14 +141,22 @@ class ChildOwner:
 
     def settled(self):
         return (getattr(self,'initialised',False) and not getattr(self,'constructing',True)
-                and not getattr(self,'native_owners',()) and not getattr(self,'cleanup_failed',True)
+                and self._natives_settled() and not getattr(self,'cleanup_failed',True)
                 and getattr(self,'terminal',None) is not None and getattr(self,'ledger_closed',False)
                 and getattr(self,'folder',None) is None and getattr(self,'native',None) is None
                 and all(f.closed and not f.cleanup_failed for f in getattr(self,'files',())))
 
+    def _natives_settled(self,without_launch=False):
+        if not self.native_owners:return True
+        from .qwen_process import NativeOwner
+        return all(type(n) is NativeOwner and getattr(n,'child',None) is self
+                   and (n.settled_without_launch() if without_launch else n.settled()) for n in self.native_owners)
+
     @property
     def successful(self):
-        return self.settled() and self.terminal['outcome']=='child_exited' and self.terminal['return_code']==0
+        return (self.settled() and self.terminal['outcome']=='child_exited' and self.terminal['return_code']==0
+                and len(self.native_owners)==1 and self.native_owners[0].commands_completed
+                and self.native_owners[0].output_sha256 is not None)
 
     @property
     def native_owners(self):return tuple(getattr(self,'_native_owners',()))
@@ -187,7 +195,7 @@ class ChildOwner:
         if self.cleanup_failed:raise CleanupUnconfirmed(self.parent)
         if self.settled():return
         if (not self.initialised or not self.binding_durable or self.constructing
-                or self.launch_attempted or self.native is not None or self.native_owners or self.binding is None):
+                or self.launch_attempted or not self._natives_settled(without_launch=True) or self.binding is None):
             raise CleanupUnconfirmed(self.parent)
         try:
             _owned(self.parent.binding);self.store.recheck();self.folder.recheck()
@@ -198,7 +206,9 @@ class ChildOwner:
                 outcome='registered_without_launch',constructor_finished=True,launch_attempted=False,
                 return_code=None,supervisor_sha256=None,native_lock_released=True,watchdog_joined=True,
                 work_descriptors_closed=True,ledger_handles_pending=True)
-            # No native instance ever attached; no lock/watchdog could exist.
+            # Any ever-attached concrete owner proved its constructor finished
+            # without a launch marker and confirmed every actual resource closed.
+            self.native=None
             self.store.write(self.role+'-terminal.json',terminal)
             self.store.close();self.ledger_closed=True;self.terminal=terminal
         except BaseException:
