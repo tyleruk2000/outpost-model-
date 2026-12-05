@@ -3,17 +3,12 @@
 This repository is Model lab, a local teaching app for learning how language models
 are trained. Read `README.md`, `CONTRIBUTING.md` and `docs/architecture.md` first.
 
-A large piece of work, "Deeper look", is part-way through on branch
-`claude/friendly-edison-ja2seg`. Before doing anything, read
-`docs/superpowers/handoff/2026-11-29-deeper-look/HANDOFF.md`. That folder holds:
-
-- `progress.md`: the ledger, in order, with every ruling and every deferred point.
-- `task-N-brief.md`: what each task must build. `task-N-report.md`: what was built.
-- `global-constraints.md`, `implementer-rules.md`, `web-context.md`: rules every task
-  follows. Where they name the folder `.superpowers/sdd/2026-11-28-deeper-look/`,
-  use this hand-over folder instead.
-- The plan: `docs/superpowers/plans/2026-11-28-deeper-look.md`. The design:
-  `docs/superpowers/specs/2026-11-28-deeper-look-design.md`.
+Work happens on `main`. The first large piece of work, "Deeper look", is finished;
+its records are in `docs/superpowers/handoff/2026-11-29-deeper-look/`. The newest
+ledger is `docs/superpowers/handoff/2026-12-03-backlog-continuation/progress.md`,
+and `docs/superpowers/handoff/2026-12-05-fresh-clone-gates/` records how the gates
+were made to pass from a fresh Linux clone. Designs are in `docs/superpowers/specs/`
+and plans in `docs/superpowers/plans/`.
 
 Tickets are in beads (`bd`, prefix `lab`). A ticket is only a pointer; the detail is
 in the task's brief and the plan.
@@ -49,10 +44,17 @@ The pinned versions and licences are recorded in [.agents/skills/UPSTREAM.md](.a
 
 ## Rules that are easy to miss
 
-- Work on the branch above. Do not open a pull request unless the owner asks.
+- Work on `main` in small commits. Do not open a pull request unless the owner asks.
 - Commit with explicit paths, in small steps, with tests green.
-- Gates: `cd server && uv run pytest` (about 1,170 tests, about 180 s);
-  `cd web && pnpm test && pnpm typecheck && pnpm build`.
+- Gates: `cd server && uv run pytest` (about 4,900 tests; about 8 minutes on the
+  owner's Mac, about 16 on a small Linux machine);
+  `cd web && pnpm test && pnpm typecheck && pnpm build` (about 1,800 tests);
+  `pnpm --dir e2e exec playwright test --trace off` (about 107 tests, 14 minutes).
+  The same three run on GitHub for every push (`.github/workflows/gates.yml`).
+- The gates must pass from a fresh clone on Linux as well as on the owner's Mac. A
+  test that needs something only one machine has (model files, a fixed interpreter,
+  a GPU) skips with a stated reason when it is absent; see
+  `server/tests/prerequisites.py`. It must never fail for that reason.
 - Teaching text must be correct and say only what was measured or what the code does.
   British spelling, sentence case, plain words.
 - The lab connects out only as the direct result of something the person does.

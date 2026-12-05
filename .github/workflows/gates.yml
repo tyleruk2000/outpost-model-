@@ -1,0 +1,110 @@
+# The three test gates from CONTRIBUTING.md, on every push and pull request.
+# Reads the repository only: no secrets, nothing published, nothing deployed.
+# Actions are pinned to full commit SHAs; the tag each one was is in the comment.
+name: Gates
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request replaces a run still in progress.
+concurrency:
+  group: gates-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The versions the container build uses (Dockerfile) and the server requires.
+  PYTHON_VERSION: "3.13"
+  UV_VERSION: "0.11.32"
+  NODE_VERSION: "24"
+  PNPM_VERSION: "9.15.9"
+
+jobs:
+  server:
+    name: Server (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache-dependency-glob: server/uv.lock
+      - name: Install the server's environment
+        working-directory: server
+        run: uv sync --frozen
+      - name: Run the server suite
+        working-directory: server
+        run: uv run pytest
+
+  web:
+    name: Web (Vitest, typecheck, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install the web app's packages
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: Test
+        working-directory: web
+        run: pnpm test
+      - name: Typecheck
+        working-directory: web
+        run: pnpm typecheck
+      - name: Build
+        working-directory: web
+        run: pnpm build
+
+  e2e:
+    name: End to end (Playwright, Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache-dependency-glob: server/uv.lock
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: |
+            web/pnpm-lock.yaml
+            e2e/pnpm-lock.yaml
+      # e2e/serve.mjs starts ../server/.venv/bin/python, and the Playwright config
+      # builds the web app (pnpm --dir ../web build) before it starts the server.
+      - name: Install the server's environment
+        working-directory: server
+        run: uv sync --frozen
+      - name: Install the web app's packages
+        run: pnpm --dir web install --frozen-lockfile
+      - name: Install the end-to-end packages
+        run: pnpm --dir e2e install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        run: pnpm --dir e2e exec playwright install --with-deps chromium
+      - name: Run the end-to-end suite
+        run: pnpm --dir e2e exec playwright test --trace off

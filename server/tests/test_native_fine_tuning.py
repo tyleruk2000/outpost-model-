@@ -520,7 +520,11 @@ def test_queued_claim_rejects_removed_lineage_before_launch(lab, tmp_path, monke
                 path = lab.data_dir / "runs" / child_id / "config.json"
                 record = json.loads(path.read_bytes())
                 record["config"].pop("native_fine_tuning")
-                path.write_text(json.dumps(record))
+                # Replace the file whole, as the lab writes it: the test polls this run
+                # meanwhile, and a half-written config.json is unreadable (a 500).
+                edited = path.with_name(".config.json.edited")
+                edited.write_text(json.dumps(record))
+                edited.replace(path)
             return prepared_state
 
         monkeypatch.setattr(worker, "_prepare_continuation", remove_lineage_after_claim)

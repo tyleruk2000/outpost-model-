@@ -261,12 +261,12 @@ it("withholds highlights on a mismatched revision and reloads both responses on 
   expect(await inspector().findByRole("alert")).toHaveTextContent("The saved tokeniser changed. Read this piece again.");
   expect(inspector().queryByLabelText("Matching input characters")).not.toBeInTheDocument();
   expect(inspector().queryByRole("button", { name: /Find this text/ })).not.toBeInTheDocument();
-  expect(screen.getByRole("option", { name: /^A\s*1$/, exact: true })).toHaveAttribute("aria-selected", "false");
+  expect(screen.getByRole("option", { name: /^A\s*1$/ })).toHaveAttribute("aria-selected", "false");
   revision = "new";
   await userEvent.click(inspector().getByRole("button", { name: "Reload saved pieces" }));
   await waitFor(() => expect(reads).toBe(2));
   const fresh = within(await screen.findByRole("listbox", { name: "Tokens of the text" }));
-  await userEvent.click(await fresh.findByRole("option", { name: /^A\s*1$/, exact: true }));
+  await userEvent.click(await fresh.findByRole("option", { name: /^A\s*1$/ }));
   expect(await inspector().findByRole("heading", { name: "Saved ID 1" })).toBeVisible();
   expect(answers.filter(text => text === "A")).toHaveLength(2);
 });

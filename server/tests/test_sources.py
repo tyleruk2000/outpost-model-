@@ -636,13 +636,28 @@ def test_other_failures_name_the_address_and_the_reason(allow_web):
 
 
 class Recorder:
-    """A bus that keeps what is published."""
+    """A bus that keeps what is published.
+
+    A build marks its dataset ready or failed on disk a moment before it publishes
+    `dataset.ready` or `dataset.failed`, so a test that has seen the status change
+    waits for that last event with `wait_finished` before reading `events`.
+    """
+
+    FINAL = ("dataset.ready", "dataset.failed")
 
     def __init__(self) -> None:
         self.events: list[dict] = []
+        self._finished = threading.Event()
 
     def publish(self, event: dict) -> None:
         self.events.append(event)
+        if event.get("type") in self.FINAL:
+            self._finished.set()
+
+    def wait_finished(self, timeout: float = 10.0) -> dict:
+        """The build's last event, once it has been published."""
+        assert self._finished.wait(timeout), "the build published neither dataset.ready nor dataset.failed"
+        return self.events[-1]
 
 
 def wait_built(data_dir, dataset_id: str, timeout: float = 10.0) -> store.DatasetInfo:
@@ -668,6 +683,7 @@ def test_a_dataset_from_an_address_builds_in_the_background(lab, allow_web):
     assert "<" not in train and "script text" not in train and "A heading" in train
     # The download is kept with the dataset, as it came.
     assert (lab.data_dir / "datasets" / made.id / "sources" / "1-page.html").read_bytes() == PAGE.encode()
+    assert bus.wait_finished()["type"] == "dataset.ready"
     kinds = [event["type"] for event in bus.events]
     assert kinds[-1] == "dataset.ready" and "dataset.progress" in kinds
     downloads = [event for event in bus.events if event["type"] == "dataset.progress" and event["stage"] == "download"]
@@ -700,7 +716,7 @@ def test_a_failed_download_fails_the_dataset_with_the_reason(lab, allow_web):
     info = wait_built(lab.data_dir, made.id)
     assert info.status == "failed" and info.error["code"] == "fetch_failed"
     assert url in info.error["message"] and "404" in info.error["message"]
-    assert bus.events[-1] == {"type": "dataset.failed", "dataset_id": made.id}
+    assert bus.wait_finished() == {"type": "dataset.failed", "dataset_id": made.id}
     with pytest.raises(LabError) as caught:
         store.get_dataset(lab.data_dir, made.id)
     assert caught.value.code == "dataset_not_ready" and caught.value.status == 409
