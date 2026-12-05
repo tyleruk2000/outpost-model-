@@ -116,6 +116,7 @@ def system(request: Request, response: Response) -> dict:
         "network": state.network.enabled,
         "saved_source_protection": retention_host.current(state.data_dir) is not None,
         "access_token_required": state.network.enabled and state.network.require_access_token,
+        "signed_in_with_cookie": access.signed_in_with_cookie(request),
         "machine": state.network.machine,
         "roots": list(map(str, state.network.roots)),
         "version": software_version(),

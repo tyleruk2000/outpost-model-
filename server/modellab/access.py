@@ -27,8 +27,22 @@ _TOKEN = "access-token"
 _COOKIE = "modellab_access"
 MESSAGE = "This computer needs an access token to open the lab."
 HINT = "Enter the token from the terminal on the computer running Model lab."
+# Brute force: each remote address gets ATTEMPTS refused tries per WINDOW_SECONDS,
+# 8 per 30 s = 960 guesses an hour per address. The token is 32 random bytes
+# (256 bits), so even a neighbour with a whole IPv4 /16 (65,536 addresses, about
+# 6.3e7 guesses an hour) needs about 2**229 hours on average. Only addresses in the
+# table are limited, and the table holds TRACKED_PEERS addresses: once it is full,
+# a further address's wrong tokens are refused without being recorded, but its
+# right token or cookie is still accepted, so no third party can lock the owner out
+# by filling it. Over a full table the bound is the server's own request rate; at
+# a million requests a second (3.6e9 an hour) it is still about 2**223 hours.
+# Limits are per address, and TCP needs a completed handshake, so a neighbour
+# cannot spend another device's budget without taking over its address (which on
+# plain http would also let them read its traffic). Loopback is never limited:
+# it is already let in without a token.
 WINDOW_SECONDS = 30
 ATTEMPTS = 8
+TRACKED_PEERS = 4096
 DELAY_SECONDS = 0.1
 
 
@@ -108,16 +122,18 @@ class Access:
         now = time.monotonic()
         while self.attempts and next(iter(self.attempts.values()))[0] <= now:
             self.attempts.popitem(last=False)
+        if loopback(peer):
+            return credential is not None and hmac.compare_digest(credential, expected)
         previous = self.attempts.get(peer)
-        if (previous and previous[1] >= ATTEMPTS) or (not previous and len(self.attempts) >= 4096):
-            return False
+        if previous and previous[1] >= ATTEMPTS:
+            return False  # only this address's own refusals lock it out
         if credential is None:
             return False
         if hmac.compare_digest(credential, expected):
             return True
         if previous:
             self.attempts[peer] = (previous[0], previous[1] + 1)
-        elif len(self.attempts) < 4096:
+        elif len(self.attempts) < TRACKED_PEERS:
             self.attempts[peer] = (now + WINDOW_SECONDS, 1)
         return False
 
@@ -186,7 +202,32 @@ async def sign_in(request: Request):
         await asyncio.sleep(DELAY_SECONDS)
         raise LabError("access_required", "The token was not accepted.", "Copy the whole token. After several tries, wait 30 seconds.", 401)
     response = JSONResponse({"signed_in": True}, headers={"Cache-Control": "no-store"})
-    response.set_cookie(_COOKIE, access.cookie.decode(), httponly=True, samesite="strict", secure=request.url.scheme == "https")
+    # A session cookie by design (docs/running-on-another-machine.md): no Expires or
+    # Max-Age, so it ends when the browser ends its session. HttpOnly, SameSite=Strict,
+    # Path=/, and Secure only over https. Its value is derived from the token, so it
+    # stays valid until the token file is replaced.
+    response.set_cookie(_COOKIE, access.cookie.decode(), **_cookie_attributes(request))
+    return response
+
+
+def _cookie_attributes(request):
+    return {"path": "/", "httponly": True, "samesite": "strict", "secure": request.url.scheme == "https"}
+
+
+def signed_in_with_cookie(request):
+    """Whether this request reached the lab with the sign-in cookie (not loopback or Bearer)."""
+    access = request.app.state.access
+    peer = request.client.host if request.client else "unknown"
+    value = request.cookies.get(_COOKIE)
+    return (access is not None and not loopback(peer) and value is not None
+            and hmac.compare_digest(value.encode("latin-1"), access.cookie))
+
+
+@router.post("/api/access/sign-out")
+async def sign_out(request: Request):
+    """Tell this browser to drop its sign-in cookie. Other browsers stay signed in."""
+    response = JSONResponse({"signed_in": False}, headers={"Cache-Control": "no-store"})
+    response.delete_cookie(_COOKIE, **_cookie_attributes(request))
     return response
 
 

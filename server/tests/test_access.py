@@ -600,3 +600,70 @@ def test_token_opt_out_retains_private_data_directory_check(network, monkeypatch
     with pytest.raises(LabError, match="private|owned"):
         create_app(data)
     assert not (data / "access-token").exists()
+
+
+def test_other_peers_cannot_lock_the_owner_out(network, monkeypatch):
+    """A neighbour with many addresses fills the attempt table; the owner still gets in.
+
+    Bound: 8 wrong tries per address per 30 s is 960 guesses an hour per address. The
+    token is 32 random bytes (256 bits), so even a whole IPv4 /16 (65,536 addresses,
+    about 6.3e7 guesses an hour) would need about 2^229 hours on average.
+    """
+    from modellab import access
+
+    _, data = network
+    app = create_app(data)
+    monkeypatch.setattr(access, "DELAY_SECONDS", 0)
+    secret = (data / "access-token").read_text().strip().encode()
+    gate = app.state.access
+    assert len(base64.urlsafe_b64decode(secret + b"=")) * 8 == 256
+    assert access.ATTEMPTS * 3600 // access.WINDOW_SECONDS == 960
+    for number in range(access.TRACKED_PEERS + 10):
+        assert not gate.allowed(f"2001:db8::{number:x}", b"wrong", gate.token)
+    assert len(gate.attempts) == access.TRACKED_PEERS
+    # The owner's phone has never been refused: the right token and cookie still work.
+    assert gate.allowed("192.0.2.40", secret, gate.token)
+    assert gate.allowed("192.0.2.41", gate.cookie, gate.cookie)
+    # A peer that was not tracked still cannot learn anything from a wrong token.
+    assert not gate.allowed("192.0.2.42", b"wrong", gate.token)
+    with remote(app, "192.0.2.43") as api:
+        assert api.post("/api/access", json={"token": secret.decode()}).status_code == 200
+
+
+def test_loopback_is_never_counted_or_locked_out(network, monkeypatch):
+    from modellab import access
+
+    _, data = network
+    app = create_app(data)
+    monkeypatch.setattr(access, "DELAY_SECONDS", 0)
+    secret = (data / "access-token").read_text().strip()
+    with remote(app, "127.0.0.1") as api:
+        for _ in range(access.ATTEMPTS + 2):
+            assert api.post("/api/access", json={"token": "wrong"}).status_code == 401
+        assert api.post("/api/access", json={"token": secret}).status_code == 200
+    assert "127.0.0.1" not in app.state.access.attempts
+
+
+def test_sign_out_clears_the_session_cookie(network, monkeypatch):
+    from modellab import access
+
+    _, data = network
+    app = create_app(data)
+    monkeypatch.setattr(access, "DELAY_SECONDS", 0)
+    secret = (data / "access-token").read_text().strip()
+    with remote(app) as api:
+        signed = api.post("/api/access", json={"token": secret})
+        cookie = signed.headers["set-cookie"].lower()
+        # A session cookie: no Expires or Max-Age, so it ends with the browser session.
+        assert "expires" not in cookie and "max-age" not in cookie
+        assert "httponly" in cookie and "samesite=strict" in cookie and "path=/" in cookie
+        assert "secure" not in cookie  # plain http: Secure is set only over https
+        assert api.get("/api/system").json()["signed_in_with_cookie"] is True
+        out = api.post("/api/access/sign-out")
+        assert out.status_code == 200 and out.json() == {"signed_in": False}
+        cleared = out.headers["set-cookie"].lower()
+        assert cleared.startswith("modellab_access=") and "max-age=0" in cleared and "path=/" in cleared
+        assert "httponly" in cleared and "samesite=strict" in cleared
+        assert api.get("/api/system").status_code == 401
+    with remote(app, "127.0.0.1") as api:
+        assert api.get("/api/system").json()["signed_in_with_cookie"] is False
