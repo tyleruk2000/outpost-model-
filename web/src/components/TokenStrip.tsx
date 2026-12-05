@@ -12,7 +12,13 @@
  * keyboard focus. The strip is one Tab stop; the arrow keys, Home and End move between
  * tokens (a roving tabindex), so a long text does not fill the page with Tab stops.
  * With `onSelect`, the strip is a listbox and each token an option that Enter, Space
- * or a click chooses; without it, a plain list.
+ * or a click chooses; without it, a plain list. What choosing a token does depends on
+ * the screen, so a listbox takes `explain`, the registry id of its explanation, from
+ * the caller and draws that help after it (the inventory script checks every call
+ * site). Its name is `label`; with `qualifier`, the name is the label followed by the
+ * qualifier (`aria-labelledby`), so two strips on one screen are told apart while the
+ * label stays the registry entry's. Several strips with one explanation share one help
+ * the caller draws (`sharedHelp`).
  *
  * Used by the Tokenisers screen, Explore and Chat; `VisibleWhitespace` draws a whole
  * text the same way.
@@ -20,16 +26,31 @@
 
 import { type FocusEvent, Fragment, type KeyboardEvent, type PointerEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Token } from "../api/types";
+import { ControlHelp, useExplained } from "./ControlHelp";
 import "./TokenStrip.css";
 
 export type TokenMark = "unknown" | "generated" | "forced";
 
-export interface TokenStripProps {
+/** A strip whose tokens can be chosen names the explanation of what choosing does. */
+type Choosing =
+  | { onSelect?: undefined; explain?: undefined; sharedHelp?: undefined }
+  /** `onSelect` makes each token an option; called with its index when it is chosen. */
+  | {
+      onSelect: ((index: number) => void) | undefined;
+      explain: string;
+      /**
+       * For several strips with one explanation (a strip per reply): the `describedId` of
+       * the `ControlHelp` for `explain` that the caller draws once; the strip then draws none.
+       */
+      sharedHelp?: string;
+    };
+
+export type TokenStripProps = TokenStripOwnProps & Choosing;
+
+interface TokenStripOwnProps {
   tokens: Token[];
   /** The index of the chosen token. */
   selected?: number;
-  /** Makes each token a button; called with its index when it is chosen. */
-  onSelect?: (index: number) => void;
   /** Positions to mark, by index into `tokens`. */
   marks?: Record<number, TokenMark>;
   /** Options that overlap the source bytes selected in a related strip. */
@@ -40,6 +61,8 @@ export interface TokenStripProps {
   showIds?: boolean;
   /** What the strip is, for screen readers. */
   label?: string;
+  /** Said after `label` in a choosable strip's name: which of several strips it is. */
+  qualifier?: string;
   /**
    * A value per token to shade it by: `step` is its colour step on the heat scale
    * (0 to 8, from `components/Heatmap.tsx` `stepOf`), or on the diverging scale with
@@ -183,8 +206,9 @@ function placeTip(element: HTMLElement): void {
   element.dataset.tip = box.left > window.innerWidth / 2 ? "end" : "start";
 }
 
-export function TokenStrip({ tokens, selected, onSelect, marks, sourceMatches, isPartial, showIds = true, label = "Tokens", shades }: TokenStripProps) {
+export function TokenStrip({ tokens, selected, onSelect, explain, sharedHelp, marks, sourceMatches, isPartial, showIds = true, label = "Tokens", qualifier, shades }: TokenStripProps) {
   const stripId = useId();
+  const explained = useExplained(explain ?? "");
   const stripRef = useRef<HTMLElement | null>(null);
   const boxes = useRef<(HTMLElement | null)[]>([]);
   // The token that holds the strip's one Tab stop: the last one focused, else the chosen one.
@@ -322,19 +346,31 @@ export function TokenStrip({ tokens, selected, onSelect, marks, sourceMatches, i
   // A listbox when tokens can be chosen, so a screen reader announces the choice and
   // the arrow keys; a plain list when they are only there to be read.
   if (onSelect) {
+    const named = qualifier ? { "aria-labelledby": `${stripId}-label ${stripId}-qualifier` } : { "aria-label": label };
     return (
-      <div
-        className="token-strip"
-        role="listbox"
-        aria-label={label}
-        aria-orientation="horizontal"
-        onKeyDown={onKeyDown}
-        ref={(element) => {
-          stripRef.current = element;
-        }}
-      >
-        {items}
-      </div>
+      <>
+        {qualifier ? (
+          <>
+            <span hidden id={`${stripId}-label`}>{label}</span>
+            <span hidden id={`${stripId}-qualifier`}>{qualifier}</span>
+          </>
+        ) : null}
+        <div
+          className="token-strip"
+          role="listbox"
+          {...named}
+          data-explain={explain}
+          aria-describedby={sharedHelp ?? (explain ? explained.help.describedId : undefined)}
+          aria-orientation="horizontal"
+          onKeyDown={onKeyDown}
+          ref={(element) => {
+            stripRef.current = element;
+          }}
+        >
+          {items}
+        </div>
+        {explain && !sharedHelp ? <ControlHelp {...explained.help} /> : null}
+      </>
     );
   }
   return (

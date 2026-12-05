@@ -9,7 +9,7 @@
  * both sides, lined up from the end; otherwise each side keeps its own.
  */
 
-import { Explained } from "../../components/ControlHelp";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { microscopeSearch } from "../microscope/paths";
@@ -73,7 +73,7 @@ interface SideProps {
 }
 
 /** One checkpoint's views of the prompt at the chosen token. */
-function Side({ side, run, inputs, result, position, onSelectPosition, updating }: SideProps) {
+function Side({ side, run, inputs, result, position, onSelectPosition, updating, tokenHelp }: SideProps & { tokenHelp: string }) {
   const name = `${side} · ${checkpointName(run, inputs.step)}`;
   const rows = useQuery(attentionRowQuery(inputs, position));
   const layers = useQuery(layersQuery(inputs, position));
@@ -123,7 +123,8 @@ function Side({ side, run, inputs, result, position, onSelectPosition, updating 
         {result.arch.n_layer} {result.arch.n_layer === 1 ? "layer" : "layers"} · {result.arch.n_head} heads · width {result.arch.n_embd} · {formatCount(result.tokens.length)}{" "}
         tokens
       </p>
-      <TokenStrip tokens={result.tokens} selected={position} onSelect={onSelectPosition} label={`${name}: tokens of the prompt`} />
+      <TokenStrip tokens={result.tokens} selected={position} onSelect={onSelectPosition} explain="explore.compare.token" sharedHelp={tokenHelp}
+        label="Tokens of the prompt" qualifier={`in ${name}`} />
       <p className="explore-panel__text">Chosen: token {position + 1}{chosen ? <>, <code>{exactText(chosen.text)}</code></> : null}</p>
       <h4 className="compare-side__heading">Attention from the chosen token</h4>
       {attention}
@@ -152,6 +153,8 @@ export interface CompareProps {
 }
 
 export function Compare({ run, step, runs, params, inputs, result, position, onSelectPosition, update }: CompareProps) {
+  // One explanation for both sides' token strips.
+  const tokenHelp = useExplained("explore.compare.token");
   const second = params.run2 !== null ? runs.find((one) => one.id === params.run2) : undefined;
   const step2 = second ? chooseStep(second, params.step2) : null;
   const shared = second ? sameTokeniser(run, second) : true;
@@ -263,10 +266,11 @@ export function Compare({ run, step, runs, params, inputs, result, position, onS
           </p>
         )}
         <HeatLegend domain={SHARE} curve="sqrt" format={formatPercent} caption="of the token's attention" />
+        <ControlHelp {...tokenHelp.help} />
         <div className={prompt2.isPlaceholderData ? "compare compare--stale" : "compare"} aria-busy={prompt2.isPlaceholderData}>
-          <Side side="A" run={run} inputs={inputs} result={result} position={position} onSelectPosition={onSelectPosition} />
+          <Side side="A" run={run} inputs={inputs} result={result} position={position} onSelectPosition={onSelectPosition} tokenHelp={tokenHelp.help.describedId} />
           {position2 !== null
-            ? <Side side="B" run={second} inputs={inputs2} result={result2} position={position2} onSelectPosition={choose2} updating={prompt2.isPlaceholderData} />
+            ? <Side side="B" run={second} inputs={inputs2} result={result2} position={position2} onSelectPosition={choose2} updating={prompt2.isPlaceholderData} tokenHelp={tokenHelp.help.describedId} />
             : <Empty title="This occurrence is outside model B’s input" hint="Choose a token in the shared part of the two retained windows." />}
         </div>
       </>

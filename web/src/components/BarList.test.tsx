@@ -44,8 +44,8 @@ describe("BarList", () => {
 
   it("makes each row a button when it can be chosen, by click or keyboard", async () => {
     const onSelect = vi.fn();
-    render(<BarList items={items} label="Next tokens" format={percent} onSelect={onSelect} />);
-    const buttons = screen.getAllByRole("button");
+    render(<BarList items={items} label="Next tokens" format={percent} action="explore.step.branch" onSelect={onSelect} />);
+    const buttons = within(screen.getByRole("list", { name: "Next tokens" })).getAllByRole("button");
     expect(buttons).toHaveLength(3);
     expect(buttons[1]).toHaveAccessibleName(expect.stringContaining("a"));
     await userEvent.click(buttons[1] as HTMLElement);

@@ -92,6 +92,8 @@ export function BatchStage({ result }: { result: OneStepResult }) {
 
 export function ForwardStage({ result, vocab }: { result: OneStepResult; vocab: number | null }) {
   const [chosen, setChosen] = useState<{ window: number; position: number } | null>(null);
+  // One explanation for every window's strip, drawn once after them.
+  const targetHelp = useExplained("runs.one_step.target");
   const rows = result.forward.per_position;
   const highest = Math.max(...rows.flat(), 0);
   const domain: [number, number] = [0, highest > 0 ? highest : 1];
@@ -128,7 +130,10 @@ export function ForwardStage({ result, vocab }: { result: OneStepResult; vocab: 
           <h3 className="one-step-window__title">Window {index + 1}, targets by loss</h3>
           <TokenStrip
             tokens={one.targets}
-            label={`Window ${index + 1}, targets shaded by their loss`}
+            label="Targets shaded by their loss in window"
+            qualifier={`${index + 1}`}
+            explain="runs.one_step.target"
+            sharedHelp={targetHelp.help.describedId}
             showIds={false}
             shades={(rows[index] ?? []).map((value) => ({ step: stepOf(value, domain), note: `loss ${formatLoss(value)}, probability ${formatProbability(Math.exp(-value))}` }))}
             selected={chosen?.window === index ? chosen.position : undefined}
@@ -136,6 +141,7 @@ export function ForwardStage({ result, vocab }: { result: OneStepResult; vocab: 
           />
         </div>
       ))}
+      {result.batch.length > 0 ? <ControlHelp {...targetHelp.help} /> : null}
       <p className="one-step__readout" aria-live="polite">
         {chosen && window && loss !== undefined ? (
           <>

@@ -9,7 +9,7 @@ export function Tokens({row,position,onPosition,step}:{row:PreparedRow;position:
  return <section aria-label='Exact prepared input'>
  <h3>Exact message pieces and targets</h3>
  <p>The stored labels stay at their input positions. A label at j is scored by the prediction at j − 1: one causal shift. Prefix, wrappers and padding use −100 and do not contribute. The reply and one reply terminator contribute.</p>
- <TokenStrip tokens={row.input_ids.map((id,i)=>({id,text:row.pieces[i]!}))} selected={selected} onSelect={onPosition} label='Prepared token positions'/>
+ <TokenStrip tokens={row.input_ids.map((id,i)=>({id,text:row.pieces[i]!}))} selected={selected} onSelect={onPosition} explain='tuning.inspect.position' label='Prepared token positions'/>
  {!sources?<p role='status'>Selected position {selected} is unavailable in this row. Choose an existing token; the selection has not been replaced.</p>:<>
  <p>Position {selected} · piece {exactText(row.pieces[selected]!)} · token ID {row.input_ids[selected]}</p>
  <p>{row.labels[selected]===-100?'Masked label: −100':`Scored label: ${row.labels[selected]}`}</p>

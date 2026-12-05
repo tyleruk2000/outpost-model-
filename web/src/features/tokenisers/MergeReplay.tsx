@@ -7,7 +7,7 @@
  * moving the slider asks the server nothing.
  */
 
-import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
+import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import { useId, useMemo, useState } from "react";
 import type { Merge } from "../../api/types";
 import { formatCount } from "../../components/format";

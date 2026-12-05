@@ -15,7 +15,7 @@ function CharacterVocabulary({ tokens, characters }: { tokens: Token[]; characte
     <h5>Character · {tokens.length} entries</h5>
     <p>Collect each distinct character and sort by its Unicode number. Number the rows from 1 and reserve ID 0 for unseen characters.</p>
     <div className="lesson-origin-token-list">
-      <LessonTokenStrip tokens={tokens} marks={{ 0: "unknown" }} selected={selected} onSelect={select} label="Character vocabulary" />
+      <LessonTokenStrip tokens={tokens} marks={{ 0: "unknown" }} selected={selected} onSelect={select} explain="learn.tokeniser.character_row" label="Character vocabulary" />
     </div>
     {matches.length ? <>
       <p aria-live="polite"><code>{exactText(current.text)}</code> → <code>ID {current.id}</code> → <strong>{matches.length}</strong> {matches.length === 1 ? "occurrence" : "occurrences"} use the same ID.</p>
@@ -45,7 +45,7 @@ export function ReadVocabularies({ result, characters, byteVocabulary }: {
           onChange={occurrence => select({ occurrence, piece: 0 })} />
         <div className="lesson-origin-token-list">
           <LessonTokenStrip tokens={ids.map(id => vocabulary.get(id)!)} byteVocabulary={byteVocabulary} selected={selection.piece}
-            onSelect={piece => select({ ...selection, piece })} label="Final pieces in the selected practice group" />
+            onSelect={piece => select({ ...selection, piece })} explain="learn.tokeniser.final_piece" label="Final pieces in the selected practice group" />
         </div>
         {result.merges.length ? <details>
           <summary>See the new byte-pair vocabulary entries</summary>
@@ -131,12 +131,12 @@ export function ComparedTokens({ encoding, merges, byteVocabulary, text }: {
       <section className="lesson-origin-panel">
         <h5>Character · {encoding.char.tokens.length} pieces</h5>
         <LessonTokenStrip tokens={encoding.char.tokens} selected={selection?.type === "char" ? selection.index : undefined}
-          onSelect={index => setSelection({ type: "char", index })} marks={unknownMarks} label="Character tokens" />
+          onSelect={index => setSelection({ type: "char", index })} marks={unknownMarks} explain="learn.tokeniser.new_character_piece" label="Character tokens" />
       </section>
       <section className="lesson-origin-panel">
         <h5>Byte-pair · {encoding.bpe.tokens.length} pieces</h5>
         <LessonTokenStrip tokens={encoding.bpe.tokens} selected={selection?.type === "bpe" ? selection.index : undefined} byteVocabulary={byteVocabulary}
-          onSelect={index => setSelection({ type: "bpe", index })} label="Byte-pair tokens" />
+          onSelect={index => setSelection({ type: "bpe", index })} explain="learn.tokeniser.new_byte_pair_piece" label="Byte-pair tokens" />
       </section>
     </div>
     {bytePiece ? <>

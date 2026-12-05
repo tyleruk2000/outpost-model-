@@ -42,7 +42,7 @@ describe("TokenStrip", () => {
   });
 
   it("announces a token's note once, in its name and not again in its description", () => {
-    render(<TokenStrip tokens={tokens} marks={{ 2: "unknown" }} onSelect={() => undefined} />);
+    render(<TokenStrip tokens={tokens} marks={{ 2: "unknown" }} explain="explore.prompt.token" onSelect={() => undefined} />);
     const box = tokenBoxes()[2] as HTMLElement;
     expect(box).toHaveAccessibleName(expect.stringContaining("unknown token"));
     expect(box).toHaveAccessibleDescription('id 0: "\ufffd"');
@@ -54,12 +54,14 @@ describe("TokenStrip", () => {
     const { rerender } = render(<TokenStrip tokens={tokens} label="Plain" />);
     expect(screen.getByRole("list", { name: "Plain" })).toBeInTheDocument();
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
-    rerender(<TokenStrip tokens={tokens} label="Choosable" selected={1} onSelect={() => undefined} />);
+    rerender(<TokenStrip tokens={tokens} label="Choosable" selected={1} explain="explore.prompt.token" onSelect={() => undefined} />);
     const listbox = screen.getByRole("listbox", { name: "Choosable" });
     expect(within(listbox).getAllByRole("option")).toHaveLength(4);
     expect(within(listbox).getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
     expect(within(listbox).getAllByRole("option")[0]).toHaveAttribute("aria-selected", "false");
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(within(listbox).queryByRole("button")).not.toBeInTheDocument();
+    // What choosing does is explained after the strip, by the caller's entry.
+    expect(listbox).toHaveAccessibleDescription(/Chooses the token every panel reads/);
   });
 
   it("puts the whole strip at one Tab stop, and moves between tokens with the arrow keys", async () => {
@@ -87,7 +89,7 @@ describe("TokenStrip", () => {
   it("brings Tab back into the strip on the token last focused, not the first or the chosen one", async () => {
     render(
       <>
-        <TokenStrip tokens={tokens} selected={3} onSelect={() => undefined} />
+        <TokenStrip tokens={tokens} selected={3} explain="explore.prompt.token" onSelect={() => undefined} />
         <button type="button">after</button>
       </>,
     );
@@ -96,17 +98,21 @@ describe("TokenStrip", () => {
     expect(boxes[3]).toHaveFocus();
     await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
     expect(boxes[1]).toHaveFocus();
+    // The strip's help comes next in the Tab order, then what follows it.
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Help with Tokens of the prompt" })).toHaveFocus();
     await userEvent.tab();
     expect(screen.getByRole("button", { name: "after" })).toHaveFocus();
     expect(boxes.map((box) => box.tabIndex)).toEqual([-1, 0, -1, -1]);
+    await userEvent.tab({ shift: true });
     await userEvent.tab({ shift: true });
     expect(boxes[1]).toHaveFocus();
   });
 
   it("moves focus to the new last token when the tokens shrink under the focused one", () => {
-    const { rerender } = render(<TokenStrip tokens={tokens} selected={0} onSelect={() => undefined} />);
+    const { rerender } = render(<TokenStrip tokens={tokens} selected={0} explain="explore.prompt.token" onSelect={() => undefined} />);
     act(() => tokenBoxes()[3]?.focus());
-    rerender(<TokenStrip tokens={tokens.slice(0, 2)} selected={0} onSelect={() => undefined} />);
+    rerender(<TokenStrip tokens={tokens.slice(0, 2)} selected={0} explain="explore.prompt.token" onSelect={() => undefined} />);
     const boxes = tokenBoxes();
     expect(boxes).toHaveLength(2);
     expect(boxes[1]).toHaveFocus();
@@ -116,17 +122,18 @@ describe("TokenStrip", () => {
   it("does not take focus back after a shrink once the person has moved it elsewhere", async () => {
     const { rerender } = render(
       <>
-        <TokenStrip tokens={tokens} selected={0} onSelect={() => undefined} />
+        <TokenStrip tokens={tokens} selected={0} explain="explore.prompt.token" onSelect={() => undefined} />
         <button type="button">after</button>
       </>,
     );
     act(() => tokenBoxes()[3]?.focus());
     await userEvent.tab();
+    await userEvent.tab();
     const after = screen.getByRole("button", { name: "after" });
     expect(after).toHaveFocus();
     rerender(
       <>
-        <TokenStrip tokens={tokens.slice(0, 2)} selected={0} onSelect={() => undefined} />
+        <TokenStrip tokens={tokens.slice(0, 2)} selected={0} explain="explore.prompt.token" onSelect={() => undefined} />
         <button type="button">after</button>
       </>,
     );
@@ -134,15 +141,15 @@ describe("TokenStrip", () => {
   });
 
   it("does not take focus from the page after a shrink once the person has clicked away", () => {
-    const { rerender } = render(<TokenStrip tokens={tokens} selected={0} onSelect={() => undefined} />);
+    const { rerender } = render(<TokenStrip tokens={tokens} selected={0} explain="explore.prompt.token" onSelect={() => undefined} />);
     act(() => tokenBoxes()[3]?.focus());
     act(() => (document.activeElement as HTMLElement).blur());
-    rerender(<TokenStrip tokens={tokens.slice(0, 2)} selected={0} onSelect={() => undefined} />);
+    rerender(<TokenStrip tokens={tokens.slice(0, 2)} selected={0} explain="explore.prompt.token" onSelect={() => undefined} />);
     expect(document.body).toHaveFocus();
   });
 
   it("forgets the last focused token when the tokens are replaced, starting again from the chosen one", () => {
-    const { rerender } = render(<TokenStrip tokens={tokens} selected={0} onSelect={() => undefined} />);
+    const { rerender } = render(<TokenStrip tokens={tokens} selected={0} explain="explore.prompt.token" onSelect={() => undefined} />);
     act(() => tokenBoxes()[2]?.focus());
     act(() => (document.activeElement as HTMLElement).blur());
     const other = [
@@ -151,7 +158,7 @@ describe("TokenStrip", () => {
       { id: 10, text: "c" },
       { id: 11, text: "d" },
     ];
-    rerender(<TokenStrip tokens={other} selected={3} onSelect={() => undefined} />);
+    rerender(<TokenStrip tokens={other} selected={3} explain="explore.prompt.token" onSelect={() => undefined} />);
     expect(tokenBoxes().map((box) => box.tabIndex)).toEqual([-1, -1, -1, 0]);
   });
 
@@ -169,7 +176,7 @@ describe("TokenStrip", () => {
   });
 
   it("keeps a chosen token's mark, so a forced token still shows it was forced", () => {
-    render(<TokenStrip tokens={tokens} marks={{ 1: "forced" }} selected={1} onSelect={() => undefined} />);
+    render(<TokenStrip tokens={tokens} marks={{ 1: "forced" }} selected={1} explain="explore.prompt.token" onSelect={() => undefined} />);
     const box = tokenBoxes()[1] as HTMLElement;
     expect(box).toHaveClass("token--selected");
     expect(box).toHaveClass("token--forced");
@@ -183,7 +190,7 @@ describe("TokenStrip", () => {
 
   it("describes a mixed piece as incomplete and keeps a literal replacement character distinct", () => {
     render(<TokenStrip tokens={[{ id: 256, text: "a�" }, { id: 257, text: "�" }]}
-      isPartial={token => token.id === 256} onSelect={() => undefined} />);
+      isPartial={token => token.id === 256} explain="explore.prompt.token" onSelect={() => undefined} />);
     const [mixed, literal] = screen.getAllByRole("option");
     expect(mixed).toHaveAccessibleName(/a�\s*256.*starts or ends inside a Unicode code point.*decode completely/i);
     expect(literal).toHaveAccessibleName(/^�\s*257$/);
@@ -200,7 +207,7 @@ describe("TokenStrip", () => {
 
   it("makes tokens options that report the one chosen, starting the Tab stop on it", async () => {
     const onSelect = vi.fn();
-    render(<TokenStrip tokens={tokens} selected={3} onSelect={onSelect} />);
+    render(<TokenStrip tokens={tokens} selected={3} explain="explore.prompt.token" onSelect={onSelect} />);
     const options = screen.getAllByRole("option");
     expect(options).toHaveLength(4);
     expect(options[3]).toHaveAttribute("aria-selected", "true");

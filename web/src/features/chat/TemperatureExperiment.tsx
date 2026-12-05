@@ -96,7 +96,7 @@ function ReplyArm({ arm, request, selected, onExplain }: {
       <p data-testid="experiment-reply-status">{replyStatus(arm)}</p>
       {reply.status === "failed" && <ErrorState error={reply.error} />}
     </div>
-    {reply.steps.length > 0 && <button type="button" className="button button--small" aria-expanded={selected} onClick={onExplain}>
+    {reply.steps.length > 0 && <button type="button" className="button button--small" aria-expanded={selected} data-no-explain="disclosure" onClick={onExplain}>
       Explain this reply
     </button>}
   </section>;

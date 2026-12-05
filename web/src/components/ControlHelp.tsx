@@ -114,14 +114,6 @@ function Details({ entry, live, server }: { entry: Explanation; live: ReactNode;
       <Fact name="In the code"><code>{entry.source}</code></Fact>
     </dl>;
   }
-  if (entry.kind === "draft") {
-    return <dl className="control-help__facts">
-      {entry.choices.map(([label, effect]) => <Fact key={label} name={label}>{effect}</Fact>)}
-      {entry.technical && <Fact name="Technical detail">{entry.technical}</Fact>}
-      {server?.help && server.help !== entry.short && <Fact name="The server says">{server.help}</Fact>}
-      <Fact name="Not written yet">The full explanation of this setting, with its default, its limits, its real-world name and any measurement, has not been written yet. What is shown here is what the lab has said about it so far.</Fact>
-    </dl>;
-  }
   return <dl className="control-help__facts">
     {entry.choices
       ? entry.choices.map(([label, effect]) => <Fact key={label} name={label}>{effect}</Fact>)

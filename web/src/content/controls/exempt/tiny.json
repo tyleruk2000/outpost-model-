@@ -1,127 +1,28 @@
 {
- "web/src/features/tiny/TinyCourse.tsx :: TinyCourse :: button :: Inspect these numbers": {
-  "count": 1,
-  "reason": "view",
-  "why": "Switches the evidence to Inspect mode on the recording already loaded; nothing is fetched, saved or started."
- },
- "web/src/features/tiny/TinyCourse.tsx :: TinyCourse :: button :: Previous lesson": {
-  "count": 2,
-  "reason": "navigation",
-  "why": "Moves the lesson to the previous chapter of the recording already loaded."
- },
- "web/src/features/tiny/TinyCourse.tsx :: TinyCourse :: button :: Next lesson": {
-  "count": 2,
-  "reason": "navigation",
-  "why": "Moves the lesson to the next chapter of the recording already loaded."
- },
- "web/src/features/tiny/TinyCourse.tsx :: TinyCourse :: button :: Follow this piece into its embedding": {
-  "count": 1,
-  "reason": "navigation",
-  "why": "Moves the lesson to the token-embedding chapter for the same position."
- },
- "web/src/features/tiny/TinyCourse.tsx :: TinyCourse :: button :: How was this calculated?": {
-  "count": 1,
-  "reason": "view",
-  "why": "Switches the evidence to Inspect mode on the recording already loaded; nothing is fetched, saved or started."
- },
- "web/src/features/tiny/TinyEvidence.tsx :: TinyEvidence :: button :: Read the saved weight table": {
-  "count": 1,
-  "reason": "view",
-  "why": "Switches the evidence to Inspect mode on the weights already loaded."
- },
- "web/src/features/tiny/TinyEvidence.tsx :: TinyEvidence :: button :: {pin ? \"Replace pinned reading\" : \"Pin this reading\"}": {
-  "count": 1,
-  "reason": "view",
-  "why": "Keeps a note of the current reading on this page only, in the screen's memory; nothing is saved."
- },
- "web/src/features/tiny/TinyEvidence.tsx :: TinyEvidence :: button :: Remove pin": {
-  "count": 1,
-  "reason": "view",
-  "why": "Removes the note pinned on this page; it was never saved."
- },
- "web/src/features/tiny/TinyEvidence.tsx :: TinyEvidence :: button :: {expanded ? \"Show the model map alongside\" : \"Expand the visu}": {
-  "count": 1,
-  "reason": "view",
-  "why": "Changes the layout of the workspace only."
- },
- "web/src/features/tiny/TinyEvidence.tsx :: TinyEvidence :: button :: {views[id]}": {
-  "count": 1,
-  "reason": "view",
-  "why": "Switches which of the loaded views (weights, gradients, attention, activations, predictions) is shown."
- },
- "web/src/features/tiny/TinyLaboratory.tsx :: SavedRun :: button :: Choose another run": {
-  "count": 1,
-  "reason": "navigation",
-  "why": "Closes this run and returns to the run picker; the run is unchanged."
- },
- "web/src/features/tiny/TinyLaboratory.tsx :: SavedRun :: button :: Clear evidence": {
-  "count": 1,
-  "reason": "view",
-  "why": "Closes the opened evidence on this page; the saved run is unchanged."
- },
- "web/src/features/tiny/TinyRelationships.tsx :: AttentionRelationships :: button :: Earlier connections": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the previous six positions of the attention row already loaded."
- },
- "web/src/features/tiny/TinyRelationships.tsx :: AttentionRelationships :: button :: Later connections": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the next six positions of the attention row already loaded."
- },
- "web/src/features/tiny/TinyRelationships.tsx :: AttentionRelationships :: button :: {`Follow connection from position ${query + 1} to position ${i + 1}: ${percentage(row[i] ?? 0)}`}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started."
- },
- "web/src/features/tiny/TinyRelationships.tsx :: AttentionRelationships :: button :: {`Position ${r + 1} ${label(r)} from position ${c + 1} ${label(c)}: ${blocked(r, c) ? \"blocked\" : percentage(tensor.valu": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started."
- },
- "web/src/features/tiny/TinyRelationships.tsx :: FeedForwardRelationships :: button :: {`${labels[layer]} column ${column}: ${captured ? arrays[layer]!.values[position * width + column] : \"no input value rec": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started."
- },
- "web/src/features/tiny/TinyVisualsNetwork.tsx :: TinyNetwork :: button :: {node.label} {shape && <small>{shape.join(\" × \")}</small>}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started."
- },
- "web/src/features/tiny/TinyVisualsPrediction.tsx :: PredictionVisuals :: button :: {tokenText(vocabulary, candidate.id)} · {candidate.id}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started."
- },
- "web/src/features/tiny/TinyVisualsPrediction.tsx :: PredictionVisuals :: button :: Previous tokens": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the previous page of the prediction table already loaded."
- },
- "web/src/features/tiny/TinyVisualsPrediction.tsx :: PredictionVisuals :: button :: Next tokens": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the next page of the prediction table already loaded."
- },
- "web/src/features/tiny/TinyVisualsTensor.tsx :: ArrayTable :: button :: {`Select ${at}`}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started."
- },
- "web/src/features/tiny/TinyVisualsTensor.tsx :: ArrayTable :: button :: Previous cells": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the previous page of exact values already loaded."
- },
- "web/src/features/tiny/TinyVisualsTensor.tsx :: ArrayTable :: button :: Next cells": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the next page of exact values already loaded."
- },
- "web/src/features/tiny/TinyVisualsTensor.tsx :: ActivationVisuals :: button :: {group} {[\"This position’s matching vector\", \"Vector other positions } Columns {i * cols / 3} – {(i + 1) * cols / 3 - 1}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started."
- }
+ "web/src/features/tiny/TinyCourse.tsx :: TinyCourse :: button :: Inspect these numbers": { "count": 1, "reason": "view", "why": "Switches the evidence to Inspect mode on the recording already loaded; nothing is fetched, saved or started." },
+ "web/src/features/tiny/TinyCourse.tsx :: TinyCourse :: button :: Previous lesson": { "count": 2, "reason": "navigation", "why": "Moves the lesson to the previous chapter of the recording already loaded." },
+ "web/src/features/tiny/TinyCourse.tsx :: TinyCourse :: button :: Next lesson": { "count": 2, "reason": "navigation", "why": "Moves the lesson to the next chapter of the recording already loaded." },
+ "web/src/features/tiny/TinyCourse.tsx :: TinyCourse :: button :: Follow this piece into its embedding": { "count": 1, "reason": "navigation", "why": "Moves the lesson to the token-embedding chapter for the same position." },
+ "web/src/features/tiny/TinyCourse.tsx :: TinyCourse :: button :: How was this calculated?": { "count": 1, "reason": "view", "why": "Switches the evidence to Inspect mode on the recording already loaded; nothing is fetched, saved or started." },
+ "web/src/features/tiny/TinyEvidence.tsx :: TinyEvidence :: button :: Read the saved weight table": { "count": 1, "reason": "view", "why": "Switches the evidence to Inspect mode on the weights already loaded." },
+ "web/src/features/tiny/TinyEvidence.tsx :: TinyEvidence :: button :: {pin ? \"Replace pinned reading\" : \"Pin this reading\"}": { "count": 1, "reason": "view", "why": "Keeps a note of the current reading on this page only, in the screen's memory; nothing is saved." },
+ "web/src/features/tiny/TinyEvidence.tsx :: TinyEvidence :: button :: Remove pin": { "count": 1, "reason": "view", "why": "Removes the note pinned on this page; it was never saved." },
+ "web/src/features/tiny/TinyEvidence.tsx :: TinyEvidence :: button :: {expanded ? \"Show the model map alongside\" : \"Expand the visu}": { "count": 1, "reason": "view", "why": "Changes the layout of the workspace only." },
+ "web/src/features/tiny/TinyEvidence.tsx :: TinyEvidence :: button :: {views[id]}": { "count": 1, "reason": "view", "why": "Switches which of the loaded views (weights, gradients, attention, activations, predictions) is shown." },
+ "web/src/features/tiny/TinyLaboratory.tsx :: SavedRun :: button :: Choose another run": { "count": 1, "reason": "navigation", "why": "Closes this run and returns to the run picker; the run is unchanged." },
+ "web/src/features/tiny/TinyLaboratory.tsx :: SavedRun :: button :: Clear evidence": { "count": 1, "reason": "view", "why": "Closes the opened evidence on this page; the saved run is unchanged." },
+ "web/src/features/tiny/TinyRelationships.tsx :: AttentionRelationships :: button :: Earlier connections": { "count": 1, "reason": "paging", "why": "Shows the previous six positions of the attention row already loaded." },
+ "web/src/features/tiny/TinyRelationships.tsx :: AttentionRelationships :: button :: Later connections": { "count": 1, "reason": "paging", "why": "Shows the next six positions of the attention row already loaded." },
+ "web/src/features/tiny/TinyRelationships.tsx :: AttentionRelationships :: button :: {`Follow connection from position ${query + 1} to position ${i + 1}: ${percentage(row[i] ?? 0)}`}": { "count": 1, "reason": "selection", "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started." },
+ "web/src/features/tiny/TinyRelationships.tsx :: AttentionRelationships :: button :: {`Position ${r + 1} ${label(r)} from position ${c + 1} ${label(c)}: ${blocked(r, c) ? \"blocked\" : percentage(tensor.valu": { "count": 1, "reason": "selection", "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started." },
+ "web/src/features/tiny/TinyRelationships.tsx :: FeedForwardRelationships :: button :: {`${labels[layer]} column ${column}: ${captured ? arrays[layer]!.values[position * width + column] : \"no input value rec": { "count": 1, "reason": "selection", "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started." },
+ "web/src/features/tiny/TinyVisualsNetwork.tsx :: TinyNetwork :: button :: {node.label} {shape && <small>{shape.join(\" × \")}</small>}": { "count": 1, "reason": "selection", "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started." },
+ "web/src/features/tiny/TinyVisualsPrediction.tsx :: PredictionVisuals :: button :: {tokenText(vocabulary, candidate.id)} · {candidate.id}": { "count": 1, "reason": "selection", "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started." },
+ "web/src/features/tiny/TinyVisualsPrediction.tsx :: PredictionVisuals :: button :: Previous tokens": { "count": 1, "reason": "paging", "why": "Shows the previous page of the prediction table already loaded." },
+ "web/src/features/tiny/TinyVisualsPrediction.tsx :: PredictionVisuals :: button :: Next tokens": { "count": 1, "reason": "paging", "why": "Shows the next page of the prediction table already loaded." },
+ "web/src/features/tiny/TinyVisualsTensor.tsx :: ArrayTable :: button :: {`Select ${at}`}": { "count": 1, "reason": "selection", "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started." },
+ "web/src/features/tiny/TinyVisualsTensor.tsx :: ArrayTable :: button :: Previous cells": { "count": 1, "reason": "paging", "why": "Shows the previous page of exact values already loaded." },
+ "web/src/features/tiny/TinyVisualsTensor.tsx :: ArrayTable :: button :: Next cells": { "count": 1, "reason": "paging", "why": "Shows the next page of exact values already loaded." },
+ "web/src/features/tiny/TinyVisualsTensor.tsx :: ActivationVisuals :: button :: {group} {[\"This position’s matching vector\", \"Vector other positions } Columns {i * cols / 3} – {(i + 1) * cols / 3 - 1}": { "count": 1, "reason": "selection", "why": "Chooses which recorded value, position or stage to show; nothing is computed on the server, saved or started." },
+ "web/src/features/tiny/TinyVisualsPrediction.tsx :: PredictionVisuals :: button :: (labelled inside: each row of {`Prediction candidates at position ${position + 1}`})": { "count": 1, "reason": "selection", "why": "Chooses which candidate's before-and-after numbers are shown; nothing is computed or saved." }
 }

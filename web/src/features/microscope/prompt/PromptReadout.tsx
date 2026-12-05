@@ -312,7 +312,7 @@ export function PromptReadout({ observation, selected, onSelection, recalculate,
       {input.inspector_crop > 0 && ` The requested suffix dropped ${input.inspector_crop} tokens.`}</p>
     <p>Selected position {query} · input position {input.first + query} · ID {input.ids[query]}.</p>
     <TokenStrip tokens={input.pieces} selected={query} {...strip}
-      onSelect={attention ? q => select(q, key) : undefined} label="Retained input pieces" />
+      onSelect={attention ? q => select(q, key) : undefined} explain="microscope.prompt.query" label="Retained input pieces" />
     {query !== input.position ? <><p>The lookup was calculated for position {input.position}.</p>
       {recalculate && <Explained action="microscope.prompt.recalculate">
         {control => <button {...control} className="button button--small" type="button" onClick={() => recalculate(query)}>{`Calculate position ${query} using these IDs`}</button>}

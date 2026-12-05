@@ -94,7 +94,7 @@ export function AllSavedText({ dataset, children }: { dataset: DatasetInfo; chil
 
   return <>
     {canReadAll ? <div className="data-viewer__buttons">
-      <button ref={toggle} className="button" type="button" aria-expanded={state !== null} aria-controls={resultId} onClick={() => {
+      <button ref={toggle} className="button" type="button" aria-expanded={state !== null} aria-controls={resultId} data-no-explain="view" onClick={() => {
         if (state) {
           activeRead.current?.abort();
           activeRead.current = null;

@@ -1078,7 +1078,7 @@
    "notMeasured": "A choice of folder, not an amount. The estimate below the settings gives the disk the saves need.",
    "source": "server/modellab/training/minilm_input.py MiniLMSettings; server/modellab/training/embedding_input.py checkpoint_destination; server/modellab/training/worker.py"
   },
-  "train.minilm_form.confirm_private": {
+  "train.minilm.confirm_private": {
    "kind": "setting",
    "label": "Confirm local use of this private pair bundle",
    "short": "Allows this private bundle's text to be passed to the separate MiniLM process on this computer, for this check and run only.",
@@ -1330,5 +1330,10 @@
    "source": "web/src/features/train/TrainingLesson.tsx LessonInputs"
   }
  },
- "drafts": []
+ "literal": [
+  "train.embedding.pair_bundle_id",
+  "train.minilm.checkpoint_location_id",
+  "train.minilm.confirm_private",
+  "train.minilm.pair_bundle_id"
+ ]
 }

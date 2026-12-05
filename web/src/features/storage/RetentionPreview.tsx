@@ -129,7 +129,7 @@ export function RetentionPreview({ runId, placementVersion }: { runId: string; p
   }
 
   return <div className="retention-preview">
-    <button ref={opener} className="button button--small" type="button" aria-expanded={open}
+    <button ref={opener} className="button button--small" type="button" aria-expanded={open} data-no-explain="view"
       onClick={() => { if (open) close(); else void check(); }}>Preview saved files</button>
     {open && <section className="storage-card" aria-labelledby={id} onKeyDown={event => {
       if (event.key === "Escape") { event.preventDefault(); close(); }

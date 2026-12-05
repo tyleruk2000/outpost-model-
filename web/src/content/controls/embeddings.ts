@@ -876,4 +876,20 @@ export const embeddingsControls = {
     connectsOut: false,
     source: "server/modellab/embeddings/export_routes.py compare_onnx (reuse_only)",
   },
+  "embeddings.study.piece": {
+    kind: "setting",
+    label: "Encoder input pieces",
+    short: "Choosing a piece shows the selected attention head's weights from that position and its hidden row, from the trace already measured for this input. Nothing is sent to the server.",
+    choices: [
+      ["Choose a piece (click, Enter or Space)", "Shows Attention for piece N: that position's attention weights over the other positions, and its hidden numbers."],
+      ["Arrow keys, Home and End", "Move between pieces without choosing one."],
+    ],
+    defaultValue: "Piece 0, the first piece",
+    defaultWhy: "The code records no reason for this default.",
+    range: "Any piece the encoder read, padding included. A padding position has no attention row to show, and the screen says so.",
+    term: null,
+    noTermReason: "Choosing which input position to look at is part of this lab's view, not a setting with a name elsewhere.",
+    notMeasured: "A choice of what to show, not an amount.",
+    source: "web/src/features/embeddings/EncoderStudy.tsx MeasuredEncoder",
+  },
 } as const satisfies Record<string, ControlExplanation>;

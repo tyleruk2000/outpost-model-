@@ -14,5 +14,6 @@
  "web/src/features/chat/ReplyPlayback.tsx :: ReplyPlayback :: button :: Next token": { "count": 1, "reason": "selection", "why": "Shows the next recorded token of the reply and pauses the replay." },
  "web/src/features/chat/ReplyWalkthrough.tsx :: ReplyWalkthrough :: button :: Previous token": { "count": 1, "reason": "selection", "why": "Chooses the previous token of the reply to explain; nothing is computed." },
  "web/src/features/chat/ReplyWalkthrough.tsx :: ReplyWalkthrough :: button :: Next token": { "count": 1, "reason": "selection", "why": "Chooses the next token of the reply to explain; nothing is computed." },
- "web/src/features/chat/Transcript.tsx :: Transcript :: button :: Explain this reply": { "count": 1, "reason": "view", "why": "Turns on Inspect reply tokens and shows Inside this reply for the reply's first token; nothing is sent." }
+ "web/src/features/chat/Transcript.tsx :: Transcript :: button :: Explain this reply": { "count": 1, "reason": "view", "why": "Turns on Inspect reply tokens and shows Inside this reply for the reply's first token; nothing is sent." },
+ "web/src/features/chat/TemperatureExperiment.tsx :: ReplyArm :: button :: Explain this reply": { "count": 1, "reason": "disclosure", "why": "Opens or closes the walkthrough of this reply below the experiment; the walkthrough reads nothing from the server until you ask it to calculate." }
 }

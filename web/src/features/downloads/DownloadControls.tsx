@@ -84,20 +84,23 @@ export function DownloadControls({ download, onRemoved, onLeaveGroup }: ControlP
         {primary === "retry" && <Explained action="downloads.item.retry">
           {control => <button type="button" className="button button--small" {...control} disabled={busy || confirming !== null} onClick={() => mutation.mutate("retry")}>Retry</button>}
         </Explained>}
-        <button
-          ref={opener}
-          type="button"
-          className="button button--small"
-          disabled={busy}
-          aria-expanded={confirming !== null}
-          onClick={() => {
-            mutation.reset();
-            setConfirming(destructive);
-            question.current?.focus();
-          }}
-        >
-          {labels[destructive]}
-        </button>
+        <Explained action="downloads.item.ask">
+          {control => <button
+            ref={opener}
+            type="button"
+            className="button button--small"
+            {...control}
+            disabled={busy}
+            aria-expanded={confirming !== null}
+            onClick={() => {
+              mutation.reset();
+              setConfirming(destructive);
+              question.current?.focus();
+            }}
+          >
+            {labels[destructive]}
+          </button>}
+        </Explained>
       </div>
       {confirming ? (
         <div className="download-controls__confirm" role="group" aria-labelledby={questionId} onKeyDown={(event) => {

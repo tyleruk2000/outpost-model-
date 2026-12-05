@@ -6,7 +6,7 @@
  */
 
 import { formatCount } from "../../components/format";
-import { Explained } from "../../components/ControlHelp";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { TokenStrip } from "../../components/TokenStrip";
 import { InferenceMeasurements } from "./InferenceMeasurements";
@@ -60,6 +60,9 @@ export function announcement(turns: Turn[]): string {
 }
 
 export function Transcript({ turns, plain, selection, onSelect, onRetry, onExplain, onContinue, historical = false }: TranscriptProps) {
+  // One explanation for every reply's token strip, drawn once above the conversation.
+  const choose = useExplained("chat.reply.token");
+  const strips = !plain && turns.some((turn) => turn.role === "model" && turn.reply.steps.length > 0);
   const live = (
     <p className="visually-hidden" role="status" aria-live="polite">
       {announcement(turns)}
@@ -77,6 +80,7 @@ export function Transcript({ turns, plain, selection, onSelect, onRetry, onExpla
   return (
     <>
       {live}
+      {strips ? <ControlHelp {...choose.help} /> : null}
       <ol className="chat-transcript" aria-label="Messages">
         {turns.map((turn, index) => {
           if (turn.role === "you") {
@@ -111,8 +115,11 @@ export function Transcript({ turns, plain, selection, onSelect, onRetry, onExpla
                     tokens={reply.steps.map((step) => step.token)}
                     selected={selection?.turn === index ? selection.step : undefined}
                     onSelect={(step) => onSelect({ turn: index, step })}
+                    explain="chat.reply.token"
+                    sharedHelp={choose.help.describedId}
                     showIds={false}
-                    label={`Reply ${replies}, token by token`}
+                    label="Reply"
+                    qualifier={`${replies}, token by token`}
                   />
                 )}
                 {reply.status === "failed" && !historical ? <ErrorState error={reply.error} /> : null}

@@ -125,4 +125,12 @@ export const downloadsControls = {
     connectsOut: false,
     source: "server/modellab/downloads/service.py DownloadService.remove_set_aside",
   },
+  "downloads.item.ask": {
+    kind: "action",
+    label: "Cancel download or Remove from history",
+    does: "Asks you to confirm first: Cancel download for a download that has not finished, Remove from history for one that has. Nothing is stopped or deleted until you confirm.",
+    undo: "Keep this download closes the question and changes nothing.",
+    connectsOut: false,
+    source: "web/src/features/downloads/DownloadControls.tsx",
+  },
 } as const satisfies Record<string, ControlExplanation>;

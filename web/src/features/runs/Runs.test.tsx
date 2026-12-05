@@ -171,10 +171,10 @@ describe("Runs list", () => {
     const mobile = screen.getByRole("link", { name: RUN_ID });
     expect(mobile.closest("li")).not.toBeNull();
     expect(mobile).toHaveFocus();
-    const choose = screen.getByRole("checkbox", { name: "Compare", description: new RegExp(`^${RUN_ID} `) });
+    const choose = screen.getByRole("checkbox", { name: `Compare ${RUN_ID}` });
     choose.focus();
     resize(false);
-    const desktopChoose = screen.getByRole("checkbox", { name: "Compare", description: new RegExp(`^${RUN_ID} `) });
+    const desktopChoose = screen.getByRole("checkbox", { name: `Compare ${RUN_ID}` });
     expect(desktopChoose.closest("tr")).not.toBeNull();
     expect(desktopChoose).toHaveFocus();
   });

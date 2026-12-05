@@ -136,6 +136,7 @@ export function Attribution({ inputs, position, result, arch, positions = true, 
           label={`Direct pushes on the score of ${name}${measure === "logit" ? "" : ", less each part's average push"}`}
           negativeName="Pushes it down"
           positiveName="Pushes it up"
+          action="explore.attribution.switch_off"
           onSelect={(index) => {
             const part = switchable(contributions[index]?.component ?? { kind: "embed", layer: null, head: null });
             if (part) onChangeOff(toggle(off, part));

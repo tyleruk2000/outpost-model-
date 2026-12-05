@@ -135,7 +135,7 @@ async function panel() {
   return screen.findByRole("region", { name: "Surprise" });
 }
 
-async function strip(name = "Tokens of the text, shaded by surprise") {
+async function strip(name = "Tokens of the text shaded by surprise") {
   return within(await panel()).findByRole("listbox", { name });
 }
 
@@ -243,7 +243,7 @@ describe("Surprise", () => {
     await strip();
     await userEvent.click(view.getByRole("button", { name: "Reproduce this in Python" }));
     await userEvent.selectOptions(view.getByRole("combobox", { name: "Second run" }), NEW);
-    const tokens = within(await strip("Tokens of the text, shaded by the change in surprise")).getAllByRole("option");
+    const tokens = within(await strip("Tokens of the text shaded by the change in surprise")).getAllByRole("option");
     for (const selected of [3, 0]) {
       await userEvent.click(tokens[selected] as HTMLElement);
       await waitFor(() => expect(snippets.at(-1)).toMatchObject({ run_id: NEW, step: 200, run2: NEW, step2: 100, selected }));
@@ -259,7 +259,7 @@ describe("Surprise", () => {
     await userEvent.selectOptions(within(view).getByRole("combobox", { name: "Second run" }), NEW);
     // The same run starts from its earliest checkpoint.
     await waitFor(() => expect(requests.at(-1)).toEqual({ run_id: NEW, step: 200, text: PREVIEW, step2: 100 }));
-    const changed = await strip("Tokens of the text, shaded by the change in surprise");
+    const changed = await strip("Tokens of the text shaded by the change in surprise");
     const tokens = within(changed).getAllByRole("option");
     // Counted later less earlier: training made every token half a nat less surprising, the bottom of a scale of ±0.5.
     expect(tokens[2]).toHaveClass("token--div-0");
@@ -289,7 +289,7 @@ describe("Surprise", () => {
     const requests: SurpriseRequest[] = [];
     fakeFetch(routes(requests));
     const { client } = renderAt(`/explore?run=${NEW}&step=200&scmp=${NEW}:100`);
-    await strip("Tokens of the text, shaded by the change in surprise");
+    await strip("Tokens of the text shaded by the change in surprise");
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Checkpoint" }), "100");
     await strip();
     expect(requests.at(-1)).toEqual({ run_id: NEW, step: 100, text: PREVIEW });
@@ -308,7 +308,7 @@ describe("Surprise", () => {
         ? new Promise(() => undefined) : surpriseRoute(requests)(init),
     }));
     renderAt(`/explore?run=${NEW}&scmp=${NEW}:100`);
-    await strip("Tokens of the text, shaded by the change in surprise");
+    await strip("Tokens of the text shaded by the change in surprise");
     const view = within(await panel());
     await userEvent.selectOptions(view.getByRole("combobox", { name: "Second run" }), other);
     expect(await view.findByText(/Scoring every token/)).toBeInTheDocument();
@@ -339,7 +339,7 @@ describe("Surprise", () => {
     await act(async () => release());
     expect(view.getByLabelText("Second run")).toHaveValue("");
     expect(view.queryByText(/Change in the mean/)).toBeNull();
-    expect(view.getByRole("listbox", { name: "Tokens of the text, shaded by surprise" })).toBeInTheDocument();
+    expect(view.getByRole("listbox", { name: "Tokens of the text shaded by surprise" })).toBeInTheDocument();
   });
 
   it("shows a failed validation read and retries the same source", async () => {

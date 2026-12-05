@@ -1,72 +1,18 @@
 {
- "web/src/features/datasets/ArchiveUpload.tsx :: ArchiveUpload :: button :: Select all readable files": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Ticks every readable file in the ZIP list; nothing is copied until the Add button."
- },
- "web/src/features/datasets/ArchiveUpload.tsx :: ArchiveUpload :: button :: Clear selection": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Clears every tick in the ZIP list; nothing is copied or removed."
- },
- "web/src/features/datasets/DatasetBuild.tsx :: DatasetActions :: button :: Keep dataset": {
-  "count": 1,
-  "reason": "disclosure",
-  "why": "Closes the deletion question without deleting anything."
- },
- "web/src/features/datasets/DatasetList.tsx :: DatasetList :: button :: New dataset": {
-  "count": 1,
-  "reason": "disclosure",
-  "why": "Opens the empty new dataset form; nothing is sent until Make dataset."
- },
- "web/src/features/datasets/DatasetList.tsx :: DatasetList :: button :: Try the built-in sample": {
-  "count": 1,
-  "reason": "disclosure",
-  "why": "Opens the new dataset form with the built-in sample already added; nothing is sent until Make dataset."
- },
- "web/src/features/datasets/DatasetOrigins.tsx :: VisitedPages :: button :: Show more pages": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows 25 more of the visited pages already loaded with the dataset."
- },
- "web/src/features/datasets/DataViewer.tsx :: PageEncoding :: button :: Read selected source piece": {
-  "count": 1,
-  "reason": "navigation",
-  "why": "Moves focus to the piece inspector, which already shows the chosen piece."
- },
- "web/src/features/datasets/DataViewer.tsx :: SplitPages :: button :: Previous page": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Reads the previous 512-character page of the same split from the lab's server; read only."
- },
- "web/src/features/datasets/DataViewer.tsx :: SplitPages :: button :: Next page": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Reads the next 512-character page of the same split from the lab's server; read only."
- },
- "web/src/features/datasets/DataViewer.tsx :: SplitPages :: button :: Back to first page": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Reads the first page of the split again after an error; read only."
- },
- "web/src/features/datasets/NewDatasetForm.tsx :: NewDatasetForm :: button :: Choose replacement files": {
-  "count": 1,
-  "reason": "navigation",
-  "why": "Switches the source form to Upload files or ZIP so you can choose a replacement file; nothing is sent until you choose one."
- },
- "web/src/features/datasets/PipelineConversion.tsx :: PipelineConversion :: button :: Keep text files": {
-  "count": 1,
-  "reason": "disclosure",
-  "why": "Closes the removal question without deleting anything."
- },
- "web/src/features/datasets/Stats.tsx :: Rows :: button :: Previous": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the previous 50 rows of a list already loaded."
- },
- "web/src/features/datasets/Stats.tsx :: Rows :: button :: Next": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the next 50 rows of a list already loaded."
- }
+ "web/src/features/datasets/ArchiveUpload.tsx :: ArchiveUpload :: button :: Select all readable files": { "count": 1, "reason": "selection", "why": "Ticks every readable file in the ZIP list; nothing is copied until the Add button." },
+ "web/src/features/datasets/ArchiveUpload.tsx :: ArchiveUpload :: button :: Clear selection": { "count": 1, "reason": "selection", "why": "Clears every tick in the ZIP list; nothing is copied or removed." },
+ "web/src/features/datasets/DatasetBuild.tsx :: DatasetActions :: button :: Keep dataset": { "count": 1, "reason": "disclosure", "why": "Closes the deletion question without deleting anything." },
+ "web/src/features/datasets/DatasetList.tsx :: DatasetList :: button :: New dataset": { "count": 1, "reason": "disclosure", "why": "Opens the empty new dataset form; nothing is sent until Make dataset." },
+ "web/src/features/datasets/DatasetList.tsx :: DatasetList :: button :: Try the built-in sample": { "count": 1, "reason": "disclosure", "why": "Opens the new dataset form with the built-in sample already added; nothing is sent until Make dataset." },
+ "web/src/features/datasets/DatasetOrigins.tsx :: VisitedPages :: button :: Show more pages": { "count": 1, "reason": "paging", "why": "Shows 25 more of the visited pages already loaded with the dataset." },
+ "web/src/features/datasets/DataViewer.tsx :: PageEncoding :: button :: Read selected source piece": { "count": 1, "reason": "navigation", "why": "Moves focus to the piece inspector, which already shows the chosen piece." },
+ "web/src/features/datasets/DataViewer.tsx :: SplitPages :: button :: Previous page": { "count": 1, "reason": "paging", "why": "Reads the previous 512-character page of the same split from the lab's server; read only." },
+ "web/src/features/datasets/DataViewer.tsx :: SplitPages :: button :: Next page": { "count": 1, "reason": "paging", "why": "Reads the next 512-character page of the same split from the lab's server; read only." },
+ "web/src/features/datasets/DataViewer.tsx :: SplitPages :: button :: Back to first page": { "count": 1, "reason": "paging", "why": "Reads the first page of the split again after an error; read only." },
+ "web/src/features/datasets/NewDatasetForm.tsx :: NewDatasetForm :: button :: Choose replacement files": { "count": 1, "reason": "navigation", "why": "Switches the source form to Upload files or ZIP so you can choose a replacement file; nothing is sent until you choose one." },
+ "web/src/features/datasets/PipelineConversion.tsx :: PipelineConversion :: button :: Keep text files": { "count": 1, "reason": "disclosure", "why": "Closes the removal question without deleting anything." },
+ "web/src/features/datasets/Stats.tsx :: Rows :: button :: Previous": { "count": 1, "reason": "paging", "why": "Shows the previous 50 rows of a list already loaded." },
+ "web/src/features/datasets/Stats.tsx :: Rows :: button :: Next": { "count": 1, "reason": "paging", "why": "Shows the next 50 rows of a list already loaded." },
+ "web/src/features/datasets/PipelineCleaning.tsx :: PipelineCleaning :: button :: (labelled inside: each row of Passages before and after each cleaning step)": { "count": 1, "reason": "selection", "why": "Chooses which cleaning rule's recorded counts and examples are shown below the bars; nothing is computed or saved." },
+ "web/src/features/datasets/AllSavedText.tsx :: AllSavedText :: button :: {state ? \"Back to pages\" : \"Show all saved text\"}": { "count": 1, "reason": "view", "why": "Reads the dataset's saved training and held-back text from this lab's own server and shows it in one view, or goes back to the pages; nothing is changed or saved." }
 }

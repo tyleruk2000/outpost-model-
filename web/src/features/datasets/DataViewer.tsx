@@ -82,7 +82,7 @@ function PageEncoding({ tokeniser, answer, excerpt, origin, noun }: {
     <p className="section__note">A token is one piece of text. Choose a piece to highlight its place in the saved text.</p>
     <p aria-live="polite">{formatCount(answer.tokens.length)} {answer.tokens.length === 1 ? "token" : "tokens"} on this {noun}
       {answer.unknown.length > 0 && <> · {formatCount(answer.unknown.length)} unknown</>}</p>
-    <div className="data-viewer__pieces"><TokenStrip label={`Token pieces on this ${noun}`}
+    <div className="data-viewer__pieces"><TokenStrip label="Token pieces" qualifier={`on this ${noun}`} explain="datasets.viewer.piece"
       tokens={answer.tokens.map(displayPiece)} marks={marks} selected={selected}
       isPartial={token => answer.revision === origin.revision && pieceIsPartial(origin.graph, token)}
       onSelect={index => {
@@ -134,7 +134,7 @@ function OriginPage({ page, tokeniser, split, origin }: {
         setSegment(Number(event.target.value));
       }}>
         <option value={-1}>Whole page</option>
-        {page.segments.map((part, index) => <option key={part.kind === "document"
+        {(page.segments ?? []).map((part, index) => <option key={part.kind === "document"
           ? `${part.source_index}/${part.doc_index}/${part.start}` : `${part.kind}/${part.start}`} value={index}>
           {part.kind === "document" ? documentLabel(part.document, origin.dataset, part.source_index, part.doc_index)
             : part.kind === "separator" ? "Inserted blank lines" : `Saved ${splitName} text`}

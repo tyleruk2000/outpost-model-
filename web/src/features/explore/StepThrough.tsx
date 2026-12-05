@@ -267,7 +267,7 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, arch, pr
       {error ? <ErrorState error={error} /> : null}
 
       <div className="step-strip">
-        <TokenStrip tokens={tokens} marks={marksOf(state)} selected={selected} onSelect={choose} label="The text so far" />
+        <TokenStrip tokens={tokens} marks={marksOf(state)} selected={selected} onSelect={choose} explain="explore.step.moment" label="The text so far" />
         <p className="explore-panel__note">
           {state.steps.length === 0
             ? "Only the prompt so far. Next token adds one."
@@ -289,6 +289,7 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, arch, pr
           <BarList
             items={shown.candidates.map((candidate) => ({ key: candidate.id, label: visibleText(candidate.text) || "∅", value: candidate.prob }))}
             label={`Candidates at step ${shown.index + 1}`}
+            action="explore.step.branch"
             max={shown.candidates[0]?.prob ?? 1}
             format={formatProbability}
             selected={chosenCandidate >= 0 ? chosenCandidate : undefined}

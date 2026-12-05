@@ -30,6 +30,5 @@
    "connectsOut": false,
    "source": "web/src/features/guides/GuideMarkdown.tsx GuideCode (navigator.clipboard.writeText)"
   }
- },
- "drafts": []
+ }
 }

@@ -394,6 +394,5 @@
    "connectsOut": false,
    "source": "web/src/features/ngram/HeldBackScores.tsx score; server/modellab/ngram/evaluation.py evaluate_saved"
   }
- },
- "drafts": []
+ }
 }

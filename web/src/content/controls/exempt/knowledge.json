@@ -1,242 +1,51 @@
 {
- "web/src/features/knowledge/Answers.tsx :: Baseline :: button :: Rank {item.rank} · {item.score?.toLocaleString(\"en-GB\", { maximumFractionDigits:}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which saved top passage is shown below."
- },
- "web/src/features/knowledge/Answers.tsx :: Baseline :: button :: Inspect search score": {
-  "count": 1,
-  "reason": "navigation",
-  "why": "Moves to the Find passages stage with this passage inspected. Nothing is run again."
- },
- "web/src/features/knowledge/Answers.tsx :: Reading :: button :: {confirmed ? \"Read exact input for\" : \"Read input preview for} {armTitle[arm.name]}": {
-  "count": 1,
-  "reason": "view",
-  "why": "Opens the saved input reader further down this page for that arm. It reads saved evidence only."
- },
- "web/src/features/knowledge/Answers.tsx :: Reading :: button :: Read passage [ {item.marker} ]": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Shows the saved passage that this marker names."
- },
- "web/src/features/knowledge/Answers.tsx :: Reading :: button :: Read omitted passage [ {item.marker} ]": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Shows the saved passage that this marker names."
- },
- "web/src/features/knowledge/Answers.tsx :: Reading :: button :: Inspect this passage in search": {
-  "count": 1,
-  "reason": "navigation",
-  "why": "Moves to the Find passages stage with this passage inspected. Nothing is run again."
- },
- "web/src/features/knowledge/Answers.tsx :: Answers :: button :: Read input preview for {armTitle[name]}": {
-  "count": 1,
-  "reason": "view",
-  "why": "Opens the saved input reader further down this page for that arm. It reads saved evidence only."
- },
- "web/src/features/knowledge/changedNote/ChangedNoteLesson.tsx :: Experiment :: button :: Draft the edited edition": {
-  "count": 1,
-  "reason": "disclosure",
-  "why": "Shows the next step of the lesson, the edited edition panel. It imports and saves nothing."
- },
- "web/src/features/knowledge/changedNote/ChangedNoteLesson.tsx :: Experiment :: button :: Try removing Falcon from a new draft": {
-  "count": 1,
-  "reason": "disclosure",
-  "why": "Shows the next step of the lesson, the deletion edition panel. It imports and saves nothing."
- },
- "web/src/features/knowledge/changedNote/Readings.tsx :: Reopen :: button :: Read both private attempts": {
-  "count": 1,
-  "reason": "view",
-  "why": "Reads the two saved attempts and their search and snapshot, and shows them side by side. It changes nothing."
- },
- "web/src/features/knowledge/changedNote/Trial.tsx :: Trial :: button :: Continue with saved search evidence": {
-  "count": 1,
-  "reason": "navigation",
-  "why": "Moves the lesson to its next step with this arm's saved search. It saves nothing more."
- },
- "web/src/features/knowledge/History.tsx :: CollectionPage :: button :: {`Previous ${labels[collection].toLowerCase()}`}": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the previous page of saved items."
- },
- "web/src/features/knowledge/History.tsx :: CollectionPage :: button :: {`Next ${labels[collection].toLowerCase()}`}": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the next page of saved items."
- },
- "web/src/features/knowledge/History.tsx :: History :: button :: Compare three saved searches": {
-  "count": 1,
-  "reason": "view",
-  "why": "Opens the side-by-side review of the three saved searches already chosen. It runs no search or model."
- },
- "web/src/features/knowledge/History.tsx :: History :: button :: Compare two saved attempts": {
-  "count": 1,
-  "reason": "view",
-  "why": "Opens the table comparing the two saved attempts already chosen. It runs no model."
- },
- "web/src/features/knowledge/KnowledgeScreen.tsx :: Workspace :: button :: {`${item.name} stage`}": {
-  "count": 1,
-  "reason": "navigation",
-  "why": "Moves to that stage of the lab."
- },
- "web/src/features/knowledge/KnowledgeScreen.tsx :: Workspace :: button :: Continue to search": {
-  "count": 1,
-  "reason": "navigation",
-  "why": "Moves to the Find passages stage."
- },
- "web/src/features/knowledge/KnowledgeScreen.tsx :: Workspace :: button :: Try another answer model": {
-  "count": 1,
-  "reason": "navigation",
-  "why": "Moves back to the Build model input stage."
- },
- "web/src/features/knowledge/MiniLMEvidence.tsx :: PageNav :: button :: Previous {label}": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the previous page of saved rows."
- },
- "web/src/features/knowledge/MiniLMEvidence.tsx :: PageNav :: button :: Next {label}": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the next page of saved rows."
- },
- "web/src/features/knowledge/MiniLMEvidence.tsx :: MiniLMEvidenceView :: button :: {i + 1}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which saved row is highlighted."
- },
- "web/src/features/knowledge/practice/PracticeScreen.tsx :: PracticeHome :: button :: Open recorded example": {
-  "count": 1,
-  "reason": "view",
-  "why": "Reads the recorded example that ships with the lab and shows it. It runs no model."
- },
- "web/src/features/knowledge/practice/PracticeScreen.tsx :: AnswerReading :: button :: Read cited passage [ {row.marker} ]": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Opens the passage that this marker names."
- },
- "web/src/features/knowledge/practice/RankMovement.tsx :: PassageDiagram :: button :: {`${stage} ${rank}: ${path.note.title}`}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which passage the diagram describes."
- },
- "web/src/features/knowledge/Preparation.tsx :: SnapshotEvidence :: button :: {i + 1}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which saved row is highlighted."
- },
- "web/src/features/knowledge/Projection.tsx :: Projection :: button :: Inspect {short(point.chunk_id)}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which passage is inspected."
- },
- "web/src/features/knowledge/Projection.tsx :: Projection :: button :: 2D passage map": {
-  "count": 1,
-  "reason": "view",
-  "why": "Draws the saved map on two axes."
- },
- "web/src/features/knowledge/Projection.tsx :: Projection :: button :: 3D passage map": {
-  "count": 1,
-  "reason": "view",
-  "why": "Draws the saved map on three axes."
- },
- "web/src/features/knowledge/Projection.tsx :: Projection :: button :: {`${description} on the ${in3D ? \"3D \" : \"\"}map`}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which passage is inspected."
- },
- "web/src/features/knowledge/Projection.tsx :: Projection :: button :: Inspect mapped {point.rank === null ? short(point.chunk_id) : `rank ${point.}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which passage is inspected."
- },
- "web/src/features/knowledge/Projection.tsx :: Pages :: button :: Previous mapped passages": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the previous page of the map coordinates table."
- },
- "web/src/features/knowledge/Projection.tsx :: Pages :: button :: Next mapped passages": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the next page of the map coordinates table."
- },
- "web/src/features/knowledge/PromptEvidence.tsx :: PromptEvidence :: button :: {armTitle[item.name]}": {
-  "count": 1,
-  "reason": "view",
-  "why": "Chooses which arm of the saved input is shown."
- },
- "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: {label(item)}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which segment of the input is described."
- },
- "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: Inspect this passage in search": {
-  "count": 1,
-  "reason": "navigation",
-  "why": "Moves to the Find passages stage with this passage inspected. Nothing is run again."
- },
- "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: {`Input token ${index + 1}, ID ${item.id}`}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which input token, and its segment, is highlighted."
- },
- "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: Previous tokens": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the previous page of input tokens."
- },
- "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: Next tokens": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the next page of input tokens."
- },
- "web/src/features/knowledge/Retrieval.tsx :: Retrieval :: button :: Build model input": {
-  "count": 1,
-  "reason": "navigation",
-  "why": "Moves to the Build model input stage."
- },
- "web/src/features/knowledge/RetrievalEvidence.tsx :: Dense :: button :: {`Inspect coordinate ${i + 1}`}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which coordinate is described."
- },
- "web/src/features/knowledge/RetrievalEvidence.tsx :: Dense :: button :: {i + 1}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which saved row is highlighted."
- },
- "web/src/features/knowledge/RetrievalEvidence.tsx :: RetrievalEvidence :: button :: Inspect {item.rank !== null ? `rank ${item.rank}` : short(item.chunk_}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which ranked passage is shown below."
- },
- "web/src/features/knowledge/RetrievalEvidence.tsx :: RetrievalEvidence :: button :: Previous ranks": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the previous page of ranks."
- },
- "web/src/features/knowledge/RetrievalEvidence.tsx :: RetrievalEvidence :: button :: Next ranks": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the next page of ranks."
- },
- "web/src/features/knowledge/SearchComparison.tsx :: RankReview :: button :: Inspect {short(chunk.id)}": {
-  "count": 1,
-  "reason": "selection",
-  "why": "Chooses which passage is described."
- },
- "web/src/features/knowledge/SearchComparison.tsx :: RankReview :: button :: Previous comparison passages": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the previous page of passages."
- },
- "web/src/features/knowledge/SearchComparison.tsx :: RankReview :: button :: Next comparison passages": {
-  "count": 1,
-  "reason": "paging",
-  "why": "Shows the next page of passages."
- },
- "web/src/features/knowledge/Teaching.tsx :: Teaching :: button :: {item}": {
-  "count": 1,
-  "reason": "view",
-  "why": "Beginner, Technical and Developer change how much detail the page shows. Nothing is computed or saved."
- }
+ "web/src/features/knowledge/Answers.tsx :: Baseline :: button :: Rank {item.rank} · {item.score?.toLocaleString(\"en-GB\", { maximumFractionDigits:}": { "count": 1, "reason": "selection", "why": "Chooses which saved top passage is shown below." },
+ "web/src/features/knowledge/Answers.tsx :: Baseline :: button :: Inspect search score": { "count": 1, "reason": "navigation", "why": "Moves to the Find passages stage with this passage inspected. Nothing is run again." },
+ "web/src/features/knowledge/Answers.tsx :: Reading :: button :: {confirmed ? \"Read exact input for\" : \"Read input preview for} {armTitle[arm.name]}": { "count": 1, "reason": "view", "why": "Opens the saved input reader further down this page for that arm. It reads saved evidence only." },
+ "web/src/features/knowledge/Answers.tsx :: Reading :: button :: Read passage [ {item.marker} ]": { "count": 1, "reason": "selection", "why": "Shows the saved passage that this marker names." },
+ "web/src/features/knowledge/Answers.tsx :: Reading :: button :: Read omitted passage [ {item.marker} ]": { "count": 1, "reason": "selection", "why": "Shows the saved passage that this marker names." },
+ "web/src/features/knowledge/Answers.tsx :: Reading :: button :: Inspect this passage in search": { "count": 1, "reason": "navigation", "why": "Moves to the Find passages stage with this passage inspected. Nothing is run again." },
+ "web/src/features/knowledge/Answers.tsx :: Answers :: button :: Read input preview for {armTitle[name]}": { "count": 1, "reason": "view", "why": "Opens the saved input reader further down this page for that arm. It reads saved evidence only." },
+ "web/src/features/knowledge/changedNote/ChangedNoteLesson.tsx :: Experiment :: button :: Draft the edited edition": { "count": 1, "reason": "disclosure", "why": "Shows the next step of the lesson, the edited edition panel. It imports and saves nothing." },
+ "web/src/features/knowledge/changedNote/ChangedNoteLesson.tsx :: Experiment :: button :: Try removing Falcon from a new draft": { "count": 1, "reason": "disclosure", "why": "Shows the next step of the lesson, the deletion edition panel. It imports and saves nothing." },
+ "web/src/features/knowledge/changedNote/Readings.tsx :: Reopen :: button :: Read both private attempts": { "count": 1, "reason": "view", "why": "Reads the two saved attempts and their search and snapshot, and shows them side by side. It changes nothing." },
+ "web/src/features/knowledge/changedNote/Trial.tsx :: Trial :: button :: Continue with saved search evidence": { "count": 1, "reason": "navigation", "why": "Moves the lesson to its next step with this arm's saved search. It saves nothing more." },
+ "web/src/features/knowledge/History.tsx :: CollectionPage :: button :: {`Previous ${labels[collection].toLowerCase()}`}": { "count": 1, "reason": "paging", "why": "Shows the previous page of saved items." },
+ "web/src/features/knowledge/History.tsx :: CollectionPage :: button :: {`Next ${labels[collection].toLowerCase()}`}": { "count": 1, "reason": "paging", "why": "Shows the next page of saved items." },
+ "web/src/features/knowledge/History.tsx :: History :: button :: Compare three saved searches": { "count": 1, "reason": "view", "why": "Opens the side-by-side review of the three saved searches already chosen. It runs no search or model." },
+ "web/src/features/knowledge/History.tsx :: History :: button :: Compare two saved attempts": { "count": 1, "reason": "view", "why": "Opens the table comparing the two saved attempts already chosen. It runs no model." },
+ "web/src/features/knowledge/KnowledgeScreen.tsx :: Workspace :: button :: {`${item.name} stage`}": { "count": 1, "reason": "navigation", "why": "Moves to that stage of the lab." },
+ "web/src/features/knowledge/KnowledgeScreen.tsx :: Workspace :: button :: Continue to search": { "count": 1, "reason": "navigation", "why": "Moves to the Find passages stage." },
+ "web/src/features/knowledge/KnowledgeScreen.tsx :: Workspace :: button :: Try another answer model": { "count": 1, "reason": "navigation", "why": "Moves back to the Build model input stage." },
+ "web/src/features/knowledge/MiniLMEvidence.tsx :: PageNav :: button :: Previous {label}": { "count": 1, "reason": "paging", "why": "Shows the previous page of saved rows." },
+ "web/src/features/knowledge/MiniLMEvidence.tsx :: PageNav :: button :: Next {label}": { "count": 1, "reason": "paging", "why": "Shows the next page of saved rows." },
+ "web/src/features/knowledge/MiniLMEvidence.tsx :: MiniLMEvidenceView :: button :: {i + 1}": { "count": 1, "reason": "selection", "why": "Chooses which saved row is highlighted." },
+ "web/src/features/knowledge/practice/PracticeScreen.tsx :: PracticeHome :: button :: Open recorded example": { "count": 1, "reason": "view", "why": "Reads the recorded example that ships with the lab and shows it. It runs no model." },
+ "web/src/features/knowledge/practice/PracticeScreen.tsx :: AnswerReading :: button :: Read cited passage [ {row.marker} ]": { "count": 1, "reason": "selection", "why": "Opens the passage that this marker names." },
+ "web/src/features/knowledge/practice/RankMovement.tsx :: PassageDiagram :: button :: {`${stage} ${rank}: ${path.note.title}`}": { "count": 1, "reason": "selection", "why": "Chooses which passage the diagram describes." },
+ "web/src/features/knowledge/Preparation.tsx :: SnapshotEvidence :: button :: {i + 1}": { "count": 1, "reason": "selection", "why": "Chooses which saved row is highlighted." },
+ "web/src/features/knowledge/Projection.tsx :: Projection :: button :: Inspect {short(point.chunk_id)}": { "count": 1, "reason": "selection", "why": "Chooses which passage is inspected." },
+ "web/src/features/knowledge/Projection.tsx :: Projection :: button :: 2D passage map": { "count": 1, "reason": "view", "why": "Draws the saved map on two axes." },
+ "web/src/features/knowledge/Projection.tsx :: Projection :: button :: 3D passage map": { "count": 1, "reason": "view", "why": "Draws the saved map on three axes." },
+ "web/src/features/knowledge/Projection.tsx :: Projection :: button :: {`${description} on the ${in3D ? \"3D \" : \"\"}map`}": { "count": 1, "reason": "selection", "why": "Chooses which passage is inspected." },
+ "web/src/features/knowledge/Projection.tsx :: Projection :: button :: Inspect mapped {point.rank === null ? short(point.chunk_id) : `rank ${point.}": { "count": 1, "reason": "selection", "why": "Chooses which passage is inspected." },
+ "web/src/features/knowledge/Projection.tsx :: Pages :: button :: Previous mapped passages": { "count": 1, "reason": "paging", "why": "Shows the previous page of the map coordinates table." },
+ "web/src/features/knowledge/Projection.tsx :: Pages :: button :: Next mapped passages": { "count": 1, "reason": "paging", "why": "Shows the next page of the map coordinates table." },
+ "web/src/features/knowledge/PromptEvidence.tsx :: PromptEvidence :: button :: {armTitle[item.name]}": { "count": 1, "reason": "view", "why": "Chooses which arm of the saved input is shown." },
+ "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: {label(item)}": { "count": 1, "reason": "selection", "why": "Chooses which segment of the input is described." },
+ "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: Inspect this passage in search": { "count": 1, "reason": "navigation", "why": "Moves to the Find passages stage with this passage inspected. Nothing is run again." },
+ "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: {`Input token ${index + 1}, ID ${item.id}`}": { "count": 1, "reason": "selection", "why": "Chooses which input token, and its segment, is highlighted." },
+ "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: Previous tokens": { "count": 1, "reason": "paging", "why": "Shows the previous page of input tokens." },
+ "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: Next tokens": { "count": 1, "reason": "paging", "why": "Shows the next page of input tokens." },
+ "web/src/features/knowledge/Retrieval.tsx :: Retrieval :: button :: Build model input": { "count": 1, "reason": "navigation", "why": "Moves to the Build model input stage." },
+ "web/src/features/knowledge/RetrievalEvidence.tsx :: Dense :: button :: {`Inspect coordinate ${i + 1}`}": { "count": 1, "reason": "selection", "why": "Chooses which coordinate is described." },
+ "web/src/features/knowledge/RetrievalEvidence.tsx :: Dense :: button :: {i + 1}": { "count": 1, "reason": "selection", "why": "Chooses which saved row is highlighted." },
+ "web/src/features/knowledge/RetrievalEvidence.tsx :: RetrievalEvidence :: button :: Inspect {item.rank !== null ? `rank ${item.rank}` : short(item.chunk_}": { "count": 1, "reason": "selection", "why": "Chooses which ranked passage is shown below." },
+ "web/src/features/knowledge/RetrievalEvidence.tsx :: RetrievalEvidence :: button :: Previous ranks": { "count": 1, "reason": "paging", "why": "Shows the previous page of ranks." },
+ "web/src/features/knowledge/RetrievalEvidence.tsx :: RetrievalEvidence :: button :: Next ranks": { "count": 1, "reason": "paging", "why": "Shows the next page of ranks." },
+ "web/src/features/knowledge/SearchComparison.tsx :: RankReview :: button :: Inspect {short(chunk.id)}": { "count": 1, "reason": "selection", "why": "Chooses which passage is described." },
+ "web/src/features/knowledge/SearchComparison.tsx :: RankReview :: button :: Previous comparison passages": { "count": 1, "reason": "paging", "why": "Shows the previous page of passages." },
+ "web/src/features/knowledge/SearchComparison.tsx :: RankReview :: button :: Next comparison passages": { "count": 1, "reason": "paging", "why": "Shows the next page of passages." },
+ "web/src/features/knowledge/Teaching.tsx :: Teaching :: button :: {item}": { "count": 1, "reason": "view", "why": "Beginner, Technical and Developer change how much detail the page shows. Nothing is computed or saved." },
+ "web/src/features/knowledge/History.tsx :: EvidenceActions :: button :: Review deletion": { "count": 1, "reason": "disclosure", "why": "Reads from the lab's own server what deleting this saved item would remove, and shows it with a confirmation; nothing is deleted until Delete is confirmed." }
 }

@@ -13,6 +13,8 @@ const LESSON_SOURCE = "web/src/features/learn/tokeniserLessonApi.ts runTokeniser
 const LESSON_LIMIT = "1 to 120 characters (code points, so an emoji counts as one). The form counts as you type and disables the button outside that range; the server refuses the same (LessonRequest in server/modellab/tokenisers/routes.py) and refuses a request body over 4,096 bytes.";
 const NEURON_SOURCE = "web/src/features/learn/CheckpointLesson.tsx Experiment; server/modellab/inspect/neuron_lesson.py calculate";
 const VIEW_ONLY = "A choice of what to show from a result already calculated, not an amount.";
+const STRIP_KEYS = ["Arrow keys, Home and End", "Move between pieces; nothing is chosen until Enter or Space."] as const;
+const NOTHING_SENT = "Nothing is sent to the server: the lesson's result already in the page is shown again.";
 
 export const learnControls = {
   // Text and tokenisation: "Build two tokenisers".
@@ -110,6 +112,73 @@ export const learnControls = {
     noTermReason: "The lesson's name for one match of the trainer's chunking pattern; it has no wider name.",
     notMeasured: VIEW_ONLY,
     source: "web/src/features/learn/TokeniserLessonTrace.tsx OccurrenceSelect; server/modellab/tokenisers/lesson.py _source_occurrences",
+  },
+
+  // The token strips of the lesson (TokeniserLessonSteps.tsx).
+  "learn.tokeniser.character_row": {
+    kind: "setting",
+    label: "Character vocabulary",
+    short: "Chooses one row of the fitted character vocabulary and highlights every place that character occurs in the practice text, with its ID, code point and bytes.",
+    choices: [
+      ["Choose a row (click, Enter or Space)", "Says how many practice-text characters use that ID, highlights them in the practice text, and shows the first one's code point and UTF-8 bytes under See the character as numbers."],
+      ["ID 0, the unknown row", "Says that ID 0 stands for any unseen character and highlights nothing, since no practice-text character uses it."],
+      STRIP_KEYS,
+    ],
+    defaultValue: "The row of the practice text's first character",
+    defaultWhy: `${NO_REASON} Observed, not a reason: the code starts on the first row other than ID 0 whose text is the practice text's first character (web/src/features/learn/TokeniserLessonSteps.tsx CharacterVocabulary).`,
+    range: `Every row of the character vocabulary: ID 0 for unknown characters, then one row per distinct character of the practice text, in Unicode order. ${NOTHING_SENT}`,
+    term: null,
+    noTermReason: "A choice of which vocabulary row to show; it has no wider name.",
+    notMeasured: VIEW_ONLY,
+    source: "web/src/features/learn/TokeniserLessonSteps.tsx CharacterVocabulary; web/src/features/learn/TokeniserLessonTrace.tsx SourceTrace, CharacterNumbers",
+  },
+  "learn.tokeniser.final_piece": {
+    kind: "setting",
+    label: "Final pieces in the selected practice group",
+    short: "Chooses one of the byte-pair pieces this practice group ended as, and draws how its bytes were joined rule by rule, with those bytes highlighted in the practice text.",
+    choices: [
+      ["Choose a piece (click, Enter or Space)", "Shows the piece's ID and byte range, and under How this piece was put together a tree from its starting bytes through each join rule that built it."],
+      STRIP_KEYS,
+    ],
+    defaultValue: "The group's first piece",
+    defaultWhy: `${NO_REASON} Observed, not a reason: choosing another group in Inspect a source group starts again at its first piece (web/src/features/learn/TokeniserLessonSteps.tsx ReadVocabularies).`,
+    range: `The final pieces of the group chosen in Inspect a source group, in text order: a single piece when the rules joined the whole group, one piece per byte when no rule applied. ${NOTHING_SENT}`,
+    term: null,
+    noTermReason: "A choice of which piece to trace; it has no wider name. The joining itself is byte-pair encoding.",
+    notMeasured: VIEW_ONLY,
+    source: "web/src/features/learn/TokeniserLessonSteps.tsx ReadVocabularies; web/src/features/learn/TokeniserLessonTrace.tsx PieceAncestry",
+  },
+  "learn.tokeniser.new_character_piece": {
+    kind: "setting",
+    label: "Character tokens",
+    short: "Chooses one character-tokeniser piece of your new text and shows its ID, its byte range and where it sits in the new text; a character the practice text lacked shows as ID 0.",
+    choices: [
+      ["Choose a piece (click, Enter or Space)", "Highlights that character in your new text, gives its ID and bytes, and says whether the practice vocabulary had it or it became ID 0. A byte-pair piece chosen before is no longer chosen."],
+      STRIP_KEYS,
+    ],
+    defaultValue: "Nothing chosen: your new text is shown before cutting",
+    defaultWhy: `${NO_REASON} Observed, not a reason: each new encoding draws both strips afresh with no piece chosen (web/src/features/learn/TokeniserLessonSteps.tsx ComparedTokens).`,
+    range: `One piece per character of the new text. One piece is chosen at a time across this strip and Byte-pair tokens. ${NOTHING_SENT}`,
+    term: null,
+    noTermReason: "A choice of which piece to show; it has no wider name.",
+    notMeasured: VIEW_ONLY,
+    source: "web/src/features/learn/TokeniserLessonSteps.tsx ComparedTokens; web/src/features/learn/TokeniserLessonTrace.tsx CharacterNumbers",
+  },
+  "learn.tokeniser.new_byte_pair_piece": {
+    kind: "setting",
+    label: "Byte-pair tokens",
+    short: "Chooses one byte-pair piece of your new text and shows how the practice text's join rules built it, and which rules found their pair in its group.",
+    choices: [
+      ["Choose a piece (click, Enter or Space)", "Draws the piece's tree of joins with its bytes highlighted in your new text, and, when there are rules, lists under See which rules applied in this new-text group whether each rule's two IDs were neighbours there. A character piece chosen before is no longer chosen."],
+      STRIP_KEYS,
+    ],
+    defaultValue: "Nothing chosen: your new text is shown before cutting",
+    defaultWhy: `${NO_REASON} Observed, not a reason: each new encoding draws both strips afresh with no piece chosen (web/src/features/learn/TokeniserLessonSteps.tsx ComparedTokens).`,
+    range: `One entry per byte-pair piece of the new text. One piece is chosen at a time across this strip and Character tokens. ${NOTHING_SENT}`,
+    term: null,
+    noTermReason: "A choice of which piece to trace; it has no wider name. The joining itself is byte-pair encoding.",
+    notMeasured: VIEW_ONLY,
+    source: "web/src/features/learn/TokeniserLessonSteps.tsx ComparedTokens, RuleAudit; web/src/features/learn/TokeniserLessonTrace.tsx PieceAncestry",
   },
 
   // Neurons and neural networks: "Calculate one real neuron".

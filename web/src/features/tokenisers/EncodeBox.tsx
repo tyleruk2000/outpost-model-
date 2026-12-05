@@ -110,6 +110,7 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
                 token, encoded: data, index, unknown: data.unknown.includes(index),
               });
             }}
+            explain="tokenisers.detail.new_text_piece"
             label="Tokens of the text"
           />
         </div>

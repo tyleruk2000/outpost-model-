@@ -162,4 +162,20 @@ export const tuningControls = {
     notMeasured: "A choice of what to show.",
     source: "web/src/features/tuning/ChatTuningEvidence.tsx Replies; server/modellab/tuning/chat_comparison.py",
   },
+  "tuning.inspect.position": {
+    kind: "setting",
+    label: "Prepared token positions",
+    short: "Chooses one position of the prepared training row and shows its piece, token ID, stored label, the original bytes it came from and, with a saved step, its measured target probability.",
+    choices: [
+      ["Choose a position (click, Enter or Space)", "Writes the position into the page address (?position=) and shows whether its label is masked (−100) or scored, which prediction scores it (the one at the position before), and the role and source of its bytes. With a saved step open, the target probability and negative log probability recorded at that position are shown when the step saved them."],
+      ["Arrow keys, Home and End", "Move between positions; nothing is chosen until Enter or Space."],
+    ],
+    defaultValue: "The first position of the reply (the row's assistant_start)",
+    defaultWhy: `${NO_REASON} Observed, not a reason: with no position in the address the code shows the row's assistant_start (web/src/features/tuning/ChatTuningEvidence.tsx Tokens), the first reply position.`,
+    range: "Every position of the prepared row, at most 128. The address accepts whole numbers 0 to 127; anything else shows Invalid lesson selection. A position the row does not have says it is unavailable. Choosing sends nothing to the server: the prepared row and the saved step's targets are already in the page.",
+    term: null,
+    noTermReason: "A choice of which prepared position to read; it has no wider name.",
+    notMeasured: "A position, not an amount.",
+    source: "web/src/features/tuning/ChatTuningEvidence.tsx Tokens; web/src/features/tuning/chatTuningPaths.ts lessonSearch",
+  },
 } as const satisfies Record<string, ControlExplanation>;

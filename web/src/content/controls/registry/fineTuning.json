@@ -590,6 +590,5 @@
    "connectsOut": false,
    "source": "web/src/features/fineTuning/gpt2Api.ts continue; server/modellab/fine_tuning/gpt2_training.py"
   }
- },
- "drafts": []
+ }
 }

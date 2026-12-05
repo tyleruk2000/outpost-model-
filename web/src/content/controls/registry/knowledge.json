@@ -1204,6 +1204,5 @@
    "notMeasured": "A view of saved numbers, not an amount to measure.",
    "source": "web/src/features/knowledge/practice/PracticeScreen.tsx AnswerReading"
   }
- },
- "drafts": []
+ }
 }

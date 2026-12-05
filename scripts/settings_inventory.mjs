@@ -63,6 +63,102 @@ export const WRAPPERS = {
   Scrubber: "step scrubber over a run (features/runs/Scrubber.tsx)",
 };
 
+/**
+ * Shared components whose control's meaning depends on the caller: the caller passes
+ * a literal registry id (`explain` for a control, `action` for a button that acts), or,
+ * for buttons only, `noExplain="<reason>"`. The component spreads it on its own element
+ * (`data-explain={explain}`, `data-action={action}`) and draws its help. A use with the
+ * `when` prop is recorded at the call site as the element it draws, so the drift test
+ * checks every caller; the element inside the component itself is marked `passed`.
+ * `LessonTokenStrip` forwards its props to `TokenStrip`.
+ */
+export const PASSED_LINKS = {
+  TokenStrip: { element: "role:listbox", link: "explain", when: "onSelect", file: "web/src/components/TokenStrip.tsx" },
+  LessonTokenStrip: { element: "role:listbox", link: "explain", when: "onSelect", file: "web/src/features/learn/TokeniserLessonTrace.tsx" },
+  BarList: { element: "button", link: "action", when: "onSelect", file: "web/src/components/BarList.tsx" },
+  SignedBars: { element: "button", link: "action", when: "onSelect", file: "web/src/components/SignedBars.tsx" },
+};
+
+/** Words in a click handler that mean the button acts, so it cannot be exempted. */
+const ACTS = /^(mutate|mutation|start|save|delete|remove|create|submit|send|upload|download|import|export|write|reset|clear|stop|cancel|train|copy|apply|rename)$/i;
+const STRING_OR_COMMENT = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+/** A handler's source without comments, and with the text of its strings left out. */
+const codeOnly = (text) => text.replace(STRING_OR_COMMENT, (match, string) => (string ? '""' : " "));
+const wordsOf = (identifier) => identifier.split(/_|(?=[A-Z])/).filter(Boolean);
+
+/**
+ * `code` with the arguments of every React state setter call (`setOpen(…)`) left out:
+ * a setter, and the updater it is given, only compute the next state (React requires an
+ * updater to be pure), so `setWhole(set => { next.delete(i); … })` does not act.
+ */
+function setterArgumentsLeftOut(code) {
+  let out = "";
+  let at = 0;
+  for (const match of code.matchAll(/\bset[A-Z][\w$]*\s*\(/g)) {
+    if (match.index < at) continue;
+    let depth = 1;
+    let end = match.index + match[0].length;
+    for (; end < code.length && depth > 0; end += 1) {
+      if (code[end] === "(") depth += 1;
+      else if (code[end] === ")") depth -= 1;
+    }
+    out += code.slice(at, match.index + match[0].length) + ")";
+    at = end;
+  }
+  return out + code.slice(at);
+}
+
+/**
+ * Whether a click handler's source looks as if it acts. Comments and string contents
+ * are ignored, and identifiers are read whole:
+ * - a function it calls, or the handler itself when it is a bare reference
+ *   (`onClick={save}`), acts when any of its words is an acting verb (`save(`,
+ *   `mutation.mutate(`, `props.onDelete(`, `startRun(`), except a React state setter
+ *   (`setPageStart(`), which only changes what is shown;
+ * - what a state setter is given is left out (`setterArgumentsLeftOut`);
+ * - any other identifier acts when its first word is one (`startRun` passed along),
+ *   but not when it is an object key (`{ cancelRefetch: false }`), and a later word
+ *   does not count (`pageStart`, `byte_start`).
+ */
+export function handlerActs(handler) {
+  const code = setterArgumentsLeftOut(codeOnly(handler));
+  const setter = (name) => /^set[A-Z]/.test(name);
+  const bare = /^\{\s*([\w$.]+)\s*\}$/.exec(code.trim());
+  const called = [...code.matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)].map((match) => match[1]);
+  if ([...called, ...(bare ? bare[1].split(".") : [])].some((name) => !setter(name) && wordsOf(name).some((word) => ACTS.test(word)))) return true;
+  const keys = /(?<=[{,]\s*)[A-Za-z_$][\w$]*(?=\s*:)/g;
+  const referenced = [...code.replace(keys, " ").matchAll(/[A-Za-z_$][\w$]*/g)].map((match) => match[0]);
+  return referenced.some((name) => !setter(name) && ACTS.test(wordsOf(name)[0] ?? ""));
+}
+
+/**
+ * Calls a disclosure or navigation may make and still be left out without a mark. A
+ * helper such as `showCoordinates` or `toggleRow` is not on it, whatever its name: it
+ * may read from the server first, so its button needs a reason or an entry.
+ */
+const QUIET = /^(if|set[A-Z][\w$]*|navigate|focus|blur|preventDefault|stopPropagation|scrollIntoView|requestAnimationFrame)$/;
+
+/**
+ * Whether a handler calls only state setters, `navigate` and focus: a disclosure or
+ * navigation whose handler calls anything else
+ * (reads from the server, `onExplain`) is not left out silently; it needs an entry or
+ * a `data-no-explain` reason.
+ */
+export function handlerQuiet(handler) {
+  const code = setterArgumentsLeftOut(codeOnly(handler));
+  const bare = /^\{\s*([\w$.]+)\s*\}$/.exec(code.trim());
+  if (bare) return QUIET.test(bare[1].split(".").at(-1));
+  return [...code.matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)].every((match) => QUIET.test(match[1]));
+}
+
+/** The source of a JSX attribute's expression, as written (comments kept), or "". */
+function rawAttribute(opening, code, wanted) {
+  const attribute = opening.attributes.find((item) => item.type === "JSXAttribute" && jsxName(item.name) === wanted);
+  const value = attribute?.value;
+  if (!value) return "";
+  return value.type === "JSXExpressionContainer" ? `{${code.slice(value.expression.start, value.expression.end)}}` : code.slice(value.start, value.end);
+}
+
 const ROLES = new Set(["switch", "slider", "checkbox", "radio", "radiogroup", "combobox", "spinbutton", "listbox"]);
 const NATIVE = new Set(["input", "select", "textarea"]);
 
@@ -260,11 +356,51 @@ function scanFile(file) {
         };
         if (kind === "button") {
           record.nav = navReason(a, record.label, onClick);
-          // For the exemption check: a submit button, and what its click handler calls.
+          // For the exemption check: a submit button, what its click handler calls, and
+          // whether that looks as if it acts (comments left out).
+          const handler = rawAttribute(opening, code, "onClick");
           record.submit = a.type === "submit";
-          record.handler = onClick.slice(0, 200);
+          record.handler = squash(codeOnly(handler)).slice(0, 200);
+          record.acts = handlerActs(handler);
+          record.quiet = handlerQuiet(handler);
         }
         if (role) record.role = role;
+        // Inside a component that takes its link from the caller: the callers are checked.
+        const passing = Object.entries(PASSED_LINKS).find(([name, rule]) => rule.file === relative && scope.includes(name) && rule.element === kind);
+        if (passing) {
+          const [, rule] = passing;
+          const link = rule.link === "explain" ? record.explain : record.action;
+          if (link === `{${rule.link}}`) record.passed = true;
+        }
+        records.push(record);
+      }
+      // A use of a component that takes its link from the caller, recorded as the
+      // element it draws, with the caller's literal id (or exemption).
+      const rule = PASSED_LINKS[tag];
+      if (rule && a[rule.when] !== undefined && rule.file !== relative) {
+        const named = typeof a.label === "string" ? a.label : "";
+        const handler = rawAttribute(opening, code, rule.when);
+        const record = {
+          file: relative,
+          line: lineOf(starts, node.start),
+          component: scope.filter((name) => /^[A-Z]/.test(name)).at(-1) ?? scope.at(-1) ?? "(module)",
+          type: rule.element,
+          // A row button is named by its row, so its name is not a fixed label.
+          label: squash(rule.element === "button" ? `(labelled inside: each row of ${named})` : named).slice(0, 120),
+          describedBy: null,
+          inWrapper: false,
+          explain: rule.link === "explain" && a.explain !== undefined ? String(a.explain) : null,
+          action: rule.link === "action" && a.action !== undefined ? String(a.action) : null,
+          exempt: a.noExplain ?? null,
+          passedTo: tag,
+        };
+        if (rule.element === "button") {
+          record.nav = null;
+          record.submit = false;
+          record.handler = squash(codeOnly(handler)).slice(0, 200);
+          record.acts = handlerActs(handler);
+          record.quiet = handlerQuiet(handler);
+        }
         records.push(record);
       }
       if (tag === "label") {
@@ -316,7 +452,13 @@ export function needsExplanation(record) {
   if (record.type === "parse-error") return false; // reported on its own
   if (record.type.startsWith("wrapper:")) return false; // the controls inside it are counted
   if (record.type === "input:hidden") return false;
-  if (record.type === "button" && record.nav && NEVER_ACTS.has(record.nav)) return false;
+  if (record.passed) return false; // each caller is recorded and checked instead
+  // A tab, link, disclosure or navigation whose handler does anything more than show,
+  // hide or go somewhere (a disclosure that downloads at once, a confirmation that
+  // deletes and then navigates, one that reads from the server) still needs an entry,
+  // or a data-no-explain reason.
+  // A tab only switches the panel shown, so it needs only not to act.
+  if (record.type === "button" && record.nav && NEVER_ACTS.has(record.nav) && !record.acts && (record.quiet || record.nav === "tab")) return false;
   return true;
 }
 

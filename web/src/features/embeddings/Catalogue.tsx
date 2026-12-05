@@ -39,7 +39,7 @@ export function Catalogue() {
   const [mode, setMode] = useState<Mode | null>(labelBase ? "jsonl" : previous ? "local" : null);
   const sourceId = useId();
   const sourceChoices = useRef<HTMLDivElement>(null);
-  const [sourceFocusRequest, requestSourceFocus] = useState(0);
+  const [sourceFocusRequest, setSourceFocusRequest] = useState(0);
   useEffect(() => {
     if (!sourceFocusRequest) return;
     const choices = sourceChoices.current;
@@ -89,7 +89,7 @@ export function Catalogue() {
         <button type="button" className="button" disabled={publication.pending}
           aria-controls={sourceId} aria-expanded={advanced} onClick={() => {
             setAdvanced(true);
-            requestSourceFocus(count => count + 1);
+            setSourceFocusRequest(count => count + 1);
           }}>Use my own documents</button>
         <Link className="button" to="/train?kind=embedding">Train an embedding model from scratch</Link>
         <Link className="button" to="/train?kind=minilm">Adapt a pretrained embedding model</Link>

@@ -105,6 +105,5 @@
    "connectsOut": "Only if the request it repeats does; that request's own explanation says where.",
    "source": "web/src/components/StateViews.tsx ErrorState (the retry each screen passes)"
   }
- },
- "drafts": []
+ }
 }

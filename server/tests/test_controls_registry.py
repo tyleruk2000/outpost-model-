@@ -3,14 +3,12 @@
 The web keeps one explanation per control in `web/src/content/controls/` (lab-3uy). The
 Train form draws its fields from each model kind's `settings()`, so the web's own drift
 test cannot see them; this test can. It reads every `registry/<feature>.json`, the
-copies of each feature's entries the web test keeps up to date, and the `serverFields`
-of every `pending/<feature>.json`, the fields still waiting for an explanation, and
-fails when:
+copies of each feature's entries the web test keeps up to date, and fails when:
 
-- a field of any model kind has neither an entry (`train.<kind>.<name>`) nor a place
-  on the pending list;
-- a pending field is no longer a field, or now has an entry (the list only shrinks);
-- an entry names a field the kind does not have;
+- a field of any model kind has no entry (`train.<kind>.<name>`);
+- an entry named like a field (`train.<kind>.<name>`) names a field the kind does not
+  have, unless the web links it by a literal id (a control of the web form itself,
+  listed in the copy's `literal`);
 - an entry's label, default or limits disagree with the server's field.
 """
 
@@ -45,11 +43,12 @@ def _explained() -> dict:
     return entries
 
 
-def _pending_fields() -> set[str]:
+def _literal() -> set[str]:
+    """Ids named like a server field that the web links by a literal id: form controls."""
     return {
         name
-        for path in sorted((CONTROLS / "pending").glob("*.json"))
-        for name in json.loads(path.read_text(encoding="utf-8")).get("serverFields", [])
+        for path in sorted((CONTROLS / "registry").glob("*.json"))
+        for name in json.loads(path.read_text(encoding="utf-8")).get("literal", [])
     }
 
 
@@ -69,23 +68,21 @@ def _number(value: float) -> str:
     return f"{value:f}".rstrip("0").rstrip(".")
 
 
-def test_every_server_field_is_explained_or_pending():
+def test_every_server_field_is_explained():
     fields = _fields()
     assert any(name.startswith("train.gpt.") for name in fields), "no GPT fields found; has the kind moved?"
     explained = _explained()
-    pending = _pending_fields()
-    missing = sorted(name for name in fields if name not in explained and name not in pending)
+    missing = sorted(name for name in fields if name not in explained)
     assert missing == [], "add a registry entry, web/src/content/controls/README.md"
-    stale = sorted(name for name in pending if name not in fields or name in explained)
-    assert stale == [], "remove these from serverFields in pending/<feature>.json"
 
 
 def test_every_train_field_entry_names_a_real_field():
     kinds = {kind.id for kind in _builtin_kinds()}
     fields = _fields()
     explained = _explained()
+    literal = _literal()
     unknown = sorted(name for name in explained
-                     if name.split(".")[0] == "train" and name.split(".")[1] in kinds and name not in fields)
+                     if name.split(".")[0] == "train" and name.split(".")[1] in kinds and name not in fields and name not in literal)
     assert unknown == []
 
 

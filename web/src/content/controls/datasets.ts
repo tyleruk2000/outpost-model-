@@ -219,6 +219,30 @@ export const datasetsControls = {
     notMeasured: NO_EXPERIMENT,
     source: "server/modellab/datasets/cleaning.py Cleaner._drops",
   },
+  "datasets.pipeline.remove_old": {
+    kind: "action",
+    label: "Remove old text files",
+    does: "Asks you to confirm removing the original text files that conversion kept; nothing is deleted until you press Confirm removal.",
+    undo: "Keep text files closes the question and changes nothing.",
+    connectsOut: false,
+    source: "web/src/features/datasets/PipelineConversion.tsx",
+  },
+  "datasets.viewer.piece": {
+    kind: "setting",
+    label: "Token pieces",
+    short: "Choosing a token piece highlights the characters it came from in the saved text, and lets you read that source piece. Nothing is sent to the server.",
+    choices: [
+      ["Choose a piece (click, Enter or Space)", "Marks the piece as chosen and highlights its characters in the saved text beside it."],
+      ["Arrow keys, Home and End", "Move between pieces without choosing one."],
+    ],
+    defaultValue: "No piece chosen",
+    defaultWhy: "The code records no reason for this default.",
+    range: "Any piece of the page or excerpt as last tokenised. A choice made before the tokeniser changed is not shown as chosen.",
+    term: null,
+    noTermReason: "Choosing which token piece to trace is part of this lab's viewer, not a setting with a name elsewhere.",
+    notMeasured: "A choice of what to show, not an amount.",
+    source: "web/src/features/datasets/DataViewer.tsx PageEncoding",
+  },
 } as const satisfies Record<string, ControlExplanation>;
 
 const LOCAL_ADD = "web/src/features/datasets/Sources.tsx LocalSource";

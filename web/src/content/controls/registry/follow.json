@@ -275,6 +275,5 @@
    "notMeasured": "It shows recorded numbers; it measures nothing new.",
    "source": "web/src/features/follow/ArithmeticReadout.tsx ArithmeticReadout; server/modellab/inspect/model_debugger_arithmetic.py"
   }
- },
- "drafts": []
+ }
 }

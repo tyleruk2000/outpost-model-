@@ -34,7 +34,7 @@ export function PredictionVisuals({ trace, position }: { trace: Trace; position:
         key: id, label: <>{tokenText(vocabulary, id)}{id === target && <small>True next token</small>}</>,
         value: previous, compare: next,
       }))}
-      onSelect={index => setChoice(shortlist[index]!.id)} />
+      noExplain="selection" onSelect={index => setChoice(shortlist[index]!.id)} />
     <section className="tiny-cell-facts" aria-label="Selected prediction" aria-live="polite">
       <h5>{tokenText(vocabulary, selected.id)} · Token {selected.id}{selected.id === target ? " · True next token" : ""}</h5>
       <dl><div><dt>Before</dt><dd>{selected.before}</dd></div><div><dt>After</dt><dd>{selected.after}</dd></div></dl>

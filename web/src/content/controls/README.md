@@ -13,7 +13,6 @@ under `web/src/features/` (or `components`, `app`). Everything you touch is your
 | Yours | What it is |
 |---|---|
 | `<feature>.ts` | Your entries. Every id starts `<feature>.` (the test refuses another). |
-| `pending/<feature>.json` | Your controls still waiting (`controls`, and for train `serverFields`). |
 | `exempt/<feature>.json` | Your `data-no-explain` buttons, counted, with the reason. |
 | `registry/<feature>.json` | Generated from your `<feature>.ts` alone; the server test reads it. |
 | `glossary-additions/<feature>.md` | New glossary entries you need (below). |
@@ -28,11 +27,14 @@ say so in your report. Commit only your own paths, by name (`git add <paths>` th
 
 Create `controls/<feature>.ts` if it does not exist and export
 `export const <name>Controls = { … } as const satisfies Record<string, ControlExplanation>;`
-(any name ending in `Controls`; drafts end in `Drafts`). `index.ts` reads every file in
+(any name ending in `Controls`). `index.ts` reads every file in
 this folder, so nothing else needs to change.
 
 Ids are `<feature>.<screen>.<setting>`, such as `chat.sampling.temperature`. A Train
-field the server defines is `train.<kind>.<field name>` (`trainControlId`).
+field the server defines is `train.<kind>.<field name>` (`trainControlId`). A control of
+the Train form itself may use the same shape (`train.minilm.confirm_private`) when it is
+linked by a literal id: the drift test lists those ids in `registry/train.json`
+(`literal`), and the server test checks only the others against the server's fields.
 
 A setting (`kind: "setting"`) needs every field below; TypeScript refuses a missing one
 and the drift test refuses an empty one:
@@ -44,7 +46,7 @@ and the drift test refuses an empty one:
 | `up`, `down` | What more and less does, with the cost in memory, time or quality; they must differ. For a non-numeric control use `choices: [["Label", "what it does"], …]` instead. |
 | `defaultValue`, `defaultWhy` | The default, and the reason the code or its comments give, naming the file (or "the server's field text"). If the code records none, start with exactly "The code records no reason for this default." Anything after it must start "Observed, not a reason:", so a practical remark is never read as the reason. |
 | `range` | The allowed values and what happens at each limit, or what is refused and how. Take it from the validators, and check what the code does *at* each limit, not only beyond it: warm-up equal to the number of steps reaches the peak only at the last step and never decays, while one more step of warm-up never reaches the peak (`server/modellab/training/schedule.py lr_at`). |
-| `term` | The real-world name, if it has one outside this lab. It must be a heading, or a name in brackets after a heading, in `docs/glossary.md` (or your `glossary-additions/<feature>.md`). A name the lab made up ("Preset", "Model kind") is not a real-world name: use `term: null` with a `noTermReason`. |
+| `term` | The real-world name, if it has one outside this lab. It must be a heading's main name, a name in its brackets, or the whole heading, in `docs/glossary.md` (or your `glossary-additions/<feature>.md`). A name the lab made up ("Preset", "Model kind") is not a real-world name: use `term: null` with a `noTermReason`. |
 | `measured` or `notMeasured` | `{ recorded, where }` for a measurement written down in the repository: every decimal number in `recorded` must appear in the document `where` names, and each section quoted in `where` must be a heading there. Say which machine and conditions, and "not this computer" for numbers measured elsewhere. If an experiment changed two settings at once, say so wherever it is cited. `{ live }` when the screen passes the number at render time. `{ server: [...], where }` when the server's field text holds it; it is shown as "The server says", not "Measured", because that text also holds expectations. Otherwise `notMeasured: "why"`. |
 | `source` | The server or web file and symbol where the value takes effect. Every path must exist. |
 | `technical` | Optional extra detail. It must not contradict `short`. |
@@ -75,6 +77,24 @@ put both ids in `aria-describedby`. A row that lays out its help elsewhere uses
 **Every linked control must have its `ControlHelp` drawn**: a `data-action` with no help
 on the page is caught only by the render check below.
 
+**One of several alike controls** (a checkbox per row) keeps the entry's label as the
+first part of its name and adds what tells it apart, with `aria-labelledby`: first an
+element whose text is exactly the label (the column header, or a `hidden` span), then the
+row's header, so a screen reader hears "Include notes/a.md" rather than "Include" on
+every row. The help is drawn once above the table and named in each control's
+`aria-describedby`. See `features/datasets/ArchiveUpload.tsx` and `features/runs/RunList.tsx`.
+
+**A shared component whose meaning depends on the caller** takes the id from the caller
+as a literal prop: `TokenStrip` (and `LessonTokenStrip`) with `onSelect` needs
+`explain="…"` (a setting); `BarList` and `SignedBars` with `onSelect` need `action="…"`,
+or `noExplain="selection"` (or `view`, `navigation`) when choosing a row only changes what
+is shown, with its line in `exempt/<feature>.json`. TypeScript refuses `onSelect` without
+one. The inventory script (`PASSED_LINKS`) records each call site as the control it
+draws, so every caller is checked; the component draws the help. A strip whose name must
+vary keeps a fixed `label` (the entry's) and puts the rest in `qualifier`; several strips
+with one explanation share one help the caller draws (`sharedHelp`, see
+`features/chat/Transcript.tsx`). A computed id is refused everywhere else.
+
 A button that only navigates, discloses, pages or changes what is shown gets
 `data-no-explain="navigation"` (or `disclosure`, `paging`, `view`, `selection`) instead
 of an entry, and a line in `exempt/<feature>.json`:
@@ -84,11 +104,21 @@ of an entry, and a line in `exempt/<feature>.json`:
 ```
 
 The key is the one the drift test prints. Controls cannot be exempted, nor can a submit
-button or a button whose click handler mentions saving, starting, deleting, sending,
-copying and the like (the test reads the handler's text).
+button or a button whose click handler looks as if it acts. The inventory script reads
+the handler's code without its comments or the text of its strings: a function it calls
+(or the handler itself, `onClick={save}`) acts when any word of its name is a verb such
+as save, start, delete, send, copy, export, reset or mutate (`handleSave(`,
+`mutation.mutate(`), except a React state setter (`setPageStart(`), whose argument is not
+read either; any other name acts when its first word is one (`startRun`), not a later
+word (`pageStart`, `byte_start`) or an object key (`{ cancelRefetch: false }`).
 
-Then delete the control's key from `pending/<feature>.json` (or lower its count), and any
-draft of it from your feature's drafts. When the file is empty, delete it.
+A tab, a disclosure (`aria-expanded`) and a button that calls `navigate(` need nothing
+only while their handler does not act and, for a disclosure or navigation, calls nothing
+but state setters, `navigate` and focus (a helper such as `toggleRow` may read from the
+server first, so it is not taken on trust). A disclosure
+that downloads at once or a confirmation that deletes and then navigates needs an entry;
+one that reads something from the lab's own server to show it needs an entry or a
+`data-no-explain` reason.
 
 ## 3. Find the truth in the code
 
@@ -110,7 +140,7 @@ range, the default's definition and its comment for `defaultWhy`, and
 
 ## 4. Glossary entries
 
-`docs/glossary.md` is shared, so you do not edit it. Put each new entry in
+`docs/glossary.md` is shared, so while several agents work at once you do not edit it. Put each new entry in
 `glossary-additions/<feature>.md`, in the glossary's own format (`### Name (alias)`,
 then the definition; for an outside name, its source). The drift test accepts your
 `term` if it is in the glossary or in your additions file, checks that each addition has
@@ -132,10 +162,8 @@ checked against that feature's `registry/<feature>.json`, so another agent's
 half-written file does not fail your run. A `.tsx` file that does not parse fails only
 its own feature.
 
-The pending list only shrinks. Each feature also has a ceiling in `controls.test.ts`
-(`CEILINGS`, the counts on 5 December 2026); the remaining count may not exceed it.
-Ceilings may only be lowered, by the coordinator after merging; when a feature reaches
-0 its pending file is deleted and its ceiling becomes 0.
+The rule is simple: every control and every acting button is linked to an entry, or is
+a button exempted with a counted reason. There is no pending list.
 
 In your screen's test, after drawing the screen in its usual state, call
 `expectEveryControlExplained()` from `web/src/test/explained.ts`. It checks that every

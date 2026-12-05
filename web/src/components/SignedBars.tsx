@@ -12,10 +12,13 @@
  * Rows may be grouped (`group`, consecutive rows sharing one), each group a list of
  * its own under its name. With `onSelect`, a row marked `selectable` is a toggle
  * button (`pressed`), in the Tab order; `tag` is written after the label (such as
- * "off"), so a state is said in words, not only shown.
+ * "off"), so a state is said in words, not only shown. What a toggle does depends on
+ * the screen, so the caller passes `action` (or `noExplain`), as for `BarList`.
  */
 
 import { type ReactNode, useId } from "react";
+import type { RowChoice } from "./BarList";
+import { ControlHelp, useExplained } from "./ControlHelp";
 import { formatValue } from "./chart";
 import "./SignedBars.css";
 
@@ -35,7 +38,7 @@ export interface SignedItem {
   action?: string;
 }
 
-export interface SignedBarsProps {
+interface SignedBarsOwnProps {
   items: SignedItem[];
   /** What the bars are, for screen readers. */
   label: string;
@@ -43,8 +46,9 @@ export interface SignedBarsProps {
   /** What a value below zero and one above zero mean, for the legend. */
   negativeName: string;
   positiveName: string;
-  onSelect?: (index: number) => void;
 }
+
+export type SignedBarsProps = SignedBarsOwnProps & RowChoice;
 
 const MINUS = "−";
 
@@ -60,8 +64,9 @@ function share(value: number, largest: number): string {
   return `${Math.round(Math.min(1, Math.abs(value) / largest) * 1000) / 10}%`;
 }
 
-export function SignedBars({ items, label, format = formatValue, negativeName, positiveName, onSelect }: SignedBarsProps) {
+export function SignedBars({ items, label, format = formatValue, negativeName, positiveName, onSelect, action }: SignedBarsProps) {
   const id = useId();
+  const explained = useExplained(action ?? "", "action");
   if (items.length === 0) return <p className="signed-bars__empty">Nothing to show.</p>;
   const largest = Math.max(...items.map((item) => Math.abs(item.value)));
 
@@ -95,7 +100,8 @@ export function SignedBars({ items, label, format = formatValue, negativeName, p
     return (
       <li key={item.key} className="signed-bars__item">
         {onSelect && item.selectable ? (
-          <button type="button" className={className} aria-pressed={item.pressed ?? false} onClick={() => onSelect(index)}>
+          <button type="button" className={className} aria-pressed={item.pressed ?? false}
+            data-action={action} aria-describedby={action ? explained.help.describedId : undefined} onClick={() => onSelect(index)}>
             {item.action ? <span className="visually-hidden">{item.action}: </span> : null}
             {body}
           </button>
@@ -118,6 +124,7 @@ export function SignedBars({ items, label, format = formatValue, negativeName, p
           {positiveName} (above 0, to the right)
         </span>
       </div>
+      {onSelect && action && items.some((item) => item.selectable) ? <ControlHelp {...explained.help} /> : null}
       <div className="signed-bars__row signed-bars__axis" aria-hidden="true">
         <span />
         <span className="signed-bars__ticks">

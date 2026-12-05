@@ -74,6 +74,5 @@
    "notMeasured": "A choice of folder, not an amount.",
    "source": "web/src/features/access/FolderPicker.tsx move; server/modellab/access.py browse"
   }
- },
- "drafts": []
+ }
 }

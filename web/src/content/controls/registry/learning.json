@@ -51,6 +51,5 @@
    "notMeasured": "A guess for practice; nothing is recorded.",
    "source": "web/src/features/learning/TrainingExample.tsx TrainingExample"
   }
- },
- "drafts": []
+ }
 }

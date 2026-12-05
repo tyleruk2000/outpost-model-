@@ -269,7 +269,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
               </button>
             </p>
           ) : null}
-          <TokenStrip tokens={result.tokens} marks={marks} selected={position} onSelect={choose} label="Tokens of the prompt" />
+          <TokenStrip tokens={result.tokens} marks={marks} selected={position} onSelect={choose} explain="explore.prompt.token" label="Tokens of the prompt" />
         </div>
         <Pipeline arch={result.arch} panels={panels} current={current} onGo={go} tokens={result.tokens} position={position} onSelectPosition={choose} />
         {ablation && ready ? (

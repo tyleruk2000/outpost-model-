@@ -812,7 +812,7 @@ export const trainEncoderControls = {
     source: "server/modellab/training/minilm_input.py MiniLMSettings (seed); examples/embeddings/minilm/adapt.py _initial_sampler, DROPOUT_SEED_MASK",
   },
   "train.minilm.checkpoint_location_id": encoderLocation("minilm"),
-  "train.minilm_form.confirm_private": {
+  "train.minilm.confirm_private": {
     kind: "setting",
     label: "Confirm local use of this private pair bundle",
     short: "Allows this private bundle's text to be passed to the separate MiniLM process on this computer, for this check and run only.",

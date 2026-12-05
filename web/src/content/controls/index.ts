@@ -3,13 +3,12 @@
  * feature (`train.ts`, …) so that work on different screens never edits the same file.
  *
  * Every `*.ts` file here except this one and `types.ts` is read: its exports whose
- * names end in `Controls` are entries, and those ending in `Drafts` are drafts. A new
- * feature only adds its own file. The drift test loads each file on its own instead,
+ * names end in `Controls` are entries. A new feature only adds its own file. The drift test loads each file on its own instead,
  * so that one feature's unfinished file does not hide the others' results. See
  * `README.md` in this folder.
  */
 
-import type { ControlExplanation, DraftExplanation } from "./types";
+import type { ControlExplanation } from "./types";
 
 const modules = import.meta.glob<Record<string, unknown>>(["./*.ts", "!./index.ts", "!./types.ts", "!./*.test.ts"], { eager: true });
 
@@ -30,14 +29,11 @@ function gather<T>(suffix: string): Record<string, T> {
 /** Every fully explained control, by id. */
 export const controls: Readonly<Record<string, ControlExplanation>> = gather<ControlExplanation>("Controls");
 
-/** Text kept for controls still on the pending list; see `DraftExplanation`. */
-export const drafts: Readonly<Record<string, DraftExplanation>> = gather<DraftExplanation>("Drafts");
+export type Explanation = ControlExplanation;
 
-export type Explanation = ControlExplanation | DraftExplanation;
-
-/** The explanation for an id, full or draft, or undefined when there is none. */
+/** The explanation for an id, or undefined when there is none. */
 export function explanationFor(id: string): Explanation | undefined {
-  return controls[id] ?? drafts[id];
+  return controls[id];
 }
 
 export { trainControlId } from "./train";

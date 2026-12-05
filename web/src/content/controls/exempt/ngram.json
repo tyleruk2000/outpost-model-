@@ -1,4 +1,5 @@
 {
  "web/src/features/ngram/NgramLab.tsx :: NgramLab :: button :: Reload saved models": { "count": 1, "reason": "view", "why": "Reads the list of saved models from the lab again; it saves, deletes and starts nothing." },
- "web/src/features/ngram/NgramLab.tsx :: SavedModel :: button :: Keep model": { "count": 1, "reason": "disclosure", "why": "Closes the deletion question without deleting anything." }
+ "web/src/features/ngram/NgramLab.tsx :: SavedModel :: button :: Keep model": { "count": 1, "reason": "disclosure", "why": "Closes the deletion question without deleting anything." },
+ "web/src/features/ngram/InspectCounts.tsx :: CountResult :: button :: (labelled inside: each row of Fitted next-token probabilities)": { "count": 1, "reason": "selection", "why": "Chooses which candidate's counts are shown below the bars; nothing is computed or saved." }
 }

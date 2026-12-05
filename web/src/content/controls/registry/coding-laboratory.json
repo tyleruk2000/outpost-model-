@@ -129,6 +129,5 @@
    "connectsOut": false,
    "source": "web/src/features/coding-laboratory/CodingLaboratory.tsx stop; server/modellab/coding_laboratory/helper.py command; server/modellab/coding_laboratory/session.py Session.close"
   }
- },
- "drafts": []
+ }
 }

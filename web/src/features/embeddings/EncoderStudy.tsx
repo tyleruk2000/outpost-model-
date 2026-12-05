@@ -141,7 +141,7 @@ function MeasuredEncoder({ result, chooseCoordinate }: { result: InspectReceipt;
     <div className="scratch-inset corpus-stack">
       <strong>Pieces read by the encoder</strong>
       <p>{input.kept_count} of {input.original_count} pieces kept · {input.omitted_count} pieces left out at the end · {input.unknown_count} unknown</p>
-      <TokenStrip tokens={tokens} selected={position} onSelect={setPosition} label="Encoder input pieces"
+      <TokenStrip tokens={tokens} selected={position} onSelect={setPosition} explain="embeddings.study.piece" label="Encoder input pieces"
         marks={Object.fromEntries(input.pieces.flatMap((piece, index) => piece.kind === "unknown" ? [[index, "unknown" as const]] : []))}
         shades={input.pieces.map((piece, index) => !input.mask[index] ? { step: null, note: "PAD, outside the text and the average" }
           : piece.kind === "unknown" ? { step: null, note: "Unknown character, still included in the average" } : null)} />

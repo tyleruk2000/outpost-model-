@@ -23,7 +23,7 @@ export function PipelineCleaning({ stage }: { stage: CleaningStage }) {
             source="The preparation record counts passages and characters taken in and returned by each rule. The examples below belong to the selected rule."
             limits="A rule can edit a passage without changing the bar lengths. A passage edited to empty can count as both changed and removed. The saved examples cover only some passages." />
           <BarList label="Passages before and after each cleaning step" format={formatCount}
-            valueName="Passages in" compareName="Passages out" selected={index} onSelect={select}
+            valueName="Passages in" compareName="Passages out" selected={index} onSelect={select} noExplain="selection"
             items={stage.steps.map((step, i) => ({ key: i, label: step.label, value: step.passages_in, compare: step.passages_out }))} />
           <section className="pipeline__sample" aria-label={`Recorded examples for ${selected.label}`}>
             <h4>Recorded examples for {selected.label}</h4>

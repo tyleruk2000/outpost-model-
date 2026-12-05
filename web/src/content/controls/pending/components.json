@@ -1,7 +1,0 @@
-{
- "controls": {
-  "web/src/components/BarList.tsx :: BarList :: button :: {body}": 1,
-  "web/src/components/SignedBars.tsx :: SignedBars :: button :: {item.action ? <span className=\"visually-hidden\">{item.action} {body}": 1,
-  "web/src/components/TokenStrip.tsx :: TokenStrip :: role:listbox :: {label}": 1
- }
-}

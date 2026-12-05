@@ -33,7 +33,7 @@ function CountResult({ result, model }: { result: Inspection; model: Model }) {
     <p>History used, in order: <strong>{history}</strong>. Each box above shows a token and its ID. ␣ marks a space and ↵ a new line.</p>
     <h3>Most likely next tokens</h3>
     <p>Choose a bar to see how its count becomes a chance. Every bar uses the same history and row total.</p>
-    <BarList label="Fitted next-token probabilities" max={1} format={percentage} selected={selected} onSelect={setPicked} items={result.candidates.map((item, index) => ({
+    <BarList label="Fitted next-token probabilities" max={1} format={percentage} selected={selected} onSelect={setPicked} noExplain="selection" items={result.candidates.map((item, index) => ({
       key: String(item.id),
       label: <>
         {visibleText(item.text)} · ID {item.id} · count {item.count}

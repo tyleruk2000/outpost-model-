@@ -106,6 +106,5 @@
    "connectsOut": false,
    "source": "server/modellab/reset_data.py reset, COLLECTIONS, _assert_idle"
   }
- },
- "drafts": []
+ }
 }

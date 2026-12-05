@@ -417,6 +417,5 @@
    "notMeasured": "Chooses which recorded array to show; nothing is computed.",
    "source": "web/src/features/tiny/TinyVisualsTensor.tsx Optimiser"
   }
- },
- "drafts": []
+ }
 }

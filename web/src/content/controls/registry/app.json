@@ -26,6 +26,5 @@
    "notMeasured": "A choice of colours, not an amount.",
    "source": "web/src/app/theme.ts applyTheme, storedTheme; web/src/app/tokens.css; web/src/app/Layout.tsx ThemeSwitch"
   }
- },
- "drafts": []
+ }
 }

@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { Link } from "react-router";
+import { ControlHelp, useExplained } from "../../../components/ControlHelp";
 import { formatCount, formatRatio } from "../../../components/format";
 import { TableScroll } from "../../../components/TableScroll";
 import { exactText, TokenStrip, VisibleWhitespace, type TokenMark } from "../../../components/TokenStrip";
@@ -29,9 +30,11 @@ function PieceEvidence({ piece, input, type }: { piece: ComparedPiece; input: Ui
   </div>;
 }
 
-function ComparedTokeniser({ side, arm, evidence, input, selected, onSelect, sourceMatches }: {
+function ComparedTokeniser({ side, arm, evidence, input, selected, onSelect, sourceMatches, help }: {
   side: Side; arm: ComparedArm; evidence: InputEvidence; input: Uint8Array;
   selected?: number; onSelect: (index: number) => void; sourceMatches?: ReadonlySet<number>;
+  /** The id of the one explanation drawn for both sides' strips. */
+  help: string;
 }) {
   const heading = useId();
   const marks: Record<number, TokenMark> = {};
@@ -53,8 +56,8 @@ function ComparedTokeniser({ side, arm, evidence, input, selected, onSelect, sou
       </>}
     </dl>
     {count > 0 ? <>
-      <TokenStrip tokens={arm.pieces} label={`Pieces from tokeniser ${side}`} selected={selected} marks={marks}
-        onSelect={onSelect} sourceMatches={sourceMatches} isPartial={token => partial.has(token.id)} />
+      <TokenStrip tokens={arm.pieces} label="Pieces from tokeniser" qualifier={side} selected={selected} marks={marks}
+        onSelect={onSelect} explain="tokenisers.compare.piece" sharedHelp={help} sourceMatches={sourceMatches} isPartial={token => partial.has(token.id)} />
       {piece ? <PieceEvidence piece={piece} input={input} type={arm.type} />
         : <p className="section__note">{sourceMatches?.size ? "Underlined pieces cover some or all of the selected bytes."
           : "Choose a piece to read its ID and find the same bytes in the other tokeniser."}</p>}
@@ -113,6 +116,9 @@ function SharedBytes({ focus, input, arms }: {
 
 export function CompareResults({ result, text }: { result: Comparison; text: string }) {
   const [selection, select] = useState<{ side: Side; index: number }>();
+  // One explanation for both sides' strips, drawn once after the pair.
+  const pieceHelp = useExplained("tokenisers.compare.piece");
+  const showsPieces = result.a.pieces.length > 0 || result.b.pieces.length > 0;
   const input = new TextEncoder().encode(text);
   const { code_points: codePoints, utf8_bytes: bytes } = result.input;
   const focus = selection && (selection.side === "A" ? result.a : result.b).pieces[selection.index];
@@ -142,8 +148,9 @@ export function CompareResults({ result, text }: { result: Comparison; text: str
     <div className="tokeniser-compare__pair">
       {arms.map(({ side, arm, matches }) => <ComparedTokeniser key={side} side={side} arm={arm} evidence={result.input} input={input}
         selected={selection?.side === side ? selection.index : undefined} onSelect={index => select({ side, index })}
-        sourceMatches={selection?.side === side ? undefined : matches} />)}
+        sourceMatches={selection?.side === side ? undefined : matches} help={pieceHelp.help.describedId} />)}
     </div>
+    {showsPieces && <ControlHelp {...pieceHelp.help} />}
     {focus && <SharedBytes focus={focus} input={input} arms={arms} />}
     {codePoints > 0 && <p><strong>Try next.</strong> Add a space to the input and compare again. Check which cuts moved.</p>}
     <details className="section tokeniser-compare__help">

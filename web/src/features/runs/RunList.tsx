@@ -73,13 +73,16 @@ interface RowProps {
   helpId: string;
 }
 
-/** The run's own name is its description, so each box is told apart from the others. */
+/** Each box is named "Compare" followed by its run's id, so the boxes are told apart from each other. */
 const runNameId = (run: RunInfo) => `run-name-${run.id}`;
 
 function ChooseBox({ run, chosen, onChoose, helpId }: Pick<RowProps, "run" | "chosen" | "onChoose" | "helpId">) {
   if (isEncoderRun(run)) return null;
-  return <input type="checkbox" data-explain="runs.list.compare" data-run-focus={`choose-${run.id}`} aria-label="Compare"
-    aria-describedby={`${runNameId(run)} ${helpId}`} checked={chosen} onChange={(event) => onChoose(event.target.checked)} />;
+  return <>
+    <span hidden id={`run-compare-${run.id}`}>Compare</span>
+    <input type="checkbox" data-explain="runs.list.compare" data-run-focus={`choose-${run.id}`} aria-labelledby={`run-compare-${run.id} ${runNameId(run)}`}
+      aria-describedby={helpId} checked={chosen} onChange={(event) => onChoose(event.target.checked)} />
+  </>;
 }
 
 function Experiment({ run }: { run: RunInfo }) {
@@ -261,7 +264,7 @@ export function RunList() {
     content = (
       <>
         <div className="compare-bar">
-          <button type="button" className="button" disabled={selected.length < 2} onClick={() => navigate(comparePath(oldestFirst(runs.data, selected)))}>
+          <button type="button" className="button" data-no-explain="navigation" disabled={selected.length < 2} onClick={() => navigate(comparePath(oldestFirst(runs.data, selected)))}>
             Compare selected
           </button>
           <span className="compare-bar__note" aria-live="polite">

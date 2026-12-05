@@ -110,8 +110,10 @@ function StoredItem({ item, type, run, connected, reading, onDeleted }: Props & 
           {control => <button className="button button--small" type="button" {...control} disabled={unavailable || !connected || asking} aria-disabled={busy || undefined}
             onClick={() => { if (!busy) change.mutate("archive"); }}>Archive</button>}
         </Explained>)}
-      <button ref={opener} className="button button--small" type="button" disabled={blocked} aria-expanded={asking}
-        onClick={() => { change.reset(); setAsking(true); }}>Delete</button>
+      <Explained action="storage.item.ask_delete">
+        {control => <button ref={opener} className="button button--small" type="button" {...control} disabled={blocked} aria-expanded={asking}
+          onClick={() => { change.reset(); setAsking(true); }}>Delete</button>}
+      </Explained>
     </div>
     {item.error && <ErrorState error={new ApiError({ status: 0, ...item.error })} />}
     {missingArchive && <p className="section__note">Connect the archive containing this run to restore or delete it.</p>}

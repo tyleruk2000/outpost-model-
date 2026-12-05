@@ -57,6 +57,7 @@ async function chooseNew(text: string, name: RegExp) {
   await user.type(box, text);
   const tokens = within(await screen.findByRole("listbox", { name: "Tokens of the text" }));
   await waitFor(() => expect(tokens.getAllByRole("option")).toHaveLength(1));
+  expectEveryControlExplained();
   await user.click(tokens.getByRole("option", { name }));
 }
 

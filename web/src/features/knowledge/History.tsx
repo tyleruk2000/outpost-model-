@@ -55,7 +55,7 @@ export function EvidenceActions({ collection, id, privateCopy, onDeleted }: {
         {control => <button {...control} type="button" className="button button--small" disabled={busy} aria-expanded={asking === "export"}
           onClick={() => privateCopy ? setAsking("export") : exportCopy.mutate()}>Export JSON</button>}
       </Explained>
-      <button type="button" className="button button--small" disabled={busy} aria-expanded={asking === "delete"} onClick={inspect}>Review deletion</button>
+      <button type="button" className="button button--small" disabled={busy} aria-expanded={asking === "delete"} data-no-explain="disclosure" onClick={inspect}>Review deletion</button>
     </div>
     {asking === "export" && <div className="kb-budget" role="group" aria-labelledby={description}><p id={description}>Export a private copy?</p>
       <p className="section__note">This JSON may include private text, questions or answers. Anyone with the downloaded file can read it.</p>
@@ -107,14 +107,16 @@ function Row({ item, collection, onCompare, pinned, helpId }: {
       </p>}
     </div>
     {!unavailable && collection === "searches" && <label className="kb-check">
-      <input type="checkbox" aria-label="Compare this search" data-explain="knowledge.evidence.compare_search"
-        aria-describedby={`${helpId} ${itemName}`} checked={pinned.includes(item.id)}
-        disabled={!pinned.includes(item.id) && pinned.length >= maximum} onChange={() => onCompare(item.id)} /> Compare
+      <input type="checkbox" aria-labelledby={`${itemName}-compare ${itemName}`} data-explain="knowledge.evidence.compare_search"
+        aria-describedby={helpId} checked={pinned.includes(item.id)}
+        disabled={!pinned.includes(item.id) && pinned.length >= maximum} onChange={() => onCompare(item.id)} />
+ Compare<span hidden id={`${itemName}-compare`}>Compare this search</span>
     </label>}
     {!unavailable && collection === "comparisons" && <label className="kb-check">
-      <input type="checkbox" aria-label="Compare this attempt" data-explain="knowledge.evidence.compare_attempt"
-        aria-describedby={`${helpId} ${itemName}`} checked={pinned.includes(item.id)}
-        disabled={!pinned.includes(item.id) && pinned.length >= maximum} onChange={() => onCompare(item.id)} /> Compare
+      <input type="checkbox" aria-labelledby={`${itemName}-compare ${itemName}`} data-explain="knowledge.evidence.compare_attempt"
+        aria-describedby={helpId} checked={pinned.includes(item.id)}
+        disabled={!pinned.includes(item.id) && pinned.length >= maximum} onChange={() => onCompare(item.id)} />
+ Compare<span hidden id={`${itemName}-compare`}>Compare this attempt</span>
     </label>}
   </li>;
 }

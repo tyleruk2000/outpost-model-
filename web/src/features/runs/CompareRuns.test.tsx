@@ -51,10 +51,10 @@ describe("Runs list: selecting runs to compare", () => {
 
     const compare = screen.getByRole("button", { name: "Compare selected" });
     expect(compare).toBeDisabled();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Compare", description: new RegExp(`^${A} `) }));
+    await userEvent.click(screen.getByRole("checkbox", { name: `Compare ${A}` }));
     expect(compare).toBeDisabled();
     expect(screen.getByText(/Choose at least two runs/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Compare", description: new RegExp(`^${B} `) }));
+    await userEvent.click(screen.getByRole("checkbox", { name: `Compare ${B}` }));
     expect(compare).toBeEnabled();
     await userEvent.click(compare);
     expect(screen.getByTestId("where")).toHaveTextContent(`/runs/compare?ids=${A},${B}`);
@@ -82,8 +82,8 @@ describe("Runs list on a phone", () => {
     expect(within(first).getByText("Disk").nextElementSibling).toHaveTextContent("4.2 MB");
     expect(within(first).getByText("Last validation loss").nextElementSibling).toHaveTextContent("1.900");
     expect(within(items[1] as HTMLElement).getByRole("link", { name: /Attention only \(no MLP\)/ })).toHaveAttribute("href", "/experiments/e0e0e0e0e0e0");
-    await userEvent.click(within(first).getByRole("checkbox", { name: "Compare", description: new RegExp(`^${B} `) }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Compare", description: new RegExp(`^${A} `) }));
+    await userEvent.click(within(first).getByRole("checkbox", { name: `Compare ${B}` }));
+    await userEvent.click(screen.getByRole("checkbox", { name: `Compare ${A}` }));
     await userEvent.click(screen.getByRole("button", { name: "Compare selected" }));
     // Oldest first: the baseline before the run made after it, whatever order they were ticked in.
     expect(screen.getByTestId("where")).toHaveTextContent(`/runs/compare?ids=${A},${B}`);

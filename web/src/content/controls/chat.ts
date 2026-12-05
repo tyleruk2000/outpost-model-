@@ -302,4 +302,20 @@ export const chatControls = {
     notMeasured: "A choice of what to show, not an amount.",
     source: "web/src/features/chat/ReplyPlayback.tsx chooseToken; web/src/features/chat/chatHandoff.ts selectChatHandoffStep",
   },
+  "chat.reply.token": {
+    kind: "setting",
+    label: "Reply",
+    short: "Choosing a token of a reply shows, beside the conversation, the candidates it was drawn from and where it ranked, and moves the reply walkthrough below to that token. Nothing is sent to the server.",
+    choices: [
+      ["Choose a token (click, Enter or Space)", "Shows that token's candidates and rank in the panel beside the conversation, and opens the walkthrough of that reply at that token."],
+      ["Arrow keys, Home and End", "Move between the reply's tokens without choosing one."],
+    ],
+    defaultValue: "The latest token of the latest reply, following each new token as a reply is written",
+    defaultWhy: "The code says the panel shows \"the token chosen in a reply (the latest, as it streams, until another is chosen)\" (web/src/features/chat/CandidatesPanel.tsx; web/src/features/chat/ChatView.tsx resolve).",
+    range: "Any token of any reply on screen. A choice that no longer names a token (after New conversation or a retry) falls back to the latest token.",
+    term: null,
+    noTermReason: "Choosing which written token to look at is part of this lab's view, not a setting with a name elsewhere.",
+    notMeasured: "A choice of what to show, not an amount.",
+    source: "web/src/features/chat/Transcript.tsx; web/src/features/chat/ChatView.tsx resolve; web/src/features/chat/CandidatesPanel.tsx",
+  },
 } as const satisfies Record<string, ControlExplanation>;

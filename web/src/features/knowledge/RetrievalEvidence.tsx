@@ -180,6 +180,7 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
       </label>}
     </Explained>}
     {!!current.length && onChoose && <ControlHelp {...include.help} />}
+    {!!current.length && onChoose && <span hidden id={`${heading}-include`}>Include in model input</span>}
     {!!current.length && <Table label="Ranked passage scores" headings={["Rank", "Passage", "Score", onChoose ? "Include" : "Selection"]}>
       {current.slice(activePage * pageSize, (activePage + 1) * pageSize).map(item => {
         const itemChunk = chunks.get(item.chunk_id);
@@ -195,8 +196,8 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
             {item.score !== null && (ties.get(item.score) ?? 0) > 1 && <small>Exact tie · passage ID order</small>}
             {item.reason && <small>{reasonLabel[item.reason]}</small>}</td>
           <td>{onChoose && item.rank !== null ? <input type="checkbox" checked={selected} disabled={disabled || !selected && chosen.length >= 10}
-            data-explain="knowledge.search.include" aria-label="Include in model input"
-            aria-describedby={`${include.help.describedId} ${heading}-${item.chunk_id}`} onChange={event =>
+            data-explain="knowledge.search.include" aria-labelledby={`${heading}-include ${heading}-${item.chunk_id}`}
+            aria-describedby={include.help.describedId} onChange={event =>
               onChoose(event.target.checked ? [...chosen, item.chunk_id] : chosen.filter(id => id !== item.chunk_id))} /> :
             selected ? "Selected" : "—"}</td>
         </tr>;

@@ -70,8 +70,10 @@ export function PipelineConversion({ dataset, legacy }: { dataset: DatasetInfo; 
         converted.old_files_kept && !(change.isSuccess && change.variables === "remove") ? (
           <>
             <p>Conversion kept <code>{converted.old_files.join(", ")}</code>.</p>
-            <button ref={remove} className="button" type="button" disabled={change.isPending} aria-expanded={confirm}
-              onClick={() => { change.reset(); setConfirm(true); }}>Remove old text files</button>
+            <Explained action="datasets.pipeline.remove_old">
+              {control => <button {...control} ref={remove} className="button" type="button" disabled={change.isPending} aria-expanded={confirm}
+                onClick={() => { change.reset(); setConfirm(true); }}>Remove old text files</button>}
+            </Explained>
             {confirm ? (
               <div role="group" aria-labelledby={confirmationId} className="pipeline__sample" onKeyDown={(event) => {
                 if (event.key === "Escape" && !change.isPending) { event.preventDefault(); dismiss(); }

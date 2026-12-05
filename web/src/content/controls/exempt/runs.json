@@ -13,5 +13,6 @@
  "web/src/features/runs/Scrubber.tsx :: Scrubber :: button :: Previous step": { "count": 1, "reason": "navigation", "why": "Shows the previous saved step of the timeline from frames already read." },
  "web/src/features/runs/Scrubber.tsx :: Scrubber :: button :: {playing ? \"Pause\" : \"Play\"}": { "count": 1, "reason": "view", "why": "Plays or pauses moving through the saved steps already read. Nothing is computed by pressing it." },
  "web/src/features/runs/Scrubber.tsx :: Scrubber :: button :: Next step": { "count": 1, "reason": "navigation", "why": "Shows the next saved step of the timeline from frames already read." },
- "web/src/features/runs/TimelineViews.tsx :: Figures :: button :: {`Show step ${formatCount(at)}`}": { "count": 1, "reason": "selection", "why": "Moves the timeline to that saved step, whose figures are already read." }
+ "web/src/features/runs/TimelineViews.tsx :: Figures :: button :: {`Show step ${formatCount(at)}`}": { "count": 1, "reason": "selection", "why": "Moves the timeline to that saved step, whose figures are already read." },
+ "web/src/features/runs/RunList.tsx :: RunList :: button :: Compare selected": { "count": 1, "reason": "navigation", "why": "Opens the Compare runs page for the ticked runs, oldest first, with their ids in the address. Nothing is saved or started; that page reads the runs' records to show them." }
 }

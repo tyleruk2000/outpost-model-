@@ -86,10 +86,11 @@ function RankReview({ receipts, chunks, level }: { receipts: SearchReceipt[]; ch
         </label>}
       </Explained>
       <ControlHelp {...grading.help} />
+      <span hidden id={`${title}-grade`}>Relevance for this passage</span>
       <Table label="Author relevance grades" headings={["Saved passage", "Grade"]}>
         {visible.map(chunk => <tr key={chunk.id}>
-          <th scope="row" id={`${title}-${chunk.id}`}><code>{short(chunk.id)}</code><p className="kb-wrap">{chunk.text}</p></th>
-          <td><select aria-label="Relevance for this passage" data-explain="knowledge.compare.grade"
+          <th scope="row" id={`${title}-${chunk.id}`}><code id={`${title}-${chunk.id}-name`}>{short(chunk.id)}</code><p className="kb-wrap">{chunk.text}</p></th>
+          <td><select aria-labelledby={`${title}-grade ${title}-${chunk.id}-name`} data-explain="knowledge.compare.grade"
             aria-describedby={`${grading.help.describedId} ${title}-${chunk.id}`} value={grades[chunk.id] ?? ""}
             onChange={event => setGrades(old => ({ ...old, [chunk.id]: event.target.value as Grade }))}>
             {(["", "0", "1", "2"] as const).map(value => <option key={value} value={value}>{gradeLabels[value]}</option>)}

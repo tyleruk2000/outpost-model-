@@ -127,6 +127,9 @@ it("keeps the recorded rules for new input and distinguishes its bytes from Char
   await user.click(await panel.findByRole("button", { name: "Next fitting step" }));
   await user.click(panel.getByRole("button", { name: "Next fitting step" }));
   await user.click(panel.getByRole("button", { name: "See the vocabulary" }));
+  expect(panel.getByRole("listbox", { name: "Character vocabulary" })).toBeVisible();
+  expect(panel.getByRole("listbox", { name: "Final pieces in the selected practice group" })).toBeVisible();
+  expectEveryControlExplained();
   await user.click(panel.getByRole("button", { name: "Try new text" }));
   expect(panel.getByRole("region", { name: "Rules from practice text" })).toHaveTextContent("256 + 0 = 256");
   const prompt = panel.getByRole("textbox", { name: "New text" });
@@ -136,6 +139,8 @@ it("keeps the recorded rules for new input and distinguishes its bytes from Char
   await user.click(panel.getByRole("button", { name: "Encode both ways" }));
 
   const bpe = within(await panel.findByRole("listbox", { name: "Byte-pair tokens" }));
+  expect(panel.getByRole("listbox", { name: "Character tokens" })).toBeVisible();
+  expectEveryControlExplained();
   await user.click(bpe.getAllByRole("option")[1]!);
   expect(panel.getByRole("region", { name: "Selected piece ancestry" })).toHaveTextContent("Bytes [2, 4)");
   const char = within(panel.getByRole("listbox", { name: "Character tokens" }));

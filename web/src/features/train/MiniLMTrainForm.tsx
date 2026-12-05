@@ -121,12 +121,12 @@ function TrainDraft({ kind, bundle, admission }: { kind: KindInfo; bundle: Summa
     {!connected && <p role="status">Reconnect the checkpoint location or choose the lab data folder.</p>}
     {!valid && <p role="status">Enter training settings within their shown limits.</p>}
     {bundle.private && <div className="setting">
-      <label className="choice"><input type="checkbox" checked={confirmed} aria-describedby={`${prefix}-private-help`} data-explain="train.minilm_form.confirm_private" onChange={event => {
+      <label className="choice"><input type="checkbox" checked={confirmed} aria-describedby={`${prefix}-private-help`} data-explain="train.minilm.confirm_private" onChange={event => {
         prepared.reset();
         setConfirmed(event.target.checked);
       }} />Confirm local use of this private pair bundle</label>
       <div className="setting__about">
-        <ControlHelp id="train.minilm_form.confirm_private" describedId={`${prefix}-private-help`} />
+        <ControlHelp id="train.minilm.confirm_private" describedId={`${prefix}-private-help`} />
       </div>
     </div>}
     <p className="field__help">Check training input to see which prepared examples fit MiniLM. Start uses the eligible examples and saves the run in Runs.</p>

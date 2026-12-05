@@ -321,6 +321,50 @@
    "notMeasured": "A choice of view, not an amount.",
    "source": "web/src/features/microscope/prompt/PromptReadout.tsx Activations, activationSeries"
   },
+  "microscope.prompt.query": {
+   "kind": "setting",
+   "label": "Retained input pieces",
+   "short": "Chooses the query position whose attention row is shown, the token being updated, and puts that position in Token position; the lookup is not calculated again until you ask.",
+   "choices": [
+    [
+     "Choose a piece (click, Enter or Space)",
+     "Shows that query's row of attention weights, keeping the chosen key. If it is not the position the lookup was calculated for, the token's embedding readout is replaced by a note and, outside a recording, a button to calculate that position from the same IDs."
+    ],
+    [
+     "Arrow keys, Home and End",
+     "Move between pieces; nothing is chosen until Enter or Space."
+    ]
+   ],
+   "defaultValue": "The position the lookup was calculated for",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: each new reading starts with the query and key at the input's position (web/src/features/microscope/prompt/PromptReadout.tsx PromptReadout).",
+   "range": "Every retained input position. Only the Attention view can choose a piece here; the other views draw the same pieces as a plain list. Choosing sends nothing to the server: the reading already holds every query's attention row. When replaying a recording, Token position is left as it was.",
+   "term": null,
+   "noTermReason": "A choice of which position to read; it has no wider name.",
+   "notMeasured": "A position, not an amount.",
+   "source": "web/src/features/microscope/prompt/PromptReadout.tsx PromptReadout, Attention; web/src/features/microscope/prompt/PromptPanel.tsx onSelection"
+  },
+  "microscope.generate.piece": {
+   "kind": "setting",
+   "label": "Generated pieces",
+   "short": "Chooses one generated piece and shows the decision that produced it: the positions it read, its ID, its base and adjusted probability, and the seeded draw if there was one.",
+   "choices": [
+    [
+     "Choose a piece (click, Enter or Space)",
+     "Shows that choice's details under the strip; Read the retained pre-choice IDs and Read the base and adjusted probabilities then show the values for that choice."
+    ],
+    [
+     "Arrow keys, Home and End",
+     "Move between pieces; nothing is chosen until Enter or Space."
+    ]
+   ],
+   "defaultValue": "The last generated piece",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: each new result is drawn afresh with its last piece chosen (web/src/features/microscope/prompt/PromptGenerate.tsx Decisions).",
+   "range": "One piece per generated step of the latest result. Choosing sends nothing to the server: the result already returned holds every step.",
+   "term": null,
+   "noTermReason": "A choice of which generation step to read; it has no wider name.",
+   "notMeasured": "A choice of what to show, not an amount.",
+   "source": "web/src/features/microscope/prompt/PromptGenerate.tsx Decisions"
+  },
   "microscope.generate.mode": {
    "kind": "setting",
    "label": "Choose how to generate",
@@ -1255,6 +1299,5 @@
    "notMeasured": "A window size, not a measured effect.",
    "source": "web/src/features/microscope/debugger/DebuggerPanel.tsx defaultProbe, CaptureForm; server/modellab/inspect/model_debugger_frames.py Probe"
   }
- },
- "drafts": []
+ }
 }

@@ -613,8 +613,10 @@ function SurpriseResultView({ result, vocabSize, blockSize, chosen, onChoose, pa
         marks={marks}
         selected={selected}
         onSelect={(index) => onChoose(start + index)}
+        explain="explore.surprise.token"
         showIds={false}
-        label={comparing ? "Tokens of the text, shaded by the change in surprise" : "Tokens of the text, shaded by surprise"}
+        label="Tokens of the text"
+        qualifier={comparing ? "shaded by the change in surprise" : "shaded by surprise"}
       />
 
       {chosen !== null && tokens[chosen] ? <Chosen index={chosen} token={tokens[chosen]} other={second?.[chosen] ?? null} otherName={secondName} direction={direction} /> : (
@@ -640,6 +642,7 @@ function SurpriseResultView({ result, vocabSize, blockSize, chosen, onChoose, pa
               value: tokens[index]?.loss ?? null,
             }))}
             format={formatNats}
+            noExplain="selection"
             onSelect={(row) => {
               const index = hard[row];
               if (index !== undefined) onChoose(index);

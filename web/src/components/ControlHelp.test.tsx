@@ -68,16 +68,9 @@ it("shows the server's measured text where the entry says the measurement is the
   expect(screen.queryByText("Slower.")).not.toBeInTheDocument();
 });
 
-it("shows a draft, or the server's own text, for a control still pending", async () => {
+it("shows the server's own text for a server field the registry does not know", async () => {
   const user = userEvent.setup();
-  renderWithApp(<>
-    <ControlHelp id="train.embedding.temperature" describedId="draft" server={{ help: "From the server." }} />
-    <ControlHelp id="train.newkind.width" describedId="unknown" server={{ label: "Width", help: "Only the server knows.", too_low: "Too narrow." }} />
-  </>);
-  expect(screen.getByText(/Divides passage similarity scores/)).toHaveAttribute("id", "draft");
-  await user.click(screen.getByRole("button", { name: "Help with Training temperature" }));
-  expect(screen.getByText("From the server.")).toBeVisible();
-  expect(screen.getByText(/has not been written yet/)).toBeVisible();
+  renderWithApp(<ControlHelp id="train.newkind.width" describedId="unknown" server={{ label: "Width", help: "Only the server knows.", too_low: "Too narrow." }} />);
   expect(screen.getByText("Only the server knows.")).toHaveAttribute("id", "unknown");
   await user.click(screen.getByRole("button", { name: "Help with Width" }));
   expect(screen.getByText("Too narrow.")).toBeVisible();

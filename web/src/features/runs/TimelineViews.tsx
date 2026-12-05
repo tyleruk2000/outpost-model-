@@ -93,7 +93,7 @@ export const AttentionView = memo(function AttentionView({ snippetRunId, meta, f
   return (
     <div className="timeline-view">
       <p className="timeline__note">Choose the token that looks (it starts as the last); the shading is the step's attention from it.</p>
-      <TokenStrip tokens={tokens} selected={position} onSelect={onPosition} shades={shades} label="The prompt: choose the token whose attention to follow" showIds={false} />
+      <TokenStrip tokens={tokens} selected={position} onSelect={onPosition} explain="runs.timeline.looking_token" shades={shades} label="The prompt: choose the token whose attention to follow" showIds={false} />
       <HeatLegend domain={SHARE} curve="sqrt" format={formatProbability} caption="of the token's attention" />
       {at ? (
         <p className="timeline__figures" aria-live="polite">

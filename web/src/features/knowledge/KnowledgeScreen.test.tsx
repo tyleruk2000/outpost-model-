@@ -411,9 +411,9 @@ it.each([
         generation: { ...preview.generation, top_k: 7 } }, arms: [{ ...comparison.arms[0], output: "Two servers." }] } },
   });
   await user.click(await screen.findByText("Saved evidence and model comparisons"));
-  await user.click(await screen.findByRole("checkbox", { name: "Compare this attempt", description: /cccccccc/ }));
+  await user.click(await screen.findByRole("checkbox", { name: /^Compare this attempt .*cccccccc/ }));
   await user.click(button("Next answer attempts"));
-  await user.click(await screen.findByRole("checkbox", { name: "Compare this attempt", description: /11111111/ }));
+  await user.click(await screen.findByRole("checkbox", { name: /^Compare this attempt .*11111111/ }));
   expectEveryControlExplained();
   await user.click(button("Compare two saved attempts"));
   const pair = await screen.findByRole("region", { name: "Comparison of two saved attempts" });
@@ -484,7 +484,7 @@ it.each([false, true])("aligns all three methods only on identical saved inputs 
   }, "/knowledge/searches/" + ids.search);
   await user.click(await screen.findByText("Saved evidence and model comparisons"));
   for (const id of [ids.search, scratchId, minilmId])
-    await user.click(await screen.findByRole("checkbox", { name: "Compare this search", description: new RegExp(id.slice(0, 8)) }));
+    await user.click(await screen.findByRole("checkbox", { name: new RegExp(`^Compare this search .*${id.slice(0, 8)}`) }));
   await user.click(button("Compare three saved searches"));
   if (mismatch) {
     expect(await screen.findByText(/These searches have different top-k values/)).toBeVisible();
@@ -494,7 +494,7 @@ it.each([false, true])("aligns all three methods only on identical saved inputs 
     const inputs = within(area).getByRole("table", { name: "Saved scoring inputs" });
     expect(within(inputs).getByRole("row", { name: /scratch encoder/i })).toHaveTextContent(/scratch-practice.*24.*dddddddd/);
     expect(within(inputs).getByRole("row", { name: /MiniLM/i })).toHaveTextContent(/1110a243.*fp32-eager-rust-wordpiece-stretches-v1/);
-    await user.selectOptions(await within(area).findByRole("combobox", { name: "Relevance for this passage", description: /dddddddd/ }), "2");
+    await user.selectOptions(await within(area).findByRole("combobox", { name: /^Relevance for this passage dddddddd/ }), "2");
     expectEveryControlExplained();
     expect(within(area).queryByRole("table", { name: "Ranks by stable passage ID" })).not.toBeInTheDocument();
     await user.click(within(area).getByLabelText("Question was held back before choosing search settings"));

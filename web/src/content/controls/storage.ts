@@ -173,4 +173,12 @@ export const storageControls = {
     connectsOut: false,
     source: "server/modellab/training/retention_preview_routes.py preview; server/modellab/training/checkpoint_retention.py plan_retention",
   },
+  "storage.item.ask_delete": {
+    kind: "action",
+    label: "Delete",
+    does: "Asks you to confirm deleting this item, and says what would be removed. Nothing is deleted until you press Confirm deletion.",
+    undo: "Keep it closes the question and changes nothing.",
+    connectsOut: false,
+    source: "web/src/features/storage/StorageItemRow.tsx",
+  },
 } as const satisfies Record<string, ControlExplanation>;

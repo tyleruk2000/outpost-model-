@@ -11,10 +11,15 @@
  * no bar, and the item's `missing` (or `compareMissing`) text is written in its place.
  *
  * With `onSelect`, each row is a button (in the Tab order, chosen with Enter, Space or
- * a click), so a screen can act on the row chosen.
+ * a click), so a screen can act on the row chosen. What choosing a row does depends on
+ * the screen, so the caller says: `action`, the registry id of the explanation drawn
+ * once above the list and read with every row, or `noExplain`, the reason a row that
+ * only selects what is shown needs none (`content/controls/README.md`; the inventory
+ * script checks every call site).
  */
 
 import type { ReactNode } from "react";
+import { ControlHelp, useExplained } from "./ControlHelp";
 import { formatValue } from "./chart";
 import "./BarList.css";
 
@@ -30,7 +35,13 @@ export interface BarItem {
   compareMissing?: ReactNode;
 }
 
-export interface BarListProps {
+/** What choosing a row does: a registry action, or the reason it needs none. */
+export type RowChoice =
+  | { onSelect?: undefined; action?: undefined; noExplain?: undefined }
+  | { onSelect: ((index: number) => void) | undefined; action: string; noExplain?: undefined }
+  | { onSelect: ((index: number) => void) | undefined; noExplain: "selection" | "view" | "navigation"; action?: undefined };
+
+interface BarListOwnProps {
   items: BarItem[];
   /** What the list is, for screen readers. */
   label: string;
@@ -40,12 +51,13 @@ export interface BarListProps {
   /** What `value` is, named in a legend when there is a second value. */
   valueName?: string;
   compareName?: string;
-  onSelect?: (index: number) => void;
   /** The index of a row to mark as chosen. */
   selected?: number;
   /** What to say when there are no items. */
   empty?: string;
 }
+
+export type BarListProps = BarListOwnProps & RowChoice;
 
 function widthOf(value: number, max: number): string {
   if (!(max > 0)) return "0%";
@@ -53,7 +65,8 @@ function widthOf(value: number, max: number): string {
   return `${Math.round(share * 1000) / 10}%`;
 }
 
-export function BarList({ items, label, max, format = formatValue, valueName, compareName, onSelect, selected, empty = "Nothing to show." }: BarListProps) {
+export function BarList({ items, label, max, format = formatValue, valueName, compareName, onSelect, action, selected, empty = "Nothing to show." }: BarListProps) {
+  const explained = useExplained(action ?? "", "action");
   if (items.length === 0) return <p className="bar-list__empty">{empty}</p>;
   const comparing = items.some((item) => item.compare !== undefined);
   const largest = max ?? Math.max(...items.map((item) => Math.max(item.value ?? Number.NEGATIVE_INFINITY, item.compare ?? Number.NEGATIVE_INFINITY)));
@@ -61,6 +74,7 @@ export function BarList({ items, label, max, format = formatValue, valueName, co
 
   return (
     <div className="bar-list-frame">
+      {onSelect && action ? <ControlHelp {...explained.help} /> : null}
       {comparing && (valueName || compareName) ? (
         <p className="bar-list__legend">
           <span className="bar-list__legend-item">
@@ -104,7 +118,8 @@ export function BarList({ items, label, max, format = formatValue, valueName, co
           return (
             <li key={item.key} className="bar-list__item">
               {onSelect ? (
-                <button type="button" className={className} aria-pressed={selected === undefined ? undefined : selected === index} onClick={() => onSelect(index)}>
+                <button type="button" className={className} aria-pressed={selected === undefined ? undefined : selected === index}
+                  data-action={action} aria-describedby={action ? explained.help.describedId : undefined} onClick={() => onSelect(index)}>
                   {body}
                 </button>
               ) : (

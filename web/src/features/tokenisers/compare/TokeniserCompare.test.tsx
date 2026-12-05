@@ -84,6 +84,9 @@ describe("compare saved tokenisers", () => {
     await user.click(submit());
     const character = await screen.findByRole("region", { name: "A · Character" });
     const bpe = screen.getByRole("region", { name: "B · Byte-pair" });
+    expect(within(character).getByRole("listbox", { name: "Pieces from tokeniser A" })).toBeVisible();
+    expect(within(bpe).getByRole("listbox", { name: "Pieces from tokeniser B" })).toBeVisible();
+    expectEveryControlExplained();
     const charOptions = within(character).getAllByRole("option");
     const bpeOptions = within(bpe).getAllByRole("option");
     const related = (arm: HTMLElement) => within(arm).queryAllByRole("option", { name: /overlaps the selected source bytes/ });

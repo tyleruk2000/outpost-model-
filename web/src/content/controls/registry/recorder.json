@@ -253,6 +253,5 @@
    "connectsOut": false,
    "source": "server/modellab/recorder/service.py delete"
   }
- },
- "drafts": []
+ }
 }

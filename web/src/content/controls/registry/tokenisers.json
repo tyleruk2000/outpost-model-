@@ -194,6 +194,28 @@
    "connectsOut": false,
    "source": "web/src/features/tokenisers/TokeniserDetail.tsx Workbench"
   },
+  "tokenisers.detail.new_text_piece": {
+   "kind": "setting",
+   "label": "Tokens of the text",
+   "short": "Chooses one token of the Try it text and opens it in the panel beside: where it sits in your text, its saved ID and, for byte-pair, the saved rule that made it.",
+   "choices": [
+    [
+     "Choose a token (click, Enter or Space)",
+     "Shows the matching characters of your text, the saved vocabulary entry for its ID and, for a byte-pair tokeniser, the rule that joined its left and right pieces. It replaces a piece chosen in the saved text or the vocabulary, and adds the button Read selected new-text piece."
+    ],
+    [
+     "Arrow keys, Home and End",
+     "Move between tokens; nothing is chosen until Enter or Space."
+    ]
+   ],
+   "defaultValue": "Nothing chosen",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: editing the text clears a token chosen here (web/src/features/tokenisers/TokeniserDetail.tsx updateText).",
+   "range": "Every token of the latest encoding. While the text is being encoded again, choosing does nothing. Choosing sends nothing to the server: the saved vocabulary and rules the page already read are used. Find this text in the current training split is a separate button.",
+   "term": null,
+   "noTermReason": "A choice of which token to inspect; it has no wider name.",
+   "notMeasured": "A choice of what to show, not an amount.",
+   "source": "web/src/features/tokenisers/EncodeBox.tsx EncodeBox; web/src/features/tokenisers/TokeniserDetail.tsx onPick; web/src/features/tokenisers/TokeniserOrigin.tsx PieceDetails"
+  },
   "tokenisers.compare.a": {
    "kind": "setting",
    "label": "Tokeniser A",
@@ -256,7 +278,28 @@
    "undo": "It only reads; nothing is saved.",
    "connectsOut": false,
    "source": "web/src/features/tokenisers/compare/TokeniserCompare.tsx ComparisonForm"
+  },
+  "tokenisers.compare.piece": {
+   "kind": "setting",
+   "label": "Pieces from tokeniser",
+   "short": "Chooses one piece from tokeniser A or B, shows its ID and input bytes, and underlines the other tokeniser's pieces that touch the same bytes.",
+   "choices": [
+    [
+     "Choose a piece (click, Enter or Space)",
+     "Shows the piece's ID, input byte span, bytes in hex and text under Selected piece, underlines the other side's pieces that overlap those bytes, and lists both sides' pieces there under Same bytes, different cuts. One piece is chosen at a time across A and B."
+    ],
+    [
+     "Arrow keys, Home and End",
+     "Move between pieces; nothing is chosen until Enter or Space."
+    ]
+   ],
+   "defaultValue": "Nothing chosen",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: a new comparison is drawn with no piece chosen (web/src/features/tokenisers/compare/CompareResults.tsx CompareResults).",
+   "range": "Every piece of either side's result. Empty input has no pieces, so there is nothing to choose. Choosing sends nothing to the server: the comparison already returned holds the byte spans.",
+   "term": null,
+   "noTermReason": "A choice of which piece to inspect; it has no wider name.",
+   "notMeasured": "A choice of what to show, not an amount.",
+   "source": "web/src/features/tokenisers/compare/CompareResults.tsx CompareResults, ComparedTokeniser, SharedBytes"
   }
- },
- "drafts": []
+ }
 }

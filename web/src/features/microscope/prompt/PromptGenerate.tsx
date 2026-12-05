@@ -23,7 +23,7 @@ function Decisions({ result }: { result: PromptGeneration }) {
     <p>{settings.mode === "greedy" ? "Highest score" :
       `Seed ${settings.seed} · temperature ${settings.temperature} · top-k ${settings.top_k ?? "all IDs"}`} · {settings.steps}
       {settings.steps === 1 ? " requested piece" : " requested pieces"}.</p>
-    <TokenStrip tokens={pieces} {...piecesForStrip(pieces, true)} label="Generated pieces" selected={index} onSelect={setIndex} />
+    <TokenStrip tokens={pieces} {...piecesForStrip(pieces, true)} label="Generated pieces" selected={index} onSelect={setIndex} explain="microscope.generate.piece" />
     <p>Choice {index + 1} read {step.ids.length} tokens from positions {step.first}–{step.total - 1}.
       It selected <code>{visibleText(step.token.text)}</code> · ID {step.token.id}
       {pieceKind(step.token) && ` · ${pieceKind(step.token).toLowerCase()}`}.</p>

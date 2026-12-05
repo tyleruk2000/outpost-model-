@@ -5,14 +5,14 @@
  *
  * A feature is a folder under `web/src/features/` (or `components`, `app`): its
  * controls are the ones the inventory script finds in that folder, and its entries
- * are in `<feature>.ts` here, with ids that start `<feature>.`. For each feature it
- * fails when:
- * - a control or acting button is neither linked to a registry entry nor on the
- *   feature's pending list (`pending/<feature>.json`);
- * - the pending list names a control that no longer needs it (it only shrinks), or
- *   holds more than the feature's ceiling (`CEILINGS`, which may only be lowered);
- * - a `data-no-explain` exemption is not in `exempt/<feature>.json` with its reason,
- *   or is on a submit button or a handler that looks as if it acts;
+ * are in `<feature>.ts` here, with ids that start `<feature>.`. The rule: every control
+ * and every acting button is linked to a registry entry, or is a button exempted with a
+ * counted reason. For each feature it fails when:
+ * - a control or acting button is not linked to a registry entry (a shared component
+ *   that takes its link from the caller, `PASSED_LINKS` in the script, is checked at
+ *   each call site);
+ * - a `data-no-explain` exemption is not in `exempt/<feature>.json` with its count and
+ *   reason, or is on a control, a submit button or a handler that looks as if it acts;
  * - an entry is missing a field or has an empty one, a `term` with no glossary entry,
  *   a link of the wrong kind, a label that differs from the control's, a lazy short
  *   line, a `source` path that does not exist, a recorded number its document does not
@@ -36,36 +36,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { Choice, ControlExplanation, DraftExplanation } from "./types";
+import type { Choice, ControlExplanation } from "./types";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../../../..");
 const NO_REASON = "The code records no reason for this default.";
 const OBSERVED = "Observed, not a reason:";
 
-/**
- * The most controls (and, for train, server fields) each feature may leave pending.
- * Set on 5 December 2026 to the numbers then. Lower a ceiling when the coordinator
- * merges a feature's work; never raise one. A feature with no pending file has 0.
- */
-const CEILINGS: Readonly<Record<string, number>> = {
-  access: 5, app: 1, chat: 42, "coding-laboratory": 11, components: 11, datasets: 84, downloads: 16,
-  embeddings: 73, explore: 69, fineTuning: 31, follow: 25, guides: 2, knowledge: 123, learn: 32,
-  learning: 7, map: 1, microscope: 148, ngram: 29, recorder: 23, runs: 73, settings: 9, storage: 20,
-  tiny: 53, tokenisers: 33, train: 44, tuning: 20,
-};
-
 interface InventoryRecord {
   file: string; line: number; component: string; type: string; label: string;
   nav?: string | null; explain: string | null; action: string | null; exempt: string | null;
   submit?: boolean; handler?: string;
-}
-
-interface Pending {
-  /** Controls not yet explained, by `recordKey`, with how many share that key. */
-  controls: Record<string, number>;
-  /** Server-defined Train fields not yet explained, by registry id (checked by the server test). */
-  serverFields?: string[];
+  /** From the script: whether the click handler looks as if it acts, and whether it only shows, hides or navigates. */
+  acts?: boolean; quiet?: boolean;
+  /** The element inside a component that takes its link from the caller; each call site is recorded instead. */
+  passed?: boolean;
 }
 
 /** An exemption: how many controls share the key, the reason they give, and why it holds. */
@@ -73,21 +58,17 @@ type Exemptions = Record<string, { count: number; reason: string; why: string }>
 
 // The same rules the script exports (`needsExplanation`, `recordKey`, `EXEMPT_REASONS`,
 // `folderOf`), repeated here so that this test does not import a script from outside `web/src`.
+// Whether a handler acts or only shows, hides or navigates is the script's reading (`acts`, `quiet`).
 const NEVER_ACTS = new Set(["tab", "link role", "disclosure (aria-expanded)", "help disclosure", "navigate()"]);
 const EXEMPT_REASONS = new Set(["navigation", "disclosure", "paging", "view", "selection"]);
-const needsExplanation = (r: InventoryRecord) => r.type !== "parse-error" &&
-  !r.type.startsWith("wrapper:") && r.type !== "input:hidden" && !(r.type === "button" && r.nav && NEVER_ACTS.has(r.nav));
+const needsExplanation = (r: InventoryRecord) => r.type !== "parse-error" && !r.type.startsWith("wrapper:") &&
+  r.type !== "input:hidden" && !r.passed && !(r.type === "button" && r.nav && NEVER_ACTS.has(r.nav) && !r.acts && (r.quiet || r.nav === "tab"));
 const recordKey = (r: InventoryRecord) => `${r.file} :: ${r.component} :: ${r.type} :: ${r.label}`;
 function featureOf(file: string): string {
   const parts = file.split("/");
   const index = parts.indexOf("src");
   return parts[index + 1] === "features" ? parts[index + 2]! : parts[index + 1]!;
 }
-
-/** Words in a click handler that mean the button acts, so it cannot be exempted. */
-const ACTS = /^(mutate|mutation|start|save|delete|remove|create|submit|send|upload|download|import|export|write|reset|clear|stop|cancel|train|copy|apply|rename)$/i;
-const handlerActs = (handler: string) =>
-  handler.split(/[^A-Za-z]+/).flatMap(word => word.split(/(?=[A-Z])/)).some(word => ACTS.test(word));
 
 /**
  * Computed ids, allowed only where something else checks every value they can take.
@@ -98,6 +79,12 @@ const DYNAMIC: { expression: RegExp; families: RegExp; checkedBy: string }[] = [
     checkedBy: "server/tests/test_controls_registry.py (every field of every model kind)" },
 ];
 const families = (id: string) => DYNAMIC.some(rule => rule.families.test(id));
+/**
+ * Ids in a `DYNAMIC` family that a control links by a literal id: form controls, not
+ * server fields. Written into the feature's generated copy, so the server test checks
+ * only the other ids of the family against the server's fields.
+ */
+const literalInFamilies = (ids: Iterable<string>) => [...ids].filter(families).sort();
 
 const readJson = <T,>(file: string): T | undefined => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) as T : undefined;
 const namesIn = (folder: string, extension: string) => fs.existsSync(path.join(here, folder))
@@ -111,11 +98,16 @@ function inventory(): InventoryRecord[] {
   return JSON.parse(out) as InventoryRecord[];
 }
 
-/** Every name a glossary entry goes by, as `server/tests/test_docs.py` `_glossary_names` reads them. */
-function glossaryNames(text: string): Set<string> {
+/**
+ * Every name a glossary entry goes by, as `server/tests/test_docs.py` `_glossary_names`
+ * reads them (the heading's main name and each name in its brackets), and, with
+ * `whole`, the full heading too ("Spark (Apache Spark)").
+ */
+function glossaryNames(text: string, whole = false): Set<string> {
   const names = new Set<string>();
   for (const [, raw] of text.matchAll(/^### (.+)$/gm)) {
     const heading = raw!.replaceAll("`", "");
+    if (whole) names.add(heading.trim().toLowerCase());
     const cut = heading.indexOf(" (");
     const main = cut === -1 ? heading : heading.slice(0, cut);
     const rest = cut === -1 ? "" : heading.slice(cut + 2);
@@ -138,7 +130,6 @@ function missingFields(entry: Record<string, unknown>): string[] {
   const has = (key: string) => key in entry && entry[key] !== undefined;
   const need = (keys: string[]) => keys.filter(key => !has(key));
   if (entry.kind === "action") return need(["label", "does", "undo", "connectsOut", "source"]);
-  if (entry.kind === "draft") return need(["label", "short", "choices"]);
   if (entry.kind !== "setting") return ["kind"];
   const missing = need(["label", "short", "defaultValue", "defaultWhy", "range", "source"]);
   if (!has("choices") && !(has("up") && has("down"))) missing.push("up and down, or choices");
@@ -148,8 +139,8 @@ function missingFields(entry: Record<string, unknown>): string[] {
   return missing;
 }
 
-/** The repository paths a text names (`server/…`, `web/…`, `docs/…`, `scripts/…`, `e2e/…`). */
-const pathsIn = (text: string) => [...text.matchAll(/\b(?:server|web|docs|scripts|e2e)\/[\w./-]*\w\.\w+/g)].map(match => match[0]);
+/** The repository paths a text names (`server/…`, `web/…`, `docs/…`, `scripts/…`, `e2e/…`, `examples/…`). */
+const pathsIn = (text: string) => [...text.matchAll(/\b(?:server|web|docs|scripts|e2e|examples)\/[\w./-]*\w\.\w+/g)].map(match => match[0]);
 
 /** The names a control may have for an entry: its label, or one of its choices (a button per choice). */
 const namesFor = (entry: { label: string; choices?: readonly Choice[] }) => [entry.label, ...(entry.choices ?? []).map(([label]) => label)];
@@ -158,10 +149,11 @@ const literalLabel = (label: string) => label !== "" && !label.startsWith("{") &
 const records = inventory();
 const glossary = fs.readFileSync(path.join(root, "docs/glossary.md"), "utf8");
 const glossaryTerms = glossaryNames(glossary);
+const glossaryTermsWhole = glossaryNames(glossary, true);
 const modules = import.meta.glob<Record<string, unknown>>(["./*.ts", "!./index.ts", "!./types.ts", "!./*.test.ts"]);
 const moduleFeature = (file: string) => path.basename(file, ".ts");
 
-type Generated = { controls: Record<string, ControlExplanation>; drafts: string[] };
+type Generated = { controls: Record<string, ControlExplanation>; literal?: string[] };
 /** Each feature's generated copy, so one feature can check a link into another without loading its file. */
 const generatedCopies: Record<string, Generated> = Object.fromEntries(
   namesIn("registry", ".json").map(name => [name, readJson<Generated>(path.join(here, "registry", `${name}.json`))!]));
@@ -176,7 +168,7 @@ for (const record of records) {
 
 const features = [...new Set([
   ...Object.keys(modules).map(moduleFeature),
-  ...namesIn("pending", ".json"), ...namesIn("exempt", ".json"), ...namesIn("registry", ".json"), ...namesIn("glossary-additions", ".md"),
+  ...namesIn("exempt", ".json"), ...namesIn("registry", ".json"), ...namesIn("glossary-additions", ".md"),
   ...records.filter(record => record.type === "parse-error" || needsExplanation(record) || record.exempt).map(record => featureOf(record.file)),
 ])].sort();
 const only = process.env.CONTROLS_FEATURE;
@@ -184,8 +176,6 @@ const update = process.env.UPDATE_CONTROLS_REGISTRY;
 
 it("knows every feature it checks", () => {
   if (only) expect(features, `CONTROLS_FEATURE=${only} names no feature`).toContain(only);
-  // A ceiling for a feature that no longer exists is left over: delete it.
-  expect(Object.keys(CEILINGS).filter(name => !features.includes(name))).toEqual([]);
 });
 
 for (const feature of features) {
@@ -196,27 +186,22 @@ for (const feature of features) {
     const additionsFile = path.join(here, "glossary-additions", `${feature}.md`);
     const own = records.filter(record => featureOf(record.file) === feature);
 
-    /** This feature's entries and drafts, loaded on their own. */
-    async function load(): Promise<{ entries: Record<string, ControlExplanation>; drafts: Record<string, DraftExplanation> }> {
+    /** This feature's entries, loaded on their own. */
+    async function load(): Promise<{ entries: Record<string, ControlExplanation> }> {
       const entries: Record<string, ControlExplanation> = {};
-      const drafts: Record<string, DraftExplanation> = {};
       const loader = modules[moduleFile];
-      if (!loader) return { entries, drafts };
+      if (!loader) return { entries };
       const exports = await loader();
       for (const [name, value] of Object.entries(exports)) {
-        if (typeof value !== "object" || value === null) continue;
-        const target = name.endsWith("Controls") ? entries : name.endsWith("Drafts") ? drafts : null;
-        if (target) Object.assign(target, value);
+        if (typeof value === "object" && value !== null && name.endsWith("Controls")) Object.assign(entries, value);
       }
-      return { entries, drafts };
+      return { entries };
     }
 
-    /** The entry or draft for an id: this feature's own, else another's generated copy. */
-    function lookup(id: string, mine: Awaited<ReturnType<typeof load>>): ControlExplanation | DraftExplanation | undefined {
-      if (id.split(".")[0] === feature) return mine.entries[id] ?? mine.drafts[id];
-      const copy = generatedCopies[id.split(".")[0]!];
-      if (!copy) return undefined;
-      return copy.controls[id] ?? (copy.drafts.includes(id) ? { kind: "draft", label: "", short: "", choices: [] } : undefined);
+    /** The entry for an id: this feature's own, else another's generated copy. */
+    function lookup(id: string, mine: Awaited<ReturnType<typeof load>>): ControlExplanation | undefined {
+      if (id.split(".")[0] === feature) return mine.entries[id];
+      return generatedCopies[id.split(".")[0]!]?.controls[id];
     }
 
     it("parses every screen file and loads its entry file", async () => {
@@ -224,10 +209,9 @@ for (const feature of features) {
       await load();
     });
 
-    it("links every control and acting button, or lists it as pending", async () => {
+    it("links every control and acting button, or exempts the button with a counted reason", async () => {
       const mine = await load();
       const problems: string[] = [];
-      const waiting = new Map<string, number>();
       const exempted = new Map<string, InventoryRecord[]>();
       for (const record of own) {
         if (!needsExplanation(record)) continue;
@@ -237,19 +221,19 @@ for (const feature of features) {
           if (record.type !== "button") problems.push(`${where}: only a button may say data-no-explain; a control needs an entry`);
           else if (!EXEMPT_REASONS.has(record.exempt)) problems.push(`${where}: data-no-explain="${record.exempt}" is not one of ${[...EXEMPT_REASONS].join(", ")}`);
           else if (record.submit) problems.push(`${where}: a submit button acts; it needs an entry, not data-no-explain`);
-          else if (record.handler && handlerActs(record.handler)) problems.push(`${where}: its handler ${record.handler} looks as if it acts; it needs an entry`);
+          else if (record.acts) problems.push(`${where}: its handler ${record.handler} looks as if it acts; it needs an entry`);
           exempted.set(key, [...(exempted.get(key) ?? []), record]);
           continue;
         }
         const link = record.action ?? record.explain;
-        if (!link) { waiting.set(key, (waiting.get(key) ?? 0) + 1); continue; }
+        // A control here is new or changed: add a registry entry and link it (see README.md).
+        if (!link) { problems.push(`${where}: ${key} is not explained; add a registry entry and link it`); continue; }
         if (link.startsWith("{")) {
           if (!DYNAMIC.some(rule => rule.expression.test(link))) problems.push(`${where}: the computed id ${link} is not one the tests can check; use a literal id or add a rule to DYNAMIC`);
           continue;
         }
         const entry = lookup(link, mine);
         if (!entry) { problems.push(`${where}: "${link}" is not in the registry (or its feature's registry/<feature>.json is out of date)`); continue; }
-        if (entry.kind === "draft") { waiting.set(key, (waiting.get(key) ?? 0) + 1); continue; }
         if (record.action && entry.kind !== "action") problems.push(`${where}: data-action="${link}" names a setting entry`);
         if (record.explain && !record.action && entry.kind !== "setting") problems.push(`${where}: data-explain="${link}" names an action entry`);
         if (literalLabel(record.label) && !namesFor(entry).includes(record.label)) {
@@ -257,28 +241,9 @@ for (const feature of features) {
         }
       }
 
-      const pending = readJson<Pending>(path.join(here, "pending", `${feature}.json`));
-      const unlisted: string[] = [];
-      const stale: string[] = [];
-      for (const [key, count] of waiting) {
-        const listed = pending?.controls[key] ?? 0;
-        if (count > listed) unlisted.push(`${key} (${count - listed} not explained)`);
-      }
-      for (const [key, listed] of Object.entries(pending?.controls ?? {})) {
-        const count = waiting.get(key) ?? 0;
-        if (listed > count) stale.push(`${key} (${listed - count} no longer pending: remove from pending/${feature}.json)`);
-      }
-      const remaining = [...waiting.values()].reduce((sum, count) => sum + count, 0) + (pending?.serverFields?.length ?? 0);
-      // Printed directly: Vitest keeps console output of passing tests to itself.
-      process.stdout.write(`Controls registry, ${feature}: ${Object.keys(mine.entries).length} entries; ${remaining} still pending (ceiling ${CEILINGS[feature] ?? 0}).\n`);
+      process.stdout.write(`Controls registry, ${feature}: ${Object.keys(mine.entries).length} entries; ${[...exempted.values()].flat().length} exempt.
+`);
       expect(problems).toEqual([]);
-      // A control here is new or changed: add a registry entry and link it (see README.md).
-      expect(unlisted).toEqual([]);
-      // The pending list only shrinks: delete these keys (or lower their counts).
-      expect(stale).toEqual([]);
-      // The pending list may not grow past its ceiling, and an empty one is deleted.
-      expect(remaining, `${feature}: more pending than its ceiling`).toBeLessThanOrEqual(CEILINGS[feature] ?? 0);
-      if (pending) expect(remaining, `pending/${feature}.json is empty: delete it and set its ceiling to 0`).toBeGreaterThan(0);
 
       // Every data-no-explain is listed, with its count and why, and nothing else is.
       const exemptions = readJson<Exemptions>(path.join(here, "exempt", `${feature}.json`)) ?? {};
@@ -289,21 +254,19 @@ for (const feature of features) {
     });
 
     it("fills every entry truthfully, with a real-world term from the glossary", async () => {
-      const { entries, drafts } = await load();
+      const { entries } = await load();
       const additions = fs.existsSync(additionsFile) ? fs.readFileSync(additionsFile, "utf8") : "";
-      const terms = new Set([...glossaryTerms, ...glossaryNames(additions)]);
+      const terms = new Set([...glossaryTermsWhole, ...glossaryNames(additions, true)]);
       const otherShorts = new Map<string, string>();
       for (const [name, copy] of Object.entries(generatedCopies)) if (name !== feature) {
         for (const [id, entry] of Object.entries(copy.controls)) if (entry.kind === "setting") otherShorts.set(entry.short, id);
       }
       const problems: string[] = [];
       const seenShorts = new Map<string, string>();
-      for (const [id, raw] of Object.entries({ ...entries, ...drafts })) {
-        const entry = raw as ControlExplanation | DraftExplanation;
+      for (const [id, entry] of Object.entries(entries)) {
         if (id.split(".")[0] !== feature) problems.push(`${id}: an id in ${feature}.ts must start "${feature}."`);
         for (const missing of missingFields(entry as unknown as Record<string, unknown>)) problems.push(`${id}: no ${missing}`);
         for (const [at, text] of strings(entry, id)) if (text.trim() === "") problems.push(`${at}: empty`);
-        if (entry.kind === "draft") continue;
         const sources = pathsIn(entry.source ?? "");
         if (sources.length === 0) problems.push(`${id}: source names no file`);
         for (const file of sources) if (!fs.existsSync(path.join(root, file))) problems.push(`${id}: source ${file} does not exist`);
@@ -315,7 +278,7 @@ for (const feature of features) {
         seenShorts.set(entry.short, id);
         if (entry.up !== undefined && entry.up === entry.down) problems.push(`${id}: up and down say the same`);
         if (typeof entry.term === "string" && !terms.has(entry.term.toLowerCase())) {
-          problems.push(`${id}: term "${entry.term}" is not a glossary heading or alias (docs/glossary.md, or glossary-additions/${feature}.md)`);
+          problems.push(`${id}: term "${entry.term}" is not a glossary heading, its main name or a name in its brackets (docs/glossary.md, or glossary-additions/${feature}.md)`);
         }
         if (entry.defaultWhy.startsWith(NO_REASON)) {
           const rest = entry.defaultWhy.slice(NO_REASON.length).trim();
@@ -344,17 +307,16 @@ for (const feature of features) {
       for (const [, body] of additions.matchAll(/^### .+\n+([^#]*)/gm)) expect(body!.trim(), "each addition has a definition").not.toBe("");
     });
 
-    it("uses every entry and every draft", async () => {
-      const { entries, drafts } = await load();
-      const unused = [...Object.keys(entries), ...Object.keys(drafts)].filter(id => !usedIds.has(id) && !families(id));
-      expect(unused).toEqual([]);
-      expect(Object.keys(drafts).filter(id => id in entries)).toEqual([]);
+    it("uses every entry", async () => {
+      const { entries } = await load();
+      expect(Object.keys(entries).filter(id => !usedIds.has(id) && !families(id))).toEqual([]);
     });
 
     it("keeps registry/<feature>.json, the copy the server test reads, up to date", async () => {
-      const { entries, drafts } = await load();
-      const empty = Object.keys(entries).length === 0 && Object.keys(drafts).length === 0;
-      const current = empty ? "" : `${JSON.stringify({ controls: entries, drafts: Object.keys(drafts).sort() }, null, 1)}\n`;
+      const { entries } = await load();
+      const empty = Object.keys(entries).length === 0;
+      const literal = literalInFamilies(Object.keys(entries).filter(id => usedIds.has(id)));
+      const current = empty ? "" : `${JSON.stringify({ controls: entries, ...(literal.length ? { literal } : {}) }, null, 1)}\n`;
       if (update === feature || update === "1") {
         if (empty) fs.rmSync(registryFile, { force: true });
         else { fs.mkdirSync(path.dirname(registryFile), { recursive: true }); fs.writeFileSync(registryFile, current); }

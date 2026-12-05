@@ -179,7 +179,8 @@ describe("One step", () => {
     const { all } = routes(() => ({ body: fromCheckpoint }));
     fakeFetch(all);
     renderAt(`/runs/${RUN}/one-step?step=200&seed=1`);
-    const strip = await screen.findByRole("listbox", { name: "Window 1, targets shaded by their loss" });
+    const strip = await screen.findByRole("listbox", { name: "Targets shaded by their loss in window 1" });
+    expectEveryControlExplained();
     const loss = fromCheckpoint.forward.per_position[0]?.[3] ?? 0;
     await userEvent.click(within(strip).getAllByRole("option")[3] as HTMLElement);
     expect(screen.getByText(/Window 1, position 4/)).toHaveTextContent(loss.toFixed(3));

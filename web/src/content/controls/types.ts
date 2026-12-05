@@ -76,17 +76,3 @@ export interface ActionExplanation {
 }
 
 export type ControlExplanation = SettingExplanation | ActionExplanation;
-
-/**
- * Text kept from before the registry for a control that is still on the pending list
- * (`pending/<feature>.json`). It is shown by the same component, so nothing is lost while it
- * waits, but it does not count as explained. Replace it with a full entry, and remove
- * the control from the pending list, in one change.
- */
-export interface DraftExplanation {
-  kind: "draft";
-  label: string;
-  short: string;
-  choices: readonly Choice[];
-  technical?: string;
-}

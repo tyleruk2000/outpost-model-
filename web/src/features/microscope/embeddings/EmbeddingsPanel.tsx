@@ -116,7 +116,7 @@ function SavedToken({ evidence, receipt, title, openRow, verify, canRead, busy }
         <p>{sourceFormat(frame.source)} · Row norm {formatAxis(frame.norm)}</p>
         {openRow && <button type="button" className="button button--small" data-no-explain="navigation" disabled={busy}
           onClick={() => openRow(frame.source, evidence.token_id)}>Open saved tensor row {evidence.token_id} at step {frame.source.step}</button>}
-        <button type="button" className="button button--small" disabled={busy}
+        <button type="button" className="button button--small" disabled={busy} data-no-explain="disclosure"
           aria-expanded={rowsOpen.has(frame.source.step)} onClick={() => void toggleRow(frame.source.step)}>
           {rowsOpen.has(frame.source.step) ? "Hide" : "Show"} all {frame.row.length} saved values
         </button>
@@ -346,7 +346,7 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow, pause
         void service.verify().then(valid => { if (valid && service.canRead()) openTensorRow(source, id); });
       } : undefined} />}
     <div className="embeddings-controls">
-      <button type="button" className="button button--small" aria-expanded={tableOpen} disabled={service.claiming}
+      <button type="button" className="button button--small" aria-expanded={tableOpen} disabled={service.claiming} data-no-explain="disclosure"
         onClick={() => {
           if (tableOpen) { setTableOpen(false); return; }
           void showCoordinates();
@@ -360,7 +360,7 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow, pause
     {tableOpen && <ExactCoordinates key={query} frame={activeFrame} dimension={dimension} rank={receipt.basis.rank} pieces={matching}
       selected={selected} onSelect={id => void select(id)} verify={verifyReveal} canRead={service.canRead} busy={service.claiming} />}
     <div className="embeddings-method">
-      <button type="button" className="button button--small" aria-expanded={methodOpen} disabled={service.claiming}
+      <button type="button" className="button button--small" data-no-explain="disclosure" aria-expanded={methodOpen} disabled={service.claiming}
         onClick={() => {
           if (methodOpen) { setMethodOpen(false); return; }
           void verifyReveal().then(valid => { if (valid && service.canRead()) setMethodOpen(true); });
