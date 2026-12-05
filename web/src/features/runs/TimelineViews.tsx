@@ -8,6 +8,7 @@
  * not read yet, or whose file could not be opened, says so in its place.
  */
 
+import { Explained } from "../../components/ControlHelp";
 import { type FormEvent, memo, useId, useMemo, useState } from "react";
 import type { RunLossEval } from "../../api/types";
 import { formatCount, formatProbability } from "../../components/format";
@@ -212,16 +213,23 @@ export function PassageForm({ passage, preview, onPassage }: PassageFormProps) {
   };
   return (
     <form className="timeline-form" onSubmit={submit}>
-      <label className="field">
-        <span className="field__label">Passage</span>
-        <textarea className="field__input field__input--mono timeline-form__box" rows={3} value={draft} spellCheck={false} aria-describedby={noteId} onChange={(event) => setDraft(event.target.value)} />
-      </label>
+      <Explained id="runs.timeline.passage">
+        {control => <label className="field">
+          <span className="field__label">Passage</span>
+          <textarea {...control} className="field__input field__input--mono timeline-form__box" rows={3} value={draft} spellCheck={false}
+            aria-describedby={`${control["aria-describedby"]} ${noteId}`} onChange={(event) => setDraft(event.target.value)} />
+        </label>}
+      </Explained>
       <div className="timeline-form__actions">
-        <button type="submit" className="button" disabled={draft === "" || draft === passage}>
-          Score at every step
-        </button>
+        <Explained action="runs.timeline.score">
+          {control => <button {...control} type="submit" className="button" disabled={draft === "" || draft === passage}>
+            Score at every step
+          </button>}
+        </Explained>
         {preview && passage !== preview ? (
-          <button
+          <Explained action="runs.timeline.use_opening">
+          {control => <button
+            {...control}
             type="button"
             className="button"
             onClick={() => {
@@ -230,7 +238,8 @@ export function PassageForm({ passage, preview, onPassage }: PassageFormProps) {
             }}
           >
             Use the training text's opening
-          </button>
+          </button>}
+          </Explained>
         ) : null}
       </div>
       <p className="timeline__note" id={noteId}>
@@ -314,7 +323,7 @@ export const Figures = memo(function Figures({ steps, step, attention, map, surp
             return (
               <tr key={at} aria-current={at === step ? "true" : undefined} className={at === step ? "timeline-table__current" : undefined}>
                 <th scope="row" className="data-table__num">
-                  <button type="button" className="timeline-table__step num" onClick={() => onStep(at)} aria-label={`Show step ${formatCount(at)}`}>
+                  <button type="button" className="timeline-table__step num" data-no-explain="selection" onClick={() => onStep(at)} aria-label={`Show step ${formatCount(at)}`}>
                     {formatCount(at)}
                   </button>
                 </th>

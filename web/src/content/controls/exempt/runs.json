@@ -1,0 +1,17 @@
+{
+ "web/src/features/runs/ComparedPrompts.tsx :: ComparedArrayArm :: button :: Read array catalogue for {side}": { "count": 1, "reason": "disclosure", "why": "Opens the saved-array panel for that model in place. The panel lists the verified save's arrays from the server; nothing is written or changed." },
+ "web/src/features/runs/DeleteRun.tsx :: DeleteRun :: button :: Keep it": { "count": 1, "reason": "disclosure", "why": "Closes the delete question without deleting anything and returns focus to Delete this run. Nothing is sent." },
+ "web/src/features/runs/DeleteRun.tsx :: DeleteRun :: button :: Keep them": { "count": 1, "reason": "disclosure", "why": "Closes the snapshot delete question without deleting anything. Nothing is sent." },
+ "web/src/features/runs/LayerStats.tsx :: LayerStats :: button :: Read the latest recorded evaluation": { "count": 1, "reason": "selection", "why": "Moves the page's selected step to the latest evaluation that recorded layer statistics. It reads records already loaded and changes nothing." },
+ "web/src/features/runs/LayerStats.tsx :: LayerTable :: button :: {layer.name}": { "count": 1, "reason": "selection", "why": "Chooses which parameter tensor the charts above follow, from statistics already loaded." },
+ "web/src/features/runs/OneStep.tsx :: Steps :: button :: Previous stage": { "count": 1, "reason": "navigation", "why": "Moves to the previous stage of the step already taken; nothing is computed again." },
+ "web/src/features/runs/OneStep.tsx :: Steps :: button :: Next stage": { "count": 1, "reason": "navigation", "why": "Moves to the next stage of the step already taken; nothing is computed again." },
+ "web/src/features/runs/RunCharts.tsx :: LossReadings :: button :: Step {formatCount(row.step)}": { "count": 1, "reason": "selection", "why": "Selects that evaluation's step for the linked charts and links on the page, from records already loaded." },
+ "web/src/features/runs/RunCharts.tsx :: LossReadings :: button :: Newer": { "count": 1, "reason": "paging", "why": "Shows the newer page of evaluation readings already loaded." },
+ "web/src/features/runs/RunCharts.tsx :: LossReadings :: button :: Older": { "count": 1, "reason": "paging", "why": "Shows the older page of evaluation readings already loaded." },
+ "web/src/features/runs/SampleViewer.tsx :: SampleViewer :: button :: {playing ? \"Stop playing\" : \"Play\"}": { "count": 1, "reason": "view", "why": "Plays or stops a slideshow of the samples already recorded at each evaluation. Nothing is generated or sent." },
+ "web/src/features/runs/Scrubber.tsx :: Scrubber :: button :: Previous step": { "count": 1, "reason": "navigation", "why": "Shows the previous saved step of the timeline from frames already read." },
+ "web/src/features/runs/Scrubber.tsx :: Scrubber :: button :: {playing ? \"Pause\" : \"Play\"}": { "count": 1, "reason": "view", "why": "Plays or pauses moving through the saved steps already read. Nothing is computed by pressing it." },
+ "web/src/features/runs/Scrubber.tsx :: Scrubber :: button :: Next step": { "count": 1, "reason": "navigation", "why": "Shows the next saved step of the timeline from frames already read." },
+ "web/src/features/runs/TimelineViews.tsx :: Figures :: button :: {`Show step ${formatCount(at)}`}": { "count": 1, "reason": "selection", "why": "Moves the timeline to that saved step, whose figures are already read." }
+}

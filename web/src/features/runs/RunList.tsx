@@ -18,6 +18,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { runsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
+import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatBytes, formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
@@ -68,11 +69,17 @@ interface RowProps {
   removed: string[];
   chosen: boolean;
   onChoose: (on: boolean) => void;
+  /** The id of the Compare box's explanation, drawn once above the list. */
+  helpId: string;
 }
 
-function ChooseBox({ run, chosen, onChoose }: Pick<RowProps, "run" | "chosen" | "onChoose">) {
+/** The run's own name is its description, so each box is told apart from the others. */
+const runNameId = (run: RunInfo) => `run-name-${run.id}`;
+
+function ChooseBox({ run, chosen, onChoose, helpId }: Pick<RowProps, "run" | "chosen" | "onChoose" | "helpId">) {
   if (isEncoderRun(run)) return null;
-  return <input type="checkbox" data-run-focus={`choose-${run.id}`} aria-label={`Compare run ${run.id}`} checked={chosen} onChange={(event) => onChoose(event.target.checked)} />;
+  return <input type="checkbox" data-explain="runs.list.compare" data-run-focus={`choose-${run.id}`} aria-label="Compare"
+    aria-describedby={`${runNameId(run)} ${helpId}`} checked={chosen} onChange={(event) => onChoose(event.target.checked)} />;
 }
 
 function Experiment({ run }: { run: RunInfo }) {
@@ -127,14 +134,14 @@ function Disk({ run }: { run: RunInfo }) {
     : <span className="data-table__meta">not measured</span>;
 }
 
-function RunRow({ run, removed, chosen, onChoose }: RowProps) {
+function RunRow({ run, removed, chosen, onChoose, helpId }: RowProps) {
   return (
     <tr>
       <td className="run-row__pick">
-        <ChooseBox run={run} chosen={chosen} onChoose={onChoose} />
+        <ChooseBox run={run} chosen={chosen} onChoose={onChoose} helpId={helpId} />
       </td>
       <th scope="row" className="data-table__mono">
-        <Link to={run.id} data-run-focus={`open-${run.id}`}>{run.id}</Link>
+        <Link to={run.id} id={runNameId(run)} data-run-focus={`open-${run.id}`}>{run.id}</Link>
         <Experiment run={run} />
       </th>
       <td>
@@ -157,12 +164,12 @@ function RunRow({ run, removed, chosen, onChoose }: RowProps) {
   );
 }
 
-function RunItem({ run, removed, chosen, onChoose }: RowProps) {
+function RunItem({ run, removed, chosen, onChoose, helpId }: RowProps) {
   return (
     <li className="run-item">
       <div className="run-item__head">
-        <ChooseBox run={run} chosen={chosen} onChoose={onChoose} />
-        <Link className="run-item__id" to={run.id} data-run-focus={`open-${run.id}`}>
+        <ChooseBox run={run} chosen={chosen} onChoose={onChoose} helpId={helpId} />
+        <Link className="run-item__id" to={run.id} id={runNameId(run)} data-run-focus={`open-${run.id}`}>
           {run.id}
         </Link>
         <Status run={run} />
@@ -227,6 +234,7 @@ export function RunList() {
     if (deletedRun) deletion.current?.focus();
   }, [deletedRun]);
   const [chosen, setChosen] = useState<string[]>([]);
+  const compareHelp = useExplained("runs.list.compare");
   // Only runs still listed count: one deleted elsewhere drops out of the choice.
   const selected = chosen.filter((id) => runs.data?.some((run) => run.id === id && !isEncoderRun(run)));
   const choose = (id: string) => (on: boolean) => setChosen((ids) => (on ? [...ids.filter((one) => one !== id), id] : ids.filter((one) => one !== id)));
@@ -245,7 +253,7 @@ export function RunList() {
   else if (runs.data.length === 0)
     content = <Empty title="No runs yet" hint="A run trains a model from a dataset and a tokeniser, and records every step here." action={trainLink} />;
   else {
-    const rows = runs.data.map((run) => ({ run, removed: removedOf(run), chosen: selected.includes(run.id), onChoose: choose(run.id) }));
+    const rows = runs.data.map((run) => ({ run, removed: removedOf(run), chosen: selected.includes(run.id), onChoose: choose(run.id), helpId: compareHelp.help.describedId }));
     const note =
       selected.length < 2
         ? `Choose at least two runs to compare their losses, settings and samples${selected.length === 1 ? " (1 chosen)" : ""}.`
@@ -260,6 +268,7 @@ export function RunList() {
             {note}
           </span>
         </div>
+        {runs.data.some(run => !isEncoderRun(run)) && <ControlHelp {...compareHelp.help} />}
         <div ref={list} tabIndex={-1} role="group" aria-label="Run list">
           {narrow ? (
             <ul className="run-items" aria-label="Training runs">

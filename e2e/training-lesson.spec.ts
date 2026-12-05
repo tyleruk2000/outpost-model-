@@ -56,7 +56,7 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
   let path!: string;
   const panel = page.getByRole("region", { name: lessonTitle });
   const comparison = panel.getByRole("region", { name: "Comparison evidence" });
-  const compareButton = panel.getByRole("button", { name: "Compare saved steps" });
+  const compareButton = panel.getByRole("button", { name: "Compare saved steps", exact: true });
   const later = panel.getByRole("combobox", { name: "Later checkpoint" });
   const textField = panel.getByRole("textbox", { name: "Text to continue" });
 
@@ -324,7 +324,7 @@ test("contains one long piece from a saved byte-pair tokeniser at phone width", 
   const panel = page.getByRole("region", { name: lessonTitle });
   await expect(panel.getByRole("combobox", { name: "Later checkpoint" })).toHaveValue("24");
   await panel.getByRole("textbox", { name: "Text to continue" }).fill(longPiece);
-  await panel.getByRole("button", { name: "Compare saved steps" }).press("Enter");
+  await panel.getByRole("button", { name: "Compare saved steps", exact: true }).press("Enter");
   const shared = panel.getByRole("region", { name: "Shared input pieces" });
   const strip = shared.getByRole("list", { name: "Retained input pieces and IDs" });
   const token = strip.getByRole("listitem");

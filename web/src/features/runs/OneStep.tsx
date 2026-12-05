@@ -18,6 +18,7 @@
  * (see `oneStep.ts`), so a reload or a shared link shows the same step.
  */
 
+import { Explained } from "../../components/ControlHelp";
 import { isEncoderRun } from "../embeddings/minilmApi";
 import { ArchiveNotice } from "../storage/ArchiveNotice";
 import { type QueryKey, useQuery } from "@tanstack/react-query";
@@ -248,9 +249,11 @@ function Controls({ run, request, go }: { run: RunInfo; request: OneStepRequest;
   };
   return (
     <div className="one-step-controls">
-      <label className="field" htmlFor={startId}>
+      <Explained id="runs.one_step.start">
+        {control => <label className="field" htmlFor={startId}>
         <span className="field__label">Start from</span>
         <select
+          {...control}
           id={startId}
           className="field__input"
           value={request.step === null ? "fresh" : String(request.step)}
@@ -263,36 +266,47 @@ function Controls({ run, request, go }: { run: RunInfo; request: OneStepRequest;
             </option>
           ))}
         </select>
-      </label>
+      </label>}
+      </Explained>
       <form className="one-step-controls__seed" onSubmit={useSeed}>
-        <label className="field" htmlFor={seedId}>
+        <Explained id="runs.one_step.seed">
+          {control => <label className="field" htmlFor={seedId}>
           <span className="field__label">Batch seed (empty: the run's own next batch)</span>
           <input
+            {...control}
             id={seedId}
             className="field__input field__input--short field__input--mono"
             inputMode="numeric"
             value={seed}
             aria-invalid={seedProblem !== null || undefined}
-            aria-describedby={seedProblem ? seedHelpId : undefined}
+            aria-describedby={seedProblem ? `${control["aria-describedby"]} ${seedHelpId}` : control["aria-describedby"]}
             onChange={(event) => setSeed(event.target.value)}
           />
-          {seedProblem ? (
-            <span className="field__help" id={seedHelpId} role="alert">
-              {seedProblem}
-            </span>
-          ) : null}
-        </label>
-        <button type="submit" className="button">
-          Use this batch
-        </button>
+        </label>}
+        </Explained>
+        {/* Outside the label, so the problem is read as the box's description and not as part of its name. */}
+        {seedProblem ? (
+          <span className="field__help" id={seedHelpId} role="alert">
+            {seedProblem}
+          </span>
+        ) : null}
+        <Explained action="runs.one_step.use_batch">
+          {control => <button {...control} type="submit" className="button">
+            Use this batch
+          </button>}
+        </Explained>
       </form>
-      <button type="button" className="button" onClick={() => go({ seed: request.seed === null || request.seed >= Number.MAX_SAFE_INTEGER ? 1 : request.seed + 1, steps: 1 }, false)}>
-        New batch
-      </button>
+      <Explained action="runs.one_step.new_batch">
+        {control => <button {...control} type="button" className="button" onClick={() => go({ seed: request.seed === null || request.seed >= Number.MAX_SAFE_INTEGER ? 1 : request.seed + 1, steps: 1 }, false)}>
+          New batch
+        </button>}
+      </Explained>
       {request.seed !== null ? (
-        <button type="button" className="button" onClick={() => go({ seed: null, steps: 1 }, false)}>
-          The run's own batch
-        </button>
+        <Explained action="runs.one_step.own_batch">
+          {control => <button {...control} type="button" className="button" onClick={() => go({ seed: null, steps: 1 }, false)}>
+            The run's own batch
+          </button>}
+        </Explained>
       ) : null}
     </div>
   );
@@ -341,14 +355,18 @@ function Steps({ run, request, step, go, stage, moveTo }: StepsProps) {
       <div className="one-step-error">
         <ErrorState error={step.error} retry={code === "too_many_steps" || code === "bad_weight" ? undefined : () => void step.refetch()} />
         {code === "too_many_steps" ? (
-          <button type="button" className="button" onClick={() => go({ steps: 1 })}>
-            Start again with one step
-          </button>
+          <Explained action="runs.one_step.one_again">
+            {control => <button {...control} type="button" className="button" onClick={() => go({ steps: 1 })}>
+              Start again with one step
+            </button>}
+          </Explained>
         ) : null}
         {code === "bad_weight" ? (
-          <button type="button" className="button" onClick={() => go({ weight: "largest" })}>
-            Show the weight with the largest gradient
-          </button>
+          <Explained action="runs.one_step.largest_after_error">
+            {control => <button {...control} type="button" className="button" onClick={() => go({ weight: "largest" })}>
+              Show the weight with the largest gradient
+            </button>}
+          </Explained>
         ) : null}
         {code === "checkpoint_not_found" ? <StartLinks run={run} /> : null}
       </div>
@@ -363,13 +381,17 @@ function Steps({ run, request, step, go, stage, moveTo }: StepsProps) {
   const batch = result.seed === null ? "the run's own batches" : `batches from seed ${result.seed}${shownSteps > 1 ? ` onwards` : ""}`;
   const stepAgain = (
     <div className="one-step-again">
-      <button type="button" className="button button--primary" disabled={request.steps >= MAX_STEPS || updating} onClick={() => go({ steps: request.steps + 1 })}>
-        Step again
-      </button>
+      <Explained action="runs.one_step.step_again">
+        {control => <button {...control} type="button" className="button button--primary" disabled={request.steps >= MAX_STEPS || updating} onClick={() => go({ steps: request.steps + 1 })}>
+          Step again
+        </button>}
+      </Explained>
       {request.steps > 1 ? (
-        <button type="button" className="button" disabled={updating} onClick={() => go({ steps: 1 })}>
-          Back to the first step
-        </button>
+        <Explained action="runs.one_step.first_step">
+          {control => <button {...control} type="button" className="button" disabled={updating} onClick={() => go({ steps: 1 })}>
+            Back to the first step
+          </button>}
+        </Explained>
       ) : null}
       {request.steps >= MAX_STEPS ? <span className="one-step__text">This page takes at most {MAX_STEPS} steps from one start.</span> : null}
     </div>
@@ -406,10 +428,10 @@ function Steps({ run, request, step, go, stage, moveTo }: StepsProps) {
           ))}
         </ol>
         <div className="one-step-nav__buttons">
-          <button type="button" className="button button--small" disabled={stage === 0} onClick={() => moveTo(stage - 1)}>
+          <button type="button" className="button button--small" data-no-explain="navigation" disabled={stage === 0} onClick={() => moveTo(stage - 1)}>
             Previous stage
           </button>
-          <button type="button" className="button button--small" disabled={stage === STAGES.length - 1} onClick={() => moveTo(stage + 1)}>
+          <button type="button" className="button button--small" data-no-explain="navigation" disabled={stage === STAGES.length - 1} onClick={() => moveTo(stage + 1)}>
             Next stage
           </button>
           <span className="one-step-nav__keys">or the ← and → keys</span>

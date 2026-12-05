@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api, ApiError } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { RunInfo, RunMetrics } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { ErrorState, Loading } from "../../components/StateViews";
@@ -24,19 +25,15 @@ function stepLabel(step: number): string {
   return step === 0 ? "Step 0 · before any updates" : `Step ${step} · after ${step} ${step === 1 ? "update" : "updates"}`;
 }
 
-function StepSelect({ label, value, steps, waitingToSave = false, onChange }: {
-  label: string; value: number | null; steps: number[]; waitingToSave?: boolean; onChange: (step: number) => void;
-}) {
-  return <label className="field">
-    <span className="field__label">{label}</span>
-    <select className="field__input" value={value ?? ""} onChange={event => onChange(Number(event.target.value))}>
-      <option value="" disabled>Choose a saved step</option>
-      {value !== null && !steps.includes(value) && <option value={value} disabled>
-        Step {value} · {waitingToSave ? "waiting to save" : "unavailable"}
-      </option>}
-      {steps.map(step => <option key={step} value={step}>{stepLabel(step)}</option>)}
-    </select>
-  </label>;
+/** The options of a checkpoint select: the saved steps, and the chosen one if it is not (yet) saved. */
+function StepOptions({ value, steps, waitingToSave = false }: { value: number | null; steps: number[]; waitingToSave?: boolean }) {
+  return <>
+    <option value="" disabled>Choose a saved step</option>
+    {value !== null && !steps.includes(value) && <option value={value} disabled>
+      Step {value} · {waitingToSave ? "waiting to save" : "unavailable"}
+    </option>}
+    {steps.map(step => <option key={step} value={step}>{stepLabel(step)}</option>)}
+  </>;
 }
 
 export function TrainingLessonResult({ run, metrics }: { run: RunInfo; metrics: UseQueryResult<RunMetrics, Error> }) {
@@ -196,23 +193,42 @@ export function TrainingLessonResult({ run, metrics }: { run: RunInfo; metrics: 
       {metrics.isPending && <Loading label="Loading the saved measurements" />}
       {steps.length < 2 && <p className="field__help">{steps.length === 0 ? "No checkpoints are saved yet." : "Only one checkpoint is saved."} You need two saved steps to compare.</p>}
       <div className="training-lesson__fields">
-        <StepSelect label="Earlier checkpoint" value={earlier} steps={steps} waitingToSave={waitingForInitial}
-          onChange={step => changeStep("earlier", step)} />
-        <StepSelect label="Later checkpoint" value={later} steps={steps} onChange={step => changeStep("later", step)} />
+        <Explained id="runs.lesson.earlier">
+          {control => <label className="field">
+            <span className="field__label">Earlier checkpoint</span>
+            <select {...control} className="field__input" value={earlier} onChange={event => changeStep("earlier", Number(event.target.value))}>
+              <StepOptions value={earlier} steps={steps} waitingToSave={waitingForInitial} />
+            </select>
+          </label>}
+        </Explained>
+        <Explained id="runs.lesson.later">
+          {control => <label className="field">
+            <span className="field__label">Later checkpoint</span>
+            <select {...control} className="field__input" value={later ?? ""} onChange={event => changeStep("later", Number(event.target.value))}>
+              <StepOptions value={later} steps={steps} />
+            </select>
+          </label>}
+        </Explained>
       </div>
       {missing && !waitingForInitial && <p role="status">A selected checkpoint is unavailable. Choose an available saved step to continue.</p>}
       {invalidOrder && <p role="status">Choose a later checkpoint with more updates than the earlier one.</p>}
-      <label className="field">
-        <span className="field__label">Text to continue</span>
-        <textarea className="field__input training-lesson__prompt" value={draft} rows={2} autoComplete="off"
-          aria-describedby={helpId} aria-invalid={tooLong || undefined}
-          onChange={event => { clear(); setDraft(event.target.value); }} />
-      </label>
+      <Explained id="runs.lesson.text">
+        {control => <label className="field">
+          <span className="field__label">Text to continue</span>
+          <textarea {...control} className="field__input training-lesson__prompt" value={draft} rows={2} autoComplete="off"
+            aria-describedby={`${control["aria-describedby"]} ${helpId}`} aria-invalid={tooLong || undefined}
+            onChange={event => { clear(); setDraft(event.target.value); }} />
+        </label>}
+      </Explained>
       <p id={helpId} className="field__help">{bytes} of {PROMPT_LIMIT} bytes. {tooLong ? "Shorten the text to compare." : "Try the phrase you chose before training. Spaces count and some characters take several bytes."}</p>
       {consent.notice}
       <div className="training-lesson__actions">
-        <button type="submit" ref={compareButton} className="button button--primary" disabled={!canCompare}>Compare saved steps</button>
-        {pending && <button type="button" className="button" onClick={() => { returnFocus.current = true; clear(); }}>Cancel comparison</button>}
+        <Explained action="runs.lesson.compare">
+          {control => <button {...control} type="submit" ref={compareButton} className="button button--primary" disabled={!canCompare}>Compare saved steps</button>}
+        </Explained>
+        {pending && <Explained action="runs.lesson.cancel">
+          {control => <button {...control} type="button" className="button" onClick={() => { returnFocus.current = true; clear(); }}>Cancel comparison</button>}
+        </Explained>}
       </div>
       {pending && <Loading label="Reading the two saved checkpoints" />}
       {shown?.status === "error" && <ErrorState error={shown.error} />}

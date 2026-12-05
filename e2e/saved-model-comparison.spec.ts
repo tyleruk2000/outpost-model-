@@ -63,7 +63,7 @@ async function readPair(page: Page, a: RunInfo, b: RunInfo, first = "0") {
   const right = group.getByRole("region", { name: "Model B" });
   await left.getByRole("combobox", { name: "Saved step for A" }).selectOption(first);
   await left.getByRole("checkbox", { name: "Use this private model" }).press("Space");
-  const verify = group.getByRole("button", { name: "Verify saved GPT models" });
+  const verify = group.getByRole("button", { name: "Verify saved GPT models", exact: true });
   await expect(verify).toBeDisabled();
   await right.getByRole("checkbox", { name: "Use this private model" }).press("Space");
   await verify.press("Enter");
@@ -122,7 +122,7 @@ test("compares real saved GPTs and keeps validation and unrelated tasks honest",
     if (r.url().endsWith("/api/model-prompt/observe") && r.ok()) responses.push(await r.json());
   };
   page.on("response", remember);
-  await prompt.getByRole("button", { name: "Compare this input" }).press("Enter");
+  await prompt.getByRole("button", { name: "Compare this input", exact: true }).press("Enter");
   const table = prompt.getByRole("table", { name: "Chances for the same vocabulary IDs" });
   await expect(table).toBeVisible();
   await expect.poll(() => responses.length).toBe(2);
@@ -148,7 +148,7 @@ test("compares real saved GPTs and keeps validation and unrelated tasks honest",
   await validation.getByRole("spinbutton", { name: "Maximum preceding pieces" }).fill("4");
   await validation.getByRole("spinbutton", { name: "Maximum held-back targets" }).fill("6");
   const scored = page.waitForResponse(response => response.url().endsWith("/api/model-prompt/score-matched"));
-  await validation.getByRole("button", { name: "Score the matched validation prefix" }).press("Enter");
+  await validation.getByRole("button", { name: "Score the matched validation prefix", exact: true }).press("Enter");
   const scoredResponse = await scored;
   expect(scoredResponse.ok(), await scoredResponse.text()).toBeTruthy();
   const score: MatchedScore = await scoredResponse.json();
@@ -207,7 +207,7 @@ test("compares real saved GPTs and keeps validation and unrelated tasks honest",
   await expect(different.right.getByText("3 layers · 2 heads per layer · width 48")).toBeVisible();
   const independent = different.group.getByRole("region", { name: "Compare responses to one input" });
   await independent.getByRole("textbox", { name: "Text for both models" }).fill("boats");
-  await independent.getByRole("button", { name: "Compare this input" }).press("Enter");
+  await independent.getByRole("button", { name: "Compare this input", exact: true }).press("Enter");
   await expect(independent.getByText(/Each vocabulary defines its own token IDs/)).toBeVisible();
   await expect(independent.getByRole("table", { name: "Chances for the same vocabulary IDs" })).toHaveCount(0);
   await expect(different.group.getByText(/Use each model’s own validation evidence/)).toBeVisible();

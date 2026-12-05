@@ -277,7 +277,7 @@ test("a reload in the middle of a run carries on with the live view", async ({ p
   await expect.poll(() => shownStep(page)).toBeGreaterThan(afterReload);
   await expect(header(page).getByRole("link", { name: /^Running Run/ })).toBeVisible();
 
-  await status.getByRole("button", { name: "Stop" }).click();
+  await status.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(status.getByText(/^Stopped at step/)).toBeVisible();
   await expect(header(page).getByText("No run training")).toBeVisible();
 });
@@ -538,7 +538,7 @@ test("reads measured training phases on two storage locations at desktop and pho
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { name: "Where the time goes", exact: true })).toBeFocused();
       const section = page.getByRole("region", { name: "Where the time goes", exact: true });
-      const slider = section.getByRole("slider", { name: /Inspect a group of steps/ });
+      const slider = section.getByRole("slider", { name: "Inspect a group of steps", exact: true });
       await expect(section).toContainText("14 measured steps");
       await expect(section).toContainText("Second token folder");
       await expect(section).toContainText("fitted in memory");

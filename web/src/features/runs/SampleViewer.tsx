@@ -6,6 +6,7 @@
 
 import { memo, useEffect, useId, useState } from "react";
 import type { RunEvalRow } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { formatCount } from "../../components/format";
 import { formatLoss } from "./queries";
@@ -56,14 +57,15 @@ export const SampleViewer = memo(function SampleViewer({ evals, prompt }: Sample
   return (
     <div className="sample">
       <div className="sample__controls">
+        {/* Play goes from the first sample, unless part-way through already. */}
         <button
           type="button"
           className="button button--small"
           disabled={evals.length < 2}
+          data-no-explain="view"
           onClick={() => {
             if (playing) setPlaying(false);
             else {
-              // From the start, unless part-way through already.
               if (index >= last) setChosen(0);
               setPlaying(true);
             }
@@ -71,10 +73,13 @@ export const SampleViewer = memo(function SampleViewer({ evals, prompt }: Sample
         >
           {playing ? "Stop playing" : "Play"}
         </button>
+        <Explained id="runs.samples.evaluation">
+          {control => <>
         <label className="visually-hidden" htmlFor={sliderId}>
           Sample at evaluation
         </label>
         <input
+          {...control}
           id={sliderId}
           className="sample__slider"
           type="range"
@@ -85,6 +90,8 @@ export const SampleViewer = memo(function SampleViewer({ evals, prompt }: Sample
           aria-valuetext={`Step ${row.step}, evaluation ${index + 1} of ${evals.length}`}
           onChange={(event) => choose(Number(event.target.value))}
         />
+          </>}
+        </Explained>
         <span className="sample__step" data-testid="sample-step">
           Step {formatCount(row.step)} <span className="sample__meta">· validation loss {formatLoss(row.val_loss)} · {index + 1} of {evals.length}</span>
         </span>

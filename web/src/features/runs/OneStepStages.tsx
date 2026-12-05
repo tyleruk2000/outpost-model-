@@ -4,6 +4,7 @@
  * the weight picker of the update stage.
  */
 
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import type { ExcerptName, OneStepRequest, OneStepResult, RunInfo } from "../../api/types";
@@ -224,6 +225,7 @@ export function BackwardStage({ result }: { result: OneStepResult }) {
 
 function WeightPicker({ result, request, onChoose }: { result: OneStepResult; request: OneStepRequest; onChoose: (weight: OneStepRequest["weight"]) => void }) {
   const id = useId();
+  const modeHelp = useExplained("runs.one_step.which_weight");
   const [mode, setMode] = useState<"largest" | "chosen">(request.weight === "largest" ? "largest" : "chosen");
   const [parameter, setParameter] = useState(result.update.parameter);
   const [index, setIndex] = useState<string[]>(result.update.index.map(String));
@@ -243,28 +245,36 @@ function WeightPicker({ result, request, onChoose }: { result: OneStepResult; re
       <fieldset className="one-step-picker__modes">
         <legend className="field__label">Which weight</legend>
         <label>
-          <input type="radio" name={`${id}-mode`} checked={mode === "largest"} onChange={() => setMode("largest")} /> The weight with the largest gradient
+          <input type="radio" data-explain="runs.one_step.which_weight" aria-describedby={modeHelp.help.describedId} name={`${id}-mode`} checked={mode === "largest"} onChange={() => setMode("largest")} /> The weight with the largest gradient
         </label>
         <label>
-          <input type="radio" name={`${id}-mode`} checked={mode === "chosen"} onChange={() => setMode("chosen")} /> A weight of my choosing
+          <input type="radio" data-explain="runs.one_step.which_weight" aria-describedby={modeHelp.help.describedId} name={`${id}-mode`} checked={mode === "chosen"} onChange={() => setMode("chosen")} /> A weight of my choosing
         </label>
+        <ControlHelp {...modeHelp.help} />
       </fieldset>
       {mode === "chosen" ? (
         <div className="one-step-picker__weight">
-          <label className="field">
-            <span className="field__label">Parameter</span>
-            <select className="field__input field__input--mono" value={parameter} onChange={(event) => choose(event.target.value)}>
-              {result.parameters.map((one) => (
-                <option key={one.name} value={one.name}>
-                  {one.name} ({one.shape.join(" × ")})
-                </option>
-              ))}
-            </select>
-          </label>
+          <Explained id="runs.one_step.parameter">
+            {control => <label className="field">
+              <span className="field__label">Parameter</span>
+              <select {...control} className="field__input field__input--mono" value={parameter} onChange={(event) => choose(event.target.value)}>
+                {result.parameters.map((one) => (
+                  <option key={one.name} value={one.name}>
+                    {one.name} ({one.shape.join(" × ")})
+                  </option>
+                ))}
+              </select>
+            </label>}
+          </Explained>
           {shape.map((size, at) => (
-            <label key={at} className="field">
-              <span className="field__label">{shape.length === 1 ? "Index" : `Index ${at + 1}`}, 0 to {size - 1}</span>
+            <Explained key={at} id="runs.one_step.index">
+              {control => <label className="field">
+              <span className="field__label">{shape.length === 1 ? "Index" : `Index ${at + 1}`}</span>
+              {/* Read as the box's description, not its name. */}
+              <span className="field__help" aria-hidden="true" id={`${id}-range-${at}`}>0 to {size - 1}</span>
               <input
+                {...control}
+                aria-describedby={`${control["aria-describedby"]} ${id}-range-${at}`}
                 className="field__input field__input--short field__input--mono"
                 type="number"
                 min={0}
@@ -273,13 +283,16 @@ function WeightPicker({ result, request, onChoose }: { result: OneStepResult; re
                 value={index[at] ?? "0"}
                 onChange={(event) => setIndex((now) => now.map((text, which) => (which === at ? event.target.value : text)))}
               />
-            </label>
+            </label>}
+            </Explained>
           ))}
         </div>
       ) : null}
-      <button type="submit" className="button" disabled={mode === "chosen" && !valid}>
-        Show this weight
-      </button>
+      <Explained action="runs.one_step.show_weight">
+        {control => <button {...control} type="submit" className="button" disabled={mode === "chosen" && !valid}>
+          Show this weight
+        </button>}
+      </Explained>
     </form>
   );
 }

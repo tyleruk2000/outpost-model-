@@ -4,6 +4,7 @@ import { Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { RunInfo } from "../../api/types";
 import { fakeEventSource, fakeFetch } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { A, compareRun, kindList } from "./compareFixtures";
 import { DeleteRun, describeSteps } from "./DeleteRun";
@@ -53,6 +54,7 @@ describe("Deleting a run", () => {
     expect(confirm).toHaveTextContent("File sizes total 4.2 MB");
     expect(confirm).toHaveTextContent("cannot be undone");
     expect(calls).toEqual([]);
+    expectEveryControlExplained();
     await userEvent.click(within(confirm).getByRole("button", { name: "Delete the run" }));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/runs"));
     expect(calls).toEqual(["delete"]);

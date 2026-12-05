@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import type { RunInfo, RunStepRow } from "../../api/types";
 import { formatCount } from "../../components/format";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { ArchiveNotice } from "../storage/ArchiveNotice";
 import { RecentWork } from "../microscope/metrics/RecentWork";
@@ -93,11 +94,13 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   const busy = action.isPending;
   const canContinue = run.kind !== "gpt2_lora" && resumable && !run.archived && run.checkpoint_location_connected !== false && run.token_location_connected !== false;
 
-  const button = (name: RunAction, label: string, primary = false) => (
-    <button type="button" className={`button${primary ? " button--primary" : ""}`} disabled={busy || (name === "continue" && privateContinue && !confirmed)} onClick={() => action.mutate(name)}>
-      {label}
-    </button>
-  );
+  /** What every run control's button shares; its `data-action` comes from the `Explained` around it. */
+  const props = (name: RunAction, primary = false) => ({
+    type: "button" as const,
+    className: `button${primary ? " button--primary" : ""}`,
+    disabled: busy || (name === "continue" && privateContinue && !confirmed),
+    onClick: () => action.mutate(name),
+  });
 
   return (
     <section className="run-header" aria-label="Run status">
@@ -126,12 +129,24 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
         </p>
       ) : null}
       <div className="run-header__controls">
-        {run.status === "running" && !stopAsked ? button("pause", "Pause") : null}
-        {run.status === "paused" ? button("resume", "Resume", true) : null}
-        {run.status === "running" || run.status === "paused" ? button("stop", "Stop") : null}
-        {canContinue && privateContinue && <label className="choice"><input type="checkbox" checked={confirmed}
-          onChange={event => setConfirmed(event.target.checked)} />Confirm local continuation with the private pair bundle</label>}
-        {canContinue ? button("continue", lastCheckpoint !== undefined ? `Continue from step ${lastCheckpoint}` : "Start again from step 0", true) : null}
+        {run.status === "running" && !stopAsked ? <Explained action="runs.run.pause">
+          {control => <button {...control} {...props("pause")}>Pause</button>}
+        </Explained> : null}
+        {run.status === "paused" ? <Explained action="runs.run.resume">
+          {control => <button {...control} {...props("resume", true)}>Resume</button>}
+        </Explained> : null}
+        {run.status === "running" || run.status === "paused" ? <Explained action="runs.run.stop">
+          {control => <button {...control} {...props("stop")}>Stop</button>}
+        </Explained> : null}
+        {canContinue && privateContinue && <Explained id="runs.run.confirm_private">
+          {control => <label className="choice"><input {...control} type="checkbox" checked={confirmed}
+            onChange={event => setConfirmed(event.target.checked)} />Confirm local continuation with the private pair bundle</label>}
+        </Explained>}
+        {canContinue ? <Explained action="runs.run.continue">
+          {control => <button {...control} {...props("continue", true)}>
+            {lastCheckpoint !== undefined ? `Continue from step ${lastCheckpoint}` : "Start again from step 0"}
+          </button>}
+        </Explained> : null}
       </div>
       {action.isError ? (
         <div className="run-header__refusal">

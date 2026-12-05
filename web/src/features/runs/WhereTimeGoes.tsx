@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { RunInfo, RunPhaseRow, TrainingPhase } from "../../api/types";
 import type { ChartMarker } from "../../components/LineChart";
+import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { isActive } from "./queries";
 import { trainingDeviceName } from "./hardwareHelpers";
@@ -96,9 +97,13 @@ function PhaseChart({ rows }: { rows: RunPhaseRow[] }) {
       <div className="phase-axis phase-axis--ends"><span>Step {bins[0]!.first}</span><span>Step {bins[bins.length - 1]!.last}</span></div>
     </figure>
     <p>Read the bars from left to right. Each covers consecutive steps. The height adds up their average time in milliseconds. Each band has a matching row below.</p>
-    <label htmlFor={id}>Inspect a group of steps · <strong>{steps}</strong></label>
-    <input id={id} type="range" min="0" max={bins.length - 1} value={index} disabled={bins.length < 2}
+    <Explained id="runs.phases.group">
+      {control => <>
+        <label htmlFor={id}>Inspect a group of steps</label> <strong>{steps}</strong>
+        <input {...control} id={id} type="range" min="0" max={bins.length - 1} value={index} disabled={bins.length < 2}
       aria-valuetext={steps} onChange={event => pick(Number(event.target.value))} />
+      </>}
+    </Explained>
     <Breakdown total={current} title={`${steps} · phase breakdown`} explain />
     <p>In {steps.toLowerCase()}, {biggestNames} {phases.filter(phase => current.seconds[phase.key] === biggest).length > 1 ? "tie for the largest recorded component" : "is the largest recorded component"}, at {ms(biggest, current.steps)} ms per step. This describes this group, not necessarily the whole run.</p>
   </div>;

@@ -1,3 +1,4 @@
+import { Explained } from "../../components/ControlHelp";
 import { VisualReading } from "../../components/VisualReading";
 /**
  * The run's step-by-step charts: the loss (with the baseline of a uniform guess), the
@@ -94,7 +95,7 @@ function LossReadings({ evals, batchLoss, checkpoints, snapshots = [], savedStep
         <tbody>{evals.slice(start, end).reverse().map(row => {
           const update = batchLoss[nearestIndex(batchLoss, row.step)];
           return <tr key={row.step}>
-            <th scope="row">{select ? <button type="button" className="button button--small" aria-pressed={selectedStep === row.step}
+            <th scope="row">{select ? <button type="button" className="button button--small" aria-pressed={selectedStep === row.step} data-no-explain="selection"
               onClick={() => select(row.step)}>Step {formatCount(row.step)}</button> : formatCount(row.step)}</th>
             <td className="data-table__num">{recordedLoss(update?.x === row.step ? update.y : undefined)}</td>
             <td className="data-table__num">{recordedLoss(row.train_loss)}</td>
@@ -106,9 +107,9 @@ function LossReadings({ evals, batchLoss, checkpoints, snapshots = [], savedStep
       </table>
     </TableScroll>
     {maxPage > 0 && <div className="run-chart__readings-pager">
-      <button className="button button--small" type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Newer</button>
+      <button className="button button--small" type="button" disabled={currentPage === 0} data-no-explain="paging" onClick={() => setPage(currentPage - 1)}>Newer</button>
       <p role="status">{formatCount(evals.length - end + 1)}–{formatCount(evals.length - start)} of {formatCount(evals.length)} evaluations</p>
-      <button className="button button--small" type="button" disabled={currentPage === maxPage} onClick={() => setPage(currentPage + 1)}>Older</button>
+      <button className="button button--small" type="button" disabled={currentPage === maxPage} data-no-explain="paging" onClick={() => setPage(currentPage + 1)}>Older</button>
     </div>}
   </div>;
 }
@@ -170,10 +171,12 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
     <div className="run-chart">
       <div className="run-chart__header">
         <h2 className="section__title">Loss</h2>
-        <label className="run-chart__toggle">
-          <input type="checkbox" checked={logY} onChange={(event) => setLogY(event.target.checked)} />
-          Log scale
-        </label>
+        <Explained id="runs.loss.log_scale">
+          {control => <label className="run-chart__toggle">
+            <input {...control} type="checkbox" checked={logY} onChange={(event) => setLogY(event.target.checked)} />
+            Log scale
+          </label>}
+        </Explained>
       </div>
       <dl className="run-chart__reading-key" aria-label="How to read loss">
         <div><dt>Across → training steps</dt><dd>One step updates the model’s numbers once.</dd></div>

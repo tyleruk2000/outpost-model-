@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { type ChangeEvent, useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Explained } from "../../components/ControlHelp";
 import { ApiError } from "../../api/client";
 import { BarList } from "../../components/BarList";
 import { ErrorState, Loading } from "../../components/StateViews";
@@ -23,30 +24,44 @@ const initial: Fields = { position: "", layer: "0", head: "0", id: "0" };
 const emptyAtLast = (value: string) => value === "" ? null : Number(value);
 const percent = (n: number) => `${Number((n * 100).toPrecision(6))}%`;
 
-function NumberField({ name, max, value, set, blank }: {
-  name: string; max: number; value: string; set: (next: string) => void; blank?: boolean;
-}) {
-  return <label className="field">
-    <span className="field__label">{name}</span>
-    <input className="field__input" type="number" min={0} max={max} value={value} required={!blank}
-      placeholder={blank ? "Last retained position" : undefined} onChange={event => set(event.target.value)} />
-  </label>;
-}
-
+/** Each coordinate is written out with its own explanation, so the registry can see which is which. */
 function Axes({ side, arm, stage, fields, change }: {
   side: Side; arm: ModelArm; stage: Stage; fields: Fields; change: (fields: Fields) => void;
 }) {
   const build = arm.observation.manifest.architecture;
+  const set = (name: keyof Fields) => (event: ChangeEvent<HTMLInputElement>) => change({ ...fields, [name]: event.target.value });
   return <fieldset className="compare-model-fields">
     <legend>Model {side} coordinates</legend>
-    <NumberField name={`Position in ${side}`} max={Math.min(128, build.block_size) - 1} value={fields.position} blank
-      set={position => change({ ...fields, position })} />
+    <Explained id="runs.saved.position">
+      {control => <label className="field">
+        <span className="field__label">{`Position in ${side}`}</span>
+        <input {...control} className="field__input" type="number" min={0} max={Math.min(128, build.block_size) - 1} value={fields.position}
+          placeholder="Last retained position" onChange={set("position")} />
+      </label>}
+    </Explained>
     {stage === "attention" && <>
-      <NumberField name={`Layer index in ${side}`} max={build.n_layer - 1} value={fields.layer} set={layer => change({ ...fields, layer })} />
-      <NumberField name={`Head index in ${side}`} max={build.n_head - 1} value={fields.head} set={head => change({ ...fields, head })} />
+      <Explained id="runs.saved.layer">
+        {control => <label className="field">
+          <span className="field__label">{`Layer index in ${side}`}</span>
+          <input {...control} className="field__input" type="number" min={0} max={build.n_layer - 1} value={fields.layer} required
+            onChange={set("layer")} />
+        </label>}
+      </Explained>
+      <Explained id="runs.saved.head">
+        {control => <label className="field">
+          <span className="field__label">{`Head index in ${side}`}</span>
+          <input {...control} className="field__input" type="number" min={0} max={build.n_head - 1} value={fields.head} required
+            onChange={set("head")} />
+        </label>}
+      </Explained>
     </>}
-    {stage === "score" && <NumberField name={`Vocabulary ID in ${side}`} max={build.vocab_size - 1} value={fields.id}
-      set={id => change({ ...fields, id })} />}
+    {stage === "score" && <Explained id="runs.saved.vocab_id">
+      {control => <label className="field">
+        <span className="field__label">{`Vocabulary ID in ${side}`}</span>
+        <input {...control} className="field__input" type="number" min={0} max={build.vocab_size - 1} value={fields.id} required
+          onChange={set("id")} />
+      </label>}
+    </Explained>}
   </fieldset>;
 }
 
@@ -165,27 +180,37 @@ export function ComparedPrompts({ left, right, authorise, onFailure }: {
     <h3 id={title}>Compare responses to one input</h3>
     <p>Give both saved models the same text to see where their predictions differ. The lab encodes the text with each saved vocabulary and uses fixed weights with dropout off.</p>
     <form className="compare-section" onSubmit={event => void submit(event)}>
-      <label className="field"><span className="field__label">Text for both models</span>
-        <textarea className="field__input" rows={2} maxLength={4096} required value={text} onChange={event => { clear(); setText(event.target.value); }} />
-      </label>
-      <label className="prompt-option"><input type="checkbox" checked={suffix} onChange={event => { clear(); setSuffix(event.target.checked); }} />
-        Allow each model to keep the end if the text exceeds its limit
-      </label>
-      <label className="field"><span className="field__label">What to compare</span>
-        <select className="field__input" value={stage} onChange={event => { clear(); setStage(event.target.value as Stage); }}>
-          <option value="prediction">Next-token chances</option>
-          <option value="attention">Attention at a layer and head</option>
-          <option value="score">One vocabulary score and its operands</option>
-        </select>
-      </label>
+      <Explained id="runs.saved.text">
+        {control => <label className="field"><span className="field__label">Text for both models</span>
+          <textarea {...control} className="field__input" rows={2} maxLength={4096} required value={text} onChange={event => { clear(); setText(event.target.value); }} />
+        </label>}
+      </Explained>
+      <Explained id="runs.saved.keep_end">
+        {control => <label className="prompt-option"><input {...control} type="checkbox" checked={suffix} onChange={event => { clear(); setSuffix(event.target.checked); }} />
+          Allow each model to keep the end if the text exceeds its limit
+        </label>}
+      </Explained>
+      <Explained id="runs.saved.view">
+        {control => <label className="field"><span className="field__label">What to compare</span>
+          <select {...control} className="field__input" value={stage} onChange={event => { clear(); setStage(event.target.value as Stage); }}>
+            <option value="prediction">Next-token chances</option>
+            <option value="attention">Attention at a layer and head</option>
+            <option value="score">One vocabulary score and its operands</option>
+          </select>
+        </label>}
+      </Explained>
       <div className="compare-model-grid">
         <Axes side="A" arm={left} stage={stage} fields={a} change={next => { clear(); setA(next); }} />
         <Axes side="B" arm={right} stage={stage} fields={b} change={next => { clear(); setB(next); }} />
       </div>
       <p>Indices start at 0. Leave a position blank to use the last retained piece.</p>
       <div className="compare-model-links">
-        <button className="button button--primary" type="submit" disabled={busy || !text.trim()}>Compare this input</button>
-        {busy && <button className="button" type="button" onClick={clear}>Stop reading</button>}
+        <Explained action="runs.saved.compare_input">
+          {control => <button {...control} className="button button--primary" type="submit" disabled={busy || !text.trim()}>Compare this input</button>}
+        </Explained>
+        {busy && <Explained action="runs.saved.stop_reading">
+          {control => <button {...control} className="button" type="button" onClick={clear}>Stop reading</button>}
+        </Explained>}
       </div>
     </form>
     {busy && <Loading label="Reading the fixed input with the saved models" />}
@@ -219,7 +244,7 @@ function ComparedArrayArm({ side, arm, authorise, onFailure }: {
       ? <MicroscopeSelectionContext.Provider value={{ primary: arm.observation.selection, authorise }}>
         <TensorPanel onReopen={reopen} onPrivateRefusal={refuse} />
       </MicroscopeSelectionContext.Provider>
-      : <button type="button" className="button" onClick={() => setOpen(true)}>Read array catalogue for {side}</button>}
+      : <button type="button" className="button" data-no-explain="disclosure" onClick={() => setOpen(true)}>Read array catalogue for {side}</button>}
   </section>;
 }
 

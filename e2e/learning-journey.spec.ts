@@ -181,7 +181,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
     ]);
 
     await mainNav(page).getByRole("link", { name: "Runs" }).click();
-    for (const id of [baselineId, variantId]) await page.getByRole("checkbox", { name: "Compare run " + id }).check();
+    for (const id of [baselineId, variantId]) await page.getByRole("row").filter({ has: page.getByRole("link", { name: id, exact: true }) }).getByRole("checkbox", { name: "Compare", exact: true }).check();
     await page.getByRole("button", { name: "Compare selected" }).click();
     await expect(page).toHaveTitle("Compare runs · Model lab");
     const table = page.getByRole("table", { name: "Final losses and speed" });

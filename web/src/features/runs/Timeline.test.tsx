@@ -4,6 +4,7 @@ import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KindInfo, RunInfo, TimelineAttention, TimelineSurprise, TimelineVocabMap } from "../../api/types";
 import { fakeEventSource, jsonResponse } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { RunsScreen } from "./RunsScreen";
 import { FRAME_MS } from "./Scrubber";
@@ -328,6 +329,7 @@ describe("Timeline", () => {
     expect(figures().join(" ")).toContain("Entropy 0.10 nats");
     expect(figures().join(" ")).toContain("mean surprise 3.90 nats");
     expect(figures().join(" ")).toContain("fit to step 150 0.10");
+    expectEveryControlExplained();
     fireEvent.change(screen.getByRole("slider", { name: "Step" }), { target: { value: "4" } });
     expect(shownStep()).toBe("Step 50, 5 of 15");
     expect(figures().join(" ")).toContain("Entropy 0.50 nats");

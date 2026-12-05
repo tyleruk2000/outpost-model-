@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Explained } from "../../components/ControlHelp";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client";
 import { ErrorState, Loading } from "../../components/StateViews";
@@ -38,11 +39,13 @@ function ValidationReceipt({ result }: { result: MatchedScore }) {
     <p>{a === b ? "The mean penalties are equal on these targets."
       : `${a < b ? "A" : "B"} gave this prefix a lower mean penalty. Other text and answer quality need their own checks.`}</p>
     <p>Choose a target. The highlighted piece is the expected next piece from the held-back text. Both models received only the earlier pieces.</p>
-    <label className="field"><span className="field__label">Validation target</span>
-      <select className="field__input" value={focus} onChange={event => setFocus(Number(event.target.value))}>
-        {result.examples.map(row => <option key={row.index} value={row.index}>{row.index} · {describePiece(row.target)}</option>)}
-      </select>
-    </label>
+    <Explained id="runs.saved.target">
+      {control => <label className="field"><span className="field__label">Validation target</span>
+        <select {...control} className="field__input" value={focus} onChange={event => setFocus(Number(event.target.value))}>
+          {result.examples.map(row => <option key={row.index} value={row.index}>{row.index} · {describePiece(row.target)}</option>)}
+        </select>
+      </label>}
+    </Explained>
     <TokenStrip tokens={window} {...piecesForStrip(window)} selected={window.length - 1} label="Shared history and target" />
     <p>Target {focus} · {selected.history} preceding pieces.</p>
     <div className="compare-section">
@@ -130,16 +133,24 @@ export function MatchedValidation({ left, right, authorise, onFailure }: {
     <p>Use this when you want to compare prediction on one actual validation set. The lab checks both saved vocabulary and split records before running the models.</p>
     {blocked ? <p>{blocked}</p> : <form className="compare-section" onSubmit={event => void compare(event)}>
       <div className="compare-model-grid">
-        <label className="field"><span className="field__label">Maximum preceding pieces</span>
-          <input type="number" className="field__input" min={1} max={limit} required value={history}
-            onChange={event => { clear(); setHistory(event.target.value); }} /></label>
-        <label className="field"><span className="field__label">Maximum held-back targets</span>
-          <input type="number" className="field__input" min={1} max={32} required value={targets}
-            onChange={event => { clear(); setTargets(event.target.value); }} /></label>
+        <Explained id="runs.saved.history">
+          {control => <label className="field"><span className="field__label">Maximum preceding pieces</span>
+            <input {...control} type="number" className="field__input" min={1} max={limit} required value={history}
+              onChange={event => { clear(); setHistory(event.target.value); }} /></label>}
+        </Explained>
+        <Explained id="runs.saved.targets">
+          {control => <label className="field"><span className="field__label">Maximum held-back targets</span>
+            <input {...control} type="number" className="field__input" min={1} max={32} required value={targets}
+              onChange={event => { clear(); setTargets(event.target.value); }} /></label>}
+        </Explained>
       </div>
       <div className="compare-model-links">
-        <button className="button button--primary" type="submit" disabled={busy}>Score the matched validation prefix</button>
-        {busy && <button type="button" className="button" onClick={clear}>Stop scoring</button>}
+        <Explained action="runs.saved.score">
+          {control => <button {...control} className="button button--primary" type="submit" disabled={busy}>Score the matched validation prefix</button>}
+        </Explained>
+        {busy && <Explained action="runs.saved.stop_scoring">
+          {control => <button {...control} type="button" className="button" onClick={clear}>Stop scoring</button>}
+        </Explained>}
       </div>
     </form>}
     {busy && <Loading label="Checking the saved validation IDs and scoring both models" />}

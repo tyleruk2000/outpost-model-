@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it } from "vitest";
 import { fakeEventSource, eventSources, fakeFetch } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { A, B, compareRun } from "./compareFixtures";
 import { WhereTimeGoes, ComparePhases } from "./WhereTimeGoes";
@@ -25,7 +26,8 @@ it("uses summed seconds and actual step counts and lets a learner inspect a diff
   expect(screen.getByText(/recorded training device/i)).toHaveTextContent("CPU");
   expect(screen.getByText(/4,000 bytes/)).toHaveTextContent(/update batches/i);
   expect(screen.getByText(/4,000 bytes/)).toHaveTextContent(/evaluation reads.*timed separately/i);
-  const slider = screen.getByRole("slider", {name: /inspect/i});
+  const slider = screen.getByRole("slider", { name: "Inspect a group of steps" });
+  expectEveryControlExplained();
   slider.focus();
   fireEvent.change(slider, { target: { value: "0" } });
   expect(screen.getByRole("table", {name: /steps 1–10/i})).toBeInTheDocument();

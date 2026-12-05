@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eventSources, fakeEventSource, fakeFetch } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { A, B, compareLosses, compareRoutes, compareRun, tinyConfig, trainedOn } from "./compareFixtures";
 import { RunsScreen } from "./RunsScreen";
@@ -50,10 +51,10 @@ describe("Runs list: selecting runs to compare", () => {
 
     const compare = screen.getByRole("button", { name: "Compare selected" });
     expect(compare).toBeDisabled();
-    await userEvent.click(screen.getByRole("checkbox", { name: `Compare run ${A}` }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Compare", description: new RegExp(`^${A} `) }));
     expect(compare).toBeDisabled();
     expect(screen.getByText(/Choose at least two runs/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("checkbox", { name: `Compare run ${B}` }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Compare", description: new RegExp(`^${B} `) }));
     expect(compare).toBeEnabled();
     await userEvent.click(compare);
     expect(screen.getByTestId("where")).toHaveTextContent(`/runs/compare?ids=${A},${B}`);
@@ -81,8 +82,8 @@ describe("Runs list on a phone", () => {
     expect(within(first).getByText("Disk").nextElementSibling).toHaveTextContent("4.2 MB");
     expect(within(first).getByText("Last validation loss").nextElementSibling).toHaveTextContent("1.900");
     expect(within(items[1] as HTMLElement).getByRole("link", { name: /Attention only \(no MLP\)/ })).toHaveAttribute("href", "/experiments/e0e0e0e0e0e0");
-    await userEvent.click(within(first).getByRole("checkbox", { name: `Compare run ${B}` }));
-    await userEvent.click(screen.getByRole("checkbox", { name: `Compare run ${A}` }));
+    await userEvent.click(within(first).getByRole("checkbox", { name: "Compare", description: new RegExp(`^${B} `) }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Compare", description: new RegExp(`^${A} `) }));
     await userEvent.click(screen.getByRole("button", { name: "Compare selected" }));
     // Oldest first: the baseline before the run made after it, whatever order they were ticked in.
     expect(screen.getByTestId("where")).toHaveTextContent(`/runs/compare?ids=${A},${B}`);
@@ -303,6 +304,7 @@ describe("Compare the selected saved models", () => {
     await user.click(verify);
     expect(await within(first).findByText(source.revision)).toBeVisible();
     expect(await within(second).findByText("e".repeat(64))).toBeVisible();
+    expectEveryControlExplained();
     const posts = requests.mock.calls.filter(([, init]) => init?.method === "POST")
       .map(([url, init]) => [url, JSON.parse(String(init?.body))]);
     expect(posts).toEqual([

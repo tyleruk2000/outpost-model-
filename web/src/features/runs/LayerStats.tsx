@@ -6,6 +6,7 @@
 
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LayerStat, RunEvalRow } from "../../api/types";
+import { Explained } from "../../components/ControlHelp";
 import { formatValue } from "../../components/chart";
 import type { EvaluationSelection } from "./RunCharts";
 import { formatCount } from "../../components/format";
@@ -83,7 +84,7 @@ export const LayerStats = memo(function LayerStats({ evals, selectedMarkers, sel
   if (!row || !row.layers.length || name === undefined) return <div className="layers">
     <p role="status">No layer statistics were recorded at step {formatCount(step)}.</p>
     {selection && latest && <div>
-      <button type="button" className="button button--small" onClick={() => {
+      <button type="button" className="button button--small" data-no-explain="selection" onClick={() => {
         focusStep.current = latest.step;
         selection.select(latest.step);
       }}>
@@ -98,11 +99,12 @@ export const LayerStats = memo(function LayerStats({ evals, selectedMarkers, sel
   return (
     <div className="layers">
       <div className="layers__controls">
-        <div className="field">
+        <Explained id="runs.layers.parameter">
+          {control => <div className="field">
           <label className="field__label" htmlFor={pickerId}>
             Parameter
           </label>
-          <select id={pickerId} className="field__input field__input--mono" value={name} onChange={(event) => setChosenName(event.target.value)}>
+          <select {...control} id={pickerId} className="field__input field__input--mono" value={name} onChange={(event) => setChosenName(event.target.value)}>
             {groupByPart(names).map(([part, members]) => (
               <optgroup key={part} label={part}>
                 {members.map((member) => (
@@ -113,12 +115,16 @@ export const LayerStats = memo(function LayerStats({ evals, selectedMarkers, sel
               </optgroup>
             ))}
           </select>
-        </div>
-        <div className="field layers__eval">
+        </div>}
+        </Explained>
+        <Explained id="runs.layers.evaluation">
+          {control => <div className="field layers__eval">
           <label className="field__label" htmlFor={sliderId}>
-            Evaluation: step {formatCount(row.step)} ({index + 1} of {evals.length})
+            Evaluation
           </label>
+          <span className="field__help">step {formatCount(row.step)} ({index + 1} of {evals.length})</span>
           <input
+            {...control}
             id={sliderId}
             ref={slider}
             className="layers__slider"
@@ -135,7 +141,8 @@ export const LayerStats = memo(function LayerStats({ evals, selectedMarkers, sel
               else setChosenEval(value >= last ? null : value);
             }}
           />
-        </div>
+        </div>}
+        </Explained>
       </div>
       {selection && <p className="run-chart__note">This is the same step as the Loss selection. Try another recorded step with the same parameter to see what moved.</p>}
       <p className="run-chart__note">These charts show <code>{name}</code> when each evaluation was recorded.
@@ -189,7 +196,7 @@ function LayerTable({ layers, chosen, step, onChoose }: { layers: LayerStat[]; c
           {layers.map((layer) => (
             <tr key={layer.name} className={layer.name === chosen ? "data-table__row--new" : undefined}>
               <th scope="row" className="data-table__mono">
-                <button type="button" className="layers__choose" aria-pressed={layer.name === chosen} onClick={() => onChoose(layer.name)}>
+                <button type="button" className="layers__choose" data-no-explain="selection" aria-pressed={layer.name === chosen} onClick={() => onChoose(layer.name)}>
                   {layer.name}
                 </button>
               </th>

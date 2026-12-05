@@ -1,0 +1,37 @@
+import { screen, within } from "@testing-library/react";
+import { Route, Routes } from "react-router";
+import { beforeEach, expect, it } from "vitest";
+import type { RunInfo, RunMetrics } from "../../api/types";
+import { fakeEventSource, fakeFetch } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
+import { renderWithApp } from "../../test/render";
+import { RunView } from "./RunView";
+
+const RUN = "585858585858";
+const CREATED = "2026-11-30T12:00:00+00:00";
+const run: RunInfo = {
+  id: RUN, kind: "gpt", status: "finished", step: 24, total_steps: 24, error: null,
+  created_at: CREATED, checkpoints: [0, 12, 24], last_train_loss: 2, last_val_loss: 4,
+  config: { training_lesson: 1, trained_on: { training_lesson: 1 } },
+};
+const metrics: RunMetrics = {
+  steps: [],
+  evals: [0, 12, 24].map(step => ({ type: "run.eval", run_id: RUN, step, sample: `sample at ${step}`, train_loss: 2, val_loss: 3, layers: [] })),
+};
+
+beforeEach(fakeEventSource);
+
+it("explains the two checkpoints, the text and the compare button of a training lesson", async () => {
+  fakeFetch({
+    "/api/kinds": { body: [] },
+    [`/api/runs/${RUN}`]: { body: run },
+    [`/api/runs/${RUN}/metrics`]: { body: metrics },
+    [`/api/runs/${RUN}/hardware`]: { body: [] },
+  });
+  renderWithApp(<Routes><Route path="/runs/:id" element={<RunView />} /></Routes>, { path: `/runs/${RUN}` });
+  const form = await screen.findByRole("region", { name: "From saved starting weights to trained weights" });
+  expect(within(form).getByRole("combobox", { name: "Earlier checkpoint" })).toHaveValue("0");
+  expect(within(form).getByRole("combobox", { name: "Later checkpoint" })).toHaveValue("24");
+  expect(within(form).getByRole("textbox", { name: "Text to continue" })).toHaveAccessibleDescription(/0 of 1024 bytes/);
+  expectEveryControlExplained();
+});

@@ -4,6 +4,7 @@ import { Link, Route, Routes, useNavigate } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LayerStat, RunEvalRow, RunInfo, RunMetrics, RunStepRow, TokeniserInfo } from "../../api/types";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { RunsScreen } from "./RunsScreen";
 
@@ -143,6 +144,7 @@ describe("Runs list", () => {
     expect(row).toHaveTextContent("3.900");
     const other = (screen.getByRole("link", { name: "fedcba987654" }).closest("tr") as HTMLElement);
     expect(other).toHaveTextContent("none yet");
+    expectEveryControlExplained();
     const paths = fetch.mock.calls.map(([input]) => String(input));
     expect(paths.some((path) => path.includes("/metrics"))).toBe(false);
   });
@@ -169,10 +171,10 @@ describe("Runs list", () => {
     const mobile = screen.getByRole("link", { name: RUN_ID });
     expect(mobile.closest("li")).not.toBeNull();
     expect(mobile).toHaveFocus();
-    const choose = screen.getByRole("checkbox", { name: `Compare run ${RUN_ID}` });
+    const choose = screen.getByRole("checkbox", { name: "Compare", description: new RegExp(`^${RUN_ID} `) });
     choose.focus();
     resize(false);
-    const desktopChoose = screen.getByRole("checkbox", { name: `Compare run ${RUN_ID}` });
+    const desktopChoose = screen.getByRole("checkbox", { name: "Compare", description: new RegExp(`^${RUN_ID} `) });
     expect(desktopChoose.closest("tr")).not.toBeNull();
     expect(desktopChoose).toHaveFocus();
   });
@@ -624,6 +626,7 @@ describe("Run view", () => {
     expect(screen.getByRole("img", { name: "Weights of tok_emb.weight at step 2" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Gradient of tok_emb.weight after clipping, update ending at step 2" })).toBeInTheDocument();
     expect(screen.getByRole("figure", { name: "Weight norm against step" })).toBeInTheDocument();
+    expectEveryControlExplained();
   });
 
   it("lists checkpoints with links to explore and chat with each", async () => {
@@ -674,6 +677,7 @@ describe("Run view", () => {
     expect(await screen.findByRole("button", { name: "Resume" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
+    expectEveryControlExplained();
   });
 
   it("shows a failed run's error and hint above its kept metrics, and carries it on", async () => {

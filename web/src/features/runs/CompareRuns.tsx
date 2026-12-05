@@ -9,6 +9,7 @@
  * two runs.
  */
 
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { isEncoderRun } from "../embeddings/minilmApi";
 import { ComparePhases } from "./WhereTimeGoes";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -76,6 +77,7 @@ function Section({ title, id, children }: { title: string; id?: string; children
 function LossSection({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] }) {
   const [axis, setAxis] = useState<LossAxis>("step");
   const name = useId();
+  const axisHelp = useExplained("runs.compare.axis");
   const comparable = matchedLossWindows(runs);
   const tokensKnown = losses.every((one) => one.tokens_per_step !== null);
   const shown = tokensKnown ? axis : "step";
@@ -99,14 +101,15 @@ function LossSection({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] })
       <fieldset className="compare-axis">
         <legend className="compare-axis__legend">Across</legend>
         <label>
-          <input type="radio" name={name} checked={shown === "step"} onChange={() => setAxis("step")} />
+          <input type="radio" data-explain="runs.compare.axis" aria-describedby={axisHelp.help.describedId} name={name} checked={shown === "step"} onChange={() => setAxis("step")} />
           Steps
         </label>
         <label>
-          <input type="radio" name={name} checked={shown === "tokens"} disabled={!tokensKnown} onChange={() => setAxis("tokens")} />
+          <input type="radio" data-explain="runs.compare.axis" aria-describedby={axisHelp.help.describedId} name={name} checked={shown === "tokens"} disabled={!tokensKnown} onChange={() => setAxis("tokens")} />
           Tokens seen
         </label>
       </fieldset>
+      <ControlHelp {...axisHelp.help} />
       {comparable ? <LineChart series={series} xLabel={shown === "tokens" ? "Tokens seen" : "Step"} yLabel="Loss" height={300} />
         : <>
           <p>The runs used different sampled windows or their exact populations are unavailable. Each chart shows its own run’s observations.</p>
@@ -258,9 +261,11 @@ function Samples({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] }) {
   const step = steps[index] as number;
   return (
     <>
-      <div className="sample__controls">
+      <Explained id="runs.compare.sample_step">
+        {control => <div className="sample__controls">
         <label htmlFor={sliderId}>Evaluation step</label>
         <input
+          {...control}
           id={sliderId}
           className="sample__slider"
           type="range"
@@ -275,7 +280,8 @@ function Samples({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] }) {
           }}
         />
         <span className="sample__step num">Step {formatCount(step)}</span>
-      </div>
+      </div>}
+      </Explained>
       <div className="compare-samples">
         {runs.map((run, runIndex) => {
           const row = nearestEval((losses[runIndex] as RunLosses).evals, step);

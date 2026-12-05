@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useId, useRef } from "react";
+import { Explained } from "../../components/ControlHelp";
 import { formatCount } from "../../components/format";
 
 /** How long each step stays on screen while playing at 1×, in milliseconds. */
@@ -114,31 +115,36 @@ export function Scrubber(props: ScrubberProps) {
   return (
     <div className="scrubber" role="group" aria-label="Steps of the run">
       <div className="scrubber__buttons">
-        <button type="button" className="button button--small" onClick={() => move(index - 1)} disabled={index <= 0} aria-label="Previous step">
+        <button type="button" className="button button--small" data-no-explain="navigation" onClick={() => move(index - 1)} disabled={index <= 0} aria-label="Previous step">
           ‹ Back
         </button>
-        <button type="button" className="button button--small button--primary scrubber__play" onClick={play} disabled={steps.length < 2 && !loading}>
+        <button type="button" className="button button--small button--primary scrubber__play" data-no-explain="view" onClick={play} disabled={steps.length < 2 && !loading}>
           {playing ? "Pause" : "Play"}
         </button>
-        <button type="button" className="button button--small" onClick={() => move(index + 1)} disabled={index >= last} aria-label="Next step">
+        <button type="button" className="button button--small" data-no-explain="navigation" onClick={() => move(index + 1)} disabled={index >= last} aria-label="Next step">
           Next ›
         </button>
-        <label className="scrubber__speed" htmlFor={speedId}>
+        <Explained id="runs.timeline.speed">
+          {control => <label className="scrubber__speed" htmlFor={speedId}>
           <span className="scrubber__label">Speed</span>
-          <select id={speedId} className="field__input field__input--short" value={speed} onChange={(event) => onSpeed(Number(event.target.value) as Speed)}>
+          <select {...control} id={speedId} className="field__input field__input--short" value={speed} onChange={(event) => onSpeed(Number(event.target.value) as Speed)}>
             {SPEEDS.map((value) => (
               <option key={value} value={value}>
                 {value}×
               </option>
             ))}
           </select>
-        </label>
+        </label>}
+        </Explained>
       </div>
       <div className="scrubber__track">
+        <Explained id="runs.timeline.step">
+          {control => <>
         <label className="visually-hidden" htmlFor={sliderId}>
           Step
         </label>
         <input
+          {...control}
           id={sliderId}
           className="scrubber__slider"
           type="range"
@@ -150,6 +156,8 @@ export function Scrubber(props: ScrubberProps) {
           aria-valuetext={step === undefined ? "No steps yet" : `Step ${formatCount(step)}, ${index + 1} of ${steps.length}`}
           onChange={(event) => move(Number(event.target.value))}
         />
+          </>}
+        </Explained>
         <p className="scrubber__step" aria-live="polite">
           {step === undefined ? (
             "No steps read yet"

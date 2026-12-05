@@ -16,6 +16,7 @@
  * arrive. A run with fewer than three saved steps says how to save more.
  */
 
+import { Explained } from "../../components/ControlHelp";
 import { isEncoderRun } from "../embeddings/minilmApi";
 import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -165,40 +166,48 @@ function PromptForm({ text, onText, layer, head, layers, heads, onHead }: Prompt
   return (
     <form className="timeline-form timeline-form--row" onSubmit={submit}>
       <div className="field timeline-form__prompt">
-        <label className="field__label" htmlFor={promptId}>
-          Prompt
-        </label>
-        <span className="timeline-form__with-action">
-          <input id={promptId} className="field__input field__input--mono" value={draft} spellCheck={false} autoComplete="off" onChange={(event) => setDraft(event.target.value)} />
-          <button type="submit" className="button" disabled={draft === "" || draft === text}>
+        <Explained id="runs.timeline.prompt">
+          {control => <>
+            <label className="field__label" htmlFor={promptId}>
+              Prompt
+            </label>
+            <input {...control} id={promptId} className="field__input field__input--mono" value={draft} spellCheck={false} autoComplete="off" onChange={(event) => setDraft(event.target.value)} />
+          </>}
+        </Explained>
+        <Explained action="runs.timeline.follow">
+          {control => <button {...control} type="submit" className="button" disabled={draft === "" || draft === text}>
             Follow
-          </button>
-        </span>
+          </button>}
+        </Explained>
       </div>
-      <div className="field">
+      <Explained id="runs.timeline.layer">
+        {control => <div className="field">
         <label className="field__label" htmlFor={layerId}>
           Layer
         </label>
-        <select id={layerId} className="field__input field__input--short" value={layer} onChange={(event) => onHead(Number(event.target.value), head)}>
+        <select {...control} id={layerId} className="field__input field__input--short" value={layer} onChange={(event) => onHead(Number(event.target.value), head)}>
           {Array.from({ length: layers }, (_, index) => (
             <option key={index} value={index}>
               {index + 1}
             </option>
           ))}
         </select>
-      </div>
-      <div className="field">
+      </div>}
+      </Explained>
+      <Explained id="runs.timeline.head">
+        {control => <div className="field">
         <label className="field__label" htmlFor={headId}>
           Head
         </label>
-        <select id={headId} className="field__input field__input--short" value={head} onChange={(event) => onHead(layer, Number(event.target.value))}>
+        <select {...control} id={headId} className="field__input field__input--short" value={head} onChange={(event) => onHead(layer, Number(event.target.value))}>
           {Array.from({ length: heads }, (_, index) => (
             <option key={index} value={index}>
               {index + 1}
             </option>
           ))}
         </select>
-      </div>
+      </div>}
+      </Explained>
     </form>
   );
 }
@@ -370,9 +379,11 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
       <div className="timeline__missing">
         <ErrorState error={error} />
         <p>The frames read so far still use reference step {formatCount(map.data.meta.reference_step)}.</p>
-        <button type="button" className="button button--small" onClick={() => void mapAgain()}>
-          Read the map again with a new reference
-        </button>
+        <Explained action="runs.timeline.map_again">
+          {control => <button {...control} type="button" className="button button--small" onClick={() => void mapAgain()}>
+            Read the map again with a new reference
+          </button>}
+        </Explained>
       </div>
     ) : null;
 
@@ -398,9 +409,11 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
             {unreadable.length > 0 ? `${listSteps(unreadable, formatCount)} could not be read. The file may be damaged or use a format this lab cannot read. ` : ""}
             Each view shows the steps it could open.
           </p>
-          <button type="button" className="button button--small" disabled={refreshingSteps} onClick={() => void readSteps(true)}>
-            Read the timeline again
-          </button>
+          <Explained action="runs.timeline.read_again">
+            {control => <button {...control} type="button" className="button button--small" disabled={refreshingSteps} onClick={() => void readSteps(true)}>
+              Read the timeline again
+            </button>}
+          </Explained>
         </div>
       ) : null}
       {changed ? (
@@ -411,9 +424,11 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
             {capped ? `With more than ${MAX_STEPS} saves, the timeline spreads its ${MAX_STEPS} steps evenly over the list. ` : ""}
             The timeline keeps its current list until you ask.
           </p>
-          <button type="button" className="button button--small" disabled={refreshingSteps} onClick={() => void readSteps(false)}>
-            {added > 0 ? "Read the new steps" : "Read the updated steps"}
-          </button>
+          <Explained action="runs.timeline.read_new">
+            {control => <button {...control} type="button" className="button button--small" disabled={refreshingSteps} onClick={() => void readSteps(false)}>
+              {added > 0 ? "Read the new steps" : "Read the updated steps"}
+            </button>}
+          </Explained>
         </div>
       ) : null}
 

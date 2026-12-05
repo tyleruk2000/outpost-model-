@@ -21,6 +21,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { formatBytes, formatCount } from "../../components/format";
+import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { archiveOffline } from "../storage/ArchiveNotice";
 import { estimateQuery } from "../train/queries";
@@ -115,27 +116,33 @@ export function DeleteRun({ run }: { run: RunInfo }) {
     <div className="delete-run">
       <div className="delete-run__buttons">
         {snapshots.length > 0 && !run.archived ? (
-          <button
+          <Explained action="runs.delete.ask_snapshots">
+          {control => <button
+            {...control}
             ref={snapshotButton}
             type="button"
             className="button"
             disabled={busy || active || archiveOffline(run)}
-            aria-describedby={active ? `${run.id}-delete-why` : undefined}
+            aria-describedby={active ? `${control["aria-describedby"]} ${run.id}-delete-why` : control["aria-describedby"]}
             onClick={() => ask("snapshots")}
           >
             Delete the snapshots
-          </button>
+          </button>}
+          </Explained>
         ) : null}
-        <button
+        <Explained action="runs.delete.ask_run">
+        {control => <button
+          {...control}
           ref={runButton}
           type="button"
           className="button button--danger"
           disabled={busy || active || archiveOffline(run)}
-          aria-describedby={active ? `${run.id}-delete-why` : undefined}
+          aria-describedby={active ? `${control["aria-describedby"]} ${run.id}-delete-why` : control["aria-describedby"]}
           onClick={() => ask("run")}
         >
           Delete this run
-        </button>
+        </button>}
+        </Explained>
       </div>
       {active ? (
         <p className="delete-run__why" id={`${run.id}-delete-why`}>
@@ -175,10 +182,12 @@ export function DeleteRun({ run }: { run: RunInfo }) {
             </p>
           ) : null}
           <div className="delete-run__buttons">
-            <button type="button" className="button button--danger" disabled={busy || active || archiveOffline(run)} onClick={() => removeRun.mutate()}>
-              {removeRun.isPending ? "Deleting…" : "Delete the run"}
-            </button>
-            <button type="button" className="button" disabled={busy} onClick={keep}>
+            <Explained action="runs.delete.run">
+              {control => <button {...control} type="button" className="button button--danger" disabled={busy || active || archiveOffline(run)} onClick={() => removeRun.mutate()}>
+                {removeRun.isPending ? "Deleting…" : "Delete the run"}
+              </button>}
+            </Explained>
+            <button type="button" className="button" data-no-explain="disclosure" disabled={busy} onClick={keep}>
               Keep it
             </button>
           </div>
@@ -211,10 +220,12 @@ export function DeleteRun({ run }: { run: RunInfo }) {
             )}
           </p>
           <div className="delete-run__buttons">
-            <button type="button" className="button button--danger" disabled={busy || active || run.archived || archiveOffline(run)} onClick={() => removeSnapshots.mutate({ count: snapshots.length, bytes: run.disk_bytes ?? null })}>
-              {removeSnapshots.isPending ? "Deleting…" : `Delete ${plural(snapshots.length, "snapshot", "snapshots")}`}
-            </button>
-            <button type="button" className="button" disabled={busy} onClick={keep}>
+            <Explained action="runs.delete.snapshots">
+              {control => <button {...control} type="button" className="button button--danger" disabled={busy || active || run.archived || archiveOffline(run)} onClick={() => removeSnapshots.mutate({ count: snapshots.length, bytes: run.disk_bytes ?? null })}>
+                {removeSnapshots.isPending ? "Deleting…" : `Delete ${plural(snapshots.length, "snapshot", "snapshots")}`}
+              </button>}
+            </Explained>
+            <button type="button" className="button" data-no-explain="disclosure" disabled={busy} onClick={keep}>
               Keep them
             </button>
           </div>

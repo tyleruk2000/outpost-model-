@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Explained } from "../../components/ControlHelp";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client";
 import type { PrivateModelWarning, RunInfo } from "../../api/types";
@@ -43,9 +44,10 @@ function SelectionCard({ name, run, selected, result, notice, choose }: {
       : run.kind === "gpt" ? "Predicts the next token. Chat uses those predictions to write a reply."
         : "See this model’s own saved evaluation for the task it supports."}</p>
     <p>Run created {Number.isNaN(date.valueOf()) ? "on an unavailable date" : shortDate.format(date)}. <Link to={`/runs/${run.id}`}>Open run {name}</Link>.</p>
-    {choices.length > 0 && <label className="field">
-      <span className="field__label">Saved step for {name}</span>
-      <select className="field__input" value={selected?.step ?? ""} onChange={event =>
+    {choices.length > 0 && <Explained id="runs.saved.step">
+      {control => <label className="field">
+      <span className="field__label">{`Saved step for ${name}`}</span>
+      <select {...control} className="field__input" value={selected?.step ?? ""} onChange={event =>
         choose(choices.find(choice => choice.step === Number(event.target.value)))}>
         <option value="" disabled>Choose a saved step</option>
         {choices.map(choice => <option value={choice.step} key={choice.step}>
@@ -53,6 +55,7 @@ function SelectionCard({ name, run, selected, result, notice, choose }: {
         </option>)}
       </select>
     </label>}
+    </Explained>}
     {offline ? <p role="status">The saved weights are disconnected. Reconnect the recorded storage to verify them.</p>
       : !selected ? <p>No saved weights are available for this run.</p>
       : encoder ? <div className="compare-model-links">
@@ -182,9 +185,11 @@ export function SavedModelComparison({ left, right }: { left: RunInfo; right: Ru
       ? <p>Both models rank passages. Compare their results when the question, candidate passages and relevance grades match.</p>
       : !twoDecoders && <p>Different tasks need separate evidence. A next-token probability and a passage rank answer different questions.</p>}
     {locked ? <Empty title="Access required" hint="Unlock the lab before verifying a saved model." />
-      : (eligibleA || eligibleB) && <button type="button" className="button button--primary"
-        disabled={ready?.working || (eligibleA && a.blocked) || (eligibleB && b.blocked)}
-        onClick={() => void verify()}>Verify saved GPT {twoDecoders ? "models" : "model"}</button>}
+      : (eligibleA || eligibleB) && <Explained action="runs.saved.verify">
+        {control => <button {...control} type="button" className="button button--primary"
+          disabled={ready?.working || (eligibleA && a.blocked) || (eligibleB && b.blocked)}
+          onClick={() => void verify()}>{twoDecoders ? "Verify saved GPT models" : "Verify saved GPT model"}</button>}
+      </Explained>}
     {ready?.working && <Loading label="Verifying the selected saved weights" />}
     {sourceFailure?.scope === scope && <p role="status">{sourceFailure.side === "both" ? "The paired sources need checking." : `Model ${sourceFailure.side} needs checking.`} {sourceFailure.message}</p>}
     {observationA && observationB && !ready?.working && <>

@@ -1,0 +1,850 @@
+{
+ "controls": {
+  "runs.list.compare": {
+   "kind": "setting",
+   "label": "Compare",
+   "short": "Adds this run to the set that Compare selected opens side by side, with their losses, settings and samples. Ticking it changes nothing in the run.",
+   "choices": [
+    [
+     "Ticked",
+     "The run is one of those Compare selected opens. They open oldest first, whatever order you tick them in. With exactly two GPT runs, the page also offers to compare their saved models."
+    ],
+    [
+     "Clear",
+     "The run is left out of the comparison."
+    ]
+   ],
+   "defaultValue": "Clear for every run",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the choice is kept only while the list is open (web/src/features/runs/RunList.tsx RunList), so it starts empty each time.",
+   "range": "Compare selected needs at least two ticked runs; there is no upper limit. Encoder runs (scratch encoder and MiniLM) have no box: compare those in Embeddings. A ticked run that is deleted elsewhere drops out of the choice.",
+   "term": null,
+   "noTermReason": "A choice of which runs to open together, which has no wider name.",
+   "notMeasured": "A choice of runs, not an amount.",
+   "source": "web/src/features/runs/RunList.tsx ChooseBox, RunList; web/src/features/runs/compare.ts"
+  },
+  "runs.loss.log_scale": {
+   "kind": "setting",
+   "label": "Log scale",
+   "short": "Draws the loss axis on a logarithmic scale, so equal heights mean equal ratios of loss instead of equal differences. Only the drawing changes.",
+   "choices": [
+    [
+     "On",
+     "Small late falls in loss become visible beside the large early drop. A loss of 0 or less cannot be drawn on this scale and is left out of the drawing; the readings keep the measured values."
+    ],
+    [
+     "Off",
+     "Equal heights are equal differences in loss, so the early drop takes most of the height."
+    ]
+   ],
+   "defaultValue": "Off",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "On or off, kept only while the page is open.",
+   "term": "Logarithmic scale",
+   "notMeasured": "A way of drawing the recorded losses, not a measurement.",
+   "source": "web/src/features/runs/RunCharts.tsx LossChart (logY); web/src/components/LineChart.tsx"
+  },
+  "runs.samples.evaluation": {
+   "kind": "setting",
+   "label": "Sample at evaluation",
+   "short": "Chooses which evaluation's saved sample is shown: the text the model wrote at that step, continuing the run's sample prompt with fixed settings.",
+   "up": "A later evaluation: text written by weights that have had more updates.",
+   "down": "An earlier evaluation, written by weights with fewer updates. Step 0, if saved, is the starting weights.",
+   "defaultValue": "The latest evaluation",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: at the latest position the viewer follows new evaluations as they arrive (web/src/features/runs/SampleViewer.tsx).",
+   "range": "From the first to the latest evaluation. Moving it stops Play. At the right-hand end it keeps following new evaluations; anywhere else it holds that one. An evaluation of a native fine-tuning run on private data records no sample text.",
+   "term": "Sample",
+   "notMeasured": "It chooses which recorded sample to show. A GPT run writes each one with 200 tokens at temperature 0.8 and sample seed 0, so samples differ only because the weights changed.",
+   "source": "web/src/features/runs/SampleViewer.tsx; server/modellab/training/loop.py evaluate (SAMPLE_TOKENS, SAMPLE_TEMPERATURE, SAMPLE_SEED)"
+  },
+  "runs.layers.parameter": {
+   "kind": "setting",
+   "label": "Parameter",
+   "short": "Chooses which weight tensor the charts and histograms follow: its weight norm at each evaluation, and the norm of the gradient from the update before it.",
+   "choices": [
+    [
+     "Embeddings (tok_emb, pos_emb)",
+     "The token table and the position table. With weight tying the token table also scores the next token, so it is listed once."
+    ],
+    [
+     "Block N (blocks.N.…)",
+     "Block N's layer norms (ln_1, ln_2), attention (attn.qkv, attn.proj) and MLP (mlp.fc, mlp.proj). Names ending .weight are matrices except in layer norms; .bias and layer-norm tensors have one dimension. Blocks are numbered from 0."
+    ],
+    [
+     "Final layer norm (ln_f)",
+     "The layer norm before the output scores."
+    ]
+   ],
+   "defaultValue": "blocks.0.attn.qkv.weight, or the first tensor listed when there is none",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the code's comment says only what it picks, \"the first block's attention projection if there is one, else the first\" (web/src/features/runs/LayerStats.tsx defaultParameter).",
+   "range": "Every parameter tensor recorded at the latest evaluation with statistics, grouped by part of the model. A tensor missing from an older evaluation shows a note instead of histograms.",
+   "term": "Parameter",
+   "notMeasured": "It chooses which recorded values to show; it changes nothing in the run.",
+   "source": "web/src/features/runs/LayerStats.tsx; server/modellab/training/loop.py layer_stats, histogram (HIST_BUCKETS)",
+   "technical": "At each evaluation the server records every tensor's norm and its gradient's norm, as AdamW used it after clipping, with a 30-bucket histogram of each from its smallest to its largest value. The norm before clipping is in each step's row."
+  },
+  "runs.layers.evaluation": {
+   "kind": "setting",
+   "label": "Evaluation",
+   "short": "Chooses the evaluation whose weight and gradient histograms and norm table are shown. Each evaluation records them for every tensor.",
+   "up": "A later evaluation, after more updates.",
+   "down": "An earlier evaluation. At step 0 there is no gradient yet: no update has happened.",
+   "defaultValue": "The latest evaluation",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the code's comment says \"null follows the latest evaluation\" (web/src/features/runs/LayerStats.tsx).",
+   "range": "From the first to the latest evaluation. Where the page links its charts to one selected step, moving this also moves that selection on the loss chart.",
+   "term": "Evaluation",
+   "notMeasured": "It chooses which recorded values to show; it changes nothing in the run.",
+   "source": "web/src/features/runs/LayerStats.tsx; server/modellab/training/loop.py evaluate, layer_stats"
+  },
+  "runs.phases.group": {
+   "kind": "setting",
+   "label": "Inspect a group of steps",
+   "short": "Chooses which bar of the phase chart the table describes: a group of consecutive timed steps, with each phase's average milliseconds per step.",
+   "up": "A later group of steps.",
+   "down": "An earlier group of steps.",
+   "defaultValue": "The last group",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "One position per bar. The chart draws at most 64 bars: with more recorded intervals, neighbouring intervals are added together. The server writes an interval after up to ten steps, or sooner at a checkpoint or a stop. With fewer than two bars the slider is unavailable.",
+   "term": "Profiling",
+   "notMeasured": "It chooses which timings to show. The table beside it is the measurement, taken on the computer that trained this run while Measure training phases was on.",
+   "source": "web/src/features/runs/WhereTimeGoes.tsx PhaseChart; server/modellab/training/timing.py INTERVAL_STEPS"
+  },
+  "runs.run.confirm_private": {
+   "kind": "setting",
+   "label": "Confirm local continuation with the private pair bundle",
+   "short": "Sends your confirmation with Continue that this MiniLM run may read its private pair bundle again on this computer. Without it the server refuses to continue.",
+   "choices": [
+    [
+     "Ticked",
+     "Continue becomes available and sends the confirmation. The box clears again after each accepted Continue."
+    ],
+    [
+     "Clear",
+     "Continue stays unavailable for this run."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is cleared after each accepted Continue (web/src/features/runs/RunHeader.tsx RunHeader).",
+   "range": "Shown only for a MiniLM run whose pair bundle is private and which can be continued. An unconfirmed continuation is refused with minilm_private.",
+   "term": "Private dataset",
+   "notMeasured": "A permission, not an amount.",
+   "source": "web/src/features/runs/RunHeader.tsx; web/src/features/runs/queries.ts runAction; server/modellab/training/minilm_input.py require_private_confirmation"
+  },
+  "runs.run.pause": {
+   "kind": "action",
+   "label": "Pause",
+   "does": "Asks the server to hold the training run after the update it is on. The run keeps everything; its status becomes Paused.",
+   "undo": "Press Resume to carry on from the same step.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/queries.ts runAction; server/modellab/training/worker.py pause; server/modellab/training/loop.py train_gpt (wait_if_paused)"
+  },
+  "runs.run.resume": {
+   "kind": "action",
+   "label": "Resume",
+   "does": "Lets the paused run carry on with its next update.",
+   "undo": "Press Pause again.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/queries.ts runAction; server/modellab/training/worker.py resume"
+  },
+  "runs.run.stop": {
+   "kind": "action",
+   "label": "Stop",
+   "does": "Ends this training attempt after the update it is on (a paused run stops at once) and saves a full checkpoint where it reached, unless that step is already saved. A queued run leaves the queue.",
+   "undo": "Continue can carry the run on later from that checkpoint.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/queries.ts runAction; server/modellab/training/worker.py stop; server/modellab/training/loop.py train_gpt (should_stop)"
+  },
+  "runs.run.continue": {
+   "kind": "action",
+   "label": "Continue",
+   "does": "Carries the run on from its last full checkpoint, or from step 0 if it has none; it joins the queue if another run is training. The loss rows and snapshots after that checkpoint are dropped, and those steps are trained again.",
+   "undo": "The dropped rows and snapshots cannot be brought back. Stop ends the continued run and saves a checkpoint where it reached.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/queries.ts runAction; server/modellab/training/routes.py carry_on; server/modellab/training/worker.py start (resume)"
+  },
+  "runs.delete.ask_run": {
+   "kind": "action",
+   "label": "Delete this run",
+   "does": "Asks first: names the run's folder, how many checkpoints and snapshots it holds and their size. Nothing is deleted until you press Delete the run.",
+   "undo": "Press Keep it, or Escape, to close the question without deleting anything.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/DeleteRun.tsx DeleteRun"
+  },
+  "runs.delete.run": {
+   "kind": "action",
+   "label": "Delete the run",
+   "does": "Deletes the run's folder with every checkpoint, snapshot, metric and sample, and its files in a registered storage location or the archive. The server refuses while the run trains or waits in the queue.",
+   "undo": "It cannot be undone.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/queries.ts deleteRun; server/modellab/training/routes.py delete_run; server/modellab/training/runs.py RunStore.delete"
+  },
+  "runs.delete.ask_snapshots": {
+   "kind": "action",
+   "label": "Delete the snapshots",
+   "does": "Asks first: names the snapshot steps and estimates their size from the model. Nothing is deleted until you confirm.",
+   "undo": "Press Keep them, or Escape, to close the question without deleting anything.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/DeleteRun.tsx DeleteRun"
+  },
+  "runs.delete.snapshots": {
+   "kind": "action",
+   "label": "Delete snapshots",
+   "does": "Deletes every snapshot of this run (its weights-only saves) and any neuron indexes built from them. The full checkpoints stay, so those steps can still be opened and continued from.",
+   "undo": "It cannot be undone; the snapshot steps can no longer be explored.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/queries.ts deleteSnapshots; server/modellab/training/worker.py delete_snapshots; server/modellab/training/runs.py RunStore.delete_snapshots"
+  },
+  "runs.compare.axis": {
+   "kind": "setting",
+   "label": "Across",
+   "short": "Chooses what the loss chart's horizontal axis counts: updates, or tokens of training text read, where each update counts batch size × context length.",
+   "choices": [
+    [
+     "Steps",
+     "Lines runs up by update number. A run with a bigger batch has read more text by the same step."
+    ],
+    [
+     "Tokens seen",
+     "Lines runs up by how much training text each has read. Unavailable when a run is of a kind without a batch size and context length."
+    ]
+   ],
+   "defaultValue": "Steps",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Steps or Tokens seen. Only the axis changes: the loss is still the mean penalty per token.",
+   "term": "Step",
+   "notMeasured": "A way of drawing the recorded losses, not a measurement.",
+   "source": "web/src/features/runs/CompareRuns.tsx LossSection; web/src/features/runs/compare.ts lossSeries; server/modellab/training/routes.py (tokens_per_step)"
+  },
+  "runs.compare.sample_step": {
+   "kind": "setting",
+   "label": "Evaluation step",
+   "short": "Chooses the step whose evaluation samples are shown for every run side by side. A run that did not evaluate at that step shows its nearest evaluation.",
+   "up": "A later step, where the runs have had more updates.",
+   "down": "An earlier step.",
+   "defaultValue": "The latest step any run evaluated",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: at the right-hand end it follows new evaluations as they arrive (web/src/features/runs/CompareRuns.tsx Samples).",
+   "range": "Every step at which any of the runs evaluated, from the first to the last.",
+   "term": "Evaluation",
+   "notMeasured": "It chooses which recorded values to show; it changes nothing in the run.",
+   "source": "web/src/features/runs/CompareRuns.tsx Samples"
+  },
+  "runs.saved.step": {
+   "kind": "setting",
+   "label": "Saved step",
+   "short": "Chooses which saved file of this run Verify opens: a full checkpoint (weights with AdamW's state) or a weights-only snapshot, at the step shown.",
+   "choices": [
+    [
+     "Saved step for A",
+     "The save model A is read from. Step 0 is the starting weights, before any update."
+    ],
+    [
+     "Saved step for B",
+     "The save model B is read from, in the second run."
+    ]
+   ],
+   "defaultValue": "The run's latest save",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The run's checkpoints and, for a GPT run, its snapshots. Where both exist at one step the checkpoint is used. Changing it clears any verified result.",
+   "term": "Checkpoint",
+   "notMeasured": "A choice of saved file, not an amount.",
+   "source": "web/src/features/runs/SavedModelComparison.tsx SelectionCard; web/src/features/runs/savedComparison.ts savedChoices"
+  },
+  "runs.saved.verify": {
+   "kind": "action",
+   "label": "Verify saved GPT models",
+   "does": "Opens each chosen GPT save on the server and reads its build, vocabulary, sizes and revision, without reading any prompt. The result stays usable for 15 minutes; after that, verify again.",
+   "undo": "Nothing to undo: it only reads the saved files.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/SavedModelComparison.tsx verify; web/src/features/microscope/modelState.ts; server/modellab/inspect/model_state_routes.py model_state"
+  },
+  "runs.saved.text": {
+   "kind": "setting",
+   "label": "Text for both models",
+   "short": "The text both saved models read. Each encodes it with its own frozen vocabulary and reads it with fixed weights and dropout off; neither is trained.",
+   "up": "More pieces for each model to read. Text longer than a model's input limit (its context length, at most 128 pieces here) is refused unless the box below lets it keep the end.",
+   "down": "Less text before the position read. At least one character is needed.",
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 4,096 UTF-8 bytes. The box stops typing at 4,096 characters, but the server counts bytes, so text with characters that take several bytes can pass the box and still be refused.",
+   "term": "Prompt",
+   "notMeasured": "The text read, not an amount that was measured.",
+   "source": "web/src/features/runs/ComparedPrompts.tsx; server/modellab/inspect/model_prompt_forward.py _retained (MAX_TEXT_BYTES)"
+  },
+  "runs.saved.keep_end": {
+   "kind": "setting",
+   "label": "Allow each model to keep the end if the text exceeds its limit",
+   "short": "Decides what happens when the text is longer than a model can read: keep its last pieces and drop the start, or refuse the request.",
+   "choices": [
+    [
+     "Ticked",
+     "Each model drops pieces from the start until the rest fits (keep the suffix), so the two models can read different amounts if their limits differ."
+    ],
+    [
+     "Clear",
+     "A text that does not fit is refused with the model's limit, so nothing is cut without your knowing."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "On or off. The limit is the model's context length, at most 128 pieces here.",
+   "term": "Context length",
+   "notMeasured": "A rule for long text, not an amount.",
+   "source": "web/src/features/runs/ComparedPrompts.tsx (window_policy take_suffix or require_fit); server/modellab/inspect/model_prompt_forward.py _retained"
+  },
+  "runs.saved.view": {
+   "kind": "setting",
+   "label": "What to compare",
+   "short": "Chooses which calculation each saved model reports for the chosen position: its next-token chances, one attention head's weights, or one vocabulary score.",
+   "choices": [
+    [
+     "Next-token chances",
+     "Each model's probabilities for the next piece. When both used the same vocabulary and kept the same pieces, a shared chart lines them up."
+    ],
+    [
+     "Attention at a layer and head",
+     "How much the chosen position looks at each earlier piece, in the layer and head named for each model."
+    ],
+    [
+     "One vocabulary score and its operands",
+     "One entry's score (logit) before softmax, with the numbers it was multiplied from, for the vocabulary ID named for each model."
+    ]
+   ],
+   "defaultValue": "Next-token chances",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "These three. Changing it clears the last result.",
+   "term": "Logit",
+   "notMeasured": "A choice of what to read, not an amount.",
+   "source": "web/src/features/runs/ComparedPrompts.tsx request; server/modellab/inspect/model_prompt_forward.py"
+  },
+  "runs.saved.position": {
+   "kind": "setting",
+   "label": "Position",
+   "short": "Which piece of the retained text each model is read at, counting from 0. Blank reads the last piece, which is where the next piece is predicted.",
+   "choices": [
+    [
+     "Position in A",
+     "The piece model A is read at."
+    ],
+    [
+     "Position in B",
+     "The piece model B is read at. The two can differ when the vocabularies split the text differently."
+    ]
+   ],
+   "defaultValue": "Blank: the last retained piece",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "0 to the model's context length − 1, at most 127. A position beyond the pieces actually kept is refused by the server.",
+   "term": "Token",
+   "notMeasured": "A choice of position, not an amount.",
+   "source": "web/src/features/runs/ComparedPrompts.tsx Axes; server/modellab/inspect/model_prompt_forward.py _retained"
+  },
+  "runs.saved.layer": {
+   "kind": "setting",
+   "label": "Layer index",
+   "short": "Which block's attention is read for the attention comparison, counting from 0, for each model separately.",
+   "choices": [
+    [
+     "Layer index in A",
+     "The block read in model A."
+    ],
+    [
+     "Layer index in B",
+     "The block read in model B. Independently trained models do not share what a layer index means."
+    ]
+   ],
+   "defaultValue": "0, the first block",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "0 to the model's number of layers − 1. A layer outside the saved build is refused.",
+   "term": "Layers",
+   "notMeasured": "A choice of layer, not an amount.",
+   "source": "web/src/features/runs/ComparedPrompts.tsx Axes; server/modellab/inspect/model_prompt_forward.py _features"
+  },
+  "runs.saved.head": {
+   "kind": "setting",
+   "label": "Head index",
+   "short": "Which attention head in the chosen layer is read, counting from 0, for each model separately.",
+   "choices": [
+    [
+     "Head index in A",
+     "The head read in model A."
+    ],
+    [
+     "Head index in B",
+     "The head read in model B. Head numbers in separately trained models are unrelated."
+    ]
+   ],
+   "defaultValue": "0, the first head",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "0 to the model's number of heads − 1. A head outside the saved build is refused.",
+   "term": "Attention heads",
+   "notMeasured": "A choice of head, not an amount.",
+   "source": "web/src/features/runs/ComparedPrompts.tsx Axes; server/modellab/inspect/model_prompt_forward.py _features"
+  },
+  "runs.saved.vocab_id": {
+   "kind": "setting",
+   "label": "Vocabulary ID",
+   "short": "Which vocabulary entry's score is worked through in the vocabulary-score comparison, by its token id in each model's own vocabulary.",
+   "choices": [
+    [
+     "Vocabulary ID in A",
+     "The entry scored in model A."
+    ],
+    [
+     "Vocabulary ID in B",
+     "The entry scored in model B. The same id names the same piece only when both use the same vocabulary."
+    ]
+   ],
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "0 to the vocabulary size − 1.",
+   "term": "Token id",
+   "notMeasured": "A choice of entry, not an amount.",
+   "source": "web/src/features/runs/ComparedPrompts.tsx Axes (vocabulary_logit); server/modellab/inspect/model_prompt_forward.py"
+  },
+  "runs.saved.compare_input": {
+   "kind": "action",
+   "label": "Compare this input",
+   "does": "Sends the text to the server, which runs model A and then model B on it with fixed weights and reports the chosen calculation for each. Nothing is saved.",
+   "undo": "Nothing to undo: it only reads the saved models.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/ComparedPrompts.tsx submit; web/src/features/microscope/prompt/promptApi.ts observePrompt; server/modellab/inspect/model_prompt_routes.py"
+  },
+  "runs.saved.stop_reading": {
+   "kind": "action",
+   "label": "Stop reading",
+   "does": "Cancels the request in progress and clears any result.",
+   "undo": "Press Compare this input again.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/ComparedPrompts.tsx clear"
+  },
+  "runs.saved.history": {
+   "kind": "setting",
+   "label": "Maximum preceding pieces",
+   "short": "The most earlier validation pieces each model reads before predicting a target. Target n reads the n pieces before it, up to this many.",
+   "up": "More context for each prediction. Each target costs more calculation, and past 600 million multiply-adds in total the server refuses.",
+   "down": "Less context and less calculation. At 1 each target is predicted from the one piece before it.",
+   "defaultValue": "16, or the shorter model's limit if that is less",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to the shorter of the two context lengths, at most 128. Longer is refused (matched_score_incompatible).",
+   "term": "Context length",
+   "notMeasured": "No experiment in the repository compares history lengths.",
+   "source": "web/src/features/runs/MatchedValidation.tsx; server/modellab/inspect/model_prompt_scoring.py ScoreMatched, _compatible (MAX_MACS)"
+  },
+  "runs.saved.targets": {
+   "kind": "setting",
+   "label": "Maximum held-back targets",
+   "short": "How many pieces from the start of the validation split are scored as targets, the same pieces for both models.",
+   "up": "A mean over more targets, so one piece counts for less. More calculation, refused past 600 million multiply-adds in total.",
+   "down": "Fewer targets: quicker, and each one moves the mean more.",
+   "defaultValue": "16",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 32. The split's own length can make it fewer: a split of n pieces gives at most n − 1 targets.",
+   "term": "Validation split",
+   "notMeasured": "No experiment in the repository compares target counts.",
+   "source": "web/src/features/runs/MatchedValidation.tsx; server/modellab/inspect/model_prompt_scoring.py (MAX_MATCHED_TARGETS), MatchedScoreCalculation.read"
+  },
+  "runs.saved.score": {
+   "kind": "action",
+   "label": "Score the matched validation prefix",
+   "does": "Checks that both saves have the same validation text and vocabulary, then scores the same opening pieces of the validation split with each model and reports the mean penalty in nats per target. Nothing is saved.",
+   "undo": "Nothing to undo: it only reads.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/MatchedValidation.tsx compare; server/modellab/inspect/model_prompt_scoring.py MatchedScoreCalculation"
+  },
+  "runs.saved.stop_scoring": {
+   "kind": "action",
+   "label": "Stop scoring",
+   "does": "Cancels the scoring request in progress and clears any result.",
+   "undo": "Press Score the matched validation prefix again.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/MatchedValidation.tsx clear"
+  },
+  "runs.saved.target": {
+   "kind": "setting",
+   "label": "Validation target",
+   "short": "Chooses which scored target is followed through both models: the pieces before it, and each model's loss and chance for the piece that really came next.",
+   "up": "A later target, read with more preceding pieces up to the maximum.",
+   "down": "An earlier target, read with fewer preceding pieces.",
+   "defaultValue": "The first scored target",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The targets just scored.",
+   "term": "Target",
+   "notMeasured": "It chooses which recorded losses to show; the losses beside it are the measurement.",
+   "source": "web/src/features/runs/MatchedValidation.tsx ValidationReceipt"
+  },
+  "runs.lesson.earlier": {
+   "kind": "setting",
+   "label": "Earlier checkpoint",
+   "short": "The first of the two saved steps whose next-token chances, weights, loss and sample are compared for the same text.",
+   "up": "A step with more updates, closer to the later one.",
+   "down": "Fewer updates. Step 0 is the starting weights, before any update.",
+   "defaultValue": "Step 0",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The run's full checkpoints. It must be before the later checkpoint, or the server refuses.",
+   "term": "Checkpoint",
+   "notMeasured": "A choice of saved step, not an amount.",
+   "source": "web/src/features/runs/TrainingLessonResult.tsx; server/modellab/inspect/training_lesson.py TrainingLessonRequest"
+  },
+  "runs.lesson.later": {
+   "kind": "setting",
+   "label": "Later checkpoint",
+   "short": "The second saved step compared with the earlier one, read with the same text, to see what the updates between them changed.",
+   "up": "More updates between the two steps.",
+   "down": "Fewer updates between them. It must stay after the earlier checkpoint.",
+   "defaultValue": "The latest checkpoint with an evaluation, once the run has settled",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The run's full checkpoints after the earlier one.",
+   "term": "Checkpoint",
+   "notMeasured": "A choice of saved step, not an amount.",
+   "source": "web/src/features/runs/TrainingLessonResult.tsx; server/modellab/inspect/training_lesson.py TrainingLessonRequest"
+  },
+  "runs.lesson.text": {
+   "kind": "setting",
+   "label": "Text to continue",
+   "short": "The text both checkpoints read before their next-token chances are compared. A text longer than the context keeps only its last tokens.",
+   "up": "More text to read, up to the limit. Only the last context-length tokens are read.",
+   "down": "Less text. At least one character is needed.",
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 1,024 UTF-8 bytes; the count below the box is in bytes. Past the limit Compare saved steps stays unavailable, and the server refuses it too.",
+   "term": "Prompt",
+   "notMeasured": "The text read, not an amount that was measured.",
+   "source": "web/src/features/runs/TrainingLessonResult.tsx (PROMPT_LIMIT); server/modellab/inspect/training_lesson.py _prompt (MAX_PROMPT_BYTES)"
+  },
+  "runs.lesson.compare": {
+   "kind": "action",
+   "label": "Compare saved steps",
+   "does": "Sends the text and the two steps to the server, which reads both checkpoints and reports each one's leading next-token chances, a weight, the loss and the sample. Nothing is saved.",
+   "undo": "Nothing to undo: it only reads.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/TrainingLessonResult.tsx compare; server/modellab/inspect/training_lesson.py compare"
+  },
+  "runs.lesson.cancel": {
+   "kind": "action",
+   "label": "Cancel comparison",
+   "does": "Cancels the comparison in progress and clears its result.",
+   "undo": "Press Compare saved steps again.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/TrainingLessonResult.tsx clear"
+  },
+  "runs.one_step.start": {
+   "kind": "setting",
+   "label": "Start from",
+   "short": "Which weights the step starts from: the run's fresh starting weights, or a full checkpoint with its AdamW state and batch order.",
+   "choices": [
+    [
+     "Fresh weights, as the run began",
+     "Rebuilt from the run's seed, so they are the run's own starting weights, with AdamW's averages at zero."
+    ],
+    [
+     "The checkpoint at step N",
+     "The run's weights, AdamW averages and batch generator at that step. The step taken is step N + 1."
+    ],
+    [
+     "Step N (a snapshot: no optimiser state)",
+     "Listed but unavailable: a snapshot holds the weights alone, and an AdamW step also needs its averages."
+    ]
+   ],
+   "defaultValue": "Fresh weights, as the run began",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Fresh weights or one of the run's full checkpoints. Changing it starts again from one step.",
+   "term": "Checkpoint",
+   "notMeasured": "A choice of start, not an amount.",
+   "source": "web/src/features/runs/OneStep.tsx Controls; server/modellab/training/one_step.py _new_session"
+  },
+  "runs.one_step.seed": {
+   "kind": "setting",
+   "label": "Batch seed (empty: the run's own next batch)",
+   "short": "Chooses the batch the step trains on. Empty takes the windows the run itself would draw next; a number draws step k's windows from a generator seeded number + k.",
+   "choices": [
+    [
+     "Empty",
+     "The run's own next batch, so the step can be the very step the run took."
+    ],
+    [
+     "A number",
+     "A different batch from the same training text, for a look at another one. The same number gives the same batch."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "A whole number from 0 to 9,007,199,254,740,991 (2⁵³ − 1), the largest a browser counts exactly; the server itself accepts up to 2⁶². Anything else is refused beside the box.",
+   "term": "Batch seed",
+   "notMeasured": "A choice of batch, not an amount.",
+   "source": "web/src/features/runs/OneStep.tsx seedProblemOf; server/modellab/training/one_step.py one_step; server/modellab/training/routes.py OneStep"
+  },
+  "runs.one_step.use_batch": {
+   "kind": "action",
+   "label": "Use this batch",
+   "does": "Takes one step again from the chosen start, on the batch the seed box names.",
+   "undo": "Nothing is written to the run: the step is taken on a copy in the server's memory, so there is nothing to undo.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/OneStep.tsx; server/modellab/training/one_step.py one_step"
+  },
+  "runs.one_step.new_batch": {
+   "kind": "action",
+   "label": "New batch",
+   "does": "Adds 1 to the batch seed (or uses 1 after the run's own batch) and takes one step again on that batch.",
+   "undo": "Nothing is written to the run: the step is taken on a copy in the server's memory, so there is nothing to undo.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/OneStep.tsx; server/modellab/training/one_step.py one_step"
+  },
+  "runs.one_step.own_batch": {
+   "kind": "action",
+   "label": "The run's own batch",
+   "does": "Clears the seed and takes one step again on the batch the run itself would draw next.",
+   "undo": "Nothing is written to the run: the step is taken on a copy in the server's memory, so there is nothing to undo.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/OneStep.tsx; server/modellab/training/one_step.py one_step"
+  },
+  "runs.one_step.step_again": {
+   "kind": "action",
+   "label": "Step again",
+   "does": "Takes one more training step from where the last one stopped, on the next batch, and shows it stage by stage.",
+   "undo": "Nothing is written to the run: the step is taken on a copy in the server's memory, so there is nothing to undo. Back to the first step shows the first again.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/OneStep.tsx; server/modellab/training/one_step.py one_step (MAX_STEPS)"
+  },
+  "runs.one_step.first_step": {
+   "kind": "action",
+   "label": "Back to the first step",
+   "does": "Shows the first step from the chosen start again; the server takes it afresh.",
+   "undo": "Nothing is written to the run: the step is taken on a copy in the server's memory, so there is nothing to undo.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/OneStep.tsx; server/modellab/training/one_step.py one_step"
+  },
+  "runs.one_step.one_again": {
+   "kind": "action",
+   "label": "Start again with one step",
+   "does": "After the server refused that many steps of a large model in one request, asks for a single step instead.",
+   "undo": "Nothing is written to the run: the step is taken on a copy in the server's memory, so there is nothing to undo.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/OneStep.tsx Steps; server/modellab/training/one_step.py _check_size"
+  },
+  "runs.one_step.largest_after_error": {
+   "kind": "action",
+   "label": "Show the weight with the largest gradient",
+   "does": "After the server refused the chosen weight, takes the step again and works through the weight whose gradient was largest instead.",
+   "undo": "Nothing is written to the run: the step is taken on a copy in the server's memory, so there is nothing to undo.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/OneStep.tsx Steps; server/modellab/training/one_step.py largest_gradient"
+  },
+  "runs.one_step.which_weight": {
+   "kind": "setting",
+   "label": "Which weight",
+   "short": "Chooses the single weight whose AdamW update is written out number by number in the update stage.",
+   "choices": [
+    [
+     "The weight with the largest gradient",
+     "The weight, across every tensor, whose gradient before clipping is largest in size."
+    ],
+    [
+     "A weight of my choosing",
+     "Name a tensor and an index in each of its dimensions."
+    ]
+   ],
+   "defaultValue": "The weight with the largest gradient",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "One of the two. Applied when you press Show this weight.",
+   "term": "Largest gradient",
+   "notMeasured": "A choice of weight, not an amount.",
+   "source": "web/src/features/runs/OneStepStages.tsx WeightPicker; server/modellab/training/one_step.py largest_gradient"
+  },
+  "runs.one_step.parameter": {
+   "kind": "setting",
+   "label": "Parameter",
+   "short": "The tensor that holds the weight to write out, listed with its shape. Choosing one resets every index to 0.",
+   "choices": [
+    [
+     "A weight matrix (two dimensions)",
+     "Needs two indices: a row and a column."
+    ],
+    [
+     "A bias or layer-norm tensor (one dimension)",
+     "Needs one index."
+    ]
+   ],
+   "defaultValue": "The tensor of the weight shown now",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Every tensor of the model. A name the model lacks is refused (bad_weight).",
+   "term": "Tensor",
+   "notMeasured": "A choice of tensor, not an amount.",
+   "source": "web/src/features/runs/OneStepStages.tsx WeightPicker; server/modellab/training/one_step.py _check_weight"
+  },
+  "runs.one_step.index": {
+   "kind": "setting",
+   "label": "Index",
+   "short": "The position of the weight inside the chosen tensor, one whole number per dimension, each counted from 0.",
+   "choices": [
+    [
+     "Index",
+     "For a tensor with one dimension: which of its values."
+    ],
+    [
+     "Index 1",
+     "For a matrix: the row."
+    ],
+    [
+     "Index 2",
+     "For a matrix: the column."
+    ]
+   ],
+   "defaultValue": "0 in each dimension",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "0 to that dimension's size − 1, shown beside each box. Show this weight stays unavailable until every index is in range; the server refuses one out of range (bad_weight).",
+   "term": "Tensor shape",
+   "notMeasured": "A choice of position, not an amount.",
+   "source": "web/src/features/runs/OneStepStages.tsx WeightPicker; server/modellab/training/one_step.py _check_weight"
+  },
+  "runs.one_step.show_weight": {
+   "kind": "action",
+   "label": "Show this weight",
+   "does": "Asks the server for the same step written out for the chosen weight. If the step is already taken, no new step is trained.",
+   "undo": "Nothing is written to the run: the step is taken on a copy in the server's memory, so there is nothing to undo.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/OneStepStages.tsx WeightPicker; server/modellab/training/one_step.py one_step"
+  },
+  "runs.timeline.step": {
+   "kind": "setting",
+   "label": "Step",
+   "short": "Chooses which of the run's saved steps every view of the timeline shows: the map, the attention row, the surprise and the sample.",
+   "up": "A later saved step, after more updates.",
+   "down": "An earlier saved step.",
+   "defaultValue": "The first step listed",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The saved steps read so far: at most 60, spread evenly over the run's saves when it has more. The ← and → keys step, Home and End go to the ends, while no box or chart has the keyboard.",
+   "term": "Timeline",
+   "notMeasured": "It chooses which recorded values to show; it changes nothing in the run.",
+   "source": "web/src/features/runs/Scrubber.tsx; server/modellab/inspect/timeline.py thin (MAX_STEPS)"
+  },
+  "runs.timeline.speed": {
+   "kind": "setting",
+   "label": "Speed",
+   "short": "How fast Play moves through the saved steps: each step stays on screen 900 milliseconds divided by this number.",
+   "choices": [
+    [
+     "0.5×",
+     "1.8 seconds a step."
+    ],
+    [
+     "1×",
+     "0.9 seconds a step."
+    ],
+    [
+     "2×",
+     "0.45 seconds a step."
+    ],
+    [
+     "4×",
+     "0.225 seconds a step."
+    ]
+   ],
+   "defaultValue": "1×",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "0.5×, 1×, 2× or 4×. It changes only the playback, not what is read.",
+   "term": null,
+   "noTermReason": "A playback speed, which has no wider name.",
+   "notMeasured": "A playback setting, not a measurement.",
+   "source": "web/src/features/runs/Scrubber.tsx (FRAME_MS, SPEEDS, usePlayer)"
+  },
+  "runs.timeline.prompt": {
+   "kind": "setting",
+   "label": "Prompt",
+   "short": "The text whose attention the timeline follows: the chosen head's attention from one of its tokens (the last, until you pick another) is read at every saved step.",
+   "up": "Longer text, up to the context length; anything before the last context-length tokens is cut.",
+   "down": "Shorter text. At least one character is needed.",
+   "defaultValue": "The run's sample prompt if it has words in it, else the first six words of the training text, else \"The\"",
+   "defaultWhy": "The code says it is chosen \"so the page is never blank\", and that the training text's characters are ones \"the tokeniser is sure to know\" (web/src/features/explore/state.ts defaultPrompt).",
+   "range": "Any non-empty text. Press Follow to read it; a longer text keeps its last context-length tokens.",
+   "term": "Prompt",
+   "notMeasured": "The text read, not an amount that was measured.",
+   "source": "web/src/features/runs/Timeline.tsx PromptForm; server/modellab/inspect/timeline.py attention; server/modellab/inspect/service.py resolve_prompt"
+  },
+  "runs.timeline.follow": {
+   "kind": "action",
+   "label": "Follow",
+   "does": "Reads the chosen head's attention for this prompt at every saved step on the server, a dozen steps per request, opening one saved model at a time. Nothing is saved.",
+   "undo": "Nothing to undo: it only reads. Type the earlier prompt and Follow again to go back.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/timelineHelpers.ts attentionSource; server/modellab/inspect/timeline.py attention (STEPS_PER_REQUEST)"
+  },
+  "runs.timeline.layer": {
+   "kind": "setting",
+   "label": "Layer",
+   "short": "The block whose attention the timeline follows, numbered from 1 here; the server counts the same blocks from 0.",
+   "up": "A later block, which reads what earlier blocks have added to each position.",
+   "down": "An earlier block, nearer the token and position embeddings.",
+   "defaultValue": "1",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to the model's number of layers. Changing it reads the attention again at every step.",
+   "term": "Layers",
+   "notMeasured": "It chooses which recorded values to show; it changes nothing in the run.",
+   "source": "web/src/features/runs/Timeline.tsx PromptForm; server/modellab/inspect/timeline.py _check_shape"
+  },
+  "runs.timeline.head": {
+   "kind": "setting",
+   "label": "Head",
+   "short": "The attention head in that block whose row the timeline follows, numbered from 1 here, from 0 on the server.",
+   "up": "Another head; heads are not ordered by importance.",
+   "down": "Another head; a lower number is not a different kind of head.",
+   "defaultValue": "1",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to the model's number of heads. Changing it reads the attention again at every step.",
+   "term": "Attention heads",
+   "notMeasured": "It chooses which recorded values to show; it changes nothing in the run.",
+   "source": "web/src/features/runs/Timeline.tsx PromptForm; server/modellab/inspect/timeline.py _check_shape"
+  },
+  "runs.timeline.passage": {
+   "kind": "setting",
+   "label": "Passage",
+   "short": "The text scored at every saved step: each token's loss given the tokens before it, and their mean.",
+   "up": "More tokens scored, and every saved step reads them all. Above 512 tokens it is refused.",
+   "down": "Fewer tokens; the mean then rests on fewer predictions.",
+   "defaultValue": "The opening of the run's training text, when its dataset is still here",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 512 tokens. The server refuses more, since it reads the passage once for every step.",
+   "term": "Surprise",
+   "notMeasured": "The text scored, not an amount; the scores are the measurement.",
+   "source": "web/src/features/runs/TimelineViews.tsx PassageForm; server/modellab/inspect/timeline.py surprise (MAX_SURPRISE_TOKENS)"
+  },
+  "runs.timeline.score": {
+   "kind": "action",
+   "label": "Score at every step",
+   "does": "Scores the passage on the server at every saved step, opening one saved model at a time. Nothing is saved.",
+   "undo": "Nothing to undo: it only reads.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/timelineHelpers.ts surpriseSource; server/modellab/inspect/timeline.py surprise"
+  },
+  "runs.timeline.use_opening": {
+   "kind": "action",
+   "label": "Use the training text's opening",
+   "does": "Puts the opening of the run's training text back in the box and scores it at every saved step.",
+   "undo": "Type another passage and score it.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/TimelineViews.tsx PassageForm"
+  },
+  "runs.timeline.map_again": {
+   "kind": "action",
+   "label": "Read the map again with a new reference",
+   "does": "Discards the map frames read so far and reads them again on the server, turned to match a new reference step, because the old reference can no longer be opened.",
+   "undo": "The old frames cannot be brought back; their reference step is gone.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/Timeline.tsx mapAgain; server/modellab/inspect/timeline.py vocab_map, _reference"
+  },
+  "runs.timeline.read_again": {
+   "kind": "action",
+   "label": "Read the timeline again",
+   "does": "Reads the run's list of saved steps again and retries the steps that could not be opened or read.",
+   "undo": "Nothing to undo: it only reads.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/Timeline.tsx readSteps"
+  },
+  "runs.timeline.read_new": {
+   "kind": "action",
+   "label": "Read the new steps",
+   "does": "Replaces the timeline's list of steps with the run's current saves and reads the views for steps it has not read yet.",
+   "undo": "The earlier list is not kept.",
+   "connectsOut": false,
+   "source": "web/src/features/runs/Timeline.tsx readSteps"
+  }
+ },
+ "drafts": []
+}
