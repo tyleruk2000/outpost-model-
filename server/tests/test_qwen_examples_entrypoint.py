@@ -4,6 +4,15 @@ import io
 import json
 import os
 import pytest
+from pathlib import Path
+import sys
+
+# The child-side modules live in the optional examples package and import the
+# server's safefs, so these tests run in the server suite with that package on
+# the path, as test_qwen_examples_preparation.py does.
+OPTIONAL = Path(__file__).resolve().parents[2] / 'examples' / 'standard_tools'
+if str(OPTIONAL) not in sys.path:
+    sys.path.insert(0, str(OPTIONAL))
 from test_qwen_examples_owned_io import layout
 from qwen_examples.common import canonical, digest
 
