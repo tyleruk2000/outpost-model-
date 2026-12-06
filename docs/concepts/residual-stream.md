@@ -117,7 +117,8 @@ with tied weights, a token's own vector tends to score highest against its own r
 ## Common misunderstandings
 
 - **"Each layer replaces the representation with a new one."** Each adds to it. The
-  stream after block 3 is the embeddings plus everything blocks 1, 2 and 3 added.
+  stream after block 2 is the embeddings plus everything blocks 0, 1 and 2 added
+  (blocks are numbered from 0, as the screens and the saved weights number them).
 - **"The logit lens shows what earlier layers really think."** It is an approximation
   people use to peek. Only the last layer is trained to be read through `ln_f` and
   `head`; earlier streams are work in progress in a form those were never fitted to,
