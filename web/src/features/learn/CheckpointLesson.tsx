@@ -193,9 +193,9 @@ export function CheckpointLesson() {
     {runs.data && (runs.data.length === 0 ? <Empty title="No saved model yet" hint="Make a dataset and tokeniser, then train a Tiny GPT. Open this lesson after its first saved step."
         action={<Link className="button" to="/train">Train a model</Link>} />
       : !runs.data.some(item => item.kind === "gpt") ? <Empty title="No text generator yet"
-        hint="This lesson follows the lab’s hand-written GPT. Embedding and other runs have no next-piece neurons to read; train a Tiny GPT first."
+        hint="This lesson reads the lab’s own hand-written GPT, so only Text generator (GPT) runs are listed. Train a Tiny GPT first."
         action={<Link className="button" to="/train">Train a model</Link>} />
-      // Only GPT runs: an embedding run has no feed-forward neurons for this lesson to read.
+      // Only GPT runs: the server calculation accepts only the hand-written GPT (inspect/neuron_lesson.py).
       : <RunExperiment runs={runs.data.filter(item => item.kind === "gpt")} />)}
   </>;
 }

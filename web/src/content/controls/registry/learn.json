@@ -211,7 +211,7 @@
    ],
    "defaultValue": "The first GPT run in the list with its feed-forward network on, saved steps and a connected drive; otherwise the first GPT run",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: the run is chosen once, when the list arrives; the comment says a later checkpoint on another run must not replace your prompt or a result you are comparing (web/src/features/learn/CheckpointLesson.tsx RunExperiment).",
-   "range": "Every GPT run the server lists; embedding and other runs are left out, since they have no feed-forward neurons for this lesson. A run deleted while it is chosen shows \"The selected run is no longer available\".",
+   "range": "Every GPT run the server lists; runs of every other kind (encoders, the GPT-2 adapter, chat fine-tuning) are left out, since this calculation reads only the lab’s hand-written GPT (server/modellab/inspect/neuron_lesson.py). A run deleted while it is chosen shows \"The selected run is no longer available\".",
    "term": "Run",
    "notMeasured": "A choice of which saved model to read, not an amount.",
    "source": "web/src/features/learn/CheckpointLesson.tsx RunExperiment"

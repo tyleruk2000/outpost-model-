@@ -64,6 +64,15 @@ it("names each run by its dataset and tokeniser, and leaves out runs this lesson
   expect(within(picker).getAllByRole("option")).toHaveLength(1);
 });
 
+it("says why the lesson is empty when the lab has runs but no hand-written GPT", async () => {
+  fakeFetch({ "/api/runs": { body: [{ ...run, kind: "embedding" }] } });
+  renderWithApp(<CheckpointLesson />);
+  expect(await screen.findByText("No text generator yet")).toBeVisible();
+  expect(screen.getByText(/only Text generator \(GPT\) runs are listed/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Train a model" })).toHaveAttribute("href", "/train");
+  expect(screen.queryByRole("combobox", { name: "Run" })).toBeNull();
+});
+
 it.each([
   [{ ...run, checkpoint_location_connected: false }, /Disconnected/],
   [{ ...run, config: { use_mlp: false } }, /attention only/i],
