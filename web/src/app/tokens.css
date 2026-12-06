@@ -23,7 +23,8 @@
   --text-sm: 0.75rem; /* 12px: labels, meta, captions */
   --text-md: 0.8125rem; /* 13px: body and controls */
   --text-lg: 0.9375rem; /* 15px: panel titles */
-  --text-xl: 1.125rem; /* 18px: page titles */
+  --text-xl: 1.125rem; /* 18px: a screen's own large headings */
+  --text-title: 1.375rem; /* 22px: the page title, once per screen */
   --text-2xl: 1.5rem; /* 24px: a headline number */
 
   --weight-regular: 400;
@@ -53,6 +54,16 @@
   --line-width: 1px;
   --focus-width: 2px;
 
+  /* Controls: one height for buttons, fields and segmented choices, and the smallest
+     target a pointer or finger must be able to hit. Both grow to 44px on a phone. */
+  --control-height: 2rem; /* 32px */
+  --target-min: 1.5rem; /* 24px, WCAG 2.5.8 */
+
+  /* Charts: data marks are 2px lines; a faint companion line is 1px. */
+  --chart-line: 2px;
+  --chart-line-faint: 1px;
+  --chart-dot: 3px; /* a point's radius */
+
   /* Layout. */
   --nav-width: 12.5rem;
   --header-height: 2.75rem;
@@ -72,7 +83,7 @@
   /* Inks: primary text, secondary (labels, meta), tertiary (hints, placeholders). */
   --ink-1: #1b1b19;
   --ink-2: #57564f;
-  --ink-3: #6e6c65;
+  --ink-3: #67655e;
   --ink-inverse: #ffffff;
 
   /* Hairlines. */
@@ -105,7 +116,7 @@
   --status-ok: #0a8f1f;
   --status-ok-ink: #006c10;
   --status-ok-wash: #e3f4e5;
-  --status-warn: #d99400;
+  --status-warn: #c48600;
   --status-warn-ink: #7a5200;
   --status-warn-wash: #fbf0d6;
   --status-danger: #d03a3b;
@@ -168,18 +179,22 @@
   --diverge-ink-pos-4: #ffffff;
 
   /*
-   * Categorical series, in fixed order: series 1 is always the first line, never
-   * reassigned by rank. Validated for colour-blind separation on adjacent pairs.
-   * Several sit below 3:1 on the light surface, so charts label lines directly.
+   * Categorical series, in fixed order: series 1 is always the first series, never
+   * reassigned by rank, and a chart with one series uses series 1. Checked with the
+   * dataviz palette validator against the panel surface (white, and #18191c in the
+   * dark theme): every slot inside the lightness band, chroma at least 0.1, adjacent
+   * pairs at least 8 apart (OKLab x100) under protan, deutan and tritan simulation.
+   * Slots 3, 4 and 5 sit below 3:1 on the light surface (2.8, 2.2, 2.7), so a chart
+   * always names its series in a legend or label as well as by colour.
    */
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --series-4: #f2a600;
-  --series-5: #ee7fac;
-  --series-6: #008a17;
-  --series-7: #6a4ce2;
-  --series-8: #ec4647;
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #008300;
+  --series-7: #6250d6;
+  --series-8: #e34948;
 
   /* Chart chrome. */
   --chart-grid: #e7e6e1;
@@ -225,7 +240,7 @@
 
     --ink-1: #e8e6e1;
     --ink-2: #a9a7a0;
-    --ink-3: #8e8c86;
+    --ink-3: #9a9892;
     --ink-inverse: #111214;
 
     --line-1: #26282c;
@@ -298,14 +313,14 @@
     --diverge-ink-pos-3: #111214;
     --diverge-ink-pos-4: #111214;
 
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --series-3: #00a888;
-    --series-4: #d28e05;
-    --series-5: #e24d8b;
-    --series-6: #0aac23;
-    --series-7: #9887ef;
-    --series-8: #eb6263;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --series-5: #d55181;
+    --series-6: #0ca30c;
+    --series-7: #9085e9;
+    --series-8: #e66767;
 
     --chart-grid: #26282c;
     --chart-axis: #45484e;
@@ -348,7 +363,7 @@
 
   --ink-1: #e8e6e1;
   --ink-2: #a9a7a0;
-  --ink-3: #8e8c86;
+  --ink-3: #9a9892;
   --ink-inverse: #111214;
 
   --line-1: #26282c;
@@ -421,14 +436,14 @@
   --diverge-ink-pos-3: #111214;
   --diverge-ink-pos-4: #111214;
 
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #d28e05;
-  --series-5: #e24d8b;
-  --series-6: #0aac23;
-  --series-7: #9887ef;
-  --series-8: #eb6263;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #0ca30c;
+  --series-7: #9085e9;
+  --series-8: #e66767;
 
   --chart-grid: #26282c;
   --chart-axis: #45484e;
@@ -470,6 +485,8 @@
   --section-surface: color-mix(in srgb, var(--section-accent) 5.5%, var(--surface-panel));
   --section-wash: color-mix(in srgb, var(--section-accent) 16%, var(--surface-panel));
   --section-hover: color-mix(in srgb, var(--section-accent) 84%, var(--ink-1));
+  /* The 1px edge of a highlighted card: the section's hue, quietened. */
+  --section-line: color-mix(in srgb, var(--section-accent) 38%, var(--line-1));
 }
 
 /*
@@ -480,5 +497,7 @@
 @media (max-width: 48rem) {
   :root {
     --header-height: 0rem;
+    --control-height: 2.75rem; /* 44px */
+    --target-min: 2.75rem;
   }
 }
