@@ -299,7 +299,8 @@ function Samples({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] }) {
                 )}
               </figcaption>
               {row ? <pre className="sample__text">{row.sample}</pre> : null}
-              <Link to={`/runs/${run.id}`}>Open run details</Link>
+              {/* The run's Samples tile, opened, holds each evaluation's recorded generation settings. */}
+              <Link to={`/runs/${run.id}#samples`}>Open run details</Link>
             </figure>
           );
         })}
