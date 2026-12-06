@@ -6,6 +6,7 @@ import pytest
 
 from modellab.datasets import records
 from modellab.datasets.store import DatasetInfo
+from shared_deletion import delete_item
 
 DATASET_ID = "abc012345678"
 
@@ -216,7 +217,7 @@ def test_actual_zip_member_survives_import_and_reopening_without_original_upload
         "name": "ZIP notes", "sources": [{"type": "upload", "id": selected}], "private": True,
     })
     assert data.is_success, data.text
-    assert lab.client.delete(f"/api/uploads/{archive}").is_success
+    assert delete_item(lab.client, "upload", archive).is_success
     response = lab.client.post("/api/knowledge/preview", json={
         "dataset_id": data.json()["id"], "confirm_private": True,
     })

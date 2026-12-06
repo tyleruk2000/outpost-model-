@@ -7,13 +7,12 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 
 from modellab.agents.store import total_bytes as agents_bytes
-from modellab.datasets import builds
 from modellab.datasets.store import read_dataset
 from modellab.datasets.uploads import UPLOAD_INFO, get_upload
 from modellab.errors import LabError
 from modellab.hardware import folder_bytes
 from modellab.outpost_chat.store import total_bytes as outpost_chat_bytes
-from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
+from modellab.staged_delete import recover_deletes
 from modellab.storage import archive_status
 from modellab.tokenisers.store import get_tokeniser
 
@@ -193,13 +192,3 @@ def clear_interrupted_deletes(data_dir: Path) -> None:
     """Recover only deletions the lab recorded before setting an item aside."""
     for collection in ("uploads", "tokenisers"):
         recover_deletes(data_dir / collection)
-
-
-@router.delete("/api/uploads/{upload_id}")
-def delete_upload(upload_id: str, request: Request) -> dict:
-    """Remove the uploaded file. A finished dataset has its own copy."""
-    data_dir = request.app.state.data_dir
-    with builds.unused_upload(data_dir, upload_id):
-        staged = stage_delete(_item_folder(data_dir, "upload", upload_id))
-    finish_delete(staged)
-    return {"id": upload_id, "deleted": True}

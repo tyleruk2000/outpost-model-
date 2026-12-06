@@ -281,23 +281,30 @@ describe("Storage", () => {
     await waitFor(() => expect(screen.queryByRole("group", { name: tokeniser.name })).toBeNull());
     expect(requests.mock.calls.every(([, init]) => init?.method !== "DELETE")).toBe(true);
   });
-  it("confirms deletion, restores focus on Escape and removes the row after success", async () => {
+  it("deletes a temporary upload through the shared preview, restores focus on Escape and removes the row after success", async () => {
     const user = userEvent.setup();
     let deleted = false;
     const upload = { type: "upload", id: "a b", name: "A book", bytes: 24, archived: false };
     const requests = open({ "/api/storage": () => ({ body: { ...storage, items: deleted ? [] : [upload] } }),
-      "DELETE /api/uploads/a%20b": () => { deleted = true; return { body: { ok: true } }; } });
+      "/api/deletions/upload/a%20b": { body: { items: [{ id: upload.id, kind: "temporary upload", name: "Temporary upload “A book”",
+        path: "uploads/a b", files: 2, bytes: 24, used_by: [] }], files: 2, bytes: 24, used_by: [], working: null, token: "1.u", finished: [] } },
+      "POST /api/deletions/upload/a%20b": () => { deleted = true; return { body: { deleted: [], files: 2, bytes: 24 } }; } });
     const row = within(await screen.findByRole("group", { name: upload.name }));
     const remove = row.getByRole("button", { name: "Delete" });
     await user.click(remove);
-    expect(row.getByRole("heading", { name: "Delete A book?" })).toHaveFocus();
+    const question = await row.findByRole("region", { name: "Delete this temporary upload?" });
+    expect(question).toHaveFocus();
+    expect(within(question).getByText("Temporary upload “A book”")).toBeVisible();
     await user.keyboard("{Escape}");
     expect(remove).toHaveFocus();
-    expect(requests.mock.calls.every(([, init]) => init?.method !== "DELETE")).toBe(true);
+    expect(requests.mock.calls.every(([, init]) => init?.method !== "POST")).toBe(true);
     await user.click(remove);
-    await user.click(row.getByRole("button", { name: "Confirm deletion" }));
+    await user.click(within(await row.findByRole("region", { name: "Delete this temporary upload?" })).getByRole("button", { name: "Delete what is listed" }));
     await waitFor(() => expect(screen.queryByRole("group", { name: upload.name })).toBeNull());
     expect(await screen.findByText("No stored items")).toBeVisible();
+    // The preview's token went back, and nothing used the removed direct route.
+    expect(requests.mock.calls.some(([, init]) => init?.method === "POST" && String(init.body).includes("1.u"))).toBe(true);
+    expect(requests.mock.calls.every(([, init]) => init?.method !== "DELETE")).toBe(true);
   });
 });
 
