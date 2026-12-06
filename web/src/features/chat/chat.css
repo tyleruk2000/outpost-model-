@@ -237,6 +237,11 @@
   min-inline-size: 0;
 }
 
+/* A file path in the generation speed panel's prose breaks where it must, not past a phone's edge. */
+.chat-speed code {
+  overflow-wrap: anywhere;
+}
+
 .chat-turn__meta {
   display: flex;
   flex-wrap: wrap;

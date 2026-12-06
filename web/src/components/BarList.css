@@ -7,17 +7,32 @@
   min-inline-size: 0;
 }
 
+/* The list holds the columns and every row shares them (subgrid), so a value column is as
+   wide as the widest value written with this machine's font, and each bar's track has the
+   same length in every row. */
 .bar-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(6ch, 18ch) minmax(4rem, 1fr) minmax(7ch, max-content);
+  column-gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.bar-list--comparing {
+  grid-template-columns: minmax(6ch, 18ch) minmax(4rem, 1fr) minmax(7ch, max-content) minmax(7ch, max-content);
+}
+
+.bar-list__item {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
 .bar-list__row {
   display: grid;
-  grid-template-columns: minmax(6ch, 18ch) minmax(4rem, 1fr) 7ch;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
   gap: var(--space-3);
   inline-size: 100%;
@@ -28,10 +43,6 @@
   color: var(--ink-1);
   font-size: var(--text-sm);
   text-align: start;
-}
-
-.bar-list--comparing .bar-list__row {
-  grid-template-columns: minmax(6ch, 18ch) minmax(4rem, 1fr) 7ch 7ch;
 }
 
 button.bar-list__row {
