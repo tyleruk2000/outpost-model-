@@ -123,6 +123,15 @@ test("keeps the model tree's empty, grown and node states within 390 px when tex
     await expect(main.getByRole("heading", { name: /: how it was made$/ })).toBeVisible();
     await check(`/model-tree?node=${node}`);
   }
+  // Deleting the tree: the shared question with its folder, and the line once it is gone.
+  await page.goto("/model-tree");
+  await main.getByRole("button", { name: "Delete this tree", exact: true }).press("Enter");
+  const question = main.getByRole("region", { name: "Delete this model tree?" });
+  await expect(question).toBeFocused();
+  await check("/model-tree delete question");
+  await question.getByRole("button", { name: "Delete what is listed", exact: true }).press("Enter");
+  await expect(main.getByText(/^Deleted the model tree grown from fine-tune/)).toBeFocused();
+  await check("/model-tree after deleting the tree");
   expect(wide).toEqual([]);
 });
 
@@ -475,5 +484,33 @@ test("keeps own Qwen chat examples, their refusals, template text and saved rows
   await page.getByRole("button", { name: "Show saved rows", exact: true }).press("Enter");
   await expect(page.getByLabel("Template text for west-light (final)", { exact: true })).toBeVisible();
   await check("own Qwen examples saved, with their template text");
+  expect(wide).toEqual([]);
+});
+
+test("keeps the n-gram set-aside note and the not-available-here state within 390 px when text is wider", async ({ page, request }) => {
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  const model = await countModel(request);
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const main = page.getByRole("main");
+  const { wide, check } = checker(page);
+  // N-gram: editing the prompt after a continuation sets the continued text aside.
+  await page.goto(`/ngram/${model}`);
+  const prompt = main.getByLabel("Prompt", { exact: true });
+  await prompt.fill("the cat");
+  await main.getByRole("button", { name: "Continue text", exact: true }).press("Enter");
+  await expect(main.getByLabel("Decoded text")).toBeVisible({ timeout: 30_000 });
+  await prompt.press("End");
+  await prompt.pressSequentially(" sat");
+  await expect(main.getByText(/was set aside/).first()).toBeVisible();
+  await check("/ngram continued text set aside");
+  // A lab running on Linux (as in the Docker image): the macOS-only lessons say so.
+  await page.route("**/api/system", async route => {
+    const real = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...real, operating_system: "Linux", container: true } });
+  });
+  await page.goto("/train/chat-tuning");
+  await expect(main.getByRole("heading", { name: "Not available on this computer" }).first()).toBeVisible();
+  await check("chat tuning not available on this computer");
   expect(wide).toEqual([]);
 });
