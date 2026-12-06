@@ -34,6 +34,10 @@ import torch
 # swap when they were already within 2 * max_abs of each other.
 TOLERANCES = {'max_abs': 1e-3, 'mean_abs': 1e-4, 'tie_margin': 2e-3}
 MAX_ADAPTER_BYTES = 16 * 2**20
+# Copied byte for byte into both copies: a GGUF converter reads the tokeniser
+# and chat template from these, and Apache-2.0 (section 4) asks that the licence
+# travel with modified weights.
+CARRIED_FILES = ('tokenizer.json', 'tokenizer_config.json', 'vocab.json', 'merges.txt', 'LICENSE')
 _NAME = re.compile(r'base_model\.model\.model\.layers\.(\d+)\.self_attn\.([qv])_proj\.lora_([AB])\.default\.weight')
 
 
@@ -141,8 +145,16 @@ def _reload_logits(folder, prompts):
         gc.collect()
 
 
+def _carry(base_dir, folder):
+    """Copy the tokeniser and licence files that exist in the base, unchanged."""
+    for name in CARRIED_FILES:
+        source = base_dir / name
+        if source.is_file() and not source.is_symlink():
+            shutil.copyfile(source, folder / name)
+
+
 def _variant(folder):
-    """Describe one saved FP32 copy: file hash, dtype and whether the output matrix is tied."""
+    """Describe one saved FP32 copy: file hashes, dtype and whether the output matrix is tied."""
     from safetensors import safe_open
     weights = folder / 'model.safetensors'
     with safe_open(str(weights), 'pt') as stream:
@@ -151,7 +163,8 @@ def _variant(folder):
     config = json.loads((folder / 'config.json').read_text())
     return {'sha256': _sha256(weights), 'bytes': weights.stat().st_size, 'tensors': len(names),
             'dtype': 'float32' if dtypes == {'F32'} else sorted(dtypes),
-            'tie_word_embeddings': config.get('tie_word_embeddings'), 'stores_lm_head': 'lm_head.weight' in names}
+            'tie_word_embeddings': config.get('tie_word_embeddings'), 'stores_lm_head': 'lm_head.weight' in names,
+            'carried_files': {n: _sha256(folder / n) for n in CARRIED_FILES if (folder / n).is_file()}}
 
 
 def _coordinate(adapter, scale, base_folder, merged_folder):
@@ -215,6 +228,8 @@ def build_variants(base_dir, adapter_path, out_dir, prompts, *, adapter_config, 
         gc.collect()
         merged = _reload_logits(stage / 'merged-fp32', prompts)
         base_again = _reload_logits(stage / 'base-fp32', prompts)
+        for variant in ('base-fp32', 'merged-fp32'):
+            _carry(base_dir, stage / variant)
         scale = adapter_config['lora_alpha'] / adapter_config['r']
         receipt = {
             'version': 1, 'step': manifest['step'], 'adapter_sha256': adapter_sha,

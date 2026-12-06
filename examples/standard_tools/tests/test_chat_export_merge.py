@@ -37,6 +37,8 @@ def base(tmp_path):
     model = transformers.Qwen3ForCausalLM(config).to(torch.float32)
     folder = tmp_path / 'base'
     model.save_pretrained(folder, safe_serialization=True)
+    for name in merge.CARRIED_FILES:
+        (folder / name).write_text('stand-in ' + name)
     return folder
 
 
@@ -87,6 +89,15 @@ def test_merged_copy_matches_the_unmerged_adapter_and_keeps_the_base(tmp_path, b
         assert (tmp_path / 'out' / variant / 'model.safetensors').is_file()
         assert receipt['variants'][variant]['sha256'] == _sha(tmp_path / 'out' / variant / 'model.safetensors')
     assert json.loads((tmp_path / 'out' / 'receipt.json').read_text()) == receipt
+
+
+def test_tokeniser_and_licence_files_travel_with_both_copies_unchanged(tmp_path, base):
+    adapter = _adapter(tmp_path, base)
+    receipt = merge.build_variants(base, adapter, tmp_path / 'out', PROMPTS, adapter_config=ADAPTER)
+    for variant in ('base-fp32', 'merged-fp32'):
+        for name in merge.CARRIED_FILES:
+            assert _sha(tmp_path / 'out' / variant / name) == _sha(base / name)
+        assert receipt['variants'][variant]['carried_files'] == {n: _sha(base / n) for n in merge.CARRIED_FILES}
 
 
 def test_one_coordinate_is_base_plus_scaled_b_times_a(tmp_path, base):
