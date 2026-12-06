@@ -11,6 +11,7 @@ import { CodeExcerpt } from "../../components/CodeExcerpt";
 import { Explained } from "../../components/ControlHelp";
 import { formatCount, formatDate, formatLearningRate } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
+import { countNumber } from "../../components/partNumbers";
 import { LineChart } from "../../components/LineChart";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { SummaryStrip } from "../../components/SummaryStrip";
@@ -31,8 +32,11 @@ const FORM_LINE: Record<Form, string> = {
     + "Only the number of dots varies, from 14 to 16: one more when the units carry and one more when the sum reaches 100.",
 };
 
-/** A share as a whole percentage, written with the shared number formatting. */
-export const pct = (share: number) => `${formatCount(Math.round(share * 100))}%`;
+/**
+ * A share as a percentage to one decimal place, written with the shared number formatting:
+ * 531 of 600 is 88.5%, as the chart beside it shows, not 88% (531 / 600 × 100 is 88.4999… in floating point).
+ */
+export const pct = (share: number) => `${formatCount(Math.round(share * 1000) / 10)}%`;
 
 export function StepsLesson() {
   const overview = useQuery(stepsQuery());
@@ -280,7 +284,7 @@ function TrainPanel({ overview, job, jobError, onStarted }: { overview: StepsOve
       <Explained id="thinking.steps.seeds">
         {control => <label className="field"><span className="field__label">Seeds</span>
           <select {...control} value={seeds} disabled={running} onChange={event => setSeeds(Number(event.target.value))}>
-            {Array.from({ length: overview.max_seeds + 1 }, (_, n) => n).slice(1).map(n => <option key={n} value={n}>{formatCount(n)}</option>)}
+            {Array.from({ length: overview.max_seeds }, (_, i) => <option key={i} value={i + 1}>{countNumber(i)}</option>)}
           </select></label>}
       </Explained>
       <Explained id="thinking.steps.updates">

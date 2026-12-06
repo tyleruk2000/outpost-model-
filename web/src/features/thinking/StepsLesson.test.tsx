@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { fakeFetch } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
-import { StepsLesson } from "./StepsLesson";
+import { pct, StepsLesson } from "./StepsLesson";
 import type { StepsJob, StepsOverview, StepsRecord } from "./stepsApi";
 import fixture from "./stepsTestRecord.json";
 
@@ -99,4 +99,12 @@ it("shows why training was refused", async () => {
   renderWithApp(<StepsLesson />);
   fireEvent.click(await screen.findByRole("button", { name: "Train the three models" }));
   expect(await screen.findByText("A worked-steps run is already training.")).toBeVisible();
+});
+
+it("writes a share to one decimal place, as the chart does, without rounding a half the wrong way", () => {
+  expect(pct(531 / 600)).toBe("88.5%");
+  expect(pct(7 / 200)).toBe("3.5%");
+  expect(pct(0)).toBe("0%");
+  expect(pct(1)).toBe("100%");
+  expect(pct(1 / 3)).toBe("33.3%");
 });
