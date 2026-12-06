@@ -179,9 +179,13 @@ Applied 7 December 2026 to Explore (Attention, Layers, Neurons, Switch off, Whic
 made the answer, Walkthrough and its flow view, Surprise, Compare, the chosen token) and
 the run page's Timeline: layers, heads and blocks from 0, and token positions from 0. A
 range of positions is written as one (`Token 2 of 0–2`, `Tokens 0–999 of 0–1,499`).
-Steps of generation, pages, lessons and replies still count from 1. Not yet applied:
-Follow's and the Tiny laboratory's token positions, the Microscope's architecture map
-(`Inspect Layer 1`) and debugger, which still show some numbers from 1.
+Steps of generation, pages, lessons and replies still count from 1. Not yet applied,
+still showing some numbers from 1: Follow's and the Tiny laboratory's token positions;
+the Microscope's architecture map (`Inspect Layer 1`), operation panel, stage example,
+prompt readout and debugger replay; and on the run page itself, the gradients-by-layer
+chart and parameter names (`block 1` for `blocks.0`: the training loop writes the label
+`block 1` into the saved metrics, `server/modellab/training/loop.py`) and One step's
+window and position, so the run page shows the Timeline's `Layer 0` beside `block 1`.
 
 ### Long pages: one thing first, the rest one action away
 A page that grows past a few screens is reorganised, not shortened: the first screen
@@ -196,7 +200,7 @@ it is opened. Nothing is removed; the long explanations become that one action.
   On a phone-narrow window (`compact`), only the items marked `key` show, values only,
   side by side, with one disclosure button for every item and its line, so the page's
   first picture starts in the first screen (the run page's loss curve at 390 x 844,
-  `e2e/run-page-phone.spec.ts`).
+  `e2e/first-screen.spec.ts`).
 - **Small multiples that open in place** (`components/ChartTile`): a grid of closed
   tiles, each a heading button (`aria-expanded`) holding the measure's name, its one
   key number and one line on what is inside, with a `Sparkline` of the series in its

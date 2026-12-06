@@ -190,8 +190,9 @@ the code and its tests, not seen.
   where they first appear; plain decimals for learning rates; glossary links for the Tiny
   form's terms; the Evaluate table at 390 px. Numbering: layers, heads, neurons and token
   positions count from 0 (DESIGN.md) in Chat, Follow, the encoder study, Explore and the
-  Timeline; Follow's and Tiny's token positions and the Microscope's architecture map and
-  debugger still show some numbers from 1.
+  Timeline; Follow's and Tiny's token positions, the Microscope's architecture map,
+  prompt readout and debugger, and the run page's gradients-by-layer chart (`block 1`)
+  and One step still show some numbers from 1.
 - **Not seen in a browser by anyone this week:** loading states (too quick to catch),
   the access page in network mode, anything needing Ollama, Docker, MiniLM, Qwen or
   GPT-2 files, and a download in progress.

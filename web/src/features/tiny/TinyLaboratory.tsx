@@ -109,8 +109,8 @@ function NewModel({opened}: {opened: (id: string) => void}) {
       {selected && selected.vocab_size > 128 && <p>This vocabulary exceeds the 128-entry lesson limit. <Link to="/train">Use ordinary Train</Link>.</p>}
       {/* tiny/service.py initialise creates the recipe's dataset and tokeniser afresh each time (lab-wwg). */}
       {!datasetId && <p className="section__note">Each Initialise with the built-in recipe makes a new copy of its dataset and tokeniser, even when an earlier
-        copy is saved. Extra copies can be deleted in <Link to="/datasets">Datasets</Link> and <Link to="/tokenisers">Tokenisers</Link>, once no run
-        uses them (a run made here is deleted from its page in Runs).</p>}
+        copy is saved. Extra copies can be deleted in <Link to="/tokenisers">Tokenisers</Link> and then <Link to="/datasets">Datasets</Link>, once no run
+        uses them (a dataset is kept while a tokeniser fitted on it exists; a run made here is deleted from its page in Runs).</p>}
       <Explained action="tiny.new.initialise">{control => <button {...control} className="button button--primary" disabled={action.pending || !!(datasetId && (!selected || selected.vocab_size > 128)) || (dataset?.private && !confirmed)}>Initialise</button>}</Explained>
     </form>
     {action.pending && <Loading label="Initialising the tiny run"/>}
