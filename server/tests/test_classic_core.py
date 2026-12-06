@@ -179,3 +179,8 @@ def test_least_squares_by_hand_one_feature():
     # [[3, 3], [3, 5]] (b, w) = (5, 6).
     model = linear.fit_least_squares(np.array([[0.0], [1.0], [2.0]]), np.array([1.0, 2.0, 2.0]))
     assert model.bias == pytest.approx(7 / 6) and model.weights[0] == pytest.approx(0.5)
+
+
+def test_least_squares_refuses_a_column_that_never_changes():
+    with pytest.raises(np.linalg.LinAlgError):
+        linear.fit_least_squares(np.array([[1.0, 5.0], [2.0, 5.0], [3.0, 5.0]]), np.array([1.0, 2.0, 3.0]))

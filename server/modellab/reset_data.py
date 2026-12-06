@@ -169,7 +169,7 @@ def _assert_idle(state):
     assert_jobs_settled(state.data_dir)
 
     if (state.worker.work_status()[2] or (getattr(state, "gpt2_jobs", None) is not None and state.gpt2_jobs.active()) or state.chat_assets.busy() or state.chat_runs.busy
-            or active_session_count(state.data_dir) or state.ngram.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
+            or active_session_count(state.data_dir) or state.ngram.busy() or state.classic.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
             or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied):
         raise busy()
     # Covers cancelled builds and a failed tokeniser's watcher after deregistration.
@@ -285,6 +285,7 @@ def reset(body: ResetRequest, request: Request):
                         shutil.rmtree(path)  # never follows nested symbolic links
                 retention_browser.clear(state.data_dir)
             state.ngram.reset()
+            state.classic.reset()
             state.knowledge.reset()
             state.recorder.reset()
             state.storage = StorageService(state.data_dir, state.bus)

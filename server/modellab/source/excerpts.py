@@ -42,6 +42,7 @@ TITLES: dict[str, str] = {
     "classic_boosting": "Adding trees that fix what is still wrong",
     "classic_kmeans": "Grouping rows around k centres",
     "classic_linear": "Solving least squares for a straight-line fit",
+    "classic_ngram_word_start": "Adding up a count model's chances of a word start",
     "download_plan": "Estimating when downloads will finish",
     "storage_speed": "Reading the temporary speed-test file",
     "archive_run": "Copying a run’s saved weights to or from the archive",

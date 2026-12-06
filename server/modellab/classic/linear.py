@@ -30,11 +30,14 @@ def fit_least_squares(features: np.ndarray, target: np.ndarray) -> LinearModel:
     features = np.asarray(features, dtype=np.float64)  # (R, F)
     target = np.asarray(target, dtype=np.float64)  # (R,)
     x = np.column_stack([np.ones(len(target)), features])  # (R, F + 1) the ones column carries the bias
+    # A column that is a copy of another (or of the ones column: a feature that never
+    # changes) leaves no single best answer. The rank counts the independent columns;
+    # with rounding, an exactly repeated column might not make `solve` fail, so check.
+    if np.linalg.matrix_rank(x) < x.shape[1]:
+        raise np.linalg.LinAlgError("The feature columns are not independent.")
     gram = x.T @ x  # (F + 1, F + 1)
     moment = x.T @ target  # (F + 1,)
-    # np.linalg.solve does Gaussian elimination on this small square system. It
-    # refuses a system with no single answer (two features that always move together,
-    # or fewer runs than unknowns) rather than inventing one.
+    # np.linalg.solve does Gaussian elimination on this small square system.
     solution = np.linalg.solve(gram, moment)  # (F + 1,)
     return LinearModel(float(solution[0]), solution[1:])
 # [/excerpt]

@@ -1631,6 +1631,7 @@ export type ExcerptName =
   | "classic_boosting"
   | "classic_kmeans"
   | "classic_linear"
+  | "classic_ngram_word_start"
   | "storage_speed"
   | "archive_run"
   | "download_plan"
