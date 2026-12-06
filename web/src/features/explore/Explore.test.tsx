@@ -208,6 +208,13 @@ describe("Explore", () => {
     expect(within(picker).getByRole("option", { name: /25.*snapshot/ })).toBeInTheDocument();
     await waitFor(() => expect(requests.some((request) => request.run_id === NEW && request.step === expectedStep)).toBe(true));
   });
+  it("links its guide from the header, before the panels, as well as from the lesson below them", async () => {
+    fakeFetch(routes());
+    renderAt("/explore");
+    const lede = await screen.findByText(/One checkpoint opened up/);
+    expect(within(lede).getByRole("link", { name: "Read the guide to this screen" })).toHaveAttribute("href", expect.stringContaining("5-explore-inside-one-checkpoint"));
+  });
+
   it("says it is loading", () => {
     fakeFetch(routes([], { "/api/runs": never }));
     renderAt("/explore");

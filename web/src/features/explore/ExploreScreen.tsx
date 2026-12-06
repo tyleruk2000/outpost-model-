@@ -12,6 +12,7 @@ import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import type { RunInfo } from "../../api/types";
 import { runsQuery } from "../../api/queries";
 import { LearningGuide } from "../../components/LearningGuide";
+import { guideForScreen } from "../guides/guideSlugs";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
@@ -46,7 +47,9 @@ function PromptExplore() {
     // the Pipeline row already draws the same stages with this prompt's real numbers,
     // and the first panel's picture should be in the first screen (at 1440 x 900 the
     // lesson first pushed the odds bars to about 1,165 px).
-    return <Page title={TITLE} lede={LEDE}
+    // The guide's link stays in the header, before the panels, though the lesson that
+    // also links it comes after them.
+    return <Page title={TITLE} lede={<>{LEDE} <Link to={guideForScreen.explore}>Read the guide to this screen</Link>.</>}
       actions={<>
         {architecture && <Link className="button" to={`/microscope?${architecture}`}>Open model architecture</Link>}
         <Link className="button" to={microscopePath(run?.id, step)}>Open in Model microscope</Link>
