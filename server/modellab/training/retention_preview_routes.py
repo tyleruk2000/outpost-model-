@@ -172,9 +172,11 @@ class SettleRequest(Facts):
 
 
 class Settled(Facts):
-    """The interrupted removal finished: that one file is gone and its record is cleared."""
+    """The interrupted removal's record is cleared: `settled` when that one file is gone,
+    `restored` when its file was put back under its own name and nothing was removed."""
 
     settled: bool
+    restored: bool
 
 
 def _nothing_pending():
@@ -199,4 +201,5 @@ async def settle(run_id: str, body: SettleRequest, request: Request) -> Settled:
 
         return worker.storage_operation(run_id, recover)
 
-    return Settled(settled=await run_in_threadpool(finish))
+    outcome = await run_in_threadpool(finish)
+    return Settled(settled=outcome == "settled", restored=outcome == "restored")

@@ -293,6 +293,33 @@ class Stage:
             _sync(self.folder)
 
 
+    def restore(self, source, expected):
+        """Put the staged file back under its original name. Removes nothing.
+
+        Only when the stage holds exactly that one file, nothing is at `source`, and
+        the staged file's device, inode, length and modification time are still
+        `expected` (a rename changes only its change time). The rename is exclusive,
+        so it can never replace anything. Any difference refuses and keeps it all.
+        Returns the restored file's version, with its new change time.
+        """
+        self.check()
+        with self.folder.scan() as entries:
+            if [entry.name for entry in entries] != [_WEIGHTS]:
+                raise _changed()
+        if self.payload.lstat(source) is not None:
+            raise _changed()
+        with self.folder.open(_WEIGHTS, "rb") as weights:
+            if _checked_file(self.folder, _WEIGHTS, weights)[:4] != tuple(expected[:4]):
+                raise _changed()
+            self.check()
+            self.folder.rename_exclusive(_WEIGHTS, self.payload, source)
+            _sync(self.payload)
+            _sync(self.folder)
+            restored = _checked_file(self.payload, source, weights)
+            if restored[:4] != tuple(expected[:4]):
+                raise _changed()
+        return restored
+
     def observe_receipt(self, authority_sha256):
         """Read the durable version from an existing stage after an interruption."""
         self.check()

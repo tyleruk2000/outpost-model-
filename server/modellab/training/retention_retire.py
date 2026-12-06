@@ -203,10 +203,14 @@ def _target(host, catalogue, source):
         local = managed.enter_context(host.folder("runs", source.run_id))
         if not _owned_directory(local):
             raise _refused()
-        stored, config = retention_publication._read_unchanged(local, "config.json", 4 * 1024**2)
-        settings = stored["config"]
-        if (stored["id"] != source.run_id or stored["kind"] != "gpt" or is_training_lesson(settings)
-                or "tiny_laboratory" in settings or local.path in storage._live):
+        try:
+            stored, config = retention_publication._read_unchanged(local, "config.json", 4 * 1024**2)
+        except (ValueError, RecursionError) as error:
+            raise _refused() from error
+        # A damaged record (not JSON, missing fields, not an object) is a refusal, never a crash.
+        settings = stored.get("config") if isinstance(stored, dict) else None
+        if (not isinstance(settings, dict) or stored.get("id") != source.run_id or stored.get("kind") != "gpt"
+                or is_training_lesson(settings) or "tiny_laboratory" in settings or local.path in storage._live):
             raise _refused()
         archived = storage._state(local, limit=_MAX_JOURNAL)
         if archived and (archived["action"] or archived["archived"]):
@@ -418,6 +422,7 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, proof=Non
     if recovering and staged is not None and phase is None:
         # A rename naturally changes ctime, so a later owner cannot infer the
         # authorised post-rename version without the durable stage receipt.
+        # Recovery puts such a file back instead (`_restore`).
         raise _refused()
 
     def rebind_source(*, present):
@@ -473,6 +478,12 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, proof=Non
         if current.payload.lstat(source_name) is not None:
             raise _refused()
         _settle_ownership(current, source)
+    _clear_intent(catalogue, control, raw)
+    stage.finish(phase)
+    return source.version[2]
+
+
+def _clear_intent(catalogue, control, raw):
     with control.open(_INTENT, "rb") as opened:
         version = _checked_file(control, _INTENT, opened)
         if retention_runtime.read_bytes(control, _INTENT, 8192) != raw:
@@ -481,8 +492,44 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, proof=Non
         _checked_file(control, _INTENT, opened, version)
         control.unlink(_INTENT)
         _sync(control)
-    stage.finish(phase)
-    return source.version[2]
+
+
+def _restorable(stage, raw):
+    """The file was moved into the stage but no receipt was written: it can only be put back."""
+    return stage.observe_receipt(hashlib.sha256(raw).hexdigest()) is None and stage.staged_version() is not None
+
+
+def _restore(catalogue, control, intent, raw, target, stage):
+    """Put the exact staged file back under its own name and clear the record. Removes nothing.
+
+    A crash between the move and the receipt leaves the bytes in the stage. Without
+    the receipt the move cannot be proved for removal (a rename changes ctime), so
+    the only way on is back. `Stage.restore` refuses, keeping everything as it is,
+    unless the staged file is still the recorded one (device, inode, length and
+    modification time) and nothing is at its original name.
+    """
+    _checked_control(catalogue, control)
+    if retention_runtime.read_bytes(control, _INTENT, 8192) != raw:
+        raise _refused()
+    _check_target(intent, target)
+    source = intent.approval.source
+    name = _name(source)
+    kind = source.format + "s"
+    if target.placed is not None and target.placed["files"][kind].get(name) != list(source.version):
+        raise _refused()
+    restored = stage.restore(name, source.version)
+    if target.placed is not None:
+        # As a named location's own publication does after its rename: keep the
+        # file's new change time in the record, or the lab could no longer open it.
+        target.placed["files"][kind][name] = list(restored)
+        placed_weights._write(target.local.path, target.placed, expected_local=target.local)
+    # A local run's ownership receipt still names the old change time, so the
+    # restored file counts as unregistered and retention keeps it from now on.
+    # The file is back. A crash before the record is cleared leaves the file in
+    # place with a record that no longer matches its change time: that record is
+    # then kept for inspection and nothing is removed (see the plan, step 6).
+    _clear_intent(catalogue, control, raw)
+    stage.discard_empty()
 
 
 def _retire(host, catalogue, approval: Approval, *, proof=None):
@@ -522,8 +569,12 @@ def retire_snapshot(data_dir, approval: Approval):
     with host.exclusive(), storage.transfer_lock, host.folder() as catalogue:
         return _retire(host, catalogue, approval)
 
-def recover(data_dir, *, proof=None):
-    """Settle one exact existing intent under exclusive managed authority."""
+def recover(data_dir, *, proof=None) -> str:
+    """Settle one exact existing intent under exclusive managed authority.
+
+    Returns "none" when nothing is pending, "settled" when the recorded removal
+    finished, and "restored" when its file was put back and nothing was removed.
+    """
     host = _host(data_dir)
     with host.exclusive():
         return _recover_held(host, proof=proof)
@@ -533,24 +584,25 @@ def settle_at_startup(host) -> str:
     """Settle an interrupted snapshot removal while the starting lab holds exclusive admission (D4).
 
     Returns "none" when nothing is pending, "settled" when a snapshot's recorded
-    removal finished, "waiting" for an interrupted full-checkpoint removal (it
-    needs a fresh continued-training check, so its file stays until the person
-    asks), and "kept" when the recorded removal can no longer be verified (its
-    bytes and record stay for inspection). It never scans for new candidates and
-    never removes any other file. A refusal never stops the lab from starting.
+    removal finished, "restored" when a file moved aside before its receipt was
+    written was put back (either format: nothing is removed), "waiting" for an
+    interrupted full-checkpoint removal (it needs a fresh continued-training
+    check, so its file stays until the person asks), and "kept" when the recorded
+    removal can no longer be verified (its bytes and record stay for inspection).
+    It never scans for new candidates and never removes any other file. No
+    ordinary exception stops the lab from starting.
     """
     try:
         with storage.transfer_lock, host.folder() as catalogue, _control(catalogue) as control:
             found = _read_intent(control)
         if found is None:
             return "none"
-        if found[0].approval.source.format != "snapshot":
-            return "waiting"
-        _recover_held(host)
-        return "settled"
-    except (LabError, OSError) as error:
-        logger.warning("An interrupted saved-file removal was kept for inspection: %s",
-                       getattr(error, "code", type(error).__name__))
+        return _recover_held(host, complete=found[0].approval.source.format == "snapshot")
+    except LabError as error:
+        logger.warning("An interrupted saved-file removal was kept for inspection: %s", error.code, exc_info=True)
+        return "kept"
+    except Exception:
+        logger.exception("An interrupted saved-file removal was kept for inspection after an unexpected error")
         return "kept"
 
 
@@ -566,21 +618,35 @@ def pending_format(data_dir, run_id) -> str | None:
             return found[0].approval.source.format
 
 
-def _recover_held(host, *, proof=None):
+def _recover_held(host, *, proof=None, complete=True):
+    """Restore a staged file with no receipt, else (when `complete`) finish the recorded removal."""
     with storage.transfer_lock, host.folder() as catalogue, _control(catalogue) as control:
         found = _read_intent(control)
         if found is None:
-            return False
+            return "none"
         intent, raw = found
-        _check_full_proof(intent.approval, proof)
         with _target(host, catalogue, intent.approval.source) as target:
             _sync(control)
             with Stage.reopen(target.payload, intent.stage_name, intent.stage, parent=target.owner) as stage:
                 try:
+                    if _restorable(stage, raw):
+                        _restore(catalogue, control, intent, raw, target, stage)
+                        return "restored"
+                    if not complete:
+                        return "waiting"
+                    _check_full_proof(intent.approval, proof)
                     _complete(host, catalogue, control, intent, raw, target, stage, proof=proof, recovering=True)
                 except OSError as error:
                     raise _interrupted() from error
-        return True
+        return "settled"
+
+
+def pending_refusal():
+    """Deleting a run (or its snapshots) while a recorded removal names it would strand that record."""
+    return LabError("retention_retirement_pending",
+                    "This run has an interrupted saved-file removal, so it cannot be deleted yet.",
+                    "Finish the interrupted removal of this run's saved files, or let it be put back, then delete the run.",
+                    status=409)
 
 
 def pending(data_dir, run_id):

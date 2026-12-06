@@ -120,6 +120,18 @@ class RunInfo:
     continue_confirmation: dict | None = None
 
 
+def _require_no_interrupted_removal(data_dir: Path, run_id: str) -> None:
+    """Refuse to delete a run (or its snapshots) while a recorded saved-file removal names it.
+
+    Deleting it would leave that record pointing at nothing, and the record blocks
+    every later removal in the lab until it is settled. An unenrolled lab has none.
+    """
+    from modellab.training import retention_retire
+
+    if retention_retire.pending(data_dir, run_id):
+        raise retention_retire.pending_refusal()
+
+
 def require_full_checkpoint(run: RunInfo, step: int) -> None:
     """Raise unless `run` has a full checkpoint at `step`.
 
@@ -1151,6 +1163,7 @@ class RunStore:
         """
         with storage.transfer_lock, retention_sources.exclusive(self.root.parent):
             retention_sources.require_clear(self.root.parent, run_id)
+            _require_no_interrupted_removal(self.root.parent, run_id)
             directory = self._deletable_folder(run_id)
             if directory.is_symlink():
                 _remove(directory, f"the run {run_id}")
@@ -1170,6 +1183,7 @@ class RunStore:
         saying what could not be removed."""
         with storage.transfer_lock, retention_sources.exclusive(self.root.parent):
             retention_sources.require_clear(self.root.parent, run_id, format="snapshot")
+            _require_no_interrupted_removal(self.root.parent, run_id)
             directory = self._deletable_folder(run_id)
             if directory.is_symlink():
                 raise LabError(
