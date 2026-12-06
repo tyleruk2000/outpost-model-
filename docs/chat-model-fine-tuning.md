@@ -7,9 +7,51 @@ reference answer are teaching inputs. They are not observations of what the
 model knows.
 
 For your own saved lab GPT and new prose, use [Fine-tune a saved model](fine-tune-your-model.md).
-Importing your own supported GPT-2 bundle or supplying custom Qwen reply examples
-is separate work. An Ollama tag or a GGUF inference file is not a substitute for
-the original training bundle.
+Importing your own supported GPT-2 bundle is separate work. An Ollama tag or a GGUF
+inference file is not a substitute for the original training bundle.
+
+## What works today, and what does not
+
+Checked on 6 December 2026 by reading the code named in each item.
+
+- **This lesson** (12 updates on the four authored rows, saved steps, held-back
+  replies): works once the Qwen3-0.6B training bundle is verified. See below.
+- **Checking and saving [your own chat examples](own-qwen-examples.md):** works on
+  every computer, on **Train → Fine-tune → Own chat examples for Qwen**.
+- **Preparing your own examples with Qwen's real tokeniser:** off by default. It runs
+  only in a separate practice lab started with `MODELLAB_QWEN_PREPARATION=1`
+  ([how](own-qwen-examples.md#turn-preparation-on)).
+- **Training on your own examples, and comparing held-back replies before and
+  after:** not built. The next section says why.
+- **Merging a saved adapter into a full copy of the model:** a command-line step, not
+  in the app ([Export for Ollama](export-for-ollama.md#step-one-a-merged-copy-of-the-tuned-chat-model)).
+- **Converting to GGUF and chatting with the result in Ollama:** not built; the tools
+  are missing ([what is needed](export-for-ollama.md#what-the-rest-of-the-export-needs)).
+
+### Why your own examples cannot be trained yet
+
+This lesson's trainer accepts only its own four training rows. When it prepares its
+data it reads those rows from its fixed policy file and refuses any row whose prompt
+token IDs differ from the frozen authored ones (`examples/standard_tools/chat_tuning/worker.py`,
+command `prepare`; `chat_tuning/prepare.py`), then trains on them in a fixed order of
+four. That is deliberate and stays so: the lesson's measured evidence was taken with
+exactly these files.
+
+Your examples get a trainer of their own instead
+(`docs/superpowers/plans/2026-12-03-own-qwen-examples.md`). Part of it exists: a
+separate worker (`examples/standard_tools/qwen_examples/worker.py`) checks each
+prepared row's labels, follows a schedule of 12 updates that uses every training row
+at least once, reuses the lesson's recipe unchanged, and saves at steps 0, 1, 4, 8
+and 12 in its own checkpoint format. Nothing can start it yet. The sandboxed launch
+the preparation uses admits only its two preparation roles
+(`server/modellab/fine_tuning/qwen_launch.py`, `qwen_constructor.py`), and the
+training queue and the check that no earlier job is still running do not know this
+kind of run (`server/modellab/training/worker.py`, `tuning/chat_ownership.py`).
+Those files are locked, because the measured evidence for this lesson and for the
+GPT-2 fine-tune was taken with them, and changing them means taking that evidence
+again. Starting the worker some other way would skip the sandbox and those checks,
+so the lab does not do it. The run lifecycle, the held-back comparison for your
+examples and the screen are not built either. Your prepared examples stay saved.
 
 ![Actual chat lesson setup with no model admitted](screenshots/chat-tuning-setup.png)
 
@@ -101,7 +143,9 @@ retained partial evidence. That is not a successful full MPS inference proof.
 The tuned arm's completion does not repair the missing part of the base arm.
 
 Export to Ollama has a separate verification gate. This lesson's saved adapter
-and native comparison do not themselves establish a verified Ollama export.
+and native comparison do not themselves establish a verified Ollama export. The
+first step, a merged full copy of the tuned model, has been measured; the rest is
+not built ([Export for Ollama](export-for-ollama.md#use-a-tuned-chat-model-in-ollama)).
 
 ## Repeat the lesson in Terminal
 
