@@ -1,0 +1,7 @@
+{
+ "web/src/features/modelTree/TreeView.tsx :: NodeCard :: button :: {kindNames[node.kind]} {node.label} {other.length > 0 && <span className=\"tree-node__meta\">also f} {bytes(node.file_byte": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Chooses which model of the saved tree has its evidence shown below; it reads nothing new and changes nothing."
+ }
+}
