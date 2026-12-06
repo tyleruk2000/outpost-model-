@@ -77,13 +77,16 @@ function checker(page: Page) {
 test("keeps the classic models screens within 390 px when text is wider", async ({ page, request }) => {
   test.setTimeout(120_000);
   assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
-  await countModel(request);
+  const model = await countModel(request);
   await train(request);
   await widenText(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const main = page.getByRole("main");
   const { wide, check } = checker(page);
-  await page.goto("/classic");
+  // This spec's own count model: the form otherwise picks the first saved one, which after
+  // other specs may be one whose text gives every row the same answer.
+  await page.goto(`/classic?model=${model}`);
+  await expect(main.getByRole("combobox", { name: "Saved count model" })).toHaveValue(model);
   await main.getByRole("button", { name: "Build the table and fit", exact: true }).press("Enter");
   await expect(main.getByRole("heading", { name: /5\. Every model on the same 128 held-back rows/ })).toBeVisible();
   await check("/classic after a fit");
