@@ -20,6 +20,7 @@ import { useDebounced } from "../tokenisers/useDebounced";
 import { compareOdds, describeDamage, describeOdds, formatBound, mergeOdds } from "./odds";
 import { Panel, type StageProps } from "./Panel";
 import { oddsQuery } from "./queries";
+import { SoftmaxByHand } from "./SoftmaxByHand";
 
 // The slider stops at 2, where most of the change has happened; the box goes up to the routes' limit.
 const SLIDER_MAX = 2;
@@ -118,6 +119,7 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
           valueName="After temperature and top-k"
           compareName="The model's own"
         />
+        <SoftmaxByHand raw={raw} adjusted={adjusted} temperature={query.data.temperature} vocabSize={V} />
       </div>
     );
   }

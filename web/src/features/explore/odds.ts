@@ -4,7 +4,7 @@
  */
 
 import type { Candidate } from "../../api/types";
-import { exactText } from "../../components/TokenStrip";
+import { exactText, spokenText } from "../../components/TokenStrip";
 
 /** Below this, `adjust` treats the temperature as 0: greedy (`sampling.py` `GREEDY_BELOW`). */
 export const GREEDY_BELOW = 1e-4;
@@ -31,7 +31,7 @@ export function describeOdds(raw: Candidate[], adjusted: Candidate[], temperatur
   const top = raw[0];
   const after = top ? adjusted.find((candidate) => candidate.id === top.id) : undefined;
   if (!top) return "";
-  const name = exactText(top.text);
+  const name = spokenText(top.text);
   const t = temperatures.format(temperature);
   if (temperature < GREEDY_BELOW) {
     return `Temperature 0 is greedy: the top token ${name} gets all the probability (the model gave it ${formatPercent(top.prob)}), and every other token gets none.`;
@@ -129,4 +129,42 @@ export function describeDamage(before: Candidate[], after: Candidate[]): string 
   const said = `With these parts switched off, the whole model's top token ${describeChange(before, after, top.id)}`;
   if (newTop.id === top.id) return `${said} It is still the damaged model's top token.`;
   return `${said} The damaged model's top token is now ${exactText(newTop.text)}, at ${formatPercent(newTop.prob)}.`;
+}
+
+/** One of the two tokens in the worked softmax sum: its raw score and its chances. */
+export interface HandToken {
+  id: number;
+  text: string;
+  logit: number;
+  /** The model's own probability (temperature 1, no top-k). */
+  prob: number;
+  /** After the chosen temperature and top-k; undefined when not in the list sent. */
+  adjusted: number | undefined;
+}
+
+export interface SoftmaxByHand {
+  first: HandToken;
+  second: HandToken;
+  /** The first's score less the second's. */
+  gap: number;
+  /** e to the gap: how many times likelier softmax makes the first. */
+  fromScores: number;
+  /** The same ratio read from the two probabilities. */
+  fromChances: number;
+}
+
+/**
+ * The two likeliest tokens' scores and chances, set up so a person can check softmax
+ * by hand: softmax gives token i the share e^z_i / Σ e^z_j (`sampling.py` `adjust`,
+ * `F.softmax`), so the ratio of two tokens' chances is e^(z_1 − z_2) whatever the
+ * other scores are. Null when there are not two tokens with a chance above 0.
+ */
+export function softmaxByHand(raw: Candidate[], adjusted: Candidate[]): SoftmaxByHand | null {
+  const [a, b] = raw;
+  if (!a || !b || a.prob <= 0 || b.prob <= 0) return null;
+  const hand = (c: Candidate): HandToken => ({
+    id: c.id, text: c.text, logit: c.logit, prob: c.prob, adjusted: adjusted.find((one) => one.id === c.id)?.prob,
+  });
+  const gap = a.logit - b.logit;
+  return { first: hand(a), second: hand(b), gap, fromScores: Math.exp(gap), fromChances: a.prob / b.prob };
 }

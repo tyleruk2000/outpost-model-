@@ -534,6 +534,32 @@ button.pipeline__stage:hover {
   color: var(--ink-1);
 }
 
+/* Scores to chances, worked by hand. */
+.odds-hand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-inline-size: var(--measure);
+}
+
+.odds-hand__table {
+  inline-size: auto;
+}
+
+.odds-hand__table thead th {
+  white-space: normal;
+}
+
+.odds-hand__table th,
+.odds-hand__table td {
+  padding-inline: var(--space-2);
+}
+
+.odds-hand__sum {
+  color: var(--ink-1);
+  overflow-wrap: anywhere;
+}
+
 .attn-scale {
   display: flex;
   flex-wrap: wrap;

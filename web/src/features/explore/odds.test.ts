@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Candidate } from "../../api/types";
-import { compareOdds, describeChange, describeDamage, describeOdds, formatAtMost, formatBound, formatPercent, mergeOdds } from "./odds";
+import { compareOdds, describeChange, describeDamage, describeOdds, formatAtMost, formatBound, formatPercent, mergeOdds, softmaxByHand } from "./odds";
 
 const c = (id: number, text: string, prob: number, logit = 0): Candidate => ({ id, text, prob, logit });
 const raw = [c(1, " the", 0.31, 5), c(2, " a", 0.2, 4.5), c(3, " of", 0.1, 3.8), c(4, " to", 0.05, 3)];
@@ -90,5 +90,24 @@ describe("bounds on a probability not listed", () => {
     expect(formatBound(0.1504)).toBe("≤ 15.1%");
     expect(formatBound(0.15)).toBe("≤ 15.0%");
     expect(formatBound(0.00004)).toBe("≤ 0.1%");
+  });
+});
+
+describe("softmaxByHand", () => {
+  it("sets the ratio of the two likeliest chances beside e to their score gap", () => {
+    // e^0.5 ≈ 1.6487; 0.31 / 0.2 = 1.55 in this made-up list.
+    const hand = softmaxByHand(raw, raw);
+    expect(hand?.first.id).toBe(1);
+    expect(hand?.second.id).toBe(2);
+    expect(hand?.gap).toBeCloseTo(0.5);
+    expect(hand?.fromScores).toBeCloseTo(Math.exp(0.5));
+    expect(hand?.fromChances).toBeCloseTo(1.55);
+  });
+
+  it("carries each token's chance after the settings, and has nothing to show without two chances above 0", () => {
+    const adjusted = [c(1, " the", 1, 5), c(2, " a", 0, 4.5)];
+    expect(softmaxByHand(raw, adjusted)?.second.adjusted).toBe(0);
+    expect(softmaxByHand([c(1, " the", 1, 5)], [])).toBeNull();
+    expect(softmaxByHand([c(1, " the", 1, 5), c(2, " a", 0, -1)], [])).toBeNull();
   });
 });
