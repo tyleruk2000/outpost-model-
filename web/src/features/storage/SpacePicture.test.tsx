@@ -52,6 +52,21 @@ describe("where the space goes", () => {
     expect(await screen.findByRole("link", { name: "Agents lab runs, journals and notes" })).toHaveAttribute("href", "/agents/workflows");
   });
 
+  it("counts every other file in the data folder once, so the total is the whole folder", async () => {
+    const rest = [{ type: "other", id: "ngram", name: "Saved N-gram lab models and frozen tokenisers", bytes: 500_000 },
+      { type: "other", id: "embedding_corpora", name: "Embedding corpora, copied source text, questions and grades", bytes: 1_500_000 }] as const;
+    const shares = spaceShares([...items], runs as never, [...rest]);
+    expect(shares.total).toBe(12_000_000);
+    expect(shares.parts.find((part) => part.key === "rest:ngram")).toMatchObject({ kind: "other", bytes: 500_000 });
+    fakeFetch({ "/api/storage": { body: { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items, rest, archive: null, transfers: [] } },
+      "/api/runs": { body: runs } });
+    renderWithApp(<StorageScreen />);
+    const figure = await screen.findByRole("figure", { name: /Where the space goes/ });
+    expect(within(figure).getByRole("list")).toHaveTextContent("Saved N-gram lab models and frozen tokenisers500 kB · 4%");
+    expect(figure).toHaveTextContent("Runs hold 75% of the 12 MB the lab has recorded.");
+    expect(figure).toHaveTextContent("Every other file in the lab’s data folder is counted once");
+  });
+
   it("is not drawn while nothing is stored", async () => {
     fakeFetch({ "/api/storage": { body: { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [], archive: null, transfers: [] } } });
     renderWithApp(<StorageScreen />);

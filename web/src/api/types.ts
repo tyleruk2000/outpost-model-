@@ -1158,12 +1158,23 @@ export interface StorageItem {
   error?: ErrorInfo;
 }
 
+/** Everything in the data folder the stored items do not count, one top-level entry each. */
+export interface StorageRest {
+  type: "other";
+  /** The entry's name in the data folder ("ngram", "settings.json"). */
+  id: string;
+  name: string;
+  bytes: number;
+}
+
 export interface StorageInfo {
   data_dir: string;
   free_bytes: number;
   total_bytes: number;
   archive: { path: string; connected: boolean; free_bytes: number | null } | null;
   items: StorageItem[];
+  /** With `items`, adds up to the whole data folder (server: storage_routes._the_rest). */
+  rest?: StorageRest[];
   transfers: StorageProgress[];
 }
 

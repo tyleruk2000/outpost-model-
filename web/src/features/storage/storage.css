@@ -60,6 +60,7 @@
 .space-part--tokeniser { --space-fill: var(--section-tokenisers); }
 .space-part--upload { --space-fill: var(--section-train); }
 .space-part--knowledge { --space-fill: var(--section-explore); }
+.space-part--other { --space-fill: var(--ink-3); }
 rect.space-part { fill: var(--space-fill); }
 .space-part__archive { fill: var(--surface-panel); opacity: 0.55; }
 .space-legend { display: grid; gap: var(--space-2); padding: 0; margin: 0; list-style: none; max-inline-size: var(--measure); }

@@ -532,3 +532,51 @@ def test_datasets_tokenisers_ngram_models_and_uploads_are_deleted_only_through_t
     assert delete_item(lab.client, "dataset", dataset["id"]).status_code == 200
     assert lab.client.get(f"/api/datasets/{dataset['id']}").status_code == 404
     assert not any(path.exists() for path in records.values())
+
+
+def _walk_bytes(root) -> int:
+    """Every file under the data folder by its own size, links as themselves (lstat)."""
+    import os
+
+    total = 0
+    for folder, folders, files in os.walk(root, followlinks=False):
+        for name in files + [name for name in folders if os.path.islink(os.path.join(folder, name))]:
+            total += os.lstat(os.path.join(folder, name)).st_size
+    return total
+
+
+def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
+    """Security review 5 follow-ups P2-6: the total left out embedding corpora and n-gram
+    models. Each kind is seeded here, and the items' sizes must add up to a walk of the
+    data folder, so nothing is left out and nothing is counted twice."""
+    from test_ngram_service import fit, inputs
+
+    _, model_id = fit(lab, inputs(lab))
+    dataset = lab.client.post("/api/datasets", json={"name": "Sample"}).json()
+    tokeniser = lab.client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "char"}).json()
+    wait_for_tokeniser(lab, tokeniser["id"])
+    upload(lab)
+    run = RunStore(lab.data_dir).create("gpt", {})
+    RunStore(lab.data_dir).set_status(run.id, "finished")
+    (lab.data_dir / "runs" / run.id / "checkpoints" / "step_1.pt").write_bytes(b"w" * 1000)
+    for place, size in ((("embedding_corpora", "bundles", "pair_" + "a" * 64 + ".jsonl"), 2000),
+                        (("knowledge_bases", "practice", "b" * 32 + ".json"), 300),
+                        (("agents", "runs", "c" * 12, "record.json"), 400),
+                        (("notes", "d" * 12, "collection.json"), 50),
+                        (("model_tree", "e" * 32, "tree.json"), 70),
+                        (("downloads", "history.json"), 90),
+                        (("minilm-exports", "older.bin"), 110)):
+        path = lab.data_dir.joinpath(*place)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x" * size)
+    (lab.data_dir / "runs" / "elsewhere").symlink_to(tmp_path, target_is_directory=True)
+    storage = lab.client.get("/api/storage").json()
+    items, rest = storage["items"], storage["rest"]
+    assert all(item["bytes"] is not None for item in items + rest), storage
+    # Stored items keep their own rows; `rest` is everything else, top-level entry by entry.
+    assert sum(item["bytes"] for item in items + rest) == _walk_bytes(lab.data_dir)
+    names = {row["id"]: row["name"] for row in rest}
+    assert names["ngram"] == "Saved N-gram lab models and frozen tokenisers"
+    assert names["embedding_corpora"] == "Embedding corpora, copied source text, questions and grades"
+    assert names["runs"] == "Other files in the runs folder"
+    assert not {row["id"] for row in rest} & {"datasets", "tokenisers", "uploads", "agents"}

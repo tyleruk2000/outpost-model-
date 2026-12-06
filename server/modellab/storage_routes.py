@@ -1,5 +1,6 @@
 """Space used by the lab's items and the actions on them from the Storage page."""
 
+import os
 import re
 import shutil
 from pathlib import Path
@@ -140,6 +141,48 @@ def _inventory(state) -> list[dict]:
     return items
 
 
+# The top-level folder each kind of item above is kept in.
+_FOLDER_OF = {"run": "runs", "dataset": "datasets", "tokeniser": "tokenisers", "upload": "uploads",
+              "knowledge": "knowledge_bases", "outpost_chat": "outpost_chat", "agents": "agents"}
+
+
+def _the_rest(data_dir: Path, items: list[dict]) -> list[dict]:
+    """Everything else in the data folder, one row per top-level entry, so these and the
+    stored items add up to the data folder once (the Storage page's "Where the space
+    goes"): each entry is measured without following a link (a link
+    counts as itself), less what the rows above already count from it (a run's archived
+    bytes are outside the data folder, so only its local part). Embedding corpora, saved
+    n-gram models, model trees, notes, downloads and settings are here, named as "Delete
+    lab data" names them (`reset_data.COLLECTIONS`)."""
+    from modellab.reset_data import COLLECTIONS
+
+    counted: dict[str, int] = {}
+    for item in items:
+        if item.get("bytes") is not None and item["type"] in _FOLDER_OF:
+            local = item["bytes"] - (item.get("archived_bytes") or 0 if item.get("archived") else 0)
+            counted[_FOLDER_OF[item["type"]]] = counted.get(_FOLDER_OF[item["type"]], 0) + local
+    rest = []
+    try:
+        entries = sorted(os.scandir(data_dir), key=lambda entry: entry.name)
+    except OSError:
+        return rest
+    for entry in entries:
+        try:
+            size = folder_bytes(Path(entry.path)) if entry.is_dir(follow_symlinks=False) else entry.stat(follow_symlinks=False).st_size
+        except FileNotFoundError:
+            continue
+        # A size that changed between the two readings (a run saving) is never negative.
+        left = max(0, size - counted.get(entry.name, 0))
+        if left == 0:
+            continue
+        if entry.name in counted:
+            name = f"Other files in the {entry.name} folder"
+        else:
+            name = COLLECTIONS.get(entry.name, f"Other lab files: {entry.name}")
+        rest.append({"type": "other", "id": entry.name, "name": name, "bytes": left, "archived": False})
+    return rest
+
+
 @router.get("/api/storage")
 def storage(request: Request) -> dict:
     """Sizes of the local items, the archive's identity check and the latest transfers."""
@@ -151,7 +194,7 @@ def storage(request: Request) -> dict:
     run_ids = {item["id"] for item in items if item["type"] == "run"}
     return {
         "data_dir": str(state.data_dir.resolve()), "free_bytes": disk.free, "total_bytes": disk.total,
-        "items": items, "archive": archive_status(state.data_dir),
+        "items": items, "rest": _the_rest(state.data_dir, items), "archive": archive_status(state.data_dir),
         "transfers": [event for run_id, event in transfers.items() if run_id in run_ids],
     }
 

@@ -49,7 +49,7 @@ export function StorageScreen() {
           </ContextHelp>
         </div>
       </section>
-      <SpacePicture items={data.items} runs={runs.data} />
+      <SpacePicture items={data.items} runs={runs.data} rest={data.rest} />
       <LocationsPanel />
       <ArchiveSetting archive={data.archive} />
       <section className="section storage-card" aria-labelledby="storage-items">

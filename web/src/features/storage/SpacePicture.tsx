@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { RunInfo, StorageItem } from "../../api/types";
+import type { RunInfo, StorageItem, StorageRest } from "../../api/types";
 import { formatBytes } from "../../components/format";
 import { formatShare, spaceShares } from "./space";
 
@@ -7,9 +7,9 @@ const WIDTH = 1000;
 const GAP = 3;
 
 /** One bar of the recorded sizes, each block as wide as its share, with the same figures written out below. */
-export function SpacePicture({ items, runs }: { items: StorageItem[]; runs: RunInfo[] | undefined }) {
+export function SpacePicture({ items, runs, rest = [] }: { items: StorageItem[]; runs: RunInfo[] | undefined; rest?: StorageRest[] }) {
   const titleId = useId();
-  const { parts, total, runBytes, unmeasured } = spaceShares(items, runs);
+  const { parts, total, runBytes, unmeasured } = spaceShares(items, runs, rest);
   if (parts.length === 0) return null;
   const summary = parts.map((part) => `${part.label} ${formatBytes(part.bytes)}, ${formatShare(part.bytes, total)}`).join("; ");
   let x = 0;
@@ -48,6 +48,7 @@ export function SpacePicture({ items, runs }: { items: StorageItem[]; runs: RunI
       </ul>
       <p className="section__note">
         Sizes as the lab records them. A run’s size includes saved steps kept in the archive or in another storage location.
+        {rest.length > 0 && " Every other file in the lab’s data folder is counted once, by the folder it is in: the saved records listed under Other saved records, saved N-gram lab models, settings and the rest."}
         {anyArchived && " The paler end of a block is the part in the archive."}
         {unmeasured > 0 && ` ${unmeasured} ${unmeasured === 1 ? "item" : "items"} could not be measured and ${unmeasured === 1 ? "is" : "are"} left out.`}
       </p>
