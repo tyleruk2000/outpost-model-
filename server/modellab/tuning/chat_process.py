@@ -53,8 +53,9 @@ def seatbelt_profile(read_roots,job,*,executables=None):
     """The pilot fence: no network; no reads under the protected roots except
     the read roots; writes only to job/output, job/cache and /dev/null.
 
-    With ``executables`` (used where a real child was shown to run under
-    them): exec only of those files, and signals only to the child itself.
+    With ``executables`` (every launch passes them; a real child of each was
+    shown to run under them): exec only of those files, and signals only to
+    the child itself.
     """
     quote=profile_string
     protected=' '.join(f'(subpath {quote(p)})' for p in
@@ -251,7 +252,7 @@ class NativeWorker:
                     out.write(data)
             reads=[self.job,ROOT/'examples/standard_tools/chat_tuning',ROOT/'runtime/chat_tuning',
                    self.python.parent.parent.resolve(),self.python.resolve().parent.parent]
-            self.profile=seatbelt_profile(reads,self.job);self.profile_revision=hashlib.sha256(self.profile.encode()).hexdigest()
+            self.profile=seatbelt_profile(reads,self.job,executables=interpreter_executables(self.python));self.profile_revision=hashlib.sha256(self.profile.encode()).hexdigest()
             # profile.sb is the record; the profile itself goes inline (-p), so
             # nothing is read from disk after it was built.
             (self.job/'profile.sb').write_text(self.profile)

@@ -920,15 +920,17 @@ Every profile starts from `(allow default)` and adds:
   files or folders and the interpreter's folders;
 - writes only to the job's `output/` and `cache/` folders and `/dev/null`.
 
-The GPT-2 product, the chat device probe and own-Qwen preparation also allow exec
-only of the interpreter's files (the venv link, the binary it resolves to and a
-framework build's `Python.app` binary; the device probe also `/usr/sbin/sysctl`,
-which it runs to read the CPU name), and signals only to the child itself. A real
-child of each was shown to run under these rules. The chat tuning worker, the chat
-evaluator and GPT-2 tuning do not have them yet: their real children need a Qwen
-bundle or the authored GPT-2 fixture, so the rules were not shown to hold for them,
-and under their profile a child can still run other programs and signal other
-processes of the same user.
+Every child the lab launches (the GPT-2 product, GPT-2 tuning, the chat tuning
+worker, the chat evaluator, the chat device probe and own-Qwen preparation) also
+allows exec only of the interpreter's files (the venv link, the binary it resolves
+to and a framework build's `Python.app` binary; the device probe also
+`/usr/sbin/sysctl`, which it runs to read the CPU name), and signals only to the
+child itself. A real child of each was shown to run under these rules. On 6 December
+2026 GPT-2 tuning ran prepare, open, three updates, saves and a comparison on the
+authored GPT-2 fixture; the chat tuning worker ran 12 updates on MPS with its five
+saves; and the chat evaluator ran both arms, the tuned arm to a clean exit. The base
+arm ended the same way under the earlier profile (the parent raised a ValueError and
+stopped the child after it had written replies), so that is not caused by these rules.
 
 What every profile still allows: creating processes (`fork`), Mach and XPC lookups
 (so a child can reach launchd and other system services), reading files outside the

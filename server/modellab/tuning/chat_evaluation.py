@@ -87,7 +87,7 @@ class EvaluationWorker(p.NativeWorker):
             (self.job/'evaluation.json').write_text(json.dumps(config))
             roots=[self.job,ROOT/'examples/standard_tools/chat_tuning',ROOT/'examples/standard_tools/chat_tuning_evaluator',
                 ROOT/'runtime/chat_tuning',self.python.parent.parent.resolve(),self.python.resolve().parent.parent]
-            self.profile=p.seatbelt_profile(roots,self.job);self.profile_revision=hashlib.sha256(self.profile.encode()).hexdigest()
+            self.profile=p.seatbelt_profile(roots,self.job,executables=p.interpreter_executables(self.python));self.profile_revision=hashlib.sha256(self.profile.encode()).hexdigest()
             # Recorded; passed inline (-p) so nothing is re-read from disk.
             (self.job/'profile.sb').write_text(self.profile)
             self.process=subprocess.Popen(['/usr/bin/sandbox-exec','-p',self.profile,str(self.python),'-I',str(ROOT/HELPER),str(self.job)],

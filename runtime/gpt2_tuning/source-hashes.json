@@ -7,7 +7,7 @@
   "examples/standard_tools/gpt2_tuning/fullsize.py": "b8cdb9d5b96e82f00d0b0c5ba33ce10409f8eb9d70ea6657ce072cb91409946a",
   "examples/standard_tools/gpt2_tuning/protocol.py": "4ee0f4ee89f8d17a45b8ec298be1ae4f51228b77e8c12be23c918cbcd98dc2e8",
   "examples/standard_tools/gpt2_tuning/worker.py": "c260881a05d3bfc96fa2ecea07ec4dc3f68c282153f9c497990f62f7353bba8e",
-  "examples/standard_tools/gpt2_tuning/supervision.py": "8dc34a93cd28979aa153219e85ade88219fd935ff1fc0a0b7868aac2178a02e3",
+  "examples/standard_tools/gpt2_tuning/supervision.py": "948c721ad27d0b84584c145fce27c8086ca19ccecffee781c0c339b80c27a46a",
   "examples/standard_tools/gpt2_tuning/publication.py": "56171aa23ec853a2f895fc91165aedde9a1b792488d6195d1076178ac10fd476",
   "examples/standard_tools/train.py": "7a1f044db199f69f2feac4dddce71173d5805cda835683f92479f0bcdb21c934",
   "runtime/gpt2_tuning/policy.json": "71415e4d8ae18a66e8d9d5c6b788fe2085da8ca0c7f3e433dc7567ede8514f4a",
