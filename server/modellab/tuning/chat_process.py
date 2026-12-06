@@ -200,6 +200,48 @@ def checked_sources():
     return contract.digest(manifest)
 
 
+# The learn-or-look-up lesson's Qwen arms run a second fixed child in the same fence.
+# Its lock names its own files and the chat-tuning files it imports; nothing else.
+NOTES_LOCK='runtime/chat_notes/source-hashes.json'
+NOTES_IMPORTS=frozenset(('examples/standard_tools/chat_tuning/__init__.py','examples/standard_tools/chat_tuning/common.py',
+                         'runtime/chat_tuning/policy.json'))
+
+
+def checked_notes_sources():
+    """Check the notes child's lock (and, through checked_sources, the policy it reads)."""
+    checked_sources()
+    manifest=json.loads((ROOT/NOTES_LOCK).read_bytes())
+    for relative,sha in manifest.items():
+        if (not (relative.startswith('examples/standard_tools/chat_notes/') or relative in NOTES_IMPORTS)
+                or '..' in Path(relative).parts):
+            raise ValueError('invalid fixed source inventory')
+        path=ROOT/relative
+        if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest()!=sha:raise ValueError('trusted runtime source changed')
+    if not NOTES_IMPORTS<=set(manifest) or 'examples/standard_tools/chat_notes/worker.py' not in manifest:
+        raise ValueError('invalid fixed source inventory')
+    return contract.digest(manifest)
+
+
+# role -> (entry script, the fixed folders it reads besides the job and the interpreter)
+ROLES={'lesson':('examples/standard_tools/chat_tuning/worker.py',('examples/standard_tools/chat_tuning','runtime/chat_tuning')),
+       'notes':('examples/standard_tools/chat_notes/worker.py',('examples/standard_tools/chat_notes',
+                'examples/standard_tools/chat_tuning','runtime/chat_tuning'))}
+
+
+# The commands each child understands; the parent refuses any other before writing it.
+ROLE_COMMANDS={'lesson':frozenset(('prepare','open','update','save','restore','evaluate','close','probe')),
+               'notes':frozenset(('probe','open','answer','learn','close'))}
+
+
+def stage_seconds(command):
+    """How long one command may take: the frozen stage limits, by kind of work."""
+    limits=contract.STAGE_LIMITS
+    if command in ('prepare','probe'):return limits['prepare_seconds']
+    if command in ('open','restore'):return limits['load_restore_seconds']
+    if command in ('evaluate','answer'):return limits['inference_seconds']
+    return limits['training_seconds']
+
+
 def copy_receipt(receipt,destination,check_stop,*,weights):
     """Copy from the checked open descriptor, never reopen its source pathname."""
     receipt.recheck(check_stop)
@@ -217,7 +259,12 @@ def copy_receipt(receipt,destination,check_stop,*,weights):
 
 class NativeWorker:
     """One serial trusted job; queue owner must hold its shared training slot."""
-    def __init__(self,receipt,check_stop=lambda:None,*,weights=True,job_parent=None,restore_file=None):
+    def __init__(self,receipt,check_stop=lambda:None,*,weights=True,job_parent=None,restore_file=None,role='lesson'):
+        # The role is checked before anything else: the notes child always reads the
+        # weights and never restores a checkpoint.
+        if role not in ROLES or (role=='notes' and (not weights or restore_file is not None)):
+            raise ValueError('unknown native role or options')
+        self.role=role
         self.process=None;self.creation_time=None;self.lock_fd=None;self.sequence=0;self.buffer=b'';self.stderr=b''
         self.samples=[];self.checkpoint_observations=[];self._caller_check_stop=check_stop;self.receipt=receipt;self.closed=False
         self.started=time.monotonic();self.signal_outcome=None;self.stop_reason=None;self.profile_revision=None
@@ -228,7 +275,7 @@ class NativeWorker:
         self.hardware=subprocess.check_output(['/usr/sbin/sysctl','-n','machdep.cpu.brand_string'],
             env={'PATH':'/usr/bin:/bin:/usr/sbin:/sbin'},timeout=2,text=True).strip()
         if self.hardware!='Apple M2 Max':raise ValueError('native device evidence is unavailable for this hardware')
-        self.source_revision=checked_sources()
+        self.source_revision=checked_sources() if role=='lesson' else checked_notes_sources()
         frozen=json.loads((ROOT/'runtime/chat_tuning/policy.json').read_bytes())
         if receipt.asset_revision!=contract.ASSET_REVISION or set(receipt.files)!=set(frozen['asset_files']):
             raise ValueError('sole admitted asset receipt required')
@@ -250,7 +297,8 @@ class NativeWorker:
                     data=source.read(contract.STAGE_LIMITS['checkpoint_bytes']+1)
                     if len(data)>contract.STAGE_LIMITS['checkpoint_bytes']:raise ValueError('restore size bound')
                     out.write(data)
-            reads=[self.job,ROOT/'examples/standard_tools/chat_tuning',ROOT/'runtime/chat_tuning',
+            entry,folders=ROLES[role]
+            reads=[self.job,*(ROOT/folder for folder in folders),
                    self.python.parent.parent.resolve(),self.python.resolve().parent.parent]
             self.profile=seatbelt_profile(reads,self.job,executables=interpreter_executables(self.python));self.profile_revision=hashlib.sha256(self.profile.encode()).hexdigest()
             # profile.sb is the record; the profile itself goes inline (-p), so
@@ -258,7 +306,7 @@ class NativeWorker:
             (self.job/'profile.sb').write_text(self.profile)
             env=runtime_environment(self.job)
             self.process=subprocess.Popen(['/usr/bin/sandbox-exec','-p',self.profile,str(self.python),'-I',
-                str(ROOT/'examples/standard_tools/chat_tuning/worker.py'),str(self.job)],cwd=self.job,env=env,
+                str(ROOT/entry),str(self.job)],cwd=self.job,env=env,
                 stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,bufsize=0,pass_fds=(() if self.lock_fd is None else (self.lock_fd,)))
             self.creation_time=psutil.Process(self.process.pid).create_time()
             self._start_watchdog()
@@ -417,8 +465,9 @@ class NativeWorker:
             if failed:self.abort()
             self._raise_failure()
             if self.closed:raise ValueError('worker closed')
+            if command not in ROLE_COMMANDS[getattr(self,'role','lesson')]:raise ValueError('command not admitted for this child')
             limits=contract.STAGE_LIMITS
-            duration=limits['prepare_seconds'] if command in ('prepare','probe') else limits['load_restore_seconds'] if command in ('open','restore') else limits['inference_seconds'] if command=='evaluate' else limits['training_seconds']
+            duration=stage_seconds(command)
             deadline=min(self.started+limits['training_seconds'],time.monotonic()+duration)
             with self._state_lock:
                 self.stage_deadline=deadline

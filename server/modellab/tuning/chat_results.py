@@ -102,3 +102,66 @@ def read_comparison(directory,run_id,identity,checkpoint_revision):
     if result.run_id!=run_id or result.identity!=identity or result.checkpoint_revision!=checkpoint_revision:
         raise ValueError('saved comparison identity mismatch')
     return c.ComparisonResponse(run_id=run_id,status='available',reason=None,result=result)
+
+
+# Records of the learn-or-look-up lesson's Qwen arms (examples/standard_tools/chat_notes).
+# Each reply from the notes child is checked field by field before anything keeps it.
+NOTES_MAX_NEW_TOKENS=48
+_HEX=re.compile(r'[0-9a-f]{64}\Z')
+
+
+def _number(value,*,low=0.):
+    import math
+    if type(value) not in (int,float) or not math.isfinite(value) or value<low:raise ValueError('notes record number')
+    return float(value)
+
+
+def _count(value,*,low=0,high=2**40):
+    if type(value) is not int or not low<=value<=high:raise ValueError('notes record count')
+    return value
+
+
+def _fields(value,names):
+    if not isinstance(value,dict) or set(value)!=set(names):raise ValueError('notes record fields')
+    return value
+
+
+def notes_opened(reply):
+    """The float base as the child opened it: its weights' hash, size and the fixed recipe."""
+    value=_fields(reply,('frozen_parameters_digest','parameters','template_revision','recipe','max_new_tokens','open_ms','device'))
+    if not _HEX.fullmatch(str(value['frozen_parameters_digest'])) or not _HEX.fullmatch(str(value['template_revision'])):
+        raise ValueError('notes record digest')
+    if value['device']!='cpu' or value['max_new_tokens']!=NOTES_MAX_NEW_TOKENS or not isinstance(value['recipe'],dict):
+        raise ValueError('notes record settings')
+    return dict(value,parameters=_count(value['parameters']),open_ms=_number(value['open_ms']))
+
+
+def notes_answer(reply,*,adapter=None):
+    """One answer: the exact input after the chat template, the generated tokens and their text."""
+    value=_fields(reply,('rendered_input','input_tokens','output_ids','output','output_tokens','stopped','adapter','wall_ms'))
+    if not isinstance(value['rendered_input'],str) or not 0<len(value['rendered_input'])<=16384:raise ValueError('notes record input')
+    ids=value['output_ids']
+    if not isinstance(ids,list) or not 0<len(ids)<=NOTES_MAX_NEW_TOKENS or any(type(i) is not int or not 0<=i<2**20 for i in ids):
+        raise ValueError('notes record output ids')
+    if (not isinstance(value['output'],str) or len(value['output'].encode())>8192 or value['output_tokens']!=len(ids)
+            or value['stopped'] not in ('end_of_turn','length') or value['adapter']!=adapter):
+        raise ValueError('notes record output')
+    return dict(value,input_tokens=_count(value['input_tokens'],low=1),wall_ms=_number(value['wall_ms']))
+
+
+def notes_learning(reply,*,seed,updates):
+    """One adapter trained on the notes: every update's loss, the adapter's size and hash."""
+    value=_fields(reply,('recipe','seed','losses','tokens_seen','adapter','wall_ms'))
+    if value['seed']!=seed or not isinstance(value['recipe'],dict) or value['recipe'].get('updates')!=updates:
+        raise ValueError('notes record recipe')
+    losses=value['losses']
+    if not isinstance(losses,list) or len(losses)!=updates:raise ValueError('notes record losses')
+    for step,item in enumerate(losses,1):
+        _fields(item,('step','loss','grad_norm'))
+        if item['step']!=step:raise ValueError('notes record step')
+        _number(item['loss']);_number(item['grad_norm'])
+    adapter=_fields(value['adapter'],('digest','tensors','elements','float32_bytes'))
+    if (not _HEX.fullmatch(str(adapter['digest'])) or _count(adapter['tensors'],low=1)<1
+            or adapter['float32_bytes']!=4*_count(adapter['elements'],low=1)):
+        raise ValueError('notes record adapter')
+    return dict(value,tokens_seen=_count(value['tokens_seen'],low=1),wall_ms=_number(value['wall_ms']))
