@@ -569,7 +569,8 @@ def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
                         (("model_tree", "e" * 32, "tree.json"), 70),
                         (("downloads", "history.json"), 90),
                         (("minilm-exports", "older.bin"), 110),
-                        (("chat-export", "f" * 12, "step-12", "gguf", "merged-f16.gguf"), 130)):
+                        (("chat-export", "f" * 12, "step-12", "gguf", "merged-f16.gguf"), 130),
+                        (("courses", "how-a-language-model-writes.json"), 140)):
         path = lab.data_dir.joinpath(*place)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x" * size)
@@ -584,6 +585,9 @@ def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
     assert names["embedding_corpora"] == "Embedding corpora, copied source text, questions and grades"
     assert names["runs"] == "Other files in the runs folder"
     assert names["chat-export"].startswith("Merged copies and GGUF files made from chat lesson steps")
+    assert names["courses"].startswith("Course progress")
+    # Course progress is listed once more only as a deletable row, at its own size.
+    assert [(row["id"], row["bytes"]) for row in lab.client.get("/api/deletions/course-progress").json()] == [("how-a-language-model-writes", 140)]
     assert not {row["id"] for row in rest} & {"datasets", "tokenisers", "uploads", "agents"}
     # A learn-or-look-up comparison is listed once more only as a deletable row, at its own size.
     comparisons = lab.client.get("/api/deletions/learn-lookup-run").json()
