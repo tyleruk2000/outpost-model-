@@ -7,8 +7,8 @@ never needs it):
 
 With no path it uses the lab's README. The text is read one character per piece (a
 character tokeniser), the first 90% becomes the training rows and the next 128
-positions the held-back rows, as on the Classic models screen. It prints the held-back
-log loss and accuracy of each pair, and how far apart they are.
+positions the held-back rows, as on the Classic models screen. It prints each pair of
+results (held-back log loss, leaf shares, inertia or intercept) and how far apart they are.
 """
 
 import sys

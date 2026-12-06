@@ -18,7 +18,7 @@ export function TimingsTab() {
     <div className="classic-actions"><button type="button" className="button" data-no-explain="view" onClick={() => void timings.refetch()}>Read the runs again</button></div>
     {timings.isError ? <ErrorState error={timings.error} retry={() => void timings.refetch()} /> : timings.isPending ? <Loading label="Reading saved runs" /> : <>
       {!data!.fit && <Empty title={data!.fit_refused ? "No straight-line fit exists for these runs" : `${usable.length} of ${data!.min_runs} runs needed`}
-        hint={data!.fit_refused ?? `A fit has three unknowns and needs runs left over to test it, so this tab waits for ${data!.min_runs} finished GPT runs on one device${data!.device ? ` (${data!.device} here)` : ""}, each with at least five timed steps. Vary the model size and batch size between runs, or there is nothing for the line to learn.`}
+        hint={data!.fit_refused ?? `A fit has three unknowns and needs runs left over to test it, so this tab waits for ${data!.min_runs} saved GPT runs on one device${data!.device ? ` (${data!.device} here)` : ""}, each with at least five timed steps. Vary the model size and batch size between runs, or there is nothing for the line to learn.`}
         action={<Link className="button" to="/train">Open Train</Link>} />}
       {data!.fit && <>
         <Scatter diagonal xLabel="Measured ms per step" yLabel="Predicted ms per step"

@@ -2557,7 +2557,7 @@ For a yes-or-no answer: minus the natural log of the chance the model gave the a
 
 ### Decision tree (CART)
 
-A model that asks a yes-or-no question about one feature, then another on each side, until it reaches a leaf that gives the answer. The lab grows it greedily, keeping at each box the cut that most lowers the log loss, as CART does. See [classic models](concepts/classic-models.md#decision-trees). Source: [scikit-learn user guide, decision trees](https://scikit-learn.org/stable/modules/tree.html).
+A model that asks a yes-or-no question about one feature, then another on each side, until it reaches a leaf that gives the answer. The lab grows it greedily, keeping at each box the cut that most lowers the log loss, as CART does with the entropy criterion. See [classic models](concepts/classic-models.md#decision-trees). Source: [scikit-learn user guide, decision trees](https://scikit-learn.org/stable/modules/tree.html).
 
 ### Leaf (decision tree)
 

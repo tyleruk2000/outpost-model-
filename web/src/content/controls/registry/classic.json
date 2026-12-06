@@ -126,7 +126,7 @@
     ]
    ],
    "defaultValue": "The first held-back row whose answer is yes",
-   "defaultWhy": "The code records no reason for this default. Observed, not a reason: a yes row is rarer, so it shows the models disagreeing more often (web/src/features/classic/Results.tsx).",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: on the two measured tables yes was the rarer answer (29 and 60 of 128 held-back rows; docs/concepts/classic-models.md, “Measured on this computer”) (web/src/features/classic/Results.tsx).",
    "range": "The held-back positions, 1 to 128 or fewer. Changing it computes nothing on the server.",
    "term": "Validation split",
    "notMeasured": "It only chooses what the worked examples show.",

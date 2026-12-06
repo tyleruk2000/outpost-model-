@@ -2,9 +2,9 @@
 
 Every model on the Classic models screen answers one yes-or-no question about each
 position in the text: **does the next piece start a new word?** A piece starts a word
-when its decoded text begins with a space, a tab or a new line. Byte-pair and
-whole-word tokenisers usually attach the space to the front of the word (" the"); a
-character tokeniser has the space as a piece of its own. Either way the question has
+when its decoded text begins with a space, a tab or a new line. The lab's byte-pair
+tokeniser usually attaches the space to the front of the word (" the"); its character
+and whole-word tokenisers have the space as a piece of its own. Either way the question has
 the same answer for the same text, so every tokeniser can be asked it.
 
 A token ID is a name, not a quantity: ID 40 is not "more" than ID 3. Logistic
