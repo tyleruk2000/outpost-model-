@@ -148,11 +148,22 @@ function Component({ node, pair, base, build, actions }: {
   </details>;
 }
 
+/**
+ * Whether focus is where closing the dialog left it: lost (on the page itself), still
+ * in the closed dialog, or on `restored`, the element that had focus before it opened,
+ * which the browser returns focus to. Anywhere else, the person has moved it since.
+ */
+function focusLeftBehind(dialog: HTMLDialogElement | null, restored: Element | null) {
+  const active = document.activeElement;
+  return !active || active === document.body || active === restored || !!dialog?.contains(active);
+}
+
 function Architecture({ model, pair, actions }: { model: ArchitectureModel; pair: MicroscopeSelectionPair; actions: Actions }) {
   const base = useId();
   const trail = useContext(ComponentTrailContext);
   const expanded = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
+  const focusedBeforeOpening = useRef<Element | null>(null);
   const revealOnClose = useRef<string | undefined>(undefined);
   const [showDialog, setShowDialog] = useState(false);
   const diagramDraft = trail.diagram;
@@ -201,6 +212,7 @@ function Architecture({ model, pair, actions }: { model: ArchitectureModel; pair
 
   function expand(trigger: HTMLButtonElement) {
     opener.current = trigger;
+    focusedBeforeOpening.current = document.activeElement;
     expanded.current?.showModal();
     setShowDialog(true);
   }
@@ -212,7 +224,11 @@ function Architecture({ model, pair, actions }: { model: ArchitectureModel; pair
   function onClose() {
     setShowDialog(false);
     if (revealOnClose.current) showComponent(revealOnClose.current);
-    else opener.current?.focus();
+    // The close event is a queued task: the browser has already returned focus, and the
+    // person may have moved it on before this runs. Bring it to Expand map only where
+    // closing left it, never back from where they moved it.
+    else if (focusLeftBehind(expanded.current, focusedBeforeOpening.current)) opener.current?.focus();
+    focusedBeforeOpening.current = null;
     revealOnClose.current = undefined;
   }
 
