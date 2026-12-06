@@ -110,6 +110,10 @@
 
 /* Temporary uploads waiting on this computer (TemporaryUploads.tsx). */
 .temporary-uploads {
+  margin-block-start: var(--space-3);
+}
+
+.temporary-uploads__body {
   display: grid;
   gap: var(--space-3);
   margin-block-start: var(--space-3);

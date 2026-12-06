@@ -31,7 +31,7 @@ it("deletes an item after its preview and focuses the line saying what went", as
     "POST /api/deletions/minilm-file/older-development-reports": () => { rows = []; return { body: { files: 1, bytes: 9_000, deleted: [] } }; } });
   renderWithApp(<SavedRecords />);
   await userEvent.click(await screen.findByRole("button", { name: `Delete: ${report.name}` }));
-  const question = await screen.findByRole("region", { name: `Delete ${report.name}?` });
+  const question = await screen.findByRole("region", { name: "Delete 2 older development reports (replaced by a later rerun)?" });
   await userEvent.click(within(question).getByRole("button", { name: "Delete what is listed" }));
   const done = await screen.findByText(`Deleted ${report.name} (9.0 kB).`);
   await waitFor(() => expect(done).toHaveFocus());

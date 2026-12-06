@@ -29,6 +29,9 @@ const GROUPS = [
     what: "Files the MiniLM tools saved: inference exports, ONNX comparisons, and development reports a later rerun replaced, which no page can open any more." },
 ] as const;
 
+/** "Embedding corpus …" read inside a sentence: "embedding corpus …"; a name such as "MiniLM" keeps its capitals. */
+const sentenceStart = (name: string) => /^[A-Z][a-z]/.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name;
+
 function Group({ group, onDeleted }: { group: (typeof GROUPS)[number]; onDeleted: (words: string) => void }) {
   const client = useQueryClient();
   const rows = useQuery({ queryKey: ["storage", "records", group.kind],
@@ -48,12 +51,12 @@ function Group({ group, onDeleted }: { group: (typeof GROUPS)[number]; onDeleted
           return <li key={row.id} className="saved-records__row">
             <p><strong>{row.name}</strong> · <span className="num">{formatBytes(row.bytes)}</span>{row.draft ? " · with an unsaved grading draft" : ""}</p>
             {row.used_by.length > 0 ? <p className="section__note">Used by {row.used_by.join(", ")}.</p> : null}
-            <ConfirmDeletion level={4} label={`Delete: ${row.name}`} title={`Delete ${row.name}?`} load={route.load} confirm={route.confirm}
+            <ConfirmDeletion level={4} label={`Delete: ${row.name}`} title={`Delete ${sentenceStart(row.name)}?`} load={route.load} confirm={route.confirm}
               onDeleted={(preview, result) => {
                 void client.invalidateQueries({ queryKey: ["storage", "records", group.kind] });
                 void client.invalidateQueries({ queryKey: storageKey, exact: true });
                 const bytes = (result as { bytes?: number }).bytes ?? preview.bytes;
-                onDeleted(`Deleted ${row.name}${typeof bytes === "number" ? ` (${formatBytes(bytes)})` : ""}.`);
+                onDeleted(`Deleted ${sentenceStart(row.name)}${typeof bytes === "number" ? ` (${formatBytes(bytes)})` : ""}.`);
               }} />
           </li>;
         })}

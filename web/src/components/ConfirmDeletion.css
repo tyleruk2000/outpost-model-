@@ -43,8 +43,35 @@
 }
 
 .confirm-deletion__path {
+  display: block;
   overflow-wrap: anywhere;
   font-size: var(--text-sm);
+  font-weight: normal;
+  color: var(--ink-2);
+}
+
+/* A phone: each item is a block of its own, each cell named by its column. */
+@media (max-width: 40rem) {
+  .confirm-deletion__table thead {
+    display: none;
+  }
+
+  .confirm-deletion__table tr,
+  .confirm-deletion__table th,
+  .confirm-deletion__table td,
+  .confirm-deletion__table td.data-table__num {
+    display: block;
+    text-align: start;
+  }
+
+  .confirm-deletion__table td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--ink-2);
+  }
+
+  .confirm-deletion__table td[aria-hidden="true"] {
+    display: none;
+  }
 }
 
 .confirm-deletion__table th[scope="row"] {

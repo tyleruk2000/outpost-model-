@@ -44,6 +44,7 @@ function WaitingUploads() {
   const total = uploads.data?.reduce((sum, row) => sum + row.bytes, 0) ?? 0;
   return <details className="temporary-uploads" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>Temporary uploads on this computer</summary>
+    <div className="temporary-uploads__body">
     <p>Removing a file from this form does not delete its upload: the copy waits in the lab's data folder until you delete it here,
       or until the lab starts more than 24 hours after its last use.</p>
     {deleted ? <p role="status" tabIndex={-1} ref={doneLine}>{deleted}</p> : null}
@@ -60,8 +61,9 @@ function WaitingUploads() {
             <ConfirmDeletion level={4} label={`Delete the upload ${row.name}`} title={`Delete the temporary upload “${row.name}”?`}
               load={route.load} confirm={route.confirm}
               unavailable={row.in_use ? `${row.in_use}, so it cannot be deleted now.` : null}
-              describe={() => <p>This deletes the lab's copy of the file. Your original file is not touched, and a dataset already made from it keeps
-                its own copy. A dataset draft that still lists this upload will be refused when you make it.</p>}
+              describe={() => <p>This deletes the lab's copy of the file, and the short description file the lab keeps beside it (so the list counts
+                two files). Your original file is not touched, and a dataset already made from it keeps its own copy. A dataset draft that still
+                lists this upload will be refused when you make it.</p>}
               onDeleted={(_, result) => {
                 void client.invalidateQueries({ queryKey: temporaryUploadsKey });
                 void client.invalidateQueries({ queryKey: ["storage"] });
@@ -72,5 +74,6 @@ function WaitingUploads() {
         })}
       </ul>
     </> : null}
+    </div>
   </details>;
 }

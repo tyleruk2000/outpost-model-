@@ -172,7 +172,7 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
   const perItemUsers = preview?.items.some(item => item.used_by !== undefined) ?? false;
   const heldBack = !preview ? null : preview.items.length === 0 ? (emptyText ?? "Nothing to delete: it is already gone.")
     : preview.working ? `${preview.working}, so this cannot be deleted now. Wait for that to finish, then preview again.`
-    : users.length > 0 ? `Still used by ${users.join(", ")}. ${users.length === 1 ? "It points" : "They point"} at what is listed as evidence and would break without it, so it cannot be deleted until ${users.length === 1 ? "that is" : "those are"} deleted. Or keep it.`
+    : users.length > 0 ? `Still used by ${users.join(", ")}. ${users.length === 1 ? "That record points" : "Those records point"} at what is listed and would break without it, so it cannot be deleted until ${users.length === 1 ? "that one is" : "those are"} deleted first. Or keep it.`
     : null;
 
   return (
@@ -212,10 +212,10 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
                     <tr key={`${item.kind ?? ""}/${item.id}`}>
                       <th scope="row">
                         {item.name}
-                        {item.path ? <> <code className="confirm-deletion__path">{item.path}</code></> : null}
+                        {item.path ? <code className="confirm-deletion__path">{item.path}</code> : null}
                       </th>
-                      <td className="data-table__num">{sizeWords(item.files, item.bytes)}</td>
-                      {perItemUsers ? <td>{item.used_by?.length ? item.used_by.join(", ") : "Nothing"}</td> : null}
+                      <td className="data-table__num" data-label="Size">{sizeWords(item.files, item.bytes)}</td>
+                      {perItemUsers ? <td data-label="Still used by">{item.used_by?.length ? item.used_by.join(", ") : "Nothing"}</td> : null}
                     </tr>
                   ))}
                 </tbody>
@@ -223,8 +223,8 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
                   <tfoot>
                     <tr>
                       <th scope="row">Together</th>
-                      <td className="data-table__num">{sizeWords(preview.files, preview.bytes)}</td>
-                      {perItemUsers ? <td /> : null}
+                      <td className="data-table__num" data-label="Size">{sizeWords(preview.files, preview.bytes)}</td>
+                      {perItemUsers ? <td aria-hidden="true" /> : null}
                     </tr>
                   </tfoot>
                 ) : null}
