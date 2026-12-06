@@ -1,7 +1,7 @@
 /**
  * Saved records that have no row of their own under Stored items: knowledge practice
- * attempts, embedding corpora, and MiniLM exports, ONNX comparisons and older
- * development reports. Each group lists what is saved with the size measured now, what
+ * attempts, thinking runs, embedding corpora, and MiniLM exports, ONNX comparisons and
+ * older development reports. Each group lists what is saved with the size measured now, what
  * still uses it, and deletes one through the lab's shared deletion question
  * (components/ConfirmDeletion, server/modellab/deletion_kinds.py).
  */
@@ -21,6 +21,8 @@ export type CatalogueRow = { id: string; name: string; bytes: number; used_by: s
 const GROUPS = [
   { kind: "practice-attempt", title: "Knowledge practice attempts", where: "/knowledge/practice", place: "Knowledge, Practice",
     what: "Each Find passages or Compare local answers in the knowledge practice saves one attempt, so it can be reopened without running a model." },
+  { kind: "thinking-run", title: "Thinking runs", where: "/knowledge/thinking", place: "Knowledge, Thinking on and off",
+    what: "Each run of a question with thinking on or off saves the exact request, the streamed reply and its timings." },
   { kind: "embedding-corpus", title: "Embedding corpora", where: "/embeddings", place: "Embeddings",
     what: "Passages, questions and grades saved for training and testing an encoder, with any unsaved grading draft. A corpus a run trained on cannot be deleted while that run exists: the run's record points at it." },
   { kind: "minilm-file", title: "MiniLM exports, ONNX comparisons and older reports", where: "/embeddings", place: "Embeddings",

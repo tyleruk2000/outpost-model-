@@ -268,3 +268,48 @@ def _practice_catalogue(state) -> list[dict]:
 
 
 register(replace(KINDS["practice-attempt"], catalogue=_practice_catalogue))
+
+
+# ---------------------------------------------------------------- thinking runs
+# knowledge_bases/thinking/<id>.json (thinking/runs.py). A saved run is one record that
+# nothing else reads; a run in progress is saved only when it ends.
+
+def _thinking_listing(state, run_id: str) -> list[Item]:
+    from modellab.thinking.runs import load
+
+    if not _HEX32.fullmatch(run_id):
+        raise _unknown("thinking run", run_id)
+    try:
+        record = load(state.data_dir, run_id)
+        name = f"Thinking run of {record['model']['model']} on question {record['question']['id']}, thinking {'on' if record['think'] else 'off'}"
+    except LabError as error:
+        if error.status == 404:
+            raise _unknown("thinking run", run_id) from None
+        name = "Thinking run (it could not be verified)"
+    except (KeyError, TypeError):
+        name = "Thinking run (it could not be verified)"
+    return [Item("thinking run", run_id, name, ("knowledge_bases", "thinking", run_id + ".json"))]
+
+
+def _thinking_working(state, run_id: str) -> str | None:
+    return "A thinking run is in progress" if state.thinking_runs.active() else None
+
+
+def _thinking_catalogue(state) -> list[dict]:
+    from modellab import deletion
+
+    root = state.data_dir / "knowledge_bases" / "thinking"
+    rows = []
+    for path in sorted(root.glob("*.json")) if root.is_dir() and not root.is_symlink() else []:
+        if not _HEX32.fullmatch(path.stem):
+            continue
+        try:
+            item = deletion.measure(state.data_dir, _thinking_listing(state, path.stem)[0])
+        except LabError:
+            continue
+        if item is not None:
+            rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": []})
+    return rows
+
+
+register(Kind("thinking-run", "thinking run", _thinking_listing, working=_thinking_working, catalogue=_thinking_catalogue))
