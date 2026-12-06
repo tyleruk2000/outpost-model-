@@ -91,6 +91,13 @@ so a single Next token always computes everything; **Run 20** and the race show 
 reuse when the model can use it. Try a length that runs past the context and read
 the position counts alongside the measured times.
 
+In [Chat](http://127.0.0.1:8321/chat), **Generation speed** under a reply gives the
+time of its first step, which computes every prompt position it reads, beside the
+rate of the later steps, each of which computes only the newest token when the cache
+is used and the text still fits. The times are the server's own for each pass of the
+sampling loop. [Chat and generation](../chat-and-generation.md) says exactly what is
+timed.
+
 ![The inference view: computed and reused positions, and the race](../screenshots/explore-inference.png)
 
 ## Read it

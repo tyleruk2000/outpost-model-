@@ -113,6 +113,9 @@ Under a GPT run's loss chart, **What this loss measures** puts ln V for the run'
 vocabulary (the loss of a uniform guess, calculated) beside the first losses the run
 recorded, and points to the [embedding lab](../embedding-training.md), which trains
 with a different loss: a contrastive loss over cosine scores divided by a temperature.
+Below it, **Turn the loss back into a chance** takes the latest validation loss `L` and
+works out `e^−L`, the geometric mean of the probabilities the model gave the true next
+tokens on the held-back windows, and `e^L`, the perplexity.
 
 **Runs**, a run's page:
 
@@ -123,6 +126,9 @@ with a different loss: a contrastive loss over cosine scores divided by a temper
   A spike records a larger norm. Use the batch and loss readings to investigate why.
 - **Weights and gradients, layer by layer**: each parameter tensor's weight and gradient
   norm at every evaluation, and histograms of its numbers.
+- **Gradients by layer**, only for a run started with **Record gradients by layer** on
+  (it is off by default): the size of each layer's gradient after every update, drawn
+  beside the loss. [What it records and what it costs](../read-training-measurements.md#gradients-by-layer-live).
 - **Samples**: the text written at each evaluation, 200 tokens at temperature 0.8 from
   the same seed, so samples differ only because the model has changed.
 
