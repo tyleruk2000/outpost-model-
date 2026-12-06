@@ -307,3 +307,36 @@ test("keeps the embedding grading view within 390 px when text is wider", async 
   await check("grading view with a draft, the add form and the grade rule open");
   expect(wide).toEqual([]);
 });
+
+test("keeps the shared deletion question, Storage's other saved records and the waiting uploads within 390 px when text is wider", async ({ page, request }) => {
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  const corpus = await gradingCorpus(request);
+  const attempt = await request.post("/api/knowledge/practice/search", { data: { case_id: "follow-up" } });
+  expect(attempt.ok(), await attempt.text()).toBeTruthy();
+  const uploaded = await request.post("/api/uploads", { multipart: { file: { name: "A rather long harbour note waiting here.txt", mimeType: "text/plain", buffer: Buffer.from("Grey gulls.\n") } } });
+  expect(uploaded.ok(), await uploaded.text()).toBeTruthy();
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.goto("/storage");
+  const records = page.getByRole("region", { name: "Other saved records" });
+  await expect(records.getByText(/^Practice search for/)).toBeVisible();
+  await check("Storage with other saved records");
+  await records.getByRole("button", { name: /^Delete: Embedding corpus/ }).press("Enter");
+  await expect(page.getByRole("region", { name: /^Delete embedding corpus/ })).toBeFocused();
+  await check(`deletion question for corpus ${corpus.bundle_id}`);
+  await page.keyboard.press("Escape");
+  await records.getByRole("button", { name: /^Delete: Practice search for/ }).press("Enter");
+  const question = page.getByRole("region", { name: /^Delete practice search for/ });
+  await expect(question).toBeFocused();
+  await question.getByRole("button", { name: "Delete what is listed", exact: true }).press("Enter");
+  await expect(records.getByText(/^Deleted practice search for/)).toBeFocused();
+  await check("Storage after a deletion");
+  await page.goto("/datasets");
+  await page.getByRole("button", { name: "Import ZIP", exact: true }).press("Enter");
+  await page.getByText("Temporary uploads on this computer", { exact: true }).click();
+  await page.getByRole("button", { name: "Delete the upload A rather long harbour note waiting here.txt", exact: true }).press("Enter");
+  await expect(page.getByRole("region", { name: "Delete the temporary upload “A rather long harbour note waiting here.txt”?" })).toBeFocused();
+  await check("temporary upload deletion question");
+  expect(wide).toEqual([]);
+});
