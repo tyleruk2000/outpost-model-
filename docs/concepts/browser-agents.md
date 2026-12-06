@@ -105,7 +105,9 @@ When one reply asks for several actions, **Several actions in one reply** decide
 
 **Steps allowed** is the most model calls a run may make (1 to 20, 12 by default). A model
 asking for the same action on the same page again is marked "same as before". A run that
-spends its budget ends without the model saying it is done, and fails the check.
+spends its budget ends without the model saying it is done. The check is still applied to
+the shop as the run left it, so a run that reached the right page and then went round in a
+loop passes; one that was stuck short of the goal fails.
 
 ## How fast the context grows
 
