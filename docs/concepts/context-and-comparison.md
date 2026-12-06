@@ -62,8 +62,14 @@ template:
    branch by branch, remembering which part of the request each run of characters came
    from. It does this only for the template it checked; for any other model the sizes
    stay in bytes.
-3. **Each token is credited to a part** by where its first character lies.
-4. **The total is checked against Ollama's.** On the owner's Mac with Ollama 0.40.16
+3. **Each token is credited to a part** by where its first character lies. A token can
+   run across the end of one part into the next; the screen says how many did.
+4. **The total is checked against Ollama's**, but only when the model file the lab
+   counted with is the one the recording names: the recorder keeps the digest Ollama
+   listed for the tag when the session started, and the lab compares it with the digest
+   the tag points to now. When they differ, or the recording has none, the screen says
+   the count was made with the model now installed under the tag and shows the two
+   numbers side by side rather than as a check. On the owner's Mac with Ollama 0.40.16
    (6 December 2026), a request with a system message "You answer briefly." and one
    question, thinking off, came to 35 tokens by both counts. Requests with earlier
    turns, passages, a tool call and result, thinking text and non-English text also
@@ -78,22 +84,39 @@ Two things did not match at first, and both are in the screen's wording:
 - **Tool definitions.** Ollama writes each tool into the prompt in a form the lab could
   not reproduce: none of the forms tried gave Ollama's counts. So the lab does not
   count tool definitions itself. It counts everything else, and the tools' share is
-  Ollama's total minus that. For the authored return-desk request in the lab's tests,
+  Ollama's total minus that, which also holds the template's own instructions for using
+  tools (the text from "# Tools" to the `<tool_call>` example), not only the
+  definitions. For the authored return-desk request in the lab's tests,
   Ollama reported 555 prompt tokens and the lab counted 384 outside the tool list, so
   the one tool definition with its wrapping took 171. The same tool in a second request
   came to 171 again.
 
+**Very long requests.** Counting is bounded: a rebuilt prompt longer than 300,000
+characters is not counted, and the screen says it is too long to count here while still
+showing Ollama's own total. The slowest text to count is one unbroken run (such as
+spaces or a single long word); on the owner's Mac (6 December 2026) 200,000 such
+characters took about 0.6 seconds, ordinary prose about a tenth of that.
+
 ## What can be cut, and by whom
 
-Outpost decides what to send before the request exists. At the pinned revision it keeps
-at most 12 passages and about 6,000 characters of passage text, and can leave older
-messages of a long conversation out
-([`apps/server/src/modules/retrieval/index.ts`](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/apps/server/src/modules/retrieval/index.ts)).
+Outpost decides what to send before the request exists. In chat, Outpost keeps at most
+5 passages (24 when the question is limited to chosen documents) and the passage text
+its `answers.contextChars` setting allows (6,000 characters by default; the first
+passage is kept even when it alone is longer), and can leave older messages of a long
+conversation out. This was read from Outpost's `apps/server/src/modules/chat/run.ts`
+(`CHAT_PASSAGES`, which is `ANSWER_PASSAGES` in `answers/index.ts`),
+`retrieval/index.ts` (the assembler; its own default of 12 passages is not the one chat
+uses) and `settings/service.ts`, in the Outpost checkout beside the lab at commit
+`ddee6baf25e923bf90b41a313a6de29c37dd9138` (6 December 2026; its working tree had
+changes only outside those files). A later Outpost may differ.
 Whatever it left out never reaches the recorder. Outpost also sends `truncate: false`
 and `shift: false`; its code says this makes a prompt that does not fit be refused
 rather than cut
 ([`provider.ts`](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/apps/server/src/modules/answers/provider.ts)).
-Ollama's chat API page does not document those two fields. The context view shows
+Ollama's chat API page does not document those two fields, and Ollama does not report
+whether it cut a prompt: its `prompt_eval_count` is counted after any cutting. So the
+screen compares the larger of the lab's count and Ollama's with the window, and says
+whether the recorded request sent `truncate: false`. The context view shows
 the request's window (`options.num_ctx`), the prompt's share of it and the reply limit
 (`num_predict`) on one bar, because the prompt and the reply share the window.
 
@@ -101,15 +124,42 @@ the request's window (`options.num_ctx`), the prompt's share of it and the reply
 
 A **case set** freezes recorded turns: for each, the exact bytes of the request that
 produced the answer, with their SHA-256, the recorded model and digest, Outpost's
-revision and the settings. A **replay** sends those bytes to another installed model
-with one field changed: `model`. Everything Outpost decided (instructions, passages,
-history, tools, temperature) stays the same, so a different reply comes from the model,
-or from sampling, since Outpost asks for some randomness.
+revision and the settings. A **replay** sends that request to another installed model
+with its `model` field changed. Everything Outpost decided (instructions, passages,
+history, tools, options such as temperature) stays the same. What is not the same,
+from the code (`replay.py`):
+
+- The lab reads the saved JSON and writes it out again, compact and in the same field
+  order, so the bytes sent and their SHA-256 differ from the recorded request even
+  before the model changes. The exact bytes sent are kept.
+- The HTTP headers are the lab's and its HTTP library's, not Outpost's.
+- The lab adds no seed and no `keep_alive`: sampling and how long a model stays loaded
+  are whatever the recorded request said, or Ollama's defaults. The screen quotes the
+  recorded temperature and seed.
+- The requests go model by model: every case to the first model, then every case to
+  the next. A model's first case may include loading it, and later cases can reuse
+  prompt work Ollama kept from the case before; Ollama reports that as
+  `prompt_eval_cached_count`, which the screen shows. A reply where loading is a quarter
+  or more of its time is marked "includes loading the model" (the same rule as the
+  thinking lesson). The person can choose to send each model one loading request first
+  (no messages, the first case's options); it is off by default, and when chosen it is
+  saved with the comparison, with its exact bytes.
+
+Starting a comparison needs `MODELLAB_OLLAMA_LOCAL_ONLY=1`. That setting is the
+operator's own statement that their Ollama keeps requests on this machine; the lab does
+not check it.
 
 For each case and model the lab saves the exact request and response bytes, and shows
-the reply, the thinking text if any, Ollama's `prompt_eval_count`, `eval_count` and
+the reply, the thinking text if any, Ollama's `prompt_eval_count` (and the cached part
+of it), `eval_count` (which counts thinking and reply tokens together) and
 `load_duration`, the lab's own time to the first token and to the last byte, and the
 memory Ollama's `/api/ps` reported holding for the model afterwards.
+
+Case sets and comparisons are copies of recorded requests, which can hold passages
+from private documents. They are kept in the lab's data folder under `outpost_chat/`,
+listed on the Storage page, and deleted on the Compare models screen (a case set with
+its comparisons, or one comparison) after a preview of what goes, or by a full data
+reset.
 
 **Grading.** Outpost keeps its own evaluation questions in
 `apps/server/test/eval/questions.ts`: 45 at the revision read, each naming the passage
@@ -118,7 +168,21 @@ library does not answer it. The lab reads that file (and `library.ts` for docume
 titles) without changing anything, and re-implements Outpost's judge
 (`apps/server/test/eval/judge.ts`); Outpost's own judge tests are repeated against the
 lab's copy. When a recorded question is word for word one of Outpost's, its replies are
-graded by Outpost's rules. Any other case waits for your grade: the lab does not guess.
+graded by that re-implementation, and every verdict on the screen says so. Any other
+case waits for your grade: the lab does not guess.
+
+Outpost's patterns are JavaScript regular expressions, and judge.ts runs `says` and
+`mustNotSay` case-insensitively and each `holds` with its own flags (none in Outpost's
+file, so case matters). Python's regular expressions differ (JavaScript's `\s` matches
+Unicode spaces while its `\d`, `\w` and `\b` are ASCII, for example), so the lab
+rewrites each pattern construct by construct and refuses, naming it, any construct it
+does not translate; such a reply is left for the person to grade. On Outpost's 58
+patterns at commit `ddee6baf25e9` and 3,000 generated texts, the rewritten patterns gave
+the same answer as Node on every one. The lab also records Outpost's git commit and
+whether its working tree was clean when it read the questions (git is asked read only,
+without taking its index lock). One difference remains: Outpost's evaluation lists the
+passages from its answer's `sources` event, and a replay has none, so the lab lists them
+from the request's own passage header lines.
 Outpost's 17 tool questions are left out, because they are judged over several tool
 rounds and a replay is one request.
 
@@ -152,7 +216,10 @@ flowchart TD
 1. Tick recorded turns and choose **Freeze into a case set**.
 2. **Find installed models**, tick two or more, and **Run comparison**.
 3. Read the replies side by side, grade the ones without an Outpost rule, and read
-   **A gap worth taking further**.
+   **A gap worth taking further**. It keeps three groups apart: replies the rule found
+   wrong although the answering passage was in the request, answers to questions the
+   library does not answer, and replies you graded wrong (for which the lab has not
+   checked what the request carried).
 
 Things to look for: how small a share of the context the question itself is; whether a
 reply cites a passage that does not support it (the rules cannot tell; you can); how

@@ -2060,23 +2060,27 @@ and [context and model comparison](concepts/context-and-comparison.md).
 
 ### Evaluation set (case set, frozen case set)
 
-A fixed list of inputs, each with a way to tell a right reply from a wrong one, run
-on every model or change being compared so the results can be set side by side.
+A fixed list of inputs, run on every model or change being compared so the results can
+be set side by side, usually each with a way to tell a right reply from a wrong one.
 Outpost keeps one for its answers (`apps/server/test/eval/questions.ts` in the Outpost
-repository). In the lab a case set freezes recorded Outpost requests byte for byte.
+repository). In the lab a case set freezes recorded Outpost requests byte for byte; a
+case whose question has none of Outpost's rules is graded by the person instead.
 See [context and model comparison](concepts/context-and-comparison.md).
 
 ### Request replay (replay)
 
-Sending a saved request again with one field changed, here the model, so that any
-difference in the reply comes from that field or from sampling. See
+Sending a saved request again with one field changed, here the model, so that a
+difference in the reply comes from that field or from sampling. The lab's replay also
+writes the JSON out afresh (so its bytes differ) and uses its own HTTP headers. See
 [context and model comparison](concepts/context-and-comparison.md).
 
 ### GGUF
 
-The single-file model format Ollama and llama.cpp run: a header, named settings
-(including the whole tokeniser: its tokens, their types and its merges), then the
-weights. Source: the GGUF specification
+The single-file model format Ollama and llama.cpp run: a header, named settings, a
+description of each tensor (its name, shape, type and where its data starts), then the
+weights. The settings can include the whole tokeniser (its tokens, their types and its
+merges); the specification does not require them, but the Qwen3 files Ollama runs carry
+them. Source: the GGUF specification
 (https://github.com/ggml-org/ggml/blob/master/docs/gguf.md). The lab reads only the
 settings, to count tokens as the model does. See
 [context and model comparison](concepts/context-and-comparison.md).
