@@ -31,3 +31,8 @@
 .neuron-bars__track i { position: absolute; top: 20%; height: 60%; }
 .neuron-bars__track .positive { left: 50%; background: var(--diverge-pos-4); }
 .neuron-bars__track .negative { right: 50%; background: var(--diverge-neg-4); }
+.neuron-gelu { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: var(--space-4); align-items: start; margin: 0; }
+.neuron-gelu figcaption { display: grid; gap: var(--space-2); }
+.neuron-gelu figcaption p { margin: 0; max-inline-size: var(--measure); }
+.neuron-gelu code { overflow-wrap: anywhere; }
+@media (max-width: 40rem) { .neuron-gelu { grid-template-columns: minmax(0, 1fr); } }

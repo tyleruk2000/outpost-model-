@@ -201,3 +201,15 @@ it("offers retry without a cached experiment when the first run list fails", asy
   expect(screen.queryByText(/last run list/)).toBeNull();
   expect(screen.queryByRole("combobox", { name: "Run" })).toBeNull();
 });
+
+it("writes out the GELU step with the returned numbers and draws the curve with the neuron's point", async () => {
+  fakeFetch({ "/api/runs": { body: [run] }, [path]: { body: answer } });
+  renderWithApp(<CheckpointLesson />);
+  await userEvent.type(await screen.findByRole("textbox", { name: "Prompt" }), "a b");
+  await userEvent.click(screen.getByRole("button", { name: "Calculate" }));
+  expect(await screen.findByText("2 × Φ(2) = 2 × 0.97725 = 1.9545")).toBeVisible();
+  expect(screen.getByText("1.9545", { selector: "code" })).toBeVisible();
+  expect(screen.getByRole("img", { name: /GELU curve.*input 2 and output 1\.9545/ })).toBeVisible();
+  expect(screen.getByRole("link", { name: "GELU" })).toHaveAttribute("href", expect.stringContaining("glossary"));
+  expect(screen.getByText(/Each input is one of the 2 numbers that stand for "�" .*after attention and layer normalisation/)).toBeVisible();
+});

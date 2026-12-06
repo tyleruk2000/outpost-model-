@@ -1,0 +1,8 @@
+.function-curve { inline-size: 100%; max-inline-size: 18rem; block-size: auto; }
+.function-curve__line { fill: none; stroke: var(--series-1); stroke-width: 2; }
+.function-curve__axis { stroke: var(--chart-axis); stroke-width: 1; }
+.function-curve__grid { stroke: var(--chart-grid); stroke-width: 1; }
+.function-curve__guide { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 3; }
+.function-curve__point { fill: var(--series-2); stroke: var(--surface-panel); stroke-width: 1.5; }
+.function-curve__tick { fill: var(--ink-2); font: var(--text-xs) var(--font-mono); }
+.function-curve__label { fill: var(--ink-2); font: var(--text-xs) var(--font-sans); }

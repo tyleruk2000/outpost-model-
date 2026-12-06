@@ -14,9 +14,44 @@ import { TokenStrip } from "../../components/TokenStrip";
 import { savedSteps } from "../explore/state";
 import { runPath } from "../runs/queries";
 import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
+import { guideHref } from "../guides/guideSlugs";
+import { FunctionCurve } from "./FunctionCurve";
 
 function compact(value: number) {
   return Number(value.toPrecision(6)).toString();
+}
+
+/** erf by Abramowitz and Stegun 7.1.26: absolute error below 1.5e-7, enough for six figures. */
+function erf(x: number) {
+  const sign = Math.sign(x), z = Math.abs(x), t = 1 / (1 + 0.3275911 * z);
+  const poly = ((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592;
+  return sign * (1 - poly * t * Math.exp(-z * z));
+}
+
+/** Φ(x): the share of a standard normal distribution below x. */
+export function normalBelow(x: number) {
+  return (1 + erf(x / Math.SQRT2)) / 2;
+}
+
+export function gelu(x: number) {
+  return x * normalBelow(x);
+}
+
+/** The GELU step written out with this neuron's numbers, and the curve with its point. */
+function GeluCheck({ before, after }: { before: number; after: number }) {
+  const share = normalBelow(before);
+  const low = Math.min(-3, Math.floor(before) - 1), high = Math.max(3, Math.ceil(before) + 1);
+  return <figure className="neuron-gelu">
+    <FunctionCurve fn={gelu} domain={[low, high]} point={{ x: before, y: after }} xLabel="Linear result (input to GELU)" yLabel="GELU output"
+      xTicks={[low, 0, high]} yTicks={[0, Math.ceil(gelu(high))]}
+      description={`The GELU curve from ${low} to ${high}, with this neuron's point at input ${compact(before)} and output ${compact(after)}.`} />
+    <figcaption>
+      <p><strong>Check the last step by hand.</strong> <Link to={guideHref("docs/glossary.md", "gelu")}>GELU</Link> multiplies its input by Φ, the share of a bell-shaped (standard normal) distribution that lies below that input: <code>GELU(x) = x × Φ(x)</code>.</p>
+      <p><code>{compact(before)} × Φ({compact(before)}) = {compact(before)} × {compact(share)} = {compact(before * share)}</code>. The model returned <code>{compact(after)}</code>.</p>
+      <p>The dot is this neuron. Left of zero the output stays between about −0.17 and 0, so a negative result is mostly switched off; far right of zero the output is close to the input.</p>
+      <p className="note">Φ here is calculated in your browser with a standard approximation, so the last digit can differ. The model uses PyTorch’s exact GELU.</p>
+    </figcaption>
+  </figure>;
 }
 
 function CalculationResult({ result }: { result: NeuronCalculation }) {
@@ -41,8 +76,9 @@ function CalculationResult({ result }: { result: NeuronCalculation }) {
       { label: "Apply GELU", detail: `The curve transforms that result into the neuron’s output, ${compact(result.activation)}.`,
         why: "The curve dampens negative values and lets large positive ones through. A straight line cannot do both." },
     ]} />
+    <GeluCheck before={result.pre_activation} after={result.activation} />
     <figure className="neuron-bars">
-      <figcaption><strong>Largest contributions to the sum</strong><br />{largest.length} of {products.length} products, ordered by size. Negative values extend left of zero and positive values extend right.</figcaption>
+      <figcaption><strong>Largest contributions to the sum</strong><br />Each input is one of the {dimensions.input_width} numbers that stand for {JSON.stringify(result.tokens[position]!.text)} at this point in the model, after attention{result.uses_layer_norm ? " and layer normalisation" : ""}. Each bar is that number times this neuron’s weight for it. {largest.length} of {products.length} products, ordered by size. Negative values extend left of zero and positive values extend right.</figcaption>
       <ol>{largest.map(({ index, value }) => <li key={index}>
         <span>Input {index}</span>
         <span className="neuron-bars__track" aria-hidden="true"><i className={value < 0 ? "negative" : "positive"}
