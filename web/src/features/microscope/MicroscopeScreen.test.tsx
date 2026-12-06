@@ -3,13 +3,14 @@ import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunInfo } from "../../api/types";
 import { appRoutes } from "../../app/routes";
 import { fakeEventSource, fakeFetch, type Route, type Routes } from "../../test/fakes";
 import { testQueryClient } from "../../test/render";
 import { catalogueFixture } from "./architecture/architectureFixtures";
 import { BUSY_RETRY_DELAYS_MS, useSavedObservations } from "./useSavedObservations";
+import { FRAME_MS } from "../runs/Scrubber";
 import { expectEveryControlExplained } from "../../test/explained";
 
 const id = "0123456789ab";
@@ -81,6 +82,15 @@ const BUSY_READS = BUSY_RETRY_DELAYS_MS.length + 1;
 const BUSY_WAIT_MS = BUSY_RETRY_DELAYS_MS.reduce((total, delay) => total + delay, 0);
 /** Run fake timers forward, letting each read settle between them. */
 const flush = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+// The route's screen and the glossary its terms link to are loaded on demand. Under Vitest
+// each first load transforms and evaluates the module graph in this worker, which took up
+// to about a second on a busy two-core runner: charged to the first test's wait, or, for a
+// load a finished test started, to whichever test the worker was running when it settled.
+// Loading both once here keeps every test's wait for what the screen itself does.
+beforeAll(async () => {
+  await Promise.all([import("./MicroscopeScreen"), import("../guides/guideGlossary")]);
+});
 
 beforeEach(() => {
   fakeEventSource();
@@ -1152,7 +1162,10 @@ it("keeps playing an explicitly pinned snapshot when a full save also occupies t
   const play = await screen.findByRole("button", { name: "Play saved steps" });
   await waitFor(() => expect(play).toBeEnabled());
   await user.click(play);
-  await waitFor(() => expect(requests.some(request => request.step === 3 && request.format === "snapshot")).toBe(true));
+  // Playback holds each save on screen for FRAME_MS before it reads the next, so the default
+  // one-second wait left a tenth of a second for the read itself.
+  await waitFor(() => expect(requests.some(request => request.step === 3 && request.format === "snapshot")).toBe(true),
+    { timeout: FRAME_MS + 2500 });
   expect(await screen.findByRole("heading", { name: "Finished model — saved step 6" }, { timeout: 4300 })).toBeVisible();
 }, 6000);
 
