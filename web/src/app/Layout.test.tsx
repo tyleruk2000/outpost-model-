@@ -195,6 +195,18 @@ describe("Layout", () => {
     expect(device).toHaveAttribute("title", "PyTorch 2.9.0; available: mps, cpu; 4 CPU threads");
   });
 
+  it("links the device to its glossary entry, says what it is in words, and explains the numbered menu", async () => {
+    fakeFetch({ "/api/system": { body: { ...system, machine: "learning-machine" } }, "/api/runs": { body: [] } });
+    renderLayout();
+    const link = (await screen.findByText("mps")).closest("a") as HTMLElement;
+    expect(link).toHaveAttribute("href", "/guides/glossary#device-device");
+    expect(link).toHaveAccessibleName("Device mps: where the lab does its arithmetic, a Mac's graphics processor. Opens the glossary entry.");
+    const { glossaryAnchor } = await import("../features/guides/guideGlossary");
+    expect(glossaryAnchor("Device")).toBe("device-device");
+    expect(screen.getByText("Computer")).toBeVisible();
+    expect(screen.getByText("Numbered: the six steps of making and using a model, in order. The rest are tools.")).toBeVisible();
+  });
+
   it("says when no run is training", async () => {
     fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [run({})] } });
     renderLayout();

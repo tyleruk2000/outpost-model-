@@ -19,6 +19,7 @@ import { clearLesson, readLesson, subscribeLesson } from "../features/follow/ses
 import { AccessPage } from "../features/access/AccessPage";
 import { clearChatHandoff, readChatHandoffKey, revokeUnrelatedChatHandoff } from "../features/chat/chatHandoff";
 import { ControlHelp, useExplained } from "../components/ControlHelp";
+import { guideHref } from "../features/guides/guideSlugs";
 import { HardwareMeter } from "./HardwareMeter";
 import { currentNavItem, navItems } from "./nav";
 import { applyTheme, storedTheme, THEME_CHOICES, type ThemeChoice } from "./theme";
@@ -86,13 +87,27 @@ function DeviceBadge() {
     const threads = `${system.data.threads} CPU thread${system.data.threads === 1 ? "" : "s"}`;
     title = `PyTorch ${system.data.torch_version}; available: ${system.data.devices.join(", ")}; ${threads}`;
   }
-  return (
+  if (!system.data) return (
     <div className={`header-item${system.isError ? " header-item--error" : ""}`} title={title}>
       <span className="header-item__label">{system.isError ? "Server" : "Device"}</span>
       <span className="header-item__value">{value}</span>
     </div>
   );
+  // The words for each device follow the glossary's "Device" entry, which the badge opens.
+  return (
+    <Link className="header-item header-item--link" to={guideHref("docs/glossary.md", "device-device")} title={title}>
+      <span className="header-item__label">Device</span>{" "}
+      <span className="header-item__value">{value}</span>
+      <span className="visually-hidden">: where the lab does its arithmetic, {DEVICE_WORDS[value] ?? value}. Opens the glossary entry.</span>
+    </Link>
+  );
 }
+
+const DEVICE_WORDS: Record<string, string> = {
+  cpu: "the computer's main processor",
+  mps: "a Mac's graphics processor",
+  cuda: "an NVIDIA graphics card",
+};
 
 const STATUS_LABELS: Record<string, string> = { running: "Running", paused: "Paused", queued: "Queued" };
 
@@ -193,7 +208,10 @@ function LabLayout() {
           Model lab
         </Link>
         <div className="shell__status">
-          {system.data?.machine && <span className="machine-name" title={system.data.machine}>{system.data.machine}</span>}
+          {system.data?.machine && <span className="header-item" title="The name of the computer this lab runs on">
+            <span className="header-item__label">Computer</span>
+            <span className="machine-name" title={system.data.machine}>{system.data.machine}</span>
+          </span>}
           {system.data?.network && <span className="header-item__label">Network mode</span>}
           <LiveConnectionNotice />
           <ActiveRun readOnly={readOnly} />
@@ -203,6 +221,8 @@ function LabLayout() {
         <ThemeSwitch />
       </header>
       <nav className="shell__nav" aria-label="Main">
+        <div>
+        <p className="shell__nav-caption">Numbered: the six steps of making and using a model, in order. The rest are tools.</p>
         <ol className="nav-list">
           {navItems.map((item, index) => (
             <li key={item.path}>
@@ -218,6 +238,7 @@ function LabLayout() {
             </li>
           ))}
         </ol>
+        </div>
         {system.data ? (
           <p className="shell__data-dir" title="Where the lab keeps its local files">
             <span className="shell__data-label">Data folder</span>

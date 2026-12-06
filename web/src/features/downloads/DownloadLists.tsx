@@ -96,6 +96,10 @@ export function DownloadGroups({ lists }: { lists: DownloadLists }) {
       <h2 id="downloads-in-progress" tabIndex={-1} ref={progressHeading}>In progress</h2>
       {lists.in_progress.length > 0 && <p className="dl-meta">Each row follows one file from its source to the lab. A filled bar shows received bytes out of the expected size. The status tells you whether the file still has checks to finish.</p>}
       <Rows downloads={lists.in_progress} empty="Nothing is downloading or waiting to download." onLeaveGroup={() => progressHeading.current?.focus()} />
+      {lists.in_progress.length === 0 && <p className="dl-meta">Most datasets never use this queue. A download starts only
+        when a dataset needs a file larger than the 50 MB the lab fetches in one go (from a web address, a public text or
+        Hugging Face) and you confirm its size, or when you send a file to a storage location other than the lab data
+        folder. Start one from <Link to="/datasets">Datasets</Link> with New dataset.</p>}
     </section>
     <section className="dl-section" aria-labelledby="download-attention">
       <h2 id="download-attention" tabIndex={-1} ref={attentionHeading}>Needs attention</h2>

@@ -98,6 +98,13 @@ describe("Downloads and tasks", () => {
     expect(await screen.findByText("No tasks under way")).toBeVisible();
   });
 
+  it("says, when nothing is downloading, exactly when a download would start and where to start one", async () => {
+    open({ "/api/downloads": { body: { ...lists, in_progress: [] } } });
+    const queue = await screen.findByRole("region", { name: "In progress" });
+    expect(within(queue).getByText("Nothing is downloading or waiting to download.")).toBeVisible();
+    expect(within(queue).getByText(/A download starts only\s+when a dataset needs a file larger than the 50 MB the lab fetches in one go/)).toBeVisible();
+    expect(within(queue).getByRole("link", { name: "Datasets" })).toHaveAttribute("href", "/datasets");
+  });
   it("explains transfer slots, the shared cap and dataset preparation without saving a draft", async () => {
     const requests = open();
     const user = userEvent.setup();
