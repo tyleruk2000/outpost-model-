@@ -1,7 +1,6 @@
 {
  "web/src/features/datasets/ArchiveUpload.tsx :: ArchiveUpload :: button :: Select all readable files": { "count": 1, "reason": "selection", "why": "Ticks every readable file in the ZIP list; nothing is copied until the Add button." },
  "web/src/features/datasets/ArchiveUpload.tsx :: ArchiveUpload :: button :: Clear selection": { "count": 1, "reason": "selection", "why": "Clears every tick in the ZIP list; nothing is copied or removed." },
- "web/src/features/datasets/DatasetBuild.tsx :: DatasetActions :: button :: Keep dataset": { "count": 1, "reason": "disclosure", "why": "Closes the deletion question without deleting anything." },
  "web/src/features/datasets/DatasetList.tsx :: DatasetList :: button :: New dataset": { "count": 1, "reason": "disclosure", "why": "Opens the empty new dataset form; nothing is sent until Make dataset." },
  "web/src/features/datasets/DatasetList.tsx :: DatasetList :: button :: Try the built-in sample": { "count": 1, "reason": "disclosure", "why": "Opens the new dataset form with the built-in sample already added; nothing is sent until Make dataset." },
  "web/src/features/datasets/DatasetOrigins.tsx :: VisitedPages :: button :: Show more pages": { "count": 1, "reason": "paging", "why": "Shows 25 more of the visited pages already loaded with the dataset." },

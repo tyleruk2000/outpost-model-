@@ -700,3 +700,61 @@ def _tokeniser_delete(state, items: list[Item]) -> None:
 
 register(Kind("tokeniser", "tokeniser", _tokeniser_listing, working=_tokeniser_working, lock=_tokeniser_lock,
               delete=_tokeniser_delete, staging=(("tokenisers",),)))
+
+
+# ---------------------------------------------------------------- datasets
+# datasets/<id>/ (datasets/store.py). Tokenisers fitted on it and runs that train on it
+# name it (`store._users`), so a dataset is kept while one of them exists. Removal is the
+# datasets' own `delete_dataset`, which checks everything again and also removes the
+# dataset's token files on named locations and forgets its downloads. A dataset folder
+# replaced by a link is refused by the preview (`measure`), as every kind's link is.
+
+def _dataset_listing(state, dataset_id: str) -> list[Item]:
+    from modellab.datasets import store
+
+    if not re.fullmatch(r"[0-9a-f]{12}", dataset_id):
+        raise _unknown("dataset", dataset_id)
+    try:
+        name = f"Dataset “{store.read_dataset(state.data_dir, dataset_id).name}”"
+    except LabError as error:
+        if error.status == 404:
+            raise _unknown("dataset", dataset_id) from None
+        name = f"Dataset {dataset_id} (its record could not be read)"
+    users = tuple(store._users(state.data_dir, dataset_id))
+    return [Item("dataset", dataset_id, name, ("datasets", dataset_id), used_by=users)]
+
+
+def _dataset_working(state, dataset_id: str) -> str | None:
+    from pathlib import Path
+
+    from modellab.datasets import store
+    from modellab.datasets.encoded import is_encoding
+
+    if store.conversion_state(state.data_dir, dataset_id) == {"state": "converting"}:
+        return "This dataset is being converted to records"
+    try:
+        if store.read_dataset(state.data_dir, dataset_id).status == "building":
+            return "This dataset is still being made"
+    except LabError:
+        pass
+    if store._readers[(Path(state.data_dir).resolve(), dataset_id)] or is_encoding(state.data_dir, dataset_id):
+        return "A task is using this dataset"
+    return None
+
+
+def _dataset_lock(state, dataset_id: str):
+    # So a build cannot finish into the folder, and no reader starts, while it is removed.
+    from modellab.datasets import builds
+
+    return builds._builds_lock
+
+
+def _dataset_delete(state, items: list[Item]) -> None:
+    from modellab.datasets import store
+
+    for item in items:
+        store.delete_dataset(state.data_dir, item.id)
+
+
+register(Kind("dataset", "dataset", _dataset_listing, working=_dataset_working, lock=_dataset_lock,
+              delete=_dataset_delete, staging=(("datasets",),)))

@@ -244,19 +244,20 @@ describe("Storage", () => {
     expect(await screen.findByText("No stored items")).toBeVisible();
     expect(screen.getByText("No archive folder set.")).toBeVisible();
   });
-  it("keeps the delete question and keyboard focus when an item is in use", async () => {
+  it("keeps a dataset a run uses, naming the run, with the delete out of reach", async () => {
     const user = userEvent.setup();
-    const dataset = { type: "dataset", id: "corpus", name: "My corpus", bytes: 200, archived: false };
+    const dataset = { type: "dataset", id: "c0ffee000000", name: "My corpus", bytes: 200, archived: false };
     open({ "/api/storage": { body: { ...storage, items: [dataset] } },
-      "DELETE /api/datasets/corpus": { status: 409, body: { error: { code: "dataset_in_use", message: "A run uses this dataset.", hint: "Keep its training text." } } } });
+      "/api/deletions/dataset/c0ffee000000": { body: { items: [{ id: dataset.id, kind: "dataset", name: "Dataset “My corpus”", path: "datasets/c0ffee000000",
+        files: 3, bytes: 200, used_by: ["run fedcba987654"] }], files: 3, bytes: 200, used_by: [], working: null, token: "1.d", finished: [] } } });
     const row = within(await screen.findByRole("group", { name: dataset.name }));
     await user.click(row.getByRole("button", { name: "Delete" }));
-    const confirm = row.getByRole("button", { name: "Confirm deletion" });
-    await user.tab();
-    expect(confirm).toHaveFocus();
-    await user.keyboard("{Enter}");
-    expect(await row.findByText("Keep its training text.")).toBeVisible();
-    expect(confirm).toHaveFocus();
+    const question = await row.findByRole("region", { name: "Delete this dataset?" });
+    expect(question).toHaveFocus();
+    expect(within(question).getByText(/^Still used by run fedcba987654\./)).toBeVisible();
+    expect(within(question).getByText(/token files and downloaded payloads/)).toBeVisible();
+    expect(within(question).getByRole("button", { name: "Delete what is listed" })).toBeDisabled();
+    expectEveryControlExplained();
   });
   it("deletes a tokeniser through the shared preview, which names a run that uses it", async () => {
     const user = userEvent.setup();

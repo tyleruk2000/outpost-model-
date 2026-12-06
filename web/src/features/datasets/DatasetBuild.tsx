@@ -5,6 +5,7 @@ import { api, ApiError } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { DatasetInfo, DatasetWorkEvent } from "../../api/types";
 import { formatCount } from "../../components/format";
+import { ConfirmDeletion, serverDeletion } from "../../components/ConfirmDeletion";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { datasetQuery, datasetsQuery } from "./queries";
@@ -32,42 +33,34 @@ export function BuildProgress({ id }: { id: string }) {
 export function DatasetActions({ dataset }: { dataset: DatasetInfo }) {
   const client = useQueryClient();
   const navigate = useNavigate();
-  const [confirming, setConfirming] = useState(false);
-  const keep = useRef<HTMLButtonElement>(null);
-  const remove = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (confirming) keep.current?.focus(); }, [confirming]);
+  // A deletion that finishes after the person has left this page does not take them back.
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const deletion = serverDeletion("dataset", dataset.id);
+  const forget = () => {
+    client.removeQueries({ queryKey: datasetQuery(dataset.id).queryKey });
+    void client.invalidateQueries({ queryKey: ["storage"] });
+    client.setQueryData<DatasetInfo[]>(datasetsQuery.queryKey, (list) => list?.filter((item) => item.id !== dataset.id));
+    void client.invalidateQueries({ queryKey: datasetsQuery.queryKey, exact: true });
+  };
   const change = useMutation({
     // Retrying a failed build can fetch its sources. Only do so when the person asks.
     networkMode: "always",
     retry: false,
-    mutationFn: async (action: "cancel" | "retry" | "delete") => {
+    mutationFn: async (action: "cancel" | "retry") => {
       const path = `/api/datasets/${encodeURIComponent(dataset.id)}`;
-      if (action === "delete") {
-        await api.delete(path);
-        return null;
-      }
       return api.post<DatasetInfo>(`${path}/${action}`);
     },
     onSuccess: (updated) => {
-      if (updated) {
-        const key = datasetQuery(dataset.id).queryKey;
-        client.setQueryData(key, updated);
-        // A short retry can finish and publish its last event before the POST response arrives.
-        if (updated.status === "building") void client.invalidateQueries({ queryKey: key, exact: true });
-      } else {
-        client.removeQueries({ queryKey: datasetQuery(dataset.id).queryKey });
-        void client.invalidateQueries({ queryKey: ["storage"] });
-      }
+      const key = datasetQuery(dataset.id).queryKey;
+      client.setQueryData(key, updated);
+      // A short retry can finish and publish its last event before the POST response arrives.
+      if (updated.status === "building") void client.invalidateQueries({ queryKey: key, exact: true });
       client.setQueryData<DatasetInfo[]>(datasetsQuery.queryKey, (list) =>
-        list?.flatMap((item) => item.id !== dataset.id ? [item] : updated ? [updated] : []));
+        list?.map((item) => item.id !== dataset.id ? item : updated));
       void client.invalidateQueries({ queryKey: datasetsQuery.queryKey, exact: true });
     },
   });
-  function keepDataset() {
-    setConfirming(false);
-    change.reset();
-    requestAnimationFrame(() => remove.current?.focus());
-  }
   return <div className="dataset-controls">
     {dataset.status === "building" ?
       <Explained action="datasets.build.cancel">
@@ -78,23 +71,16 @@ export function DatasetActions({ dataset }: { dataset: DatasetInfo }) {
           <Explained action="datasets.build.retry">
             {control => <button {...control} className="button" type="button" disabled={change.isPending} onClick={() => change.mutate("retry")}>Retry build</button>}
           </Explained>}
-        {confirming ? <div className="dataset-confirm" role="group" aria-label="Confirm deletion" onKeyDown={(event) => {
-          if (event.key === "Escape" && !change.isPending) { event.preventDefault(); keepDataset(); }
-        }}>
-          <p>Delete {dataset.name}? The lab removes its saved text, token files and downloads belonging to this dataset, including files on other drives. You keep your original source files in the folders you chose. This cannot be undone.</p>
-          <button className="button" type="button" data-no-explain="disclosure" disabled={change.isPending} ref={keep} onClick={keepDataset}>Keep dataset</button>
-          <Explained action="datasets.build.confirm_delete">
-            {control => <button {...control} className="button" type="button" disabled={change.isPending} onClick={() => change.mutate("delete", {
-              // This callback belongs to the detail that asked. It detaches when the person leaves.
-              onSuccess: () => navigate("/datasets", { replace: true }),
-            })}>Confirm deletion</button>}
-          </Explained>
-        </div> : <Explained action="datasets.build.delete">
-          {control => <button {...control} ref={remove} className="button" type="button" disabled={change.isPending} onClick={() => {
-            change.reset();
-            setConfirming(true);
-          }}>Delete dataset</button>}
-        </Explained>}
+        <ConfirmDeletion title={`Delete ${dataset.name}?`} load={deletion.load}
+          confirm={async preview => { const result = await deletion.confirm(preview); forget(); return result; }}
+          describe={() => <p>The lab removes its saved text, token files and downloads belonging to this dataset, including files on other drives. You keep your original source files in the folders you chose.</p>}
+          opener={(open, disabled) => <Explained action="datasets.build.delete">
+            {control => <button {...control} className="button" type="button" disabled={disabled || change.isPending} onClick={() => { change.reset(); open(); }}>Delete dataset</button>}
+          </Explained>}
+          deleteButton={(remove, disabled, pending) => <Explained action="datasets.build.confirm_delete">
+            {control => <button {...control} className="button" type="button" disabled={disabled} onClick={remove}>{pending ? "Deleting…" : "Confirm deletion"}</button>}
+          </Explained>}
+          onDeleted={() => { if (mounted.current) void navigate("/datasets", { replace: true }); }} />
       </>}
     {change.isError && <ErrorState error={change.error} />}
     {change.error instanceof ApiError && change.error.code === "upload_not_found" && <p>
