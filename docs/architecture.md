@@ -509,6 +509,20 @@ confirmed removal makes the name (the knowledge store's own `.deleting-<32 hex>`
 anything else are left alone), a link with the name is never followed or removed, and
 nothing outside those folders is looked at.
 
+Model copies and the work made from them (`deletion_model_kinds.py`): the GPT-2 copies
+(`gpt2-assets/<id>`), GPT-2 preparations, the Qwen copy (`chat-tuning-assets/<revision>`;
+the chat lesson's prepared inputs beside it stay), and own-example Qwen preparations and
+training runs, each with its job folder in the archive or work folder. Their users come
+from the saved records (a GPT-2 run's lineage names its copy and preparation revision, a
+preparation's `info.json` its copy, a chat lesson run and own-example records the Qwen
+asset revision, a training run its preparation); an unreadable record counts as a user.
+Their custody lock takes the training worker's one heavy model slot
+(`training/auxiliary.operation`, which also checks that every earlier native job's child
+is recorded as ended), so no queued or running run, GPT-2 job, own-example job or chat
+lesson run can start while the files are removed; the GPT-2 kinds also take the asset
+service's lock or the storage transfer lock, and the Qwen copy the chat assets'
+operation. A deleted GPT-2 copy is dropped from the asset service (`forget`).
+
 A kind's `staging` place may hold a `*` part, which stands for each plain folder at that
 level (`("notes", "*", "snapshots")`), so a record kept one folder deeper per owner is
 covered too. A kind that already had its own receipted removal passes `delete`: the

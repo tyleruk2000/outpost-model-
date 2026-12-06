@@ -962,3 +962,9 @@ def _dataset_delete(state, items: list[Item]) -> None:
 
 register(Kind("dataset", "dataset", _dataset_listing, working=_dataset_working, lock=_dataset_lock,
               delete=_dataset_delete, staging=(("datasets",),)))
+
+
+# ---------------------------------------------------------------- model copies and the work made from them
+# GPT-2 copies and preparations, the Qwen copy and own-examples preparations and training
+# runs: their own module, with the custody lock they share.
+from modellab import deletion_model_kinds  # noqa: E402,F401

@@ -546,6 +546,12 @@ def _walk_bytes(root) -> int:
     return total
 
 
+from modellab.tuning.chat_lesson_contract import ASSET_REVISION  # noqa: E402
+
+OWN_PREPARATION = "11111111-1111-4111-8111-111111111111"
+OWN_RUN = "22222222-2222-4222-8222-222222222222"
+
+
 def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
     """Security review 5 follow-ups P2-6: the total left out embedding corpora and n-gram
     models. Each kind is seeded here, and the items' sizes must add up to a walk of the
@@ -570,7 +576,15 @@ def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
                         (("downloads", "history.json"), 90),
                         (("minilm-exports", "older.bin"), 110),
                         (("chat-export", "f" * 12, "step-12", "gguf", "merged-f16.gguf"), 130),
-                        (("courses", "how-a-language-model-writes.json"), 140)):
+                        (("courses", "how-a-language-model-writes.json"), 140),
+                        # Model copies and the work made from them (deletion_model_kinds.py).
+                        (("gpt2-assets", "asset_" + "a" * 32, "base", "model.safetensors"), 150),
+                        (("gpt2-preparations", "b" * 32, "prepared.json"), 160),
+                        (("chat-tuning-assets", ASSET_REVISION, "model.safetensors"), 170),
+                        (("qwen-preparations", OWN_PREPARATION, "preparation.json"), 180),
+                        (("qwen-prepare-archive", OWN_PREPARATION, "operation.json"), 190),
+                        (("qwen-training-runs", OWN_RUN, "preparation.json"), 200),
+                        (("qwen-train-archive", OWN_RUN, "qwen-worker-x", "output", "step-12.safetensors"), 210)):
         path = lab.data_dir.joinpath(*place)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x" * size)
@@ -592,3 +606,13 @@ def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
     # A learn-or-look-up comparison is listed once more only as a deletable row, at its own size.
     comparisons = lab.client.get("/api/deletions/learn-lookup-run").json()
     assert [(row["id"], row["bytes"]) for row in comparisons] == [("a" * 32, 320)]
+    # Each model copy, preparation and own-example training run is listed once more only
+    # as a deletable row: its whole size, job folder included, and never under two rows.
+    rows = {kind: [(row["id"], row["bytes"]) for row in lab.client.get(f"/api/deletions/{kind}").json()]
+            for kind in ("gpt2-copy", "gpt2-preparation", "qwen-copy", "qwen-preparation", "qwen-training-run")}
+    assert rows == {"gpt2-copy": [("asset_" + "a" * 32, 150)], "gpt2-preparation": [("b" * 32, 160)],
+                    "qwen-copy": [(ASSET_REVISION, 170)], "qwen-preparation": [(OWN_PREPARATION, 370)],
+                    "qwen-training-run": [(OWN_RUN, 410)]}
+    assert sum(size for listed in rows.values() for _, size in listed) == sum(
+        row["bytes"] for row in rest if row["id"] in {"gpt2-assets", "gpt2-preparations", "chat-tuning-assets", "qwen-preparations",
+                                                       "qwen-prepare-archive", "qwen-training-runs", "qwen-train-archive"})

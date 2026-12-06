@@ -273,6 +273,10 @@ def list_staged(data_dir, check=lambda: None, store=PREPARATIONS):
                 if re.fullmatch(r'\.staging-[0-9a-f]{32}', entry.name):
                     # A crash before the exclusive rename: never published.
                     continue
+                if re.fullmatch(r'\.deleting-confirmed-[0-9a-f]{32}', entry.name):
+                    # A confirmed deletion cut short (modellab/deletion.py); emptied
+                    # at start-up and before the next confirmation.
+                    continue
                 _require(_uuid(entry.name))
                 names.append(entry.name)
     finally:
