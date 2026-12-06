@@ -26,7 +26,7 @@ function CompareTab() {
   return <>
     <section className="classic-section" aria-labelledby="classic-question-heading">
       <h2 id="classic-question-heading">The question: will the next piece start a new word?</h2>
-      <p>Not every model is a neural network. Banks score loans, shops forecast sales and spam filters sort mail with smaller models that learn from a table of numbers. Here four of them answer one question about your own text, and so do the lab’s count model and, if you choose one, a GPT you trained: at each position, will the next piece begin with a space or a new line?</p>
+      <p>Not every model is a neural network. Many learn from a table of numbers: one row per example, one column per measured fact, and the answer to learn. On tables like that, tree-based models were still ahead of deep learning on medium-sized datasets in one large published benchmark (Grinsztajn and others, 2022, in <Link to={classicGuide + "#how-it-is-done-in-real-work-and-how-the-lab-differs"}>the guide</Link>). Here three such models answer one question about your own text, and so do the lab’s count model and, if you choose one, a GPT you trained: at each position, will the next piece begin with a space, tab or new line?</p>
       <LearningFlow label="What one fit does" steps={[
         { label: "Rebuild the table", detail: "Reopen the count model’s training and held-back token IDs, check them against their fingerprints, and turn every position into a row of five numbers and a 0 or 1.",
           why: "Every model then learns from the same rows and is tested on the same held-back positions." },

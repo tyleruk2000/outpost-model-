@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { readOnlyRunsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
@@ -27,9 +27,11 @@ export function referenceProblem(run: RunInfo, model: Model): string | undefined
 export function FitForm({ limits, job }: { limits: Limits; job: ReturnType<typeof useClassicJob<FitResult>> }) {
   const catalogue = useQuery(modelQuery);
   const runs = useQuery(readOnlyRunsQuery);
-  const [modelId, setModelId] = useState("");
-  const [runId, setRunId] = useState("");
-  const [step, setStep] = useState<number>();
+  // ?model=, ?run= and ?step= choose the inputs, so a link can open this form ready to fit.
+  const [search] = useSearchParams();
+  const [modelId, setModelId] = useState(search.get("model") ?? "");
+  const [runId, setRunId] = useState(search.get("run") ?? "");
+  const [step, setStep] = useState<number | undefined>(search.has("step") ? Number(search.get("step")) : undefined);
   const [rounds, setRounds] = useState("50");
   const [depth, setDepth] = useState("3");
   const models = (catalogue.data?.models ?? []).filter((m): m is Model => !("error" in m));

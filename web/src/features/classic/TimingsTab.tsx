@@ -25,7 +25,9 @@ export function TimingsTab() {
           summary={`${usable.length} runs: measured against predicted milliseconds per step. Filled dots were used to fit, hollow dots were held back. Points on the diagonal were predicted exactly.`}
           dots={usable.map(r => ({ x: r.ms_per_step, y: r.predicted_ms!, series: r.held_back ? 2 : 1, hollow: r.held_back, label: `${r.run_id}: measured ${figure(r.ms_per_step)} ms, predicted ${figure(r.predicted_ms!)} ms` }))} />
         <p className="classic-caption">Filled dots: the {data!.fit.fit_runs} runs used to fit. Hollow dots: the {data!.fit.held_runs} held back. A dot on the diagonal was predicted exactly; above it, the fit predicted too slow a step.</p>
-        <p>Fitted: time ≈ {figure(data!.fit.bias)} ms + {figure(data!.fit.weights[0]!)} ms per million parameters + {figure(data!.fit.weights[1]!)} ms per thousand tokens per batch. On the held-back runs it missed by {figure(data!.fit.held_mean_absolute_ms)} ms on average; always guessing the fitted runs’ mean would have missed by {figure(data!.fit.held_mean_only_ms)} ms.</p>
+        <p>Fitted: time ≈ {figure(data!.fit.bias)} ms + {figure(data!.fit.weights[0]!)} ms per million parameters + {figure(data!.fit.weights[1]!)} ms per thousand tokens per batch. On the held-back runs it missed by {figure(data!.fit.held_mean_absolute_ms)} ms on average; always guessing the fitted runs’ mean would have missed by {figure(data!.fit.held_mean_only_ms)} ms. {data!.fit.held_mean_absolute_ms < 0.9 * data!.fit.held_mean_only_ms
+          ? "The two columns explain part of the step time."
+          : "That is hardly better than the plain average: on these runs the two columns explain little of the step time, and the weights should not be trusted."}</p>
       </>}
       {data!.runs.length > 0 && <TableScroll label="Saved GPT runs and their step times"><table className="data-table">
         <caption>Every saved GPT run with timed steps (median of all its recorded steps)</caption>
@@ -38,7 +40,7 @@ export function TimingsTab() {
       </table></TableScroll>}
       {data!.skipped.length > 0 && <details><summary>Runs left out ({data!.skipped.length})</summary><ul>{data!.skipped.map(s => <li key={s.run_id}><Link to={`/runs/${s.run_id}`}>{s.run_id}</Link>: {s.reason}.</li>)}</ul></details>}
     </>}
-    <p>A step’s time also depends on things this table leaves out: the context length and layer count separately, other programs running, and whether the run measured its phases. Only runs on the most common device are used, because a GPU and a CPU differ by more than any column here can explain.</p>
+    <p>A step’s time also depends on things this table leaves out: the context length and layer count separately, and other programs running at the same time. Only runs on the most common device are used, because a GPU and a CPU differ by more than any column here can explain.</p>
     <ExplainPanel topic="classic_linear" />
   </section>;
 }

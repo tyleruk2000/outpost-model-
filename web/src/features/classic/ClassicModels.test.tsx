@@ -183,3 +183,15 @@ it("timings: shows an error with a retry when the runs cannot be read", async ()
   mount({ "/api/classic/timings": { status: 500, body: { error: { code: "broken", message: "Runs are unreadable.", hint: "Try again." } } } }, "/classic/timings");
   expect(await screen.findByText("Runs are unreadable.")).toBeInTheDocument();
 });
+
+it("opens with the count model, GPT and step named in the address", async () => {
+  const user = userEvent.setup();
+  let posted: unknown;
+  const run = { ...gptRun, config: { dataset_id: evidence.dataset_id, tokeniser_id: evidence.tokeniser_id, input_evidence: evidence } };
+  mount({ "/api/runs?read_only=true": { body: [run] },
+    "POST /api/classic/fit": init => { posted = JSON.parse(String(init?.body)); return { body: { job_id: "j3" } }; },
+    "/api/classic/jobs/j3": () => new Promise(() => undefined) }, `/classic?model=${modelId}&run=111111111111&step=0`);
+  await user.click(await screen.findByRole("button", { name: "Build the table and fit" }));
+  expect(posted).toEqual({ model_id: modelId, boost_rounds: 50, boost_depth: 3, reference: { run_id: "111111111111", step: 0 } });
+  expect(screen.getByRole("button", { name: "Stop fitting" })).toBeInTheDocument();
+});

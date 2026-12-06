@@ -84,7 +84,7 @@ function LogisticSection({ data, row }: { data: FitResult; row: HeldRow }) {
         <thead><tr><th scope="col">Column</th><th scope="col" className="data-table__num">Value</th><th scope="col" className="data-table__num">Training mean</th><th scope="col" className="data-table__num">Spread</th><th scope="col" className="data-table__num">Standardised</th><th scope="col" className="data-table__num">Weight</th><th scope="col" className="data-table__num">Weight × standardised</th></tr></thead>
         <tbody>{parts.map(p => <tr key={p.label}><th scope="row">{p.label}</th><td className="data-table__num">{p.value}</td><td className="data-table__num">{figure(p.mean)}</td><td className="data-table__num">{figure(p.scale)}</td><td className="data-table__num">{figure(p.standard)}</td><td className="data-table__num">{figure(p.weight)}</td><td className="data-table__num">{figure(p.contribution)}</td></tr>)}</tbody>
       </table></TableScroll>
-      <p>Score = bias {figure(l.bias)} + {parts.map(p => figure(p.contribution)).join(" + ")} = <strong>{figure(score)}</strong>. Chance of a word start = 1 ÷ (1 + e<sup>−{figure(score)}</sup>) = <strong>{percent(chance)}</strong>. The answer was {yesNo(row.target)}, so this row’s log loss is −ln({figure(row.target ? chance : 1 - chance)}) = {figure(loss(chance, row.target))} nats.{Math.abs(score - l.held_scores[index]!) > 1e-9 ? " (The server’s score differs: report this.)" : " The server computed the same score."}</p>
+      <p>Score = bias {figure(l.bias)} + {parts.map(p => figure(p.contribution)).join(" + ")} = <strong>{figure(score)}</strong>. Chance of a word start = 1 ÷ (1 + e<sup>−({figure(score)})</sup>) = <strong>{percent(chance)}</strong>. The answer was {yesNo(row.target)}, so this row’s log loss is −ln({figure(row.target ? chance : 1 - chance)}) = {figure(loss(chance, row.target))} nats.{Math.abs(score - l.held_scores[index]!) > 1e-9 ? " (The server’s score differs: report this.)" : " The server computed the same score."}</p>
     </details>
     <p>On the {data.table.held_rows} held-back rows: log loss {figure(l.held.log_loss)} nats per row, {percent(l.held.accuracy)} right. Training log loss {figure(l.train_log_loss)}.</p>
     <Confusion held={l.held} caption="Logistic regression on the held-back rows" />
@@ -106,7 +106,7 @@ function TreeSection({ data, row, depth, setDepth }: { data: FitResult; row: Hel
       {data.trees.map(t => <option key={t.depth} value={t.depth}>{t.depth}</option>)}
     </select></label>}</Explained>
     <TreeDrawing nodes={nodes} path={path} selected={selected} kind="share" label={`Decision tree of depth ${depth}`} />
-    <p className="classic-caption">Each box: its question (or “leaf”), how many training rows reached it, and the share whose next piece started a word, also drawn as the bar. The outlined path is held-back position {row.position}. {nodes.length} boxes; held-back log loss {figure(fitted.held.log_loss)}, {percent(fitted.held.accuracy)} right; training log loss {figure(fitted.train_log_loss)}.</p>
+    <p className="classic-caption">Each box: its question (or, for a leaf, its answer), how many training rows reached it, and the share whose next piece started a word, also drawn as the bar. “= 0 (no)?” asks whether a yes-or-no column is no. The outlined path is held-back position {row.position}. {nodes.length} boxes; held-back log loss {figure(fitted.held.log_loss)}, {percent(fitted.held.accuracy)} right; training log loss {figure(fitted.train_log_loss)}.</p>
     <div className="classic-pair">
       <div>
         <h3>Walk the tree</h3>
@@ -157,19 +157,19 @@ function CompareSection({ data, row, depth }: { data: FitResult; row: HeldRow; d
   const index = data.held_rows.indexOf(row);
   const tree = data.trees.find(t => t.depth === depth) ?? data.trees[0]!;
   const treeYes = tree.nodes[treePath(tree.nodes, row.features).at(-1)!]!.value;
-  const entries: { name: string; held: Held; seconds: number | null; stored: number; yes: number; note: string }[] = [
-    { name: "Training share only", held: data.baseline, seconds: null, stored: 1, yes: data.baseline.share, note: "the floor: every row gets the training share" },
-    { name: "Logistic regression", held: data.logistic.held, seconds: data.logistic.fit_seconds, stored: data.logistic.stored_numbers, yes: sigmoid(data.logistic.held_scores[index]!), note: "five columns" },
-    { name: `Decision tree, depth ${tree.depth}`, held: tree.held, seconds: tree.fit_seconds, stored: tree.stored_numbers, yes: treeYes, note: "five columns" },
-    { name: `Gradient boosting, ${data.boosting.rounds} trees`, held: data.boosting.held, seconds: data.boosting.fit_seconds, stored: data.boosting.stored_numbers, yes: sigmoid(data.boosting.held_scores[index]!), note: "five columns" },
-    { name: `N-gram (${data.compare.ngram.order === 2 ? "bigram" : "trigram"})`, held: data.compare.ngram.held, seconds: data.compare.ngram.fit_seconds, stored: data.compare.ngram.stored_numbers, yes: data.compare.ngram.held_yes[index]!, note: `the last ${data.compare.ngram.history} piece${data.compare.ngram.history > 1 ? "s" : ""}, every piece by ID` },
+  const entries: { name: string; short: string; held: Held; seconds: number | null; stored: number; yes: number; note: string }[] = [
+    { name: "Training share only", short: "Share only", held: data.baseline, seconds: null, stored: 1, yes: data.baseline.share, note: "the floor: every row gets the training share" },
+    { name: "Logistic regression", short: "Logistic", held: data.logistic.held, seconds: data.logistic.fit_seconds, stored: data.logistic.stored_numbers, yes: sigmoid(data.logistic.held_scores[index]!), note: "five columns" },
+    { name: `Decision tree, depth ${tree.depth}`, short: `Tree, depth ${tree.depth}`, held: tree.held, seconds: tree.fit_seconds, stored: tree.stored_numbers, yes: treeYes, note: "five columns" },
+    { name: `Gradient boosting, ${data.boosting.rounds} trees`, short: "Boosting", held: data.boosting.held, seconds: data.boosting.fit_seconds, stored: data.boosting.stored_numbers, yes: sigmoid(data.boosting.held_scores[index]!), note: "five columns" },
+    { name: `N-gram (${data.compare.ngram.order === 2 ? "bigram" : "trigram"})`, short: data.compare.ngram.order === 2 ? "Bigram" : "Trigram", held: data.compare.ngram.held, seconds: data.compare.ngram.fit_seconds, stored: data.compare.ngram.stored_numbers, yes: data.compare.ngram.held_yes[index]!, note: `the last ${data.compare.ngram.history} piece${data.compare.ngram.history > 1 ? "s" : ""}, every piece by ID` },
   ];
   const gpt = data.compare.gpt;
-  if (gpt) entries.push({ name: `GPT, step ${gpt.step}`, held: gpt.held, seconds: null, stored: gpt.stored_numbers, yes: gpt.held_yes[index]!, note: `up to ${gpt.history} pieces, every piece by ID` });
+  if (gpt) entries.push({ name: `GPT, step ${gpt.step}`, short: `GPT ${gpt.step}`, held: gpt.held, seconds: null, stored: gpt.stored_numbers, yes: gpt.held_yes[index]!, note: `up to ${gpt.history} pieces, every piece by ID` });
   return <section className="classic-section" aria-labelledby="classic-compare-heading">
     <h2 id="classic-compare-heading">5. Every model on the same {data.table.held_rows} held-back rows</h2>
     <p>Each model gives each held-back position a chance that the next piece starts a word. The count model and the GPT predict a whole next piece; their chance of a word start is the sum of the chances they give every vocabulary entry that starts a word. All are scored with the same log loss on the same answers, so these numbers can be compared with each other. They cannot be compared with the GPT’s training loss, which is over every possible next piece, not two answers.</p>
-    <BarList label="Held-back log loss by model (lower is better)" items={entries.map(e => ({ key: e.name, label: e.name, value: e.held.log_loss }))} format={v => figure(v, 4) + " nats"} />
+    <BarList label="Held-back log loss by model (lower is better)" items={entries.map(e => ({ key: e.name, label: e.short, value: e.held.log_loss }))} format={v => figure(v, 4) + " nats"} />
     <TableScroll label="Comparison of every model"><table className="data-table">
       <caption>Comparison of every model</caption>
       <thead><tr><th scope="col">Model</th><th scope="col">Sees</th><th scope="col" className="data-table__num">Log loss (nats per row)</th><th scope="col" className="data-table__num">Right</th><th scope="col" className="data-table__num">Fit time</th><th scope="col" className="data-table__num">Stored numbers</th><th scope="col" className="data-table__num">Chance for position {row.position}</th></tr></thead>

@@ -85,6 +85,8 @@ already have read text while the model itself has received no weight updates.
 
 After making a tokeniser, open [N-gram lab](http://127.0.0.1:8321/ngram) and fit a bigram on your dataset. Enter one known token, inspect a possible next token and read the count and denominator. Now predict what the chance would be for a candidate with zero observations. Fit a trigram on the same inputs to see what one extra token of history changes. The [counting lesson](concepts/ngram-baseline.md) has worked fractions and a way to compare your saved model with a GPT step on identical held-back targets.
 
+Then open [Classic models](http://127.0.0.1:8321/classic) and choose that count model. Logistic regression, a decision tree and gradient boosting learn one yes-or-no question from a table built from the same token IDs: will the next piece start a new word? Before reading the comparison, predict which will do best, then check it against the count model on the same 128 held-back positions. The [classic models guide](concepts/classic-models.md) works each model by hand.
+
 ## Embeddings
 
 **An embedding is a list of numbers used to represent something.** Here, each token ID selects one row of a learned table. That row is a vector: an ordered list of numbers the rest of the model can calculate with. Its width is the number of entries in the list.

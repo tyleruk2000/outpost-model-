@@ -1,4 +1,6 @@
-.classic, .classic-results, .classic-section, .classic-form { display: grid; gap: var(--space-4); min-inline-size: 0; }
+.classic, .classic-results, .classic-section, .classic-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
+/* A wide table or drawing scrolls inside its own box; it must not widen the page. */
+:is(.classic, .classic-results, .classic-section, .classic-form, .classic-worked, .classic-detail) > * { min-inline-size: 0; }
 .classic-section { padding-block: var(--space-5); border-block-start: var(--line-width) solid var(--line-1); }
 .classic-section > :is(h2, h3, p, dl, ol, ul), .classic-section :is(.classic-detail, .classic-cluster-map) > :is(h3, p, ol) { margin: 0; }
 .classic-section :where(p, li, dd) { max-inline-size: var(--measure); overflow-wrap: anywhere; }
@@ -17,7 +19,7 @@
 .classic-status { font-size: var(--text-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .classic-row-bar { position: sticky; inset-block-start: 0; z-index: 1; padding: var(--space-3); background: var(--surface-panel); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); }
 .classic-row-picker, .classic-round { max-inline-size: 36rem; }
-.classic-worked { display: grid; gap: var(--space-3); padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); }
+.classic-worked { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); }
 .classic-worked summary { cursor: pointer; font-weight: var(--weight-medium); }
 .classic-worked > p { margin: 0; }
 .classic-detail { padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); }

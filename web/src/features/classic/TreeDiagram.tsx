@@ -2,15 +2,22 @@ import { type KeyboardEvent, useRef } from "react";
 import { figure, percent, type TreeNode } from "./api";
 
 /** Short names for the five columns, to fit inside a drawn box. */
-export const SHORT_FEATURES = ["since word start", "previous length", "previous starts word", "previous ends letter", "previous ends punctuation"];
+export const SHORT_FEATURES = ["pieces since word start", "previous piece's length", "previous starts a word", "previous ends in a letter", "previous ends in punctuation"];
+/** Columns that are only ever 0 or 1: a cut between them asks "is it 0?". */
+const YES_NO = new Set([2, 3, 4]);
 
-/** The question a split box asks, in words: "previous length ≤ 2.5?". */
-export function question(node: TreeNode): string {
-  return `${SHORT_FEATURES[node.feature!]} ≤ ${figure(node.threshold!)}?`;
+/** The condition a split box tests, without the column: "≤ 2.5?" or "= 0 (no)?". */
+export function condition(node: TreeNode): string {
+  return YES_NO.has(node.feature!) && node.threshold === 0.5 ? "= 0 (no)?" : `≤ ${figure(node.threshold!)}?`;
 }
 
-const BOX_W = 132;
-const BOX_H = 52;
+/** The question a split box asks, in words: "previous piece's length ≤ 2.5?". */
+export function question(node: TreeNode): string {
+  return `${SHORT_FEATURES[node.feature!]} ${condition(node)}`;
+}
+
+const BOX_W = 178;
+const BOX_H = 66;
 const GAP_X = 12;
 const ROW_H = 84;
 
@@ -65,11 +72,12 @@ export function TreeDrawing({ nodes, path, selected, kind, label }: {
         const classes = ["classic-tree__box", on.has(node.index) && "classic-tree__box--path", selected === node.index && "classic-tree__box--selected"].filter(Boolean).join(" ");
         return <g key={node.index}>
           <rect x={left} y={top} width={BOX_W} height={BOX_H} rx={4} className={classes} />
-          <text x={left + 6} y={top + 15} className="classic-tree__text">{node.feature !== null ? question(node) : "leaf"}</text>
-          <text x={left + 6} y={top + 30} className="classic-tree__meta">{node.rows.toLocaleString()} rows{kind === "share" ? ` · ${percent(share)} yes` : ` · value ${figure(node.value, 3)}`}</text>
+          <text x={left + 6} y={top + 15} className="classic-tree__text">{node.feature !== null ? SHORT_FEATURES[node.feature] : "leaf"}</text>
+          <text x={left + 6} y={top + 29} className="classic-tree__text">{node.feature !== null ? condition(node) : kind === "value" ? `adds 0.1 × ${figure(node.value, 3)}` : `answers ${percent(node.value)}`}</text>
+          <text x={left + 6} y={top + 44} className="classic-tree__meta">{node.rows.toLocaleString()} rows{kind === "share" ? ` · ${percent(share)} yes` : ""}</text>
           {kind === "share" && <>
-            <rect x={left + 6} y={top + 38} width={BOX_W - 12} height={6} className="classic-tree__bar-track" />
-            <rect x={left + 6} y={top + 38} width={(BOX_W - 12) * share} height={6} className="classic-tree__bar" />
+            <rect x={left + 6} y={top + 52} width={BOX_W - 12} height={6} className="classic-tree__bar-track" />
+            <rect x={left + 6} y={top + 52} width={(BOX_W - 12) * share} height={6} className="classic-tree__bar" />
           </>}
         </g>;
       })}
@@ -116,7 +124,8 @@ export function TreeOutline({ nodes, selected, onSelect, path, kind, label }: {
   const render = (i: number, side: string) => {
     const n = nodes[i]!;
     const share = n.rows ? n.positives / n.rows : 0;
-    const text = `${side}${n.feature !== null ? question(n) : "Leaf"} · ${n.rows.toLocaleString()} rows · ${kind === "share" ? percent(share) + " yes" : "value " + figure(n.value, 3)}${on.has(i) ? " · on the chosen row's path" : ""}`;
+    const detail = kind === "share" ? `${percent(share)} yes` : n.feature === null ? `leaf number ${figure(n.value, 3)}` : "";
+    const text = `${side}${n.feature !== null ? question(n) : "Leaf"} · ${n.rows.toLocaleString()} rows${detail ? " · " + detail : ""}${on.has(i) ? " · on the chosen row's path" : ""}`;
     return <li key={i} role="treeitem" aria-level={n.depth + 1} aria-selected={i === current} aria-expanded={n.feature !== null ? true : undefined}
       tabIndex={i === current ? 0 : -1} ref={element => { if (element) items.current.set(i, element); else items.current.delete(i); }}
       onClick={event => { event.stopPropagation(); onSelect(i); }} onKeyDown={event => { event.stopPropagation(); keys(event); }}
