@@ -79,7 +79,7 @@ Read only by the test suites and the Playwright browser tests, never by the runn
 | `MODELLAB_CODING_MAIN_E2E` | `1` makes the coding laboratory browser check use a fresh main app. | `e2e/coding-laboratory.mjs` |
 | `MODELLAB_CODING_SCREENSHOTS` | `1` saves the coding laboratory check's screenshots. | `e2e/coding-laboratory.mjs` |
 | `MODELLAB_DEVELOPMENT_TEST_REPORT` | A frozen development-comparison report for its route test (skipped without it). | `e2e/embedding-development.spec.ts`, `server/tests/test_development_embedding_routes.py` |
-| `MODELLAB_E2E_DATA` | The disposable data folder a browser test checks before writing to it. | `e2e/checkpoint-retention-preview.spec.ts`, `e2e/context-trace.spec.ts`, `e2e/disposable-data.mjs`, `e2e/embedding-development.spec.ts` and 18 more |
+| `MODELLAB_E2E_DATA` | The disposable data folder a browser test checks before writing to it. | `e2e/checkpoint-retention-preview.spec.ts`, `e2e/context-trace.spec.ts`, `e2e/disposable-data.mjs`, `e2e/embedding-development.spec.ts` and 19 more |
 | `MODELLAB_E2E_DATA_IDENTITY` | Set by the browser tests themselves: the identity of that disposable folder. | `e2e/disposable-data.mjs` |
 | `MODELLAB_E2E_EMBEDDING_STAGE` | A verified lab-owned stage for the pinned embedding corpus counts. | `e2e/embedding-corpus.spec.ts`, `e2e/scratch-encoder.spec.ts` |
 | `MODELLAB_E2E_PORT` | The port the browser tests' lab uses; a free port is chosen when unset. | `e2e/playwright.config.ts` |
