@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { api } from "../../../api/client";
 import { ControlHelp, Explained, useExplained } from "../../../components/ControlHelp";
@@ -7,6 +7,7 @@ import { LearningFlow } from "../../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { Table, wallDuration } from "../Teaching";
 import { answerPassageLimit, RankMovement, type RankContext } from "./RankMovement";
+import { DeleteAttempt, SavedAttempts } from "./SavedAttempts";
 import "./practice.css";
 
 const endpoint = "/api/knowledge/practice";
@@ -56,7 +57,7 @@ type Reply = {
 type Observation = {
   search: Search; grades: Grades; answers?: { state: string; preview?: Preview; arms?: Reply[]; reason?: string };
 };
-type Saved = { id: string; kind: string; evidence: Observation };
+type Saved = { id: string; kind: string; created_at?: string; evidence: Observation };
 type Example = { recorded_on: string; observations: Observation[] };
 
 export function PracticeScreen() {
@@ -66,15 +67,24 @@ export function PracticeScreen() {
 
 function SavedPractice({ id }: { id: string }) {
   const valid = /^[a-f0-9]{32}$/.test(id);
-  const saved = useQuery({ queryKey: [endpoint, "saved", id], enabled: valid,
+  const [deleted, setDeleted] = useState<string | null>(null);
+  const doneLine = useRef<HTMLParagraphElement>(null);
+  const saved = useQuery({ queryKey: [endpoint, "saved", id], enabled: valid && !deleted,
     queryFn: ({ signal }) => api.get<Saved>(endpoint + "/saved/" + id, { signal }) });
+  useLayoutEffect(() => { if (deleted) doneLine.current?.focus(); }, [deleted]);
+  const record = saved.data;
   return <section className="kb-panel kb-stack">
     <Link to="/knowledge/practice">Back to the practice questions</Link>
     <h2>Saved practice attempt</h2>
-    {!valid && <Empty title="Unknown practice attempt" />}
-    {valid && saved.isPending && <Loading label="Opening the saved attempt" />}
-    {saved.isError && <ErrorState error={saved.error} retry={() => void saved.refetch()} />}
-    {saved.data && <Reading key={saved.data.id} observation={saved.data.evidence} />}
+    {deleted ? <p role="status" tabIndex={-1} ref={doneLine}>{deleted}</p> : <>
+      {!valid && <Empty title="Unknown practice attempt" />}
+      {valid && saved.isPending && <Loading label="Opening the saved attempt" />}
+      {saved.isError && <ErrorState error={saved.error} retry={() => void saved.refetch()} />}
+      {record && <DeleteAttempt onDeleted={setDeleted} row={{ id: record.id, kind: record.kind === "answers" ? "answers" : "search",
+        case_id: record.evidence.search.case.id, question: record.evidence.search.case.question, created_at: record.created_at ?? null,
+        bytes: null, damaged: false }} />}
+      {record && <Reading key={record.id} observation={record.evidence} />}
+    </>}
   </section>;
 }
 
@@ -86,12 +96,15 @@ function PracticeHome() {
   const [preview, setPreview] = useState<Preview>();
   const example = useQuery({ queryKey: [endpoint, "example"], enabled: useExample,
     queryFn: ({ signal }) => api.get<Example>(endpoint + "/example", { signal }) });
+  const client = useQueryClient();
+  // Each search and answer saves an attempt: the saved list must show it.
+  const listChanged = () => void client.invalidateQueries({ queryKey: [endpoint, "saved-list"] });
   const search = useMutation({ mutationFn: (case_id: string) => api.post<Saved>(endpoint + "/search", { case_id }),
-    onSuccess: result => { setPreview(undefined); setSaved(result); showExample(false); } });
+    onSuccess: result => { setPreview(undefined); setSaved(result); showExample(false); listChanged(); } });
   const review = useMutation({ mutationFn: (search_id: string) => api.post<Preview>(endpoint + "/preview", { search_id }),
     onSuccess: setPreview });
   const run = useMutation({ mutationFn: (body: { search_id: string; expected_prompt_digest: string }) =>
-    api.post<Saved>(endpoint + "/answer", body), onSuccess: result => { setSaved(result); setPreview(undefined); } });
+    api.post<Saved>(endpoint + "/answer", body), onSuccess: result => { setSaved(result); setPreview(undefined); listChanged(); } });
   const busy = search.isPending || review.isPending || run.isPending;
   const chosen = cases.data?.cases.find(row => row.id === caseId);
   const observation = useExample ? example.data?.observations.find(row => row.search.case.id === caseId) : saved?.evidence;
@@ -145,6 +158,7 @@ function PracticeHome() {
         {error && <ErrorState error={error} />}
       </div>
     </details>
+    <SavedAttempts />
     {observation && <Reading key={`${useExample}/${caseId}/${saved?.id ?? ""}`} observation={observation} />}
     {useExample && example.data && <CaseSet observations={example.data.observations} />}
   </section>;

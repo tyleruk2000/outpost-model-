@@ -190,3 +190,22 @@ button.kb-rank-node {
 .kb-rank-terms dt { font-weight: var(--weight-bold); }
 .kb-rank-terms dd { margin: 0; }
 @media (max-width: 44rem) { .kb-rank-terms { grid-template-columns: minmax(0, 1fr); } .kb-rank-terms dd { margin-block-end: var(--space-3); } }
+
+/* Saved attempts (SavedAttempts.tsx): one plain card per file, stacked on every width. */
+.kb-saved-attempts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kb-saved-attempt {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
