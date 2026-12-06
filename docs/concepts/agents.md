@@ -92,8 +92,11 @@ Small local models often fail at tool use, and every failure is saved as it happ
   request that does not fit with HTTP 400 and an error such as "request (1788 tokens)
   exceeds the available context size (512 tokens), try increasing it" (seen with Ollama
   0.40.16 on this Mac, 6 December 2026). With **Let Ollama cut the start**, those fields are
-  left out and Ollama drops part of the request without an error; the context inspector
-  says when Ollama read fewer tokens than the request holds.
+  left out and Ollama drops part of the request without an error: its source
+  (`server/prompt.go`, `chatPrompt`, [GitHub](https://github.com/ollama/ollama/blob/main/server/prompt.go))
+  removes the oldest messages first and always keeps the system messages and the latest one.
+  The context inspector says when Ollama read fewer tokens than the lab counts in the
+  request outside its tool list.
 
 ## A planner, parallel workers and a judge
 
@@ -111,9 +114,13 @@ Whether the workers really run at the same time is up to Ollama. Its FAQ describ
 `OLLAMA_NUM_PARALLEL` as "the maximum number of parallel requests each model will process
 at the same time", with a default that depends on the backend
 ([Ollama FAQ](https://docs.ollama.com/faq)). The lab does not change it. Instead the
-timeline measures what happened: the workers' call times added up, against how long the
-worker stage lasted. If the two are about equal, the calls were in effect handled one after
-another.
+timeline measures what happened. A call's time on the lab's clock runs from sending it to
+the reply, so it includes any wait in Ollama's queue: three calls sent together and worked
+on one by one still add up to more than the worker stage lasted. So the screen also adds up
+the working time Ollama reports for each worker call (`prompt_eval_duration` plus
+`eval_duration`, reading the prompt and writing the reply). Only if that sum is longer than
+the stage did Ollama work on calls at the same time; if it fits inside the stage, the calls
+may simply have waited for each other.
 
 The judge is graded too. The code knows the right answers, so the screen shows how often
 the judge agreed with it. Zheng and others, "Judging LLM-as-a-Judge with MT-Bench and
@@ -164,7 +171,7 @@ judge's verdicts beside the same check.
 
 Things to look for in your own runs: whether the fixed workflow beats the agent patterns
 on these small tasks; where a failed trajectory first went wrong; how much of each request
-is tool definitions; whether the team was faster than its calls added up; and whether the
+is tool definitions; whether Ollama really worked on the workers' calls at the same time; and whether the
 judge agreed with the code when an answer was wrong.
 
 ## Read it

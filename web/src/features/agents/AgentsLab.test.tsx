@@ -110,6 +110,11 @@ it("shows a saved team run: plan, timeline, judge against the code, and the sing
   expect(screen.getByRole("heading", { name: "One agent alone, same task" })).toBeVisible();
   const overlap = workerOverlap(team.calls)!;
   expect(overlap.calls).toBe(team.calls.filter(c => c.role.startsWith("worker")).length);
+  // In this real run the lab sent three workers together, but Ollama's own working time (prompt_eval_duration +
+  // eval_duration) adds up to about the stage's length: it computed them one by one while the others queued.
+  expect(overlap.busy).toBeGreaterThan(overlap.span * 1.5);
+  expect(overlap.working!).toBeLessThan(overlap.span * 1.1);
+  expect(screen.getByText(/these numbers do not show Ollama working on calls at the same time/)).toBeVisible();
   expect(screen.getByRole("link", { name: "Planner, workers and judge" })).toHaveAttribute("aria-current", "page");
 });
 

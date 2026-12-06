@@ -19,13 +19,23 @@ import { endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./s
 
 const roleOrder = (role: string) => role === "planner" ? 0 : role.startsWith("worker") ? 1 : role === "judge" ? 2 : 3;
 
-/** Sum of the workers' call times, and the time from the first worker call starting to the last one ending. */
+/**
+ * The workers' calls on two clocks. ``busy`` adds up each call's time on the lab's clock (sent to reply), which
+ * includes any wait in Ollama's queue; ``span`` is the worker stage, from the first worker call sent to the last
+ * reply. ``working`` adds up Ollama's own prompt_eval_duration and eval_duration for those calls: the time it
+ * reported reading the prompt and writing the reply, without queueing or loading. Only ``working`` longer than
+ * ``span`` shows Ollama computing calls at the same time: calls sent together and computed one by one still give
+ * ``busy`` longer than ``span``, because each waits for the others.
+ */
 export function workerOverlap(calls: Call[]) {
   const workers = calls.filter(c => c.role.startsWith("worker") && c.ended_ms != null);
   if (!workers.length) return null;
   const busy = workers.reduce((sum, c) => sum + (c.ended_ms! - c.started_ms), 0);
   const span = Math.max(...workers.map(c => c.ended_ms!)) - Math.min(...workers.map(c => c.started_ms));
-  return { busy, span, calls: workers.length };
+  const reported = workers.every(c => c.timings_ns?.prompt_eval_duration != null && c.timings_ns?.eval_duration != null);
+  const working = reported
+    ? workers.reduce((sum, c) => sum + (c.timings_ns!.prompt_eval_duration! + c.timings_ns!.eval_duration!) / 1e6, 0) : null;
+  return { busy, span, working, calls: workers.length };
 }
 
 function Timeline({ record, onInspect }: { record: RunRecord; onInspect: (n: number) => void }) {
@@ -50,10 +60,14 @@ function Timeline({ record, onInspect }: { record: RunRecord; onInspect: (n: num
           onClick={() => onInspect(c.n)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onInspect(c.n); } }} />)}
       </g>)}
     </svg>
-    {overlap && <p className="ag-note">Measured here: the workers’ {overlap.calls} calls took {ms(overlap.busy)} added together, and the worker stage lasted
-      {" "}{ms(overlap.span)} from the first worker call starting to the last one ending. {overlap.span < overlap.busy * 0.9
-        ? "The stage was shorter than the sum, so some calls overlapped in time."
-        : "The stage took about as long as the sum, so the calls were in effect handled one after another, although the lab sent them at the same time."}
+    {overlap && <p className="ag-note">Measured here: the workers’ {overlap.calls} calls took {ms(overlap.busy)} added together on the lab’s clock,
+      and the worker stage lasted {ms(overlap.span)} from the first worker call sent to the last reply. A call’s time on the lab’s clock includes
+      any wait in Ollama’s queue, so that sum is longer than the stage whenever calls are sent together, even if Ollama works on them one by one.
+      {" "}{overlap.working == null ? "Ollama did not report its working time for every worker call, so whether it worked on them at once is not known."
+        : <>Ollama reported {ms(overlap.working)} of work on them added together (reading the prompt and writing the reply, its
+          {" "}<code>prompt_eval_duration</code> and <code>eval_duration</code>). {overlap.working > overlap.span * 1.1
+            ? "That is longer than the stage, so Ollama must have worked on some calls at the same time."
+            : "That fits inside the stage, so these numbers do not show Ollama working on calls at the same time: the lab sent them together, but they may have waited for each other."}</>}
       {" "}Ollama decides how many requests one model works on at once (its <code>OLLAMA_NUM_PARALLEL</code> setting); the lab does not change it.</p>}
     <details className="ag-block"><summary>The timeline as a table</summary>
       <TableScroll label="Calls in time order">

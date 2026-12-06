@@ -142,8 +142,9 @@ export function ContextInspector({ record, n }: { record: RunRecord; n: number }
       in {ms(call.wall_ms)} on the lab’s clock{call.done_reason ? `, stopping because “${call.done_reason}”` : ""}.</p>
     <WindowBar view={view} />
     {view.dropped && <p className="note" role="note">Ollama read {count(reported)} prompt tokens, fewer than the {count(lab)} the lab counts in this
-      request without its tools. This run let Ollama cut a request that does not fit, so the start of this one was dropped: whatever was cut,
-      the model never read.</p>}
+      request without its tools. This run let Ollama cut a request that does not fit, so part of this one was left out. Ollama’s source
+      (<code>server/prompt.go</code>, <code>chatPrompt</code>) drops the oldest messages first and always keeps the system instructions and the latest
+      message. Whatever was left out, the model never read.</p>}
     <dl className="ag-pair">
       <div><dt>Reported by Ollama (<code>prompt_eval_count</code>)</dt><dd>{count(reported)}</dd></div>
       <div><dt>Counted by the lab{view.check.state === "tools_derived" ? ", everything but the tools" : ""}</dt><dd>{count(lab)}</dd></div>
