@@ -24,7 +24,7 @@ function StateFact({ label, value, explanation }: { label: string; value: string
   </div>;
 }
 
-/** `folded`: only the save's name and what it is; the facts, Verify and the link wait behind the screen's button. */
+/** `folded`: the save's name, what it is and the link comparing it with the starting weights; the facts and Verify wait behind the screen's button. */
 export function SavedState({ run, manifest, onRefresh, folded = false }: { run: RunInfo; manifest: ModelManifest; onRefresh?: () => void; folded?: boolean }) {
   const arch = manifest.architecture;
   const steps = [...new Set([...run.checkpoints, ...(run.snapshots ?? [])])].sort((a, b) => a - b);
@@ -51,8 +51,8 @@ export function SavedState({ run, manifest, onRefresh, folded = false }: { run: 
         explanation="Parameters are the adjustable numbers the model uses. Training changes their values. The model build fixes how many there are. A table shared by two parts counts once." />
       <StateFact label="Weight data" value={bytes(arch.parameter_bytes)}
         explanation="The bytes used by the saved parameter values alone, four per value. Running the model also takes memory for temporary calculations and other data." />
-    </dl>
-    {initialPair && <p><Link to={`/microscope?${initialPair}`}>Compare starting weights with step {trained}</Link></p>}</>}
+    </dl></>}
+    {initialPair && <p><Link to={`/microscope?${initialPair}`}>Compare starting weights with step {trained}</Link></p>}
   </section>;
 }
 

@@ -215,6 +215,8 @@ describe("the microscope route", () => {
     expect(screen.queryByRole("region", { name: "Saved-step playback" })).not.toBeInTheDocument();
     expect(within(summary()).queryByText("120,006 bytes")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Verify saved state again" })).not.toBeInTheDocument();
+    // The comparison with the starting weights is a way into the save, not a file detail: it stays reachable.
+    expect(within(summary()).getByRole("link", { name: "Compare starting weights with step 6" })).toBeVisible();
     const more = screen.getByRole("button", { name: "Play through saved steps and check this save" });
     expect(more).toHaveAttribute("aria-expanded", "false");
     await user.click(more);
