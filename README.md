@@ -1089,7 +1089,7 @@ and portable dataset export.
 | [Chat](http://127.0.0.1:8321/chat) | Send a message, inspect an actual token decision, read the reply's generation speed and follow its retained input through a saved model. |
 | [Embeddings](http://127.0.0.1:8321/embeddings) | Prepare a searchable corpus, train a scratch encoder, inspect real attention and pooling, replay an update, and compare saved passage rankings. [Corpus lesson](docs/embedding-lab.md) · [Encoder lesson](docs/embedding-training.md) |
 | [Knowledge-base lab](http://127.0.0.1:8321/knowledge) | Inspect word or vector search, compare answers with and without passages, and reopen the exact saved evidence. [Falcon exercise](docs/knowledge-base-lab.md). **Thinking on and off** asks an installed local Ollama model one fixed question with thinking on and then off, and saves both runs; it needs Ollama. [Thinking models](docs/concepts/thinking-models.md) |
-| [Agents lab](http://127.0.0.1:8321/agents) | Run a fixed workflow, a tool-use loop, ReAct and plan-then-execute with an installed local Ollama model, read each run step by step and the context of every call; a second tab splits a task between a planner, workers and a judge; a third, **Workflows**, runs prompt chaining, routing, parallel sections and votes, an evaluator loop and an approval point beside one call and the agents. [Agents](docs/concepts/agents.md), [Agentic workflows](docs/concepts/agentic-workflows.md) |
+| [Agents lab](http://127.0.0.1:8321/agents) | Run a fixed workflow, a tool-use loop, ReAct and plan-then-execute with an installed local Ollama model, read each run step by step and the context of every call; a second tab splits a task between a planner, workers and a judge; a third, **Workflows**, runs prompt chaining, routing, parallel sections and votes, an evaluator loop and an approval point beside one call and the agents, and its **Durable steps** lesson interrupts a run and resumes it from a journal to show which calls were replayed and that the write happened once. [Agents](docs/concepts/agents.md), [Agentic workflows](docs/concepts/agentic-workflows.md), [Designing an agentic workload](docs/concepts/designing-an-agentic-workload.md), [What runs this in real work](docs/concepts/what-runs-this-in-real-work.md), [the Airflow example](docs/airflow-pipeline.md) |
 | [Outpost recorder](http://127.0.0.1:8321/recorder) | Ask a separate offline Outpost a question, inspect the messages sent to local Ollama and compare the reply with Outpost’s citations. [Setup and experiments](docs/outpost-recorder.md) |
 | [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app, including the exercises and their hints. |
 | [Tiny laboratory](http://127.0.0.1:8321/tiny-laboratory) and [Coding laboratory](http://127.0.0.1:8321/coding-laboratory) | Make a one-layer model and capture single updates; read and, with the separate runner enabled, step through a small PyTorch program. [Tiny guide](docs/tiny-laboratory.md) · [Coding guide](docs/coding-laboratory.md) |
@@ -1102,6 +1102,9 @@ Every setting and every button that acts shows a short line saying what it does,
 with a help button that opens the detail. Buttons that only open a view, choose,
 page or move elsewhere are exempt, each with a recorded reason. The list, and how
 it was checked, is in the [settings inventory](docs/settings-inventory.md).
+Each field's limits come from the server's `GET /api/limits`, the same limits the
+routes enforce, so text is counted in UTF-8 bytes as the server counts it and a value
+outside a limit is refused with a message rather than changed.
 
 | | |
 | --- | --- |
@@ -1221,6 +1224,11 @@ browser interface. The lesson distinguishes chosen settings from learned
 weights, and tracking-copy timestamps from actual training time.
 
 ![Two actual practice runs compared in local MLflow, showing the changed setting and measured losses](docs/screenshots/mlflow-comparison.png)
+
+The [Airflow example](docs/airflow-pipeline.md) writes the lab's build, fit, train
+and evaluate steps as four tasks in a graph. Its plain Python version and its tests ran
+on the machine it was written on; Airflow itself was not installed there, so its Dag
+file was not loaded. The example's README says how to install it yourself.
 
 ## Documentation
 

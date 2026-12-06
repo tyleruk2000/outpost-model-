@@ -25,9 +25,18 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
 - **Agents.** The Agents lab opens saved runs and their evidence without anything
   extra; new runs need Ollama (below). Its **Workflows** tab runs the workflow patterns
   (prompt chaining with gates, routing, parallel sections and votes, evaluator and
-  optimiser, a human approval point) beside one call and the agents on the same tasks,
-  with two guides: [agentic workflows](concepts/agentic-workflows.md) and
-  [designing an agentic workload](concepts/designing-an-agentic-workload.md).
+  optimiser, a human approval point) beside one call and the agents on the same tasks.
+  Its **Durable steps** lesson runs the prompt chain with a journal saved after every
+  model call and a write to the run's notes: interrupt it at a chosen point, resume it
+  with or without the journal, and see which calls were replayed and whether the write
+  happened once. Three guides go with it: [agentic workflows](concepts/agentic-workflows.md),
+  [designing an agentic workload](concepts/designing-an-agentic-workload.md) and
+  [what runs this in real work](concepts/what-runs-this-in-real-work.md).
+- **A pipeline as a graph.** [The Airflow example](airflow-pipeline.md)
+  (`examples/data_tools/airflow/`) writes the lab's build, fit, train and evaluate steps
+  as four tasks. Here its plain Python version ran end to end on the sample text, and its
+  tests ran the tasks in dependency order; Airflow itself was not installed, so the Dag
+  file was not loaded and its test was skipped with the reason.
 - **Map patterns.** The Map's **Engineering patterns** tab lists the common patterns
   these systems are built from, marks each as running here, explained only or not in
   the lab yet, and shows your latest saved measurement where there is one.
@@ -37,6 +46,11 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   short line and a help button with the detail, from one shared component
   (`web/src/components/ControlHelp.tsx`). Tests fail when a control has neither an
   entry nor a recorded exemption. See the [settings inventory](settings-inventory.md).
+- **One set of limits.** `GET /api/limits` reports every sampling and text limit the
+  routes enforce, defined once in `server/modellab/generation_limits.py` and
+  `text_limits.py`; the web app's fields read them from there, count text in UTF-8 bytes
+  as the server does, and refuse an out-of-range value with a message rather than
+  clamping it.
 
 ## What needs something more
 
