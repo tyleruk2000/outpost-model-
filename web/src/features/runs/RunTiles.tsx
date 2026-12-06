@@ -65,7 +65,7 @@ export function RunTiles({ run, steps, evals, vocabSize, vocabLoading, gradClip,
 
   return <ChartTiles label="Everything else this run recorded">
     {gpt && steps.length > 0 && <ChartTile id="loss-measures" title="What the loss measures"
-      value={vocabSize ? `ln ${formatCount(vocabSize)} = ${formatLoss(Math.log(vocabSize))} · first batch ${formatLoss(steps[0]!.loss)}` : `First batch ${formatLoss(steps[0]!.loss)}`}
+      value={vocabSize ? `Uniform guess ${formatLoss(Math.log(vocabSize))} · first batch ${formatLoss(steps[0]!.loss)}` : `First batch ${formatLoss(steps[0]!.loss)}`}
       summary="The loss of a uniform guess beside this run's first losses, and the latest loss turned back into a chance.">
       <LossComparison steps={steps} evals={evals} vocabSize={vocabSize} vocabLoading={vocabLoading} />
     </ChartTile>}
