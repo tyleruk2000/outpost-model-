@@ -188,13 +188,14 @@ function RankTable({ result, selected, onSelect }: { result: RankReceipt; select
         <th scope="col">Update {result.earlier.step}</th><th scope="col">Update {result.later.step}</th></tr></thead>
       <tbody>{candidates.map(row => {
         const title = row.heading_path.join(" › ") || row.source_path;
-        return <tr key={row.passage_id}>
+        return <tr key={row.passage_id} className="scratch-rank-card">
           <th scope="row"><button className="button button--small" type="button" data-no-explain="selection"
             aria-pressed={selected === row.passage_id}
             aria-label={`Read passage: ${title}`}
             onClick={() => onSelect(selected === row.passage_id ? "" : row.passage_id)}>{title}</button></th>
-          <td>{row.grade === null ? "No saved grade" : <GradeLabel grade={row.grade} />}</td>
-          <td><RankReading row={earlier.get(row.passage_id)} /></td><td><RankReading row={later.get(row.passage_id)} /></td>
+          <td data-label="Saved grade">{row.grade === null ? "No saved grade" : <GradeLabel grade={row.grade} />}</td>
+          <td data-label={`Update ${result.earlier.step}`}><RankReading row={earlier.get(row.passage_id)} /></td>
+          <td data-label={`Update ${result.later.step}`}><RankReading row={later.get(row.passage_id)} /></td>
         </tr>;
       })}</tbody>
     </table></TableScroll>

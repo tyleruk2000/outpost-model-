@@ -218,6 +218,10 @@ describe("scratch checkpoint evidence", () => {
     const paired = screen.getByRole("table", { name: "Same passages at two saved updates" });
     expect(within(paired).getByRole("row", { name: /Example passage/ })).toHaveTextContent(/No saved grade.*Rank 2.*0.5.*Rank 1.*0.7/);
     expect(within(paired).getByRole("row", { name: /Only earlier/ })).toHaveTextContent(/Direct answer.*Rank 1.*0.8.*Outside returned rows/);
+    // At narrow widths each row is drawn as a card, and each value carries its column's name (scratch.css).
+    expect(within(paired).getByRole("row", { name: /Example passage/ }).classList).toContain("scratch-rank-card");
+    expect([...within(paired).getByRole("row", { name: /Example passage/ }).querySelectorAll("td")].map(cell => cell.dataset.label))
+      .toEqual(["Saved grade", "Update 0", "Update 12"]);
     const handoff = screen.getByRole("region", { name: "Use the saved encoder in document search" });
     expect(within(handoff).getByText(/^Knowledge searches documents/)).toHaveTextContent(
       "Knowledge searches documents you prepare there from a dataset. This field-station corpus is not a dataset, so Knowledge cannot search it, and its results there are not these ranks.");
