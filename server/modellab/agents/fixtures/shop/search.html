@@ -1,0 +1,11 @@
+<!doctype html>
+<html><head><title>Search · Hilltop Garden Shop</title></head>
+<body>
+<nav><a href="/">Home</a> <a href="/seeds">Seeds</a> <a href="/tools">Tools</a> <a href="/basket">Basket</a> <a href="/help">Help</a></nav>
+<h1>Search</h1>
+<form action="/search" method="get">
+<label>Search the shop <input type="search" name="q" value="{{query}}"></label>
+<button type="submit">Search</button>
+</form>
+{{results}}
+</body></html>

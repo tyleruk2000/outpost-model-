@@ -333,6 +333,8 @@ The screen reads `GET /api/recorder` for status and history and `GET /api/record
 
 Workflows (`workflows.py`, data in `workflows.json`) are a third kind of batch on the same `Run`: one call with the facts, prompt chaining with gates in code, routing, parallel sections and votes (threads named `agents-worker-*`), evaluator-optimiser, and an approval point. Each run's record gains `workflow.stages`, the steps the screen draws. An approval run saves its pending action with state `waiting` and ends its thread; `POST /api/agents/runs/{id}/approval` writes one line to `agents/runs/<id>/notes.txt` (or nothing, on rejection) and refuses a second decision; `GET .../note` reads the file back. [Concept guide](concepts/agentic-workflows.md)
 
+Browser runs (`browser.py`, `browser_runs.py`, tasks in `browser_tasks.json`, pages in `fixtures/shop/`) are a fourth kind of batch on the same `Run`. `browser.py` is a simulated browser with no network code: it renders the authored HTML with the run's state filled in, reads it with `html.parser` into a numbered observation, and checks each action (`click`, `type_text`, `submit`, `go_back`) before doing it; only the shop's own paths open. The model chooses one action per call through Ollama's `tools` field, or a fixed script acts by element text with no model. The shop's state is saved as `agents/runs/<id>/site-state.json` after every action, and the task's rule is checked on it. Clicking Confirm order saves the run as `waiting`; `POST /api/agents/runs/{id}/approval` rebuilds the browser from that file and clicks once (or not). [Concept guide](concepts/browser-agents.md)
+
 ### Shared endpoints
 
 Every error a person can act on comes back as

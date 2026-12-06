@@ -361,12 +361,12 @@ export function compareRuns(overview: Overview, taskId: string): Row[] {
     row.calls += r.totals.model_calls; row.tokens += r.totals.prompt_tokens + r.totals.output_tokens; row.time += r.totals.wall_ms;
     rows.set(key, row);
   }
-  const order = { workflow: 0, pattern: 1, team: 2 };
+  const order = { workflow: 0, pattern: 1, team: 2, browser: 3 };
   return [...rows.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.title.localeCompare(b.title) || a.model.localeCompare(b.model)
     || a.setup.localeCompare(b.setup));
 }
 
-const KIND_WORD = { workflow: "Workflow", pattern: "Agent pattern", team: "Orchestrator-workers" };
+const KIND_WORD = { workflow: "Workflow", pattern: "Agent pattern", team: "Orchestrator-workers", browser: "Browser agent" };
 
 function Compare({ overview, taskId, onShow }: { overview: Overview; taskId: string; onShow: (r: RunSummary) => void }) {
   const rows = compareRuns(overview, taskId);

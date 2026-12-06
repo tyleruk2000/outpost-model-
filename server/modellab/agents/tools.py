@@ -33,6 +33,7 @@ VERDICTS = {
     "bad_arguments": "The arguments did not match the tool's declared shape; nothing ran.",
     "refused": "The host does not permit this; nothing ran.",
     "tool_error": "The tool ran and reported an error.",
+    "needs_approval": "The action has a consequence, so the host stopped before it and waits for a person; nothing has happened yet.",
 }
 
 

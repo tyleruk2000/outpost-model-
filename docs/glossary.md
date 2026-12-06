@@ -9,6 +9,10 @@ marked *(setting)*.
 
 An experiment that changes or removes a model component and measures what changes in its output. A changed prediction shows the effect of that particular intervention, not a complete explanation of what the component means. See [attribution and ablation](concepts/attribution-and-ablation.md).
 
+### Accessibility tree (ARIA snapshot)
+
+The browser's own list of what a page offers a person who cannot see it: each heading, link, text box and button with its role and name. Playwright writes it as text: "aria snapshots provide a YAML representation of the accessibility tree of a page" (https://playwright.dev/docs/aria-snapshots, read 6 December 2026). The lab's browser agent is sent a numbered list in the same shape, made by its own simulated browser. See [browser agents](concepts/browser-agents.md).
+
 ### Access token
 
 A secret used to sign in to Model lab from another computer. With the default protection, the lab prints it on the first start in network mode. An operator can explicitly disable the token requirement for a deployment. It grants access to the lab, including the ability to change or erase its data. See [running on another machine](running-on-another-machine.md).
@@ -187,6 +191,10 @@ again with the token forced, and what came after it is dropped. See
 embeddings, the causal mask, residual connections, layer norm, the MLP, weight tying),
 to see what that part is for. Each says what to look for and why. Every part is there
 unless its switch is on.
+
+### Browser agent (web agent)
+
+An agent whose actions are clicks and typing on web pages: it reads the page, chooses one action, sees the page that results and repeats until it says the goal is reached. Whether it was reached is checked by code on the site's state. The lab's version drives a small simulated browser over authored pages. See [browser agents](concepts/browser-agents.md).
 
 ### Byte
 
@@ -515,6 +523,10 @@ ONNX export calls `quantize_dynamic` from ONNX Runtime's `onnxruntime.quantizati
 module with `weight_type=QuantType.QInt8` and its `per_channel` argument
 (`examples/embeddings/minilm/export.py`). See the
 [worker comparison](embedding-training.md#check-the-exported-encoder-in-the-worker).
+
+### Element grounding (grounding)
+
+Tying a model's action to a real thing on the page: the element it names must exist on the page it was shown. In the lab the model names an element by its number, and the host refuses a number that is not on the page now. See [browser agents](concepts/browser-agents.md).
 
 ### Embedding
 
@@ -1040,6 +1052,10 @@ A document containing executable code cells and their outputs, often mixed with 
 
 A numbered copy of an imported notes export (such as a Notion "Markdown & CSV" ZIP), kept in a named collection and never rewritten. Importing a newer export makes the next snapshot, and the lab lists which pages were added, removed, renamed or changed. A dataset made from one snapshot keeps that snapshot's text. See [the data pipeline](data-pipeline.md#notes-snapshots).
 Source for the export format (a ZIP of Markdown pages and CSV databases): Notion's help page on exporting content (notion.com/help/export-your-content).
+
+### Observation (page observation)
+
+What an agent is shown after each action: in the lab's browser agent, the page written as a numbered list of its headings, text, links, text boxes and buttons. The model never sees the page's HTML or a picture of it. See [browser agents](concepts/browser-agents.md).
 
 ### Observed first body byte
 

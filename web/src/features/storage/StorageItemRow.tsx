@@ -72,8 +72,9 @@ export function StorageItemRow(props: Props) {
   if (item.type === "agents") return <li className="storage-item">
     <div className="storage-item__head">
       <div><h3><Link to="/agents/workflows">{item.name}</Link></h3>
-        <p className="section__note">Every agents lab run: its record, the exact requests and replies, and for a durable steps run its journal and
-          notes files. To delete one run, open it in the agents lab (Show beside it) and choose Delete this run; a data reset removes them all.</p></div>
+        <p className="section__note">Every agents lab run: its record, the exact requests and replies, for a durable steps run its journal and
+          notes files, and for a browser run the shop’s saved state. To delete one run, open it in the agents lab (Show beside it) and choose
+          Delete this run; a data reset removes them all.</p></div>
       <span className="storage-item__size num">{item.bytes === null ? "Size unknown" : formatBytes(item.bytes)}</span>
     </div>
   </li>;

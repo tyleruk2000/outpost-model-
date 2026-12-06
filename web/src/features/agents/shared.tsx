@@ -18,6 +18,7 @@ export const count = (value: number | null | undefined) => value == null ? "Not 
 export const verdictWord: Record<Verdict, string> = {
   ran: "Ran", unknown_tool: "Refused: no such tool", bad_arguments: "Refused: wrong arguments",
   refused: "Refused: not permitted", tool_error: "Ran, tool reported an error",
+  needs_approval: "Stopped: waits for your approval",
 };
 export const endWord: Record<EndReason, string> = {
   answer: "Gave an answer", call_budget: "Ran out of model calls", context: "Context too long",
@@ -25,6 +26,8 @@ export const endWord: Record<EndReason, string> = {
   gate: "Stopped by a gate", no_majority: "No majority", rounds: "Rounds used up", rejected: "You rejected it",
   approved: "You approved it; the line was written", interrupted: "Interrupted: can be resumed",
   journal_changed: "Refused: a step’s inputs changed",
+  script_done: "Script finished", script_failed: "Script could not go on", order_approved: "You approved the order",
+  order_rejected: "You rejected the order",
 };
 
 /** Each kind of part in an agent's request: plain name, colour token and where it came from. */

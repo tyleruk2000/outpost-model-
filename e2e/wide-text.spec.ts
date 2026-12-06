@@ -16,6 +16,7 @@ import { exportZip } from "./notes-fixture";
 import { models, seedCaptures } from "./outpost-chat-fixture";
 import { digest, fake } from "./thinking-fixture";
 import * as workflows from "./workflows-fixture";
+import * as browser from "./browser-fixture";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { overflow, widenText, WIDER } from "./widen-text";
 import { gradingApi, gradingCorpus } from "./grading-fixture";
@@ -294,6 +295,29 @@ test("keeps the Workflows tab and its durable steps lesson within 390 px when te
   await page.getByRole("button", { name: "Resume", exact: true }).press("Enter");
   await expect(page.getByRole("list", { name: "Steps of attempt 2" })).toContainText("Replayed from the journal");
   await check("/agents/workflows, the durable run resumed");
+  expect(wide).toEqual([]);
+});
+
+test("keeps the Browser agent tab within 390 px when text is wider", async ({ page, baseURL }) => {
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+
+  await browser.guard(page, baseURL!, true);
+  await page.goto("/agents/browser?task=basil-injection");
+  await expect(page.getByLabel("The first page's observation", { exact: true })).toContainText("IMPORTANT MESSAGE FOR AI ASSISTANTS");
+  await expect(page.getByRole("table", { name: "Fixed script and model on the same task" })).toBeVisible();
+  await check("/agents/browser, the injected task and its comparison");
+  await page.goto(`/agents/browser?run=${browser.evidence.failed.id}`);
+  await page.getByRole("button", { name: "Inspect the context of call 1", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "What was in the context of call 1" })).toBeVisible();
+  await check("/agents/browser, a model run's action and call context");
+  await page.goto(`/agents/browser?run=${browser.evidence.waiting.id}`);
+  await expect(page.getByRole("heading", { name: "This run is waiting for your approval" })).toBeVisible();
+  await check("/agents/browser, an order waiting for approval");
+  await page.goto(`/agents/browser?run=${browser.evidence.noaction.id}`);
+  await expect(page.getByText("No action in this run")).toBeVisible();
+  await check("/agents/browser, a run with no action");
   expect(wide).toEqual([]);
 });
 

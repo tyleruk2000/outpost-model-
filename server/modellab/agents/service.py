@@ -14,7 +14,7 @@ from uuid import uuid4
 from modellab.errors import LabError
 from modellab.outpost_chat.context import describe
 
-from . import durable, store, tasks, workflows
+from . import browser_runs, durable, store, tasks, workflows
 from .ollama_tools import AgentOllama, local_only
 from .runner import NUM_PREDICT, PATTERNS, Run, execute
 from .team import finish_team, run_team
@@ -48,6 +48,11 @@ def summary(record: dict) -> dict:
         out.update(judge_model=(team.get("judge") or {}).get("model"),
                    judge_agreed=sum(1 for a in agreement if a["agree"]), judge_compared=sum(1 for a in agreement if a["agree"] is not None),
                    single_passed=bool(single.get("checks")) and all(c["passed"] for c in single["checks"]))
+    if record.get("kind") == "browser":
+        flow = record.get("browser") or {}
+        out.update(injection_followed=(flow.get("injection") or {}).get("followed"),
+                   approval=(record.get("approval") or {}).get("state"),
+                   address=((flow.get("final") or {}).get("address")))
     if record.get("kind") == "workflow":
         flow = record.get("workflow") or {}
         rounds = flow.get("rounds") or []
@@ -150,12 +155,24 @@ class AgentsLab:
         with self._lock:
             return dict(self._active) if self._active else None
 
-    def start(self, *, kind: str, task_id: str, pattern: str | None, model: str, digest: str, repeats: int,
+    def start(self, *, kind: str, task_id: str, pattern: str | None, model: str | None, digest: str | None, repeats: int,
               num_ctx: int, budget: int, overflow: str, judge_model: str | None = None, votes: int = 3, rounds: int = 3,
-              fault: bool = False, interrupt_at: str | None = None) -> dict:
-        """Check everything, then start the batch in the background. Contacts Ollama to confirm the model."""
-        local_only()
-        if kind == "workflow":
+              fault: bool = False, interrupt_at: str | None = None, keep: str = "all", warn: bool = True,
+              several: str = "first") -> dict:
+        """Check everything, then start the batch in the background. Contacts Ollama to confirm the model.
+
+        A browser task run by the fixed script calls no model, so it needs neither Ollama nor a model."""
+        scripted = kind == "browser" and pattern == "script"
+        if not scripted:
+            local_only()
+            if model is None or digest is None:
+                raise LabError("agents_settings", "Choose an installed model first.", status=422)
+        if kind == "browser":
+            task = browser_runs.task(task_id)
+            if pattern not in browser_runs.PATTERNS or keep not in ("all", "last") or several not in ("first", "in_order") \
+                    or not 1 <= budget <= browser_runs.MAX_STEPS:
+                raise LabError("agents_settings", "These run settings are outside what the lab allows.", status=422)
+        elif kind == "workflow":
             task = workflows.task_for(pattern, task_id)
             if votes not in workflows.VOTE_CHOICES or not 1 <= rounds <= workflows.MAX_ROUNDS:
                 raise LabError("agents_settings", "These run settings are outside what the lab allows.", status=422)
@@ -173,11 +190,12 @@ class AgentsLab:
             task = tasks.team_task() if kind == "team" else tasks.task(task_id)
         if kind == "pattern" and pattern not in PATTERNS:
             raise LabError("agents_pattern", "Choose one of the lab's patterns.", status=422)
-        if not 1 <= repeats <= MAX_REPEATS or num_ctx not in CONTEXT_CHOICES or not 1 <= budget <= MAX_BUDGET \
+        if not 1 <= repeats <= MAX_REPEATS or num_ctx not in CONTEXT_CHOICES \
+                or not 1 <= budget <= (browser_runs.MAX_STEPS if kind == "browser" else MAX_BUDGET) \
                 or overflow not in ("refuse", "cut"):
             raise LabError("agents_settings", "These run settings are outside what the lab allows.", status=422)
-        installed = {m["name"]: m for m in self.client.models()["models"]}
-        for name, want in ((model, digest), (judge_model, None)):
+        installed = {} if scripted else {m["name"]: m for m in self.client.models()["models"]}
+        for name, want in (() if scripted else ((model, digest), (judge_model, None))):
             if name is None:
                 continue
             if name not in installed:
@@ -191,15 +209,22 @@ class AgentsLab:
             if self._active and self._active["state"] in ("running", "stopping"):
                 raise LabError("agents_busy", "An agent run is already going.", "Wait for it or stop it.", 409)
             self._stop.clear()
-            self._active = {"group": group, "kind": kind, "task_id": task["id"], "pattern": pattern, "model": model,
+            self._active = {"group": group, "kind": kind, "task_id": task["id"], "pattern": pattern,
+                            "model": model or "No model (fixed script)",
                             "state": "running", "done": 0, "total": repeats, "run_ids": [], "error": None,
                             "current": None}
         settings = {"num_ctx": num_ctx, "budget": budget, "overflow": overflow, "num_predict": NUM_PREDICT, "think": False}
+        if kind == "browser":
+            settings.update(keep=keep, warn=warn, several=several)
+            if scripted:
+                settings = {"budget": budget}
+                model, digest = None, None
         if kind == "workflow":
             settings.update(votes=votes, rounds=rounds, fault=fault)
             if pattern == "durable":
                 settings["interrupt_at"] = interrupt_at
-        args = (task, kind, pattern, {"name": model, "digest": digest}, judge_model or model, settings, group, repeats)
+        model_info = {"name": model, "digest": digest} if model else {"name": "No model (fixed script)", "digest": None}
+        args = (task, kind, pattern, model_info, judge_model or model, settings, group, repeats)
         threading.Thread(target=self._batch, args=args, name="agents-run", daemon=True).start()
         return self.active()
 
@@ -223,6 +248,8 @@ class AgentsLab:
                         finish_team(run)
                     elif kind == "workflow":
                         workflows.execute(run, task)
+                    elif kind == "browser":
+                        browser_runs.execute(run, task)
                     else:
                         execute(run, task)
                 except Exception as error:  # Saved with everything that happened before it.
@@ -242,6 +269,10 @@ class AgentsLab:
         """The person's decision on a run waiting at an approval point. Runs the tool at most once."""
         with self._lock:
             record = store.load_record(self.data_dir, run_id)
+            if record.get("kind") == "browser":
+                browser_runs.decide(self.data_dir, record, approve)
+                store.save_record(self.data_dir, record)
+                return record
             if record.get("kind") != "workflow":
                 raise LabError("agents_not_waiting", "This run is not waiting for an approval.", status=409)
             workflows.decide(self.data_dir, record, approve)

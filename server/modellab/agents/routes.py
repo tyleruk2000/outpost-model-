@@ -10,7 +10,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import durable, tasks, tools, workflows
+from . import browser, browser_runs, durable, tasks, tools, workflows
 from .runner import END_REASONS, MAX_CALLS, NUM_PREDICT, PATTERNS, react_prompt
 from .service import CONTEXT_CHOICES, LISTED, MAX_BUDGET, MAX_REPEATS, AgentsLab
 from .team import JUDGE_RUBRIC, MAX_WORKERS
@@ -21,21 +21,26 @@ router = APIRouter(prefix="/api/agents")
 class StartRequest(BaseModel):
     """One batch: a pattern (or the team) on a task, with one installed model, repeated."""
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["pattern", "team", "workflow"]
+    kind: Literal["pattern", "team", "workflow", "browser"]
     task_id: str = Field(default="three-questions", min_length=1, max_length=40, pattern="^[a-z-]+$")
     pattern: Literal["fixed", "tool_loop", "react", "plan_execute",
-                     "single", "chain", "routing", "sections", "votes", "evaluator", "approval", "durable"] | None = None
-    model: str = Field(min_length=3, max_length=256)
-    digest: str = Field(pattern=r"^(?:sha256:)?[a-f0-9]{64}$")
+                     "single", "chain", "routing", "sections", "votes", "evaluator", "approval", "durable",
+                     "script", "agent"] | None = None
+    # Left out only by a browser task's fixed script, which calls no model; the service refuses it otherwise.
+    model: str | None = Field(default=None, min_length=3, max_length=256)
+    digest: str | None = Field(default=None, pattern=r"^(?:sha256:)?[a-f0-9]{64}$")
     judge_model: str | None = Field(default=None, min_length=3, max_length=256)
     repeats: int = Field(ge=1, le=MAX_REPEATS)
     num_ctx: int
-    budget: int = Field(ge=1, le=MAX_BUDGET)
+    budget: int = Field(ge=1, le=max(MAX_BUDGET, browser_runs.MAX_STEPS))
     overflow: Literal["refuse", "cut"]
     votes: int = 3
     rounds: int = Field(default=3, ge=1, le=workflows.MAX_ROUNDS)
     fault: bool = False
     interrupt_at: Literal["extract", "formula", "write", "key", "effect"] | None = None
+    keep: Literal["all", "last"] = "all"
+    warn: bool = True
+    several: Literal["first", "in_order"] = "first"
 
 
 class Resume(BaseModel):
@@ -69,6 +74,13 @@ def overview(request: Request, runs: Annotated[int, Query(ge=1, le=500)] = LISTE
         "workflows": workflows.WORKFLOWS, "workflow_tasks": workflows.all_tasks(), "routes": workflows.routes(),
         "router_prompt": workflows.router_prompt(),
         "notes": tools.notes()["notes"], "private_keys": sorted(tools.notes()["private"]), "files": list(tools.files()),
+        "browser": {"tasks": browser_runs.tasks(), "tools": browser.TOOLS, "patterns": browser_runs.PATTERNS,
+                    "system": browser_runs.SYSTEM, "warning": browser_runs.WARNING, "left_out": browser_runs.LEFT_OUT,
+                    "site": browser.site_map(),
+                    "starts": {a: browser.read_page(a, browser.new_state()).public()
+                               for a in dict.fromkeys(t.get("start", "/") for t in browser_runs.tasks())},
+                    "limits": {"max_steps": browser_runs.MAX_STEPS, "default_steps": browser_runs.DEFAULT_STEPS,
+                               "max_text": browser.MAX_TEXT}},
         "runs": listed, "runs_total": total, "active": _lab(request).progress(),
     }
 

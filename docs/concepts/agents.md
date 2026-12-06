@@ -204,7 +204,8 @@ four tasks, and runs saved as files. Left out on purpose:
   writes one line to the run's own notes file; see [agentic workflows](agentic-workflows.md).
 - **Routing** runs as a workflow on the **Workflows** tab. **Reflection and memory by
   summary** are not built yet.
-- **A browser agent** (ticket `lab-lsz.4`) comes later.
+- **A browser agent** runs on the **Browser agent** tab, in a small simulated browser over
+  authored pages; see [browser agents](browser-agents.md).
 - **Stop between calls only.** A model call already sent runs to its end, bounded by the
   512-token output limit.
 
