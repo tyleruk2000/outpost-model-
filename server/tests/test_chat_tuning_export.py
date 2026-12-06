@@ -282,8 +282,9 @@ def test_store_record_sees_any_change(tmp_path):
     assert chat_export_check.store_record(home) != before
 
 
-def test_reset_lists_the_export_folder():
+def test_reset_lists_the_export_folder_and_says_an_imported_model_stays_in_ollama():
     assert 'chat-export' in COLLECTIONS
+    assert 'stays in Ollama' in COLLECTIONS['chat-export'] and 'ollama rm' in COLLECTIONS['chat-export']
 
 
 # --- routes --------------------------------------------------------------------------

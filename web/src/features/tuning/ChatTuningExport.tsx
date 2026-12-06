@@ -100,7 +100,7 @@ function ImportPanel({status, runId, step}:{status:ExportStatus;runId:string;ste
   try{await work(c.signal);}catch(e){if(!c.signal.aborted)setError(e);}finally{if(controller.current===c)setPending('');}
  }
  if (!status.ollama.available) return <p>Ollama is not installed on this computer, so there is nothing to import into. The GGUF files stay in <code className='chat-tuning__identity'>{status.folder}</code>.</p>;
- if (imported) return <div role='status'><p><strong>Imported as {imported.name}</strong> ({bytes(imported.bytes)}, {num(imported.seconds,3)} s, into the Ollama at {imported.host}). Ask it with thinking off, as the lesson does: <code>ollama run --think=false {imported.name}</code>. To remove it from your Ollama store:</p><Command text={imported.remove}/></div>;
+ if (imported) return <div role='status'><p><strong>Imported as {imported.name}</strong> ({bytes(imported.bytes)}, {num(imported.seconds,3)} s, into the Ollama at {imported.host}). Ask it with thinking off, as the lesson does: <code>ollama run --think=false {imported.name}</code>. Resetting the lab’s data does not remove it. To remove it from your Ollama store:</p><Command text={imported.remove}/></div>;
  return <>
   {!ready&&<p>Import becomes available once the reference check has passed.</p>}
   <button className='button' data-action='tuning.export.preview' aria-describedby={help.preview.help.describedId} disabled={!ready||!!pending}

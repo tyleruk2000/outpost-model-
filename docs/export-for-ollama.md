@@ -203,10 +203,13 @@ Python environments.
   `git clone --depth 1 --branch v1.1.1 https://github.com/ggml-org/llama.cpp tools/llama.cpp`
 
 `runtime/chat_export/toolchain.json` records the tag, the commit, the licence file's
-SHA-256 and one digest over the 154 files the converter runs (its script, its
+SHA-256, one digest over the 154 files the converter runs (its script, its
 `conversion` package and the `gguf-py` package, version 0.19.0, that writes the
-file). Before converting, `chat_export/toolchain.py` checks all of them and refuses
-a checkout that differs. The converter runs with the examples environment's own
+file), and the names Python could import from the two folders the converter's import
+path starts with, so that a file such as `torch.py` added there cannot run in place of
+the real one. Before converting, `chat_export/toolchain.py` checks all of them and
+refuses a checkout that differs. The converter is started with its own empty bytecode
+folder, so cached `__pycache__` files in the checkout are never read. The converter runs with the examples environment's own
 Python, which already has torch, transformers, numpy and PyYAML; `gguf` is read from
 the checkout's `gguf-py` folder, so nothing was installed.
 
@@ -224,8 +227,8 @@ model that does have a `tokenizer.model`. Nothing else in the converter is chang
 difference between the two files comes from the adapter. The plan asks for F16 and no
 quantised branch. Each conversion is a guarded child, as the lab's other native
 children are ([architecture](architecture.md#guarded-native-children)): macOS
-`sandbox-exec` with no network, reads only of its own folders, writes only to its job
-folder, at most 15 minutes and at most the expected size plus 64 MiB. A test runs a
+`sandbox-exec` with no network, no reads in your home, `/Volumes` or temporary
+folders except the folders it needs, writes only to its job folder, at most 15 minutes and at most the expected size plus 64 MiB. A test runs a
 stand-in converter under the same rules and shows that a write outside the job folder
 and a network connection are both refused. A failed check leaves no output folder.
 On a computer without `sandbox-exec` the step refuses unless you pass `--no-sandbox`.
@@ -297,6 +300,9 @@ and says Ollama does not quantise it. Both pages were read on 6 December 2026.
   hashes the file again, refuses a name that already exists (it never replaces a
   model), runs `ollama create` with a 10-minute limit and checks `ollama list` now
   names the model.
+
+An imported model is Ollama's copy, not the lab's: resetting the lab's data deletes
+the export folder but leaves the model in Ollama. `ollama rm <name>` removes it.
 
 There is no `TEMPLATE` line. In the separate check below, Ollama 0.40.16 used the
 chat template inside the GGUF file (its log: `selected=gguf_chat_template`) even when
