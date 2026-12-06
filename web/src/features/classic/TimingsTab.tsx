@@ -13,8 +13,8 @@ export function TimingsTab() {
   const data = timings.data;
   const usable = data?.runs.filter(r => r.device === data.device) ?? [];
   return <section className="classic-section" aria-labelledby="classic-timings-heading">
-    <h2 id="classic-timings-heading"><GlossaryTerm term="Linear regression">Linear regression</GlossaryTerm> on your own training runs</h2>
-    <p>Regression predicts a number rather than a yes or no. Here the number is how many milliseconds one training step took, read from the step times every GPT run on this computer recorded. The model is a flat surface: time ≈ b + w₁ × millions of parameters + w₂ × thousands of tokens per batch. <GlossaryTerm term="Least squares">Least squares</GlossaryTerm> picks b, w₁ and w₂ that make the sum of squared misses smallest; every fourth run, in the order they were made, is held back to test it.</p>
+    <h2 id="classic-timings-heading">Linear regression on your own training runs</h2>
+    <p><GlossaryTerm term="Linear regression">Linear regression</GlossaryTerm> predicts a number rather than a yes or no. Here the number is how many milliseconds one training step took, read from the step times every GPT run on this computer recorded. The model is a flat surface: time ≈ b + w₁ × millions of parameters + w₂ × thousands of tokens per batch. <GlossaryTerm term="Least squares">Least squares</GlossaryTerm> picks b, w₁ and w₂ that make the sum of squared misses smallest; every fourth run, in the order they were made, is held back to test it.</p>
     <div className="classic-actions"><button type="button" className="button" data-no-explain="view" onClick={() => void timings.refetch()}>Read the runs again</button></div>
     {timings.isError ? <ErrorState error={timings.error} retry={() => void timings.refetch()} /> : timings.isPending ? <Loading label="Reading saved runs" /> : <>
       {!data!.fit && <Empty title={data!.fit_refused ? "No straight-line fit exists for these runs" : `${usable.length} of ${data!.min_runs} runs needed`}

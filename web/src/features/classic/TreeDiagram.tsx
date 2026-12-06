@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useRef } from "react";
+import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import { figure, percent, type TreeNode } from "./api";
 
 /** Short names for the five columns, to fit inside a drawn box. */
@@ -55,7 +55,15 @@ export function TreeDrawing({ nodes, path, selected, kind, label }: {
   const depth = Math.max(0, ...nodes.map(n => n.depth));
   const height = (depth + 1) * ROW_H - (ROW_H - BOX_H) + 4;
   const on = new Set(path);
-  return <div className="classic-tree__scroll" tabIndex={0} role="group" aria-label={`${label}: drawing, scrolls sideways when wide`}>
+  // A tree wider than its box (most trees at phone width) opens scrolled so the root
+  // question sits in the middle, rather than showing only the leftmost leaves.
+  const scroller = useRef<HTMLDivElement>(null);
+  const rootX = x.get(0) ?? 0;
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (box && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, rootX - box.clientWidth / 2);
+  }, [rootX, width]);
+  return <div ref={scroller} className="classic-tree__scroll" tabIndex={0} role="group" aria-label={`${label}: drawing, scrolls sideways when wide`}>
     <svg className="classic-tree__svg" width={width + 4} height={height} viewBox={`-2 -2 ${width + 4} ${height}`} aria-hidden="true">
       {nodes.map(node => node.feature !== null && [node.left!, node.right!].map((child, side) => {
         const x1 = x.get(node.index)!, y1 = node.depth * ROW_H + BOX_H;

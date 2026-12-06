@@ -13,7 +13,7 @@ import { JobStatus } from "./JobStatus";
 import { Scatter } from "./Scatter";
 
 function ClusterMap({ result, title, width }: { result: Clustered; title: string; width: number }) {
-  const sizes = result.clusters.map(c => `cluster ${c.index + 1}: ${c.size} pieces`).join(", ");
+  const sizes = result.clusters.map(c => `cluster ${c.index + 1}: ${c.size} ${c.size === 1 ? "piece" : "pieces"}`).join(", ");
   return <div className="classic-cluster-map">
     <h3>{title}</h3>
     <Scatter hideAxes xLabel="First principal direction" yLabel="Second principal direction"
@@ -23,7 +23,7 @@ function ClusterMap({ result, title, width }: { result: Clustered; title: string
     <p className="classic-caption">Each row has {width} numbers; this picture squashes them onto the two directions along which they spread most (principal component analysis), which hold {percent(result.projection_share)} of the spread. Dots that look close here may be far apart in the full space. Inertia {figure(result.inertia)} after {result.iterations} rounds of assign-and-move.</p>
     <ol className="classic-clusters">{result.clusters.map(c => <li key={c.index}>
       <span className="classic-swatch" style={{ ["--dot" as string]: `var(--series-${c.index + 1})` }} aria-hidden="true" />
-      <strong>Cluster {c.index + 1}</strong> · {c.size} pieces · nearest the centre first: {c.pieces.map(p => <code key={p.id}>{visible(p.text)}</code>)}
+      <strong>Cluster {c.index + 1}</strong> · {c.size} {c.size === 1 ? "piece" : "pieces"} · nearest the centre first: {c.pieces.map(p => <code key={p.id}>{visible(p.text)}</code>)}
     </li>)}</ol>
   </div>;
 }
@@ -45,8 +45,8 @@ export function ClustersTab({ limits }: { limits: Limits }) {
     void job.start("/api/classic/clusters", { run_id: run.id, step: chosen, k });
   }
   return <section className="classic-section" aria-labelledby="classic-clusters-heading">
-    <h2 id="classic-clusters-heading"><GlossaryTerm term="K-means clustering">k-means clustering</GlossaryTerm> on a GPT’s embedding rows</h2>
-    <p>Clustering has no answers to learn from: it only groups rows that are close together. Here each row is one vocabulary piece’s <GlossaryTerm term="Embedding">embedding</GlossaryTerm>, the list of numbers a saved GPT learned for it. k-means picks k starting centres spread out among the rows (k-means++), then repeats two steps until nothing changes: give every row to its nearest centre, and move each centre to the average of its rows. <GlossaryTerm term="Inertia (k-means)">Inertia</GlossaryTerm>, the sum of squared distances from rows to their centres, never rises from one round to the next.</p>
+    <h2 id="classic-clusters-heading">k-means clustering on a GPT’s embedding rows</h2>
+    <p>Clustering has no answers to learn from: it only groups rows that are close together. Here each row is one vocabulary piece’s <GlossaryTerm term="Embedding">embedding</GlossaryTerm>, the list of numbers a saved GPT learned for it. <GlossaryTerm term="K-means clustering">k-means</GlossaryTerm> picks k starting centres spread out among the rows (k-means++), then repeats two steps until nothing changes: give every row to its nearest centre, and move each centre to the average of its rows. <GlossaryTerm term="Inertia (k-means)">Inertia</GlossaryTerm>, the sum of squared distances from rows to their centres, never rises from one round to the next.</p>
     {runs.isError ? <ErrorState error={runs.error} retry={() => void runs.refetch()} /> : runs.isPending ? <Loading label="Loading GPT runs" /> : !gpts.length
       ? <Empty title="No saved GPT step yet" hint="Clustering reads the embedding rows of a GPT the lab trained. Train a Tiny GPT first; its first saved step is ready within seconds." action={<Link className="button" to="/train">Open Train</Link>} />
       : <form className="classic-form" onSubmit={e => { e.preventDefault(); start(); }}>
