@@ -13,7 +13,7 @@ const raw = [c(3, " ", 0.5401, 3.4768), c(7, "d", 0.1387, 2.1173), c(9, "n", 0.0
 
 describe("SoftmaxByHand", () => {
   it("shows the two likeliest tokens' scores and chances, and the sum that links them", () => {
-    render(<SoftmaxByHand raw={raw} adjusted={raw} temperature={1} vocabSize={30} />);
+    render(<SoftmaxByHand raw={raw} adjusted={raw} temperature={1} topK={null} vocabSize={30} />);
     const section = screen.getByRole("region", { name: "Scores to chances, by hand" });
     expect(section).toHaveTextContent("gives each of its 30 tokens a score, called a logit");
     const table = screen.getByRole("table");
@@ -26,7 +26,7 @@ describe("SoftmaxByHand", () => {
 
   it("divides the gap by the temperature, and checks it against the chances after the settings", () => {
     const adjusted = [c(3, " ", 0.9118, 3.4768), c(7, "d", 0.0599, 2.1173)];
-    render(<SoftmaxByHand raw={raw} adjusted={adjusted} temperature={0.5} vocabSize={30} />);
+    render(<SoftmaxByHand raw={raw} adjusted={adjusted} temperature={0.5} topK={null} vocabSize={30} />);
     expect(screen.getByRole("columnheader", { name: "After temperature and top-k" })).toBeVisible();
     expect(screen.getByRole("region", { name: "Scores to chances, by hand" })).toHaveTextContent(
       "At temperature 0.5 the gap is divided by 0.5 first: e1.3595 ÷ 0.5 = 15.2, and the chances after the settings give 91.2% ÷ 6.0% = 15.2.",
@@ -35,10 +35,19 @@ describe("SoftmaxByHand", () => {
 
   it("says when temperature 0 or top-k leaves the second token nothing", () => {
     const greedy = [c(3, " ", 1, 3.4768), c(7, "d", 0, 2.1173)];
-    const { unmount } = render(<SoftmaxByHand raw={raw} adjusted={greedy} temperature={0} vocabSize={30} />);
+    const { unmount } = render(<SoftmaxByHand raw={raw} adjusted={greedy} temperature={0} topK={null} vocabSize={30} />);
     expect(screen.getByRole("region", { name: "Scores to chances, by hand" })).toHaveTextContent("At temperature 0 nothing is divided: the top score takes all the probability.");
     unmount();
-    render(<SoftmaxByHand raw={raw} adjusted={greedy} temperature={1} vocabSize={30} />);
+    const { unmount: unmountTopK } = render(<SoftmaxByHand raw={raw} adjusted={greedy} temperature={1} topK={1} vocabSize={30} />);
     expect(screen.getByRole("region", { name: "Scores to chances, by hand" })).toHaveTextContent('Top-k left "d" out, so after the settings its chance is 0.');
+    unmountTopK();
+  });
+
+  it("does not blame top-k for a chance that only rounds to 0 at a low temperature", () => {
+    const cold = [c(3, " ", 1, 3.4768), c(7, "d", 0, 2.1173)];
+    render(<SoftmaxByHand raw={raw} adjusted={cold} temperature={0.1} topK={null} vocabSize={30} />);
+    const section = screen.getByRole("region", { name: "Scores to chances, by hand" });
+    expect(section).not.toHaveTextContent("Top-k left");
+    expect(section).toHaveTextContent("At temperature 0.1 the gap is divided by 0.1 first: e1.3595 ÷ 0.1 =");
   });
 });

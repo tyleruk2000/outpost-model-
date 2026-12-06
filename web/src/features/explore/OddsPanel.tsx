@@ -119,7 +119,7 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
           valueName="After temperature and top-k"
           compareName="The model's own"
         />
-        <SoftmaxByHand raw={raw} adjusted={adjusted} temperature={query.data.temperature} vocabSize={V} />
+        <SoftmaxByHand raw={raw} adjusted={adjusted} temperature={query.data.temperature} topK={query.data.topK} vocabSize={V} />
       </div>
     );
   }

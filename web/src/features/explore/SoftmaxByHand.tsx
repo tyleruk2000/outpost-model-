@@ -5,7 +5,7 @@
  * chances is e to the gap between their scores, and temperature T divides that gap.
  */
 
-import { formatProbability } from "../../components/format";
+import { formatCount, formatProbability } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { spokenText } from "../../components/TokenStrip";
 import type { Candidate } from "../../api/types";
@@ -17,8 +17,9 @@ const temperatures = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 }
 /** Below this a probability rounded to 4 places (`inspect/service.py` `DECIMALS`) is too coarse to divide by. */
 const CHECKABLE = 0.01;
 
-export function SoftmaxByHand({ raw, adjusted, temperature, vocabSize }: {
-  raw: Candidate[]; adjusted: Candidate[]; temperature: number; vocabSize: number;
+export function SoftmaxByHand({ raw, adjusted, temperature, topK, vocabSize }: {
+  /** `topK` as sent to the server: null or 0 keeps every token. */
+  raw: Candidate[]; adjusted: Candidate[]; temperature: number; topK: number | null; vocabSize: number;
 }) {
   const hand = softmaxByHand(raw, adjusted);
   if (!hand) return null;
@@ -28,7 +29,9 @@ export function SoftmaxByHand({ raw, adjusted, temperature, vocabSize }: {
   let tempered = null;
   if (temperature < GREEDY_BELOW) {
     tempered = <>At temperature 0 nothing is divided: the top score takes all the probability.</>;
-  } else if (second.adjusted === 0) {
+  } else if (topK === 1) {
+    // Only top-k 1 removes the second likeliest. A chance shown as 0 otherwise is one
+    // rounded to 4 places (`inspect/service.py` `DECIMALS`), not one top-k removed.
     tempered = <>Top-k left <code>{spokenText(second.text)}</code> out, so after the settings its chance is 0.</>;
   } else if (temperature !== 1 && first.adjusted !== undefined && second.adjusted !== undefined) {
     const widened = Math.exp(gap / temperature);
@@ -45,7 +48,7 @@ export function SoftmaxByHand({ raw, adjusted, temperature, vocabSize }: {
     <section className="odds-hand" aria-label="Scores to chances, by hand">
       <h3 className="explore-panel__subtitle">Scores to chances, by hand</h3>
       <p className="explore-panel__note">
-        The model's last layer gives each of its {vocabSize} tokens a score, called a <GlossaryTerm term="logit" />. <GlossaryTerm term="softmax">Softmax</GlossaryTerm> turns the scores into chances that add up to
+        The model's last layer gives each of its {formatCount(vocabSize)} tokens a score, called a <GlossaryTerm term="logit" />. <GlossaryTerm term="softmax">Softmax</GlossaryTerm> turns the scores into chances that add up to
         100%: each token's chance is e to its score, divided by the total of e to every score. So only the gap between two scores sets how their
         chances compare.
       </p>
