@@ -11,7 +11,7 @@ import type { ControlExplanation } from "./types";
 
 const NO_REASON = "The code records no reason for this default.";
 // The frozen copy kept for Back is said once on the page (ReplyWalkthrough), and in each entry's undo.
-const HANDOFF = "Stops any reply still being written, then";
+const HANDOFF = "While a reply is still being written, asks before stopping it; then";
 const HANDOFF_UNDO = "Back returns to the frozen conversation for up to 15 minutes, unless the tab is closed or you go to an unrelated page first. The reply that was being written stays stopped where it was.";
 
 export const chatControls = {
@@ -47,10 +47,34 @@ export const chatControls = {
   "chat.view.new_conversation": {
     kind: "action",
     label: "New conversation",
-    does: "Clears the conversation on screen and stops any reply being written. It asks nothing first. The settings are kept.",
+    does: "Asks first, naming how many messages on screen would be cleared. Clear the conversation then clears them and stops any reply being written; Keep it changes nothing. The settings are kept.",
     undo: "It cannot be undone: the conversation is kept nowhere else, and any frozen copy kept for Back is discarded too. To keep a copy first, open the reply in Explore, the model microscope or playback and use Download reply JSON there.",
     connectsOut: false,
     source: "web/src/features/chat/ChatView.tsx startAgain; web/src/features/chat/useConversation.ts clear; web/src/features/chat/chatHandoff.ts clearChatHandoff",
+  },
+  "chat.view.clear_conversation": {
+    kind: "action",
+    label: "Clear the conversation",
+    does: "Answers New conversation's question: clears the conversation on screen and stops any reply being written. The reply settings are kept.",
+    undo: "It cannot be undone: the conversation is kept nowhere else, and any frozen copy kept for Back is discarded too. Keep it, in the question, leaves everything as it was.",
+    connectsOut: false,
+    source: "web/src/features/chat/ChatView.tsx ChatView (startAgain)",
+  },
+  "chat.view.change_checkpoint": {
+    kind: "action",
+    label: "Clear and change checkpoint",
+    does: "Answers the question that choosing another run or checkpoint asks while a conversation is on screen: clears the conversation, stops any reply being written, and opens the chosen checkpoint.",
+    undo: "The cleared conversation cannot be brought back. Choose the earlier run and checkpoint again to talk to it afresh. Keep it, in the question, leaves the checkpoint and conversation as they were.",
+    connectsOut: false,
+    source: "web/src/features/chat/ChatView.tsx ChatView (switchCheckpoint)",
+  },
+  "chat.view.stop_and_open": {
+    kind: "action",
+    label: "Stop the reply and open",
+    does: "Answers the question asked when a point is opened elsewhere while a reply is still being written: stops that reply where it is, marks it incomplete, and opens the point.",
+    undo: HANDOFF_UNDO,
+    connectsOut: false,
+    source: "web/src/features/chat/ChatView.tsx ChatView (openDecision) and useOpenChatReceipt.ts",
   },
   "chat.view.inspect": {
     kind: "setting",
