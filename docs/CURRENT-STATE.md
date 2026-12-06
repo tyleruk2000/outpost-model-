@@ -115,8 +115,9 @@ the owner's Mac, not benchmarks.
   measured ([read the training measurements](read-training-measurements.md#gradients-by-layer-live)).
 - Thinking on and off with `qwen3:0.6b` in Ollama 0.40.16, 6 December 2026
   ([thinking models](concepts/thinking-models.md)).
-- Learn or look up: one comparison of four arms on seven questions with the lab's own small
-  GPTs, 6 December 2026, one CPU thread under load ([learn or look up](concepts/learn-or-look-up.md#one-run-on-this-mac)).
+- Learn or look up: comparisons of four arms on seven questions with the lab's own small
+  GPTs, 6 December 2026, five seeds with six CPU threads and two each with one and four,
+  under load ([learn or look up](concepts/learn-or-look-up.md#runs-on-this-mac)).
 - The guided experiments' recorded results ([experiments](experiments.md)).
 - Every chat reply's speed is measured live from the server's step times; nothing about
   it is recorded in advance.

@@ -63,12 +63,29 @@ One press of **Run the comparison** trains three small GPTs (the lab's own model
 | C. Base trained on the notes | a copy of the base, trained on snapshot 1 | in the weights |
 | D. Base with retrieval | the base, unchanged | in the input |
 
-The **base** is trained first on practice text the lab writes: notes about twenty other
-teams, and questions in the knowledge-base lab's own layout. Some practice questions
-come with a note in the input (about made-up teams with made-up numbers, so the only way
-to answer is to read the passage), some without (about the twenty teams, answered from
-their notes elsewhere in the practice text), and some cannot be answered from either and
-are answered "unknown". The base never reads anything about Falcon. A and C both take
+The **base** is trained first on practice text the lab writes: 20,000 pieces, each in the
+knowledge-base lab's own question layout. About three fifths put one note in the input
+and ask about it. Those notes are about made-up names ("Kavomi") or names no other piece
+mentions ("Harbour", "Stork"), with values drawn afresh each time, in six kinds of fact
+(servers, floor, meeting day, racks, laptops, staff) and two or three wordings of each
+note and question; some notes state two facts, so the base has to find the one asked
+about. The only way to answer these is to read the passage. About a sixth ask about
+twenty fixed teams with no passage, answered from their notes elsewhere in the text, and
+about an eighth ask something no note says, answered "unknown". The wordings of the two
+"asked in other words" questions never appear, and the base never reads anything about
+Falcon. Each training window starts at the start of a piece, so a window that holds an
+answer also holds its passage and question. The [learning rate](../glossary.md#learning-rate-learning_rate)
+[warms up](../glossary.md#warm-up-steps-warmup_steps-warm-up) over the first 100 updates,
+then falls along a cosine to a tenth, as in the lab's own training (`training/schedule.py`).
+
+After its training the base takes a **reading check**: 60 new questions in the shape of
+the Falcon ones (servers, floor, meeting day), about ten names no practice piece
+mentions, each with the answer in its passage. The record keeps every answer and the
+count. A model that ignored the passage and wrote one fixed value would get about 9 of
+the 60 right on average (one in 8 server counts, one in 9 floors, one in 5 days), so the
+count says whether this base reads passages at all, which arm D depends on.
+
+A and C both take
 150 updates of the same size on the same notes, but they do not get identical updates:
 A starts from random weights with a learning rate of 0.003 and C from the base's weights
 with 0.001, and each draws its own random windows of the notes.
@@ -104,65 +121,112 @@ All from the saved record of the person's own run (`knowledge_bases/learn_lookup
 Not measured: peak memory, and whether a fact is "stored" in particular weights. No
 model files are saved; the record keeps their digests and sizes.
 
-## One run on this Mac
+## Runs on this Mac
 
-One comparison with the default settings, 6 December 2026, on the owner's Apple M2 Max
-(macOS, arm64), PyTorch 2.15.0 on the CPU with one thread, in a private copy of the lab
-while other heavy work was running on the same computer (load average about 10). Times
-from another run will differ. The answers came out the same in a second run with one
-thread, but not with other thread counts: see [Another thread count, other
-answers](#another-thread-count-other-answers).
+Comparisons with the default settings, 6 December 2026, on the owner's Apple M2 Max
+(macOS, arm64), PyTorch 2.15.0 on the CPU, each in its own process with a temporary data
+folder, while other agents' work was running on the same computer (load average about
+10 to 30). Seed 0 is what **Run the comparison** uses; the others are what **Repeat with
+another seed** gives. Right answers out of 7, against snapshot 1:
 
-| Arm | Right, snapshot 1 (of 7) | What it did |
-|---|---|---|
-| A. From scratch | 0 | Repeated fragments of the notes (" te te te …"); five could not be checked, two wrong. It never saw the question layout. |
-| B. Base alone | 1 | Wrote a number, a day or a fragment for the Falcon questions (7, 5, Tuesday, "ueday"); right only on desks ("unknown"). |
-| C. Base trained on the notes | 5 | Right on all five questions the notes answer, including both reworded ones and the fact stated once. Wrong on both questions the notes do not answer: it wrote "3" instead of "unknown". |
-| D. Base with retrieval | 3 | The search put the right note first for all five answerable questions. The model copied the day (Friday, twice) but not the numbers: with "Falcon has 3 servers." in its input it wrote 7, and with "floor 4" it wrote 5. |
+| Threads | Seed | Reading check (of 60) | A | B | C | D | D after the note changed |
+|---|---|---|---|---|---|---|---|
+| 6 | 0 | 60 | 0 | 3 | 3 | 6 | wrote 5 (right) |
+| 6 | 1 | 60 | 0 | 0 | 3 | 5 | wrote 5 (right) |
+| 6 | 2 | 60 | 0 | 1 | 3 | 5 | wrote 5 (right) |
+| 6 | 3 | 60 | 0 | 2 | 4 | 6 | wrote 5 (right) |
+| 6 | 4 | 60 | 0 | 1 | 0 | 5 | wrote 5 (right) |
+| 6 | 5 | 60 | 0 | 2 | 2 | 6 | wrote 5 (right) |
+| 4 | 0 | 60 | 0 | 2 | 4 | 5 | wrote 5 (right) |
+| 4 | 1 | 60 | 0 | 3 | 2 | 6 | wrote 5 (right) |
+| 1 | 0 | 60 | 0 | 2 | 0 | 6 | wrote 5 (right) |
+| 1 | 1 | 60 | 2 | 2 | 0 | 6 | wrote 5 (right) |
 
-After the note changed (snapshot 2 says 5 servers):
+Six threads is half this Mac's 12 processor threads, the lab's default when
+`MODELLAB_THREADS` is unset. Another thread count rounds the sums differently, so the
+same seed gives slightly different weights; the table shows how much that moved the
+answers.
 
-- C, trained on snapshot 1, still wrote 3.
-- D's search found the new note ("Falcon has 5 servers.") at once, scoring all five notes
-  again in 0.2 ms, but the model wrote 7, as before: the right passage does not help a
-  model that has not learned to read numbers from it.
-- A fresh copy of the base trained on snapshot 2 wrote 5. That took 150 updates in
-  2.4 s and a new 3.4 MB copy of the weights.
+What the runs show:
 
-Costs: the base took 1,500 updates in 502 s (its loss fell from 4.14 to 0.16); A and C
-took 150 updates each in 3.6 s and 2.6 s. Every model has 834,176 weights (3.4 MB as
-32-bit numbers). D's inputs were 140 to 151 tokens against 85 to 97 for the question
-alone, because the note goes into every input. Each answer took between 2 and 15 ms.
+- **D read its passage.** In all ten runs the base answered all 60 reading-check
+  passages right, and D answered all five questions the notes answer: the floor and the
+  meeting day in both wordings, and the servers. Before the change it wrote 3 servers;
+  after the note changed it wrote 5, from the same unchanged weights, because the search
+  put the new note in its input.
+- **D also copied when it should not have.** For "How many desks does Falcon have?" the
+  search's best note was the servers note (it shares "How", "many", "does", "Falcon"
+  and "have"), and D wrote that note's number in nine runs of ten. For "Which city is
+  Falcon in?" it wrote "unknown" in five runs and a number in five. A passage in the
+  input is not the same as an answer.
+- **C varied most.** Training a copy of the base on the notes for 150 updates often
+  left it writing fragments of the notes ("The Falcon team meets o…") instead of an
+  answer, so the rule could not check many of its answers. It got 0 to 4 right, and the
+  servers question right in one run of ten. After the change it still wrote what it had
+  learned (or a fragment), never 5.
+- **Retraining did not keep up either.** The fresh copy of the base trained on snapshot
+  2 wrote 5 for the servers question in none of the ten runs; like C, it mostly wrote
+  fragments of the notes.
+- **A almost never answered.** Trained on the notes alone, it mostly repeats pieces of
+  them (" ts ts ts", "Thethethe"); it has never seen a question. In one run it wrote "4."
+  for both floor questions.
+- **B guessed.** The base alone got 0 to 3 right: a day, a number or "unknown", without
+  the notes.
 
-### Another thread count, other answers
+Costs, from the six-thread run with seed 5, taken while two one-thread comparisons and
+other agents' work were running (load average about 9 to 12): 511 s in all. The base
+took 3,000 updates in 497 s (its loss fell from 4.28 to 0.11); A, C and the retrained
+copy took 150 updates each in 3.9 s, 3.6 s and 3.3 s. With five six-thread comparisons
+running at once the same work took about 13.5 minutes each, and the one-thread runs about
+17 minutes. Every model has 834,816 weights (3.4 MB as 32-bit numbers). D's inputs were
+140 to 151 tokens against 85 to 97 for the question alone, because the note goes into
+every input. Each answer took between 5 and 25 ms, and searching the new snapshot
+0.2 ms. The base's training is most of the time; with 1,500 updates (about half) it did
+not reliably learn to read (see below).
 
-A reviewer repeated the comparison with the same default settings on the same Mac on
-6 December 2026. With one thread, every answer was the same as above. With more threads
-the answers changed (right answers out of 7, snapshot 1):
+These are a few runs on seven questions with models of under a million weights. They
+say what these models did here, not what large models do.
+
+### Why the answers once changed with the thread count
+
+The first version of this lesson (until 6 December 2026) trained its base for 1,500
+updates on 3,000 practice pieces, with no reading check. Its answers changed with the
+thread count (right answers out of 7, snapshot 1, measured by a reviewer):
 
 | Threads | A | B | C | D |
 |---|---|---|---|---|
-| 1 (the run above, and again) | 0 | 1 | 5 | 3 |
-| 6 (half this Mac's 12 processor threads: the lab's default when `MODELLAB_THREADS` is unset) | 0 | 0 | 2 | 0 |
+| 1 | 0 | 1 | 5 | 3 |
+| 6 | 0 | 0 | 2 | 0 |
 | 8 | 0 | 2 | 3 | 1 |
 
-Only the thread count differed. The base's loss was the same in all three runs at
-update 1 and at update 10 and had begun to differ by update 20: with more threads PyTorch splits its sums
-differently, so their rounding differs slightly, and over 1,500 updates of a model this
-small that was enough to change which answers came out right. In the 6-thread run C
-wrote 4 for the servers question. In both runs with more threads, D got every question
-the notes answer wrong: the right note was in its input each time, and it wrote another
-number or day.
-So no ordering of the arms here is a stable result: compare more than one run before
-reading anything into one.
+The base's loss was the same at update 10 with every thread count and had begun to
+differ by update 20: with more threads PyTorch splits its sums differently, so their
+rounding differs slightly. That alone should only nudge a model that has learned
+something. This one had not learned to read a passage. Asked 60 new passages that each
+held the answer, the first recipe's base wrote the passage's value for 17 (1 thread),
+5 (4 threads) and 10 (6 threads), about what writing one fixed value gets. Its 3,000
+pieces were about 364,000 characters, and 1,500 updates of 16 windows of 256 characters
+read them about 17 times over; its loss reached 0.16 with every thread count. It had
+learned that text by heart instead. With no skill to rely on, which wrong number it
+wrote depended on rounding, so the thread count could flip answers.
 
-What the one-thread run shows: in these tiny models, continued pretraining put the
-notes' facts where the question could reach them, and also made the model answer a
-number to questions the notes do not answer. Retrieval found the right note every time,
-but this base had learned to copy a day from a passage and not a number. One check worth knowing: for
-"Which city is Falcon in?" D wrote "ueday unknown", which the word rule marks right
-because it contains "unknown". These are a few runs' results on seven questions; they say
-nothing about large models, where Ovadia and others report the opposite ordering.
+What changed, each measured with six threads:
+
+1. **More, varied practice.** 20,000 pieces with six kinds of fact, several wordings,
+   unfamiliar names and two-fact notes, each window starting at a piece, and the
+   learning rate warming up and then falling. The base then copied the meeting day from
+   every passage (19 or 20 of 20 in five seeds) but a number no more often than chance
+   (2 to 6 of 20): it wrote the same digit whatever the passage said.
+2. **Digits it can tell apart.** In the practice text every digit was a random value
+   standing where any other could, so nothing in the text separated a 3 from a 5.
+   Pieces that count ("Count: 3, 4, 5, 6.") helped: with 1,500 updates the base read
+   50 and 23 of the 60 in two seeds, and its wrong numbers were mostly a neighbour of
+   the right one (8 for 9). Pieces that give each digit its word ("5 is five.") were
+   added too.
+3. **Longer training.** With both kinds of digit piece the base read 25 and 24 of the
+   60 after 1,500 updates, 38 and 59 after 2,000, and 60 in every seed tried after
+   3,000, when D also wrote the new number in every run. Below about 3,000 updates,
+   whether a seed's base had learned to read was itself a matter of chance.
 
 ## See it
 
@@ -170,13 +234,17 @@ nothing about large models, where Ovadia and others report the opposite ordering
 
 1. Read the notes (the changed one is marked) and the seven questions with why each is
    there.
-2. **Run the comparison** and watch its eight steps. **Stop the comparison** discards
-   everything.
-3. Read the right answers per arm at the top of Results, then the table of every answer.
+2. **Run the comparison** (seed 0) and watch its nine steps. **Stop the comparison**
+   discards everything.
+3. Read the right answers per arm at the top of Results and "What your run shows",
+   which starts with the base's reading check. Then read the table of every answer.
    Choose any cell: the exact input (with the passage for D) and the model's output are
    shown, with the search's ranking and the reason for the verdict.
 4. Read "After the note changed": what C, D and the retrained copy said against
    snapshot 2, and what keeping each up to date cost.
+5. **Repeat with another seed** runs it again with the next seed. "Your comparisons side
+   by side" lists every saved run with its seed, thread count, reading check, each arm's
+   right answers and whether D wrote the new number, and gives the range for each arm.
 
 ## Read it
 
