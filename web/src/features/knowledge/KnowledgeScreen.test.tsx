@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import { expect, it } from "vitest";
@@ -63,6 +64,7 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   const snapshotEvidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
   expect(await within(snapshotEvidence).findByText("1.25 s")).toBeVisible();
   expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon();
 
   await user.click(await screen.findByRole("button", { name: /Find passages stage/ }));
   await user.type(screen.getByLabelText("Question"), search.question);
@@ -113,7 +115,8 @@ it("offers a measured short-passage preset that fits small models, in characters
   await user.click(preset);
   expect(screen.getByLabelText("Chunk size (characters)")).toHaveValue(44);
   expect(screen.getByLabelText("Overlap (characters)")).toHaveValue(0);
-  expect(screen.getByText(/512 KiB.*128 records.*512 passages/)).toBeVisible();
+  // KiB is now a glossary link inside the sentence, so the sentence is matched whole.
+  expect(screen.getByText((_, element) => element?.tagName === "P" && /512 KiB.*128 records.*512 passages/.test(element.textContent ?? ""))).toBeVisible();
   expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
 });
 

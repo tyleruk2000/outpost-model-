@@ -2,6 +2,7 @@
 
 import { type ReactNode, useId } from "react";
 import { ExplainPanel } from "../../components/ExplainPanel";
+import { GlossedText } from "../../components/GlossedText";
 import type { InspectResult } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
 import type { PromptInputs } from "./queries";
@@ -30,6 +31,12 @@ export interface PanelProps {
   children: ReactNode;
 }
 
+/** Words in the first-look lines, linked to the glossary where each first appears. */
+const FIRST_LOOK_TERMS = [
+  ["Temperature", "Temperature"], ["Top-k", "Top-k"], ["token", "Token"], ["attention head", "Attention heads"],
+  ["feed-forward", "Feed-forward layer"], ["embedding", "Embedding"], ["vector", "Vector"], ["logit", "Logit"], ["softmax", "Softmax"],
+] as const;
+
 const FIRST_LOOK: Record<Section, string> = {
   tokens: "A token is a piece of text; its ID is its vocabulary number, not a score. Try selecting a different piece in the prompt strip to follow that position through the panels.",
   embeddings: "An embedding is a learned list of numbers for a token; position embeddings, when enabled, add information about where it occurs. Select two tokens and compare their vectors. Nearby vectors need not mean the same thing.",
@@ -52,7 +59,7 @@ export function Panel({ section, title, lede, topics, children }: PanelProps) {
         <h2 className="explore-panel__title" id={headingId}>
           {title}
         </h2>
-        <p className="explore-panel__lede">{FIRST_LOOK[section]}</p>
+        <p className="explore-panel__lede"><GlossedText text={FIRST_LOOK[section]} terms={FIRST_LOOK_TERMS} /></p>
         <p className="explore-panel__lede">{lede}</p>
       </header>
       <div className="explore-panel__body">{children}</div>

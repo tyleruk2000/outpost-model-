@@ -13,7 +13,7 @@ import { Context } from "./Context";
 import { EvidenceActions, History } from "./History";
 import { Preparation } from "./Preparation";
 import { Retrieval, type SearchSetup } from "./Retrieval";
-import { guide, modelTitle, retrievalTitle, stages, Teaching, type Stage } from "./Teaching";
+import { guide, modelTitle, RetrievalTitle, stages, Teaching, type Stage } from "./Teaching";
 import type { Collection, Comparison, JobStatus, Level, Model, SearchReceipt } from "./types";
 import { useWork, WorkPage, WorkStatus } from "./Work";
 import "./knowledge.css";
@@ -184,7 +184,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     </nav>
     <dl className="kb-status" aria-label="Current experiment setup">
       <div><dt>Documents</dt><dd>{snapshot.data?.dataset.name ?? "Choose documents"}</dd></div>
-      <div><dt>Search</dt><dd>{setup.retrieval ? retrievalTitle[setup.retrieval.kind] : "Choose or pin a method"}</dd></div>
+      <div><dt>Search</dt><dd>{setup.retrieval ? <RetrievalTitle kind={setup.retrieval.kind} /> : "Choose or pin a method"}</dd></div>
       <div><dt>Answer model</dt><dd>{model ? modelTitle(model) : "Choose a model"}</dd></div>
     </dl>
     {handoff && <p className="note">Opened from Embeddings with encoder run {handoff.run_id.slice(0, 8)} at saved step {handoff.step} chosen under Find passages.

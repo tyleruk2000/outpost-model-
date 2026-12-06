@@ -1,4 +1,5 @@
 import { systemQuery } from "../../api/queries";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { SavedSourceProtection, uniqueProtectionSources, type ProtectionSource } from "./SavedSourceProtection";
 import { isEncoderRun } from "../embeddings/minilmApi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -51,7 +52,7 @@ const TITLE = "Model microscope";
 const MODES_INTRO = "Three ways to read the same save. Switching changes only what is explained and shown; nothing is run again.";
 const MODE_WORDS = {
   Learn: "The idea first: what the chosen stage does and why, drawn with this save's own sizes, with a link to a real training example.",
-  Explore: "How the parts connect: what goes into the chosen stage and what comes out, through this model's layers and heads.",
+  Explore: <>How the parts connect: what goes into the chosen stage and what comes out, through this model's layers and <GlossaryTerm term="Attention heads">heads</GlossaryTerm>.</>,
   Inspect: "The exact saved numbers: the save's identity and settings, and the detailed view chosen above. Anything not recorded says so.",
 } as const;
 

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError } from "../../api/client";
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../../api/types";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { newestDatasetAndTokeniser } from "../../components/newest";
 import { keepLessonPhrase } from "./lessonPhrase";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
@@ -181,13 +182,13 @@ export function TrainingLesson() {
   return <section aria-labelledby="training-lesson-prediction" className="training-lesson">
     <header className="training-lesson__intro">
       <h2 id="training-lesson-prediction">Will 24 updates change the most likely next token?</h2>
-      <p>Write a phrase from your dataset in the box below and guess which token the model will think most likely to come next, before and after training. Afterwards you give exactly the same text to two saved versions of the model and check what changed.</p>
+      <p>Write a phrase from your <GlossaryTerm term="Dataset">dataset</GlossaryTerm> in the box below and guess which <GlossaryTerm term="Token">token</GlossaryTerm> the model will think most likely to come next, before and after training. Afterwards you give exactly the same text to two saved versions of the model and check what changed.</p>
       <p>A <strong>weight</strong> is a number the model uses to make its guesses. An <strong>update</strong> is one practice and correction cycle that adjusts weights.</p>
     </header>
     <LearningFlow label="What the run will do" steps={stages} />
     <div className="training-lesson__card">
       <h3>Choose what the model practises on</h3>
-      <p>A tokeniser cuts text into pieces called tokens and gives each token a number called an ID. The <Link to="/learn?lesson=text-and-tokenisation">tokeniser lesson</Link> keeps its practice example in memory. Training here needs a saved dataset and a saved tokeniser fitted on it.</p>
+      <p>A <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm> cuts text into pieces called tokens and gives each token a number called an ID. The <Link to="/learn?lesson=text-and-tokenisation">tokeniser lesson</Link> keeps its practice example in memory. Training here needs a saved dataset and a saved tokeniser fitted on it.</p>
       {datasets.isError || tokenisers.isError ? <ErrorState error={error} retry={() => {
         if (datasets.isError) void datasets.refetch();
         if (tokenisers.isError) void tokenisers.refetch();
@@ -201,8 +202,8 @@ export function TrainingLesson() {
     <div className="training-lesson__card">
       <h3>Fixed settings for this experiment</h3>
       <dl className="training-lesson__facts">
-        <div><dt>Model</dt><dd>Tiny GPT · CPU</dd></div>
-        <div><dt>Shape</dt><dd>2 layers · 2 heads · width 64</dd></div>
+        <div><dt>Model</dt><dd>Tiny GPT · <GlossaryTerm term="CPU">CPU</GlossaryTerm></dd></div>
+        <div><dt>Shape</dt><dd>2 layers · 2 <GlossaryTerm term="Attention heads">heads</GlossaryTerm> · <GlossaryTerm term="Width">width</GlossaryTerm> 64</dd></div>
         <div><dt>Practice</dt><dd>4 text windows per update · 64 input tokens per window</dd></div>
         <div><dt>Saved steps</dt><dd>0, 12 and 24</dd></div>
       </dl>

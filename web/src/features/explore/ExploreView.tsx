@@ -13,6 +13,7 @@
  * again; a new prompt or checkpoint ends the moment.
  */
 
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -199,9 +200,10 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
       />
       {prompt.data ? (
         <p className="explore-pickers__arch">
-          {prompt.data.arch.n_layer} {prompt.data.arch.n_layer === 1 ? "layer" : "layers"} · {prompt.data.arch.n_head} heads · width{" "}
-          {prompt.data.arch.n_embd} · context {formatCount(prompt.data.arch.block_size)} · vocabulary {formatCount(prompt.data.arch.vocab_size)} ·{" "}
-          {formatCount(prompt.data.arch.parameters)} parameters
+          {prompt.data.arch.n_layer} {prompt.data.arch.n_layer === 1 ? "layer" : "layers"} · {prompt.data.arch.n_head}{" "}
+          <GlossaryTerm term="Attention heads">heads</GlossaryTerm> · <GlossaryTerm term="Width">width</GlossaryTerm>{" "}
+          {prompt.data.arch.n_embd} · <GlossaryTerm term="Context length">context</GlossaryTerm> {formatCount(prompt.data.arch.block_size)} · vocabulary {formatCount(prompt.data.arch.vocab_size)} ·{" "}
+          {formatCount(prompt.data.arch.parameters)} <GlossaryTerm term="Parameter">parameters</GlossaryTerm>
         </p>
       ) : null}
     </div>

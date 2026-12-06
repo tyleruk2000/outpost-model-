@@ -1,4 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -197,6 +198,7 @@ describe("the microscope route", () => {
     await user.click(screen.getByRole("button", { name: "Play through saved steps and check this save" }));
     expect(within(summary()).getByText("120,006 bytes")).toBeVisible();
     expectEveryControlExplained();
+    await expectGlossaryAtFirstUseSoon();
     const help = screen.getByRole("button", { name: "Help with unique parameters" });
     await user.click(help);
     expect(screen.getByRole("region", { name: "About unique parameters" })).toHaveTextContent(/adjustable numbers.*A table shared by two parts counts once/);

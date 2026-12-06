@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useParams } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -101,6 +102,7 @@ it("starts one real lesson with the selected saved IDs and opens the admitted ru
   expect(screen.getByLabelText("Saved dataset")).toHaveValue(DATA);
   expect(screen.getByLabelText("Saved tokeniser")).toHaveValue(TOK);
   expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon();
   expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
   fireEvent.click(start);
   fireEvent.click(start);

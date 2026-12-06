@@ -4,6 +4,7 @@
  * screen's loading, empty and error states; `ExploreView` is the screen itself.
  */
 
+import { GlossedText } from "../../components/GlossedText";
 import { isEncoderRun } from "../embeddings/minilmApi";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode } from "react";
@@ -49,7 +50,7 @@ function PromptExplore() {
     // lesson first pushed the odds bars to about 1,165 px).
     // The guide's link stays in the header, before the panels, though the lesson that
     // also links it comes after them.
-    return <Page title={TITLE} lede={<>{LEDE} <Link to={guideForScreen.explore}>Read the guide to this screen</Link>.</>}
+    return <Page title={TITLE} lede={<><GlossedText text={LEDE} terms={[["checkpoint", "Checkpoint"], ["tokens", "Token"]]} /> <Link to={guideForScreen.explore}>Read the guide to this screen</Link>.</>}
       actions={<>
         {architecture && <Link className="button" to={`/microscope?${architecture}`}>Open model architecture</Link>}
         <Link className="button" to={microscopePath(run?.id, step)}>Open in Model microscope</Link>

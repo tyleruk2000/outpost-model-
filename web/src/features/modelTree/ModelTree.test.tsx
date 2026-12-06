@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { expect, it } from "vitest";
@@ -68,6 +69,7 @@ it("draws the measured tree, and choosing a model focuses its evidence", async (
   expect(screen.getByText(/One real row before and after/)).toBeInTheDocument();
   expect(screen.getByText(/This is a teaching quantiser/)).toBeInTheDocument();
   expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon();
 });
 
 it("names the change matrix's rows and columns by their index in the saved weight, from 0", async () => {

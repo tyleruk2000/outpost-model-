@@ -6,11 +6,15 @@
 import { useLayoutEffect } from "react";
 import { Link, Navigate } from "react-router";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
+import { GlossedText } from "../../components/GlossedText";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { Page } from "../../components/Page";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { followJourney, journeySteps, useJourneyLab, useJourneyState } from "./journey";
 import "./start.css";
+
+/** The words the steps use, each linked to its glossary entry where it first appears. */
+const TERMS = [["dataset", "Dataset"], ["tokeniser", "Tokeniser"], ["tokens", "Token"], ["CPU", "CPU"], ["loss", "Loss"]] as const;
 
 const pictures: FlowStep[] = [
   { visual: "text", label: "Dataset", detail: "Text to learn from", why: "" },
@@ -40,7 +44,7 @@ export function StartScreen() {
           <Link className="button button--primary" to="/learn">Carry on with the learning path</Link>
         </> : <>
           <h2 id="start-next-title">{nothingYet ? "Your first step" : `Step ${next + 1} of ${steps.length}: ${steps[next]!.title.toLowerCase()}`}</h2>
-          <p>{steps[next]!.what}</p>
+          <p><GlossedText text={steps[next]!.what} terms={TERMS} /></p>
           <Link className="button button--primary start-next__action" to={steps[next]!.href}>
             {nothingYet ? "Start here" : steps[next]!.action}
           </Link>
@@ -54,9 +58,9 @@ export function StartScreen() {
           {steps.map((step, index) => <li key={step.title} className="start-step" data-state={step.done ? "done" : index === next ? "next" : "later"}>
             <span className="start-step__number" aria-hidden="true">{index + 1}</span>
             <span className="start-step__body">
-              <strong>{step.title}</strong>{" "}
+              <strong><GlossedText text={step.title} terms={TERMS} /></strong>{" "}
               <span className="start-step__state">{step.done ? "Done" : index === next ? "Next" : "Later"}</span>
-              <span className="start-step__what">{step.what}</span>
+              <span className="start-step__what"><GlossedText text={step.what} terms={TERMS} /></span>
               {step.done && <Link to={step.href}>Open it again</Link>}
             </span>
           </li>)}

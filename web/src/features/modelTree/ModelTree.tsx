@@ -107,7 +107,7 @@ export function ModelTree() {
     setDeleted(null);
     void client.invalidateQueries({ queryKey: ["modelTree", "trees"] }).then(() => choose({ tree: id, node: "base" }));
   }
-  return <Page title="Model tree" lede="On the Hugging Face Hub, a model’s page shows its model tree: the base model and the models made from it, sorted into fine-tunes, adapters, merges and quantisations. Here you make one of each yourself, from a GPT you trained, and measure what really changed."
+  return <Page title="Model tree" lede={<>On the <GlossaryTerm term="Hugging Face Hub">Hugging Face Hub</GlossaryTerm>, a model’s page shows its model tree: the base model and the models made from it, sorted into fine-tunes, adapters, merges and quantisations. Here you make one of each yourself, from a GPT you trained, and measure what really changed. Sizes are in bytes, <GlossaryTerm term="Kibibyte">KiB</GlossaryTerm> (1,024 bytes) or MiB (1,024 KiB).</>}
     actions={<Link className="button" to={treeGuide}>Read the guide</Link>}>
     <div className="model-tree">
       <section className="tree-section" aria-labelledby="tree-idea-heading">

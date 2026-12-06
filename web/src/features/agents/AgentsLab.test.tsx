@@ -1,4 +1,5 @@
 /** The agents lab screen, against evidence saved from a real run on the owner's Mac (testEvidence.json). */
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { expect, it } from "vitest";
@@ -47,6 +48,7 @@ it("opens with nothing sent to Ollama and empty states, every control explained"
   expect(screen.getByRole("button", { name: "Run this pattern" })).toBeDisabled();
   expect(calls.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon();
 });
 
 it("says so when Ollama is not running", async () => {

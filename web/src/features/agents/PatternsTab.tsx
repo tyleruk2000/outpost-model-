@@ -2,6 +2,7 @@
  * Agent patterns side by side on one fixed task (lab-lsz.2), each run's trajectory, and the
  * context inspector for any call in it (lab-lsz.1).
  */
+import { GlossedText } from "../../components/GlossedText";
 import { LOCAL_ONLY_BLOCKED } from "../../components/OllamaLocalOnly";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -122,15 +123,15 @@ export function PatternsTab({ overview, connection, model }: { overview: Overvie
         </div>
         <dl className="ag-defs">
           <div><dt>Use it</dt><dd>{PATTERN_TEXT[pattern].use}</dd></div>
-          <div><dt>Avoid it</dt><dd>{PATTERN_TEXT[pattern].avoid}</dd></div>
+          <div><dt>Avoid it</dt><dd><GlossedText text={PATTERN_TEXT[pattern].avoid} terms={[["tokens", "Token"]]} /></dd></div>
           <div><dt>How it fails</dt><dd>{PATTERN_TEXT[pattern].fails}</dd></div>
         </dl>
       </div>
       {pattern === "react" && <details className="ag-block"><summary>The instructions ReAct sends</summary>
         <pre className="ag-pre" tabIndex={0} aria-label="ReAct instructions">{overview.react_prompt}</pre></details>}
       <SettingsFields value={settings} onChange={setSettings} overview={overview} disabled={running} />
-      <p className="ag-note">Every call also sends: at most {overview.limits.num_predict} output tokens, thinking off (<code>think: false</code>) so replies stay
-        short and the comparison is about tool use, and seed 1 for the first repeat, 2 for the second and so on. Temperature is not sent, so Ollama
+      <p className="ag-note">Every call also sends: at most {overview.limits.num_predict} output <GlossaryTerm term="Token">tokens</GlossaryTerm>, thinking off (<code>think: false</code>) so replies stay
+        short and the comparison is about tool use, and seed 1 for the first repeat, 2 for the second and so on. <GlossaryTerm term="Temperature">Temperature</GlossaryTerm> is not sent, so Ollama
         uses the model’s own setting and the words are sampled at random: that is why repeats can differ.</p>
       <Explained action="agents.run.start">
         {control => <button {...control} type="button" className="button button--primary" disabled={!!blocked || start.isPending} onClick={go}>Run this pattern</button>}

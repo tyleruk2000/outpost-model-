@@ -45,7 +45,7 @@ export function AgentsLab() {
   const model = link.data?.models.find(m => `${m.name}@${m.digest}` === modelKey);
   const running = !!overview.data?.active && ["running", "stopping"].includes(overview.data.active.state);
   return <Page title="Agents lab"
-    lede="An agent is ordinary code that calls a language model again and again and runs the tools the model asks for. Watch every request, tool call and result, and measure how often each way of doing it works."
+    lede={<>An agent is ordinary code that calls a <GlossaryTerm term="Language model">language model</GlossaryTerm> again and again and runs the tools the model asks for. Watch every request, tool call and result, and measure how often each way of doing it works.</>}
     actions={<Link className="button button--small" to={agentsGuide}>Agents lab guide</Link>}>
     <section className="ag-panel ag-intro" aria-labelledby="ag-intro">
       <h2 id="ag-intro">What this is for</h2>

@@ -802,6 +802,12 @@ The program that runs Java-compatible code. Spark’s execution engine uses a JV
 The keys and values attention made for earlier tokens, kept between generation steps so
 each step only runs the new token. See [the key-value cache](concepts/kv-cache.md).
 
+### Kibibyte (KiB)
+
+1,024 bytes. Sizes the lab works out in powers of two, such as an adapter's or a
+quantised copy's bytes on the Model tree, are written in KiB. A decimal kilobyte
+(kB) is 1,000 bytes; check the unit when comparing values.
+
 ### Lakeflow Jobs
 
 Databricks’ service for scheduling and coordinating tasks and their dependencies. A task can run code; the job defines when it runs and what must happen first. See [data platforms](real-world/data-platforms.md).
@@ -1082,6 +1088,15 @@ A word-processing document format. The lab reads headings and paragraphs in its 
 ### Ollama
 
 A program for running supported models on your computer. The [export experiment](export-for-ollama.md) checked the lab’s checkpoints with a separate model runtime.
+
+### Ollama context window (`num_ctx`)
+
+The context window, in tokens, that the Agents lab asks Ollama to use for each request:
+it sends the chosen number as `num_ctx` in the request's `options`
+(`server/modellab/agents/runner.py`). A request longer than it is refused or cut,
+as the run's "When a request is too long" setting says. See
+[context](concepts/context.md) and
+[agents](concepts/agents.md).
 
 ### OpenAI-compatible API
 

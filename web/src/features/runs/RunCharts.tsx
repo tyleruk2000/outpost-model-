@@ -1,4 +1,5 @@
 import { Explained } from "../../components/ControlHelp";
+import { GlossedText } from "../../components/GlossedText";
 import { VisualReading } from "../../components/VisualReading";
 /**
  * The run's step-by-step charts: the loss (with the baseline of a uniform guess), the
@@ -234,7 +235,7 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
       </p></details>
     </>;
   const verdictLine = <>
-      {verdict ? <p className="run-chart__note">{verdict}</p> : null}
+      {verdict ? <p className="run-chart__note"><GlossedText text={verdict} terms={[["loss", "Loss"], ["validation", "Validation split"], ["nats", "Nat"]]} /></p> : null}
     </>;
   const reproduce = <>
       {reproduceRunId ? <>

@@ -5,7 +5,7 @@ import { Empty } from "../../components/StateViews";
 import { MiniLMEvidenceView } from "./MiniLMEvidence";
 import { PassageSpan } from "./Preparation";
 import { Projection } from "./Projection";
-import { codePoints, Developer, number, retrievalTitle, short, splitTitle, Table, Text } from "./Teaching";
+import { codePoints, Developer, number, RetrievalTitle, short, splitTitle, Table, Text } from "./Teaching";
 import type { Candidate, Encoding, Level, SearchReceipt, SearchTimings, Snapshot } from "./types";
 
 const noMatches = {
@@ -180,7 +180,7 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
   for (const row of ranked) if (row.score !== null) ties.set(row.score, (ties.get(row.score) ?? 0) + 1);
   const scale = search.retrieval.kind === "bm25" ? Math.max(0, ...ranked.map(item => item.score ?? 0)) : 1;
   return <section className="kb-panel" aria-labelledby={heading}>
-    <div className="kb-head"><h2 id={heading}>Search only</h2><span>{retrievalTitle[search.retrieval.kind]}</span></div>
+    <div className="kb-head"><h2 id={heading}>Search only</h2><span><RetrievalTitle kind={search.retrieval.kind} /></span></div>
     <p className="kb-wrap"><strong>Question</strong> {search.question}</p>
     <p>{search.candidate_count} candidates · {ranked.length} ranked · {chosen.length} selected · {search.elapsed_ms.toLocaleString("en-GB", {maximumFractionDigits: 3})} ms to search</p>
     <p className="section__note">Read a ranked passage, then tick the passages you want to put into the answer model’s input. A score orders passages for this question.

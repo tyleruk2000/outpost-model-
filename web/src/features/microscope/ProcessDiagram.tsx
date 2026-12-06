@@ -1,4 +1,6 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
+import { GlossedText } from "../../components/GlossedText";
 import { Link } from "react-router";
 import type { RunInfo, TrainedOn } from "../../api/types";
 import { TableScroll } from "../../components/TableScroll";
@@ -76,7 +78,7 @@ export function StageConnections({ stage, manifest, positions }: { stage: StageI
       <thead><tr><th scope="col">Input</th><th scope="col">Operation</th><th scope="col">Output</th><th scope="col">Next use</th></tr></thead>
       <tbody><tr><td>{input}</td><td>{lessons[stage].action}</td><td>{output}</td><td>{next}</td></tr></tbody>
     </table></TableScroll>
-    <small>Configured shapes for save {manifest.step}, revision <code title={manifest.revision}>{manifest.revision.slice(0, 12)}</code>.
+    <small>Configured shapes for save {manifest.step}, <GlossaryTerm term="Revision">revision</GlossaryTerm> <code title={manifest.revision}>{manifest.revision.slice(0, 12)}</code>.
       {positions !== undefined ? ` The last calculated input retained ${positions} positions.` : " T is the number of positions in one input."}</small>
   </div>;
 }
@@ -134,7 +136,7 @@ export function ProcessDiagram({ stage, onChange, manifest, run, architecturePat
         </div>
         <dl className="microscope-stage__io">
           <div><dt>Why it matters</dt><dd>{lesson.why}</dd></div>
-          <div><dt>Input</dt><dd>{lesson.input}</dd></div>
+          <div><dt>Input</dt><dd><GlossedText text={lesson.input} terms={[["dataset", "Dataset"], ["tokens", "Token"], ["token", "Token"], ["vector", "Vector"], ["vectors", "Vector"]]} /></dd></div>
           <div><dt>Output</dt><dd>{lesson.output}</dd></div>
           <div><dt>What changes</dt><dd>{lesson.fixed}</dd></div>
         </dl>
