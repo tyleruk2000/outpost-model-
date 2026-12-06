@@ -33,6 +33,7 @@ export function LearningStory({ trace, position }: { trace: Trace; position: num
       <li><strong>4 · Measure the error</strong>
         <span>Position {position + 1} loss {positionLoss === undefined ? "unavailable" : `${positionLoss} nats`}</span>
         {trace.loss !== undefined && <span>Batch mean {trace.loss} nats over all {trace.targets.length} input {trace.targets.length === 1 ? "position" : "positions"}</span>}
+        {before !== undefined && before > 0 && <span>Check by hand: −ln({Number(before.toPrecision(4))}) ≈ {(-Math.log(before)).toFixed(3)}, minus the natural logarithm of the chance in step 3.</span>}
         <small>The loss grows when the model gives the expected piece a smaller chance. The update uses the average over all input positions.</small>
       </li>
       <li><strong>5 · Adjust stored numbers</strong><span>{changed >= 0 ? <>{number(parameter?.before?.[changed])} → {number(parameter?.after[changed])}</> : "Inspect Weights below"}</span><small>{changed >= 0 ? `Token-table row ${tokenRow}, column ${changed % embeddingWidth}: one weight for the selected input piece. This cell is not the only reason predictions change.` : "No change was recorded in this input piece’s embedding row. Other weights can still change."}</small></li>

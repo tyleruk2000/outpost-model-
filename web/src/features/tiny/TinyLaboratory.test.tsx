@@ -203,3 +203,29 @@ it("opens the selected captured lesson without applying another training update"
   expect(String(posts[0]![0])).toContain(`/runs/${id}/steps/1`);
   expectEveryControlExplained();
 });
+
+it("offers saved models to a returning person and keeps the opened one in the address", async () => {
+  const id = "123456789abc";
+  const r = {id, dataset:"Red hen", horizon:32, step:8, status:"stopped", disk_bytes:32, private:false, checkpoints:[0, 8],
+    revision:"a", receipts:[], operations:[]};
+  fakeFetch({"/api/tiny-laboratory/runs":{body:{runs:[r], total_bytes:32}}, "/api/datasets":{body:[]}, "/api/tokenisers":{body:[]},
+    [`/api/tiny-laboratory/runs/${id}`]:{body:r}});
+  renderWithApp(<TinyLaboratory />);
+  const saved = await screen.findByRole("navigation", {name:"Continue a saved tiny model"});
+  const link = within(saved).getByRole("link", {name:"Red hen · update 8 of 32"});
+  expect(link).toHaveAttribute("href", `/?run=${id}`);
+  fireEvent.click(link);
+  await waitFor(() => expect(screen.getByLabelText("Lesson run")).toHaveValue(id));
+  expect(screen.queryByRole("navigation", {name:"Continue a saved tiny model"})).toBeNull();
+});
+
+it("opens the saved model named in the address", async () => {
+  const id = "123456789abc";
+  const r = {id, dataset:"Red hen", horizon:32, step:8, status:"stopped", disk_bytes:32, private:false, checkpoints:[0, 8],
+    revision:"a", receipts:[], operations:[]};
+  fakeFetch({"/api/tiny-laboratory/runs":{body:{runs:[r], total_bytes:32}}, "/api/datasets":{body:[]}, "/api/tokenisers":{body:[]},
+    [`/api/tiny-laboratory/runs/${id}`]:{body:r}});
+  renderWithApp(<TinyLaboratory />, {path:`/tiny-laboratory?run=${id}`});
+  expect(screen.getByLabelText("Lesson run")).toHaveValue(id);
+  expect(screen.queryByRole("link", {name:"Set up starting weights"})).toBeNull();
+});

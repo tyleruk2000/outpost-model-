@@ -85,6 +85,8 @@ it("shows the captured batch mean separately from the selected position’s loss
   const item = () => screen.getByText("4 · Measure the error").closest("li");
   expect(item()).toHaveTextContent("Position 1 loss 2.302585 nats");
   expect(item()).toHaveTextContent("Batch mean 1.497866 nats over all 2 input positions");
+  const chance = trace.forward!.probabilities!.values[trace.targets![0]!]!;
+  expect(item()).toHaveTextContent(`Check by hand: −ln(${Number(chance.toPrecision(4))}) ≈ ${(-Math.log(chance)).toFixed(3)}`);
   rerender(<LearningStory trace={{ ...trace, loss: undefined }} position={1} />);
   expect(item()).toHaveTextContent("Position 2 loss 0.693147 nats");
   expect(item()).not.toHaveTextContent("Batch mean");

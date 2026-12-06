@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../../api/client";
 import type { TokeniserType } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
@@ -9,7 +9,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { visibleText } from "../../components/TokenStrip";
 import { useAccessRequired } from "../access/session";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
-import { guideForScreen } from "../guides/guideSlugs";
+import { guideForScreen, guideHref } from "../guides/guideSlugs";
 import { tokenisersQuery, typeLabel } from "../tokenisers/queries";
 import { TinyEvidence } from "./TinyEvidence";
 import { active, base, count, type Depth, type Detail, type Run, type Trace, type Receipt } from "./types";
@@ -313,7 +313,16 @@ function SavedRun({id, depth, exit, focusStartingWeights}: {
 }
 
 export default function TinyLaboratory() {
-  const [id, setId] = useState(""), [depth, setDepth] = useState<Depth>("Beginner");
+  // The opened run lives in the address (?run=<id>), so a reload or a shared link
+  // returns to the same saved model instead of the empty form.
+  const [params, setParams] = useSearchParams();
+  const id = params.get("run") ?? "";
+  const setId = (value: string) => setParams(previous => {
+    const next = new URLSearchParams(previous);
+    if (value) next.set("run", value); else next.delete("run");
+    return next;
+  }, {replace: true});
+  const [depth, setDepth] = useState<Depth>("Beginner");
   const [focusStartingWeights, setFocusStartingWeights] = useState(false);
   const required = useAccessRequired();
   const list = useQuery({queryKey: ["tiny-runs"], queryFn: ({signal}) => api.get<{runs: Run[]; total_bytes: number}>(base, {signal}), retry:false});
@@ -322,9 +331,14 @@ export default function TinyLaboratory() {
   };
   return <div className="tiny-lab">
     <header><h1>Tiny laboratory</h1>
-      <p>Make a model small enough to see every weight. Save its starting state, train on one real example, then trace how that example changed its next prediction.</p>
+      <p>Make a model small enough to see every <Link to={guideHref("docs/glossary.md", "parameter-weight")}>weight</Link> (a learned number it calculates with). Save its starting state, train on one real example, then trace how that example changed its next prediction.</p>
+      {!id && !required && !!list.data?.runs.length && <nav className="tiny-continue" aria-label="Continue a saved tiny model">
+        <h2>Continue a saved model</h2>
+        <p>Open one to carry on from its saved step, or set up a new one below.</p>
+        <ul>{list.data.runs.slice(0, 3).map(r => <li key={r.id}><Link to={`?run=${r.id}`}>{r.dataset} · update {Math.max(r.step, 0)} of {r.horizon}</Link></li>)}</ul>
+      </nav>}
       {!id && !required && <div className="tiny-entry">
-        <a href="#tiny-model-setup" className="button button--primary">Set up starting weights</a>
+        <a href="#tiny-model-setup" className={list.data?.runs.length ? "button" : "button button--primary"}>Set up starting weights</a>
         <p>Choose text for your model. You can see its starting numbers before training.</p>
       </div>}
       <Link to={guideForScreen.train}>Training guide</Link></header>
