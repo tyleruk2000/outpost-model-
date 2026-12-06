@@ -131,10 +131,11 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
       }
       topics={["next_token_odds", "temperature", "top_k"]}
     >
-      <WithLimits>{({ generation }) => <OddsControls gpt={generation.gpt} vocabSize={V} temperature={temperature} topK={topK}
-        onTemperature={setTemperature} onTopK={setTopK} />}</WithLimits>
+      {/* The picture first, with the person's own prompt; the settings that reshape it follow. */}
       {damage}
       {content}
+      <WithLimits>{({ generation }) => <OddsControls gpt={generation.gpt} vocabSize={V} temperature={temperature} topK={topK}
+        onTemperature={setTemperature} onTopK={setTopK} />}</WithLimits>
       <ReproduceThis
         name={ablation ? "ablation" : "odds"}
         request={query.data?.result.odds && !query.isPlaceholderData && !query.isError ? snippetPrompt(inputs, query.data.result.tokens, {

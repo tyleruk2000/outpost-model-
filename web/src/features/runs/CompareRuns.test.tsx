@@ -213,7 +213,7 @@ describe("Compare runs", () => {
     expect(samples).not.toHaveTextContent("200 tokens");
     expect(samples).not.toHaveTextContent("only because their models do");
     const links = within(samples).getAllByRole("link", { name: "Open run details" });
-    expect(links.map(link => link.getAttribute("href"))).toEqual([`/runs/${A}`, `/runs/${B}`]);
+    expect(links.map(link => link.getAttribute("href"))).toEqual([`/runs/${A}#samples`, `/runs/${B}#samples`]);
   });
 
   it("shows the samples side by side at the nearest matching evaluations", async () => {

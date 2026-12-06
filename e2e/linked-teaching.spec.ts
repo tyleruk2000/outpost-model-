@@ -139,6 +139,8 @@ test("reads the same authored text from token cuts through an exact run evaluati
 
   const layer = page.getByRole("region", { name: "Weights and gradients" });
   const loss = page.getByRole("table", { name: "Recorded evaluations in nats per token" });
+  // The table sits in the chart's reading, one action under the loss chart.
+  await page.locator("summary", { hasText: /^Read this chart/ }).press("Enter");
   await loss.getByRole("button", { name: "Step 2" }).press("Enter");
   await page.getByRole("link", { name: "See the weights and gradients for that step" }).press("Enter");
   const stat = layer.getByRole("table", { name: /evaluation step 2/ }).getByRole("row", { name: /blocks\.0\.attn\.qkv\.weight/ });

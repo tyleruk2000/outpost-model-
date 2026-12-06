@@ -137,6 +137,9 @@ test("plays actual saved GPT revisions, waits, and preserves the older history e
     }
   }
 
+  // At 390 px the microscope's view index is folded into one button.
+  const views = page.getByRole("navigation", { name: "Microscope views" });
+  if (await views.getByRole("button", { expanded: false }).isVisible()) await views.getByRole("button", { expanded: false }).click();
   await page.getByRole("link", { name: "Prompt inspector" }).click();
   await page.getByRole("textbox", { name: "Text for the model" }).fill("The oar");
   await page.getByRole("button", { name: "Follow the input", exact: true }).click();

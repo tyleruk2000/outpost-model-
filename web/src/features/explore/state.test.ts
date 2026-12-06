@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunInfo } from "../../api/types";
-import { chooseRun, chooseStep, defaultPrompt, readParams, writeParams } from "./state";
+import { chooseRun, chooseStep, defaultPrompt, PANEL_QUESTIONS, panelOrder, readParams, shownPanel, writeParams } from "./state";
 
 function run(id: string, checkpoints: number[], sample_prompt = "\n"): RunInfo {
   return { id, kind: "gpt", config: { sample_prompt }, status: "finished", step: 10, total_steps: 10, error: null, created_at: "", checkpoints, last_train_loss: null, last_val_loss: null };
@@ -97,5 +97,39 @@ describe("defaultPrompt", () => {
 
   it("falls back to a word when there is nothing else", () => {
     expect(defaultPrompt(run("a", [1]), undefined)).toBe("The");
+  });
+});
+
+describe("the panels grouped by the question each answers", () => {
+  it("puts every panel under exactly one question, the next token first", () => {
+    const all = PANEL_QUESTIONS.flatMap((group) => group.panels);
+    expect(new Set(all).size).toBe(all.length);
+    expect([...all].sort()).toEqual(["attention", "attribution", "compare", "embeddings", "layers", "neurons", "odds", "step", "surprise", "tokens", "walkthrough"]);
+    expect(PANEL_QUESTIONS.map((group) => group.question)).toEqual([
+      "What will it say next?", "What does it read?", "Where is it looking?", "Why did it say that?", "How sure was it?",
+    ]);
+    expect(panelOrder(["tokens", "odds", "compare", "step"])).toEqual(["odds", "step", "tokens", "compare"]);
+  });
+});
+
+describe("shownPanel", () => {
+  const all = ["tokens", "embeddings", "attention", "layers", "neurons", "odds", "attribution", "surprise", "walkthrough", "step", "compare"] as const;
+  const params = (search: string) => readParams(new URLSearchParams(search));
+
+  it("shows the panel the address names, when this model has it", () => {
+    expect(shownPanel(params("panel=attention"), [...all])).toBe("attention");
+    expect(shownPanel(params("panel=attention"), ["tokens", "odds"])).toBe("odds");
+  });
+
+  it("opens on the next-token odds, or the first panel this model has", () => {
+    expect(shownPanel(params(""), [...all])).toBe("odds");
+    expect(shownPanel(params(""), ["tokens", "attention"])).toBe("tokens");
+  });
+
+  it("keeps older links that carry a panel's own settings, without panel=, landing on that panel", () => {
+    expect(shownPanel(params("run2=abc"), [...all])).toBe("compare");
+    expect(shownPanel(params("ssrc=own&stext=hi"), [...all])).toBe("surprise");
+    expect(shownPanel(params("nlayer=1&neuron=4"), [...all])).toBe("neurons");
+    expect(shownPanel(params("off=h0.1"), [...all])).toBe("attribution");
   });
 });

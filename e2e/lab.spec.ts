@@ -5,6 +5,14 @@
 
 import { expect, type Locator, type Page, test as base } from "@playwright/test";
 
+/** Explore shows one panel at a time: show another from its panel index, folded into a button on a phone. */
+async function showExplorePanel(page: Page, name: string) {
+  const index = page.getByRole("navigation", { name: "Panels on this page" });
+  const toggle = index.getByRole("button", { expanded: false });
+  if (await toggle.isVisible()) await toggle.press("Enter");
+  await index.getByRole("link", { name, exact: true }).press("Enter");
+}
+
 /** Hosts the lab may talk to: this machine, and nothing else. */
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
 
@@ -119,6 +127,8 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
   await test.step("the loss chart has points and a sample is shown", async () => {
     await expectLossChartFromStep0To40(page);
     const samples = page.getByRole("region", { name: "Samples" });
+    // Samples is one tile of the run page, closed until it is opened.
+    await samples.getByRole("button", { name: /^Samples/ }).press("Enter");
     await expect(samples.getByText(/Step 40 · validation loss/)).toBeVisible();
     await expect(samples.getByRole("slider", { name: "Sample at evaluation" })).toBeVisible();
   });
@@ -139,6 +149,7 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
     await expect(promptTokens.getByRole("option")).toHaveCount(2);
     await expect(promptTokens.getByRole("option").first()).toHaveAccessibleName(/^t \d+$/);
     await expect(promptTokens.getByRole("option").last()).toHaveAccessibleName(/^h \d+$/);
+    await showExplorePanel(page, "Attention");
     const attention = page.getByRole("region", { name: "Attention" });
     // Tiny has 2 layers of 2 heads: one cell of the grid for each.
     const heads = attention.getByRole("button", { name: /^Layer \d, head \d: looks most at/ });
@@ -160,6 +171,7 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
   });
 
   await test.step("step through three tokens", async () => {
+    await showExplorePanel(page, "Step through");
     const stepThrough = page.getByRole("region", { name: "Step through" });
     const text = stepThrough.getByRole("listbox", { name: "The text so far" });
     for (let made = 1; made <= 3; made++) {
@@ -300,6 +312,7 @@ test("hovering the heads never moves the attention grid (byte-pair tokens, a nar
   await page.getByRole("button", { name: "Run the prompt", exact: true }).click();
   await expect(promptTokens.getByRole("option").first()).toHaveAccessibleName(/^A /);
 
+  await showExplorePanel(page, "Attention");
   const attention = page.getByRole("region", { name: "Attention" });
   const names = ["Layer 1, head 1", "Layer 1, head 2", "Layer 2, head 1", "Layer 2, head 2"];
   const head = (name: string) => attention.getByRole("button", { name: new RegExp(`^${name}:`) });

@@ -111,8 +111,12 @@ test("keeps this week's run, chat, explore, microscope, train, datasets and menu
   const { wide, check } = checker(page);
 
   await page.goto(`/runs/${run.id}`);
+  await check("run page: summary strip and closed tiles");
+  // Each is a tile that opens in place; open both, then measure.
+  await main.getByRole("button", { name: /^What the loss measures/ }).press("Enter");
+  await main.getByRole("button", { name: /^Gradients by layer/ }).press("Enter");
   await expect(main.getByRole("heading", { name: "What this loss measures" })).toBeVisible();
-  await expect(main.getByRole("heading", { name: "Gradients by layer" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Gradients by layer", exact: true })).toBeVisible();
   await check("run page: loss comparison and gradients by layer");
 
   await page.goto(`/chat?run=${run.id}&step=2`);
@@ -130,6 +134,16 @@ test("keeps this week's run, chat, explore, microscope, train, datasets and menu
   await index.getByRole("button", { expanded: false }).press("Enter");
   await expect(index.getByRole("button", { expanded: true })).toBeVisible();
   await check("explore: panel index open");
+  // One panel at a time: the one chosen from the index replaces the odds.
+  await index.getByRole("link", { name: "Attention", exact: true }).press("Enter");
+  await expect(main.getByRole("region", { name: "Attention", exact: true })).toBeVisible();
+  await check("explore: attention panel chosen from the index");
+
+  await page.goto(`/microscope?run=${run.id}&step=2`);
+  const views = main.getByRole("navigation", { name: "Microscope views" });
+  await views.getByRole("button", { expanded: false }).press("Enter");
+  await expect(views.getByRole("link", { name: "Training debugger", exact: true })).toBeVisible();
+  await check("microscope: view index open");
 
   await page.goto(`/microscope?run=${run.id}&step=2&view=architecture`);
   await main.getByRole("checkbox", { name: "Use this private model" }).check();

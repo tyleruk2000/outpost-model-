@@ -20,8 +20,9 @@ import { RUN_STATUS_LABELS, shortId } from "../runs/queries";
 import { archiveOffline } from "../storage/ArchiveNotice";
 import type { SavedSource as EmbeddingSource } from "./embeddings/embeddingsApi";
 import { observeStep } from "./modelState";
-import { microscopeSearch, microscopeViews, readMicroscopeRoute, type MicroscopeRoute, type StageId } from "./paths";
+import { microscopeSearch, readMicroscopeRoute, type MicroscopeRoute, type StageId } from "./paths";
 import { ReadingModes, type ReadingMode } from "../learning/ReadingModes";
+import { MicroscopeViewIndex } from "./ViewIndex";
 import { SavedModelLesson } from "./SavedModelLesson";
 import { ProcessDiagram, StageConnections } from "./ProcessDiagram";
 import { RecordedMicroscope, type RecordedWorkspaceProps } from "./RecordedMicroscope";
@@ -50,7 +51,7 @@ const viewLabels = {
   "token-frequencies": "Token frequencies", embeddings: "Embedding maps", debugger: "Training debugger",
   prompt: "Prompt inspector", metrics: "Training measurements",
 };
-/** One plain sentence per view, shown under the view buttons, so a newcomer can tell which to open. */
+/** One plain sentence per view, shown under the view index for the open view, so a newcomer can tell what it shows. */
 export const viewBlurbs: Record<NonNullable<MicroscopeRoute["view"]> | "stages", string> = {
   stages: "The nine stages from saved text to a weight update, with what goes in and comes out of each.",
   architecture: "How this model is built: its layers and parts with their sizes, as a map you can open piece by piece.",
@@ -797,12 +798,12 @@ function SavedMicroscope() {
             if (manualStep.current) manualStep.current(next);
             else moveStep(next);
           }} />}
-        <nav className="microscope-views" aria-label="Microscope views">
-          {[undefined, ...microscopeViews].map(target => <Link className="button" key={target ?? "stages"}
-            to={{ search: microscopeSearch({ ...selection, view: target }).toString() }}
-            aria-current={view === target ? "page" : undefined}>{target ? viewLabels[target] : "Model stages"}</Link>)}
-        </nav>
-        <p className="microscope-view-blurb"><strong>{view ? viewLabels[view] : "Model stages"}:</strong> {viewBlurbs[view ?? "stages"]}</p>
+        <MicroscopeViewIndex view={view} searchFor={target => microscopeSearch({ ...selection, view: target }).toString()} />
+        <p className="microscope-here" aria-live="polite">
+          You are in <strong>{view ? viewLabels[view] : "Model stages"}</strong>
+          {run && typeof step === "number" && steps.includes(step) ? <> for run <code>{shortId(run.id)}</code> at saved step {step}</> : null}.
+        </p>
+        <p className="microscope-view-blurb">{viewBlurbs[view ?? "stages"]}</p>
         {canOpen ? <>
           {comparisonUnavailable && <Empty title="Requested comparison unavailable"
             hint="Clear this comparison, or choose another saved step when one is available." />}

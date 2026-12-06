@@ -402,3 +402,120 @@
   border-radius: inherit;
   background: var(--accent);
 }
+
+/* The views, grouped by the question each answers (ViewIndex.tsx). */
+.microscope-index {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.microscope-index__group {
+  min-inline-size: 0;
+}
+
+.microscope-index__question {
+  margin: 0 0 var(--space-1);
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.microscope-index__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.microscope-index__link {
+  display: flex;
+  flex-direction: column;
+  min-block-size: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-width) solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.microscope-index__title {
+  font-weight: var(--weight-medium);
+}
+
+.microscope-index__line {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.microscope-index__link:hover {
+  background: var(--surface-hover);
+}
+
+/* The view open: the button's on state (DESIGN.md, Buttons). */
+.microscope-index__link[aria-current="page"],
+.microscope-index__link[aria-current="page"]:hover {
+  border-color: var(--accent);
+  background: var(--surface-selected);
+  color: var(--accent-ink);
+}
+
+.microscope-index__link[aria-current="page"] .microscope-index__title {
+  font-weight: var(--weight-bold);
+}
+
+/* Where am I: the run, the saved step and the view, in one line above the view. */
+.microscope-here {
+  margin: 0;
+  max-inline-size: 70ch;
+  color: var(--ink-1);
+}
+
+.microscope-index__toggle {
+  display: none;
+}
+
+/* On a narrow screen the index folds into one button that names the open view. */
+@media (max-width: 60rem) {
+  .microscope-index {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .microscope-index__toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    inline-size: 100%;
+    min-block-size: var(--control-height);
+    padding: var(--space-2) var(--space-3);
+    border: var(--line-width) solid var(--line-control);
+    border-radius: var(--radius-sm);
+    background: var(--surface-panel);
+    color: var(--ink-1);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .microscope-index__group {
+    display: none;
+  }
+
+  .microscope-index--open .microscope-index__group {
+    display: block;
+  }
+
+  .microscope-index__link {
+    min-block-size: var(--control-height);
+  }
+}

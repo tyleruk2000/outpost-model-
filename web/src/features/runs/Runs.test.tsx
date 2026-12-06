@@ -357,8 +357,9 @@ describe("Run view", () => {
   it("shows measured gradient norms without a clipping reference when the limit is zero", async () => {
     const info = run();
     fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: { ...info, config: { ...info.config, grad_clip: 0 } } } }));
-    renderAt(`/runs/${RUN_ID}`);
-    const section = await screen.findByRole("region", { name: "Speed and gradient norm" });
+    // The gradient norm is one tile of the run page; the address opens it.
+    renderAt(`/runs/${RUN_ID}#gradient-norm`);
+    const section = await screen.findByRole("region", { name: "Gradient norm" });
     const chart = within(section).getByRole("figure", { name: "Gradient norm against step" });
     expect(within(chart).getByRole("list", { name: "Latest values" })).toHaveTextContent("Gradient norm 1.5 at step 2");
     expect(chart.querySelector(".chart__reference")).toBeNull();
@@ -450,6 +451,8 @@ describe("Run view", () => {
       [`/api/runs/${RUN_ID}/metrics`]: { body: { steps: [step(2), step(9, 3.25)], evals: [evalRow(2, "a"), evalRow(5, "b"), evalRow(9, "c")] } },
     }));
     renderAt(`/runs/${RUN_ID}`);
+    // The table and the Python check sit in the chart's reading, one action under the chart.
+    await user.click(await screen.findByText(/^Read this chart/));
     const readings = within(await screen.findByRole("table", { name: "Recorded evaluations in nats per token" }));
     expect(readings.getByRole("row", { name: /Step 9/ })).toHaveTextContent(/3\.250.*3\.100.*3\.200.*Unavailable/);
     expect(readings.getByRole("row", { name: /Step 5/ })).toHaveTextContent(/Not recorded.*Snapshot/);
@@ -475,7 +478,8 @@ describe("Run view", () => {
         evals: [evalRow(0, "a"), { ...evalRow(2, "b"), layers: [{ ...layer("blocks.0.attn.qkv.weight"), weight_norm: 4.25 }] }, evalRow(4, "c")],
       } },
     }));
-    renderAt(`/runs/${RUN_ID}`);
+    // The weights and gradients are one tile of the run page; the address opens it.
+    renderAt(`/runs/${RUN_ID}#weights-and-gradients`);
     const readings = within(await screen.findByRole("table", { name: "Recorded evaluations in nats per token" }));
     const layers = within(screen.getByRole("region", { name: "Weights and gradients" }));
     const chooseTwo = readings.getByRole("button", { name: "Step 2" });
@@ -608,8 +612,8 @@ describe("Run view", () => {
       [`/api/runs/${other}`]: { body: run({ id: other, checkpoints: [6], steps_available: [6], step: 6 }) },
       [`/api/runs/${other}/metrics`]: { body: { steps: [], evals: [{ ...evalRow(6, "next"), run_id: other }] } },
     }));
-    renderWithApp(<><Link to={`/runs/${other}`}>Open another run</Link>
-      <Routes><Route path="/runs/*" element={<RunsScreen />} /></Routes></>, { path: `/runs/${RUN_ID}` });
+    renderWithApp(<><Link to={`/runs/${other}#weights-and-gradients`}>Open another run</Link>
+      <Routes><Route path="/runs/*" element={<RunsScreen />} /></Routes></>, { path: `/runs/${RUN_ID}#weights-and-gradients` });
     const chart = await screen.findByRole("group", { name: /Loss against step: use/ });
     chart.focus();
     await userEvent.keyboard("{Home}");
@@ -628,7 +632,7 @@ describe("Run view", () => {
         return { body: { name: "saved_sample", code: "print(1)", expects: "Prints the saved sample." } };
       },
     }));
-    renderAt(`/runs/${RUN_ID}`);
+    renderAt(`/runs/${RUN_ID}#samples`);
     const sample = await screen.findByTestId("sample-text");
     expect(sample).toHaveTextContent("the ho");
     const slider = screen.getByRole("slider", { name: "Sample at evaluation" });
@@ -647,7 +651,7 @@ describe("Run view", () => {
   it("shows a chosen parameter's norms and histograms", async () => {
     const user = userEvent.setup();
     fakeFetch(routes());
-    renderAt(`/runs/${RUN_ID}`);
+    renderAt(`/runs/${RUN_ID}#weights-and-gradients`);
     const picker = await screen.findByRole("combobox", { name: "Parameter" });
     await user.selectOptions(picker, "tok_emb.weight");
     expect(screen.getByRole("img", { name: "Weights of tok_emb.weight at step 2" })).toBeInTheDocument();

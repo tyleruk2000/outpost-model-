@@ -1171,3 +1171,24 @@
 .loss-comparison__numbers { display: grid; gap: var(--space-2); margin: 0; }
 .loss-comparison__numbers dt { font-weight: var(--weight-medium); }
 .loss-comparison__numbers dd { margin: 0; }
+
+/* The run page after the loss: a heading, one line, and the tiles (components/ChartTile). */
+.run-more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.run-chart__more > summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+
+.run-chart__more-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-block-start: var(--space-3);
+  min-inline-size: 0;
+}

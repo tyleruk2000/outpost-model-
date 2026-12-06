@@ -80,7 +80,8 @@ test("reads exact native and imported replies, expiry and differently configured
   await expect(samples).toContainText(a.losses.evals[0].sample);
   const beforeOpen = calls.length;
   await samples.getByRole("link", { name: "Open run details" }).first().press("Enter");
-  await expect(page).toHaveURL(`/runs/${a.saved.id}`);
+  // It opens the run page's Samples tile, where the recorded settings are.
+  await expect(page).toHaveURL(`/runs/${a.saved.id}#samples`);
   await expect(main.getByText(/The evaluation drew 200 tokens at temperature 0.8 with seed/)).toBeVisible();
   expect(calls).toHaveLength(beforeOpen);
   const loss = main.getByRole("region", { name: "Loss", exact: true });

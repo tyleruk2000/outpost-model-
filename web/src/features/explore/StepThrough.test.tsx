@@ -183,12 +183,23 @@ function routes(inspects: InspectRequest[], generates: GenerateRequest[], overri
   };
 }
 
+/** Explore shows one panel at a time: this file's panel, unless the address names another. */
+function withPanel(path: string): string {
+  // An address with a second checkpoint opens Compare by itself.
+  return path.includes("panel=") || path.includes("run2=") ? path : `${path}${path.includes("?") ? "&" : "?"}panel=step`;
+}
+
+/** Shows another panel from the index, as a person would. */
+async function showPanel(name: string) {
+  await userEvent.click(within(screen.getByRole("navigation", { name: "Panels on this page" })).getByRole("link", { name }));
+}
+
 function renderAt(path: string) {
   return renderWithApp(
     <Routes>
       <Route path="/explore/*" element={<ExploreScreen />} />
     </Routes>,
-    { path },
+    { path: withPanel(path) },
   );
 }
 
@@ -233,6 +244,21 @@ describe("Step through", () => {
     const candidates = within(region).getByRole("list", { name: /Candidates at step 2/ });
     expect(within(candidates).getAllByRole("button")).toHaveLength(3);
     expectEveryControlExplained();
+  });
+
+  it("keeps the written tokens while another panel is shown, and shows them again on coming back", async () => {
+    const generates: GenerateRequest[] = [];
+    fakeFetch(routes([], generates));
+    renderAt(`/explore?run=${NEW}`);
+    const region = await stepThrough();
+    await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
+    await waitFor(() => expect(stripTexts(region)).toEqual(["H", "i", "x"]));
+    await showPanel("Tokens");
+    expect(screen.queryByRole("region", { name: "Step through" })).not.toBeInTheDocument();
+    await showPanel("Step through");
+    const again = await stepThrough();
+    expect(stripTexts(again)).toEqual(["H", "i", "x"]);
+    expect(generates).toHaveLength(1);
   });
 
   it("keeps tokens the text would merge apart, from step to step, in Run 20 and in every panel", async () => {
@@ -291,7 +317,7 @@ describe("Step through", () => {
         return { body: { name: "surprise", code: "print(1)", expects: "Prints the score." } };
       },
     }));
-    renderAt(`/explore?run=${NEW}&ssrc=prompt`);
+    renderAt(`/explore?run=${NEW}&ssrc=prompt&panel=step`);
     const stage = await stepThrough();
     const next = within(stage).getByRole("button", { name: "Next token" });
     await userEvent.click(next);
@@ -299,6 +325,7 @@ describe("Step through", () => {
     await userEvent.click(next);
     await waitFor(() => expect(stripTexts(stage)).toEqual(["H", "i", "a", "b"]));
     await userEvent.click(options(stage)[3] as HTMLElement);
+    await showPanel("Surprise");
     await waitFor(() => expect(scores.at(-1)).toMatchObject({ ids: [11, 12, 6, 7] }));
     const view = within(screen.getByRole("region", { name: "Surprise" }));
     expect(view.getByLabelText("Text to score")).toHaveValue("Hiab");
@@ -615,13 +642,14 @@ describe("Compare", () => {
     const inspects: InspectRequest[] = [];
     const draw = (seed: number, index: number) => [6, 7][seed + index] ?? 1;
     fakeFetch(routes(inspects, [], { "POST /api/generate": generateRoute([], { draw }) }));
-    renderAt(`/explore?run=${NEW}&run2=${OTHER}`);
+    renderAt(`/explore?run=${NEW}&run2=${OTHER}&panel=step`);
     const region = await stepThrough();
     await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
     await waitFor(() => expect(stripTexts(region)).toHaveLength(3));
     await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
     await waitFor(() => expect(stripTexts(region)).toHaveLength(4));
     await userEvent.click(options(region)[3] as HTMLElement);
+    await showPanel("Compare");
     // Another tokeniser: the decoded text, which it cuts its own way.
     await waitFor(() => expect(inspects.some((request) => request.run_id === OTHER && request.text === "Hiab" && request.ids === undefined)).toBe(true));
     expect(await screen.findByText(/reads the text: the prompt followed by each generated token's text, joined/)).toBeInTheDocument();
@@ -634,7 +662,7 @@ describe("Compare", () => {
 
   it("lines the two up when they share a tokeniser, and offers the run's first checkpoint against its last", async () => {
     fakeFetch(routes([], []));
-    renderAt(`/explore?run=${NEW}`);
+    renderAt(`/explore?run=${NEW}&panel=compare`);
     const before = await screen.findByRole("region", { name: "Compare" });
     await userEvent.click(within(before).getByRole("button", { name: "First checkpoint against the last of this run" }));
     // The first checkpoint changed too, so the panels (Compare among them) are shown again once it has run.

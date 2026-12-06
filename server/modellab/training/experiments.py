@@ -275,7 +275,7 @@ CATALOGUE: list[Experiment] = [
         "no_grad_clip", "No gradient clipping",
         "What does clipping the gradient protect against?",
         "At this size clipping is not rare: the baseline's gradient is over the limit on "
-        "about three steps in four (see each run's \"Speed and gradient norm\" chart). "
+        "about three steps in four (see each run's \"Gradient norm\" chart). "
         "Without it, expect the variant to end a little higher, but not every time. On "
         "the built-in sample two seeds of three ended about 0.2 higher, and one matched "
         "the baseline.",

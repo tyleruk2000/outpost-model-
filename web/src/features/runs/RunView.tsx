@@ -1,10 +1,14 @@
 import { chatTuningPath } from "../tuning/chatTuningPaths";
 /**
- * One run, live (`/runs/<id>`): its status and controls, then the loss, the learning
- * rate, the speed and gradient norm, the samples, the weights and gradients layer by
- * layer, what the hardware was doing, the checkpoints, and deleting the run or its
- * snapshots. A failed run shows what went wrong above the metrics it kept. Each part links down to the teaching text that explains it, gathered at the end
- * so the charts stay together while the run trains.
+ * One run, live (`/runs/<id>`). First the run at a glance (what was trained, on what,
+ * for how long, the first and latest loss against a uniform guess, whether it
+ * finished), then its status and controls, then the loss curve, large. Everything else
+ * it recorded (what the loss measures, gradients by layer, the learning rate, speed,
+ * gradient norm, samples, weights and gradients layer by layer, hardware, where the
+ * time goes) is a grid of tiles that open in place to the full chart and its teaching
+ * text. Then the checkpoints, and deleting the run or its snapshots. A failed run shows
+ * what went wrong above the metrics it kept. An encoder run, and a run with no recorded
+ * steps, keep the plain column with the teaching text gathered at the end.
  */
 
 import { useQuery } from "@tanstack/react-query";
@@ -32,14 +36,12 @@ import { CheckpointList } from "./CheckpointList";
 import { DeleteRun } from "./DeleteRun";
 import { WhereTimeGoes } from "./WhereTimeGoes";
 import { Hardware } from "./Hardware";
-import { LayerStats } from "./LayerStats";
 import { useRunMetrics } from "./metrics";
 import { describeShape, isActive, runQuery, shortId, trainedOnName } from "./queries";
-import { latestSavedEvaluation, LearningRateChart, LossChart, SpeedCharts } from "./RunCharts";
-import { LayerGradientsChart } from "./LayerGradientsChart";
-import { LossComparison } from "./LossComparison";
+import { latestSavedEvaluation, LossChart } from "./RunCharts";
+import { RunSummary } from "./RunSummary";
+import { RunTiles } from "./RunTiles";
 import { RunHeader } from "./RunHeader";
-import { SampleViewer } from "./SampleViewer";
 import { timelinePath } from "./Timeline";
 import { TrainingLessonResult } from "./TrainingLessonResult";
 import { isTrainingLesson } from "./trainingLessonModel";
@@ -163,6 +165,8 @@ export function RunView() {
   );
 
   let body: ReactNode;
+  // A run with recorded steps shows its loss, then every other measure as tiles that open in place.
+  let tiles = false;
   // A refetch that fails after the first answer keeps what was shown, with the error above it.
   const refetchError = metrics.isError && metrics.data !== undefined ? <ErrorState error={metrics.error} retry={() => void metrics.refetch()} /> : null;
   if (metrics.data === undefined) {
@@ -199,7 +203,6 @@ export function RunView() {
     );
   } else {
     const { steps, evals } = metrics.data;
-    const prompt = typeof config.sample_prompt === "string" ? config.sample_prompt : "";
     const weightsOffline = archiveOffline(info);
     const available = weightsOffline ? [] : savedSteps(info);
     const latestSaved = latestSavedEvaluation(evals, available, info.id);
@@ -234,9 +237,10 @@ export function RunView() {
         await navigate(path);
       },
     };
+    tiles = true;
     body = (
       <>
-        <RunSection title="Loss" topic="loss">
+        <section className="run-section run-section--loss" aria-label="Loss">
           {hasLossChoice && !choiceExists &&
             <p className="run-chart__note" role="status">The requested loss step is unavailable. Choose a step on the chart or in the table.</p>}
           <LossChart
@@ -248,28 +252,16 @@ export function RunView() {
             savedSteps={available}
             snapshots={info.snapshots}
             selection={selection}
+            foldDetail
+            detail={<div className="explain-pair"><ExplainPanel topic="loss" /></div>}
           />
-          {info.kind === "gpt" && <LossComparison steps={steps} evals={evals} vocabSize={tokeniser.data?.vocab_size ?? null}
-            vocabLoading={tokeniser.isLoading} />}
-          {info.kind === "gpt" && <LayerGradientsChart steps={steps} runId={info.id}
-            recording={info.config.record_layer_gradients === true} status={info.status} />}
-        </RunSection>
-        {steps.length > 0 && <>
-          <RunSection title="Learning rate" topic="learning_rate">
-            <LearningRateChart steps={steps} />
-          </RunSection>
-          <RunSection title="Speed and gradient norm" topic="training_loop">
-            <SpeedCharts steps={steps} gradClip={numberSetting(config, "grad_clip")} />
-          </RunSection>
-        </>}
-        <RunSection title="Samples" topic="checkpoints">
-          <h2 className="section__title">Samples</h2>
-          <SampleViewer evals={evals} prompt={prompt} />
-        </RunSection>
-        <RunSection title="Weights and gradients" topic="gradients">
-          <h2 className="section__title" id="layer-measurements" tabIndex={-1}>Weights and gradients, layer by layer</h2>
-          <LayerStats evals={evals} selection={selection} />
-        </RunSection>
+        </section>
+        <section className="run-more" aria-labelledby="run-more-title">
+          <h2 className="section__title" id="run-more-title">Everything else this run recorded</h2>
+          <p className="run-chart__note">Each tile shows one measure&apos;s latest number and shape. Open a tile to see its full chart and how to read it.</p>
+          <RunTiles run={info} steps={steps} evals={evals} vocabSize={tokeniser.data?.vocab_size ?? null} vocabLoading={tokeniser.isLoading}
+            gradClip={numberSetting(config, "grad_clip")} selection={selection} />
+        </section>
       </>
     );
   }
@@ -287,6 +279,8 @@ export function RunView() {
 
   return (
     <Page title={title} lede={lede}>
+      {!encoder && metrics.data !== undefined && <RunSummary run={info} kindName={kinds.data?.find((kind) => kind.id === info.kind)?.name ?? null}
+        steps={metrics.data.steps} evals={metrics.data.evals} vocabSize={tokeniser.data?.vocab_size ?? null} vocabLoading={tokeniser.isLoading} />}
       <RunHeader key={`header-${info.id}`} run={info} latest={metrics.data?.steps[metrics.data.steps.length - 1]} />
       {evidence && <section className="section corpus corpus-stack" aria-label="Encoder training evidence">
         <h2 className="section__title">Saved training corpus</h2>
@@ -313,12 +307,15 @@ export function RunView() {
       </> : requestedSave !== undefined
         ? <p className="run-chart__note">The saved step requested for training measurements is unavailable.</p> : null)}
       {body}
-      <RunSection title="Hardware" topic={encoder ? undefined : "hardware"}>
-        <Hardware run={info} steps={metrics.data?.steps ?? EMPTY_STEPS} />
-      </RunSection>
-      <RunSection title="Where the time goes" topic={encoder ? undefined : "bottlenecks"}>
-        <WhereTimeGoes run={info} />
-      </RunSection>
+      {/* Until the metrics answer, it is not known whether these become tiles, so neither is drawn yet. */}
+      {!tiles && (encoder || metrics.data !== undefined || metrics.isError) && <>
+        <RunSection title="Hardware" topic={encoder ? undefined : "hardware"}>
+          <Hardware run={info} steps={metrics.data?.steps ?? EMPTY_STEPS} />
+        </RunSection>
+        <RunSection title="Where the time goes" topic={encoder ? undefined : "bottlenecks"}>
+          <WhereTimeGoes run={info} />
+        </RunSection>
+      </>}
       <RunSection title="Checkpoints">
         <h2 className="section__title">Checkpoints</h2>
         {!encoder && !lesson && earliest !== undefined && earliest > 0 &&
@@ -338,7 +335,7 @@ export function RunView() {
         <h2 className="section__title">Delete</h2>
         <DeleteRun run={info} />
       </RunSection>
-      {encoder ? <EncoderRunExplanations /> : <RunExplanations />}
+      {encoder ? <EncoderRunExplanations /> : tiles ? null : <RunExplanations />}
     </Page>
   );
 }

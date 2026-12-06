@@ -1,0 +1,86 @@
+/**
+ * The run at a glance, first on its page: what was trained, on what text, for how many
+ * updates and how long, the first and latest loss beside a uniform guess (ln V), and
+ * whether it finished. Every number here is also on the page below with its chart and
+ * explanation; this strip only answers "what am I looking at?" first.
+ */
+
+import type { RunEvalRow, RunInfo, RunStepRow } from "../../api/types";
+import { formatCount } from "../../components/format";
+import { SummaryStrip, type SummaryItem } from "../../components/SummaryStrip";
+import { sessionTime } from "./Hardware";
+import { describeShape, formatLoss, isActive, trainedOnName } from "./queries";
+import { RunStatusWord } from "./RunStatusWord";
+
+export interface RunSummaryProps {
+  run: RunInfo;
+  /** The model kind's name from `/api/kinds`; null until it is known. */
+  kindName: string | null;
+  steps: RunStepRow[];
+  evals: RunEvalRow[];
+  /** The tokeniser's vocabulary size; null when unknown. */
+  vocabSize: number | null;
+  vocabLoading: boolean;
+}
+
+function statusLine(run: RunInfo): string {
+  if (run.status === "queued") return "Waiting for its turn to train.";
+  if (isActive(run)) return "The numbers on this page change as it trains.";
+  return `Ended at update ${formatCount(run.step)} of ${formatCount(run.total_steps)}.`;
+}
+
+/**
+ * The hardware summary's time: each training session's clock time, added up when the
+ * session ends (`_record_summary` in `training/worker.py`). A pause waits inside its
+ * session, so it counts; the time between stopping and carrying on does not.
+ */
+function trainingTime(run: RunInfo): string {
+  const summary = run.hardware_summary;
+  if (!summary) return isActive(run) ? "Training time is recorded when this session ends." : "Training time was not recorded for this run.";
+  const time = sessionTime(summary);
+  const said = time.charAt(0).toLowerCase() + time.slice(1);
+  if (isActive(run)) return `Training time before this session: ${said}. This session's time is added when it ends.`;
+  return `Training time: ${said}, every session added up. A pause counts; the time between stopping and carrying on does not.`;
+}
+
+export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoading }: RunSummaryProps) {
+  const config = run.config;
+  const shape = describeShape(config);
+  const dataset = trainedOnName(config);
+  const first = steps[0];
+  const latest = steps.at(-1);
+  const held = evals.filter((row) => Number.isFinite(row.val_loss)).at(-1);
+  const uniform = vocabSize ? Math.log(vocabSize) : null;
+  const uniformLine = uniform !== null
+    ? <> A uniform guess over {formatCount(vocabSize!)} tokens scores ln {formatCount(vocabSize!)} = {formatLoss(uniform)}.</> : null;
+
+  const items: SummaryItem[] = [
+    { label: "Trained", value: kindName ?? run.kind, detail: shape || null },
+    {
+      label: "On",
+      // The title's line above links the dataset; here it is named once more, as plain text.
+      value: dataset ?? "Not recorded for this run",
+      detail: vocabSize ? `Its tokeniser has a vocabulary of ${formatCount(vocabSize)} tokens.`
+        : vocabLoading ? "Loading the vocabulary size…" : "The tokeniser's vocabulary size is unknown.",
+    },
+    {
+      label: "For",
+      value: `${formatCount(run.step)} of ${formatCount(run.total_steps)} updates`,
+      detail: trainingTime(run),
+    },
+    {
+      label: "Loss",
+      value: first && latest ? `${formatLoss(first.loss)} → ${formatLoss(latest.loss)}` : "No update recorded yet",
+      detail: first && latest
+        ? <>Nats per token on the practice batch at step {formatCount(first.step)} and at step {formatCount(latest.step)}; lower is better.{uniformLine}</>
+        : uniformLine,
+    },
+  ];
+  if (held) items.push({
+    label: "Held-back text",
+    value: formatLoss(held.val_loss),
+    detail: `Loss at step ${formatCount(held.step)} on text kept out of training: a check on text the model never learned from.`,
+  });
+  items.push({ label: "Status", value: <RunStatusWord status={run.status} />, detail: statusLine(run) });
+  return <SummaryStrip label="This run at a glance" items={items} />;
+}

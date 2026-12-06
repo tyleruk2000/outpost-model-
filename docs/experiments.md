@@ -295,7 +295,7 @@ update the catalogue's numbers to match.
 
 **What happened.** The baseline's gradient was over 1.0 on 73% to 74% of its steps. Validation loss without clipping: 2.09, 1.89 and 2.12, against 1.89, 1.90 and 1.89.
 
-**What the lab tells the learner to look for.** At this size clipping is not rare: the baseline's gradient is over the limit on about three steps in four (see each run's "Speed and gradient norm" chart). Without it, expect the variant to end a little higher, but not every time. On the built-in sample two seeds of three ended about 0.2 higher, and one matched the baseline.
+**What the lab tells the learner to look for.** At this size clipping is not rare: the baseline's gradient is over the limit on about three steps in four (see each run's "Gradient norm" chart). Without it, expect the variant to end a little higher, but not every time. On the built-in sample two seeds of three ended about 0.2 higher, and one matched the baseline.
 
 **Why.** Clipping scales a large gradient down before the optimiser sees it, so one unusual batch cannot swamp the optimiser's running averages. Why only some seeds ended higher without it was not tested.
 

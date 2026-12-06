@@ -427,7 +427,7 @@
     "id": "no_grad_clip",
     "title": "No gradient clipping",
     "question": "What does clipping the gradient protect against?",
-    "look_for": "At this size clipping is not rare: the baseline's gradient is over the limit on about three steps in four (see each run's \"Speed and gradient norm\" chart). Without it, expect the variant to end a little higher, but not every time. On the built-in sample two seeds of three ended about 0.2 higher, and one matched the baseline.",
+    "look_for": "At this size clipping is not rare: the baseline's gradient is over the limit on about three steps in four (see each run's \"Gradient norm\" chart). Without it, expect the variant to end a little higher, but not every time. On the built-in sample two seeds of three ended about 0.2 higher, and one matched the baseline.",
     "why": "Clipping scales a large gradient down before the optimiser sees it, so one unusual batch cannot swamp the optimiser's running averages. Why only some seeds ended higher without it was not tested.",
     "where": "Runs \u2192 Compare: the loss chart (training and validation)",
     "base": {},

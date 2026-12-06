@@ -117,7 +117,9 @@ models. [GPU infrastructure](concepts/gpu-infrastructure.md)
 **Do.** Starting a run opens its page in [Runs](http://127.0.0.1:8321/runs).
 Watch the queue and the step count. Use Pause, Resume or Stop as needed.
 
-**See.** Live charts, step by step:
+**See.** Live charts, step by step. The run page opens with a strip that sums up
+the run, then the loss chart; every other chart is a tile showing its latest number,
+which opens in place to the full chart and how to read it:
 
 - **Loss**: a faint line for each step's loss on its own batch, and two lines with dots
   from the evaluations, on training and validation text. The dashed line is
@@ -125,8 +127,8 @@ Watch the queue and the step count. Use Pause, Resume or Stop as needed.
   character run on the sample starts near that 4.04 reference, and after
   500 steps scored near 1.8 on training text and 1.9 on validation text.
 - **Learning rate**: climbing during warm-up, then falling along a cosine to a tenth.
-- **Speed and gradient norm**: tokens per second, and the size of the gradients before
-  clipping.
+- **Speed** and **Gradient norm**: tokens per second, and the size of the gradients
+  before clipping.
 - **Samples**: 200 tokens written at every evaluation from the same seed. Move the
   slider to watch the text go from noise to something with the look of the training
   text.
@@ -175,8 +177,13 @@ In the panels for this position the predictions are for the next token.
 
 **See.** At the top, the checkpoint and the prompt; then a strip of the prompt's tokens,
 and a row of the model's stages (Text, Tokens, Embeddings, Blocks, Final norm and
-unembed, Probabilities, Pick and repeat) that follows you down the page. Then one panel
-per stage, in the order data flows:
+unembed, Probabilities, Pick and repeat). Under them, an index of the panels grouped by
+the question each answers ("What will it say next?", "What does it read?", "Where is it
+looking?", "Why did it say that?", "How sure was it?"), with one panel shown beside it,
+the next-token odds first. Choose a panel in the index or a stage in the row; in the
+index the arrow keys move to the next panel. Each panel has its own address
+(`panel=` in the address bar), so a link can open it. The panels, in the order data
+flows:
 
 ![Explore: the prompt, its tokens and the stages of the model](screenshots/explore.png)
 
@@ -201,7 +208,7 @@ per stage, in the order data flows:
   top-k. Move the temperature and watch the shares change. See
   [sampling](concepts/sampling.md).
 - **Step through**: press **Next token** or **Run 20** to generate. Choose a generated
-  token to see every panel above at that point, and its 20 candidates; click another
+  token to see every panel at that point, and its 20 candidates; click another
   candidate to branch the text.
 
   ![Step through: twenty generated tokens and the candidates at step 4](screenshots/explore-step-through.png)
