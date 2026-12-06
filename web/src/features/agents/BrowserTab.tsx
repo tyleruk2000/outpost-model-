@@ -68,7 +68,7 @@ function LoopIdea() {
         </g>)}
         <path className="ag-diagram__edge ag-diagram__edge--loop" d="M 638 68 V 100 H 212 V 68" fill="none" />
         <text className="ag-diagram__note" x={330} y={116}>the new page goes back to the model</text>
-        <rect className="ag-node__box br-idea__check" x={292} y={128} width={300} height={26} rx={4} />
+        <rect className="ag-node__box br-idea__check" x={282} y={128} width={340} height={26} rx={4} />
         <text className="ag-node__label" x={302} y={146}>When the model says it is done: code checks the site</text>
       </svg>
     </div>
