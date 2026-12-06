@@ -2964,3 +2964,34 @@ numbers. The rows (windows) of a training batch are numbered from 0 too, as the
 requests name them (`batch_row`). A count of things in order (step 3 of 10, lesson 2,
 reply 1, the second token a reply generated) still starts at 1.
 See DESIGN.md, "Numbering the parts of a model".
+
+### F16 (float16, half precision)
+
+A format that uses 16 bits, two bytes, to store each floating-point number, so it
+keeps fewer digits than [FP32](#fp32-float32). The lab's chat export converts the
+merged Qwen3-0.6B to a GGUF file with its 2-D weights in F16 and its 1-D norm weights
+in FP32, as llama.cpp's converter does with `--outtype f16`; the file is 1,198,182,240
+bytes against 2,384,234,968 for the FP32 copy. One measured weight: 0.020974705 in
+FP32 is stored as 0.0209808349609375 in F16. See
+[Export for Ollama](export-for-ollama.md#step-two-gguf-files-and-two-checks).
+
+### Modelfile
+
+The text file Ollama reads to build a model: `FROM` names the weights (a GGUF file,
+by an absolute path or one relative to the Modelfile), `PARAMETER` sets values such
+as `stop`, `temperature` and `num_ctx`, `TEMPLATE` gives a prompt template and
+`LICENSE` carries licence text; `ollama create` builds a model from it. Source:
+Ollama's Modelfile reference (https://docs.ollama.com/modelfile) and CLI reference
+(https://docs.ollama.com/cli), read 6 December 2026. See
+[Export for Ollama](export-for-ollama.md#step-three-import-into-ollama).
+
+### Q4_K_M (K-quant, quantisation type)
+
+One of llama.cpp's quantisation types: a GGUF file whose weights are stored in about
+4.9 bits each instead of 16 or 32, which makes the file smaller and changes the
+numbers it computes. llama.cpp's quantisation guide lists Q4_K_M at 4.8944 bits a
+weight for Llama-3.1-8B, against 16.0005 for F16 (`tools/quantize/README.md` at
+llama.cpp v1.1.1, read 6 December 2026). Ollama does not quantise a GGUF file when
+it imports one (https://docs.ollama.com/import, read 6 December 2026). The two
+Qwen3 models in the owner's Ollama are Q4_K_M; the lab's chat export is F16 and is
+not quantised. See [Export for Ollama](export-for-ollama.md#what-was-not-done).
