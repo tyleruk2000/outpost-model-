@@ -155,7 +155,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
       </div>
 
       <p className="note">This tiny model continues text; it is not a reliable assistant, and chatting does not train it. Replies stop at a new line or after at most 500 tokens (text pieces, not words); you can stop sooner.
-        {" "}It writes what tended to follow text like yours in its training text, so after a short run a reply is often scrambled letters, not an answer: "You:" and "Model:" are just more text to it.</p>
+        {" "}It writes what tended to follow text like yours in its training text, so after a short run a reply can read as scrambled letters, not an answer: "You:" and "Model:" are just more text to it.</p>
 
       {consent.notice}
       <div className={plain ? "chat-main chat-main--plain" : "chat-main"}>

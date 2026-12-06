@@ -246,7 +246,7 @@ describe("spokenText", () => {
   it("names in words a token a newcomer cannot read from its quotes, and leaves others as exactText", () => {
     expect(spokenText(" ")).toBe('" " (a space)');
     expect(spokenText("\n")).toBe('"\\n" (a new line)');
-    expect(spokenText("�")).toBe('"�" (no text: the unknown token or part of a character)');
+    expect(spokenText("�")).toBe('"�" (text it cannot show: the unknown token or part of a character)');
     expect(spokenText(" the")).toBe('" the"');
   });
 });

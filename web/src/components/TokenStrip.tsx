@@ -138,7 +138,7 @@ export function exactText(text: string): string {
   return JSON.stringify(text).replace(UNSEEN, (char) => `\\u${(char.codePointAt(0) ?? 0).toString(16).padStart(4, "0")}`);
 }
 
-const SPOKEN: Record<string, string> = { " ": "a space", "\n": "a new line", "\t": "a tab", "�": "no text: the unknown token or part of a character" };
+const SPOKEN: Record<string, string> = { " ": "a space", "\n": "a new line", "\t": "a tab", "�": "text it cannot show: the unknown token or part of a character" };
 
 /**
  * `exactText`, followed by a name in words when the token is one a newcomer cannot

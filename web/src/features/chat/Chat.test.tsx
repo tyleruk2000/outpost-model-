@@ -361,7 +361,7 @@ describe("Chat", () => {
     expect(inspect).not.toBeChecked();
     expect(screen.getByRole("region", { name: "What you are talking to" })).not.toBeVisible();
     // Before the first reply, a newcomer is told why a short run's reply can be scrambled.
-    expect(screen.getByText(/after a short run a reply is often scrambled letters, not an answer/)).toBeVisible();
+    expect(screen.getByText(/after a short run a reply can read as scrambled letters, not an answer/)).toBeVisible();
     await say("hi");
     await waitFor(() => expect(liveRegion()).toHaveTextContent("Model: ok"));
     expect(screen.queryByRole("listbox", { name: "Reply 1, token by token" })).not.toBeInTheDocument();

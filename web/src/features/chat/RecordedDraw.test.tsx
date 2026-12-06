@@ -19,13 +19,13 @@ describe("RecordedDraw", () => {
 });
 
 describe("NoTextNote", () => {
-  it("explains � only when a reply holds a token with no text of its own", () => {
+  it("explains � only when a reply holds a token whose text cannot be shown", () => {
     const reply = (steps: GenStep[]) => ({ steps } as unknown as Reply);
     const { container, rerender } = render(<NoTextNote reply={reply([step(5, "a")])} />);
     expect(container).toBeEmptyDOMElement();
     rerender(<NoTextNote reply={reply([step(5, "a"), step(0, "�"), step(0, "�")])} />);
-    expect(screen.getByText(/marks a token with no text of its own/)).toHaveTextContent(
-      "� marks a token with no text of its own (ID 0): the tokeniser's unknown token, which is ID 0 for a character or word tokeniser, or a byte-pair token holding only part of a character. The model gave it some probability and it was chosen.",
+    expect(screen.getByText(/marks text the tokeniser cannot show/)).toHaveTextContent(
+      "� marks text the tokeniser cannot show (token ID 0): its unknown token, which is ID 0 for a character or word tokeniser, or bytes of a byte-pair token that are only part of a character.",
     );
   });
 });
