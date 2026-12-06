@@ -101,7 +101,7 @@
   border-radius: var(--radius-lg);
 }
 
-.kb-panel h2, .kb-answer h3 { color: var(--accent-ink); font-size: var(--text-lg); }
+.kb-panel h2, .kb-answer h3 { color: var(--ink-1); font-size: var(--text-lg); }
 .kb-panel h3, .kb-answer h4 { font-size: var(--text-md); }
 
 .kb-head, .kb-actions {

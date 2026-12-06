@@ -135,7 +135,7 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  border-inline-start: var(--focus-width) solid var(--status-warn);
+  border: var(--line-width) solid var(--status-warn);
   border-radius: var(--radius-sm);
   background: var(--status-warn-wash);
   color: var(--ink-1);

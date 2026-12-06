@@ -126,9 +126,9 @@ function MeasuredResult({ measured, titleId }: { measured: Measured; titleId: st
   const checks = measured.check === null ? [] : Array.isArray(measured.check) ? measured.check : [measured.check];
   return (
     <section className="experiment__measured" aria-labelledby={titleId}>
-      <h4 className="experiment__label" id={titleId}>
+      <h3 className="experiment__label" id={titleId}>
         What happened when this was run
-      </h4>
+      </h3>
       <div className="table-scroll">
         <table className="data-table experiment__numbers">
           <caption className="experiment__caption">
@@ -255,9 +255,9 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
   return (
     <li className="experiment" aria-labelledby={`${id}-title`}>
       <div className="experiment__head">
-        <h3 className="experiment__title" id={`${id}-title`}>
+        <h2 className="experiment__title" id={`${id}-title`}>
           {entry.title}
-        </h3>
+        </h2>
         <p className="experiment__question">{entry.question}</p>
         {entry.measured && <p className="experiment__answer">
           <span className="experiment__answer-label">When it was run: </span>{entry.measured.summary}
@@ -314,7 +314,7 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
               {needsLocation ? "Both runs use the same model, text, seed and checkpoint folder. Only the location of their token files changes."
                 : <>Baseline: {describeChanges(entry.base, fields)} Variant: {describeChanges(entry.variant, fields)}</>}
             </p>
-            <h4 className="experiment__label">What to look for</h4>
+            <h3 className="experiment__label">What to look for</h3>
             <p>{entry.look_for}</p>
             <details className="experiment__why">
               <summary>Why it happens</summary>

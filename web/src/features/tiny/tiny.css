@@ -1,6 +1,9 @@
-.tiny-lab {max-width:var(--content-max); min-width:0; padding:var(--space-5); display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-5); color:var(--ink-1);}
+.tiny-lab {max-width:var(--content-max); min-width:0; padding:0; display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-5); color:var(--ink-1);}
 .tiny-lab h1,.tiny-lab h2,.tiny-lab h3 {margin:0; line-height:var(--leading-tight);}
 .tiny-lab p {max-width:var(--measure); line-height:var(--leading-normal);}
+/* The screen's title matches every other screen's page title. */
+.tiny-lab > header > h1 {color:var(--section-accent); font-size:var(--text-title); font-weight:var(--weight-bold);}
+.tiny-lab > header > h1 + p {margin-block-start:var(--space-2); color:var(--ink-2);}
 .tiny-panel {background:var(--surface-panel); border:var(--line-width) solid var(--line-1); border-radius:var(--radius-lg); padding:var(--space-5); min-width:0;}
 .tiny-opened-lesson,.tiny-panel h2[tabindex],.tiny-inspector {min-width:0; scroll-margin-block-start:calc(var(--header-height) + var(--space-4));}
 .tiny-entry {margin-block:var(--space-3);}
@@ -273,7 +276,7 @@
 .tiny-cell-facts {
   min-inline-size:0;
   padding:var(--space-3);
-  border-inline-start:var(--focus-width) solid var(--accent);
+  border: var(--line-width) solid var(--section-line);
   border-radius:var(--radius-sm);
   background:var(--accent-wash);
 }

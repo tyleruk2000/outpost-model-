@@ -112,7 +112,7 @@ export const AttentionView = memo(function AttentionView({ snippetRunId, meta, f
       ) : null}
       {frames.length > 0 ? (
         <>
-          <h4 className="timeline__subtitle">Every step's row</h4>
+          <h3 className="timeline__subtitle">Every step's row</h3>
           <p className="timeline__note">One row per step, earliest at the top: where the token looks, as the head learns. The step shown is outlined; click a row to go to it.</p>
           <Heatmap
             values={values}
@@ -130,7 +130,7 @@ export const AttentionView = memo(function AttentionView({ snippetRunId, meta, f
             legendCaption="of the token's attention"
             maxCell={24}
           />
-          <h4 className="timeline__subtitle">How spread out it is</h4>
+          <h3 className="timeline__subtitle">How spread out it is</h3>
           <LineChart series={series} xLabel="Step" yLabel="Entropy (nats)" markers={markers} references={references} height={180} formatY={formatNats} />
         </>
       ) : null}

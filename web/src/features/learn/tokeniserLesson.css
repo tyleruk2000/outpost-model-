@@ -120,7 +120,7 @@
 .lesson-origin-node-readout {
   gap: var(--space-2);
   padding: var(--space-3);
-  border-inline-start: var(--focus-width) solid var(--diagram-operation);
+  border: var(--line-width) solid var(--section-line); border-radius: var(--radius-md);
   background: var(--diagram-operation-wash);
 }
 .lesson-origin-ranges, .lesson-origin-pairs {

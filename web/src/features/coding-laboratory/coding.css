@@ -1,6 +1,7 @@
 .coding-lab { display: grid; gap: var(--space-5); max-width: var(--content-max); min-width: 0; }
 .coding-lab > *, .coding-lab .section > * { min-width: 0; }
-.coding-lab h1 { font-size: var(--text-2xl); }
+.coding-lab h1 { color: var(--section-accent); font-size: var(--text-title); line-height: var(--leading-tight); }
+.coding-lab > header > h1 + p { color: var(--ink-2); }
 .coding-lab h2 { font-size: var(--text-xl); }
 .coding-lab h3 { font-size: var(--text-lg); }
 #coding-experiment-code { scroll-margin-block-start: calc(var(--header-height) + var(--space-4)); }
@@ -22,7 +23,7 @@
 .coding-locals dd { margin: 0; overflow-wrap: anywhere; }
 .coding-lab pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .coding-output, .coding-error { background: var(--surface-sunken); padding: var(--space-4); }
-.coding-error { border-inline-start: var(--focus-width) solid var(--status-warn-ink); }
+.coding-error { border: var(--line-width) solid var(--status-warn); border-radius: var(--radius-md); }
 .coding-standalone { padding: var(--space-5); height: 100dvh; overflow: auto; }
 /* Each control carries its explanation below it; let the row wrap into columns. */
 .coding-controls { align-items: start; }

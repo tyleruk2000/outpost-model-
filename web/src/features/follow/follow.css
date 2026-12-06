@@ -11,7 +11,7 @@
 .follow-stage { min-width: 0; padding: var(--space-4); background: var(--surface-panel); border: 1px solid var(--line-2); border-radius: var(--radius-md); }
 .follow-stage > * + * { margin-top: var(--space-3); }
 .follow-stage pre, .follow-example code { white-space: pre-wrap; overflow-wrap: anywhere; }
-.follow-example { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: space-between; padding: var(--space-4); border-left: 4px solid var(--accent); background: var(--surface-panel); }
+.follow-example { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: space-between; padding: var(--space-4); border: var(--line-width) solid var(--section-line); border-radius: var(--radius-md); background: var(--section-surface); }
 .follow-example > div { min-width: 0; flex: 1; }
 .follow-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 .follow-facts div { border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); padding: var(--space-3); }
@@ -21,7 +21,7 @@
 
 .follow-architecture, .follow-products { margin-inline: 0; }
 .follow-architecture figcaption, .follow-products figcaption, .follow-stage .data-table caption {
-  color: var(--section-accent);
+  color: var(--ink-1);
   font-weight: var(--weight-bold);
   padding-block: var(--space-3);
   text-align: start;

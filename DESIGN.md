@@ -1,0 +1,200 @@
+---
+name: Model lab
+description: A local teaching app that shows how language models are trained, using the person's own data.
+colors:
+  surface-page: "#f7f6f3"
+  surface-panel: "#ffffff"
+  surface-selected: "#e4e7f7"
+  ink-1: "#1b1b19"
+  ink-2: "#57564f"
+  ink-3: "#67655e"
+  accent: "#3f4bc4"
+  accent-ink: "#333da3"
+  status-danger: "#d03a3b"
+  series-1: "#2a78d6"
+typography:
+  title:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: "1.375rem"
+    fontWeight: 600
+    lineHeight: 1.25
+  body:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 400
+    lineHeight: 1.5
+rounded:
+  sm: "2px"
+  md: "4px"
+  lg: "6px"
+spacing:
+  "2": "4px"
+  "3": "8px"
+  "4": "12px"
+  "5": "16px"
+  "6": "24px"
+components:
+  button-primary:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.surface-panel}"
+    rounded: "{rounded.md}"
+    height: "32px"
+  button-secondary:
+    backgroundColor: "{colors.surface-panel}"
+    textColor: "{colors.ink-1}"
+    rounded: "{rounded.md}"
+    height: "32px"
+---
+
+# Design System: Model lab
+
+`web/src/app/tokens.css` is the source of truth. The values above are the light theme,
+for tools that read this file; if they ever differ, the CSS wins. Both themes are
+defined there, once each. Class names are given because the next person changing the
+app needs them.
+
+## Overview
+
+A calm, neutral workbench that puts the picture and the person's real data first. The
+interface is grey and ink; colour is spent on data, status and one accent per screen.
+Dense like a tool (13px body), but every visual explains itself beside it. System fonts
+only, nothing downloaded.
+
+**The Neutral Frame Rule.** Colour is for data and status. The interface itself (panels,
+headings, labels, borders) is neutral. The section accent marks where you are (page
+title, menu, primary button, selection), and nothing else.
+
+## Colors
+
+- **Surfaces** run outwards: page `--surface-page`, panel `--surface-panel`, sunken
+  wells `--surface-sunken`, hover `--surface-hover`, selected `--surface-selected`.
+- **Inks**: `--ink-1` text, `--ink-2` secondary text and chart labels, `--ink-3` hints
+  and placeholders. All three pass 4.5:1 on every surface, in both themes, including
+  the selected and accent-wash surfaces.
+- **Section accents** (`--section-datasets` ... `--section-recorder`) identify the six
+  learning steps and the recorder; other screens use `--accent`. Each page's
+  `--section-accent`, `--section-wash`, `--section-surface` and `--section-line` resolve
+  from `data-section-accent`.
+- **Status**: `--status-{ok,warn,danger,info}` for a dot or bar, `-ink` for text, `-wash`
+  for a background. Always with a word; never colour alone.
+- **Lines**: `--line-1` dividers, `--line-2` panel edges, `--line-control` control edges
+  (3:1 on every surface).
+
+Check every pair after a change with a contrast script (both themes); fix the token,
+not the call site.
+
+## Typography
+
+System sans for everything, with `font-variant-numeric: tabular-nums` wherever numbers
+line up. Monospace (`--font-mono`) only for code, paths, ids and token text, where
+whitespace and exact characters matter.
+
+| Role | Token | Size |
+|---|---|---|
+| Page title (once per screen) | `--text-title` | 22px |
+| A screen's large heading, explanation title | `--text-xl` | 18px |
+| Panel and section titles | `--text-lg` | 15px |
+| Body and controls | `--text-md` | 13px |
+| Labels, short lines, captions, legends | `--text-sm` | 12px |
+| Chart ticks | `--text-xs` | 11px |
+
+Headings are `--ink-1` and bold; only the page title takes the section accent. Headings
+go in order (h1, h2, h3) with no skipped level. Prose keeps to `--measure` (68ch).
+
+## Layout
+
+A 4px grid (`--space-1` 2px to `--space-8` 48px). Header across the top, menu down the
+left, the screen in a column of `--space-5` gaps. Below 48rem (a phone) the header and
+menu stack above the screen and nothing may be wider than the window
+(`e2e/wide-text.spec.ts` guards it with the widest system fonts).
+
+## Elevation & Depth
+
+Flat. Panels are separated by a 1px edge, not a shadow. `--shadow-raised` is only for
+something that floats over the page (an open help panel in the header, a pop-over).
+
+## Shapes
+
+`--radius-md` (4px) for every container and control; `--radius-sm` for small marks
+(token boxes, bars); `--radius-round` for dots and pills.
+
+## Components
+
+### Buttons
+- **Secondary** `.button`: an outline on the panel. **Primary** `.button--primary`:
+  filled with the section accent, one per form or task. `.button--small` for dense rows.
+- One height, `--control-height` (32px; 44px on a phone).
+- **On** (`aria-pressed`, `aria-current`, `aria-selected` true): selected surface,
+  accent edge, accent ink, bold. This is the only selected look; segmented choices and
+  view switches are buttons in a row with this state.
+- Disabled: sunken surface, `--ink-3`.
+
+### Cards / Containers
+- **Panel**: `--surface-panel`, 1px `--line-2`, `--radius-md`, `--space-5` padding.
+- **Highlighted card** (the page header, the learning guide, the explanation panel, a
+  saved result to notice): `--section-surface` or `--section-wash`, 1px
+  `--section-line`. **No coloured side stripe.**
+- **Notice**: warning, refusal or failure as its status wash with a 1px status edge and
+  a word that names it (`.note`, `.state--error`).
+- A side rule survives only as a mark: a selected code line, a quotation, a ruler, a
+  series marker.
+
+### Inputs / Fields
+Every field, with or without `.field__input`, gets the control edge, radius and height
+(`base.css`, zero specificity, so a feature class can still adjust it). Labels sit
+above in `--ink-2` `--text-sm` medium.
+
+**The Explained Control Rule.** Every setting and every button that acts keeps its
+registered explanation: the short line visible under or beside it in `--ink-2`
+`--text-sm`, and the detail behind the round help button (`ControlHelp`), opening in
+the page flow below. Never inside the label.
+
+### Navigation
+Menu links: `--ink-2`; current page in the section accent on its wash, bold, with a
+2px bar. Tabs that change the URL are links with `aria-current="page"`.
+
+### Tables
+`.data-table`: header row `--ink-3` `--text-sm`, 1px row dividers, numbers right-aligned
+in tabular sans (`.data-table__num`), ids and paths in mono. Wide tables scroll inside
+`TableScroll`, never the page.
+
+### Loading, empty, error
+`Loading`, `Empty`, `ErrorState` in `components/StateViews.tsx`. Loading is a quiet line
+with a pulse. Empty is a dashed outline on the panel surface, neutral ink, and the next
+action as a button: an invitation, never red. Error is the danger notice with what
+happened and what to do.
+
+### Charts
+Plain SVG components (`LineChart`, `Histogram`, `Heatmap`, `SignedBars`, `BarList`,
+`TokenStrip`) with a text alternative and a keyboard read-out. No chart library.
+- **Colour by job.** Identity: `--series-1` ... `--series-8` in fixed order, never
+  cycled or re-ranked; a measure keeps its slot across charts. Magnitude: the
+  one-hue `--heat-0` ... `--heat-8` ramp (0 recedes into the surface). Sign: the
+  `--diverge-*` scale, blue negative, grey zero, red positive. State: status tokens.
+- **Validated.** The series palette passes the dataviz validator in both themes
+  (lightness band, chroma, colour-blind separation of neighbours). Slots 3 to 5 are
+  under 3:1 on white, so every series is named in a legend or label too.
+- **Marks.** Lines `--chart-line` (2px); a faint companion line `--chart-line-faint`;
+  points with a 2px surface ring. Gridlines `--chart-grid`, axis `--chart-axis`:
+  recessive on purpose; ticks carry the numbers.
+- **Text** in text inks only, never a series colour: ticks `--text-xs` `--ink-2`,
+  read-outs `--text-sm` `--ink-1`, all tabular sans.
+- **Legend** below the plot, left-aligned, with each series' latest value; a single
+  series is named by its title.
+- **Read-out** follows the pointer and the arrow keys, and is announced politely.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** use a token for every colour, size, space and radius; add one to
+  `tokens.css` (both themes, contrast checked) before writing a literal.
+- **Do** fix a shared component before overriding it on one screen.
+- **Do** give every screen loading, empty and error states, visible focus and 44px
+  targets on a phone (links in running text excepted).
+
+### Don't:
+- **Don't** put a coloured `border-left` stripe on a card, callout or alert.
+- **Don't** colour headings, labels or panels with the accent.
+- **Don't** invent a new selected or tab style; use the button's on state.
+- **Don't** use monospace to make numbers look technical.
+- **Don't** let colour alone carry meaning: a word, a label or a pattern goes with it.

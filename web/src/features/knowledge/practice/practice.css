@@ -11,7 +11,7 @@
 }
 
 .kb-practice-reply {
-  border-inline-start: 2px solid var(--accent);
+  border: var(--line-width) solid var(--section-line); background: var(--section-surface); border-radius: var(--radius-md);
   padding-inline-start: var(--space-3);
 }
 
@@ -172,7 +172,7 @@ button.kb-rank-node {
 .kb-rank-detail {
   display: grid;
   gap: var(--space-2);
-  border-inline-start: var(--focus-width) solid var(--accent-ink);
+  border: var(--line-width) solid var(--section-line); background: var(--section-surface); border-radius: var(--radius-md);
   padding-inline-start: var(--space-3);
 }
 

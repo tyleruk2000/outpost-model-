@@ -77,7 +77,8 @@ button.bar-list__row:hover {
 }
 
 .bar-list__value {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-variant-numeric: tabular-nums;
   text-align: end;
   white-space: nowrap;
