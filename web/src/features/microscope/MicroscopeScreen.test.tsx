@@ -297,6 +297,23 @@ describe("the microscope route", () => {
     expect(JSON.stringify(sessionStorage)).not.toMatch(/private-data-id|secret|confirm/);
   });
 
+  it("never commits an address holding a prompt, token IDs or consent, on arrival, a later move or a recorded reply", async () => {
+    const privateData = { trained_on: { dataset_id: "private-data-id", dataset_name: "Private notebook", dataset_private: true } };
+    const secret = "&text=secret+prompt&ids=3,7&confirm_private=true";
+    const { router } = setup(`${route}&step=0${secret}`, [run({ config: privateData })]);
+    // Every address the router commits, from its first: the screen never renders under one holding private text.
+    const committed: string[] = router.state.initialized ? [router.state.location.search] : [];
+    router.subscribe(state => { if (state.initialized) committed.push(state.location.search); });
+    expect(await screen.findByRole("checkbox", { name: "Use this private model" })).not.toBeChecked();
+    expect(router.state.location.search).toBe(`?run=${id}&step=0`);
+    await act(() => router.navigate(`/microscope?run=${id}&step=3${secret}`));
+    await waitFor(() => expect(router.state.location.search).toBe(`?run=${id}&step=3`));
+    await act(() => router.navigate(`/microscope?reply=${"a".repeat(32)}${secret}`));
+    await waitFor(() => expect(router.state.location.search).toBe(`?reply=${"a".repeat(32)}`));
+    expect(committed.length).toBeGreaterThan(0);
+    expect(committed.filter(search => /secret|ids|confirm/.test(search))).toEqual([]);
+  });
+
   it("honours a server privacy refusal after the run header changed", async () => {
     const answers: Array<ReturnType<typeof body>> = [];
     const user = userEvent.setup();

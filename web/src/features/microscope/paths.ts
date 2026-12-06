@@ -60,6 +60,19 @@ export function microscopeSearch({ runId, step, format, compare, panel, view, te
   return search;
 }
 
+/** Every parameter a microscope address may hold; `microscopeSearch` writes no others. */
+const addressKeys = new Set(["reply", "run", "step", "compare", "format", "panel", "view", "tensor"]);
+
+/**
+ * The address without anything else (an old link's prompt, token IDs or consent), or
+ * null when there is nothing to remove. The route's loader applies it before the
+ * screen renders, so such text is never committed to the address or its history.
+ */
+export function withoutUnknownParameters(search: URLSearchParams): URLSearchParams | null {
+  const kept = new URLSearchParams([...search].filter(([key]) => addressKeys.has(key)));
+  return kept.size === search.size ? null : kept;
+}
+
 export function microscopePath(runId?: string, step?: number): string {
   const search = microscopeSearch({ runId, step });
   return search.size > 0 ? `/microscope?${search}` : "/microscope";
