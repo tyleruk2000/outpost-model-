@@ -20,6 +20,7 @@ export const verdictWord: Record<Verdict, string> = {
 export const endWord: Record<EndReason, string> = {
   answer: "Gave an answer", call_budget: "Ran out of model calls", context: "Context too long",
   invalid_output: "Unreadable reply", ollama_error: "Ollama error", stopped: "Stopped",
+  gate: "Stopped by a gate", no_majority: "No majority", rounds: "Rounds used up", rejected: "You rejected it",
 };
 
 /** Each kind of part in an agent's request: plain name, colour token and where it came from. */

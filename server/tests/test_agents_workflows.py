@@ -70,7 +70,7 @@ def chain_script(numbers=None, expression="(48 + 36) * 0.5", sentence="They need
 
     def script(body):
         system = system_of(body)
-        if system.startswith("List every number"):
+        if system.startswith("List the numbers"):
             assert body["format"]["required"] == ["numbers"]
             return reply(json.dumps({"numbers": numbers}))
         if system.startswith("Write one arithmetic"):

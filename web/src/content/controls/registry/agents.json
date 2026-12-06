@@ -179,6 +179,137 @@
    "undo": "The runs stay saved and listed. A data reset removes them with the rest of the agents lab's data.",
    "connectsOut": false,
    "source": "web/src/features/agents/TeamTab.tsx; server/modellab/agents/team.py run_team"
+  },
+  "agents.workflow.pattern": {
+   "kind": "setting",
+   "label": "Workflow",
+   "short": "Chooses which fixed code path runs: the code, not the model, decides every step, and the model is called for one bounded job at a time.",
+   "choices": [
+    [
+     "One call with the facts",
+     "The code reads the notes or file; one call answers, with no tools. The baseline."
+    ],
+    [
+     "Prompt chaining",
+     "Three calls in order (list the numbers, write the arithmetic, write the sentence), each checked by a gate in code that can stop the run."
+    ],
+    [
+     "Routing",
+     "One call names a route; the code sends the question to that route's prompt with only that route's notes."
+    ],
+    [
+     "Parallel sections",
+     "The three-question task split by the code into its parts; one call per part, sent together; the code joins them."
+    ],
+    [
+     "Parallel votes",
+     "The same call three or five times with seeds 100k+1 onwards, sent together; the code takes the number more than half agree on."
+    ],
+    [
+     "Evaluator and optimiser",
+     "A generator call drafts, an evaluator call approves or gives feedback, for at most the rounds set; the code grades each verdict."
+    ],
+    [
+     "Human approval point",
+     "One call writes a line, a gate checks it, then the run waits for you before the code writes it to the run's notes.txt."
+    ]
+   ],
+   "defaultValue": "Prompt chaining",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Only these seven (server/modellab/agents/routes.py StartRequest and workflows.py WORKFLOWS); each runs only the tasks listed for it in workflows.json runs_on, and another task is refused with a 422 before Ollama is contacted.",
+   "term": "Agentic workflow",
+   "notMeasured": "A choice of method; the comparison table measures each one on your runs.",
+   "source": "web/src/features/agents/WorkflowsTab.tsx; server/modellab/agents/workflows.py execute"
+  },
+  "agents.workflow.task": {
+   "kind": "setting",
+   "label": "Task for this workflow",
+   "short": "Chooses which fixed task the workflow runs, from those it can run; its question goes into the first step, and its known answer is checked by code at the end.",
+   "choices": [
+    [
+     "A listed task",
+     "Includes the agents lab's tasks, the three-question task and two written for workflows: one that provokes a misroute and one with a side effect."
+    ]
+   ],
+   "defaultValue": "The first of the workflow's tasks in the server's list",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the list is workflow_tasks from GET /api/agents, in the order server/modellab/agents/workflows.py all_tasks builds it.",
+   "range": "Only the task ids listed for the chosen workflow in server/modellab/agents/workflows.json runs_on; another is refused with agents_task_missing (422).",
+   "term": null,
+   "noTermReason": "The lab's own set of tasks, not a named setting elsewhere.",
+   "notMeasured": "A choice of task, not an amount.",
+   "source": "web/src/features/agents/WorkflowsTab.tsx; server/modellab/agents/workflows.py task_for"
+  },
+  "agents.workflow.votes": {
+   "kind": "setting",
+   "label": "Votes",
+   "short": "How many times parallel votes sends the same call, each with its own seed; the answer must be given by more than half of them.",
+   "up": "Five votes cost five calls; an error that varies between tries is outvoted more often, but one the model makes every time is not.",
+   "down": "Three votes cost three calls; two must agree.",
+   "defaultValue": "3",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "3 or 5 (VOTE_CHOICES in server/modellab/agents/workflows.py); any other number is refused. Odd numbers, so a tie between two answers cannot be a majority.",
+   "term": "Voting",
+   "notMeasured": "Each run's vote table shows every vote's number; none is recorded in advance.",
+   "source": "web/src/features/agents/WorkflowsTab.tsx; server/modellab/agents/workflows.py votes"
+  },
+  "agents.workflow.rounds": {
+   "kind": "setting",
+   "label": "Rounds at most",
+   "short": "The most draft-and-review rounds the evaluator and optimiser loop may run; it stops earlier at the first approval.",
+   "up": "More chances to fix a draft with the evaluator's feedback, at two calls per round, and more chances for the evaluator to approve a wrong draft.",
+   "down": "Fewer calls; with 1 round the generator gets no second try.",
+   "defaultValue": "3",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 4 (MAX_ROUNDS in server/modellab/agents/workflows.py). When the rounds run out without an approval, the run ends with “Rounds used up” and the last draft is its answer. The calls allowed per role still apply.",
+   "term": "Evaluator-optimiser",
+   "notMeasured": "Each run's rounds table shows how many rounds it used.",
+   "source": "web/src/features/agents/WorkflowsTab.tsx; server/modellab/agents/workflows.py evaluator"
+  },
+  "agents.workflow.fault": {
+   "kind": "setting",
+   "label": "Break a step on purpose",
+   "short": "Replaces one intermediate output with a wrong one the lab wrote, so you can watch whether the gate or the evaluator catches it; the step is labelled as altered.",
+   "choices": [
+    [
+     "Off",
+     "Every output is the model's own."
+    ],
+    [
+     "On",
+     "Prompt chaining: call 1's list of numbers is replaced with one where a number is changed. Evaluator and optimiser: the first draft is written by the lab, wrong, and no call is made for it."
+    ]
+   ],
+   "defaultValue": "Off",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Offered only for prompt chaining and the evaluator on the tasks with an authored wrong output (server/modellab/agents/workflows.json faults); the server refuses it anywhere else.",
+   "term": null,
+   "noTermReason": "The lab's own teaching switch for showing a failure that a small model does not produce on demand.",
+   "notMeasured": "A switch, not an amount; runs made with it are marked and kept apart in the comparison.",
+   "source": "web/src/features/agents/WorkflowsTab.tsx; server/modellab/agents/workflows.py chain, evaluator"
+  },
+  "agents.workflow.start": {
+   "kind": "action",
+   "label": "Run this workflow",
+   "does": "Checks the model with Ollama, then runs the chosen workflow on the task as many times as Repeats says. Every request and reply is saved byte for byte with each stage's input, output and gate verdict, and the answer is checked by code.",
+   "undo": "The runs stay saved and listed. A data reset removes them with the rest of the agents lab's data.",
+   "connectsOut": false,
+   "source": "web/src/features/agents/WorkflowsTab.tsx; server/modellab/agents/service.py AgentsLab.start"
+  },
+  "agents.workflow.approve": {
+   "kind": "action",
+   "label": "Approve and write",
+   "does": "Writes the exact line shown to notes.txt in this run's own folder, once, records the write, and checks the line against the known answer.",
+   "undo": "Cannot be undone from the screen; the file stays with the run. A data reset removes it with the rest of the agents lab's data.",
+   "connectsOut": false,
+   "source": "web/src/features/agents/WorkflowsTab.tsx ApprovalPanel; server/modellab/agents/workflows.py decide"
+  },
+  "agents.workflow.reject": {
+   "kind": "action",
+   "label": "Reject",
+   "does": "Writes nothing, records that you rejected the action, and ends the run as failed.",
+   "undo": "Cannot be undone; run the workflow again for a new line.",
+   "connectsOut": false,
+   "source": "web/src/features/agents/WorkflowsTab.tsx ApprovalPanel; server/modellab/agents/workflows.py decide"
   }
  }
 }

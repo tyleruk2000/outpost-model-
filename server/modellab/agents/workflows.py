@@ -206,8 +206,11 @@ def single(run: Run, task: dict) -> str:
 
 
 # [excerpt: workflows_chain]
-EXTRACT = ("List every number the question needs from the facts. Reply only with JSON: "
-           "{\"numbers\": [{\"name\": \"...\", \"value\": 0}]}.")
+# The first real runs (6 December 2026) used "value": 0 as the example here; both models copied
+# the 0, or listed a total they had worked out, and Gate 1 stopped every run. The wording now
+# asks only for numbers written in the facts and gives no number to copy.
+EXTRACT = ("List the numbers written in the facts that the question needs. Copy each one exactly; do not work anything "
+           "out. Reply only with JSON: {\"numbers\": [{\"name\": \"what it counts\", \"value\": the number}]}.")
 EXTRACT_SCHEMA = {"type": "object", "required": ["numbers"], "properties": {"numbers": {"type": "array", "minItems": 1, "maxItems": 6,
                   "items": {"type": "object", "required": ["name", "value"], "properties": {"name": {"type": "string"}, "value": {"type": "number"}}}}}}
 FORMULA = ("Write one arithmetic expression that answers the question, using only the numbers given and + - * / and "

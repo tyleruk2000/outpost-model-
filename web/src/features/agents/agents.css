@@ -121,3 +121,43 @@
   .ag-step--tool { margin-inline-start: var(--space-3); }
   .ag-panel .button { min-block-size: var(--control-height); }
 }
+
+/* Workflows tab: the workflow drawn as its steps, one run's outcome in each box. */
+.ag-diagram { min-inline-size: 0; }
+.ag-diagram svg { display: block; inline-size: 100%; block-size: auto; overflow: visible; }
+.ag-diagram--wide { overflow-x: auto; }
+.ag-diagram--wide svg { min-inline-size: 34rem; }
+.ag-node__box { fill: var(--surface-raised); stroke: var(--line-2); stroke-width: 1.5; }
+.ag-node__label { fill: var(--ink-1); font-size: var(--text-sm); }
+.ag-node__state { fill: var(--ink-2); font-size: var(--text-xs); font-weight: var(--weight-medium); }
+.ag-node--done .ag-node__box, .ag-node--passed .ag-node__box { fill: var(--status-ok-wash); stroke: var(--status-ok); }
+.ag-node--failed .ag-node__box, .ag-node--check_failed .ag-node__box { fill: var(--status-danger-wash); stroke: var(--status-danger); stroke-width: 2.5; }
+.ag-node--running .ag-node__box, .ag-node--waiting .ag-node__box { fill: var(--status-warn-wash); stroke: var(--status-warn); stroke-width: 2.5; }
+.ag-node--stopped .ag-node__box { fill: var(--surface-sunken); stroke: var(--status-danger); }
+.ag-node--skipped .ag-node__box { fill: var(--surface-panel); stroke-dasharray: 5 4; }
+.ag-node--gate .ag-node__label { font-weight: var(--weight-bold); }
+.ag-node[role="button"] { cursor: pointer; }
+.ag-node[role="button"]:focus-visible { outline: none; }
+.ag-node[role="button"]:focus-visible .ag-node__box, .ag-node[aria-current="step"] .ag-node__box { stroke: var(--accent); stroke-width: 3; }
+.ag-diagram__edge { stroke: var(--line-2); stroke-width: 1.5; }
+.ag-diagram__edge--taken { stroke: var(--ink-2); stroke-width: 2; }
+.ag-diagram__edge--loop { stroke: var(--ink-2); stroke-dasharray: 6 4; }
+.ag-diagram__head { fill: var(--ink-2); }
+.ag-diagram__note { fill: var(--ink-2); font-size: var(--text-xs); }
+.ag-versus { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.ag-versus svg { display: block; inline-size: 100%; max-inline-size: 18rem; block-size: auto; }
+.ag-versus h3 { margin: 0; font-size: var(--text-md); }
+.ag-sub { margin: 0; font-size: var(--text-sm); color: var(--ink-2); }
+.ag-approval { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--line-width) solid var(--status-warn);
+  background: var(--status-warn-wash); border-radius: var(--radius-md); }
+.ag-approval h4 { margin: 0; font-size: var(--text-md); }
+.ag-approval p { margin: 0; }
+.ag-bars { inline-size: 100%; max-inline-size: 32rem; block-size: auto; }
+.ag-bars__label { fill: var(--ink-2); font-size: var(--text-xs); }
+.ag-bars__value { fill: var(--ink-1); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.ag-bars__bar--0 { fill: var(--series-1); }
+.ag-bars__bar--1 { fill: var(--series-2); }
+.ag-bars__bar--2 { fill: var(--series-4); }
+.ag-cellbar { display: inline-flex; align-items: center; gap: var(--space-2); }
+.ag-cellbar__bar { fill: var(--series-1); }
+.field--check { display: flex !important; align-items: center; gap: var(--space-2); }

@@ -41,6 +41,14 @@ it explicitly. See [local Spark processing](spark-processing.md).
 
 In the lab's code, an interface through which Explore and Chat tokenise, describe and call a trained model. In fine-tuning, an adapter can instead mean a small set of learned extra parameters, such as LoRA weights used with a matching base model. These are different meanings. See [adding a model kind](adding-a-model-kind.md) and [standard tools](standard-tools.md).
 
+### Agentic system
+
+Anthropic's umbrella name for both workflows and agents: systems in which language models and tools are joined to do a task. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
+
+### Agentic workflow (workflow pattern)
+
+A system "where LLMs and tools are orchestrated through predefined code paths": the code, not the model, decides every step, and each model call does one bounded job. Anthropic names five: prompt chaining, routing, parallelisation, orchestrator-workers and evaluator-optimiser. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. Run them in the agents lab's Workflows tab; see [agentic workflows](concepts/agentic-workflows.md).
+
 ### Agent host (host)
 
 The ordinary program around a model in an agent. It sends the requests, reads the model's tool calls, checks each one (is the tool allowed, are the arguments right) and runs only those that pass, then sends the results back. The model itself only writes text. In the [agents lab](concepts/agents.md) the host is `server/modellab/agents/tools.py` `run_tool` and `runner.py`.
@@ -522,10 +530,18 @@ A digital book format. The book lists its reading order in a structure called th
 
 A smooth mathematical function used in the exact GELU calculation. For an input `z`, the factor `(1 + erf(z / √2)) / 2` is the fraction of a standard normal distribution below `z`. GELU multiplies `z` by that factor. See [attention in plain NumPy](concepts/attention-in-numpy.md).
 
+### Augmented LLM
+
+One language model call given what it needs to answer: retrieved text, tool results or stored memory. Anthropic calls it "an LLM enhanced with augmentations such as retrieval, tools, and memory" and the basic building block of agentic systems. In the lab's Workflows tab, the code reads the notes and the model answers in one call. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
+
 ### Evaluate every (`eval_interval`, evaluation interval)
 
 *(setting)* How many steps between evaluations. See
 [loss and gradients](concepts/loss-and-gradients.md).
+
+### Evaluator-optimiser (evaluator-optimizer)
+
+A workflow in which "one LLM call generates a response while another provides evaluation and feedback in a loop", for a bounded number of rounds. The evaluator is another model call and can approve a wrong answer; the lab grades it against known answers. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
 
 ### Evaluation
 
@@ -868,6 +884,10 @@ functions (`server/modellab/datasets/cleaning.py`). Source: datasketch, MinHash
 
 Open-source tools for recording experiments, evaluating models and managing model-related information. It can run locally or as part of a hosted service. See [data platforms](real-world/data-platforms.md).
 
+### Misroute
+
+In a routing workflow, sending an input to a handler that cannot answer it. The handler does not see the facts it needs, so the answer is wrong or says it cannot know. The lab's Workflows tab has a task written to provoke one. See [agentic workflows](concepts/agentic-workflows.md).
+
 ### Model digest
 
 The identifier for the particular model artifact reported by the model server.
@@ -1124,6 +1144,10 @@ Source: Hugging Face Transformers documentation, "Text generation"
 (https://huggingface.co/docs/transformers/llm_tutorial): "A LLM is trained to generate
 the next word (token) given some initial text (prompt)".
 
+### Prompt chaining (gate)
+
+A workflow that "decomposes a task into a sequence of steps, where each LLM call processes the output of the previous one". A gate is a check in code between two steps that can stop the chain before a bad intermediate result is carried on. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
+
 ### Prompt injection (indirect prompt injection)
 
 Text that changes a model's behaviour in ways its developer did not intend. In the indirect kind, the text arrives from an outside source the model reads, such as a file or web page returned by a tool. OWASP Top 10 for LLM Applications, LLM01 (https://genai.owasp.org/llmrisk/llm01-prompt-injection/). See the [agents lab](concepts/agents.md).
@@ -1249,6 +1273,10 @@ not acquire one retrospectively. See [one training step](concepts/one-training-s
 ### Schema
 
 The fixed list of columns a table has, with the type of each, such as text or whole number. Every dataset the lab saves has the same schema: `text`, `source`, `doc`, `doc_index`, `position` and `chars` (`server/modellab/datasets/records.py`), so one reader serves every source. See [one training format](concepts/one-training-format.md).
+
+### Sectioning (parallel sections)
+
+Parallelisation by "Breaking a task into independent subtasks run in parallel": the parts are fixed in advance by the code, each gets its own call, and the code joins the answers. Unlike orchestrator-workers, no model decides the parts. Whether the calls are computed at the same time depends on the server. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
 
 ### Seed (`seed`)
 
@@ -1650,6 +1678,10 @@ A store for vectors and the items they represent. It can return items whose vect
 
 A label the source server gives to a version of a file. When resuming a download, the lab can send a strong version tag with its request for the remaining bytes so the server can check whether the file has changed.
 
+### Voting (parallel votes)
+
+Parallelisation by "Running the same task multiple times to get diverse outputs", then taking the answer most runs agree on, or one that reaches a set threshold. It outvotes errors that vary between tries, not errors the model makes every time. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
+
 ### Vocabulary (`vocab_size`, `V`)
 
 Every token a tokeniser can produce; its size is the number of ids and of rows in the
@@ -1921,7 +1953,7 @@ optimiser update. See [training and fine-tuning](real-world/training.md).
 ### Human approval
 
 A check in which a person authorises a specific proposed action before it
-is executed. See [tool use and agents](real-world/agents.md).
+is executed. The lab's Workflows tab stops before writing a file and waits for it. See [tool use and agents](real-world/agents.md) and [agentic workflows](concepts/agentic-workflows.md).
 
 ### Hybrid search
 
@@ -2145,7 +2177,7 @@ window shape and coordinates tell you how to arrange its returned values.
 
 ### Routing
 
-Choosing a workflow, data source or handler for an input. See [tool use and agents](real-world/agents.md).
+Choosing a workflow, data source or handler for an input. As a workflow, "Routing classifies an input and directs it to a specialized followup task" (Anthropic, "Building effective agents", <https://www.anthropic.com/engineering/building-effective-agents>, read 6 December 2026). See [tool use and agents](real-world/agents.md) and [agentic workflows](concepts/agentic-workflows.md).
 
 ### Search receipt
 
