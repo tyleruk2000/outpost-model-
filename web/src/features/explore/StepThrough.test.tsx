@@ -246,6 +246,21 @@ describe("Step through", () => {
     expectEveryControlExplained();
   });
 
+  it("keeps the written tokens while another panel is shown, and shows them again on coming back", async () => {
+    const generates: GenerateRequest[] = [];
+    fakeFetch(routes([], generates));
+    renderAt(`/explore?run=${NEW}`);
+    const region = await stepThrough();
+    await userEvent.click(within(region).getByRole("button", { name: "Next token" }));
+    await waitFor(() => expect(stripTexts(region)).toEqual(["H", "i", "x"]));
+    await showPanel("Tokens");
+    expect(screen.queryByRole("region", { name: "Step through" })).not.toBeInTheDocument();
+    await showPanel("Step through");
+    const again = await stepThrough();
+    expect(stripTexts(again)).toEqual(["H", "i", "x"]);
+    expect(generates).toHaveLength(1);
+  });
+
   it("keeps tokens the text would merge apart, from step to step, in Run 20 and in every panel", async () => {
     const inspects: InspectRequest[] = [];
     const generates: GenerateRequest[] = [];
