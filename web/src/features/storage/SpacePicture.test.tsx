@@ -44,6 +44,14 @@ describe("where the space goes", () => {
     expect(figure).toHaveTextContent("1 item could not be measured and is left out.");
   });
 
+  it("counts the agents lab's runs, journals and notes as one part, linked to the Workflows tab", async () => {
+    const agents = { type: "agents", id: "agents", name: "Agents lab runs, journals and notes", bytes: 2_000_000, archived: false };
+    expect(spaceShares([...items, agents] as never, runs as never).parts.find((part) => part.kind === "agents")?.bytes).toBe(2_000_000);
+    fakeFetch({ "/api/storage": { body: { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [agents], archive: null, transfers: [] } } });
+    renderWithApp(<StorageScreen />);
+    expect(await screen.findByRole("link", { name: "Agents lab runs, journals and notes" })).toHaveAttribute("href", "/agents/workflows");
+  });
+
   it("is not drawn while nothing is stored", async () => {
     fakeFetch({ "/api/storage": { body: { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [], archive: null, transfers: [] } } });
     renderWithApp(<StorageScreen />);

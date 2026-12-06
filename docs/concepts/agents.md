@@ -199,9 +199,11 @@ four tasks, and runs saved as files. Left out on purpose:
 
 - **Running code.** The coding laboratory's guarded runner needs Docker, so the agents lab
   offers no code-running tool.
-- **Human approval points.** No tool here changes anything, so there is nothing to approve;
-  the host's refusals show where such a check would sit.
-- **Routing, reflection and memory by summary.** Not built yet.
+- **Human approval points.** No agent tool here changes anything, so there is nothing to
+  approve. The **Workflows** tab has a workflow that stops for your approval before it
+  writes one line to the run's own notes file; see [agentic workflows](agentic-workflows.md).
+- **Routing** runs as a workflow on the **Workflows** tab. **Reflection and memory by
+  summary** are not built yet.
 - **A browser agent** (ticket `lab-lsz.4`) comes later.
 - **Stop between calls only.** A model call already sent runs to its end, bounded by the
   512-token output limit.

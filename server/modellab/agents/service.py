@@ -14,7 +14,7 @@ from uuid import uuid4
 from modellab.errors import LabError
 from modellab.outpost_chat.context import describe
 
-from . import store, tasks
+from . import durable, store, tasks, workflows
 from .ollama_tools import AgentOllama, local_only
 from .runner import NUM_PREDICT, PATTERNS, Run, execute
 from .team import finish_team, run_team
@@ -43,6 +43,16 @@ def summary(record: dict) -> dict:
         out.update(judge_model=(team.get("judge") or {}).get("model"),
                    judge_agreed=sum(1 for a in agreement if a["agree"]), judge_compared=sum(1 for a in agreement if a["agree"] is not None),
                    single_passed=bool(single.get("checks")) and all(c["passed"] for c in single["checks"]))
+    if record.get("kind") == "workflow":
+        flow = record.get("workflow") or {}
+        rounds = flow.get("rounds") or []
+        out.update(route_right=(flow.get("route") or {}).get("right"),
+                   false_approvals=sum(1 for r in rounds if r["approved"] and not r["code_passed"]) if rounds else None,
+                   approval=(record.get("approval") or {}).get("state"), fault=bool(record["settings"].get("fault")))
+        if record.get("durable"):
+            info = record["durable"]
+            out.update(durable={"mode": info["mode"], "attempts": len(info["attempts"]), "copy_of": info.get("copy_of"),
+                                "replayed": sum(len(a["replayed"]) for a in info["attempts"])})
     return out
 
 
@@ -136,10 +146,26 @@ class AgentsLab:
             return dict(self._active) if self._active else None
 
     def start(self, *, kind: str, task_id: str, pattern: str | None, model: str, digest: str, repeats: int,
-              num_ctx: int, budget: int, overflow: str, judge_model: str | None = None) -> dict:
+              num_ctx: int, budget: int, overflow: str, judge_model: str | None = None, votes: int = 3, rounds: int = 3,
+              fault: bool = False, interrupt_at: str | None = None) -> dict:
         """Check everything, then start the batch in the background. Contacts Ollama to confirm the model."""
         local_only()
-        task = tasks.team_task() if kind == "team" else tasks.task(task_id)
+        if kind == "workflow":
+            task = workflows.task_for(pattern, task_id)
+            if votes not in workflows.VOTE_CHOICES or not 1 <= rounds <= workflows.MAX_ROUNDS:
+                raise LabError("agents_settings", "These run settings are outside what the lab allows.", status=422)
+            if fault and pattern not in task["can_break"]:
+                raise LabError("agents_settings", "This workflow has no step the lab can break on purpose for this task.", status=422)
+            if pattern == "approval" and repeats != 1:
+                raise LabError("agents_settings", "An approval run waits for you, so it runs once at a time.",
+                               "Set Repeats to 1.", 422)
+            if pattern == "durable" and repeats != 1:
+                raise LabError("agents_settings", "A durable run is interrupted and resumed by you, so it runs once at a time.",
+                               "Set Repeats to 1.", 422)
+            if interrupt_at is not None and (pattern != "durable" or interrupt_at not in durable.POINTS):
+                raise LabError("agents_settings", "Only the durable steps workflow can be interrupted at a chosen point.", status=422)
+        else:
+            task = tasks.team_task() if kind == "team" else tasks.task(task_id)
         if kind == "pattern" and pattern not in PATTERNS:
             raise LabError("agents_pattern", "Choose one of the lab's patterns.", status=422)
         if not 1 <= repeats <= MAX_REPEATS or num_ctx not in CONTEXT_CHOICES or not 1 <= budget <= 12 \
@@ -164,6 +190,10 @@ class AgentsLab:
                             "state": "running", "done": 0, "total": repeats, "run_ids": [], "error": None,
                             "current": None}
         settings = {"num_ctx": num_ctx, "budget": budget, "overflow": overflow, "num_predict": NUM_PREDICT, "think": False}
+        if kind == "workflow":
+            settings.update(votes=votes, rounds=rounds, fault=fault)
+            if pattern == "durable":
+                settings["interrupt_at"] = interrupt_at
         args = (task, kind, pattern, {"name": model, "digest": digest}, judge_model or model, settings, group, repeats)
         threading.Thread(target=self._batch, args=args, name="agents-run", daemon=True).start()
         return self.active()
@@ -174,7 +204,7 @@ class AgentsLab:
                 if self._stop.is_set():
                     break
                 record = {"version": 1, "id": uuid4().hex, "group": group, "repeat": k, "of": repeats, "kind": kind,
-                          "pattern": pattern if kind == "pattern" else "team", "created_at": store.now(),
+                          "pattern": "team" if kind == "team" else pattern, "created_at": store.now(),
                           "state": "running", "ended": None, "ended_detail": None, "task": task, "model": model,
                           "settings": {**settings, "seed": k}, "calls": [], "steps": [], "answer": None, "check": None}
                 with self._lock:
@@ -186,6 +216,8 @@ class AgentsLab:
                     if kind == "team":
                         run_team(run, judge_model)
                         finish_team(run)
+                    elif kind == "workflow":
+                        workflows.execute(run, task)
                     else:
                         execute(run, task)
                 except Exception as error:  # Saved with everything that happened before it.
@@ -200,6 +232,79 @@ class AgentsLab:
                 self._active["error"] = _error(error)
         with self._lock:
             self._active.update(state=state, current=None)
+
+    def decide(self, run_id: str, approve: bool) -> dict:
+        """The person's decision on a run waiting at an approval point. Runs the tool at most once."""
+        with self._lock:
+            record = store.load_record(self.data_dir, run_id)
+            if record.get("kind") != "workflow":
+                raise LabError("agents_not_waiting", "This run is not waiting for an approval.", status=409)
+            workflows.decide(self.data_dir, record, approve)
+            store.save_record(self.data_dir, record)
+        return record
+
+    # [excerpt: durable_resume]
+    def resume(self, run_id: str, use_journal: bool) -> dict:
+        """Carry on an interrupted or stopped durable run, in a new thread that reads only what is saved.
+
+        With the journal: the same run, its journalled steps replayed. Without it: a copy
+        of the run starts again from the top, every call sent again, and its write goes to
+        the copy's own scratch notes, first filled with what the original's notes held."""
+        local_only()
+        record = store.load_record(self.data_dir, run_id)
+        if record.get("pattern") != "durable" or record.get("state") not in ("interrupted", "stopped"):
+            raise LabError("agents_not_resumable", "Only an interrupted or stopped durable steps run can be resumed.", status=409)
+        if use_journal:
+            durable.Journal.load(self.data_dir, run_id)  # A damaged journal is refused here, before anything runs.
+        installed = {m["name"]: m for m in self.client.models()["models"]}
+        name = record["model"]["name"]
+        if installed.get(name, {}).get("digest") != record["model"]["digest"]:
+            raise LabError("ollama_model_changed", f"{name} is not installed in Ollama with the digest this run used.",
+                           "A resume must use the same model; run the workflow again instead.", 409)
+        with self._lock:
+            if self._active and self._active["state"] in ("running", "stopping"):
+                raise LabError("agents_busy", "An agent run is already going.", "Wait for it or stop it.", 409)
+            self._stop.clear()
+            if not use_journal:
+                notes = durable.read_notes(self.data_dir, run_id)[workflows.NOTE_FILE]
+                record = {**record, "id": uuid4().hex, "created_at": store.now(), "calls": [], "steps": [], "answer": None,
+                          "check": None, "totals": None, "settings": {**record["settings"], "interrupt_at": None},
+                          "durable": {"attempt": 0, "attempts": [], "mode": "no_journal", "copy_of": run_id}}
+                store.save_record(self.data_dir, record)
+                if notes:
+                    with store.folder(self.data_dir, "runs", record["id"]) as target:
+                        target.write(durable.SCRATCH_FILE, ("\n".join(notes) + "\n").encode("utf-8"), durable=True, strict=True)
+            record.update(state="running", ended=None, ended_detail=None)
+            self._active = {"group": record["group"], "kind": "workflow", "task_id": record["task"]["id"], "pattern": "durable",
+                            "model": name, "state": "running", "done": 0, "total": 1, "run_ids": [record["id"]], "error": None,
+                            "current": record["id"]}
+        threading.Thread(target=self._resume, args=(record,), name="agents-run", daemon=True).start()
+        return self.active()
+
+    def _resume(self, record: dict) -> None:
+        run = Run(self.data_dir, self.client, record, self._stop)
+        try:
+            run.save()
+            workflows.execute(run, record["task"])
+        except Exception as error:  # Saved with everything that happened before it.
+            record.update(state="failed", error=_error(error))
+            try:
+                run.save()
+            except Exception:
+                pass
+        with self._lock:
+            self._active.update(state="stopped" if self._stop.is_set() else "complete", done=1, current=None)
+    # [/excerpt: durable_resume]
+
+    def notes(self, run_id: str) -> dict:
+        """A durable run's notes and scratch notes, line by line, read back from its folder."""
+        store.load_record(self.data_dir, run_id)
+        return durable.read_notes(self.data_dir, run_id)
+
+    def note(self, run_id: str) -> str | None:
+        """The run's own notes file, as written after an approval (None if nothing was written)."""
+        store.load_record(self.data_dir, run_id)
+        return workflows.read_note(self.data_dir, run_id)
 
     def stop(self) -> dict | None:
         with self._lock:

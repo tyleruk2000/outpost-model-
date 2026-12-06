@@ -212,6 +212,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Needs: Docker and the recorder’s Ollama set-up.
 - Measures: Each exchange between Outpost and Ollama: the request and reply bodies, the time to the first byte and the elapsed time.
 - In the lab: One app, one model service and one person’s session, all on this computer.
+- Which tools do this at scale: [what runs this in real work](concepts/what-runs-this-in-real-work.md#7-tracing-and-evaluation).
 
 ### Checkpoints and carrying on
 
@@ -257,6 +258,14 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Real-world name: Experiment tracking.
 - In the lab: The exercise copies two runs’ settings and final losses into MLflow on this computer.
 
+### Scheduled batch pipeline
+
+**Explained only.** Write a pipeline’s steps and what each needs once, and let a program start each step when its inputs are ready, on a timetable or a trigger.
+
+- Real-world name: Batch pipeline orchestrator.
+- In the lab: The example’s four tasks were run as plain Python with a small stand-in runner; Airflow itself was not installed or run.
+- Which tools do this at scale: [what runs this in real work](concepts/what-runs-this-in-real-work.md#4-batch-pipeline-orchestrators).
+
 ### Tool use
 
 **Runs here.** Let a model ask a program to do something, such as look something up, then use the result in its reply.
@@ -266,13 +275,88 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Needs: Ollama with an installed model that offers tool calling, for a new run. Saved runs open without it.
 - Measures: Saves every request and reply of a run, each tool request with the host’s verdict (ran, unknown tool, wrong arguments, not permitted, tool error), each call’s tokens and time, and whether code found the known answer.
 - In the lab: One local model in Ollama, three harmless tools on the lab’s own made-up data, fixed tasks with known answers, and a budget of calls per run. The lab’s own GPT models cannot call tools.
+- Which tools do this at scale: [what runs this in real work](concepts/what-runs-this-in-real-work.md#6-the-tool-protocol-mcp).
+
+### Prompt chaining
+
+**Runs here.** Split a job into fixed steps, give each model call the last one’s output, and check each result in code before going on.
+
+- Real-world name: Prompt chaining.
+- Where: Agents lab → Workflows (`/agents/workflows`).
+- Needs: Ollama with an installed model, for a new run. Saved runs open without it.
+- Measures: Saves each step’s input and output, which gate stopped the run and why, each call’s tokens and time, and whether code found the known answer.
+- In the lab: Three calls and three gates on fixed questions about a made-up garden. A switch swaps in a wrong step on purpose, so a gate can be seen catching it.
+
+### Routing to a specialised prompt
+
+**Runs here.** One call sorts a question into a category; the code sends it to a prompt written for that category.
+
+- Real-world name: Routing.
+- Where: Agents lab → Workflows (`/agents/workflows`).
+- Measures: Saves the route chosen beside the route the task was written for, both calls’ tokens and time, and whether code found the known answer.
+- In the lab: Three routes over a made-up garden’s notes, and a task written to be sent the wrong way.
+
+### Parallel sections
+
+**Runs here.** Split a job into fixed parts that do not depend on each other, send one call per part at the same time, then join the answers.
+
+- Real-world name: Sectioning.
+- Where: Agents lab → Workflows (`/agents/workflows`).
+- Measures: Saves each part’s answer and check, and for the parallel stage its span on the lab’s clock beside Ollama’s reported working time, to show whether calls were computed at once.
+- In the lab: Three parts sent to one local Ollama, which decides itself whether to compute them at once.
+
+### Parallel votes
+
+**Runs here.** Ask the same question several times and take the answer most of the tries agree on.
+
+- Real-world name: Voting.
+- Where: Agents lab → Workflows (`/agents/workflows`).
+- Measures: Saves each vote’s number, seed and check, the majority, and the calls’ tokens and time.
+- In the lab: Three or five votes from one small local model, each with its own seed.
+
+### Orchestrator and workers
+
+**Runs here.** One model call decides how to split the job, other calls do the parts, and the results are put together.
+
+- Real-world name: Fan-out and gather (orchestrator-workers).
+- Where: Agents lab → Planner, workers and judge (`/agents/team`).
+- Measures: Saves the plan, each worker’s answer against code’s check, a timeline of every call, and the judge’s verdicts against the same check.
+- In the lab: A planner, up to three workers and a judge on one fixed three-question task.
+
+### Evaluator and optimiser
+
+**Runs here.** One call writes an answer, another checks it and says what to fix, and they go round again a few times.
+
+- Real-world name: Evaluator-optimiser.
+- Where: Agents lab → Workflows (`/agents/workflows`).
+- Measures: Saves each round’s draft, the evaluator’s verdict and feedback, the code’s check of the same draft, and each call’s tokens and time.
+- In the lab: Up to four rounds with one small local model as both writer and checker; a switch starts from a wrong draft on purpose.
+
+### Human approval point
+
+**Runs here.** Stop before an action that changes something, show a person exactly what will happen, and go on only if they approve.
+
+- Real-world name: Human approval.
+- Where: Agents lab → Workflows (`/agents/workflows`).
+- Measures: Saves the waiting action in the run’s record, your decision and when, the line written to the run’s own notes file, and whether it was right.
+- In the lab: The only action is writing one line to the run’s own notes file.
+
+### Durable steps
+
+**Runs here.** Save a workflow’s progress after every step, so a stopped run carries on where it stopped instead of doing every step again.
+
+- Real-world name: Durable execution.
+- Where: Agents lab → Workflows (`/agents/workflows`).
+- Measures: Each attempt’s steps marked ran or replayed, the model calls it sent, what the replayed calls cost when they first ran (tokens and time), and the lines in the notes file that carry the run’s key.
+- In the lab: One run’s journal file on this computer, interrupted inside the lab’s own process; no timers, retries with back-off, versioning or workers on other machines.
+- Which tools do this at scale: [what runs this in real work](concepts/what-runs-this-in-real-work.md#3-durable-execution).
 
 ### Guardrails
 
 **Not in the lab yet.** Check what goes into a model and what comes out, and stop anything that breaks a rule.
 
 - Real-world name: Guardrails.
-- In the lab: Nothing screens the text a model is sent or writes. The Agents lab’s host does refuse a tool request that names an unknown tool, has wrong arguments or asks for a private note (see Tool use).
+- In the lab: Nothing screens the text a person sends or a model writes in general. The Agents lab’s host does refuse a tool request that names an unknown tool, has wrong arguments or asks for a private note (see Tool use), and prompt chaining’s gates check each step’s output in code (see Prompt chaining).
 
 ### Cost budget
 

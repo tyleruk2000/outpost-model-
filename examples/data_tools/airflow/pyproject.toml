@@ -1,0 +1,15 @@
+[project]
+name = "modellab-airflow-example"
+version = "0.1.0"
+# Apache Airflow 3.4.0 requires Python ">=3.11, !=3.15" (its PyPI page, read 6 December 2026).
+requires-python = ">=3.13,<3.14"
+# The Dag's tasks import the lab's own code, so the lab's server package (this checkout's
+# server/ folder) is installed too, with its own dependencies such as PyTorch. PyTorch
+# is pinned to the version in the lab's environment on the machine this was written on.
+dependencies = ["apache-airflow==3.4.0", "modellab", "torch==2.15.0"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+modellab = { path = "../../../server", editable = true }

@@ -14,6 +14,7 @@ import { connect, useOverview } from "./api";
 import { PatternsTab } from "./PatternsTab";
 import { ConnectPanel } from "./shared";
 import { TeamTab } from "./TeamTab";
+import { WorkflowsTab } from "./WorkflowsTab";
 import "./agents.css";
 
 export const agentsGuide = guideHref("docs/concepts/agents.md");
@@ -38,6 +39,7 @@ export function AgentsLab() {
   const [modelKey, setModel] = useState("");
   const { pathname } = useLocation();
   const team = pathname.startsWith("/agents/team");
+  const flows = pathname.startsWith("/agents/workflows");
   const model = link.data?.models.find(m => `${m.name}@${m.digest}` === modelKey);
   const running = !!overview.data?.active && ["running", "stopping"].includes(overview.data.active.state);
   return <Page title="Agents lab"
@@ -54,8 +56,9 @@ export function AgentsLab() {
         shows those failures as they happened, because they are what agent code has to handle.</p>
     </section>
     <nav className="ag-tabs" aria-label="Agents lab views">
-      <Link className="button" to="/agents" aria-current={!team ? "page" : undefined}>Patterns and context</Link>
+      <Link className="button" to="/agents" aria-current={!team && !flows ? "page" : undefined}>Patterns and context</Link>
       <Link className="button" to="/agents/team" aria-current={team ? "page" : undefined}>Planner, workers and judge</Link>
+      <Link className="button" to="/agents/workflows" aria-current={flows ? "page" : undefined}>Workflows</Link>
     </nav>
     {overview.isPending ? <Loading label="Opening the agents lab" />
       : overview.isError ? <ErrorState error={overview.error} retry={() => void overview.refetch()} />
@@ -63,7 +66,8 @@ export function AgentsLab() {
           <ConnectPanel connection={link.data} pending={link.isPending} error={link.error} onConnect={() => link.mutate()}
             modelKey={modelKey} onModel={setModel} disabled={running} headingId="ag-connect" />
           {team ? <TeamTab overview={overview.data} connection={link.data} model={model} />
-            : <PatternsTab overview={overview.data} connection={link.data} model={model} />}
+            : flows ? <WorkflowsTab overview={overview.data} connection={link.data} model={model} />
+              : <PatternsTab overview={overview.data} connection={link.data} model={model} />}
         </>}
   </Page>;
 }

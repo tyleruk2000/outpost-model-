@@ -1141,7 +1141,7 @@ export interface StorageProgress {
 }
 
 export interface StorageItem {
-  type: "run" | "dataset" | "tokeniser" | "upload" | "knowledge" | "outpost_chat";
+  type: "run" | "dataset" | "tokeniser" | "upload" | "knowledge" | "outpost_chat" | "agents";
   id: string;
   name: string;
   bytes: number | null;
@@ -1688,7 +1688,16 @@ export type ExcerptName =
   | "agents_tool_loop"
   | "agents_react"
   | "agents_team"
-  | "agents_context";
+  | "agents_context"
+  | "workflows_chain"
+  | "workflows_route"
+  | "workflows_parallel"
+  | "workflows_evaluator"
+  | "workflows_approval"
+  | "durable_journal"
+  | "durable_call"
+  | "durable_effect"
+  | "durable_resume";
 
 /** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
 export interface TraceRequest {

@@ -41,6 +41,18 @@ it explicitly. See [local Spark processing](spark-processing.md).
 
 In the lab's code, an interface through which Explore and Chat tokenise, describe and call a trained model. In fine-tuning, an adapter can instead mean a small set of learned extra parameters, such as LoRA weights used with a matching base model. These are different meanings. See [adding a model kind](adding-a-model-kind.md) and [standard tools](standard-tools.md).
 
+### Agent framework
+
+A library that writes an agent's loop for you: sending the model's requests, running the tools it asks for, keeping the conversation's state, and often approval points and hand-offs between agents. Example from its own documentation: "LangGraph is a low-level orchestration framework and runtime for long-running, stateful agents" (<https://docs.langchain.com/oss/python/langgraph/overview>, read 6 December 2026). The lab writes its loops by hand instead; see [what runs this in real work](concepts/what-runs-this-in-real-work.md#2-agent-frameworks).
+
+### Agentic system
+
+Anthropic's umbrella name for both workflows and agents: systems in which language models and tools are joined to do a task. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
+
+### Agentic workflow (workflow pattern)
+
+A system "where LLMs and tools are orchestrated through predefined code paths": the code, not the model, decides every step, and each model call does one bounded job. Anthropic names five: prompt chaining, routing, parallelisation, orchestrator-workers and evaluator-optimiser. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. Run them in the agents lab's Workflows tab; see [agentic workflows](concepts/agentic-workflows.md).
+
 ### Agent host (host)
 
 The ordinary program around a model in an agent. It sends the requests, reads the model's tool calls, checks each one (is the tool allowed, are the arguments right) and runs only those that pass, then sends the results back. The model itself only writes text. In the [agents lab](concepts/agents.md) the host is `server/modellab/agents/tools.py` `run_tool` and `runner.py`.
@@ -64,6 +76,10 @@ A file deliberately saved with an experiment, such as a chart, report or model. 
 ### Artificial intelligence (AI)
 
 A broad name for systems that perform tasks such as recognition, prediction or generation. Machine learning is one approach to building such systems. This lab focuses on a small text-generating model. See [the learning path](learning-path.md).
+
+### At-least-once execution (at-least-once, exactly-once, exactly-once effect)
+
+A step that may be tried again after a failure runs *at least once*: perhaps twice, if the failure came after the step had done its work. An *exactly-once* effect is one that happens once however many times the step is tried, usually because the action carries an idempotency key. AWS Step Functions' documentation (<https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html>, read 6 December 2026) uses both terms: "Standard workflows have exactly-once workflow execution", while "Express workflows have at-least-once workflow execution". In the Agents lab's durable steps workflow, the write is retried on resume and made once by its key; see [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
 
 ### Attention
 
@@ -113,6 +129,10 @@ A reference result or simple system used to judge whether a change improves a ta
 
 The windows of text one training step learns from at once, inputs of shape `(B, T)`.
 See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Batch pipeline orchestrator (workflow orchestrator)
+
+A tool that runs a pipeline of jobs, such as gathering data, training and evaluating, on a timetable or when data arrives: it knows what each job depends on, starts each one when its inputs are ready and records what ran. Apache Airflow describes itself as "a platform for orchestrating batch workflows" (<https://airflow.apache.org/docs/apache-airflow/stable/index.html>, read 6 December 2026). See [what runs this in real work](concepts/what-runs-this-in-real-work.md#4-batch-pipeline-orchestrators).
 
 ### Batch seed (the run's own next batch)
 
@@ -251,6 +271,10 @@ confirm, never on its own. Source: Hugging Face Transformers documentation, Trai
 TrainingArguments (https://huggingface.co/docs/transformers/main_classes/trainer); the
 lab's side is `server/modellab/training/checkpoint_retention.py`. See
 [Saved-file limits](saved-file-limits.md).
+
+### Cloud agent platform (managed agent service)
+
+A managed service from a cloud provider that runs agents for you: their servers, storage, access to tools and monitoring. For example: "Foundry Agent Service is a managed platform for building, deploying, and scaling AI agents" (<https://learn.microsoft.com/en-us/azure/ai-foundry/agents/overview>, read 6 December 2026). The lab uses none; see [what runs this in real work](concepts/what-runs-this-in-real-work.md#5-cloud-agent-platforms).
 
 ### Continued-training check (continuation check)
 
@@ -426,6 +450,10 @@ Source: Lee and others, "Deduplicating Training Data Makes Language Models Bette
 
 An open-source table format and tools that use a transaction log to identify committed table states. Older versions can be read while the required history and files remain available. See [data platforms](real-world/data-platforms.md).
 
+### Deterministic replay (determinism of replay)
+
+Replay is safe only if the workflow's code, run again with the same inputs, asks for the same steps in the same order, so each recorded result is given back to the step it belongs to. Temporal: "A Workflow Definition must be deterministic to support replay" (<https://docs.temporal.io/workflow-definition>, read 6 December 2026). The lab's durable steps keep a SHA-256 of each step's inputs and refuse to replay a step whose inputs changed; see [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
+
 ### Device (`device`)
 
 *(setting)* Where the arithmetic is done: `cpu`, `mps` (a Mac's graphics processor) or
@@ -446,6 +474,10 @@ What one part of the model (a head, an MLP, the embeddings) adds to a score stra
 through the final norm and the unembedding, leaving out what later layers do with what
 it wrote. Explore’s attribution bars use the final normalisation measured for the prompt. The neuron projection uses a separate simplified readout.
 Compare [total effect](#total-effect). See [the residual stream](concepts/residual-stream.md).
+
+### Directed acyclic graph (DAG, Dag)
+
+Tasks drawn as boxes with an arrow from each task to the tasks that need its result, where every arrow points one way and no path of arrows leads back to its start. Apache Airflow calls a pipeline written this way a Dag: "A Dag is a model that encapsulates everything needed to execute a workflow" (<https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html>, read 6 December 2026). See [Airflow and the lab's pipeline](airflow-pipeline.md).
 
 ### Disk reserve
 
@@ -468,6 +500,10 @@ The driver coordinates a Spark application. Executors perform assigned work. Loc
 *(setting)* The fraction of values zeroed at random during training, so the model cannot
 lean on any single one; it is off when evaluating and generating. See
 [the residual stream](concepts/residual-stream.md).
+
+### Durable execution
+
+Saving a workflow's progress after each step, so that after a crash or a restart it carries on from where it stopped instead of starting again. Temporal: "Durable Execution preserves the state and progress of a Workflow Execution as it runs, so that after a failure the Workflow Execution resumes where it left off" (<https://docs.temporal.io/temporal>, read 6 December 2026). See [what runs this in real work](concepts/what-runs-this-in-real-work.md#3-durable-execution).
 
 ### Dynamic quantisation (quantisation, q8, per-channel quantisation)
 
@@ -522,10 +558,18 @@ A digital book format. The book lists its reading order in a structure called th
 
 A smooth mathematical function used in the exact GELU calculation. For an input `z`, the factor `(1 + erf(z / √2)) / 2` is the fraction of a standard normal distribution below `z`. GELU multiplies `z` by that factor. See [attention in plain NumPy](concepts/attention-in-numpy.md).
 
+### Augmented LLM
+
+One language model call given what it needs to answer: retrieved text, tool results or stored memory. Anthropic calls it "an LLM enhanced with augmentations such as retrieval, tools, and memory" and the basic building block of agentic systems. In the lab's Workflows tab, the code reads the notes and the model answers in one call. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
+
 ### Evaluate every (`eval_interval`, evaluation interval)
 
 *(setting)* How many steps between evaluations. See
 [loss and gradients](concepts/loss-and-gradients.md).
+
+### Evaluator-optimiser (evaluator-optimizer)
+
+A workflow in which "one LLM call generates a response while another provides evaluation and feedback in a loop", for a bounded number of rounds. The evaluator is another model call and can approve a wrong answer; the lab grades it against known answers. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
 
 ### Evaluation
 
@@ -834,7 +878,7 @@ settings and frozen tokeniser identity. Its raw JSON shows that summary.
 ### MCP (Model Context Protocol)
 
 A protocol through which applications can discover and call tools. Tool results can be supplied to a model as input; calling a tool does not train the model. See [the learning path](learning-path.md).
-Source: the Model Context Protocol specification (modelcontextprotocol.io).
+Source: the Model Context Protocol specification (modelcontextprotocol.io). Its introduction (<https://modelcontextprotocol.io/docs/getting-started/intro>, read 6 December 2026): "MCP (Model Context Protocol) is an open-source standard for connecting AI applications to external systems." See [what runs this in real work](concepts/what-runs-this-in-real-work.md#6-the-tool-protocol-mcp).
 
 ### Medallion architecture
 
@@ -867,6 +911,10 @@ functions (`server/modellab/datasets/cleaning.py`). Source: datasketch, MinHash
 ### MLflow
 
 Open-source tools for recording experiments, evaluating models and managing model-related information. It can run locally or as part of a hosted service. See [data platforms](real-world/data-platforms.md).
+
+### Misroute
+
+In a routing workflow, sending an input to a handler that cannot answer it. The handler does not see the facts it needs, so the answer is wrong or says it cannot know. The lab's Workflows tab has a task written to provoke one. See [agentic workflows](concepts/agentic-workflows.md).
 
 ### Model digest
 
@@ -1030,6 +1078,10 @@ an input and a bias that adds an offset. Informally, “weights” can refer to 
 of a model's parameters. **Unique parameters** counts a shared weight table once,
 even when several parts of the model use it. See [parameters](concepts/parameters.md).
 
+### Pipeline scheduler (scheduler)
+
+The part of a batch pipeline orchestrator that decides when each task runs: it starts runs on a timetable or a trigger, and starts each task once the tasks it needs have finished. Airflow's scheduler "handles both triggering scheduled workflows, and submitting Tasks to the executor to run" (<https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/overview.html>, read 6 December 2026). See [Airflow and the lab's pipeline](airflow-pipeline.md).
+
 ### Population standard deviation
 
 A measure of spread across all the values being described. Subtract their mean,
@@ -1124,9 +1176,17 @@ Source: Hugging Face Transformers documentation, "Text generation"
 (https://huggingface.co/docs/transformers/llm_tutorial): "A LLM is trained to generate
 the next word (token) given some initial text (prompt)".
 
+### Prompt chaining (gate)
+
+A workflow that "decomposes a task into a sequence of steps, where each LLM call processes the output of the previous one". A gate is a check in code between two steps that can stop the chain before a bad intermediate result is carried on. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
+
 ### Prompt injection (indirect prompt injection)
 
 Text that changes a model's behaviour in ways its developer did not intend. In the indirect kind, the text arrives from an outside source the model reads, such as a file or web page returned by a tool. OWASP Top 10 for LLM Applications, LLM01 (https://genai.owasp.org/llmrisk/llm01-prompt-injection/). See the [agents lab](concepts/agents.md).
+
+### Provider SDK (SDK, software development kit)
+
+A library from a model provider that sends requests to its models over the internet, so a program does not write the requests by hand. For example: "The Anthropic SDK for Python provides access to the Claude API from Python applications" (<https://github.com/anthropics/anthropic-sdk-python>, read 6 December 2026). The lab uses none: it talks only to the local Ollama. See [what runs this in real work](concepts/what-runs-this-in-real-work.md#1-plain-code-with-a-provider-sdk).
 
 ### PySpark
 
@@ -1249,6 +1309,10 @@ not acquire one retrospectively. See [one training step](concepts/one-training-s
 ### Schema
 
 The fixed list of columns a table has, with the type of each, such as text or whole number. Every dataset the lab saves has the same schema: `text`, `source`, `doc`, `doc_index`, `position` and `chars` (`server/modellab/datasets/records.py`), so one reader serves every source. See [one training format](concepts/one-training-format.md).
+
+### Sectioning (parallel sections)
+
+Parallelisation by "Breaking a task into independent subtasks run in parallel": the parts are fixed in advance by the code, each gets its own call, and the code joins the answers. Unlike orchestrator-workers, no model decides the parts. Whether the calls are computed at the same time depends on the server. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
 
 ### Seed (`seed`)
 
@@ -1523,6 +1587,10 @@ How much the output changes when a part of the model is switched off: everything
 it reacts to its absence too, so it can be far larger or smaller than the part's
 [direct effect](#direct-effect-direct-direct-contribution). See [the residual stream](concepts/residual-stream.md).
 
+### Tracing and evaluation tool (LLM observability tool)
+
+A tool that records each step of a model-based application (a trace) and measures how often its answers are right. For example: "Traces are the record of what your agents did in production" (LangSmith, <https://docs.langchain.com/langsmith>, read 6 December 2026). The lab keeps its own record of every call instead; see [what runs this in real work](concepts/what-runs-this-in-real-work.md#7-tracing-and-evaluation).
+
 ### Training split (training)
 
 The first 90% of each file of a dataset: the text the model trains on, and the tokeniser
@@ -1650,6 +1718,10 @@ A store for vectors and the items they represent. It can return items whose vect
 
 A label the source server gives to a version of a file. When resuming a download, the lab can send a strong version tag with its request for the remaining bytes so the server can check whether the file has changed.
 
+### Voting (parallel votes)
+
+Parallelisation by "Running the same task multiple times to get diverse outputs", then taking the answer most runs agree on, or one that reaches a set threshold. It outvotes errors that vary between tries, not errors the model makes every time. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
+
 ### Vocabulary (`vocab_size`, `V`)
 
 Every token a tokeniser can produce; its size is the number of ids and of rows in the
@@ -1721,6 +1793,14 @@ A tokeniser that assigns one ID to each word in its vocabulary. A word outside t
 ### WordPiece
 
 A method that splits a word from left to right by taking the longest matching vocabulary piece at each position. If the pieces cannot cover the whole word, the word can receive a single unknown ID. [Hugging Face’s WordPiece guide](https://huggingface.co/learn/llm-course/en/chapter6/6)
+
+### Workflow history (journal, event history, step journal)
+
+The saved record of every finished step of one workflow run, kept so that the run can carry on after a crash. Temporal calls its version the Event History, "An append-only log of Events for your application" (<https://docs.temporal.io/workflow-execution/event>, read 6 December 2026). The lab's durable steps keep a small one, `journal.json`, in the run's own folder; see [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
+
+### Workflow replay (durable replay)
+
+How a durable workflow carries on: its code runs again from the top, and each step already in the history is given its recorded result instead of being done again. Temporal: "A Replay is the method by which a Workflow Execution resumes making progress" (<https://docs.temporal.io/workflow-execution>, read 6 December 2026). Not the same as the lab's [request replay](#request-replay-replay), which sends a saved request again on purpose. See [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
 
 ### ZIM archive
 
@@ -1921,7 +2001,7 @@ optimiser update. See [training and fine-tuning](real-world/training.md).
 ### Human approval
 
 A check in which a person authorises a specific proposed action before it
-is executed. See [tool use and agents](real-world/agents.md).
+is executed. The lab's Workflows tab stops before writing a file and waits for it. See [tool use and agents](real-world/agents.md) and [agentic workflows](concepts/agentic-workflows.md).
 
 ### Hybrid search
 
@@ -1932,7 +2012,7 @@ keywords and vectors. See [embeddings and search](real-world/search.md).
 
 An identifier used by an application to recognise retries of the same
 operation and return its recorded outcome without applying the change
-again. See [tool use and agents](real-world/agents.md).
+again. See [tool use and agents](real-world/agents.md). Stripe's documentation (<https://docs.stripe.com/api/idempotent_requests>, read 6 December 2026): "A client generates an idempotency key, which is a unique key that the server uses to recognize subsequent retries of the same request." The Agents lab's durable steps workflow writes its note with one; see [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
 
 ### Index revision
 
@@ -2145,7 +2225,7 @@ window shape and coordinates tell you how to arrange its returned values.
 
 ### Routing
 
-Choosing a workflow, data source or handler for an input. See [tool use and agents](real-world/agents.md).
+Choosing a workflow, data source or handler for an input. As a workflow, "Routing classifies an input and directs it to a specialized followup task" (Anthropic, "Building effective agents", <https://www.anthropic.com/engineering/building-effective-agents>, read 6 December 2026). See [tool use and agents](real-world/agents.md) and [agentic workflows](concepts/agentic-workflows.md).
 
 ### Search receipt
 

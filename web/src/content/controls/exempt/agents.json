@@ -28,5 +28,25 @@
   "count": 1,
   "reason": "selection",
   "why": "Shows that part's exact text and tokens below the table. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/WorkflowsTab.tsx :: Compare :: button :: {`Show the newest run of ${row.title} with ${row.model}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens the newest saved run of that row, on its own tab. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/WorkflowsTab.tsx :: StageDetail :: button :: {`Inspect the context of call ${c.n}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens what was in that call's context, read from its saved request. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/WorkflowsTab.tsx :: WorkflowsTab :: button :: {`Show the waiting run ${r.id.slice(0, 8)}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens the run that is waiting for approval, where the approval buttons are. Reads the saved run only; nothing is run, approved or sent to Ollama."
+ },
+ "web/src/features/agents/WorkflowsTab.tsx :: WorkflowsTab :: button :: {`Show workflow run ${r.id.slice(0, 8)}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens that saved workflow run in the drawing. Reads the saved run only; nothing is run or sent to Ollama."
  }
 }

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request
 
+from modellab.agents.store import total_bytes as agents_bytes
 from modellab.datasets import builds
 from modellab.datasets.store import read_dataset
 from modellab.datasets.uploads import UPLOAD_INFO, get_upload
@@ -130,6 +131,13 @@ def _inventory(state) -> list[dict]:
     if outpost_bytes != 0:
         items.append({"type": "outpost_chat", "id": "outpost_chat", "bytes": outpost_bytes, "archived": False,
                       "name": "Outpost case sets and model comparisons"})
+    try:
+        agent_bytes = agents_bytes(state.data_dir)
+    except (OSError, LabError):
+        agent_bytes = None
+    if agent_bytes != 0:
+        items.append({"type": "agents", "id": "agents", "bytes": agent_bytes, "archived": False,
+                      "name": "Agents lab runs, journals and notes"})
     return items
 
 
