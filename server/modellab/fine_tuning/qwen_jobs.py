@@ -206,7 +206,14 @@ class PreparationJobs:
             # Keep the lease, ticket, reader and host work: never leave.
             job.retained = True
             self._retain(job)
-        context.__exit__(None, None, None)
+        try:
+            context.__exit__(None, None, None)
+        except BaseException:
+            # The release outcome is unknown (the lease may still be held):
+            # keep the ticket, reader and thread exactly as for any other
+            # unconfirmed cleanup, rather than finishing the ticket.
+            job.retained = True
+            self._retain(job)
 
     def _with_lease(self, job, owned, lease):
         clock = PreparationClock()

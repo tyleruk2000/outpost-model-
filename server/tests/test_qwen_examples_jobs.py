@@ -184,3 +184,132 @@ def test_unsettled_child_keeps_the_lease_ticket_and_thread(examples):
     with pytest.raises(RuntimeError):
         service.close(timeout=0.05)
     assert job.thread.is_alive()
+
+
+def wait_retained(job):
+    for _ in range(500):
+        if job.status()['state'] == 'retained':
+            break
+        job.done.wait(0.01)
+    assert job.status()['state'] == 'retained' and job.retained
+    assert not job.done.is_set() and job.thread.is_alive()
+
+
+def assert_everything_held(examples, service, job):
+    worker = examples.worker
+    assert job.operation_id in worker._pending_custody and worker._auxiliary is not None
+    assert worker.work_status()[2]
+    assert job.operation_id in qwen_jobs.live_operations()
+    with pytest.raises(RuntimeError):
+        service.close(timeout=0.05)
+
+
+def test_unconfirmed_owner_creation_keeps_everything(examples, monkeypatch):
+    """Review S2: create_owner raising CleanupUnconfirmed retains the job."""
+    examples.expected_unsettled = True
+    from modellab.fine_tuning.qwen_custody import CleanupUnconfirmed
+    def unconfirmed(binding, registry, clock):
+        raise CleanupUnconfirmed(None)
+    monkeypatch.setattr(qwen_jobs, 'create_owner', unconfirmed)
+    service = jobs(examples)
+    job = submit(service, examples)
+    wait_retained(job)
+    assert_everything_held(examples, service, job)
+
+
+def test_registration_failure_after_the_owner_registered_settles(examples, monkeypatch):
+    """Review S2: the composite registered, then its constructor failed."""
+    from modellab.fine_tuning import qwen_custody
+    def refuse(path):
+        raise PermissionError('examples folder refused')
+    # FinalAuthority opens the examples folder after the owner is registered.
+    monkeypatch.setattr(qwen_custody, 'HeldDirectory', refuse)
+    service = jobs(examples)
+    job = submit(service, examples)
+    assert job.done.wait(10) and not job.retained
+    assert job.status()['state'] == 'failed'
+    path = examples.data_dir / 'qwen-prepare-archive' / job.operation_id
+    assert {p.name for p in path.iterdir()} == {'operation.json', 'queued.json', 'admission-closed.json',
+                                                 'registration-failure.json'}
+    assert service.registry.get(job.operation_id) is None
+    idle(examples)
+
+
+def test_completion_refused_before_the_terminal_retries_as_failed(examples):
+    """Review S2: a refused completed join writes the failed terminal instead."""
+    import json
+    def claims_completion(job, composite):
+        no_launch_body(job, composite)
+        return 'completed', 'b' * 64
+    service = jobs(examples, claims_completion)
+    job = submit(service, examples)
+    assert job.done.wait(10) and job.status()['state'] == 'failed'
+    path = examples.data_dir / 'qwen-prepare-archive' / job.operation_id
+    terminal = json.loads((path / 'composite-terminal.json').read_bytes())
+    assert terminal['outcome'] == 'failed' and terminal['preparation_revision'] is None
+    idle(examples)
+
+
+@pytest.mark.parametrize('step', ['retire', 'teardown'])
+def test_failed_retire_or_teardown_after_the_terminal_keeps_everything(examples, monkeypatch, step):
+    """Review S2: the terminal is durable but release cannot be confirmed."""
+    examples.expected_unsettled = True
+    if step == 'retire':
+        def refuse(admitted):
+            raise OSError('close outcome unknown')
+        monkeypatch.setattr(admission, 'retire_admission', refuse)
+    else:
+        from modellab.training.auxiliary import AuxiliaryLease
+        real = AuxiliaryLease.confirm_teardown
+        def refuse(self):
+            if self.operation_id in service.jobs:
+                raise RuntimeError('not confirmed')
+            return real(self)
+        monkeypatch.setattr(AuxiliaryLease, 'confirm_teardown', refuse)
+    service = jobs(examples)
+    job = submit(service, examples)
+    wait_retained(job)
+    assert_everything_held(examples, service, job)
+
+
+def test_body_returning_without_confirmed_teardown_keeps_everything(examples, monkeypatch):
+    """Review S2: the backstop when the lease was never confirmed."""
+    examples.expected_unsettled = True
+    monkeypatch.setattr(qwen_jobs.PreparationJobs, '_with_lease', lambda self, job, owned, lease: None)
+    service = jobs(examples)
+    job = submit(service, examples)
+    wait_retained(job)
+    assert_everything_held(examples, service, job)
+
+
+def test_failed_settlement_without_a_composite_keeps_everything(examples, monkeypatch):
+    """Review S2: the zero-owner receipt could not be written."""
+    examples.expected_unsettled = True
+    def refuse_close(binding):
+        raise ValueError('admission refused')
+    def refuse_receipt(binding, witness):
+        raise OSError('receipt outcome unknown')
+    monkeypatch.setattr(admission, 'close_admission', refuse_close)
+    monkeypatch.setattr(admission, 'publish_no_composite', refuse_receipt)
+    service = jobs(examples)
+    job = submit(service, examples)
+    wait_retained(job)
+    assert examples.worker._auxiliary is not None and job.thread.is_alive()
+
+
+def test_lease_release_failure_keeps_the_ticket_reader_and_thread(examples, monkeypatch):
+    """Review S2 defect: an exception from the lease's exit used to fall through
+    to ticket.finish() and close the reader and set done anyway."""
+    examples.expected_unsettled = True
+    from modellab.training.auxiliary import AuxiliaryLease
+    real = AuxiliaryLease.release
+    def refuse(self):
+        if self.operation_id in service.jobs:
+            raise RuntimeError('release outcome unknown')
+        return real(self)
+    monkeypatch.setattr(AuxiliaryLease, 'release', refuse)
+    service = jobs(examples)
+    job = submit(service, examples)
+    wait_retained(job)
+    assert job.stack._exit_callbacks, 'the examples reader stays open'
+    assert job.operation_id in examples.worker._pending_custody
