@@ -509,6 +509,26 @@ describe("Run view", () => {
     expect(fetch.mock.calls.some(([url]) => String(url).includes("/snippets/") || String(url).endsWith("/model-state"))).toBe(false);
   });
 
+  it("keeps the same loss chart, with its focus, when the window crosses the narrow width", async () => {
+    const match = Object.assign(new EventTarget(), { matches: false });
+    vi.stubGlobal("matchMedia", () => match);
+    const record = run({ checkpoints: [0, 3], snapshots: [2], steps_available: [0, 2, 3], step: 3 });
+    fakeFetch(routes({
+      [`/api/runs/${RUN_ID}`]: () => ({ body: record }),
+      [`/api/runs/${RUN_ID}/metrics`]: { body: { steps: [step(1, 3.229), step(2, 3.202), step(3, 3.19)], evals: [evalRow(1, "a"), evalRow(2, "b"), evalRow(3, "c")] } },
+    }));
+    renderWithApp(<Routes><Route path="/runs/*" element={<RunsScreen />} /></Routes>, { path: `/runs/${RUN_ID}` });
+    const loss = within(await screen.findByRole("region", { name: "Loss" }));
+    const chart = loss.getByRole("group", { name: /Loss against step: use/ });
+    chart.focus();
+    act(() => { match.matches = true; match.dispatchEvent(new Event("change")); });
+    expect(loss.getByRole("group", { name: /Loss against step: use/ })).toBe(chart);
+    expect(chart).toHaveFocus();
+    act(() => { match.matches = false; match.dispatchEvent(new Event("change")); });
+    expect(loss.getByRole("group", { name: /Loss against step: use/ })).toBe(chart);
+    expect(chart).toHaveFocus();
+  });
+
   it("reads the real save at the chosen loss step and keeps the choice after returning", async () => {
     const user = userEvent.setup();
     let record = run({ checkpoints: [0, 3], snapshots: [2], steps_available: [0, 2, 3], step: 3 });

@@ -6,7 +6,7 @@ import { VisualReading } from "../../components/VisualReading";
  * draws, so evaluations arriving do not redraw the step charts and the other way round.
  */
 
-import { memo, useMemo, useState, type MouseEvent, type ReactNode } from "react";
+import { Fragment, memo, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { RunEvalRow, RunStepRow } from "../../api/types";
 import { formatValue, nearestIndex, type Point } from "../../components/chart";
@@ -255,7 +255,10 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
         </Explained>
       </div>
       {foldDetail ? <>
-        {narrow ? <>{chart}{selectedNotes}</> : <>{selectedNotes}{chart}</>}
+        {/* Keyed, so crossing the width moves the chart instead of mounting a new one (its state and focus stay). */}
+        {narrow
+          ? [<Fragment key="chart">{chart}</Fragment>, <Fragment key="notes">{selectedNotes}</Fragment>]
+          : [<Fragment key="notes">{selectedNotes}</Fragment>, <Fragment key="chart">{chart}</Fragment>]}
         {verdictLine}
         <details className="run-chart__more">
           <summary>Read this chart: what its lines mean, every recorded evaluation, and a Python check</summary>
