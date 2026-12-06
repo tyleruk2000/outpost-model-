@@ -50,11 +50,11 @@ function ExerciseWalkthrough({ isBundledExample }: { isBundledExample: boolean }
         detail: "Look up each input ID’s learned row. Attention uses that character and the earlier ones to score each possible next character.",
         why: "Each guess uses only the text the model has read so far." },
       { label: "Measure the error", visual: "compare",
-        detail: "Compare the scores with the five targets. Cross-entropy gives a larger penalty when the correct character gets a smaller chance.",
+        detail: "Turn each position’s scores into chances and take minus the natural logarithm of the correct character’s chance. The mean over the five targets is the loss (cross-entropy): a smaller chance gives a larger penalty.",
         why: "One loss summarises how well the model scored the known answers." },
       { label: "Update and predict again", visual: "adjust",
-        detail: "Subtract the learning rate times the gradient from each weight. The new weights score the character after the final space.",
-        why: "The gradient measures how the error responds to each weight and guides the update." },
+        detail: "loss.backward() works out each weight’s gradient: how fast the loss rises as that weight rises. Subtract rate (0.2, the learning rate) times the gradient from each weight. The new weights score the character after the final space.",
+        why: "Moving each weight against its gradient lowers the loss for these five targets, if the step is small enough." },
     ]} />
     <p className="section__note">In the bundled example, the output reports the starting loss, the largest embedding change and all four next-character chances.</p>
     <details><summary>Try one weight update</summary><p>In the bundled example, set a breakpoint on <code>after = embedding.detach().clone()</code>.

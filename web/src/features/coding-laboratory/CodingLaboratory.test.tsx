@@ -28,6 +28,12 @@ it("opens the main editor with a read-only status check and preserves editing wh
   expect(table.getByRole("row", { name: "Input a · space · c · a · t 0 3 1 0 2" })).toBeVisible();
   expect(table.getByRole("row", { name: "Target space · c · a · t · space 3 1 0 2 3" })).toBeVisible();
   expect(walkthrough.getByText(/new weights score the character after the final space/i)).toBeVisible();
+  // The plain-words definitions name the example's own code, so they must stay true to it.
+  expect(walkthrough.getByText(/minus the natural logarithm of the correct character’s chance/)).toBeVisible();
+  expect(example).toContain("loss = F.cross_entropy(logits, targets)");
+  expect(walkthrough.getByText(/Subtract rate \(0\.2, the learning rate\)/)).toBeVisible();
+  expect(example).toContain("rate = 0.2");
+  expect(example).toContain("loss.backward()");
   expect(screen.getByRole("textbox", { name: "Experiment Python source" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Run Python" })).toBeNull();
   expect(fetch.mock.calls).toHaveLength(1);
