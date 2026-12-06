@@ -3,10 +3,9 @@ exactly what reading it whole gives, keeps within a memory ceiling, and stops at
 per-dataset cap.
 
 The memory ceiling is measured, not asserted from the code: a child process builds a
-16 MB text with the lab's piece sizes scaled down in proportion, and its peak memory is
-held to twice the text's size, less than reading it whole needs (its bytes and its text
-together are already that), and well under what a whole read is measured to take in
-a separately warmed child.
+16 MB text with the lab's piece sizes scaled down in proportion, and the most it
+allocates at once is held to half the text's size, less than holding its bytes alone,
+and well under what a whole read is measured to take in a separately warmed child.
 """
 
 import multiprocessing
@@ -105,7 +104,9 @@ def test_a_large_build_stays_under_a_memory_ceiling_far_below_reading_it_whole(t
 
     streamed = measure("streamed", read_whole=False)
     whole = measure("whole", read_whole=True)
-    ceiling = 2 * size
+    # Half the text: the build's own allocations peak near 3.5 MB, so holding the text
+    # whole as bytes, a NumPy array or an Arrow buffer (each about 20 MB) is caught too.
+    ceiling = size // 2
     assert streamed["fingerprint"] == whole["fingerprint"]
     assert streamed["built"] < ceiling and streamed["encoded"] < ceiling, streamed
     assert whole["built"] > ceiling, whole  # the measurement would catch a build that held it whole

@@ -57,9 +57,13 @@ def chat(lab, monkeypatch, tmp_path):
 
 
 def wait(lab, run_id):
+    """The comparison once it has finished: saved as finished, and the service no longer
+    running it. The service saves the record first, then marks itself finished; a test
+    that sets the service's state itself must not start in between."""
     for _ in range(200):
         record = lab.client.get(f"/api/outpost-chat/runs/{run_id}").json()
-        if record["state"] != "running":
+        progress = record["progress"]
+        if record["state"] != "running" and not (progress and progress["state"] in ("running", "stopping")):
             return record
         time.sleep(0.02)
     raise AssertionError("comparison did not finish")
@@ -426,6 +430,32 @@ def test_a_preview_taken_while_a_comparison_runs_cannot_be_confirmed(chat):
     fresh = lab.client.get(f"/api/outpost-chat/runs/{run_id}/delete-preview").json()
     assert fresh["running"] is False and fresh["replies"] == 2
     assert lab.client.post(f"/api/outpost-chat/runs/{run_id}/delete", json={"confirm": True, "token": fresh["token"]}).status_code == 200
+
+def test_a_file_renamed_away_while_a_comparison_is_measured_is_not_a_missing_comparison(chat, monkeypatch):
+    """A running comparison saves each file under a temporary name, then renames it. A
+    deletion preview or confirmation that measures the comparison's bytes in between
+    lists the temporary name and finds it gone: that is a file no longer there, not a
+    missing comparison (seen under load as a 404 where a busy 409 was due)."""
+    lab, _ = chat
+    set_id = make_set(lab)
+    run_id = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])["id"]
+    folder = lab.data_dir / store.ROOT / "runs" / run_id
+    whole = lab.client.get(f"/api/outpost-chat/runs/{run_id}/delete-preview").json()["bytes"]
+    real_scan = store.Folder.scan
+
+    def scan_then_renamed(self):
+        entries = list(real_scan(self))
+        if self.path == folder:
+            (folder / ".record.json.tmp").unlink(missing_ok=True)  # renamed into place meanwhile
+        return iter(entries)
+
+    (folder / ".record.json.tmp").write_bytes(b"{}")
+    monkeypatch.setattr(store.Folder, "scan", scan_then_renamed)
+    preview = lab.client.get(f"/api/outpost-chat/runs/{run_id}/delete-preview")
+    assert preview.status_code == 200 and preview.json()["bytes"] == whole
+    (folder / ".record.json.tmp").write_bytes(b"{}")
+    set_preview = lab.client.get(f"/api/outpost-chat/sets/{set_id}/delete-preview")
+    assert set_preview.status_code == 200 and set_preview.json()["runs"][0]["bytes"] == whole
 
 
 def test_a_lone_surrogate_escape_is_written_back_as_the_same_escape():

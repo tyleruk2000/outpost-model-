@@ -21,7 +21,10 @@ plain name with no separator, through that descriptor (`dir_fd`), never by a pat
 - a file is opened with `O_NOFOLLOW`, and the open file is checked (`fstat`) to be a plain
   file with exactly one link (`st_nlink == 1`), so neither a symbolic nor a hard link to
   something else is ever read or written; an open refused because the name is a link
-  (`ELOOP`, or `EMLINK` on BSD) is `UnsafeFile`, as is anything not a plain file;
+  (`ELOOP`, or `EMLINK` on BSD) is `UnsafeFile`, as is anything not a plain file. A file
+  opened for reading may also have no link left (renamed over or removed just after it
+  was opened): with no name anywhere it is no other file's, and it is what was at the
+  name when opened. Opened to write, it must still have exactly one;
 - a file written whole is written to a fresh temporary name, created with `O_EXCL` after
   any stale entry of that name is removed (removing a link removes the link, never what
   it leads to), then renamed into place by descriptor;
@@ -81,12 +84,15 @@ def _plain_name(name: str) -> str:
     return name
 
 
-def _check_file(found: os.stat_result, name: str) -> None:
+def _check_file(found: os.stat_result, name: str, *, replaced: bool = False) -> None:
+    """`replaced`: also accept a file open for reading that was renamed over or removed
+    after it was opened. It has no name left (no links), so it is not a hard link, and
+    reading it is reading the old file that `Folder.write` promises a reader."""
     if stat.S_ISLNK(found.st_mode):
         raise UnsafeFile(f"{name} is a link")
     if not stat.S_ISREG(found.st_mode):
         raise UnsafeFile(f"{name} is not a plain file")
-    if found.st_nlink != 1:
+    if found.st_nlink != 1 and not (replaced and found.st_nlink == 0):
         raise UnsafeFile(f"{name} has another name elsewhere (a hard link)")
 
 
@@ -392,7 +398,7 @@ class Folder:
                 raise UnsafeFile(f"{name} is not a plain file") from None
             raise
         try:
-            _check_file(os.fstat(handle), name)
+            _check_file(os.fstat(handle), name, replaced=mode == "rb")
             if _NONBLOCK:
                 import fcntl  # POSIX only, as `_NONBLOCK` is
 
