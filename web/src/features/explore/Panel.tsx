@@ -47,7 +47,7 @@ const FIRST_LOOK: Record<Section, string> = {
 export function Panel({ section, title, lede, topics, children }: PanelProps) {
   const headingId = useId();
   return (
-    <section id={sectionId(section)} className="explore-panel" aria-labelledby={headingId} data-section={section}>
+    <section id={sectionId(section)} className="explore-panel" aria-labelledby={headingId} data-section={section} tabIndex={-1}>
       <header className="explore-panel__header">
         <h2 className="explore-panel__title" id={headingId}>
           {title}

@@ -60,7 +60,7 @@ export const learningSteps = {
     why: "Each chosen token becomes part of the input for the next guess. Reading a whole reply shows how those choices add up, including where the model starts to repeat itself or lose the thread.",
     what: "Chat uses a saved model to continue a conversation-shaped text. It repeatedly chooses a next token and adds it to the reply. The conversation is input for this reply; sending a message does not update the model’s weights.",
     example: "A small model trained on the sample may learn spaces, spelling fragments and the style of the text. It has not been trained to be a helpful assistant, so a question may get nonsense back.",
-    try: "Choose a saved Run and Checkpoint. Send a short message using familiar words from your dataset. Turn on Inspect reply tokens and choose a token to see its alternatives. Compare with the same message at another saved step.",
+    try: "Choose a saved Run and Checkpoint. Send a short message using familiar words from your dataset. Choose a token of the reply to see its alternatives (the first reply turns on Inspect reply tokens). Compare with the same message at another saved step.",
     notice: "Fluent text can still be wrong. This Chat does not search your documents, use Outpost’s MCP tools or contact Ollama. Its context is the text supplied for a reply, limited by how much this model can read at once.",
     real: "A practical assistant combines a model, instructions, conversation history and sometimes document search or tools. Ollama can serve an existing model. MCP lets an application discover and call tools. The application coordinates those calls; MCP is not the model itself.",
   },

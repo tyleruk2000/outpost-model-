@@ -186,11 +186,12 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
     await page.getByRole("button", { name: "Send", exact: true }).click();
     const messages = page.getByRole("list", { name: "Messages" });
     await expect(messages.getByRole("listitem").filter({ hasText: "You" }).getByText("hello")).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: "Inspect reply tokens" })).not.toBeChecked();
-    await page.getByRole("checkbox", { name: "Inspect reply tokens" }).check();
+    await expect(page.getByRole("region", { name: "Conversation" }).getByRole("status")).toHaveText(/^Model: \S/);
+    // The first reply to finish opens its first token's odds without a setting.
+    await expect(page.getByRole("checkbox", { name: "Inspect reply tokens" })).toBeChecked();
+    await expect(page.getByRole("complementary", { name: "Candidates" }).getByRole("heading", { name: /^Token 1 of reply 1/ })).toBeVisible();
     const reply = messages.getByRole("listbox", { name: "Reply 1, token by token" });
     await expect(reply.getByRole("option").first()).toBeVisible();
-    await expect(page.getByRole("region", { name: "Conversation" }).getByRole("status")).toHaveText(/^Model: \S/);
     await messages.getByText("Native inference measurements").press("Enter");
     const measurements = messages.getByRole("table", { name: "Native CPU reply" });
     await expect(measurements).toContainText("Highest sampled RSS");

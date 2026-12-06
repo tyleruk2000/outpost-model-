@@ -12,7 +12,7 @@ import { TraceValue } from "../explore/TraceValue";
 import { guideHref } from "../guides/guideSlugs";
 import { exactText, spokenText } from "../../components/TokenStrip";
 import { decisionWindow, replyText, type Reply } from "./conversation";
-import type { ChatDestination } from "./chatHandoff";
+import { CHAT_HANDOFF_MS, type ChatDestination } from "./chatHandoff";
 import { OriginalReplyText } from "./OriginalReplyText";
 import "./ReplyWalkthrough.css";
 
@@ -105,6 +105,10 @@ export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, ch
       </Explained>
       <Link to={guideHref("docs/follow-a-chat-decision.md")}>Guide to this Chat decision</Link>
     </div>
+    <p className="field__help">
+      The buttons that open this reply elsewhere, here, in the conversation and in Candidates, keep a frozen copy of this conversation in
+      this tab’s memory for up to <span className="num">{formatCount(CHAT_HANDOFF_MS / 60_000)}</span> minutes, so Back returns to it.
+    </p>
     <OriginalReplyText message={message} prompt={reply.prompt} reply={replyText(reply)} status={reply.status}
       canonical={reply.canonicalPrefix === true} />
     <ol className="reply-path__grid reply-path__stages" aria-label="Three stages of this decision">

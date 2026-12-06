@@ -10,7 +10,8 @@
 import type { ControlExplanation } from "./types";
 
 const NO_REASON = "The code records no reason for this default.";
-const HANDOFF = "Opening keeps a frozen copy of this conversation in this tab's memory for up to 15 minutes, stops any reply still being written, then";
+// The frozen copy kept for Back is said once on the page (ReplyWalkthrough), and in each entry's undo.
+const HANDOFF = "Stops any reply still being written, then";
 const HANDOFF_UNDO = "Back returns to the frozen conversation for up to 15 minutes, unless the tab is closed or you go to an unrelated page first. The reply that was being written stays stopped where it was.";
 
 export const chatControls = {
@@ -59,8 +60,8 @@ export const chatControls = {
       ["Ticked", "Replies are drawn token by token; choose a token to see its candidates and how it was chosen."],
       ["Clear", "Replies are drawn as plain text."],
     ],
-    defaultValue: "Clear",
-    defaultWhy: NO_REASON,
+    defaultValue: "Clear until the first reply finishes, then ticked once",
+    defaultWhy: "web/src/features/chat/ChatView.tsx: the page promises every token's odds, so the first reply that finishes opens them at its first token, once, unless you have already ticked or cleared this yourself. Clear before then keeps the empty page simple.",
     range: "On or off, on this page only.",
     term: "Token",
     notMeasured: "A view, not an amount.",

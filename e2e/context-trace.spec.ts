@@ -202,7 +202,8 @@ test("follows real earlier Chat text and a generated marker to its saved passage
   expect(repeated.end).toMatchObject({ ids: later.end.ids, text: later.end.text, stop_reason: later.end.stop_reason });
 
   await contextEntry.press("Enter");
-  await expect(inspect).not.toBeChecked();
+  // The first reply to finish opened its odds; the context panel reads the latest reply either way.
+  await expect(inspect).toBeChecked();
   const contextPanel = conversation.getByRole("region", { name: "What the model reads: its context" });
   await expect(contextPanel.getByText("Reply 2 · latest prediction")).toBeVisible();
   const graph = contextPanel.getByRole("figure", { name: /^What the model reads for reply 2/ });

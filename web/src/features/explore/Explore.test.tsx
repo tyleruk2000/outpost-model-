@@ -253,6 +253,21 @@ describe("Explore", () => {
     expectEveryControlExplained();
   });
 
+  it("keeps an index of every panel, and goes to and focuses the one chosen from it", async () => {
+    const requests: InspectRequest[] = [];
+    fakeFetch(routes(requests));
+    renderAt("/explore");
+    const index = await screen.findByRole("navigation", { name: "Panels on this page" });
+    expect(within(index).getByRole("button", { name: "Panels on this page: 11" })).toHaveAttribute("aria-expanded", "false");
+    const layers = await screen.findByRole("region", { name: "Layers" });
+    await userEvent.click(within(index).getByRole("button", { name: "Layers" }));
+    expect(layers).toHaveFocus();
+    expect(within(index).getByRole("button", { name: "Layers" })).toHaveAttribute("aria-current", "location");
+    expect(within(index).getByRole("button", { name: "Panel 4 of 11: Layers" })).toBeInTheDocument();
+    // The chosen token stays in reach beside the index.
+    expect(within(screen.getByRole("group", { name: "Chosen token" })).getByText("of", { exact: false })).toHaveTextContent("Token 3 of 3");
+  });
+
   it("opens the run, checkpoint, prompt and token named in the address", async () => {
     const requests: InspectRequest[] = [];
     fakeFetch(routes(requests, { [`/api/runs/${OLD}/vocab-map?step=50`]: { body: [] }, [`POST /api/runs/${OLD}/neighbours`]: { body: [] } }));

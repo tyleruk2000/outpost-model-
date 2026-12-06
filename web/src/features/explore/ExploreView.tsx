@@ -29,7 +29,8 @@ import { LayersPanel } from "./LayersPanel";
 import { Neurons } from "./Neurons";
 import { OddsPanel } from "./OddsPanel";
 import { Panel, type StageProps, sectionId } from "./Panel";
-import { Pipeline } from "./Pipeline";
+import { PanelIndex } from "./PanelIndex";
+import { ChosenToken, Pipeline } from "./Pipeline";
 import { PromptForm } from "./PromptForm";
 import { encodeQuery, type PromptInputs, promptQuery, vocabQuery } from "./queries";
 import { chooseStep, defaultPrompt, type ExploreParams, SECTIONS, type Section, writeParams } from "./state";
@@ -68,6 +69,13 @@ function scrollToSection(section: Section): void {
   document.getElementById(sectionId(section))?.scrollIntoView?.({ block: "start" });
 }
 
+/** Go to a panel the person chose: scroll it to the top and move focus to it, so the keyboard carries on from there. */
+function goToSection(section: Section): void {
+  const element = document.getElementById(sectionId(section));
+  scrollToSection(section);
+  element?.focus({ preventScroll: true });
+}
+
 /** The panel nearest the top of the window as the page scrolls, for the pipeline to mark. */
 function useSectionInView(enabled: boolean, onChange: (section: Section) => void): void {
   const callback = useRef(onChange);
@@ -102,7 +110,7 @@ function WalkthroughSection({ untied, openMlp, ...props }: StageProps & { untied
   const { arch } = props.result;
   if (arch.abilities?.includes("walkthrough")) return <Walkthrough {...props} untied={untied} openMlp={openMlp} />;
   return (
-    <p className="section__note" data-section="walkthrough" id={sectionId("walkthrough")}>
+    <p className="section__note" data-section="walkthrough" id={sectionId("walkthrough")} tabIndex={-1}>
       No walkthrough for this model: {arch.unavailable?.walkthrough ?? NO_WALKTHROUGH}
     </p>
   );
@@ -253,7 +261,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
     const go = (section: Section) => {
       setCurrent(section);
       update({ panel: section }, true);
-      scrollToSection(section);
+      goToSection(section);
     };
     const shared = { inputs, position, result, onSelectPosition: choose };
     body = (
@@ -271,7 +279,10 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
           ) : null}
           <TokenStrip tokens={result.tokens} marks={marks} selected={position} onSelect={choose} explain="explore.prompt.token" label="Tokens of the prompt" />
         </div>
-        <Pipeline arch={result.arch} panels={panels} current={current} onGo={go} tokens={result.tokens} position={position} onSelectPosition={choose} />
+        <Pipeline arch={result.arch} panels={panels} current={current} onGo={go} />
+        <PanelIndex panels={panels} current={current} onGo={go}>
+          <ChosenToken tokens={result.tokens} position={position} onSelectPosition={choose} />
+        </PanelIndex>
         {ablation && ready ? (
           <DamagedBanner inputs={inputs} position={position} ablation={ablation} notes={offNotes} onPutBack={() => setOff([])} />
         ) : null}
@@ -305,7 +316,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
                 }
               />
             ) : (
-              <p className="section__note" data-section="neurons" id={sectionId("neurons")}>
+              <p className="section__note" data-section="neurons" id={sectionId("neurons")} tabIndex={-1}>
                 No neurons panel for this model: {result.arch.unavailable?.neurons ?? NO_NEURONS}
               </p>
             )}
@@ -322,7 +333,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
                 onMode={setMode}
               />
             ) : (
-              <p className="section__note" data-section="attribution" id={sectionId("attribution")}>
+              <p className="section__note" data-section="attribution" id={sectionId("attribution")} tabIndex={-1}>
                 No attribution or switching off for this model: {result.arch.unavailable?.components ?? NO_COMPONENTS}
               </p>
             )}
@@ -339,7 +350,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
                 update={update}
               />
             ) : (
-              <p className="section__note" data-section="surprise" id={sectionId("surprise")}>
+              <p className="section__note" data-section="surprise" id={sectionId("surprise")} tabIndex={-1}>
                 No surprise panel for this model: {result.arch.unavailable?.surprise ?? NO_SURPRISE}
               </p>
             )}

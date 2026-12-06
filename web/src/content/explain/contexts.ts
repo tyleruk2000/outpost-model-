@@ -368,3 +368,49 @@ export const excerptTopicNotes: Partial<Record<ExplainTopic, string>> = {
   timeline: "The timeline repeats inspection on saved steps. The attention calculation happens inside each checkpoint’s model, and the browser displays the resulting patterns.",
   chat_api: "An application calling the lab’s chat API also reaches this generation loop for a GPT reply. The API sends the result back to that application.",
 };
+
+/** A topic's own trigger, input, operation, output and next step, where it shares its
+ * excerpt with a topic that does something else with the same code: token and position
+ * embeddings, the logit lens and attribution, the residual stream and switching parts off.
+ * The excerpt's title, location and worked example stay, since they describe the code. */
+export const topicContexts: Partial<Record<ExplainTopic, Partial<ExcerptContext>>> = {
+  embeddings: {
+    input: "The prompt’s token ids.",
+    operation: "PyTorch takes the row of the token table numbered by each token’s id. It is a lookup: the same token always gets the same row.",
+    output: "One learned list of numbers per token, as long as the model is wide.",
+    next: "The position row is added to it when the model has position embeddings, and the sum enters the first block.",
+  },
+  position: {
+    input: "Each token’s vector and its place in the text the model reads, counting from 0.",
+    operation: "PyTorch takes the row of the position table numbered by that place and adds it to the token’s vector, number by number.",
+    output: "The start of the residual stream: one vector per token, which now differs for the same token at two places.",
+    next: "The first block reads these vectors. With position embeddings off, the stream starts from the token vectors alone.",
+  },
+  residual_stream: {
+    input: "The stream after the embeddings: one vector per token.",
+    operation: "Each block adds its attention output, then its MLP output if it has one; with residual connections off, each output replaces the stream. Explore keeps the stream after the embeddings and after every block, and measures each vector’s length (its norm).",
+    output: "The stream after the embeddings and after each block, and the norms the bars draw.",
+    next: "The final norm and unembedding turn the last stream into next-token scores. The logit lens does the same to the earlier ones.",
+  },
+  logit_lens: {
+    trigger: "Explore runs your prompt and reads the stream at the chosen token.",
+    input: "The stream at the chosen token after the embeddings and after each block: one vector per stage.",
+    operation: "The server sends each one through the model’s own final norm and unembedding, then softmax, as if the model stopped there.",
+    output: "A probability for every token at each stage. The table lists the five likeliest, and the final answer’s rank.",
+    next: "After the last block the lens is the model’s real output, which the odds panel shows.",
+  },
+  attribution: {
+    trigger: "Explore runs your prompt at the chosen token. The candidate is the likeliest next token until you choose another.",
+    input: "The parts that add up to the final stream at the chosen token: the embeddings, every head, each layer’s attention bias and each MLP.",
+    operation: "The server holds the final norm’s scale at its real value, normalises each part with it, and projects it onto the candidate’s row of the unembedding.",
+    output: "One score per part for that candidate. With the norm’s bias they add up to the real score.",
+    next: "The bars are drawn from these. Switching a part off tests its total effect, which the bars do not show.",
+  },
+  ablation: {
+    trigger: "You switch off a head, an MLP or a whole block in Explore.",
+    input: "Your prompt, the parts you chose, and what to put in their place: zeros or their average over the prompt.",
+    operation: "The server runs the prompt again through the same saved weights, replacing each chosen part’s output as it is worked out.",
+    output: "The damaged model’s next-token odds, set beside the whole model’s.",
+    next: "The odds panel shows the two side by side, and Step through can write text from the damaged model.",
+  },
+};
