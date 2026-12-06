@@ -131,9 +131,10 @@ it('prepares only when available, reports completed from the server, and explain
   await u.click(screen.getByRole('button', { name: 'Show prepared rows' }));
   expect(await screen.findByRole('heading', { name: 'Prepared: 1 of 2 rows' })).toHaveFocus();
   expect(screen.getByText(/1 left out\. Too long/)).toBeVisible();
+  expect(screen.getByText(/positions 2 to 3 are the token IDs themselves/)).toBeVisible();
   expect(screen.getByText(/position 1 \(.*the last prompt token\) is trained to predict\s+token 12/)).toBeVisible();
   expect(screen.getByRole('img', { name: '4 tokens. 2 have a label (the answer and its end marker); 2 are ignored with −100.' })).toBeVisible();
-  expect(screen.getByRole('table', { name: 'Token IDs and labels for tea-steep' })).toBeVisible();
+  expect(screen.getByRole('table', { name: 'Token IDs and labels for tea-steep. In the token text, · is a space and \\n a new line.' })).toBeVisible();
   await u.selectOptions(screen.getByLabelText('Prepared row'), '1');
   expect(screen.getByText(/Left out: Too long/)).toBeVisible();
   expectEveryControlExplained();

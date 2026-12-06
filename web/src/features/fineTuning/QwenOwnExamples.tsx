@@ -92,7 +92,7 @@ function PreparedDetail({ row }: { row: PreparedRow }) {
     <LabelStrip row={row} />
     <p>
       This row became {tokens.length} tokens. Positions 0 to {start - 1} are the prompt; their labels are −100, which the
-      training loss ignores ({glossary('answer-only-labels-loss-mask', 'answer-only labels')}). The labels at positions {start} to {end - 1}
+      training loss ignores ({glossary('answer-only-labels-loss-mask', 'answer-only labels')}). The labels at positions {start} to {end - 1}{' '}
       are the token IDs themselves: the answer, ending with token {tokens[end - 1]!.id} (<code>{'<|im_end|>'}</code>).
     </p>
     <p>
@@ -103,7 +103,7 @@ function PreparedDetail({ row }: { row: PreparedRow }) {
     </p>
     <div className="qwen-table" tabIndex={0} role="region" aria-label={`Tokens of ${row.id}`}>
       <table>
-        <caption>Token IDs and labels for {row.id}</caption>
+        <caption>Token IDs and labels for {row.id}. In the token text, · is a space and \n a new line.</caption>
         <thead><tr><th scope="col">Position</th><th scope="col">Token text</th><th scope="col">Token ID</th><th scope="col">Label</th><th scope="col">Trained to predict next</th></tr></thead>
         <tbody>{tokens.map((t, i) => {
           const next = i + 1 < tokens.length ? tokens[i + 1]!.label : -100;
