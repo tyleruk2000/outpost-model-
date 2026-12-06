@@ -105,7 +105,7 @@ function SavedActions({run,lineage,privateSource,refresh}:{run:RunInfo;lineage:s
  function acknowledgement(action:'read'|'compare'|'continue',label:string,checkbox:ReactNode){return privateRead?<><label className="choice">{checkbox}{label}</label><ControlHelp {...consentHelp[action].help}/></>:null;}
  return <div className="gpt2-stack">
  {isActive(run)&&<><button className="button" data-action="fineTuning.gpt2.stop_run" aria-describedby={stopRunHelp.help.describedId} onClick={()=>void stop()}>Stop GPT-2 run</button><ControlHelp {...stopRunHelp.help}/></>}
- {run.error&&<p role="alert">{run.error.message}</p>}
+ {run.error&&<p role="alert">{run.error.message}{run.error.hint?` ${run.error.hint}`:''}</p>}
  {unavailable?<Empty title="Saved weights unavailable" hint="Reconnect storage and resolve the pending publication before reading or continuing."/>:<>
  {acknowledgement('read','Allow private saved files for this read',<input {...box('read')} data-explain="fineTuning.gpt2.read_private"/>)}<button className="button" data-action="fineTuning.gpt2.read" aria-describedby={help.read.help.describedId} disabled={busy||privateRead&&!consent.read} onClick={()=>void perform('read')}>Read saved states</button><ControlHelp {...help.read.help}/>
  {saved&&<><p>{saved.states.length?`Last committed step: ${saved.states.at(-1)!.step}. ${Math.max(0,run.total_steps-saved.states.at(-1)!.step)} updates remain towards the original goal.`:'No state is committed yet. No update is recorded in a saved state.'}</p>

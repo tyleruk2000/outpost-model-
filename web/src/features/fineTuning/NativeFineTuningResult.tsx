@@ -33,7 +33,7 @@ export function NativeFineTuningResult({id}:{id:string}) {
  return <section className="section native-stack" aria-label="Fine-tuning before and after">
  <h2>Child run · before and after</h2><p><Link to={`/runs/${id}`}>Open child {id}</Link> · {run.status} · {run.step} of {run.total_steps} updates.</p>
  <p>Child step 0 holds the selected parent’s exact weights before this run. Later steps use the new text and a fresh optimiser. Its saves belong to this child; Continue in Runs resumes this child’s state.</p>
- {run.error&&<p role="alert">{run.error.message}</p>}
+ {run.error&&<p role="alert">{run.error.message}{run.error.hint?` ${run.error.hint}`:''}</p>}
  {isActive(run)&&<><button className="button" data-action="fineTuning.native.stop" aria-describedby={stopHelp.help.describedId} disabled={stopping||locked} onClick={()=>void stop()}>Stop child run</button><ControlHelp {...stopHelp.help}/></>}
  {error!==undefined&&<ErrorState error={error}/>}
  <Explained id="fineTuning.native.later_save">{control=><label className="field"><span className="field__label">Later child save</span><select className="field__input" {...control} value={requested??(later?String(later.step):'')} onChange={e=>setRequested(e.target.value)}><option value="">Choose a saved step</option>{requested&&!later&&<option value={requested}>Requested save unavailable</option>}{choices.filter(s=>s.step>0).map(s=><option key={s.step} value={s.step}>Step {s.step} · {s.format}</option>)}</select></label>}</Explained>
