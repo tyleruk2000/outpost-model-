@@ -198,7 +198,10 @@ def test_storage_never_lists_or_deletes_through_a_linked_item_folder(lab, tmp_pa
     assert payload
     assert all(item["id"] != item_id for item in lab.client.get("/api/storage").json()["items"])
     removal = lab.client.delete(f"/api/uploads/{item_id}") if kind == "upload" else delete_item(lab.client, "tokeniser", item_id)
-    assert removal.status_code in ((404,) if kind == "upload" else (404, 409)), removal.text
+    if kind == "upload":
+        assert removal.status_code == 404, removal.text
+    else:  # the shared preview refuses a tokeniser reached through a link
+        assert removal.status_code == 409 and removal.json()["error"]["code"] == "deletion_not_ours", removal.text
     assert {entry: entry.read_bytes() for entry in payload} == payload and path.is_symlink()
 
 
@@ -506,11 +509,20 @@ def test_recovery_completes_when_only_the_final_empty_proof_is_left(lab, monkeyp
 def test_datasets_tokenisers_and_ngram_models_are_deleted_only_through_the_shared_preview(lab):
     """The older direct DELETE routes, which skipped the preview, were removed on 7 December
     2026: the web app had stopped calling them. Each record is still read by its GET route."""
+    from test_ngram_service import BASE, fit, inputs
+
     dataset = lab.client.post("/api/datasets", json={"name": "Sample"}).json()
     tokeniser = lab.client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "char"}).json()
     wait_for_tokeniser(lab, tokeniser["id"])
-    for path in (f"/api/datasets/{dataset['id']}", f"/api/tokenisers/{tokeniser['id']}", "/api/ngram/models/" + "a" * 32):
-        assert lab.client.delete(path).status_code in (404, 405), path
+    _, model_id = fit(lab, inputs(lab))
+    # Real records, so a DELETE route that came back would find them and delete them (200);
+    # with the routes gone, the lab's catch-all answers that there is nothing at DELETE.
+    for path in (f"/api/datasets/{dataset['id']}", f"/api/tokenisers/{tokeniser['id']}", f"{BASE}/models/{model_id}"):
+        answer = lab.client.delete(path)
+        assert answer.status_code == 404 and answer.json()["error"]["code"] == "not_found", (path, answer.text)
+        assert answer.json()["error"]["message"] == f"There is nothing at DELETE {path}."
+    assert lab.client.get(f"{BASE}/models/{model_id}").status_code == 200
+    assert (lab.data_dir / "ngram" / f"{model_id}.json").is_file()
     assert lab.client.get(f"/api/tokenisers/{tokeniser['id']}").status_code == 200
     assert lab.client.get(f"/api/datasets/{dataset['id']}").status_code == 200
     assert delete_item(lab.client, "tokeniser", tokeniser["id"]).status_code == 200
