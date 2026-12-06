@@ -101,6 +101,24 @@ describe("Courses", () => {
     expect(main.querySelector(".course-lesson-row")).toHaveTextContent("1 of 6 steps done");
   });
 
+  it("shows a course's loading and error states", async () => {
+    lab({ "/api/courses/progress": never });
+    open(`/courses/${COURSE}`);
+    expect(await screen.findByText("Reading your progress…")).toBeVisible();
+  });
+
+  it("says what went wrong on a course when progress cannot be read", async () => {
+    lab({ "/api/courses/progress": { status: 409, body: { error: { code: "course_progress_damaged", message: "The saved progress could not be read." } } } });
+    open(`/courses/${COURSE}`);
+    expect(await screen.findByText("The saved progress could not be read.")).toBeVisible();
+  });
+
+  it("says when a course does not exist", async () => {
+    lab();
+    open("/courses/no-such-course");
+    expect(await screen.findByRole("heading", { name: "There is no such course" })).toBeVisible();
+  });
+
   it("says when a course or lesson does not exist", async () => {
     lab();
     open("/courses/no-such-course/no-such-lesson");
@@ -297,6 +315,19 @@ describe("review", () => {
     await user.click(screen.getByRole("button", { name: "Check" }));
     await screen.findByRole("group", { name: "Right" });
     await waitFor(() => expect(posts).toEqual([{ lesson: lesson.id, step: "why-join", result: "right", review: true }]));
+  });
+
+  it("shows loading while review reads progress, and the error with a retry", async () => {
+    lab({ "/api/courses/progress": never });
+    open(`/courses/${COURSE}/review`);
+    expect(await screen.findByText("Reading your progress…")).toBeVisible();
+  });
+
+  it("says what went wrong in review when progress cannot be read", async () => {
+    lab({ "/api/courses/progress": { status: 409, body: { error: { code: "course_progress_damaged", message: "The saved progress could not be read." } } } });
+    open(`/courses/${COURSE}/review`);
+    expect(await screen.findByText("The saved progress could not be read.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 
   it("says when there is nothing to review", async () => {
