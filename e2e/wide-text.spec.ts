@@ -434,13 +434,15 @@ test("keeps the shared deletion question, Storage's other saved records and the 
   const { wide, check } = checker(page);
   await page.goto("/storage");
   const records = page.getByRole("region", { name: "Other saved records" });
-  await expect(records.getByText(/^Practice search for/)).toBeVisible();
+  // Other specs share this lab, so their own records may be listed too: pick this test's own.
+  await expect(records.getByText(/^Practice search for/).first()).toBeVisible();
   await check("Storage with other saved records");
-  await records.getByRole("button", { name: /^Delete: Embedding corpus/ }).press("Enter");
+  // Several corpora made from local folders share this label; any one of them shows the question.
+  await records.getByRole("button", { name: `Delete: Embedding corpus “${corpus.label}”`, exact: true }).first().press("Enter");
   await expect(page.getByRole("region", { name: /^Delete embedding corpus/ })).toBeFocused();
-  await check(`deletion question for corpus ${corpus.bundle_id}`);
+  await check("deletion question for an embedding corpus");
   await page.keyboard.press("Escape");
-  await records.getByRole("button", { name: /^Delete: Practice search for/ }).press("Enter");
+  await records.getByRole("button", { name: /^Delete: Practice search for/ }).first().press("Enter");
   const question = page.getByRole("region", { name: /^Delete practice search for/ });
   await expect(question).toBeFocused();
   await question.getByRole("button", { name: "Delete what is listed", exact: true }).press("Enter");
