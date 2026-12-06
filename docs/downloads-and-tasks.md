@@ -29,6 +29,20 @@ if the disk runs low): that is still your action. **Nothing starts at start-up**
 started and have not paused or cancelled carry on when the lab starts again. A paused
 download stays paused. No font, script or analytics is ever fetched from anywhere.
 
+## Download a Hugging Face dataset from this page
+
+**Download a Hugging Face dataset** takes a Hub dataset ID (`owner/name`), a
+configuration and a split. **Plan the download** asks the Hub
+(`POST /api/downloads/hub/plan`) for that split's Parquet files: each file's size, the
+SHA-256 the Hub publishes for it at the conversion's commit, the dataset's licence and
+the total, and whether the total fits in the download location. It downloads nothing.
+A gated dataset is refused before its files are listed. **Start downloads**
+(`POST /api/downloads/hub/start`) sends the total you saw; the lab plans again and, only
+if the total is unchanged, queues one download per file, each checked against its size
+and SHA-256 when it arrives. The files are kept in Downloads. Making a dataset of their
+text is done in Datasets, which today fetches the split's files again for that dataset;
+it does not yet take files downloaded here.
+
 ## When a download is used
 
 A source up to 50 MB is fetched in one go, as before. A larger one comes through a

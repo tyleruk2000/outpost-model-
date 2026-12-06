@@ -7,6 +7,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { DownloadGroups } from "./DownloadLists";
 import { DownloadPlanPanel } from "./DownloadPlan";
 import { DownloadSettingsPanel } from "./DownloadSettings";
+import { HubDownload } from "./HubDownload";
 import { TaskList } from "./TaskList";
 import { useDownloadsOverview } from "./queries";
 import "./downloads.css";
@@ -22,6 +23,7 @@ export function DownloadsOverview() {
       <TaskList />
     </div>
     {query.data && <>
+      <HubDownload />
       <DownloadPlanPanel />
       <DownloadSettingsPanel lists={query.data} />
     </>}
