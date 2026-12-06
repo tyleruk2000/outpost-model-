@@ -61,7 +61,7 @@ class PendingCustody:
             self._require_registered();lease.assert_active()
             if self._sealed or lease is not self._lease:
                 raise RuntimeError('Custody registration is sealed')
-            limit = {'admit':1, 'prepare':1, 'compare':2}.get(self.kind, 0)
+            limit = {'admit':1, 'prepare':1, 'train':1, 'compare':2}.get(self.kind, 0)
             if not callable(callback) or len(self._owners) >= limit or any(item is owner for item,_ in self._owners):
                 raise ValueError('Invalid custody registration')
             self._owners.append((owner,callback));self.ever_registered+=1
@@ -101,7 +101,7 @@ def issue(worker,*,operation_id,kind,job_id,request_digest):
     from .worker import TrainingWorker
     if type(worker) is not TrainingWorker:raise ValueError("Concrete scheduler required")
     if (not isinstance(operation_id,str) or str(UUID(operation_id))!=operation_id
-            or kind not in {'scan','admit','prepare','compare'}
+            or kind not in {'scan','admit','prepare','train','compare'}
             or not isinstance(job_id,str) or not re.fullmatch('job_[0-9a-f]{32}',job_id)
             or not isinstance(request_digest,str) or not re.fullmatch('[0-9a-f]{64}',request_digest)):
         raise ValueError('Invalid pending custody identity')

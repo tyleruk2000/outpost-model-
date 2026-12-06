@@ -1,4 +1,10 @@
-"""Strict custom preparation ledger contracts, not execution authority.
+"""Strict own-examples operation ledger contracts, not execution authority.
+
+One ledger shape serves every kind in ``KINDS`` (preparation, training and the
+held-back evaluation), each with its own roles. The composite terminal's
+``preparation_revision`` field holds the operation's result revision for every
+kind (the derived preparation, the saved training result or the comparison);
+the name is kept so preparation records keep their exact earlier shape.
 
 These pure validators consume records already read through checked held handles.
 They do not scan disk, issue leases, grant permission, launch children or infer
@@ -12,6 +18,14 @@ from .qwen_launch import LaunchDescription
 
 ROLES=('prepare-train','prepare-heldout')
 KIND='qwen_examples_prepare'
+# Every own-examples operation kind: its roles in launch order, the work folder
+# under the data folder that the shared prior-job guard walks, and the scheduler
+# ticket kind that holds the heavy lease. Preparation's entry is unchanged.
+KINDS={
+    KIND:dict(roles=ROLES,root='qwen-prepare-work',ticket='prepare'),
+    'qwen_examples_train':dict(roles=('train',),root='qwen-train-work',ticket='train'),
+    'qwen_examples_evaluate':dict(roles=('evaluate-base','evaluate-tuned'),root='qwen-evaluate-work',ticket='compare'),
+}
 MAX_RECORD_BYTES=8192
 REQUEST_KEYS=frozenset(('version','kind','operation_id','reader_operation_id','job_id','examples_id',
     'examples_revision','permission_revision','effective_private','asset_revision','source_revision',
@@ -42,20 +56,27 @@ def _exact(value,keys):
 def _same(a,b):return canonical(a)==canonical(b)
 
 
+def spec(operation):
+    """The kind entry for an operation record (validated by the caller)."""
+    _require(type(operation) is dict and type(operation.get('kind')) is str and operation['kind'] in KINDS)
+    return KINDS[operation['kind']]
+
+
 def _copy(value):return json.loads(canonical(value))
 
 
 def validate_request(value):
     """All operation input fields; generated generation/revision are forbidden."""
     _exact(value,REQUEST_KEYS)
-    _require(type(value['version']) is int and value['version']==1 and value['kind']==KIND)
+    _require(type(value['version']) is int and value['version']==1 and value['kind'] in KINDS)
+    roles=KINDS[value['kind']]['roles']
     _require(_uuid(value['operation_id']) and _uuid(value['reader_operation_id'])
              and value['operation_id']!=value['reader_operation_id'])
     _require(type(value['job_id']) is str and re.fullmatch('job_[0-9a-f]{32}',value['job_id'])
              and type(value['examples_id']) is str and re.fullmatch('examples_[0-9a-f]{32}',value['examples_id']))
     _require(type(value['effective_private']) is bool and all(_hex(value[k]) for k in REVISION_KEYS))
-    _require(_same(value['expected_roles'],list(ROLES)))
-    _exact(value['inputs'],ROLES)
+    _require(_same(value['expected_roles'],list(roles)))
+    _exact(value['inputs'],roles)
     for record in value['inputs'].values():
         _exact(record,('input_sha256','input_receipt_sha256'))
         _require(all(_hex(v) for v in record.values()))
@@ -85,7 +106,7 @@ def _execution(op):return {k:op[k] for k in EXECUTION_KEYS}
 def _claim(value,op):
     _exact(value,('version','kind','owner_id','operation_id','reader_operation_id','generation','operation_revision',
                   'execution','expected_roles','inputs'))
-    _require(type(value['version']) is int and value['version']==1 and value['kind']==KIND and _hex(value['owner_id'],32))
+    _require(type(value['version']) is int and value['version']==1 and value['kind']==op['kind'] and _hex(value['owner_id'],32))
     for key in ('operation_id','reader_operation_id','generation','expected_roles','inputs'):
         _require(_same(value[key],op[key]))
     _require(value['operation_revision']==digest(op) and _same(value['execution'],_execution(op)))
@@ -102,7 +123,7 @@ def _child(value):
 def _supervisor(value,op,role,popen_called):
     _exact(value,('version','kind','role','operation_revision','execution','launch_attempted','popen_called',
                   'child_exit_confirmed','return_code','profile_revision','plan_revision','commands_completed','output_sha256'))
-    _require(type(value['version']) is int and value['version']==1 and value['kind']==KIND
+    _require(type(value['version']) is int and value['version']==1 and value['kind']==op['kind']
              and value['role']==role and value['operation_revision']==digest(op)
              and _same(value['execution'],_execution(op)) and value['launch_attempted'] is True
              and value['popen_called'] is popen_called
@@ -192,7 +213,7 @@ def _registration_failure(value,op):
     _exact(value,('version','kind','owner_id','operation_id','reader_operation_id','generation','operation_revision','outcome',
                   'constructors_started','children_created','launch_attempted','registration_closed','constructor_finished',
                   'work_handles_closed','reader_scope_closed'))
-    _require(type(value['version']) is int and value['version']==1 and value['kind']==KIND and _hex(value['owner_id'],32)
+    _require(type(value['version']) is int and value['version']==1 and value['kind']==op['kind'] and _hex(value['owner_id'],32)
              and value['operation_revision']==digest(op) and value['outcome']=='registered_before_claim_without_launch')
     for key in ('operation_id','reader_operation_id','generation'):_require(value[key]==op[key])
     for key in ('constructors_started','children_created'):_require(type(value[key]) is int and value[key]==0)
@@ -207,9 +228,9 @@ def validate_ledger(operation,records,children):
     also needs exact held-record/child identities, actual lock/process checks and
     live registered owner closure; future reads still require current permission.
     """
-    op=validate_operation(operation)
-    _require(type(records) is dict and 1<=len(records)<=10 and all(type(k) is str for k in records)
-             and type(children) is dict and len(children)<=2)
+    op=validate_operation(operation);roles=spec(op)['roles']
+    _require(type(records) is dict and 1<=len(records)<=2+4*len(roles) and all(type(k) is str for k in records)
+             and type(children) is dict and len(children)<=len(roles))
     if set(records)=={'registration-failure.json'}:
         _require(not children);_registration_failure(records['registration-failure.json'],op)
         return dict(outcome='failed',preparation_revision=None,roles_settled=0)
@@ -223,10 +244,10 @@ def validate_ledger(operation,records,children):
              and terminal['generation']==op['generation'] and terminal['reader_operation_id']==op['reader_operation_id'])
     for key in ('registration_closed','all_constructors_finished','all_children_settled','work_handles_closed','reader_scope_closed','ledger_handles_pending'):
         _require(terminal[key] is True)
-    _require(terminal['outcome'] in ('completed','failed','stopped') and type(terminal['roles']) is list and len(terminal['roles'])==2)
+    _require(terminal['outcome'] in ('completed','failed','stopped') and type(terminal['roles']) is list and len(terminal['roles'])==len(roles))
     _require(_hex(terminal['preparation_revision']) if terminal['outcome']=='completed' else terminal['preparation_revision'] is None)
     used={'composite.json','composite-terminal.json'};covered=set();successful=[];unattempted=False
-    for ordinal,role in enumerate(ROLES):
+    for ordinal,role in enumerate(roles):
         names,child,success=_role(records,children,op,cl,role,ordinal,terminal['roles'][ordinal])
         if child is None:unattempted=True
         else:
@@ -268,7 +289,7 @@ class OperationBinding:
     register/construct a native owner. Component3b's durable constructor must use
     this binding before every claim/launch/publication and keep both scopes alive.
     """
-    def __init__(self,lease,examples,operation):
+    def __init__(self,lease,examples,operation,inputs=None):
         from modellab.training.auxiliary import AuxiliaryLease
         from modellab.training.custody import PendingCustody
         from modellab.training.worker import TrainingWorker
@@ -279,6 +300,13 @@ class OperationBinding:
         self.lease=lease;self.ticket=lease.custody;self.examples=examples
         self.reader_scope=examples.access.scope;self.worker=lease.worker
         self._operation=validate_operation(operation)
+        # Preparation derives its inputs from the examples themselves. Training
+        # and evaluation inputs come from a saved preparation (and a saved
+        # adapter), so their service supplies the callable that re-derives them
+        # from the held files; it is compared with the operation at every check.
+        if self._operation['kind']==KIND:_require(inputs is None)
+        else:_require(callable(inputs))
+        self._inputs=inputs
         self.operation_revision=digest(self._operation)
         self.recheck()
 
@@ -290,7 +318,7 @@ class OperationBinding:
         op=validate_operation(self._operation);lease=self.lease;ticket=self.ticket;scope=self.reader_scope
         _require(digest(op)==self.operation_revision and lease.worker is self.worker and lease.custody is ticket
                  and ticket.worker is self.worker and lease.heavy is True
-                 and ticket.matches_lease(lease) and ticket.kind=='prepare'
+                 and ticket.matches_lease(lease) and ticket.kind==spec(op)['ticket']
                  and ticket.operation_id==op['operation_id']==lease.operation_id
                  and ticket.job_id==op['job_id'] and ticket.request_digest==op['request_revision']
                  and ticket.generation==op['generation'])
@@ -302,7 +330,8 @@ class OperationBinding:
         scope();self.examples.recheck();info=self.examples.info
         _require(info.examples_id==op['examples_id'] and info.revision==op['examples_revision']
                  and info.permission_revision==op['permission_revision'] and info.effective_private==op['effective_private']
-                 and _same(input_bindings(self.examples,op['operation_id']),op['inputs']))
+                 and _same(input_bindings(self.examples,op['operation_id']) if self._inputs is None
+                           else self._inputs(),op['inputs']))
         self.examples.recheck();scope()
         # The explicit scope callback can revoke permission. End with the real
         # reader's permission-pin verification, then only callback-free lease

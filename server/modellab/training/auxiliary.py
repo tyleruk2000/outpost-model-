@@ -120,7 +120,9 @@ def operation(worker, operation_id, cancelled, *, heavy=True, kind=None):
 @contextmanager
 def job(worker, *, operation_id, kind, check_stop):
     """Bind an admitted job's identity and cancellation to the shared worker."""
-    if kind not in {'scan', 'import', 'admit', 'prepare', 'compare'}:
+    # 'train' is own-examples Qwen training; 'export' is the chat model export's
+    # merge and convert children. Both hold the heavy slot like preparation.
+    if kind not in {'scan', 'import', 'admit', 'prepare', 'train', 'compare', 'export'}:
         raise ValueError('Unknown auxiliary job kind')
     def cancelled():
         check_stop()

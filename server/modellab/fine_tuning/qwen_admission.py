@@ -1,7 +1,10 @@
-"""Own-Qwen preparation admission records, admission hook and prior-job guard walker.
+"""Own-Qwen admission records, admission hook and prior-job guard walker.
 
 Three strict wrapper records sit beside the accepted constructor ledger in
-``data_dir/qwen-prepare-work/<operation_id>``:
+``data_dir/<work folder>/<operation_id>``, where the work folder is the
+operation kind's (``qwen_constructor.KINDS``: ``qwen-prepare-work``,
+``qwen-train-work``, ``qwen-evaluate-work``). Record kinds are prefixed with the
+operation kind, so preparation records keep their earlier names:
 
 * ``queued.json``: written with ``operation.json`` in a staged directory that is
   published by exclusive rename, after the scheduler issued the pending ticket.
@@ -30,9 +33,10 @@ from uuid import UUID, uuid4
 
 from .gpt2_assets import HeldDirectory, stamp
 from .qwen_contracts import canonical, digest
-from .qwen_constructor import validate_operation, MAX_RECORD_BYTES
+from .qwen_constructor import KINDS, spec, validate_operation, MAX_RECORD_BYTES
 
 ROOT_NAME = 'qwen-prepare-work'
+ROOTS = tuple(item['root'] for item in KINDS.values())
 OPERATION = 'operation.json'
 QUEUED = 'queued.json'
 CLOSED = 'admission-closed.json'
@@ -61,9 +65,14 @@ def _same(value, expected):
     return value
 
 
+def root_name(operation):
+    """The work folder of an operation's kind."""
+    return spec(validate_operation(operation))['root']
+
+
 def queued_record(operation):
     op = validate_operation(operation)
-    return dict(version=1, kind='qwen_examples_prepare_queued', operation_id=op['operation_id'],
+    return dict(version=1, kind=op['kind'] + '_queued', operation_id=op['operation_id'],
                 operation_revision=digest(op), request_revision=op['request_revision'],
                 generation=op['generation'], job_id=op['job_id'], issuer=ISSUER)
 
@@ -71,7 +80,7 @@ def queued_record(operation):
 def closed_record(operation, queued):
     op = validate_operation(operation)
     validate_queued(queued, op)
-    return dict(version=1, kind='qwen_examples_prepare_admission_closed', operation_id=op['operation_id'],
+    return dict(version=1, kind=op['kind'] + '_admission_closed', operation_id=op['operation_id'],
                 operation_revision=digest(op), generation=op['generation'], queued_sha256=digest(queued),
                 issuer=ISSUER)
 
@@ -79,7 +88,7 @@ def closed_record(operation, queued):
 def witness_shape(operation):
     """The exact sealed scheduler witness for this operation's ticket identity."""
     op = validate_operation(operation)
-    return dict(version=1, kind='prepare', operation_id=op['operation_id'], record_kind='job',
+    return dict(version=1, kind=spec(op)['ticket'], operation_id=op['operation_id'], record_kind='job',
                 record_identity_sha256=op['request_revision'], generation=op['generation'],
                 outcome='sealed_without_native_owner', ever_registered=0, registration_closed=True,
                 issuer=SCHEDULER_ISSUER)
@@ -89,7 +98,7 @@ def no_composite_record(operation, queued, closed, witness):
     op = validate_operation(operation)
     validate_closed(closed, op, queued)
     _same(witness, witness_shape(op))
-    return dict(version=1, kind='qwen_examples_prepare_no_composite', operation_id=op['operation_id'],
+    return dict(version=1, kind=op['kind'] + '_no_composite', operation_id=op['operation_id'],
                 operation_revision=digest(op), request_revision=op['request_revision'],
                 generation=op['generation'], queued_sha256=digest(queued), admission_sha256=digest(closed),
                 composite_registered=False, witness=witness, issuer=ISSUER)
@@ -105,7 +114,7 @@ def reconciled_record(operation, queued, closed):
     """
     op = validate_operation(operation)
     validate_closed(closed, op, queued)
-    return dict(version=1, kind='qwen_examples_prepare_reconciled', operation_id=op['operation_id'],
+    return dict(version=1, kind=op['kind'] + '_reconciled', operation_id=op['operation_id'],
                 operation_revision=digest(op), request_revision=op['request_revision'],
                 generation=op['generation'], queued_sha256=digest(queued), admission_sha256=digest(closed),
                 composite_registered=False, reason='no_durable_claim', issuer=ISSUER)
@@ -162,16 +171,18 @@ def _write_new(folder_fd, name, raw):
         os.close(fd)
 
 
-def _work_root(data_dir):
-    """The held, private qwen-prepare-work root, created once if absent."""
+def _work_root(data_dir, operation=None):
+    """The held, private work root of the operation's kind (preparation's by
+    default), created once if absent."""
+    name = ROOT_NAME if operation is None else root_name(operation)
     with HeldDirectory(data_dir) as data:
         try:
-            os.mkdir(ROOT_NAME, 0o700, dir_fd=data.fd)
+            os.mkdir(name, 0o700, dir_fd=data.fd)
             os.fsync(data.fd)
         except FileExistsError:
             pass
         data.recheck()
-    folder = HeldDirectory(Path(data_dir) / ROOT_NAME)
+    folder = HeldDirectory(Path(data_dir) / name)
     try:
         node = os.fstat(folder.fd)
         require(node.st_uid == os.getuid() and stat.S_IMODE(node.st_mode) == 0o700)
@@ -194,7 +205,7 @@ def publish_operation(data_dir, operation):
     op = validate_operation(operation)
     raw = canonical(op)
     require(len(raw) <= MAX_RECORD_BYTES)
-    with _work_root(data_dir) as root:
+    with _work_root(data_dir, op) as root:
         names = os.listdir(root.fd)
         require(op['operation_id'] not in names and len(names) < MAX_OPERATIONS)
         staging = '.staging-' + uuid4().hex
@@ -223,7 +234,7 @@ def publish_operation(data_dir, operation):
             finally:
                 with _LOCK:
                     _STAGING.discard(staging)
-    return Path(data_dir) / ROOT_NAME / op['operation_id']
+    return Path(data_dir) / root_name(op) / op['operation_id']
 
 
 def _remove_staging(root, staging, made):
@@ -287,7 +298,7 @@ def close_admission(binding):
     binding.recheck()
     op = binding.operation
     require(binding.ticket.ever_registered == 0 and not binding.ticket._sealed)
-    path = Path(binding.worker.data_dir) / ROOT_NAME / op['operation_id']
+    path = Path(binding.worker.data_dir) / root_name(op) / op['operation_id']
     admission = Admission.__new__(Admission)
     admission.closed = False
     admission.cleanup_failed = False
@@ -343,11 +354,11 @@ def publish_no_composite(binding, witness):
     from .qwen_ledger_io import LedgerFiles
     require(type(binding) is OperationBinding and type(witness) is NoNativeWitness)
     op = binding.operation
-    value = witness.record(operation_id=op['operation_id'], kind='prepare', job_id=op['job_id'],
+    value = witness.record(operation_id=op['operation_id'], kind=spec(op)['ticket'], job_id=op['job_id'],
                            request_digest=op['request_revision'])
     with _LOCK:
         require(op['operation_id'] not in _ADMITTED)
-    with LedgerFiles(Path(binding.worker.data_dir) / ROOT_NAME / op['operation_id'], op) as store:
+    with LedgerFiles(Path(binding.worker.data_dir) / root_name(op) / op['operation_id'], op) as store:
         names = store.names()
         queued = validate_queued(store.read(QUEUED), op)
         if names == {OPERATION, QUEUED}:
@@ -395,29 +406,32 @@ def check_registered_preparation(binding, composite, native):
 
 
 def inspect_prepare_work(data_fd, data_dir, budget):
-    """Aggregate prior-job check for qwen-prepare-work, sharing the caller's budget.
+    """Aggregate prior-job check for every own-examples work folder (``ROOTS``),
+    sharing the caller's budget.
 
     ``data_fd`` is the caller's held data root; its path must name the same
     directory. Each operation must be exactly queued, settled without a
-    composite, or a complete settled constructor ledger. Anything else refuses.
+    composite, or a complete settled constructor ledger, and its kind must be
+    the folder's. Anything else refuses.
     """
     try:
-        _inspect_prepare_work(data_fd, data_dir, budget)
+        for name in ROOTS:
+            _inspect_prepare_work(data_fd, data_dir, budget, name)
     except (KeyError, IndexError, AttributeError, RuntimeError, UnicodeError) as error:
         # Keep the shared guard's single refusal type for every malformed state.
         raise ValueError('invalid_qwen_admission') from error
 
 
-def _inspect_prepare_work(data_fd, data_dir, budget):
+def _inspect_prepare_work(data_fd, data_dir, budget, root_folder=ROOT_NAME):
     data = Path(os.path.realpath(data_dir))
     try:
-        node = os.stat(ROOT_NAME, dir_fd=data_fd, follow_symlinks=False)
+        node = os.stat(root_folder, dir_fd=data_fd, follow_symlinks=False)
     except FileNotFoundError:
         return
     require(stat.S_ISDIR(node.st_mode))
     with HeldDirectory(data) as held:
         require(stamp(os.fstat(held.fd))[:2] == stamp(os.fstat(data_fd))[:2])
-        with HeldDirectory(data / ROOT_NAME) as root:
+        with HeldDirectory(data / root_folder) as root:
             observed = os.fstat(root.fd)
             require(stamp(observed)[:2] == stamp(node)[:2] and observed.st_uid == os.getuid()
                     and stat.S_IMODE(observed.st_mode) == 0o700)
@@ -428,15 +442,17 @@ def _inspect_prepare_work(data_fd, data_dir, budget):
                     names.append(entry.name)
             for name in sorted(names):
                 require(_uuid(name))
-                inspect_operation(root.path / name, budget)
+                inspect_operation(root.path / name, budget, root_folder)
             current = sorted(os.listdir(root.fd))
             require(current == sorted(names))
             root.recheck()
             held.recheck()
 
 
-def inspect_operation(path, budget):
-    """One operation's recorded state: 'queued' or a settled outcome."""
+def inspect_operation(path, budget, root_folder=ROOT_NAME):
+    """One operation's recorded state: 'queued' or a settled outcome.
+
+    The operation's kind must be the one whose work folder holds it."""
     from .qwen_ledger_io import LedgerFiles, read_ledger, decode
     path = Path(path)
     pinned = HeldDirectory(path)
@@ -452,7 +468,8 @@ def inspect_operation(path, budget):
             raw = os.pread(fd, MAX_RECORD_BYTES + 1, 0)
             require(len(raw) == before.st_size and stamp(os.fstat(fd)) == stamp(before))
             operation = validate_operation(decode(raw))
-            require(canonical(operation) == raw and operation['operation_id'] == path.name)
+            require(canonical(operation) == raw and operation['operation_id'] == path.name
+                    and root_name(operation) == root_folder)
             with LedgerFiles(path, operation) as files:
                 names = files.names()
                 wrappers = {}
