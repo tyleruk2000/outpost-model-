@@ -181,7 +181,8 @@ function WorkflowRun({ record, overview, onInspect, callN }: { record: RunRecord
   useEffect(() => setSelected(first), [record.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = plan.nodes.find(n => n.id === selected);
   const detail = useRef<HTMLDivElement>(null);
-  const choose = (id: string) => { setSelected(id); requestAnimationFrame(() => detail.current?.focus()); };
+  // Focus the details at once: a delayed focus could take it from a control the person has already moved to.
+  const choose = (id: string) => { setSelected(id); detail.current?.focus(); };
   const prefix = roleOf[pattern];
   const times = prefix ? parallelTimes(record.calls, prefix) : null;
   return <div className="ag-stack">
