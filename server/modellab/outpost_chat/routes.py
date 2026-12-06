@@ -55,6 +55,15 @@ class NewSet(Strict):
 
 class NewRun(Strict):
     models: list[str] = Field(min_length=1, max_length=4)
+    warm_up: bool = False
+
+
+class ConfirmSetDeletion(Strict):
+    runs: list[str] = Field(max_length=1000)
+
+
+class ConfirmRunDeletion(Strict):
+    confirm: Literal[True]
 
 
 class Grade(Strict):
@@ -108,7 +117,7 @@ def get_set(set_id: str, request: Request):
 
 @router.post("/sets/{set_id}/runs", status_code=202)
 def start(set_id: str, body: NewRun, request: Request):
-    return _service(request).start(set_id, body.models)
+    return _service(request).start(set_id, body.models, body.warm_up)
 
 
 @router.get("/runs/{run_id}")
@@ -138,3 +147,36 @@ def evidence(run_id: str, index: int, kind: Literal["request", "response"], requ
     return Response(data, media_type="application/octet-stream", headers={
         "Content-Disposition": f'attachment; filename="comparison-{run_id[:8]}-{index}.{kind}"',
         "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+@router.get("/runs/{run_id}/warm-up/{n}/{kind}")
+def warm_up_evidence(run_id: str, n: int, kind: Literal["request", "response"], request: Request):
+    data = store.read_evidence(_service(request).data_dir, run_id, f"warmup-{n}.{kind}", store.MAX_RECORD_BYTES)
+    return Response(data, media_type="application/octet-stream", headers={
+        "Content-Disposition": f'attachment; filename="comparison-{run_id[:8]}-warm-up-{n}.{kind}"',
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+# Deleting is two steps, as elsewhere in the lab: a preview that changes nothing, then a
+# confirmation that names exactly what the preview listed.
+
+@router.get("/sets/{set_id}/delete-preview")
+def set_deletion_preview(set_id: str, request: Request):
+    return _service(request).set_deletion_preview(set_id)
+
+
+@router.post("/sets/{set_id}/delete")
+def delete_set(set_id: str, body: ConfirmSetDeletion, request: Request):
+    _service(request).delete_set(set_id, body.runs)
+    return {"deleted": True}
+
+
+@router.get("/runs/{run_id}/delete-preview")
+def run_deletion_preview(run_id: str, request: Request):
+    return _service(request).run_deletion_preview(run_id)
+
+
+@router.post("/runs/{run_id}/delete")
+def delete_run(run_id: str, body: ConfirmRunDeletion, request: Request):
+    _service(request).delete_run(run_id)
+    return {"deleted": True}

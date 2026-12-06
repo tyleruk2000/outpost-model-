@@ -11,6 +11,7 @@ from modellab.datasets.store import read_dataset
 from modellab.datasets.uploads import UPLOAD_INFO, get_upload
 from modellab.errors import LabError
 from modellab.hardware import folder_bytes
+from modellab.outpost_chat.store import total_bytes as outpost_chat_bytes
 from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
 from modellab.storage import archive_status
 from modellab.thinking.runs import disk_bytes as thinking_bytes
@@ -122,6 +123,13 @@ def _inventory(state) -> list[dict]:
     if knowledge_bytes != 0:
         items.append({"type": "knowledge", "id": "knowledge_bases", "name": "Knowledge-base evidence and thinking runs",
                       "bytes": knowledge_bytes, "archived": False})
+    try:
+        outpost_bytes = outpost_chat_bytes(state.data_dir)
+    except (OSError, LabError):
+        outpost_bytes = None
+    if outpost_bytes != 0:
+        items.append({"type": "outpost_chat", "id": "outpost_chat", "bytes": outpost_bytes, "archived": False,
+                      "name": "Outpost case sets and model comparisons"})
     return items
 
 

@@ -23,7 +23,7 @@ from modellab.knowledge.ollama_transport import endpoint
 
 from . import store
 from .context import OUTPOST_REVISION, describe, split
-from .outpost_eval import given_passages, judge, read_questions
+from .outpost_eval import Untranslatable, given_passages, judge, read_questions
 
 MAX_REQUEST_BYTES = 4 * 1024 * 1024
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
@@ -224,7 +224,8 @@ class OutpostChat:
                            "Choose turns whose model exchange finished, then freeze them again.", 422)
         record = {"version": 1, "id": uuid4().hex, "name": name, "created_at": store.now(), "cases": cases,
                   "skipped": skipped, "outpost_questions": None if questions is None else {
-                      "checkout": questions["checkout"], "files": questions["files"]}, "outpost_questions_note": rules_note}
+                      "checkout": questions["checkout"], "files": questions["files"], "git": questions["git"]},
+                  "outpost_questions_note": rules_note}
         store.save_set(self.data_dir, record)
         return record
 
@@ -254,7 +255,7 @@ class OutpostChat:
         with self._lock:
             return self._active and dict(self._active)
 
-    def start(self, set_id: str, models: list[str]) -> dict:
+    def start(self, set_id: str, models: list[str], warm_up: bool = False) -> dict:
         # The same operator attestation the knowledge-base lab needs before Ollama generates:
         # an Ollama with cloud features on could send a request off the machine.
         if os.environ.get("MODELLAB_OLLAMA_LOCAL_ONLY") != "1":
@@ -274,12 +275,15 @@ class OutpostChat:
                   "state": "running", "error": None, "address": self.address,
                   "models": [{"name": m, "digest": found[m]["digest"], "size": found[m]["size"],
                               "parameter_size": found[m]["parameter_size"], "quantization": found[m]["quantization"],
-                              "memory": None} for m in models],
-                  "results": []}
+                              "memory": None, "warm_up_result": None} for m in models],
+                  # Every case goes to the first model, then every case to the next: the order is
+                  # saved so the screen can say which requests could reuse what Ollama kept.
+                  "order": "model_by_model", "warm_up": warm_up, "results": []}
         with self._lock:
             if self._active and self._active["state"] in ("running", "stopping"):
                 raise LabError("outpost_chat_busy", "A comparison is already running.", "Wait for it or stop it.", 409)
-            self._active = {"id": record["id"], "state": "running", "done": 0, "total": len(models) * len(case_set["cases"])}
+            self._active = {"id": record["id"], "set_id": set_id, "state": "running", "done": 0,
+                            "total": len(models) * len(case_set["cases"])}
             self._stop.clear()
         store.save_run(self.data_dir, record)
         threading.Thread(target=self._run, args=(record, case_set), name="outpost-chat-replay", daemon=True).start()
@@ -294,11 +298,14 @@ class OutpostChat:
 
     def _run(self, record, case_set):
         try:
-            for model in record["models"]:
+            for n, model in enumerate(record["models"], 1):
                 now = {m["name"]: m["digest"] for m in self.installed()["models"]}
                 if now.get(model["name"]) != model["digest"]:
                     raise LabError("ollama_model_changed", f"{model['name']} changed or disappeared in Ollama during the comparison.",
                                    "Start the comparison again.", 409)
+                if record.get("warm_up"):
+                    model["warm_up_result"] = self._warm_up(record, case_set["cases"][0], n, model["name"])
+                    store.save_run(self.data_dir, record)
                 for case in case_set["cases"]:
                     if self._stop.is_set():
                         raise InterruptedError
@@ -326,6 +333,76 @@ class OutpostChat:
         row = next((r for r in running if r.get("name") == model or r.get("model") == model), None)
         return None if row is None else {"size": row.get("size"), "size_vram": row.get("size_vram"),
                                          "context_length": row.get("context_length")}
+
+    def _warm_up(self, record, case, n, model) -> dict:
+        """Ask Ollama to load the model before timing, with the first case's options and no
+        messages (Ollama's way to load a model without generating). Only when the person
+        chose it; the exact bytes both ways are kept as evidence."""
+        saved = json.loads(base64.b64decode(case["request_base64"]))
+        body = {"model": model, "messages": [], "stream": False}
+        for key in ("options", "keep_alive"):
+            if key in saved:
+                body[key] = saved[key]
+        raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        store.save_evidence(self.data_dir, record["id"], f"warmup-{n}.request", raw)
+        result = {"http_status": None, "total_ms": None, "load_duration_ms": None, "error": None}
+        sent = perf_counter()
+        received = b""
+        try:
+            with self._client() as client:
+                response = client.post("/api/chat", content=raw, headers={"Content-Type": "application/json"})
+                result["http_status"] = response.status_code
+                received = response.content[:MAX_RESPONSE_BYTES]
+            load = json.loads(received or b"{}").get("load_duration")
+            result["load_duration_ms"] = round(load / 1e6, 1) if type(load) is int else None
+        except httpx.HTTPError:
+            result["error"] = _error(not_running(self.address))
+        except ValueError:
+            result["error"] = {"code": "ollama_reply", "message": "Ollama's reply to the warm-up could not be read.", "hint": None}
+        result["total_ms"] = round((perf_counter() - sent) * 1000, 1)
+        store.save_evidence(self.data_dir, record["id"], f"warmup-{n}.response", received)
+        return result
+
+    # ---- deleting, always after a preview ----
+
+    def _require_idle(self, run_ids=(), set_id=None):
+        with self._lock:
+            active = self._active
+            if active and active["state"] in ("running", "stopping") and (active["id"] in run_ids or active.get("set_id") == set_id):
+                raise LabError("outpost_chat_busy", "A comparison of this case set is running.",
+                               "Stop it or wait for it to finish, then preview deletion again.", 409)
+
+    def _runs_of(self, set_id):
+        return [r for r in self.runs() if r["set_id"] == set_id]
+
+    def set_deletion_preview(self, set_id) -> dict:
+        record = store.load_set(self.data_dir, set_id)
+        runs = [{"id": r["id"], "created_at": r["created_at"], "models": [m["name"] for m in r["models"]],
+                 "bytes": store.run_bytes(self.data_dir, r["id"])} for r in self._runs_of(set_id)]
+        return {"id": set_id, "name": record["name"], "cases": len(record["cases"]),
+                "bytes": store.set_bytes(self.data_dir, set_id), "runs": runs}
+
+    def delete_set(self, set_id, confirmed_runs: list[str]):
+        store.load_set(self.data_dir, set_id)
+        current = sorted(r["id"] for r in self._runs_of(set_id))
+        self._require_idle(current, set_id)
+        if sorted(confirmed_runs) != current:
+            raise LabError("outpost_chat_preview_stale", "The comparisons of this case set have changed since the preview.",
+                           "Preview deletion again and confirm the listed comparisons.", 409)
+        for run_id in current:
+            store.delete_run(self.data_dir, run_id)
+        store.delete_set(self.data_dir, set_id)
+
+    def run_deletion_preview(self, run_id) -> dict:
+        record = store.load_run(self.data_dir, run_id)
+        return {"id": run_id, "set_name": record["set_name"], "created_at": record["created_at"],
+                "models": [m["name"] for m in record["models"]], "replies": len(record["results"]),
+                "bytes": store.run_bytes(self.data_dir, run_id)}
+
+    def delete_run(self, run_id):
+        store.load_run(self.data_dir, run_id)
+        self._require_idle([run_id])
+        store.delete_run(self.data_dir, run_id)
 
     def _one(self, record, case, model) -> dict:
         """Send one saved request to one model; keep the exact bytes both ways."""
@@ -395,8 +472,15 @@ class OutpostChat:
         body = json.loads(base64.b64decode(case["request_base64"]))
         given = given_passages(split(body, case["outpost_revision"])["parts"], rule["titles"])
         failure = None if result["state"] == "complete" else (result["error"] or {}).get("code", result["state"])
-        judged = judge(rule["question"], {"outcome": "answered", "text": result["reply"]["content"], "given": given,
-                                          "cut_short": result["reply"]["done_reason"] == "length", "failure": failure})
+        try:
+            judged = judge(rule["question"], {"outcome": "answered", "text": result["reply"]["content"], "given": given,
+                                              "cut_short": result["reply"]["done_reason"] == "length", "failure": failure})
+        except Untranslatable as error:
+            # Refused rather than guessed: the person grades this reply instead.
+            return {"verdict": "not-graded", "grade": None, "question_id": rule["id"], "given": len(given),
+                    "reason": f"One of the rule's patterns uses {error}, which the lab does not translate from JavaScript.",
+                    "retrieved": None, "refused": False, "asked": True,
+                    "faults": {"invented": False, "everything": False, "after_refusal": False, "none": False}}
         return {**judged, "question_id": rule["id"], "grade": VERDICT_GRADES[judged["verdict"]], "given": len(given)}
 
     def grade(self, run_id, case_id, model, grade, note):

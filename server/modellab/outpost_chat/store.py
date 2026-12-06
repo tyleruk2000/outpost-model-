@@ -138,3 +138,49 @@ def names(data_dir, *parts):
             return source.names()
     except FileNotFoundError:
         return []
+
+
+def _folder_bytes(source: Folder) -> int:
+    total = 0
+    for entry in source.scan():
+        node = entry.stat(follow_symlinks=False)
+        if entry.is_dir(follow_symlinks=False):
+            with source.folder(entry.name) as child:
+                total += _folder_bytes(child)
+        else:
+            total += node.st_size
+    return total
+
+
+def set_bytes(data_dir, set_id) -> int:
+    with folder(data_dir, "sets") as source:
+        return source.size(_check_id(set_id, "case set") + ".json") or 0
+
+
+def run_bytes(data_dir, run_id) -> int:
+    try:
+        with folder(data_dir, "runs", _check_id(run_id, "comparison")) as source:
+            return _folder_bytes(source)
+    except FileNotFoundError:
+        raise _missing("comparison") from None
+
+
+def total_bytes(data_dir) -> int:
+    """Everything kept under outpost_chat: case sets, comparisons and their evidence."""
+    try:
+        with folder(data_dir) as source:
+            return _folder_bytes(source)
+    except FileNotFoundError:
+        return 0
+
+
+def delete_run(data_dir, run_id):
+    with folder(data_dir, "runs") as source:
+        source.remove_folder(_check_id(run_id, "comparison"))
+        source.fsync()
+
+
+def delete_set(data_dir, set_id):
+    with folder(data_dir, "sets") as source:
+        source.unlink(_check_id(set_id, "case set") + ".json")
+        source.fsync()

@@ -200,3 +200,86 @@ def test_a_comparison_needs_the_operators_local_only_attestation(chat, monkeypat
     refused = lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]})
     assert refused.status_code == 403 and refused.json()["error"]["code"] == "ollama_local_only"
     assert fake.chats == []
+
+
+def make_set(lab, turns=("desk",)):
+    return lab.client.post("/api/outpost-chat/sets", json={"name": "Desk", "turns": [
+        {"session_id": "fixture-session", "turn_id": t} for t in turns]}).json()["id"]
+
+
+def test_runs_go_model_by_model_and_the_order_is_saved(chat):
+    lab, fake = chat
+    set_id = make_set(lab, ("desk", "cup"))
+    record = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b", "qwen3:1.7b"]}).json()["id"])
+    assert [(r["model"], r["case_id"]) for r in record["results"]] == [
+        ("qwen3:0.6b", "c1"), ("qwen3:0.6b", "c2"), ("qwen3:1.7b", "c1"), ("qwen3:1.7b", "c2")]
+    assert record["order"] == "model_by_model" and record["warm_up"] is False
+    assert all(m["warm_up_result"] is None for m in record["models"])
+    assert [c["model"] for c in fake.chats] == ["qwen3:0.6b", "qwen3:0.6b", "qwen3:1.7b", "qwen3:1.7b"]
+
+
+def test_a_warm_up_is_sent_only_when_asked_and_kept_as_evidence(chat):
+    lab, fake = chat
+    set_id = make_set(lab)
+    record = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs",
+                                       json={"models": ["qwen3:0.6b"], "warm_up": True}).json()["id"])
+    assert record["warm_up"] is True
+    warm = fake.chats[0]
+    assert warm["messages"] == [] and warm["model"] == "qwen3:0.6b"
+    assert warm["options"] == request("grounded_request")["options"]
+    assert len(fake.chats) == 2 and record["results"][0]["index"] == 1
+    model = record["models"][0]
+    assert model["warm_up_result"]["http_status"] == 200 and model["warm_up_result"]["total_ms"] is not None
+    sent = lab.client.get(f"/api/outpost-chat/runs/{record['id']}/warm-up/1/request").content
+    assert json.loads(sent)["messages"] == []
+
+
+def test_a_case_set_is_deleted_only_after_a_preview_of_what_goes_with_it(chat):
+    lab, fake = chat
+    set_id = make_set(lab)
+    run_id = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])["id"]
+    preview = lab.client.get(f"/api/outpost-chat/sets/{set_id}/delete-preview").json()
+    assert preview["id"] == set_id and preview["cases"] == 1 and preview["bytes"] > 0
+    assert [r["id"] for r in preview["runs"]] == [run_id] and preview["runs"][0]["bytes"] > 0
+    # Nothing was deleted by the preview.
+    assert lab.client.get(f"/api/outpost-chat/sets/{set_id}").status_code == 200
+    stale = lab.client.post(f"/api/outpost-chat/sets/{set_id}/delete", json={"runs": []})
+    assert stale.status_code == 409 and stale.json()["error"]["code"] == "outpost_chat_preview_stale"
+    assert lab.client.get(f"/api/outpost-chat/runs/{run_id}").status_code == 200
+    done = lab.client.post(f"/api/outpost-chat/sets/{set_id}/delete", json={"runs": [run_id]})
+    assert done.status_code == 200 and done.json() == {"deleted": True}
+    assert lab.client.get(f"/api/outpost-chat/sets/{set_id}").status_code == 404
+    assert lab.client.get(f"/api/outpost-chat/runs/{run_id}").status_code == 404
+    assert lab.client.get("/api/outpost-chat").json()["sets"] == []
+
+
+def test_one_comparison_is_deleted_after_its_preview_and_its_case_set_stays(chat):
+    lab, _ = chat
+    set_id = make_set(lab)
+    run_id = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])["id"]
+    preview = lab.client.get(f"/api/outpost-chat/runs/{run_id}/delete-preview").json()
+    assert preview["id"] == run_id and preview["replies"] == 1 and preview["bytes"] > 0
+    assert lab.client.post(f"/api/outpost-chat/runs/{run_id}/delete", json={}).status_code == 422
+    assert lab.client.post(f"/api/outpost-chat/runs/{run_id}/delete", json={"confirm": True}).json() == {"deleted": True}
+    assert lab.client.get(f"/api/outpost-chat/runs/{run_id}").status_code == 404
+    assert lab.client.get(f"/api/outpost-chat/sets/{set_id}").status_code == 200
+
+
+def test_a_running_comparison_cannot_be_deleted(chat):
+    lab, _ = chat
+    set_id = make_set(lab)
+    service = lab.app.state.outpost_chat
+    with service._lock:
+        service._active = {"id": "f" * 32, "state": "running", "done": 0, "total": 1, "set_id": set_id}
+    refused = lab.client.post(f"/api/outpost-chat/sets/{set_id}/delete", json={"runs": []})
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "outpost_chat_busy"
+    with service._lock:
+        service._active = None
+
+
+def test_storage_lists_the_copies_of_recorded_requests(chat):
+    lab, _ = chat
+    make_set(lab)
+    items = lab.client.get("/api/storage").json()["items"]
+    row = next(i for i in items if i["type"] == "outpost_chat")
+    assert row["bytes"] > 0 and "Outpost" in row["name"]
