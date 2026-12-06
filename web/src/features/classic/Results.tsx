@@ -9,6 +9,7 @@ import { SignedBars } from "../../components/SignedBars";
 import { TableScroll } from "../../components/TableScroll";
 import { duration, figure, percent, sigmoid, treePath, visible, type FitResult, type Held, type HeldRow } from "./api";
 import { question, TreeDrawing, TreeOutline } from "./TreeDiagram";
+import { formatCount } from "../../components/format";
 
 const yesNo = (target: number) => target ? "yes" : "no";
 const loss = (yes: number, target: number) => -Math.log(target ? yes : 1 - yes);
@@ -37,12 +38,12 @@ function TableSection({ data }: { data: FitResult }) {
     <h2 id="classic-table-heading">1. The table every model learns from</h2>
     <p>A <GlossaryTerm term="Feature">feature</GlossaryTerm> is a column of numbers describing each example; the <GlossaryTerm term="Target">target</GlossaryTerm> is the answer to learn. Here every row is one position in your training text. Its five features describe only the pieces <em>before</em> that position, and its target says whether the next piece starts a word (1) or not (0). Learning answers from rows like these is <GlossaryTerm term="Supervised learning">supervised learning</GlossaryTerm>.</p>
     <dl className="classic-facts">
-      <div><dt>Training rows</dt><dd>{t.train_rows.toLocaleString()}</dd></div>
-      <div><dt>Rows whose answer is yes</dt><dd>{t.train_yes.toLocaleString()} ({percent(t.train_yes / t.train_rows)})</dd></div>
+      <div><dt>Training rows</dt><dd>{formatCount(t.train_rows)}</dd></div>
+      <div><dt>Rows whose answer is yes</dt><dd>{formatCount(t.train_yes)} ({percent(t.train_yes / t.train_rows)})</dd></div>
       <div><dt>Held-back rows</dt><dd>{t.held_rows}</dd></div>
       <div><dt>Vocabulary entries that start a word</dt><dd>{data.word_start_ids} of {data.vocab_size}</dd></div>
     </dl>
-    <p>Source: {data.dataset_name ?? data.dataset_id}, {data.tokeniser_type} tokeniser, the IDs of count model <Link to={`/ngram/${data.model_id}`}>{data.model_id.slice(0, 8)}</Link>, rechecked against their fingerprints just now. {t.train_capped ? `The training split has ${t.train_tokens.toLocaleString()} tokens; the table uses its first ${t.max_train_rows.toLocaleString()} positions so a fit stays quick on one CPU thread.` : `Every position of the ${t.train_tokens.toLocaleString()}-token training split is a row.`} The held-back rows are positions 1 to {t.held_rows} of the validation split: the same positions Score N-gram uses.</p>
+    <p>Source: {data.dataset_name ?? data.dataset_id}, {data.tokeniser_type} tokeniser, the IDs of count model <Link to={`/ngram/${data.model_id}`}>{data.model_id.slice(0, 8)}</Link>, rechecked against their fingerprints just now. {t.train_capped ? `The training split has ${formatCount(t.train_tokens)} tokens; the table uses its first ${formatCount(t.max_train_rows)} positions so a fit stays quick on one CPU thread.` : `Every position of the ${formatCount(t.train_tokens)}-token training split is a row.`} The held-back rows are positions 1 to {t.held_rows} of the validation split: the same positions Score N-gram uses.</p>
     <TableScroll label="The first 20 training rows"><table className="data-table classic-preview">
       <caption>The first {t.preview.length} training rows, with the text they came from (␣ is a space, ↵ a new line)</caption>
       <thead><tr><th scope="col">Position</th><th scope="col">Piece before that</th><th scope="col">Previous piece</th>
@@ -69,7 +70,7 @@ function LogisticSection({ data, row }: { data: FitResult; row: HeldRow }) {
   const chance = sigmoid(score);
   return <section className="classic-section" aria-labelledby="classic-logistic-heading">
     <h2 id="classic-logistic-heading">2. Logistic regression: one weight per column</h2>
-    <p><GlossaryTerm term="Logistic regression">Logistic regression</GlossaryTerm> multiplies each column by a weight, adds the products and a bias to get a score, and squashes the score into a chance with the <GlossaryTerm term="Sigmoid">sigmoid</GlossaryTerm>, 1 ÷ (1 + e<sup>−score</sup>). Training started every weight at 0 (every chance 50%) and took {l.losses.length - 1} steps of gradient descent, each moving every weight a little in the direction that lowers the <GlossaryTerm term="Log loss">log loss</GlossaryTerm> on all {data.table.train_rows.toLocaleString()} training rows. The lab’s GPT is also trained by moving its weights against the gradient of a log loss, but with the <GlossaryTerm term="AdamW">AdamW</GlossaryTerm> optimiser, on batches of windows rather than every row at once, and with far more weights than five.</p>
+    <p><GlossaryTerm term="Logistic regression">Logistic regression</GlossaryTerm> multiplies each column by a weight, adds the products and a bias to get a score, and squashes the score into a chance with the <GlossaryTerm term="Sigmoid">sigmoid</GlossaryTerm>, 1 ÷ (1 + e<sup>−score</sup>). Training started every weight at 0 (every chance 50%) and took {l.losses.length - 1} steps of gradient descent, each moving every weight a little in the direction that lowers the <GlossaryTerm term="Log loss">log loss</GlossaryTerm> on all {formatCount(data.table.train_rows)} training rows. The lab’s GPT is also trained by moving its weights against the gradient of a log loss, but with the <GlossaryTerm term="AdamW">AdamW</GlossaryTerm> optimiser, on batches of windows rather than every row at once, and with far more weights than five.</p>
     <div className="classic-pair">
       <LineChart series={[{ name: "Training log loss", points: l.losses.map((y, x) => ({ x, y })) }]} xLabel="Gradient descent step" yLabel="Log loss (nats per row)" height={220} formatY={v => figure(v, 3)} />
       <div>
@@ -115,7 +116,7 @@ function TreeSection({ data, row, depth, setDepth }: { data: FitResult; row: Hel
       </div>
       <div className="classic-detail" aria-live="polite">
         <h3>Selected box</h3>
-        <p>{chosen.feature !== null ? <>Asks “{question(chosen)}”. Splitting here lowered the training log loss of its {chosen.rows.toLocaleString()} rows by {figure(chosen.gain)} nats in total.</> : <>A leaf: {chosen.positives.toLocaleString()} of its {chosen.rows.toLocaleString()} training rows were yes, so it answers ({chosen.positives} + 1) ÷ ({chosen.rows} + 2) = {percent(chosen.value)}.</>}</p>
+        <p>{chosen.feature !== null ? <>Asks “{question(chosen)}”. Splitting here lowered the training log loss of its {formatCount(chosen.rows)} rows by {figure(chosen.gain)} nats in total.</> : <>A leaf: {formatCount(chosen.positives)} of its {formatCount(chosen.rows)} training rows were yes, so it answers ({chosen.positives} + 1) ÷ ({chosen.rows} + 2) = {percent(chosen.value)}.</>}</p>
         <h3>Worked example: position {row.position}</h3>
         <ol>{path.slice(0, -1).map(i => { const n = nodes[i]!; const yes = row.features[n.feature!]! <= n.threshold!;
           return <li key={i}>{question(n)} This row’s value is {row.features[n.feature!]}: {yes ? "yes, go left" : "no, go right"}.</li>; })}
@@ -176,7 +177,7 @@ function CompareSection({ data, row, depth }: { data: FitResult; row: HeldRow; d
       <tbody>{entries.map(e => <tr key={e.name}><th scope="row">{e.name}</th><td>{e.note}</td>
         <td className="data-table__num">{figure(e.held.log_loss)}</td><td className="data-table__num">{percent(e.held.accuracy)}</td>
         <td className="data-table__num">{e.seconds === null ? (e.name.startsWith("GPT") ? <Link to={`/runs/${gpt!.run_id}`}>see its run</Link> : "none") : duration(e.seconds)}</td>
-        <td className="data-table__num">{e.stored.toLocaleString()}</td><td className="data-table__num">{percent(e.yes)}</td></tr>)}</tbody>
+        <td className="data-table__num">{formatCount(e.stored)}</td><td className="data-table__num">{percent(e.yes)}</td></tr>)}</tbody>
     </table></TableScroll>
     <p>Fit times were measured on this computer by this fit; boosting’s includes measuring the held-back loss after every round, and the count model’s is its recorded counting time. Stored numbers are what each model keeps to make a prediction: weights, means and spreads; a tree’s questions and leaf answers; the count model’s row totals and counts; the GPT’s parameters. The answer for position {row.position} was {yesNo(row.target)}. {data.table.held_rows} rows is a small test: one row more or less right moves accuracy by {percent(1 / data.table.held_rows)}.</p>
     {!gpt && <p>No GPT was compared this time. Choose one trained on the same token IDs above and fit again.</p>}

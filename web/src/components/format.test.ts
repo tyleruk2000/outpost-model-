@@ -44,3 +44,25 @@ describe("formatLearningRate", () => {
     expect(formatLearningRate(0)).toBe("0");
   });
 });
+
+describe("no number or time written in the browser's own locale (lab-hhq.11)", () => {
+  it("finds no toLocaleString, toLocaleTimeString or toLocaleDateString call without a locale in web/src", async () => {
+    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const root = join(__dirname, "..");
+    const found: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) {
+          readFileSync(path, "utf8").split("\n").forEach((line, index) => {
+            if (/\.toLocale(?:Date|Time)?String\(\)/.test(line)) found.push(`${path.slice(root.length + 1)}:${index + 1}`);
+          });
+        }
+      }
+    };
+    walk(root);
+    expect(found).toEqual([]);
+  });
+});

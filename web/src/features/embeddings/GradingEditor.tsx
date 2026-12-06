@@ -3,6 +3,7 @@ import { type KeyboardEvent, useCallback, useContext, useEffect, useId, useRef, 
 import { ApiError } from "../../api/client";
 import { Link, UNSAFE_DataRouterContext, useBlocker } from "react-router";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
+import { formatTime } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import {
@@ -183,7 +184,7 @@ function Workspace({ data }: { data: GradingWorkspace }) {
   return <div className="corpus-stack">
     {dataRouter && <LeaveGuard when={unsaved} />}
     <div className="grading-status corpus-stack" aria-live="polite">
-      <p role="status">{state === "saved" ? (savedAt ? `Draft saved on this computer at ${new Date(savedAt).toLocaleTimeString()}.` : "No changes yet. Every grade you set is kept as a draft on this computer.")
+      <p role="status">{state === "saved" ? (savedAt ? `Draft saved on this computer at ${formatTime(savedAt)}.` : "No changes yet. Every grade you set is kept as a draft on this computer.")
         : state === "error" ? "Your last change is not saved yet." : "Saving your draft…"}</p>
       {state === "error" && <ErrorState error={saveError} retry={changedElsewhere(saveError)
         ? () => void client.invalidateQueries({ queryKey: ["embedding-grading", bundleId] })

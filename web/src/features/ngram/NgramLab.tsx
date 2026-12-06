@@ -12,6 +12,7 @@ import { Fingerprints, HeldBackScores } from "./HeldBackScores";
 import { InspectCounts } from "./InspectCounts";
 import { modelPath, modelQuery, serviceError, type Limits, type ModelEntry } from "./api";
 import "./ngram.css";
+import { formatCount } from "../../components/format";
 
 /** A short duration, readable: milliseconds below one second (0.0036 s reads 3.6 ms). */
 export function seconds(value: number): string {
@@ -64,9 +65,9 @@ function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: L
     {"error" in entry ? <ErrorState error={serviceError(entry.error)} /> : <>
       <h3>{entry.dataset_name} · {entry.order === 2 ? "bigram" : "trigram"}</h3>
       <dl className="ngram-facts">{[
-        ["Training tokens", entry.training_tokens.toLocaleString()], ["Observed histories", entry.contexts.toLocaleString()],
-        ["Distinct history–next-token pairs", entry.pairs.toLocaleString()], ["Counting time", seconds(entry.fit_seconds)],
-        ["Saved size", entry.saved_bytes.toLocaleString() + " bytes"], ["Smoothing amount", entry.alpha],
+        ["Training tokens", formatCount(entry.training_tokens)], ["Observed histories", formatCount(entry.contexts)],
+        ["Distinct history–next-token pairs", formatCount(entry.pairs)], ["Counting time", seconds(entry.fit_seconds)],
+        ["Saved size", formatCount(entry.saved_bytes) + " bytes"], ["Smoothing amount", entry.alpha],
       ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <p>{entry.order === 3 ? "Histories and distinct pairs include both one-token and two-token rows." : "Each row describes what followed one preceding token."} Repeated observations of the same next token increase its count within that row.</p>
       <p>Source <Link to={'/datasets/' + entry.dataset_id}>{entry.dataset_name}</Link>{entry.dataset_private ? " (private)" : ""} · frozen {typeLabel(entry.tokeniser_type).toLowerCase()} tokeniser <Link to={'/tokenisers/' + entry.tokeniser_id}>{entry.tokeniser_id}</Link> · {entry.vocab_size} vocabulary entries · token storage {entry.token_location_id}.</p>

@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import { figure, percent, type TreeNode } from "./api";
+import { formatCount } from "../../components/format";
 
 /** Short names for the five columns, to fit inside a drawn box. */
 export const SHORT_FEATURES = ["pieces since word start", "previous piece's length", "previous starts a word", "previous ends in a letter", "previous ends in punctuation"];
@@ -82,7 +83,7 @@ export function TreeDrawing({ nodes, path, selected, kind, label }: {
           <rect x={left} y={top} width={BOX_W} height={BOX_H} rx={4} className={classes} />
           <text x={left + 6} y={top + 15} className="classic-tree__text">{node.feature !== null ? SHORT_FEATURES[node.feature] : "leaf"}</text>
           <text x={left + 6} y={top + 29} className="classic-tree__text">{node.feature !== null ? condition(node) : kind === "value" ? `adds 0.1 × ${figure(node.value, 3)}` : `answers ${percent(node.value)}`}</text>
-          <text x={left + 6} y={top + 44} className="classic-tree__meta">{node.rows.toLocaleString()} rows{kind === "share" ? ` · ${percent(share)} yes` : ""}</text>
+          <text x={left + 6} y={top + 44} className="classic-tree__meta">{formatCount(node.rows)} rows{kind === "share" ? ` · ${percent(share)} yes` : ""}</text>
           {kind === "share" && <>
             <rect x={left + 6} y={top + 52} width={BOX_W - 12} height={6} className="classic-tree__bar-track" />
             <rect x={left + 6} y={top + 52} width={(BOX_W - 12) * share} height={6} className="classic-tree__bar" />
@@ -133,7 +134,7 @@ export function TreeOutline({ nodes, selected, onSelect, path, kind, label }: {
     const n = nodes[i]!;
     const share = n.rows ? n.positives / n.rows : 0;
     const detail = kind === "share" ? `${percent(share)} yes` : n.feature === null ? `leaf number ${figure(n.value, 3)}` : "";
-    const text = `${side}${n.feature !== null ? question(n) : "Leaf"} · ${n.rows.toLocaleString()} rows${detail ? " · " + detail : ""}${on.has(i) ? " · on the chosen row's path" : ""}`;
+    const text = `${side}${n.feature !== null ? question(n) : "Leaf"} · ${formatCount(n.rows)} rows${detail ? " · " + detail : ""}${on.has(i) ? " · on the chosen row's path" : ""}`;
     return <li key={i} role="treeitem" aria-level={n.depth + 1} aria-selected={i === current} aria-expanded={n.feature !== null ? true : undefined}
       tabIndex={i === current ? 0 : -1} ref={element => { if (element) items.current.set(i, element); else items.current.delete(i); }}
       onClick={event => { event.stopPropagation(); onSelect(i); }} onKeyDown={event => { event.stopPropagation(); keys(event); }}

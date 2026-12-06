@@ -31,6 +31,14 @@ export function formatDate(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : dates.format(date);
 }
 
+const times = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+/** A server timestamp (ISO 8601) as a local time of day: 14:05:09; the text itself if it cannot be read. */
+export function formatTime(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : times.format(date);
+}
+
 /** The length of `text` in characters (code points), as the server's `len()` counts it. */
 export function charCount(text: string): number {
   let count = 0;

@@ -4,6 +4,7 @@ import { ErrorState } from "../../components/StateViews";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { type AddSource } from "./SourceFields";
 import { NotesSnapshot } from "./NotesSnapshot";
+import { formatCount } from "../../components/format";
 
 type Entry = { path: string; bytes: number; selectable: boolean; reason: string | null };
 type Preview = { name: string; entries: Entry[] };
@@ -72,7 +73,7 @@ export function ArchiveUpload({ id, onAdd, onDone, onPendingChange }: { id: stri
               checked={selected.has(item.path)} onChange={() => setSelected(current => {
                 const next = new Set(current); if (next.has(item.path)) next.delete(item.path); else next.add(item.path); return next;
               })} /> : "—"}</td>
-            <th scope="row" id={`${rowId}-${index}`}>{item.path}</th><td>{item.bytes.toLocaleString()}</td><td>{item.reason ?? "Available; text checked when dataset is made"}</td>
+            <th scope="row" id={`${rowId}-${index}`}>{item.path}</th><td>{formatCount(item.bytes)}</td><td>{item.reason ?? "Available; text checked when dataset is made"}</td>
           </tr>)}</tbody></table>
       </div></>}
       <details><summary>ZIP size limits</summary><p>Up to 50 MB uploaded, 2,048 entries, 16 MiB per file and 64 MiB expanded in total. Very highly compressed archives, encrypted files and unsafe paths are refused. For larger exports, unzip locally and use a folder source.</p></details>
