@@ -45,7 +45,11 @@ def tokeniser_ready(state, params: TokeniserParams) -> dict:
                 "found": {"kind": "tokeniser", "id": found.id, "type": found.type, "vocab_size": found.vocab_size}}
     if wanted:
         sizes = ", ".join(f"{tok.vocab_size:,}" for tok in wanted[:5])
-        return {"passed": False, "says": f"No {asked} yet. The {kind or 'ready'} tokenisers here have vocabularies of {sizes}."}
+        says = f"No {asked} yet. The {kind or 'ready'} tokenisers here have vocabularies of {sizes}."
+        if params.type == "bpe" and params.vocab_size is not None and all(tok.vocab_size < params.vocab_size for tok in wanted):
+            # bpe.py BPETokeniser.train stops early once no pair of neighbouring pieces occurs twice.
+            says += " Byte-pair fitting stops early when no pair of neighbouring pieces occurs twice, so a short text gives fewer entries than asked: fit it on a longer dataset, such as the built-in sample."
+        return {"passed": False, "says": says}
     return {"passed": False, "says": f"No {asked} yet."}
 
 

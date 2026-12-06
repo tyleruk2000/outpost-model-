@@ -269,7 +269,7 @@ def test_check_tokeniser_ready(lab):
     dataset = make_dataset(lab)
     fit_bpe_tokeniser(lab, dataset, 280)
     wrong_size = run_check(lab, "tokeniser_ready", params)
-    assert wrong_size["passed"] is False and "280" in wrong_size["says"]
+    assert wrong_size["passed"] is False and "280" in wrong_size["says"] and "stops early" in wrong_size["says"]
     fit_bpe_tokeniser(lab, dataset, 300)
     assert run_check(lab, "tokeniser_ready", params)["passed"] is True
     with pytest.raises(ValueError):

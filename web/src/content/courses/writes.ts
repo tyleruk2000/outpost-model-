@@ -105,7 +105,7 @@ export const writesCourse = {
                 task: "On the Tokenisers screen, press New tokeniser, choose your dataset, set Tokeniser type to Byte-pair and Vocabulary size to 300, then press Make tokeniser. Come back when it says ready.",
                 check: { name: "tokeniser_ready", params: { type: "bpe", vocab_size: 300 } },
                 go: { href: "/tokenisers", label: "Open Tokenisers" },
-                hint: "The size box starts at 1,024. Change it to 300 before pressing Make tokeniser.",
+                hint: "The size box starts at 1,024: change it to 300. Choose the dataset made from the built-in sample; a very short text can run out of pairs to join before 300.",
                 afterwards: "Your tokeniser has 256 single bytes and 44 joined pieces it learned from the sample: 300 in all.",
               },
             },

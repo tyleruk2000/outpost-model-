@@ -122,15 +122,12 @@ test("a do-it step is recorded only when the lab holds what it asks for", async 
     const refused = await request.post(`/api/courses/${COURSE}/steps`, { data: { lesson: "text-to-tokens", step: "make-tokeniser", result: "done" } });
     expect(refused.status()).toBe(409);
     expect((await refused.json()).error.code).toBe("course_check_not_passed");
-    // Make what the step asks for, as the Tokenisers screen would.
-    let datasets: DatasetInfo[] = await (await request.get("/api/datasets")).json();
-    if (!datasets.some(item => item.status === "ready")) {
-      const made = await request.post("/api/datasets", { data: { name: "Course sample", sources: [{ type: "sample" }] } });
-      expect(made.ok(), await made.text()).toBeTruthy();
-      await expect.poll(async () => (await (await request.get("/api/datasets")).json() as DatasetInfo[]).some(item => item.status === "ready")).toBe(true);
-      datasets = await (await request.get("/api/datasets")).json();
-    }
-    const dataset = datasets.find(item => item.status === "ready")!;
+    // Make what the step asks for, as the Tokenisers screen would, on the built-in sample
+    // (another spec's short text can run out of pairs before 300 entries).
+    const made = await request.post("/api/datasets", { data: { name: "Course sample", sources: [{ type: "sample" }] } });
+    expect(made.ok(), await made.text()).toBeTruthy();
+    const dataset: DatasetInfo = await made.json();
+    await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status, { timeout: 60_000 }).toBe("ready");
     const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "bpe", vocab_size: 300 } });
     expect(fitted.ok(), await fitted.text()).toBeTruthy();
     const tokeniser: TokeniserInfo = await fitted.json();
@@ -149,15 +146,11 @@ test("a do-it step is recorded only when the lab holds what it asks for", async 
 test("the live views and a prediction read the learner's own model", async ({ page, request }, info) => {
   test.setTimeout(180_000);
   assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
-  // A short run on the sample, as the course's short training experiment makes one.
-  let datasets: DatasetInfo[] = await (await request.get("/api/datasets")).json();
-  let dataset = datasets.find(item => item.status === "ready");
-  if (!dataset) {
-    await request.post("/api/datasets", { data: { name: "Course sample", sources: [{ type: "sample" }] } });
-    await expect.poll(async () => (await (await request.get("/api/datasets")).json() as DatasetInfo[]).some(item => item.status === "ready")).toBe(true);
-    datasets = await (await request.get("/api/datasets")).json();
-    dataset = datasets.find(item => item.status === "ready")!;
-  }
+  // A short run on the built-in sample, as the course's short training experiment makes one.
+  const made = await request.post("/api/datasets", { data: { name: "Course sample for the live views", sources: [{ type: "sample" }] } });
+  expect(made.ok(), await made.text()).toBeTruthy();
+  const dataset: DatasetInfo = await made.json();
+  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status, { timeout: 60_000 }).toBe("ready");
   const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
   const tokeniser: TokeniserInfo = await fitted.json();
   await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
