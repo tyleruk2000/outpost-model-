@@ -382,8 +382,9 @@ register(Kind("thinking-steps-run", "worked-steps run", _steps_listing, working=
 
 
 # ---------------------------------------------------------------- learn-or-look-up comparisons
-# knowledge_bases/learn_lookup/<id>.json (learn_lookup/runs.py). One record nothing else
-# reads; the trained models were never written to disk, so the record is all there is.
+# knowledge_bases/learn_lookup/<id>.json (learn_lookup/runs.py), the small models' and the
+# Qwen arms' alike. One record nothing else reads; the trained models and adapters were
+# never written to disk, so the record is all there is.
 
 def _learn_lookup_listing(state, run_id: str) -> list[Item]:
     from modellab.learn_lookup.runs import load
@@ -392,7 +393,7 @@ def _learn_lookup_listing(state, run_id: str) -> list[Item]:
         raise _unknown("learn-or-look-up comparison", run_id)
     try:
         record = load(state.data_dir, run_id)
-        name = f"Learn-or-look-up comparison of {record['created_at']}"
+        name = f"Learn-or-look-up comparison of {record['created_at']}" + (" (Qwen3-0.6B)" if record.get("model") else "")
     except LabError as error:
         if error.status == 404:
             raise _unknown("learn-or-look-up comparison", run_id) from None

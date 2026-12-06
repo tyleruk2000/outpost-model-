@@ -139,8 +139,11 @@ def summary(record: dict) -> dict:
             "wall_ms": record["timing"]["wall_ms"]}
 
 
-def saved_runs(data_dir, limit: int = MAX_LISTED) -> tuple[list[dict], int]:
-    """Summaries of the newest saved records (damaged ones are left out), and how many there are."""
+def saved_runs(data_dir, limit: int = MAX_LISTED, *, model: str | None = None) -> tuple[list[dict], int]:
+    """Summaries of the newest saved records of one model (None: the lab's small models;
+    "qwen3-0.6b": the Qwen arms), damaged ones left out, and how many there are."""
+    from . import qwen
+
     try:
         with _store(data_dir) as folder:
             names = [name[:-5] for name in folder.names() if name.endswith(".json")]
@@ -149,8 +152,11 @@ def saved_runs(data_dir, limit: int = MAX_LISTED) -> tuple[list[dict], int]:
     found = []
     for name in names:
         try:
-            found.append(summary(load(data_dir, name)))
-        except LabError:
+            record = load(data_dir, name)
+            if record.get("model") != model:
+                continue
+            found.append(qwen.summary(record) if model == qwen.MODEL else summary(record))
+        except (LabError, KeyError, TypeError):
             continue
     found.sort(key=lambda item: item["created_at"], reverse=True)
     return found[:limit], len(found)
@@ -284,23 +290,23 @@ def compare(recipe: arms.Recipe, *, check_stop, stage) -> dict:
     }
 
 
-def qwen_status(data_dir) -> dict:
-    """Whether the float Qwen3-0.6B bundle has been admitted into this lab's data folder.
+def qwen_status(data_dir, chat_runs=None) -> dict:
+    """Whether the Qwen arms can run here (learn_lookup/qwen.py status), with their saved runs."""
+    from . import qwen
 
-    Only the receipt's presence is checked here, not the 1.5 GB of files: the chat-tuning
-    lesson checks those when it uses them. Either way the Qwen arms cannot run yet."""
-    from modellab.tuning.chat_assets import COLLECTION
-    from modellab.tuning.chat_lesson_contract import ASSET_REVISION
-
-    present = (data_dir / COLLECTION / ASSET_REVISION / "receipt.json").is_file()
-    return {"bundle_present": present, "revision": ASSET_REVISION, "runnable": False}
+    listed, total = saved_runs(data_dir, MAX_LISTED, model=qwen.MODEL)
+    return {**qwen.status(data_dir, chat_runs), "arms": qwen.ARMS, "before": list(qwen.BEFORE),
+            "after": list(qwen.AFTER), "stages": list(qwen.STAGES), "runs": listed, "runs_total": total}
 
 
 class LearnLookupRuns:
     """One background comparison at a time, with its stage for the screen and a Stop."""
 
-    def __init__(self, data_dir, knowledge, recipe: arms.Recipe | None = None):
+    def __init__(self, data_dir, knowledge, recipe: arms.Recipe | None = None, chat_runs=lambda: None):
         self.data_dir = data_dir
+        # The chat-tuning run service (tuning/chat_run.py), which owns every native Qwen
+        # child; a callable, because a data reset replaces it.
+        self.chat_runs = chat_runs
         self.recipe = recipe or arms.Recipe()
         self._knowledge = knowledge
         self._lock = threading.Lock()
@@ -315,11 +321,42 @@ class LearnLookupRuns:
     def start(self, seed: int = 0) -> dict:
         """Start a comparison with `seed` in the background once it holds the work lease, or raise why not."""
         recipe = replace(self.recipe, seed=seed)
+        return self._launch("small", seed, lambda check, stage: compare(recipe, check_stop=check, stage=stage))
+
+    def start_qwen(self, seed: int = 0) -> dict:
+        """Start the Qwen arms with `seed`, or raise why they cannot run here."""
+        from modellab.tuning.chat_assets import read_receipt
+        from modellab.tuning.chat_ownership import assert_jobs_settled
+        from modellab.tuning.chat_run import JOBS
+        from . import qwen
+
+        recipe = replace(self.recipe, seed=seed)
+        chat_runs = self.chat_runs()
+        gate = qwen.status(self.data_dir, chat_runs)
+        if not gate["runnable"]:
+            raise LabError("learn_lookup_qwen_unavailable", "The Qwen arms cannot run here yet.",
+                           gate["reason"] or "Verify the float Qwen3-0.6B bundle on Train, Chat tuning, Set up, then try again.", 409)
+
+        def body(check, stage):
+            # Every earlier native job must have a record that its child ended, and the
+            # shared model slot must be free (NativeWorker takes it), before this child starts.
+            assert_jobs_settled(self.data_dir)
+            receipt = read_receipt(self.data_dir)
+            native = chat_runs.allocate_native(receipt, check, job_parent=self.data_dir / JOBS, role="notes")
+            try:
+                result = qwen.compare(native, recipe, check_stop=check, stage=stage)
+            finally:
+                chat_runs.reap_native(native)
+            receipt.recheck(check)
+            return result
+        return self._launch("qwen", seed, body)
+
+    def _launch(self, kind: str, seed: int, body) -> dict:
         job_id = uuid4().hex
         stop = threading.Event()
         admitted = threading.Event()
-        job = {"id": job_id, "state": "running", "stage": "checking", "done": None, "total": None, "seed": seed,
-               "started_at": _now(), "run_id": None, "error": None}
+        job = {"id": job_id, "kind": kind, "state": "running", "stage": "checking", "done": None, "total": None,
+               "seed": seed, "started_at": _now(), "run_id": None, "error": None}
 
         def stage(name, done=None, total=None):
             with self._lock:
@@ -333,8 +370,8 @@ class LearnLookupRuns:
                 if stop.is_set():
                     raise StopRequested()
 
-            body = compare(recipe, check_stop=check, stage=stage)
-            record = {"version": VERSION, "id": job_id, "created_at": job["started_at"], **body}
+            result = body(check, stage)
+            record = {"version": VERSION, "id": job_id, "created_at": job["started_at"], **result}
             return save(self.data_dir, record)
 
         def thread():

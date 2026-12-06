@@ -29,7 +29,7 @@ def overview(request: Request):
             "questions": lesson.questions(), "kinds": list(lesson.KINDS),
             "recipe": asdict(runs.recipe), "arms": ARMS, "before": list(BEFORE), "after": list(AFTER),
             "stages": list(STAGES), "runs": listed, "runs_total": total, "active": runs.active(),
-            "qwen": qwen_status(request.app.state.data_dir)}
+            "qwen": qwen_status(request.app.state.data_dir, runs.chat_runs())}
 
 
 class StartRun(BaseModel):
@@ -43,6 +43,13 @@ class StartRun(BaseModel):
 def start(request: Request, body: StartRun | None = None):
     """Start one comparison: train the small models, ask every question, save the record."""
     return JSONResponse(_runs(request).start(seed=(body or StartRun()).seed), status_code=202)
+
+
+@router.post("/qwen-runs")
+def start_qwen(request: Request, body: StartRun | None = None):
+    """Start the Qwen arms: one sandboxed child answers with the float Qwen3-0.6B base, trains
+    adapters on the notes and asks every question; the record is saved like the small models'."""
+    return JSONResponse(_runs(request).start_qwen(seed=(body or StartRun()).seed), status_code=202)
 
 
 @router.get("/jobs/{job_id}")

@@ -357,7 +357,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.knowledge_ollama = OllamaProvider()
     app.state.thinking_runs = ThinkingRuns(data_dir, app.state.knowledge)
     app.state.thinking_steps = StepsRuns(data_dir, app.state.knowledge)
-    app.state.learn_lookup_runs = LearnLookupRuns(data_dir, app.state.knowledge)
+    app.state.learn_lookup_runs = LearnLookupRuns(data_dir, app.state.knowledge,
+                                                  chat_runs=lambda: getattr(app.state, "chat_runs", None))
     app.state.debugger_jobs = make_capture_jobs(data_dir)
     app.state.projection_jobs = make_projection_jobs(data_dir)
     app.state.prompt_work = PromptWork(data_dir)
