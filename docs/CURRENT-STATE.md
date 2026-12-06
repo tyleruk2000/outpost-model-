@@ -274,9 +274,11 @@ the code and its tests, not seen.
   the float Qwen3-0.6B bundle (base alone, a LoRA adapter trained on the notes, with
   retrieval, and after the change) run in a separate sandboxed child
   (`examples/standard_tools/chat_notes`, its own lock `runtime/chat_notes`) behind the chat
-  model lesson's setup. They run only on the measured Apple M2 Max with macOS 15.6.1. The lesson uses its authored notes only, not a person's own notes snapshots. Trained
-  further on the notes, C and the retrained copy mostly write fragments of them, so
-  neither wrote the changed fact in ten measured runs; the guide says why.
+  model lesson's setup. They run only on the measured Apple M2 Max with macOS 15.6.1. The lesson uses its authored notes only, not a person's own notes snapshots. On the
+  small models, C and the retrained copy, trained further on the notes, mostly write
+  fragments of them, so neither wrote the changed fact in ten measured runs. On Qwen the
+  adapter kept the old fact, and a fresh adapter trained on snapshot 2 wrote the new one
+  in all five measured seeds; the guide gives both.
 - **The beginner path, partly done.** "Show less by default" is done only on Train →
   A run of your own (settings, the memory breakdown and code one action away); Agents,
   One step and Storage still show everything. The glossary-at-first-use check
