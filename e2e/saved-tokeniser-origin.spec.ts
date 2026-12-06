@@ -40,7 +40,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   await page.getByRole("combobox", { name: "Dataset" }).selectOption(datasetId);
   await page.getByRole("spinbutton", { name: "Vocabulary size" }).fill("272");
   await page.getByRole("button", { name: "Make tokeniser", exact: true }).click();
-  const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "Two field notes", exact: true }) });
+  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Byte-pair · Two field notes", exact: true }) });
   await expect(row.getByRole("cell", { name: "Ready" })).toBeVisible();
   const fittingRequests: unknown[] = [];
   page.on("request", request => {
