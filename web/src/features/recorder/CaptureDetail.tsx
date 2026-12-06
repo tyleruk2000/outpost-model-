@@ -12,7 +12,7 @@ import { sessionPath, useDetail, useResult } from "./queries";
 import type { Detail, Exchange, RecorderStatus } from "./types";
 
 const stages: [Stage, string][] = [["question", "Question"], ["passages", "Supplied passages"],
-  ["messages", "Messages and tools"], ["rounds", "Ollama exchanges"], ["answer", "Outpost answer"]];
+  ["messages", "Messages and tools"], ["rounds", "Ollama exchanges"], ["answer", "Outpost answer"], ["context", "What was in the context"]];
 
 /** Compare generation with generation in manifest order. Discovery has its own evidence and is never counted as a model round. */
 function protocolHistory(capture: Detail["capture"], selectedTurn: string) {
@@ -56,7 +56,8 @@ function Inspector({ detail, live }: { detail: Detail; live: boolean }) {
   const stage = setup ? "rounds" : stages.find(([key]) => key === selectedStage)?.[0] ?? "question";
   const exchanges = capture.exchanges.filter(x => setup ? x.phase === "setup" : x.phase === "turn" && x.turn_id === turnId);
   const eid = params.get("exchange");
-  const x = eid ? exchanges.find(e => e.id === eid) : exchanges[stage === "answer" ? exchanges.length - 1 : 0];
+  // The answer and the context view start from the turn's last exchange: the request that produced the reply.
+  const x = eid ? exchanges.find(e => e.id === eid) : exchanges[stage === "answer" || stage === "context" ? exchanges.length - 1 : 0];
   const indexed = !!turn && !!session.confirmed_turn_ids?.includes(turn.id);
   const result = useResult(capture.id, turnId, indexed, live);
   const answer = result.data?.message ? result.data : turn?.outpost_result?.message ? turn.outpost_result : result.data ?? turn?.outpost_result;

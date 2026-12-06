@@ -1,0 +1,164 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, it, vi } from "vitest";
+import { fakeEventSource, fakeFetch, type Routes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
+import { renderWithApp } from "../../test/render";
+import { RecorderScreen } from "../recorder/RecorderScreen";
+import contextFixture from "./context.test.json";
+import type { Run } from "./types";
+
+vi.mock("../guides/GuideDiagram", () => ({ GuideDiagram: () => <figure>Offline boundary diagram</figure> }));
+const rec = "/api/recorder";
+const oc = "/api/outpost-chat";
+const eid = "38a47ab471524bb2a01500ea11cfc24e";
+const created = "2026-12-06T03:00:00Z";
+const summary = { id: "s1", created_at: created, state: "idle", active_turn_id: null, turn_count: 2, exchange_count: 2,
+  metadata: { model: "qwen3:0.6b", source_revision: "2ff2e7f16f9c621bedce2c154d15fdc171b2ce92" } };
+const exchange = { id: eid, turn_id: "desk", phase: "turn", method: "POST", path: "/api/chat", protocol: "native", created_at: created,
+  request_bytes: 3000, response_bytes: 200, state: "complete", status: 200, elapsed_ms: 10, first_byte_ms: 5, error: null,
+  stop_reason: "stop", usage: { prompt_eval_count: 555, eval_count: 14 }, backend_timings_ns: {} };
+const turns = [{ id: "desk", question: "When does the return desk open on Fridays?", state: "complete", started_at: created, finished_at: created, outpost_result: null },
+  { id: "tools", question: "How many tools can a member borrow?", state: "complete", started_at: created, finished_at: created, outpost_result: null }];
+const detail = { capture: { ...summary, turns, exchanges: [exchange, { ...exchange, id: "e2", turn_id: "tools" }] },
+  session: { session_id: "s1", documents: [], turns: {}, confirmed_turn_ids: [] } };
+const status = { setup: { source_revision: "x", capture_root: "/c", prepared: {}, missing_prepared_assets: [] },
+  runtime: { state: "stopped", session_id: null, isolation: null, error: null }, history: [summary], operation: null };
+const body = (text: string) => ({ total_bytes: text.length, shown_bytes: text.length, truncated: false, base64: btoa(text) });
+const caseSet = { id: "set1", name: "Desk", created_at: created, skipped: [], outpost_questions: null, outpost_questions_note: null,
+  cases: [{ id: "c1", session_id: "s1", turn_id: "desk", exchange_id: eid, question: "When does the return desk open on Fridays?",
+    recorded_model: "qwen3:0.6b", recorded_digest: null, outpost_revision: "x", request_sha256: "a".repeat(64), request_bytes: 3000,
+    settings: { options: {}, think: null, stream: true, tools: 1, truncate: false, shift: false }, recorded_usage: {}, passages: 2,
+    outpost_rule: { id: "desk-friday", question: { id: "desk-friday", question: "When does the return desk open on Fridays?",
+      answered_by: { document: "morrow", heading: "Return desk" }, why: null, says: [], must_not_say: [] } } },
+  { id: "c2", session_id: "s1", turn_id: "tools", exchange_id: "e2", question: "How many tools can a member borrow?", recorded_model: "qwen3:0.6b",
+    recorded_digest: null, outpost_revision: "x", request_sha256: "b".repeat(64), request_bytes: 2000,
+    settings: { options: {}, think: false, stream: true, tools: 1, truncate: null, shift: null }, recorded_usage: {}, passages: 0, outpost_rule: null }] };
+const reply = (content: string) => ({ content, thinking: "", tool_calls: [], done: true, done_reason: "stop", usage: { prompt_eval_count: 555, eval_count: 12 },
+  timings_ns: { load_duration: 5e8 }, first_token_ms: 300, first_answer_ms: 300, error: null });
+const result = (index: number, case_id: string, model: string, content: string, grade: Run["results"][number]["outpost_grade"]) => ({
+  index, case_id, model, state: "complete", error: null, http_status: 200, request_sha256: "c".repeat(64), request_bytes: 3000, response_bytes: 300,
+  first_byte_ms: 290, total_ms: 900, reply: reply(content), outpost_grade: grade });
+const verdict = (v: string, g: string | null, retrieved: boolean) => ({ verdict: v, grade: g, question_id: "desk-friday", retrieved, refused: v === "missed",
+  faults: { invented: false, everything: false, after_refusal: false, none: false }, given: 2 }) as Run["results"][number]["outpost_grade"];
+const run: Run = { id: "run1", set_id: "set1", set_name: "Desk", created_at: created, state: "complete", address: "http://127.0.0.1:11434", error: null,
+  models: [{ name: "qwen3:0.6b", digest: "d".repeat(64), size: 5e8, parameter_size: "0.6B", quantization: "Q4_K_M", memory: { size: 1.3e9, size_vram: 1.3e9, context_length: 8192 } },
+    { name: "qwen3:1.7b", digest: "e".repeat(64), size: 1.4e9, parameter_size: "1.7B", quantization: "Q4_K_M", memory: null }],
+  results: [result(1, "c1", "qwen3:0.6b", "It opens at 16:30 [1].", verdict("correct", "right", true)),
+    result(2, "c2", "qwen3:0.6b", "Three tools.", null),
+    result(3, "c1", "qwen3:1.7b", "The sources do not answer this.", verdict("missed", "wrong", true)),
+    result(4, "c2", "qwen3:1.7b", "One tool.", null)] as Run["results"],
+  person_grades: {}, progress: null };
+
+function open(routes: Routes, path: string) {
+  const requests = fakeFetch({ [rec]: { body: status }, [`${rec}/sessions/s1`]: { body: detail }, ...routes });
+  renderWithApp(<RecorderScreen />, { path });
+  return requests;
+}
+beforeEach(fakeEventSource);
+
+it("shows the context stage loading, then each part with Ollama's count and the lab's, and opens a part by keyboard", async () => {
+  let release: (value: unknown) => void = () => undefined;
+  const pending = new Promise(resolve => { release = resolve; });
+  open({ [`${oc}/context/s1/${eid}`]: async () => { await pending; return { body: contextFixture }; },
+    [`${rec}/sessions/s1/exchanges/${eid}/request`]: { body: body("{}") }, [`${rec}/sessions/s1/exchanges/${eid}/response`]: { body: body("{}") } },
+  "/recorder?session=s1&turn=desk&stage=context");
+  expect(await screen.findByText("Reading the request and the model’s tokeniser…")).toBeVisible();
+  release(null);
+  const reported = await screen.findByText("Reported by Ollama", { exact: false });
+  expect(reported.closest("div")).toHaveTextContent("555");
+  expect(screen.getByText(/everything but the tool definitions/).closest("div")).toHaveTextContent("384");
+  expect(screen.getByText(/Their share,\s+171 tokens/)).toBeVisible();
+  expect(screen.getByRole("img", { name: /The prompt takes 555 of 8,192 tokens/ })).toBeVisible();
+  const part = screen.getByRole("button", { name: "Passage [1] · Morrow tool library, Return desk" });
+  part.focus();
+  await userEvent.keyboard("{Enter}");
+  const heading = await screen.findByRole("heading", { name: "Passage [1] · Morrow tool library, Return desk" });
+  await waitFor(() => expect(heading).toHaveFocus());
+  expect(screen.getByLabelText("Exact text of Passage [1] · Morrow tool library, Return desk")).toHaveTextContent("16:30 on Fridays");
+  expect(screen.getByRole("list", { name: "Tokens of Passage [1] · Morrow tool library, Return desk" })).toBeVisible();
+});
+
+it("explains a context that cannot be read", async () => {
+  open({ [`${oc}/context/s1/${eid}`]: { status: 422, body: { error: { code: "outpost_chat_unreadable", message: "This saved request is not a complete chat request.", hint: "Read the raw bytes instead." } } },
+    [`${rec}/sessions/s1/exchanges/${eid}/request`]: { body: body("{}") }, [`${rec}/sessions/s1/exchanges/${eid}/response`]: { body: body("{}") } },
+  "/recorder?session=s1&turn=desk&stage=context");
+  expect(await screen.findByText("This saved request is not a complete chat request.")).toBeVisible();
+  expect(within(screen.getByRole("region", { name: "What was in the context" })).getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
+it("says sizes stay in bytes when the model's tokeniser is not available", async () => {
+  const bytesOnly = { ...contextFixture, counting: { state: "unavailable", reason: "qwen9:1b is not installed in the Ollama model folder.", tokeniser: null },
+    lab_total: null, lab_outside_tools: null, tools_derived_tokens: null, template_tokens: null, rendered: null,
+    check: { state: "not_counted" }, parts: contextFixture.parts.map(p => ({ ...p, tokens: null, token_ids: null })) };
+  open({ [`${oc}/context/s1/${eid}`]: { body: bytesOnly },
+    [`${rec}/sessions/s1/exchanges/${eid}/request`]: { body: body("{}") }, [`${rec}/sessions/s1/exchanges/${eid}/response`]: { body: body("{}") } },
+  "/recorder?session=s1&turn=desk&stage=context");
+  expect(await screen.findByText(/qwen9:1b is not installed/)).toBeVisible();
+  expect(screen.getByText(/which are not tokens/)).toBeVisible();
+  expect(screen.getAllByText("Not counted").length).toBeGreaterThan(0);
+});
+
+it("compare: empty with no captures, and the overview's error can be retried", async () => {
+  let fail = true;
+  fakeFetch({ [rec]: { body: { ...status, history: [] } },
+    [oc]: () => fail ? { status: 500, body: { error: { code: "x", message: "Overview failed", hint: "Check the server." } } }
+      : { body: { sets: [], runs: [], active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" } } });
+  renderWithApp(<RecorderScreen />, { path: "/recorder?view=compare" });
+  expect(await screen.findByText("Loading saved case sets and comparisons…")).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "No recorded turns yet" })).toBeVisible();
+  expect(await screen.findByText("Check the server.")).toBeVisible();
+  fail = false;
+  await userEvent.click(screen.getAllByRole("button", { name: "Try again" })[0]!);
+  expect(await screen.findByRole("heading", { name: "No case sets yet" })).toBeVisible();
+});
+
+it("compare: freezes ticked turns, asks Ollama only on request, and runs the chosen models", async () => {
+  const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: ["qwen3:0.6b"] }],
+    runs: [], active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };
+  const requests = open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: caseSet },
+    [`POST ${oc}/sets`]: { status: 201, body: caseSet },
+    [`${oc}/models`]: { body: { address: "http://127.0.0.1:11434", version: "0.40.16", models: [
+      { name: "qwen3:0.6b", digest: "d", size: 5e8, parameter_size: "0.6B", quantization: "Q4_K_M", family: "qwen3" },
+      { name: "qwen3:1.7b", digest: "e", size: 1.4e9, parameter_size: "1.7B", quantization: "Q4_K_M", family: "qwen3" }] } },
+    [`POST ${oc}/sets/set1/runs`]: { status: 202, body: { id: "run1", state: "running", done: 0, total: 4 } },
+    [`${oc}/runs/run1`]: { body: run } }, "/recorder?view=compare");
+  expect(await screen.findByRole("table", { name: "Cases in “Desk”" })).toBeVisible();
+  expectEveryControlExplained();
+  expect(requests.mock.calls.some(([url]) => String(url).endsWith("/models"))).toBe(false);
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Freeze turn Turn 1 · When does the return desk open on Fridays? · complete" }));
+  await userEvent.click(screen.getByRole("button", { name: "Freeze into a case set" }));
+  const frozen = requests.mock.calls.find(([url, init]) => url === `${oc}/sets` && init?.method === "POST");
+  expect(JSON.parse(String(frozen?.[1]?.body))).toEqual({ name: "Recorded Outpost questions", turns: [{ session_id: "s1", turn_id: "desk" }] });
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Case sets" })).toHaveFocus());
+  await userEvent.click(screen.getByRole("button", { name: "Find installed models" }));
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Compare model qwen3:0.6b" }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "Compare model qwen3:1.7b" }));
+  expectEveryControlExplained();
+  await userEvent.click(screen.getByRole("button", { name: "Run comparison" }));
+  const started = requests.mock.calls.find(([url, init]) => url === `${oc}/sets/set1/runs` && init?.method === "POST");
+  expect(JSON.parse(String(started?.[1]?.body))).toEqual({ models: ["qwen3:0.6b", "qwen3:1.7b"] });
+  expect(await screen.findByRole("table", { name: "Replies by case and model" })).toBeVisible();
+});
+
+it("compare: shows replies side by side, Outpost's verdicts in words, saves a person's grade and links a real gap to tuning", async () => {
+  const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
+    runs: [{ id: "run1", set_id: "set1", set_name: "Desk", created_at: created, state: "complete", models: run.models }],
+    active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };
+  const requests = open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: caseSet }, [`${oc}/runs/run1`]: { body: run },
+    [`PUT ${oc}/runs/run1/grades`]: { body: { "c2|qwen3:0.6b": { grade: "wrong", note: "", at: created } } } },
+  "/recorder?view=compare&set=set1&run=run1");
+  const table = await screen.findByRole("table", { name: "Replies by case and model" });
+  expect(within(table).getByText("Right, citing the passage")).toBeVisible();
+  expect(within(table).getByText("Said it could not, though the passage was given")).toBeVisible();
+  expect(within(table).getAllByText("Not graded yet: no Outpost rule for this question")).toHaveLength(2);
+  expectEveryControlExplained();
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Your grade c2 qwen3:0.6b" }), "wrong");
+  const graded = requests.mock.calls.find(([url, init]) => url === `${oc}/runs/run1/grades` && init?.method === "PUT");
+  expect(JSON.parse(String(graded?.[1]?.body))).toEqual({ case_id: "c2", model: "qwen3:0.6b", grade: "wrong", note: "" });
+  const gap = screen.getByRole("region", { name: "A gap worth taking further" });
+  expect(within(gap).getByText(/qwen3:1.7b on “When does the return desk open on Fridays\?”/)).toBeVisible();
+  expect(within(gap).getByRole("link", { name: "Take this gap to tuning" })).toHaveAttribute("href", "/train/chat-tuning");
+  expect(screen.getByRole("img", { name: /c1 with qwen3:0.6b: 900 milliseconds, first token at 300 milliseconds/ })).toBeVisible();
+  expect(screen.getByRole("link", { name: "exact request c1 qwen3:0.6b" })).toHaveAttribute("href", `${oc}/runs/run1/evidence/1/request`);
+});

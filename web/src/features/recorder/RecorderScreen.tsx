@@ -6,6 +6,7 @@ import { Page } from "../../components/Page";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { CaptureDetail } from "./CaptureDetail";
+import { CompareView } from "../outpostChat/CompareView";
 import { RecorderQuestion } from "./RecorderQuestion";
 import { RecorderSetup } from "./RecorderSetup";
 import { turnPath, useRecorderStatus } from "./queries";
@@ -44,7 +45,7 @@ export function RecorderScreen() {
     actions={<Link to="/guides/outpost-recorder">Recorder guide</Link>}>
     <div className="recorder">
       <nav className="rec-nav" aria-label="Recorder views">{[["setup", "Set up", "/recorder"], ["ask", "Ask Outpost", "/recorder?view=ask"],
-        ["captures", "Inspect captures", "/recorder?view=captures"]].map(([id, label, to]) =>
+        ["captures", "Inspect captures", "/recorder?view=captures"], ["compare", "Compare models", "/recorder?view=compare"]].map(([id, label, to]) =>
           <Link key={id} aria-current={view === id ? "page" : undefined} to={to!}>{label}</Link>)}</nav>
       {status.isPending && <Loading label="Loading the recorder" />}
       {status.isError && <ErrorState error={status.error} retry={() => void status.refetch()} />}
@@ -63,7 +64,7 @@ export function RecorderScreen() {
           </Explained></>}
       </div>}
         {view === "ask" ? <RecorderQuestion sid={current.runtime.state === "running" ? current.runtime.session_id ?? "" : ""} busy={busy || status.isError} submit={submit} />
-          : view === "captures" ? <CaptureDetail status={current} /> : <RecorderSetup status={current} busy={busy || status.isError} submit={submit} />}
+          : view === "captures" ? <CaptureDetail status={current} /> : view === "compare" ? <CompareView status={current} /> : <RecorderSetup status={current} busy={busy || status.isError} submit={submit} />}
       </>}
     </div>
   </Page>;

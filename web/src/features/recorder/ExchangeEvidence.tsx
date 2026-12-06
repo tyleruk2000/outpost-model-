@@ -4,10 +4,11 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { guideHref } from "../guides/guideSlugs";
 import { DataText, Facts, object } from "./Display";
 import { readReply, recognisePack, requestFields, unpack } from "./evidence";
+import { ContextView } from "../outpostChat/ContextView";
 import { bodyPath, useBody } from "./queries";
 import type { BodyPreview, Exchange } from "./types";
 
-export type Stage = "question" | "passages" | "messages" | "rounds" | "answer";
+export type Stage = "question" | "passages" | "messages" | "rounds" | "answer" | "context";
 type Size = [string, number | null];
 const encoder = new TextEncoder();
 const measurementNumber = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 6 });
@@ -124,6 +125,9 @@ export function ExchangeEvidence({ sid, x, stage, sourceRevision }: { sid: strin
       <Facts rows={[["Reported stop reason", x.stop_reason], ["Terminal model event observed", x.terminal_observed]]} />
     </>}
     {stage === "rounds" && <Measurements x={x} />}
+    {stage === "context" && (x.method === "POST" && x.path === "/api/chat"
+      ? <ContextView sid={sid} eid={x.id} />
+      : <p>The context view reads native Ollama chat requests (POST /api/chat). Choose a generation exchange from the timeline.</p>)}
     {request.data && <BodyDetails data={request.data} kind="request" sid={sid} x={x} />}
     {response.data && <BodyDetails data={response.data} kind="response" sid={sid} x={x} />}
     {x.phase === "turn" && <p>
