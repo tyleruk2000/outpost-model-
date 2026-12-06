@@ -21,7 +21,7 @@ from modellab.outpost_chat import routes as outpost_chat_routes
 from modellab.outpost_chat.replay import OutpostChat
 from modellab.recorder.service import RecorderService
 from modellab.fine_tuning import gpt2_routes, gpt2_services, gpt2_run_routes
-from modellab import access, events, reset_data, retention_host, settings, storage_routes, tasks
+from modellab import access, deletion, events, reset_data, retention_host, settings, storage_routes, tasks
 from modellab.chat import routes as chat_routes
 from modellab.config import REPO_ROOT, WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
 from modellab.datasets import encoded, export_routes
@@ -439,6 +439,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(limits_routes.router)
     app.include_router(settings.router)
     app.include_router(reset_data.router)
+    app.include_router(deletion.router)
     app.include_router(storage_routes.router)
     app.include_router(retention_preview_routes.router)
     app.include_router(locations.router)
