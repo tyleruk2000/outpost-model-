@@ -18,13 +18,16 @@ levels, leaderboards or timers. Nothing of that site's names, wording or look is
 - **A lesson** (`/courses/<course>/<lesson>?step=n`): one step per screen. A step is a
   sentence or two, a picture or a live widget, and usually one exercise. A strip of
   step marks (done, this one, later; a word with each mark) sits above it. Back and
-  Next move between steps; Next is available once the step is complete or when the
-  step has no exercise. The step is in the address, so reload and "continue where you
-  left off" land on it.
+  Next move between steps; Next is always available, so no step is a dead end, and a
+  step left undone is listed at the lesson's end. The step is in the address, so reload
+  and "continue where you left off" land on it. A lesson's live views use the newest
+  run with a saved step and its tokeniser; a lesson that makes a tokeniser of its own
+  (`Lesson.tokeniser`) uses that one. Saved progress that cannot be read is reported on
+  its course alone, kept, and deleted only from Storage.
 - **Review** (`/courses/<course>/review`): the exercises answered wrong at least once
   and not yet answered right in review, one at a time, with the same feedback.
 - **The start screen** offers **Take the guided course** (first course) as its only
-  primary action; the strip at the top of every screen follows the course (lesson
+  primary action; the strip at the top of every screen follows the first course (lesson
   n of N, Continue) instead of a separate six-step path, and the six things you make
   on the way are listed under the lesson that makes them.
 
