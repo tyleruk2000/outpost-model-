@@ -1,12 +1,13 @@
 import { expectEveryControlExplained } from "../../test/explained";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes, useLocation, useNavigate } from "react-router";
+import { createMemoryRouter, Route, RouterProvider, Routes, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMeasurement, ChatRequest, DatasetInfo, GenStep, KindInfo, RunInfo } from "../../api/types";
 import { privateModelConsentScope } from "../../components/PrivateModelConsent";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes, streamResponse } from "../../test/fakes";
-import { renderWithApp } from "../../test/render";
+import { renderWithApp, testQueryClient } from "../../test/render";
 import { ChatScreen } from "./ChatScreen";
 import { clearChatHandoff, exploreChatPath, getChatHandoff, openChatHandoff, playbackChatPath } from "./chatHandoff";
 import { pendingReply, streamReply } from "./streamReply";
@@ -1414,6 +1415,44 @@ it("keeps the server's last full UTF-8 decode after Stop and in the saved decisi
     const address = new URL(screen.getByTestId("chat-location").textContent!, "http://localhost");
     expect(address.pathname).toBe("/explore");
     expect(address.searchParams.get("reply")).toBe(getChatHandoff()?.key);
+  } finally {
+    clearChatHandoff();
+  }
+});
+
+it("keeps the live conversation on screen while the destination's code loads, and shows the frozen reply only on Back", async () => {
+  // The app's screens are lazy routes: the push to Explore waits for its code after the
+  // Chat entry is rewritten to the reply's key. That rewrite alone must not swap Chat for
+  // the frozen reply, which a person (or a test) could otherwise read and act on.
+  fakeFetch(routes({ "POST /api/chat": init => {
+    const request: ChatRequest = JSON.parse(String(init?.body));
+    return streamResponse([data(experimentPrompt(request)), data(firstDecision("A", 82)),
+      data({ done: true, text: "A", ids: [82], total_ms: 1 })]);
+  } }));
+  let arrive!: () => void;
+  const code = new Promise<void>(resolve => { arrive = resolve; });
+  const router = createMemoryRouter([
+    { path: "/chat/*", element: <><ChatScreen /><LocationReadout /></> },
+    { path: "/explore", lazy: async () => {
+      await code;
+      return { Component: () => <><p>Explore opened</p><LocationReadout /></> };
+    } },
+  ], { initialEntries: [`/chat?run=${NEW}&step=200`] });
+  render(<QueryClientProvider client={testQueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
+  try {
+    await say("Open me elsewhere");
+    await userEvent.click(await screen.findByRole("button", { name: "Explain this reply" }));
+    const region = screen.getByRole("region", { name: "Inside this reply" });
+    await userEvent.click(within(region).getByRole("button", { name: "Open this piece in Explore" }));
+    await waitFor(() => expect(router.state.navigation.location?.pathname).toBe("/explore"));
+    expect(router.state.location.search).toContain("reply=");
+    expect(screen.queryByRole("heading", { name: "Recorded reply" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send" })).toBeVisible();
+    await act(async () => arrive());
+    expect(await screen.findByText("Explore opened")).toBeVisible();
+    await act(() => router.navigate(-1));
+    expect(await screen.findByRole("heading", { name: "Recorded reply" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
   } finally {
     clearChatHandoff();
   }

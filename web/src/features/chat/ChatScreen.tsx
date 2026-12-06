@@ -24,6 +24,7 @@ import { ChatView } from "./ChatView";
 import { readChatHandoffKey, useChatHandoff } from "./chatHandoff";
 import { HistoricalChat, MissingChatHandoff } from "./HistoricalChat";
 import { PortableReplyImport } from "./PortableReplyActions";
+import { useLeavingChatReply } from "./useOpenChatReceipt";
 import "./chat.css";
 
 const TITLE = "Chat";
@@ -31,10 +32,14 @@ const LEDE = "A model you trained, continuing a conversation one token at a time
 
 export function ChatScreen() {
   const [search] = useSearchParams();
-  const returning = search.has("reply");
-  const receipt = useChatHandoff();
   const requestedReceipt = readChatHandoffKey(search);
-  const historical = receipt?.key === requestedReceipt ? receipt : null;
+  // While this reply is being opened on another screen, the address already names it; keep
+  // the live conversation until that screen arrives (Back shows the frozen reply).
+  const leaving = useLeavingChatReply();
+  const opening = requestedReceipt !== null && leaving === requestedReceipt;
+  const returning = search.has("reply") && !opening;
+  const receipt = useChatHandoff();
+  const historical = !opening && receipt?.key === requestedReceipt ? receipt : null;
   const params = readParams(search);
   const runs = useQuery<RunInfo[]>({ ...(returning ? readOnlyRunsQuery : runsQuery), enabled: !returning || !!(historical && !historical.imported) });
   const kinds = useQuery({ ...kindsQuery, enabled: !returning });
