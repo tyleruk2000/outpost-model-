@@ -133,6 +133,26 @@ describe("architecture panel", () => {
     expect(expand).toHaveFocus();
   });
 
+  it("leaves focus where the person moved it when the close event arrives late", async () => {
+    const { container } = setup({ primary });
+    await screen.findByRole("region", { name: "Architecture map" });
+    const expand = screen.getByRole("button", { name: "Expand map" });
+    const dialog = container.querySelector("dialog")!;
+    // The browser closes the dialog and returns focus at once, but queues the close event.
+    Object.assign(dialog, {
+      showModal() { dialog.open = true; },
+      close() { dialog.open = false; expand.focus(); },
+    });
+    expand.focus();
+    fireEvent.click(expand);
+    dialog.close();
+    const elsewhere = screen.getByRole("button", { name: "Inspect Layer 1" });
+    elsewhere.focus();
+    await act(() => { dialog.dispatchEvent(new Event("close")); });
+    expect(elsewhere).toHaveFocus();
+    expect(dialog).not.toHaveAttribute("open");
+  });
+
   it("explains the parameter count and weight bytes beside their displayed values", async () => {
     const user = userEvent.setup();
     setup({ primary });
