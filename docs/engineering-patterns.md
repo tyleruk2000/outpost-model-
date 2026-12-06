@@ -212,6 +212,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Needs: Docker and the recorder’s Ollama set-up.
 - Measures: Each exchange between Outpost and Ollama: the request and reply bodies, the time to the first byte and the elapsed time.
 - In the lab: One app, one model service and one person’s session, all on this computer.
+- Which tools do this at scale: [what runs this in real work](concepts/what-runs-this-in-real-work.md#7-tracing-and-evaluation).
 
 ### Checkpoints and carrying on
 
@@ -266,6 +267,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Needs: Ollama with an installed model that offers tool calling, for a new run. Saved runs open without it.
 - Measures: Saves every request and reply of a run, each tool request with the host’s verdict (ran, unknown tool, wrong arguments, not permitted, tool error), each call’s tokens and time, and whether code found the known answer.
 - In the lab: One local model in Ollama, three harmless tools on the lab’s own made-up data, fixed tasks with known answers, and a budget of calls per run. The lab’s own GPT models cannot call tools.
+- Which tools do this at scale: [what runs this in real work](concepts/what-runs-this-in-real-work.md#6-the-tool-protocol-mcp).
 
 ### Prompt chaining
 
@@ -330,6 +332,16 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Where: Agents lab → Workflows (`/agents/workflows`).
 - Measures: Saves the waiting action in the run’s record, your decision and when, the line written to the run’s own notes file, and whether it was right.
 - In the lab: The only action is writing one line to the run’s own notes file.
+
+### Durable steps
+
+**Runs here.** Save a workflow’s progress after every step, so a stopped run carries on where it stopped instead of doing every step again.
+
+- Real-world name: Durable execution.
+- Where: Agents lab → Workflows (`/agents/workflows`).
+- Measures: Each attempt’s steps marked ran or replayed, the model calls it sent, what the replayed calls cost when they first ran (tokens and time), and the lines in the notes file that carry the run’s key.
+- In the lab: One run’s journal file on this computer, interrupted inside the lab’s own process; no timers, retries with back-off, versioning or workers on other machines.
+- Which tools do this at scale: [what runs this in real work](concepts/what-runs-this-in-real-work.md#3-durable-execution).
 
 ### Guardrails
 
