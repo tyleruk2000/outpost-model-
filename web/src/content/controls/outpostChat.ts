@@ -133,7 +133,7 @@ export const outpostChatControls = {
   "outpostChat.sets.delete": {
     kind: "action",
     label: "Delete case set",
-    does: "Deletes the case set and exactly the comparisons the preview listed. If a comparison was added or removed since the preview, nothing is deleted and the preview must be read again; a running comparison of the set is refused.",
+    does: "Deletes the case set and exactly the comparisons the preview listed. If a comparison was added, removed or changed in size or replies since the preview, nothing is deleted and the preview must be read again. While a comparison of the set is running the button is off and the server refuses; a comparison cannot start while the deletion is under way.",
     undo: "Cannot be undone. The recorded session in the recorder is not changed, so the turns can be frozen again.",
     connectsOut: false,
     source: "web/src/features/outpostChat/CompareView.tsx DeleteSet; server/modellab/outpost_chat/replay.py OutpostChat.delete_set",
@@ -149,7 +149,7 @@ export const outpostChatControls = {
   "outpostChat.results.delete": {
     kind: "action",
     label: "Delete comparison",
-    does: "Deletes this comparison's saved record, grades and evidence files. The case set stays; a running comparison is refused.",
+    does: "Deletes this comparison's saved record, grades and evidence files. The case set stays. If its replies or size changed since the preview, nothing is deleted and the preview must be read again; a running comparison is refused.",
     undo: "Cannot be undone. Run the comparison again for new replies.",
     connectsOut: false,
     source: "web/src/features/outpostChat/CompareView.tsx DeleteRun; server/modellab/outpost_chat/replay.py OutpostChat.delete_run",

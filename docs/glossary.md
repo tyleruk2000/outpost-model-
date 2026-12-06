@@ -2071,7 +2071,9 @@ See [context and model comparison](concepts/context-and-comparison.md).
 
 Sending a saved request again with one field changed, here the model, so that a
 difference in the reply comes from that field or from sampling. The lab's replay also
-writes the JSON out afresh (so its bytes differ) and uses its own HTTP headers. See
+writes the JSON out afresh, which for the lab's test requests gave the recorded bytes
+apart from the model but can differ (the lab says which, per reply), and uses its own
+HTTP headers. See
 [context and model comparison](concepts/context-and-comparison.md).
 
 ### GGUF

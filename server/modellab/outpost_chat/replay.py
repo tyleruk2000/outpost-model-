@@ -70,6 +70,8 @@ def read_stream(lines, clock):
         if not line.strip():
             continue
         event = json.loads(line)
+        if not isinstance(event, dict) or not isinstance(event.get("message") or {}, dict):
+            raise ValueError("a reply line that is not a chat event")
         if event.get("error"):
             reply["error"] = str(event["error"])[:500]
         message = event.get("message") or {}
@@ -101,6 +103,9 @@ class OutpostChat:
         self.recorder = recorder
         self.transport = transport
         self._lock = threading.Lock()
+        # Held while a comparison is registered and while anything is deleted, so a deletion
+        # never removes a case set or comparison that a comparison has just started on.
+        self._custody = threading.Lock()
         self._active = None
         self._stop = threading.Event()
 
@@ -279,13 +284,15 @@ class OutpostChat:
                   # Every case goes to the first model, then every case to the next: the order is
                   # saved so the screen can say which requests could reuse what Ollama kept.
                   "order": "model_by_model", "warm_up": warm_up, "results": []}
-        with self._lock:
-            if self._active and self._active["state"] in ("running", "stopping"):
-                raise LabError("outpost_chat_busy", "A comparison is already running.", "Wait for it or stop it.", 409)
-            self._active = {"id": record["id"], "set_id": set_id, "state": "running", "done": 0,
-                            "total": len(models) * len(case_set["cases"])}
-            self._stop.clear()
-        store.save_run(self.data_dir, record)
+        with self._custody:
+            case_set = store.load_set(self.data_dir, set_id)  # again: it may have been deleted meanwhile
+            with self._lock:
+                if self._active and self._active["state"] in ("running", "stopping"):
+                    raise LabError("outpost_chat_busy", "A comparison is already running.", "Wait for it or stop it.", 409)
+                self._active = {"id": record["id"], "set_id": set_id, "state": "running", "done": 0,
+                                "total": len(models) * len(case_set["cases"])}
+                self._stop.clear()
+            store.save_run(self.data_dir, record)
         threading.Thread(target=self._run, args=(record, case_set), name="outpost-chat-replay", daemon=True).start()
         return self.active()
 
@@ -354,7 +361,10 @@ class OutpostChat:
                 response = client.post("/api/chat", content=raw, headers={"Content-Type": "application/json"})
                 result["http_status"] = response.status_code
                 received = response.content[:MAX_RESPONSE_BYTES]
-            load = json.loads(received or b"{}").get("load_duration")
+            answer = json.loads(received or b"{}")
+            if not isinstance(answer, dict):
+                raise ValueError("a warm-up reply that is not an object")
+            load = answer.get("load_duration")
             result["load_duration_ms"] = round(load / 1e6, 1) if type(load) is int else None
         except httpx.HTTPError:
             result["error"] = _error(not_running(self.address))
@@ -365,45 +375,74 @@ class OutpostChat:
         return result
 
     # ---- deleting, always after a preview ----
+    #
+    # A preview carries a token: the SHA-256 of what it listed (each comparison's replies and
+    # bytes). A confirmation must bring that token back, so a comparison that grew after the
+    # preview (one previewed while it ran) is refused as stale rather than deleted unseen.
 
-    def _require_idle(self, run_ids=(), set_id=None):
+    def _running(self, run_ids=(), set_id=None) -> bool:
         with self._lock:
             active = self._active
-            if active and active["state"] in ("running", "stopping") and (active["id"] in run_ids or active.get("set_id") == set_id):
-                raise LabError("outpost_chat_busy", "A comparison of this case set is running.",
-                               "Stop it or wait for it to finish, then preview deletion again.", 409)
+            return bool(active and active["state"] in ("running", "stopping")
+                        and (active["id"] in run_ids or active.get("set_id") == set_id))
+
+    def _require_idle(self, run_ids=(), set_id=None):
+        if self._running(run_ids, set_id):
+            raise LabError("outpost_chat_busy", "A comparison of this case set is running.",
+                           "Stop it or wait for it to finish, then preview deletion again.", 409)
+
+    @staticmethod
+    def _token(listing: dict) -> str:
+        return store.sha256(json.dumps(listing, sort_keys=True).encode("utf-8"))
 
     def _runs_of(self, set_id):
         return [r for r in self.runs() if r["set_id"] == set_id]
 
-    def set_deletion_preview(self, set_id) -> dict:
+    def _set_listing(self, set_id) -> dict:
         record = store.load_set(self.data_dir, set_id)
-        runs = [{"id": r["id"], "created_at": r["created_at"], "models": [m["name"] for m in r["models"]],
-                 "bytes": store.run_bytes(self.data_dir, r["id"])} for r in self._runs_of(set_id)]
+        runs = []
+        for r in sorted(self._runs_of(set_id), key=lambda r: r["id"]):
+            full = store.load_run(self.data_dir, r["id"])
+            runs.append({"id": r["id"], "created_at": r["created_at"], "models": [m["name"] for m in r["models"]],
+                         "replies": len(full["results"]), "bytes": store.run_bytes(self.data_dir, r["id"])})
         return {"id": set_id, "name": record["name"], "cases": len(record["cases"]),
                 "bytes": store.set_bytes(self.data_dir, set_id), "runs": runs}
 
-    def delete_set(self, set_id, confirmed_runs: list[str]):
-        store.load_set(self.data_dir, set_id)
-        current = sorted(r["id"] for r in self._runs_of(set_id))
-        self._require_idle(current, set_id)
-        if sorted(confirmed_runs) != current:
-            raise LabError("outpost_chat_preview_stale", "The comparisons of this case set have changed since the preview.",
-                           "Preview deletion again and confirm the listed comparisons.", 409)
-        for run_id in current:
-            store.delete_run(self.data_dir, run_id)
-        store.delete_set(self.data_dir, set_id)
+    def set_deletion_preview(self, set_id) -> dict:
+        listing = self._set_listing(set_id)
+        running = self._running([r["id"] for r in listing["runs"]], set_id)
+        return {**listing, "token": self._token(listing), "running": running}
 
-    def run_deletion_preview(self, run_id) -> dict:
+    def delete_set(self, set_id, confirmed_runs: list[str], token: str):
+        with self._custody:
+            listing = self._set_listing(set_id)
+            current = [r["id"] for r in listing["runs"]]
+            self._require_idle(current, set_id)
+            if sorted(confirmed_runs) != current or token != self._token(listing):
+                raise LabError("outpost_chat_preview_stale", "The comparisons of this case set have changed since the preview.",
+                               "Preview deletion again and confirm the listed comparisons.", 409)
+            for run_id in current:
+                store.delete_run(self.data_dir, run_id)
+            store.delete_set(self.data_dir, set_id)
+
+    def _run_listing(self, run_id) -> dict:
         record = store.load_run(self.data_dir, run_id)
         return {"id": run_id, "set_name": record["set_name"], "created_at": record["created_at"],
                 "models": [m["name"] for m in record["models"]], "replies": len(record["results"]),
                 "bytes": store.run_bytes(self.data_dir, run_id)}
 
-    def delete_run(self, run_id):
-        store.load_run(self.data_dir, run_id)
-        self._require_idle([run_id])
-        store.delete_run(self.data_dir, run_id)
+    def run_deletion_preview(self, run_id) -> dict:
+        listing = self._run_listing(run_id)
+        return {**listing, "token": self._token(listing), "running": self._running([run_id])}
+
+    def delete_run(self, run_id, token: str):
+        with self._custody:
+            listing = self._run_listing(run_id)
+            self._require_idle([run_id])
+            if token != self._token(listing):
+                raise LabError("outpost_chat_preview_stale", "This comparison has changed since the preview.",
+                               "Preview deletion again.", 409)
+            store.delete_run(self.data_dir, run_id)
 
     def _one(self, record, case, model) -> dict:
         """Send one saved request to one model; keep the exact bytes both ways."""
@@ -413,6 +452,9 @@ class OutpostChat:
         store.save_evidence(self.data_dir, record["id"], f"{index}.request", body)
         result = {"index": index, "case_id": case["id"], "model": model, "state": "complete", "error": None,
                   "http_status": None, "request_sha256": store.sha256(body), "request_bytes": len(body),
+                  # Computed: written out with the recorded model, would the lab's bytes be the recorded bytes?
+                  # Then the bytes sent differ from the recording only in the model field.
+                  "request_matches_recorded": replay_body(saved, json.loads(saved).get("model")) == saved,
                   "response_bytes": 0, "first_byte_ms": None, "total_ms": None, "reply": None, "outpost_grade": None}
         raw = bytearray()
         sent = perf_counter()

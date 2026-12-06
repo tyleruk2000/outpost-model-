@@ -61,10 +61,12 @@ class NewRun(Strict):
 
 class ConfirmSetDeletion(Strict):
     runs: list[str] = Field(max_length=1000)
+    token: str = Field(max_length=64)
 
 
 class ConfirmRunDeletion(Strict):
     confirm: Literal[True]
+    token: str = Field(max_length=64)
 
 
 class Grade(Strict):
@@ -169,7 +171,7 @@ def set_deletion_preview(set_id: str, request: Request):
 
 @router.post("/sets/{set_id}/delete")
 def delete_set(set_id: str, body: ConfirmSetDeletion, request: Request):
-    _service(request).delete_set(set_id, body.runs)
+    _service(request).delete_set(set_id, body.runs, body.token)
     return {"deleted": True}
 
 
@@ -180,5 +182,5 @@ def run_deletion_preview(run_id: str, request: Request):
 
 @router.post("/runs/{run_id}/delete")
 def delete_run(run_id: str, body: ConfirmRunDeletion, request: Request):
-    _service(request).delete_run(run_id)
+    _service(request).delete_run(run_id, body.token)
     return {"deleted": True}

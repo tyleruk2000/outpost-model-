@@ -130,8 +130,12 @@ history, tools, options such as temperature) stays the same. What is not the sam
 from the code (`replay.py`):
 
 - The lab reads the saved JSON and writes it out again, compact and in the same field
-  order, so the bytes sent and their SHA-256 differ from the recorded request even
-  before the model changes. The exact bytes sent are kept.
+  order. Outpost sends `JSON.stringify(body)`, the same compact form; for the lab's three
+  test requests written that way, writing them out again with the model unchanged gave
+  the same bytes and SHA-256. It can differ, for example where Python writes a number
+  otherwise (JavaScript writes `5e-7`, Python `5e-07`). So each reply says, computed
+  for its request, whether the bytes sent were the recorded bytes with only the model
+  field changed. The exact bytes sent are kept.
 - The HTTP headers are the lab's and its HTTP library's, not Outpost's.
 - The lab adds no seed and no `keep_alive`: sampling and how long a model stays loaded
   are whatever the recorded request said, or Ollama's defaults. The screen quotes the

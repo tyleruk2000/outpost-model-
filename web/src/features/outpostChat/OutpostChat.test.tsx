@@ -212,7 +212,8 @@ it("compare: says who graded, the run order, the cache and loading, and deletes 
     ? { ...r, reply: { ...r.reply, usage: { ...r.reply.usage, prompt_eval_cached_count: 500 } } } : r) };
   const requests = open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: { ...caseSet,
       cases: caseSet.cases.map(c => ({ ...c, settings: { ...c.settings, options: { temperature: 0.3 } } })) } }, [`${oc}/runs/run1`]: { body: cached },
-    [`${oc}/runs/run1/delete-preview`]: { body: { id: "run1", set_name: "Desk", created_at: created, models: ["qwen3:0.6b", "qwen3:1.7b"], replies: 4, bytes: 20480 } },
+    [`${oc}/runs/run1/delete-preview`]: { body: { id: "run1", set_name: "Desk", created_at: created, models: ["qwen3:0.6b", "qwen3:1.7b"], replies: 4, bytes: 20480,
+      token: "t".repeat(64), running: false } },
     [`POST ${oc}/runs/run1/delete`]: { body: { deleted: true } } }, "/recorder?view=compare&set=set1&run=run1");
   const table = await screen.findByRole("table", { name: "Replies by case and model" });
   expect(within(table).getAllByText("by the lab’s re-implementation of Outpost’s judge")).toHaveLength(2);
@@ -231,14 +232,15 @@ it("compare: says who graded, the run order, the cache and loading, and deletes 
   expectEveryControlExplained();
   await userEvent.click(screen.getByRole("button", { name: "Delete comparison" }));
   const deleted = requests.mock.calls.find(([url, init]) => url === `${oc}/runs/run1/delete` && init?.method === "POST");
-  expect(JSON.parse(String(deleted?.[1]?.body))).toEqual({ confirm: true });
+  expect(JSON.parse(String(deleted?.[1]?.body))).toEqual({ confirm: true, token: "t".repeat(64) });
 });
 
 it("compare: a case set is deleted with exactly the comparisons its preview listed", async () => {
   const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
     runs: [], active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };
   const requests = open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: caseSet },
-    [`${oc}/sets/set1/delete-preview`]: { body: { id: "set1", name: "Desk", cases: 2, bytes: 8192, runs: [{ id: "run1", created_at: created, models: ["qwen3:0.6b"], bytes: 4096 }] } },
+    [`${oc}/sets/set1/delete-preview`]: { body: { id: "set1", name: "Desk", cases: 2, bytes: 8192, token: "s".repeat(64), running: false,
+      runs: [{ id: "run1", created_at: created, models: ["qwen3:0.6b"], replies: 1, bytes: 4096 }] } },
     [`POST ${oc}/sets/set1/delete`]: { body: { deleted: true } } }, "/recorder?view=compare&set=set1");
   await userEvent.click(await screen.findByRole("button", { name: "Preview deleting this case set" }));
   expect(await screen.findByRole("heading", { name: "Delete “Desk”?" })).toBeVisible();
@@ -247,7 +249,29 @@ it("compare: a case set is deleted with exactly the comparisons its preview list
   await userEvent.click(screen.getByRole("button", { name: "Preview deleting this case set" }));
   await userEvent.click(await screen.findByRole("button", { name: "Delete case set" }));
   const deleted = requests.mock.calls.find(([url, init]) => url === `${oc}/sets/set1/delete` && init?.method === "POST");
-  expect(JSON.parse(String(deleted?.[1]?.body))).toEqual({ runs: ["run1"] });
+  expect(JSON.parse(String(deleted?.[1]?.body))).toEqual({ runs: ["run1"], token: "s".repeat(64) });
+});
+
+it("compare: a preview taken while a comparison of the set runs cannot be confirmed", async () => {
+  const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
+    runs: [], active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };
+  open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: caseSet },
+    [`${oc}/sets/set1/delete-preview`]: { body: { id: "set1", name: "Desk", cases: 2, bytes: 8192, token: "s".repeat(64), running: true,
+      runs: [{ id: "run1", created_at: created, models: ["qwen3:0.6b"], replies: 1, bytes: 4096 }] } } }, "/recorder?view=compare&set=set1");
+  await userEvent.click(await screen.findByRole("button", { name: "Preview deleting this case set" }));
+  expect(await screen.findByText(/A comparison of this case set is running/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Delete case set" })).toBeDisabled();
+});
+
+it("compare: each reply says, as computed, whether the bytes sent were the recorded bytes apart from the model", async () => {
+  const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
+    runs: [{ id: "run1", set_id: "set1", set_name: "Desk", created_at: created, state: "complete", models: run.models }],
+    active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };
+  const marked = { ...run, results: run.results.map((r, i) => ({ ...r, request_matches_recorded: i !== 1 })) } as Run;
+  open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: caseSet }, [`${oc}/runs/run1`]: { body: marked } }, "/recorder?view=compare&set=set1&run=run1");
+  const table = await screen.findByRole("table", { name: "Replies by case and model" });
+  expect(within(table).getAllByText(/Bytes sent: the recorded bytes with only the model field changed/)).toHaveLength(3);
+  expect(within(table).getAllByText(/Bytes sent: not the recorded bytes apart from the model field/)).toHaveLength(1);
 });
 
 it("compare: a rule the lab cannot translate leaves the reply for the person, and says why", async () => {

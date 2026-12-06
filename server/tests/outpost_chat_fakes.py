@@ -105,8 +105,10 @@ def reply_bytes(text, usage):
     return (first + "\n" + last + "\n").encode()
 
 
-def seed_capture(data_dir: Path, sid="fixture-session", model="qwen3:0.6b"):
-    """A recorder capture on disk with the three authored turns, written by the recorder's own store."""
+def seed_capture(data_dir: Path, sid="fixture-session", model="qwen3:0.6b", compact=False):
+    """A recorder capture on disk with the three authored turns, written by the recorder's own store.
+
+    ``compact`` writes each request as Outpost does (``JSON.stringify``: no spaces)."""
     from modellab.recorder.capture import CaptureStore
     store = CaptureStore(Path(data_dir) / "captures")
     session = store.create(sid, {"model": model, "source_revision": REVISION, "model_digest": "fixture-digest"})
@@ -115,7 +117,8 @@ def seed_capture(data_dir: Path, sid="fixture-session", model="qwen3:0.6b"):
         connection = object()
         session.attach(connection)
         exchange = session.start_exchange(connection, "POST", "/api/chat",
-                                          json.dumps({**request(name), "model": model}, ensure_ascii=False).encode())
+                                          json.dumps({**request(name), "model": model}, ensure_ascii=False,
+                                                     separators=(",", ":") if compact else None).encode())
         exchange.headers(200)
         exchange.write(reply_bytes(text, usage))
         exchange.finish("complete", None, {"usage": usage, "terminal_observed": True, "stop_reason": "stop"})

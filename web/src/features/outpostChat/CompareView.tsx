@@ -163,8 +163,8 @@ function SameAndDifferent({ set }: { set: CaseSet }) {
       <dt>The model</dt>
       <dd>The request’s <code>model</code> field is replaced with each chosen model’s tag.</dd>
       <dt>The bytes</dt>
-      <dd>The lab reads the saved JSON and writes it out again (compact, fields in the same order), so the bytes sent, and their SHA-256, differ from the
-        recorded request even before the model changes. The exact bytes sent are kept with each reply.</dd>
+      <dd>The lab reads the saved JSON and writes it out again (compact, fields in the same order). For each reply the lab checks whether that gives the
+        recorded bytes with only the model field changed, and says so beside it. The exact bytes sent are kept with each reply.</dd>
       <dt>The headers</dt>
       <dd>The HTTP headers are the lab’s and its HTTP library’s (such as <code>Content-Type: application/json</code>), not Outpost’s.</dd>
       <dt>Sampling</dt>
@@ -184,7 +184,7 @@ function DeleteSet({ set, onDeleted }: { set: CaseSet; onDeleted: () => void }) 
   const preview = useQuery({ networkMode: "always", retry: false, enabled: asked, queryKey: ["outpostChat", "delete-set", set.id],
     queryFn: ({ signal }) => api.get<SetDeletionPreview>(`${root}/sets/${encodeURIComponent(set.id)}/delete-preview`, { signal }) });
   const remove = useMutation({ networkMode: "always", retry: false,
-    mutationFn: (runs: string[]) => api.post(`${root}/sets/${encodeURIComponent(set.id)}/delete`, { runs }),
+    mutationFn: ({ runs, token }: { runs: string[]; token: string }) => api.post(`${root}/sets/${encodeURIComponent(set.id)}/delete`, { runs, token }),
     onSuccess: () => { setAsked(false); client.removeQueries({ queryKey: ["outpostChat", "set", set.id] }); void client.invalidateQueries({ queryKey: ["outpostChat"] }); onDeleted(); } });
   return <div className="oc-block">
     <Explained action="outpostChat.sets.preview_delete">
@@ -199,9 +199,12 @@ function DeleteSet({ set, onDeleted }: { set: CaseSet; onDeleted: () => void }) 
         every request and reply kept for {preview.data.runs.length === 1 ? "it" : "them"}:</> : ". It has no comparisons."}</p>
       {preview.data.runs.length > 0 && <ul>{preview.data.runs.map(r => <li key={r.id}>{r.created_at} · {r.models.join(", ")} · {kib(r.bytes)}</li>)}</ul>}
       <p>The recorded session in the recorder is not changed. This cannot be undone.</p>
+      {preview.data.running && <p role="status">A comparison of this case set is running, so this preview cannot be confirmed. Stop it or wait for it to
+        finish, then preview again.</p>}
       <div className="oc-actions">
         <Explained action="outpostChat.sets.delete">
-          {control => <button type="button" className="button" {...control} disabled={remove.isPending} onClick={() => remove.mutate(preview.data!.runs.map(r => r.id))}>Delete case set</button>}
+          {control => <button type="button" className="button" {...control} disabled={remove.isPending || preview.data!.running}
+            onClick={() => remove.mutate({ runs: preview.data!.runs.map(r => r.id), token: preview.data!.token })}>Delete case set</button>}
         </Explained>
         <button type="button" className="button" data-no-explain="disclosure" onClick={() => setAsked(false)}>Keep it</button>
       </div>
@@ -216,7 +219,7 @@ function DeleteRun({ run, onDeleted }: { run: Run; onDeleted: () => void }) {
   const preview = useQuery({ networkMode: "always", retry: false, enabled: asked, queryKey: ["outpostChat", "delete-run", run.id],
     queryFn: ({ signal }) => api.get<RunDeletionPreview>(`${root}/runs/${encodeURIComponent(run.id)}/delete-preview`, { signal }) });
   const remove = useMutation({ networkMode: "always", retry: false,
-    mutationFn: () => api.post(`${root}/runs/${encodeURIComponent(run.id)}/delete`, { confirm: true }),
+    mutationFn: (token: string) => api.post(`${root}/runs/${encodeURIComponent(run.id)}/delete`, { confirm: true, token }),
     onSuccess: () => { setAsked(false); client.removeQueries({ queryKey: ["outpostChat", "run", run.id] }); void client.invalidateQueries({ queryKey: ["outpostChat"] }); onDeleted(); } });
   return <div className="oc-block">
     <Explained action="outpostChat.results.preview_delete">
@@ -229,9 +232,12 @@ function DeleteRun({ run, onDeleted }: { run: Run; onDeleted: () => void }) {
       <p>This deletes the comparison of {preview.data.models.join(" and ")} on “{preview.data.set_name}” from {preview.data.created_at}: its {preview.data.replies}
         {preview.data.replies === 1 ? " reply" : " replies"}, your grades and the exact requests and responses kept for it ({kib(preview.data.bytes)}). The case set stays.
         This cannot be undone.</p>
+      {preview.data.running && <p role="status">This comparison is running, so this preview cannot be confirmed. Stop it or wait for it to finish, then
+        preview again.</p>}
       <div className="oc-actions">
         <Explained action="outpostChat.results.delete">
-          {control => <button type="button" className="button" {...control} disabled={remove.isPending} onClick={() => remove.mutate()}>Delete comparison</button>}
+          {control => <button type="button" className="button" {...control} disabled={remove.isPending || preview.data!.running}
+            onClick={() => remove.mutate(preview.data!.token)}>Delete comparison</button>}
         </Explained>
         <button type="button" className="button" data-no-explain="disclosure" onClick={() => setAsked(false)}>Keep it</button>
       </div>
@@ -345,6 +351,9 @@ function Cell({ run, result, helpIds }: { run: Run; result: Result; helpIds: str
         target="_blank" rel="noreferrer" aria-label={`exact request ${result.case_id} ${result.model}`}>exact request</a>{" · "}
       <a data-action="outpostChat.results.response" aria-describedby={`${helpIds}-response`} href={evidencePath(run.id, result.index, "response")}
         target="_blank" rel="noreferrer" aria-label={`exact response ${result.case_id} ${result.model}`}>exact response</a></span>
+    {result.request_matches_recorded != null && <p className="oc-small">{result.request_matches_recorded
+      ? "Bytes sent: the recorded bytes with only the model field changed."
+      : "Bytes sent: not the recorded bytes apart from the model field. Written out again, the recorded request does not give its recorded bytes."}</p>}
   </div>;
 }
 

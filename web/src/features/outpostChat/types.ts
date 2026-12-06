@@ -70,6 +70,8 @@ export interface Result {
   index: number; case_id: string; model: string; state: "complete" | "failed" | "stopped" | "partial";
   error: { code: string; message: string; hint: string | null } | null; http_status: number | null;
   request_sha256: string; request_bytes: number; response_bytes: number; first_byte_ms: number | null; total_ms: number | null;
+  /** Computed per reply: whether the bytes sent were the recorded bytes with only the model field changed. Absent on older records. */
+  request_matches_recorded?: boolean;
   reply: { content: string; thinking: string; tool_calls: unknown[]; done: boolean; done_reason: string | null;
     usage: { prompt_eval_count?: number; eval_count?: number; prompt_eval_cached_count?: number };
     timings_ns: Record<string, number>; first_token_ms: number | null; first_answer_ms: number | null; error: string | null } | null;
@@ -88,6 +90,8 @@ export interface Run {
 
 export interface OutpostQuestions { questions: Rule[]; titles: Record<string, string>; files: Record<string, string>; checkout: string; git?: OutpostGit }
 
-export interface SetDeletionPreview { id: string; name: string; cases: number; bytes: number;
-  runs: { id: string; created_at: string; models: string[]; bytes: number }[] }
-export interface RunDeletionPreview { id: string; set_name: string; created_at: string; models: string[]; replies: number; bytes: number }
+/** ``token`` is sent back with the confirmation; ``running`` says a comparison was running when the preview was taken. */
+export interface SetDeletionPreview { id: string; name: string; cases: number; bytes: number; token: string; running: boolean;
+  runs: { id: string; created_at: string; models: string[]; replies: number; bytes: number }[] }
+export interface RunDeletionPreview { id: string; set_name: string; created_at: string; models: string[]; replies: number; bytes: number;
+  token: string; running: boolean }
