@@ -145,11 +145,15 @@ describe("Guided experiments", () => {
     expect(within(entry).getByRole("button", { name: "Run both" })).toBeVisible();
     expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
     expect(within(entry).getByText(noPosition.look_for)).not.toBeVisible();
+    // The measured answer sits under the question, not inside the details.
+    const answer = within(entry).getByText(noPosition.measured?.summary ?? "", { exact: false });
+    expect(answer).toBeVisible();
+    expect(answer.closest("p")).toHaveTextContent(`When it was run: ${noPosition.measured?.summary ?? ""}`);
     await userEvent.click(within(entry).getByText("Compare settings and results"));
     expect(within(entry).getByText(noPosition.look_for)).toBeInTheDocument();
     expect(within(entry).getByText(noPosition.why)).toBeInTheDocument();
     const measured = within(entry).getByRole("region", { name: "What happened when this was run" });
-    expect(measured).toHaveTextContent(noPosition.measured?.summary ?? "");
+    expect(measured).not.toHaveTextContent(noPosition.measured?.summary ?? "");
     // The numbers over three seeds: mean, then lowest to highest.
     const table = within(measured).getByRole("table");
     const row = within(table).getByRole("row", { name: /Final validation loss/ });

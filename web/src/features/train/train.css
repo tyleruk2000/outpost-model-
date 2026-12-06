@@ -440,6 +440,21 @@
   max-inline-size: var(--measure);
 }
 
+/* The measured answer, under its question: quieter than the question, set off by a rule. */
+.experiment__answer {
+  max-inline-size: var(--measure);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--focus-width) solid var(--line-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.experiment__answer-label {
+  color: var(--ink-1);
+  font-weight: var(--weight-medium);
+}
+
 .experiment__meta {
   max-inline-size: var(--measure);
   color: var(--ink-3);

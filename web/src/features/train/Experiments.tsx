@@ -129,7 +129,6 @@ function MeasuredResult({ measured, titleId }: { measured: Measured; titleId: st
       <h4 className="experiment__label" id={titleId}>
         What happened when this was run
       </h4>
-      <p>{measured.summary}</p>
       <div className="table-scroll">
         <table className="data-table experiment__numbers">
           <caption className="experiment__caption">
@@ -260,6 +259,9 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
           {entry.title}
         </h3>
         <p className="experiment__question">{entry.question}</p>
+        {entry.measured && <p className="experiment__answer">
+          <span className="experiment__answer-label">When it was run: </span>{entry.measured.summary}
+        </p>}
       </div>
       <div className="experiment__actions">
         {needsVariant ? (
