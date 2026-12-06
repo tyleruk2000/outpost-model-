@@ -39,6 +39,7 @@ CONCEPTS = [
     "sampling",
     "kv-cache",
     "context",
+    "thinking-models",
 ]
 
 # Every Markdown file a reader of the repository is pointed to.

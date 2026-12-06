@@ -170,6 +170,7 @@ data/
 │   ├── snapshots/<id>/      evidence.json and summary.json for prepared text and word statistics
 │   ├── searches/<id>/       the question, ranked candidates and score calculations
 │   └── comparisons/<id>/   exact model input, original output and terminal state
+│   └── thinking/<id>.json   one thinking run: exact Ollama request, timed pieces, counts, answer check
 ├── ngram/<id>.json       a saved count model, frozen tokeniser and both split fingerprints
 ├── experiments/
 │   └── <id>.json          a guided experiment started: catalogue id, title, run ids, its wording then
@@ -281,6 +282,15 @@ records count towards Storage and are covered by the lab's reset preview.
 Comparison exports are private because questions and answers can include user
 data. The local or network-mode app uses one shared catalogue.
 [Routes](../server/modellab/knowledge/routes.py) · [Terminal example](knowledge-base-lab.md#run-the-lesson-from-terminal)
+
+**Thinking on and off** (`/api/thinking`) asks an installed local Ollama model one of
+five authored questions with Ollama's `think` field true or false. Connect reads the
+models and their chat templates and marks the lines that switch thinking. A run holds
+the knowledge-base work lease, streams into a job the screen polls (`GET` or `DELETE
+/api/thinking/jobs/{id}`), and saves the exact request, each streamed piece with the
+lab's arrival time, Ollama's counts and the answer check under
+`knowledge_bases/thinking/`. Stop keeps the text that arrived. Opening the screen
+contacts nothing. [Thinking models](concepts/thinking-models.md)
 
 ### Embedding corpus preparation
 

@@ -38,6 +38,7 @@
       "docs/concepts/surprise.md",
       "docs/concepts/sampling.md",
       "docs/concepts/kv-cache.md",
+      "docs/concepts/thinking-models.md",
       "docs/concepts/gpu-infrastructure.md"
     ]
   },

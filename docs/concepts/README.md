@@ -23,6 +23,7 @@ commonly have.
 | 13 | [Attribution and ablation](attribution-and-ablation.md) | Split up a score or recompute after switching a component off. | Explore → Which parts made the answer | `inspect/attribution.py`, `model/edits.py` |
 | 14 | [Surprise](surprise.md) | Read the probability the model gave each actual next token. | Explore → Surprise | `inspect/surprise.py` |
 | 15 | [GPU infrastructure](gpu-infrastructure.md) | Relate arrays and processor work to memory, bandwidth and timing. | Runs → Hardware and Where the time goes | `hardware.py`, `training/timing.py` |
+| 16 | [Thinking models](thinking-models.md) | Text a model writes before its answer: switched on and off, counted and timed. | Knowledge-base lab → Thinking on and off | `thinking/runs.py`, `thinking/template.py` |
 
 Paths are under `server/modellab/`. The app itself carries shorter versions of the same
 explanations, in each screen's "What you are looking at" panel, with the code beside

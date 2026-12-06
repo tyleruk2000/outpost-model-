@@ -195,6 +195,13 @@ The rule that a token may not attend to tokens after it, applied by setting thos
 to minus infinity before softmax. The [break-it switch](#break-it-switches-break-it)
 No causal mask trains a model without it. See [attention](concepts/attention.md).
 
+### Chain-of-thought prompting (chain of thought)
+
+Asking a model to write intermediate steps before its final answer. Wei and others found
+it improved large models' answers on arithmetic and reasoning tasks, with the gain
+appearing in sufficiently large models. Source: Wei et al., "Chain-of-Thought Prompting
+Elicits Reasoning in Large Language Models", 2022 (https://arxiv.org/abs/2201.11903).
+
 ### Character tokeniser
 
 A tokeniser with one token per distinct character in the training text, plus the
@@ -1338,6 +1345,30 @@ starts other programmes. Each shell has its own variables, so setting
 ### Test set
 
 Examples kept for a final evaluation rather than used for weight updates or repeatedly choosing settings. This lab records training and validation splits; it does not automatically create a separate final test split. See [the learning path](learning-path.md).
+
+### Thinking budget
+
+A limit on how long a model may think: when the thinking reaches the limit, it is
+stopped and the model is asked to answer from what it has. The lab does not set one; it
+has only a limit on the whole reply. Source: Qwen Team, "Qwen3 Technical Report", 2025,
+section 4.3 (https://arxiv.org/abs/2505.09388).
+
+### Thinking model (reasoning model)
+
+A chat model trained to write a section of text before its answer, which an application
+can show, hide or switch off. The lab asks an installed local Ollama model the same
+question with that section on and off (Knowledge-base lab → Thinking on and off).
+Source: Qwen Team, "Qwen3 Technical Report", 2025, section 4.3
+(https://arxiv.org/abs/2505.09388).
+
+### Thinking text (reasoning text, thinking section)
+
+The text a thinking model writes before its answer, returned by Ollama as
+`message.thinking`, apart from the answer in `message.content`. It is output generated
+like the answer, not a record of the model's internal calculation, and it can give a
+reason that was not the real one. Sources: Ollama documentation, Thinking
+(https://docs.ollama.com/capabilities/thinking); Turpin et al., "Language Models Don't
+Always Say What They Think", 2023 (https://arxiv.org/abs/2305.04388).
 
 ### Throughput (tokens per second)
 

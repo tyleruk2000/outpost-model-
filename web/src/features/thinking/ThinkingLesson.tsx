@@ -11,10 +11,11 @@ import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { connect, overviewKey, overviewQuery, readJob, runQuery, startRun, stopJob,
   type Connection, type InstalledModel, type Job, type Overview, type RunRecord, type RunSummary } from "./api";
+import { guideHref } from "../guides/guideSlugs";
 import { ArmColumn, armTitle, TemplateLines } from "./Evidence";
 import "./thinking.css";
 
-export const thinkingGuide = "/guides/thinking-models";
+export const thinkingGuide = guideHref("docs/concepts/thinking-models.md");
 
 export function ThinkingLesson() {
   const overview = useQuery(overviewQuery);

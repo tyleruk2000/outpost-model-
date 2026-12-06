@@ -179,6 +179,8 @@ After making a tokeniser, open [N-gram lab](http://127.0.0.1:8321/ngram) and fit
 
 **Try it.** In [Explore → Step through](http://127.0.0.1:8321/explore?panel=step), add one token and read the candidates and their probabilities. Choose a different candidate to branch the continuation and inspect the next set of chances. In [Chat](http://127.0.0.1:8321/chat), read the reason the reply stopped. Read [Sampling](concepts/sampling.md) and [Chat and generation](chat-and-generation.md) for the generation loop.
 
+**Text before the answer.** Some chat models write a thinking section before their answer, and it is generated like any other output. In [Knowledge-base lab → Thinking on and off](http://127.0.0.1:8321/knowledge/thinking), ask an installed local Ollama model the same question with that section on and off, and compare the output tokens, the time to the first answer word and whether the answer was right. Read [Thinking models](concepts/thinking-models.md).
+
 **Build it yourself.** Load matching weights and tokeniser, encode the prompt, run the model, sample a token and decode the growing sequence. Check cancellation, errors and stop conditions. A key-value cache can reuse certain earlier attention calculations during generation; it is not a permanent memory of facts.
 
 **Check your understanding.** Does ‘stopped at the limit’ mean the model finished its sentence? No. It means a configured stopping rule was reached. A model can stop for other reasons too; inspect the reported reason.
