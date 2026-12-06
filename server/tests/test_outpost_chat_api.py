@@ -431,8 +431,6 @@ def test_a_preview_taken_while_a_comparison_runs_cannot_be_confirmed(chat):
     assert fresh["running"] is False and fresh["replies"] == 2
     assert lab.client.post(f"/api/outpost-chat/runs/{run_id}/delete", json={"confirm": True, "token": fresh["token"]}).status_code == 200
 
-
-
 def test_a_file_renamed_away_while_a_comparison_is_measured_is_not_a_missing_comparison(chat, monkeypatch):
     """A running comparison saves each file under a temporary name, then renames it. A
     deletion preview or confirmation that measures the comparison's bytes in between
@@ -458,6 +456,7 @@ def test_a_file_renamed_away_while_a_comparison_is_measured_is_not_a_missing_com
     (folder / ".record.json.tmp").write_bytes(b"{}")
     set_preview = lab.client.get(f"/api/outpost-chat/sets/{set_id}/delete-preview")
     assert set_preview.status_code == 200 and set_preview.json()["runs"][0]["bytes"] == whole
+
 
 def test_a_lone_surrogate_escape_is_written_back_as_the_same_escape():
     """lab-5rj.7: a recorded body may hold a lone surrogate escape such as "\\ud800" (a
