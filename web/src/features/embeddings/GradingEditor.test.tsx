@@ -26,7 +26,7 @@ const check = (over: Partial<GradingCheck> = {}): GradingCheck => ({
     trainer: { training_questions: 1, ready_questions: 0, positives: 0, negatives: 0, pairs: 0 } },
   summary: { splits: { train: { ...emptySplit, ungraded: 2, questions: 1 }, validation: emptySplit, final: emptySplit }, without_positive: ["draft-a"] },
   changes: { added: [{ id: "draft-a", text: "How do I prime the pump?", added: [], changed: [], removed: [] }], changed: [], unchanged: 0 },
-  id_map: { "draft-a": "q-1" }, problem: null, saved_at: null, ...over,
+  id_map: { "draft-a": "q-1" }, problem: null, saved_at: null, revision: 0, ...over,
 });
 const draft: GradingDraft = { version: 1, questions: [{ id: "draft-a", text: "How do I prime the pump?", family_id: "pumps", grades: {} }] };
 const workspace = (over: Partial<GradingWorkspace> = {}): GradingWorkspace => ({
@@ -112,6 +112,29 @@ describe("grading in the browser", () => {
     const cards = within(screen.getByRole("list", { name: "Passages to grade" })).getAllByRole("listitem");
     expect(cards[0]).toHaveTextContent("The red lantern is lit at dusk.");
     expect(cards[1]).toHaveFocus();
+  });
+
+  it("refuses to write over newer work from another tab and reloads instead", async () => {
+    const reads: number[] = [];
+    const sentRevisions: number[] = [];
+    renderEditor({
+      [path]: () => { reads.push(1); return { body: workspace({ revision: 4 }) }; },
+      [`PUT ${path}/draft`]: init => {
+        sentRevisions.push((JSON.parse(String(init?.body)) as { revision: number }).revision);
+        return { status: 409, body: { error: { code: "grading_draft_changed",
+          message: "This draft was changed in another tab or window after this one opened it.",
+          hint: "Reload the grading view to carry on from the latest draft. The change made here was not saved." } } };
+      },
+    });
+    const list = await screen.findByRole("list", { name: "Passages to grade" });
+    within(list).getAllByRole("listitem")[0]!.focus();
+    await userEvent.keyboard("3");
+    expect(await screen.findByText("This draft was changed in another tab or window after this one opened it.", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(sentRevisions).toEqual([4]);
+    expect(screen.getByText("Your last change is not saved yet.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(reads).toHaveLength(2));
+    expect(sentRevisions).toEqual([4]);
   });
 
   it("adds a held-back question that sees only its own split", async () => {

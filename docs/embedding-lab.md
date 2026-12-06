@@ -217,7 +217,9 @@ weights.
 
 Each grade goes into a **grading draft** that the lab keeps on this computer
 (`embedding_corpora/drafts/`), so closing the page loses nothing that was
-saved. Beside the passages, the lab's server reports what the trainer would get
+saved. Each saved draft has a revision number. If the same corpus is open in two
+tabs, a tab whose draft is older than the one on the server is refused rather
+than allowed to write over the newer work, and it asks you to reload. Beside the passages, the lab's server reports what the trainer would get
 from the draft, counted with the trainer's own rule in
 `server/modellab/embeddings/corpus.py` (`_eligible`): a training
 question needs a passage graded 2 or 3 from its own family and a passage

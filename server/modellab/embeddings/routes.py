@@ -220,9 +220,14 @@ class GradingInput(Frozen):
     draft: grading.Draft
 
 
-def _grading_reply(bundle, draft, saved_at):
+class DraftInput(GradingInput):
+    # The draft revision this tab last saw: 0 when it started from the saved version.
+    revision: Annotated[int, Field(ge=0)]
+
+
+def _grading_reply(bundle, draft, saved_at, revision):
     result, _ = grading.check(bundle, draft)
-    return {**result, "saved_at": saved_at}
+    return {**result, "saved_at": saved_at, "revision": revision}
 
 
 @router.get("/{bundle_id}/grading")
@@ -230,7 +235,7 @@ def grading_workspace(bundle_id: BundleId, request: Request):
     """Everything the grading view needs: full passage text, saved grades and any draft."""
     bundle = store.load_pair_bundle(request.app.state.data_dir, bundle_id)
     stored = grading.load_draft(request.app.state.data_dir, bundle_id)
-    draft, saved_at = stored if stored else (grading.draft_from_bundle(bundle), None)
+    draft, saved_at, revision = stored if stored else (grading.draft_from_bundle(bundle), None, 0)
     sources = {s.id: s for s in bundle.sources}
     order = sorted(bundle.passages, key=lambda p: (sources[p.source_id].path, p.ranges))
     return {
@@ -241,23 +246,23 @@ def grading_workspace(bundle_id: BundleId, request: Request):
                              "split": q.split} for q in bundle.queries],
         "saved_grade_sources": {f"{j.query_id} {j.passage_id}": j.source.kind for j in bundle.judgements},
         "draft": draft.model_dump(mode="json"), "has_draft": stored is not None,
-        **_grading_reply(bundle, draft, saved_at),
+        **_grading_reply(bundle, draft, saved_at, revision),
     }
 
 
 @router.put("/{bundle_id}/grading/draft")
-def grading_draft(bundle_id: BundleId, body: GradingInput, request: Request):
+def grading_draft(bundle_id: BundleId, body: DraftInput, request: Request):
     """Keep the person's work on this computer and return what it would give the trainer."""
     bundle = store.load_pair_bundle(request.app.state.data_dir, bundle_id)
     grading.build_labels(bundle, body.draft)  # Refuse a draft that names the wrong corpus parts.
-    saved_at = grading.save_draft(request.app.state.data_dir, bundle, body.draft)
-    return _grading_reply(bundle, body.draft, saved_at)
+    saved_at, revision = grading.save_draft(request.app.state.data_dir, bundle, body.draft, body.revision)
+    return _grading_reply(bundle, body.draft, saved_at, revision)
 
 
 @router.delete("/{bundle_id}/grading/draft")
-def grading_discard(bundle_id: BundleId, request: Request):
+def grading_discard(bundle_id: BundleId, request: Request, revision: Annotated[int, Query(ge=0)]):
     store.load_pair_bundle(request.app.state.data_dir, bundle_id)
-    grading.discard_draft(request.app.state.data_dir, bundle_id)
+    grading.discard_draft(request.app.state.data_dir, bundle_id, revision)
     return {"discarded": True}
 
 

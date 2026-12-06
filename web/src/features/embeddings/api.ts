@@ -163,6 +163,8 @@ export interface GradingCheck {
   id_map: Record<string, string>;
   problem: ErrorInfo | null;
   saved_at: string | null;
+  /** The draft revision on the server; 0 when there is no draft. A stale revision is refused. */
+  revision: number;
 }
 export interface GradingPassage extends PassageRow { text: string }
 export interface GradingWorkspace extends Summary, GradingCheck {
@@ -197,9 +199,10 @@ export const corpusApi = {
     api.post<Summary>(`${base}/prepare`, { ...selection, expected_corpus_id }),
   import: (file: File, signal: AbortSignal) => api.postJsonLines<Summary>(`${base}/import-jsonl`, file, { signal }),
   grading: (id: string, signal: AbortSignal) => api.get<GradingWorkspace>(`${route(id)}/grading`, { signal }),
-  saveDraft: (id: string, draft: GradingDraft, signal?: AbortSignal) =>
-    api.put<GradingCheck>(`${route(id)}/grading/draft`, { draft }, signal ? { signal } : {}),
-  discardDraft: (id: string) => api.delete<{ discarded: true }>(`${route(id)}/grading/draft`),
+  saveDraft: (id: string, draft: GradingDraft, revision: number, signal?: AbortSignal) =>
+    api.put<GradingCheck>(`${route(id)}/grading/draft`, { draft, revision }, signal ? { signal } : {}),
+  discardDraft: (id: string, revision: number) =>
+    api.delete<{ discarded: true }>(`${route(id)}/grading/draft?revision=${revision}`),
   saveVersion: (id: string, draft: GradingDraft) => api.post<GradingSaved>(`${route(id)}/grading/save`, { draft }),
   export: (id: string, confirm_private: boolean, signal: AbortSignal) =>
     api.postJsonLinesAttachment(`${route(id)}/export`, { confirm_private }, { signal }),

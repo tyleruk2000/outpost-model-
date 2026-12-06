@@ -27,8 +27,11 @@ def question(id="draft-one", text="How do I prime the pump?", family="pumps", gr
     return {"id": id, "text": text, "family_id": family, "grades": grades or {}}
 
 
-def put(lab, bundle_id, questions, status=200):
-    return body(lab.client.put(f"{API}/{bundle_id}/grading/draft", json={"draft": {"version": 1, "questions": questions}}), status)
+def put(lab, bundle_id, questions, status=200, revision=None):
+    if revision is None:  # The revision a freshly opened tab would hold.
+        revision = body(lab.client.get(f"{API}/{bundle_id}/grading"))["revision"]
+    return body(lab.client.put(f"{API}/{bundle_id}/grading/draft",
+                               json={"draft": {"version": 1, "questions": questions}, "revision": revision}), status)
 
 
 def save(lab, bundle_id, questions, status=200):
@@ -140,7 +143,7 @@ def test_bad_drafts_are_refused_and_not_kept(lab, corpus, change, code):
 def test_discard_removes_only_the_draft(lab, corpus):
     bundle_id, ids = corpus
     put(lab, bundle_id, [question(grades={ids["prime.md"]: 3})])
-    body(lab.client.delete(f"{API}/{bundle_id}/grading/draft"))
+    body(lab.client.delete(f"{API}/{bundle_id}/grading/draft?revision=1"))
     assert body(lab.client.get(f"{API}/{bundle_id}/grading"))["has_draft"] is False
     assert body(lab.client.get(f"{API}/{bundle_id}"))["bundle_id"] == bundle_id
 
@@ -154,3 +157,20 @@ def test_existing_grades_keep_their_source_and_question_text_is_fixed(lab):
     assert put(lab, authored["bundle_id"], questions[1:], 400)["error"]["code"] == "invalid_grading_draft"
     reply = put(lab, authored["bundle_id"], questions)
     assert reply["changes"]["unchanged"] == len(questions) and reply["problem"]["code"] == "embedding_grades_unchanged"
+
+
+def test_a_second_tab_cannot_write_over_newer_work(lab, corpus):
+    bundle_id, ids = corpus
+    first = put(lab, bundle_id, [question(grades={ids["prime.md"]: 3})], revision=0)
+    assert first["revision"] == 1
+    # Another tab opened before that save still holds revision 0: its draft is refused, not written.
+    stale = put(lab, bundle_id, [question(grades={ids["lamp.md"]: 0})], 409, revision=0)
+    assert stale["error"]["code"] == "grading_draft_changed"
+    refused = body(lab.client.delete(f"{API}/{bundle_id}/grading/draft?revision=0"), 409)
+    assert refused["error"]["code"] == "grading_draft_changed"
+    work = body(lab.client.get(f"{API}/{bundle_id}/grading"))
+    assert work["revision"] == 1 and work["draft"]["questions"][0]["grades"] == {ids["prime.md"]: 3}
+    assert put(lab, bundle_id, [question(grades={ids["prime.md"]: 3, ids["lamp.md"]: 0})], revision=1)["revision"] == 2
+    # Saving the whole draft as a version removes it, so the tab carries on from revision 0.
+    saved = save(lab, bundle_id, [question(grades={ids["prime.md"]: 3, ids["lamp.md"]: 0})])
+    assert saved["revision"] == 0 and body(lab.client.get(f"{API}/{bundle_id}/grading"))["has_draft"] is False

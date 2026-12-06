@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { ApiError } from "../../api/client";
 import { Link, UNSAFE_DataRouterContext, useBlocker } from "react-router";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
@@ -66,20 +67,30 @@ function Workspace({ data }: { data: GradingWorkspace }) {
   const [publishing, setPublishing] = useState(false);
   const [asking, setAsking] = useState(false);
   const version = useRef(0);
-  const sent = useRef(0);
+  const latest = useRef(draft);
+  latest.current = draft;
+  // One draft request at a time, each naming the revision the last one returned, so the
+  // server can refuse a write from a tab that has not seen newer work.
+  const revision = useRef(data.revision);
+  const inFlight = useRef(false);
 
   const bundleId = data.bundle_id;
   const persist = useCallback((value: GradingDraft, at: number) => {
+    if (inFlight.current) return; // The reply sends the newest draft.
+    inFlight.current = true;
     setState("saving");
-    corpusApi.saveDraft(bundleId, value).then(reply => {
-      if (at < sent.current) return;
-      sent.current = at;
+    corpusApi.saveDraft(bundleId, value, revision.current).then(reply => {
+      inFlight.current = false;
+      revision.current = reply.revision;
       setCheck(reply);
       setSavedAt(reply.saved_at);
       setSaveError(null);
-      setState(at === version.current ? "saved" : "pending");
+      if (at === version.current) setState("saved");
+      else persist(latest.current, version.current);
     }, error => {
-      if (at === version.current) { setSaveError(error); setState("error"); }
+      inFlight.current = false;
+      setSaveError(error);
+      setState("error");
     });
   }, [bundleId]);
 
@@ -151,6 +162,7 @@ function Workspace({ data }: { data: GradingWorkspace }) {
     setPublishing(true);
     setPublishError(null);
     corpusApi.saveVersion(bundleId, draft).then(reply => {
+      revision.current = reply.revision;
       setPublished(reply);
       setHistory([]);
       void client.invalidateQueries({ queryKey: ["embedding-catalogue"] });
@@ -158,7 +170,7 @@ function Workspace({ data }: { data: GradingWorkspace }) {
   }
 
   function discardDraft() {
-    void corpusApi.discardDraft(bundleId).then(() => client.invalidateQueries({ queryKey: ["embedding-grading", bundleId] }),
+    void corpusApi.discardDraft(bundleId, revision.current).then(() => client.invalidateQueries({ queryKey: ["embedding-grading", bundleId] }),
       setPublishError);
   }
 
@@ -173,7 +185,9 @@ function Workspace({ data }: { data: GradingWorkspace }) {
     <div className="grading-status corpus-stack" aria-live="polite">
       <p role="status">{state === "saved" ? (savedAt ? `Draft saved on this computer at ${new Date(savedAt).toLocaleTimeString()}.` : "No changes yet. Every grade you set is kept as a draft on this computer.")
         : state === "error" ? "Your last change is not saved yet." : "Saving your draft…"}</p>
-      {state === "error" && <ErrorState error={saveError} retry={() => persist(draft, version.current)} />}
+      {state === "error" && <ErrorState error={saveError} retry={changedElsewhere(saveError)
+        ? () => void client.invalidateQueries({ queryKey: ["embedding-grading", bundleId] })
+        : () => persist(draft, version.current)} />}
     </div>
 
     <div className="grading-layout">
@@ -225,6 +239,11 @@ function Workspace({ data }: { data: GradingWorkspace }) {
       </aside>
     </div>
   </div>;
+}
+
+/** Another tab saved newer work: retrying would be refused again, so the retry reloads. */
+function changedElsewhere(error: unknown) {
+  return error instanceof ApiError && error.code === "grading_draft_changed";
 }
 
 function LeaveGuard({ when }: { when: boolean }) {

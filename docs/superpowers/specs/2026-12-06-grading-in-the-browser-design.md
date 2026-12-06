@@ -28,6 +28,9 @@ differ, this page wins (drafts are now autosaved on the server).
    while a change is unsaved. **Save as a new version** runs the corpus's own
    validator and publishes a new bundle. The page shows what changed from the
    version it started from. The earlier version is never changed or deleted.
+   Each draft write names the draft revision the tab last saw; the server refuses
+   a stale one (another tab saved newer work) and the tab asks the person to
+   reload, so one tab never silently writes over another's grades.
 
 ## What they learn (text beside the controls, sourced)
 

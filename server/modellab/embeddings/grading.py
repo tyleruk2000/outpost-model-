@@ -7,6 +7,7 @@ import. Readiness for training is `corpus._eligible` itself, never a second copy
 """
 
 import json
+import threading
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -28,6 +29,9 @@ MAX_DRAFT_BYTES = 8 * 1024 * 1024
 BROWSER = Evidence(kind="reviewed", label="Graded in the lab's browser editor")
 NO_ANSWER_NOTE = "Every passage in this question's inventory was graded below 2 in the browser editor."
 Grade = Annotated[int, Field(ge=0, le=3)]
+# One draft file per bundle is read, compared and replaced under this lock, so two tabs
+# cannot both write over the revision they started from.
+_DRAFT_LOCK = threading.RLock()
 
 
 def _question_text(value: str) -> str:
@@ -227,7 +231,7 @@ def drafts_dir(data_dir, create=False):
 
 
 def load_draft(data_dir, bundle_id):
-    """The saved draft for this bundle and when it was saved, or None."""
+    """The saved draft for this bundle, when it was saved and its revision, or None."""
     name = f"{require_bundle_id(bundle_id)}.json"
     try:
         with drafts_dir(data_dir) as folder:
@@ -238,31 +242,54 @@ def load_draft(data_dir, bundle_id):
         return None
     try:
         stored = json.loads(raw.decode("utf-8"))
-        if stored.get("base_bundle_id") != bundle_id:
+        revision = stored.get("revision", 1)
+        if stored.get("base_bundle_id") != bundle_id or type(revision) is not int or revision < 1:
             raise ValueError()
-        return read_draft(stored["draft"]), stored["saved_at"]
+        return read_draft(stored["draft"]), stored["saved_at"], revision
     except (ValueError, KeyError, TypeError, AttributeError, LabError):
         raise invalid("grading_draft_unreadable", "The saved grading draft for this version could not be read.",
                       f"Move embedding_corpora/drafts/{name} aside to start again from the saved version.", 409) from None
 
 
-def save_draft(data_dir, base, draft: Draft):
-    """Replace this bundle's draft whole (written to a temporary name, then renamed)."""
-    saved_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    raw = canonical({"base_bundle_id": base.bundle_id, "corpus_id": base.corpus_id, "saved_at": saved_at,
-                     "draft": draft.model_dump(mode="json")})
-    with drafts_dir(data_dir, create=True) as folder:
-        folder.write(f"{base.bundle_id}.json", raw, durable=True)
-    return saved_at
+def _require_revision(data_dir, bundle_id, revision):
+    stored = load_draft(data_dir, bundle_id)
+    current = stored[2] if stored else 0
+    if revision != current:
+        raise invalid("grading_draft_changed",
+                      "This draft was changed in another tab or window after this one opened it.",
+                      "Reload the grading view to carry on from the latest draft. The change made here was not saved.",
+                      409)
+    return current
 
 
-def discard_draft(data_dir, bundle_id):
-    """Remove only the draft; the saved version is never touched."""
-    try:
-        with drafts_dir(data_dir) as folder:
-            folder.unlink(f"{require_bundle_id(bundle_id)}.json")
-    except FileNotFoundError:
-        pass
+def save_draft(data_dir, base, draft: Draft, revision: int):
+    """Replace this bundle's draft whole, only if it is still the revision the caller last saw.
+
+    Returns when it was saved and its new revision. It is written to a temporary name, then renamed.
+    """
+    with _DRAFT_LOCK:
+        current = _require_revision(data_dir, base.bundle_id, revision)
+        saved_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        raw = canonical({"base_bundle_id": base.bundle_id, "corpus_id": base.corpus_id, "saved_at": saved_at,
+                         "revision": current + 1, "draft": draft.model_dump(mode="json")})
+        with drafts_dir(data_dir, create=True) as folder:
+            folder.write(f"{base.bundle_id}.json", raw, durable=True)
+    return saved_at, current + 1
+
+
+def discard_draft(data_dir, bundle_id, revision: int | None = None):
+    """Remove only the draft; the saved version is never touched.
+
+    With a revision, a draft changed since the caller last saw it is refused, not removed.
+    """
+    with _DRAFT_LOCK:
+        if revision is not None:
+            _require_revision(data_dir, bundle_id, revision)
+        try:
+            with drafts_dir(data_dir) as folder:
+                folder.unlink(f"{require_bundle_id(bundle_id)}.json")
+        except FileNotFoundError:
+            pass
 
 
 def save_version(data_dir, base, draft: Draft):
@@ -272,7 +299,9 @@ def save_version(data_dir, base, draft: Draft):
         problem = result["problem"]
         raise LabError(problem["code"], problem["message"], problem["hint"], 409)
     publish(data_dir, bundle)
-    stored = load_draft(data_dir, base.bundle_id)
-    if stored is not None and stored[0] == draft:
-        discard_draft(data_dir, base.bundle_id)  # Its whole content is now the new version.
-    return bundle, result
+    with _DRAFT_LOCK:
+        stored = load_draft(data_dir, base.bundle_id)
+        if stored is not None and stored[0] == draft:
+            discard_draft(data_dir, base.bundle_id)  # Its whole content is now the new version.
+            stored = None
+    return bundle, {**result, "revision": stored[2] if stored else 0}
