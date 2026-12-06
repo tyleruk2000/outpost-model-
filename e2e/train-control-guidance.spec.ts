@@ -26,7 +26,10 @@ test("explains the live settings for all three model kinds while keeping trainin
   page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
   page.on("request", outgoing => {
     const resource = new URL(outgoing.url()).pathname;
-    if (outgoing.method() === "POST" && !resource.endsWith("/estimate")) writes.push(resource);
+    // Two POSTs only read: the size estimate, and the layer diagram asking the chosen
+    // character tokeniser for its IDs of "c" and "a" (`/api/tokenisers/{id}/encode`).
+    const reads = resource.endsWith("/estimate") || /^\/api\/tokenisers\/[^/]+\/encode$/.test(resource);
+    if (outgoing.method() === "POST" && !reads) writes.push(resource);
   });
   const save = async (target: Locator, name: string) => {
     for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
