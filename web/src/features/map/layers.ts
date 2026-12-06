@@ -52,7 +52,8 @@ export const layers: StackLayer[] = [
     tools: "pgvector adds vector search to PostgreSQL. Qdrant stores and searches vectors alongside information about each item.",
     lab: "A saved snapshot keeps prepared passages and their source positions in local files. A saved search connects the question and its scores to those same passages.",
     next: "Open Knowledge-base lab to choose a dataset, prepare a snapshot and inspect the source text behind a search result.",
-    links: [{ label: "Search passages in the Knowledge-base lab", href: "/knowledge" }, { label: "Training data in Datasets", href: "/datasets" }],
+    links: [{ label: "Search passages in the Knowledge-base lab", href: "/knowledge" }, { label: "Training data in Datasets", href: "/datasets" },
+      { label: "One format for every source", href: "/datasets/one-format" }],
   },
   {
     name: "Embeddings and retrieval libraries",

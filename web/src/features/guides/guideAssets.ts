@@ -28,6 +28,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../examples/embeddings/minilm/{assets.py,export-toolchain/wheels-macos-arm64-cp313.json}",
   "../../../../server/modellab/knowledge/{dense,lexical,projection,prompts,routes,source,retrieval,native,service,ollama,workflow}.py",
   "../../../../server/modellab/datasets/{build_report,builds,store}.py",
+  "../../../../server/modellab/datasets/{extract,formats,one_format,notes_snapshots}.py",
   "../../../../server/modellab/thinking/{runs,template}.py",
   "../../../../server/modellab/outpost_chat/{tokeniser,template,context,replay,outpost_eval}.py",
   "../../../../server/modellab/hardware.py",

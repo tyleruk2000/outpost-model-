@@ -25,6 +25,7 @@ commonly have.
 | 15 | [GPU infrastructure](gpu-infrastructure.md) | Relate arrays and processor work to memory, bandwidth and timing. | Runs → Hardware and Where the time goes | `hardware.py`, `training/timing.py` |
 | 16 | [Thinking models](thinking-models.md) | Text a model writes before its answer: switched on and off, counted and timed. | Knowledge-base lab → Thinking on and off | `thinking/runs.py`, `thinking/template.py` |
 | 17 | [Context and model comparison](context-and-comparison.md) | What Outpost puts in a model's context, counted per part; the same request replayed to other local models. | Outpost recorder → What was in the context; Compare models | `outpost_chat/context.py`, `outpost_chat/replay.py` |
+| 18 | [One training format](one-training-format.md) | Every source becomes rows of the same six columns before training. | Datasets → One format for every source | `datasets/extract.py`, `datasets/formats.py`, `datasets/one_format.py` |
 
 Paths are under `server/modellab/`. The app itself carries shorter versions of the same
 explanations, in each screen's "What you are looking at" panel, with the code beside

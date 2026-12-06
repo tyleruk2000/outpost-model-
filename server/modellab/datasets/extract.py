@@ -21,10 +21,13 @@ from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 
 # Extensions a folder source reads unless told otherwise; `extensions` adds to these.
-DEFAULT_EXTENSIONS = (".md", ".txt", ".html", ".htm", ".pdf", ".org", ".rst", ".tex", ".epub", ".docx", ".odt", ".csv", ".jsonl")
+DEFAULT_EXTENSIONS = (".md", ".txt", ".html", ".htm", ".pdf", ".org", ".rst", ".tex", ".epub", ".docx", ".odt", ".csv", ".jsonl",
+                      ".json", ".parquet")
+# Tables: one chosen column (or field) of each row is the text; every other column is ignored.
+TABLE_KINDS = {"csv", "jsonl", "json", "parquet"}
 HTML_SUFFIXES = {".html", ".htm", ".xhtml"}
 
-Kind = Literal["text", "html", "pdf", "epub", "docx", "odt", "csv", "jsonl"]
+Kind = Literal["text", "html", "pdf", "epub", "docx", "odt", "csv", "jsonl", "json", "parquet"]
 
 
 # ---------------------------------------------------------------- turning bytes into text
@@ -43,7 +46,7 @@ def kind_for_name(name: str, extra_extensions: set[str] | None = None) -> Kind |
     suffix = PurePosixPath(name).suffix.lower()
     if suffix in HTML_SUFFIXES:
         return "html"
-    if suffix in {".pdf", ".docx", ".odt", ".epub", ".csv", ".jsonl"}:
+    if suffix in {".pdf", ".docx", ".odt", ".epub", ".csv", ".jsonl", ".json", ".parquet"}:
         return suffix[1:]
     if extra_extensions is None or suffix in DEFAULT_EXTENSIONS or suffix in extra_extensions:
         return "text"
@@ -253,7 +256,7 @@ def extract(data: bytes, kind: Kind, encoding: str = "utf-8", *, text_column: st
         from modellab.datasets.formats import book_text
 
         return book_text(data, kind)
-    if kind in {"csv", "jsonl"}:
+    if kind in TABLE_KINDS:
         from modellab.datasets.formats import table_text
 
         return table_text(data, kind, encoding, text_column)

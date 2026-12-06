@@ -3,6 +3,7 @@ import { api } from "../../api/client";
 import { ErrorState } from "../../components/StateViews";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { type AddSource } from "./SourceFields";
+import { NotesSnapshot } from "./NotesSnapshot";
 
 type Entry = { path: string; bytes: number; selectable: boolean; reason: string | null };
 type Preview = { name: string; entries: Entry[] };
@@ -27,12 +28,12 @@ export function ArchiveUpload({ id, onAdd, onDone, onPendingChange }: { id: stri
       if (abort.signal.aborted) return;
       setPreview(value);
       // Structured exports need an explicit column choice; page prose can be used directly.
-      setSelected(new Set(value.entries.filter(item => item.selectable && !/\.(csv|jsonl)$/i.test(item.path)).map(item => item.path)));
+      setSelected(new Set(value.entries.filter(item => item.selectable && !/\.(csv|jsonl|json|parquet)$/i.test(item.path)).map(item => item.path)));
     }).catch(cause => { if (!abort.signal.aborted) setError(cause); });
     return () => { abort.abort(); controller.current?.abort(); };
   }, [id, attempt]);
   const readable = preview?.entries.filter(item => item.selectable) ?? [];
-  const structured = [...selected].some(path => /\.(csv|jsonl)$/i.test(path));
+  const structured = [...selected].some(path => /\.(csv|jsonl|json|parquet)$/i.test(path));
   async function add() {
     if (importing.current || !preview || !selected.size || (structured && !column.trim())) return;
     importing.current = true; setBusy(true); setError(undefined); onPendingChange?.(true);
@@ -55,7 +56,7 @@ export function ArchiveUpload({ id, onAdd, onDone, onPendingChange }: { id: stri
       : <p role="status">Reading ZIP contents…</p> : <>
       <p><strong>Choose files from {preview.name}</strong></p>
       <p>These are the files inside the ZIP. Add your selection, then choose Make dataset to read, clean and split their text. Training starts separately.</p>
-      <p>A Notion export is a snapshot: editing Notion later does not change this dataset. Images and nested ZIPs are skipped. CSV and JSON-lines files need a text column or field; they start unselected.</p>
+      <p>A Notion export is a snapshot: editing Notion later does not change this dataset. Images and nested ZIPs are skipped. Table files (CSV, JSON lines, JSON and Parquet) need a text column or field; they start unselected.</p>
       {!readable.length && <p role="status">No readable files in this ZIP. Export your notes as Markdown &amp; CSV.</p>}
       <div className="source-chips">
         <button type="button" className="button button--small" data-no-explain="selection" disabled={busy || !readable.length}
@@ -80,11 +81,12 @@ export function ArchiveUpload({ id, onAdd, onDone, onPendingChange }: { id: stri
           <input {...control} className="field__input" name="archive_column" value={column}
             maxLength={200} onChange={event => setColumn(event.target.value)} disabled={busy} /></label>}
       </Explained>
-        <p>Enter the column or field that contains the text to learn from. One choice applies to all selected CSV or JSON-lines files.</p></>}
+        <p>Enter the column or field that contains the text to learn from. One choice applies to all selected table files.</p></>}
       <Explained action="datasets.zip.add">
         {control => <button {...control} className="button" type="button" disabled={busy || !selected.size || (structured && !column.trim())} onClick={() => void add()}>
           {busy ? "Adding selected files…" : "Add selected files"}</button>}
       </Explained>
+      {readable.length > 0 && <NotesSnapshot uploadId={id} zipName={preview.name} selected={selected} column={column} onAdd={onAdd} onDone={onDone} />}
     </>}
   </div>;
 }

@@ -663,6 +663,10 @@ button that says so. Source: Hugging Face Hub documentation, Datasets Overview
 
 A setting chosen before a training run. Width sets part of the model's size. Learning rate controls the size of the adjustments training makes. See [parameters](concepts/parameters.md).
 
+### I/O-bound (input/output-bound)
+
+Said of work that waits on reading or writing storage, or a network, more than on calculation. A training run is I/O-bound when preparing its batches takes longer than computing with them; a faster processor then barely helps. The lab measures the time spent preparing batches when phase timing is on. See [storage and training time](storage-and-timing.md).
+
 ### Image (container image)
 
 The packaged application files used to start a container, including its dependencies. An image is separate from the lab's datasets and trained model weights stored in its data volume. See [Docker](docker.md).
@@ -939,6 +943,11 @@ See [the residual stream](concepts/residual-stream.md).
 
 A document containing executable code cells and their outputs, often mixed with explanation. The attached runtime executes those cells; the document itself is not a model. See [data platforms](real-world/data-platforms.md).
 
+### Notes snapshot
+
+A numbered copy of an imported notes export (such as a Notion "Markdown & CSV" ZIP), kept in a named collection and never rewritten. Importing a newer export makes the next snapshot, and the lab lists which pages were added, removed, renamed or changed. A dataset made from one snapshot keeps that snapshot's text. See [the data pipeline](data-pipeline.md#notes-snapshots).
+Source for the export format (a ZIP of Markdown pages and CSV databases): Notion's help page on exporting content (notion.com/help/export-your-content).
+
 ### Observed first body byte
 
 The recorder's elapsed time from beginning an upstream connection after
@@ -1187,6 +1196,10 @@ values; some other parameters start from fixed defaults such as zero biases.
 The checkpoint lets you inspect those actual starting values and continue training
 from them. It takes additional disk space. Older runs without a saved step 0 do
 not acquire one retrospectively. See [one training step](concepts/one-training-step.md).
+
+### Schema
+
+The fixed list of columns a table has, with the type of each, such as text or whole number. Every dataset the lab saves has the same schema: `text`, `source`, `doc`, `doc_index`, `position` and `chars` (`server/modellab/datasets/records.py`), so one reader serves every source. See [one training format](concepts/one-training-format.md).
 
 ### Seed (`seed`)
 

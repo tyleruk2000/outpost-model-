@@ -98,6 +98,22 @@
    "connectsOut": false,
    "source": "server/modellab/locations.py forget_location, _in_use"
   },
+  "storage.locations.owned_preview": {
+   "kind": "action",
+   "label": "Preview removal of the lab folder",
+   "does": "Reads the lab's own folder on this location (.modellab- followed by the location's id) and lists its files and bytes by kind, and which saved runs or datasets still use it. Nothing is changed and nothing outside that folder is read.",
+   "undo": "Nothing to undo: a preview changes nothing.",
+   "connectsOut": false,
+   "source": "server/modellab/locations.py owned_preview, _owned_preview"
+  },
+  "storage.locations.owned_remove": {
+   "kind": "action",
+   "label": "Remove the lab folder",
+   "does": "Deletes the lab's own folder on this location and everything in it, and nothing else on the drive. Refused if a saved run or dataset still uses the location, if a speed test is running, if the folder lacks the lab's mark, or if its files or bytes differ from the preview. The location stays registered.",
+   "undo": "Cannot be undone: the token files and weights in it are deleted. The location itself stays registered and can be written to again.",
+   "connectsOut": false,
+   "source": "server/modellab/locations.py remove_owned"
+  },
   "storage.item.archive": {
    "kind": "action",
    "label": "Archive",

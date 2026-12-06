@@ -44,6 +44,7 @@ COLLECTIONS = {
     "minilm-exports": "Local MiniLM inference exports",
     "knowledge_bases": "Knowledge-base snapshots, source text, questions and saved answers, and saved thinking runs",
     "uploads": "Uploaded copies",
+    "notes": "Notes collections: numbered snapshots of imported note exports and their page text",
     "downloads": "Downloads, partial files, history and download settings",
     "settings.json": "Lab settings, including storage location connections, the archive connection and chat API switch",
 }

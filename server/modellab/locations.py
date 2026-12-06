@@ -435,3 +435,131 @@ def stop_benchmarks(data_dir):
             stop.set()
     for _, thread in work:
         thread.join(5)
+
+
+# ---------------------------------------------------------------- removing the lab's own folder
+
+
+def _tally(folder):
+    """Files and bytes under an opened folder, following no link (a link counts as one
+    entry of its own size, never its target)."""
+    files = size = 0
+    for item in folder.scan():
+        found = item.stat(follow_symlinks=False)
+        if item.is_dir(follow_symlinks=False):
+            with folder.folder(item.name) as inner:
+                more, extra = _tally(inner)
+            files, size = files + more, size + extra
+        else:
+            files, size = files + 1, size + found.st_size
+    return files, size
+
+
+def _users(data, lid):
+    """Saved items that name this location, in words, read from the lab's own records."""
+    users = [f"Token files of dataset {path.parent.parent.name}" for path in sorted(data.glob(f"datasets/*/token-locations/{lid}"))]
+    for path in sorted(data.glob("runs/*/config.json")):
+        try:
+            config = json.loads(path.read_text(encoding="utf-8")).get("config", {})
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(config, dict) and lid in (config.get("token_location_id"), config.get("checkpoint_location_id")):
+            users.append(f"Run {path.parent.name}")
+    return users
+
+
+def _owned_preview(data, lid):
+    """What `.modellab-<id>` on the location holds, read without changing anything."""
+    if lid == "local":
+        raise LabError("bad_location", "The lab data folder has no separate lab folder to remove.",
+                       "Choose a registered location.")
+    entry = _record(data, lid)
+    name = ".modellab-" + lid
+    result = {"id": lid, "name": entry["name"], "folder": str(Path(entry["path"]) / name), "exists": False,
+              "files": 0, "bytes": 0, "collections": [], "users": _users(data, lid)}
+    with location_root(data, lid) as parent:
+        if parent.lstat(name) is None:
+            return result
+        try:
+            owned_folder = parent.folder(name)
+        except OSError:
+            # A link or a file in the folder's place is never followed or counted.
+            raise LabError("location_not_ours", f"{name} on {entry['name']} is not a folder the lab made (it is a link or a file).",
+                           "The lab removes only a folder it made and marked. Check the folder yourself.", 409) from None
+        with owned_folder as owned:
+            if not entry.get("owner") or _marker(owned, _MARKER) != entry["owner"]:
+                raise LabError("location_not_ours", f"The folder {name} on {entry['name']} does not carry this lab's mark.",
+                               "The lab removes only a folder it made and marked. Check the folder yourself.", 409)
+            for item in sorted(owned.names()):
+                if item == _MARKER:
+                    continue
+                if owned.lstat(item) is not None and os.path.isdir(owned.path / item) and not os.path.islink(owned.path / item):
+                    with owned.folder(item) as inner:
+                        files, size = _tally(inner)
+                else:
+                    files, size = 1, owned.size(item) or 0
+                result["collections"].append({"name": item, "files": files, "bytes": size})
+    result.update(exists=True, files=sum(c["files"] for c in result["collections"]),
+                  bytes=sum(c["bytes"] for c in result["collections"]))
+    return result
+
+
+class RemoveOwned(BaseModel):
+    """The totals the person saw in the preview; removal goes ahead only if they still hold."""
+    model_config = ConfigDict(extra="forbid")
+    files: int = Field(ge=0)
+    bytes: int = Field(ge=0)
+
+
+@router.get("/api/storage/locations/{location_id}/owned")
+def owned_preview(request: Request, location_id: str):
+    """Preview the lab's own folder on a location: its files, bytes and what still uses it."""
+    with transfer_lock:
+        try:
+            return _owned_preview(request.app.state.data_dir, location_id)
+        except (OSError, RecursionError) as exc:
+            raise LabError("location_unreadable", f"The lab folder could not be read: {exc.__class__.__name__}.",
+                           "Check that the drive is connected, then preview again.", 409) from None
+
+
+@router.post("/api/storage/locations/{location_id}/owned/remove")
+def remove_owned(request: Request, location_id: str, body: RemoveOwned):
+    """Remove `.modellab-<id>` and everything in it, nothing else, after the preview."""
+    data = request.app.state.data_dir
+    with transfer_lock:
+        try:
+            preview = _owned_preview(data, location_id)
+        except (OSError, RecursionError) as exc:
+            raise LabError("location_unreadable", f"The lab folder could not be read: {exc.__class__.__name__}.",
+                           "Check that the drive is connected, then preview again.", 409) from None
+        if (data, location_id) in _active:
+            raise LabError("location_busy", "A speed test is running here.", "Wait for its result.", 409)
+        if preview["users"] or _in_use(data, location_id):
+            used = ", ".join(preview["users"]) or "a saved item"
+            raise LabError("location_in_use", f"{preview['name']} is still used by {used}.",
+                           "Delete those items first, or keep the folder.", 409)
+        if not preview["exists"] or (preview["files"], preview["bytes"]) != (body.files, body.bytes):
+            raise LabError("location_changed", "The folder is not what the preview showed.",
+                           "Preview it again, then confirm.", 409)
+        name = ".modellab-" + location_id
+        with location_root(data, location_id) as parent:
+            doomed = ".modellab-removing-" + uuid.uuid4().hex
+            # Renamed first, so a half-finished removal never looks like a usable folder.
+            try:
+                parent.rename_exclusive(name, parent, doomed)
+            except OSError as exc:
+                raise LabError("location_unreadable", f"The lab folder could not be renamed for removal: {exc.strerror or exc}.",
+                               "Nothing was deleted. Check the drive, then preview again.", 409) from None
+            try:
+                parent.remove_folder(doomed)
+            except OSError as exc:
+                raise LabError("location_partly_removed", f"Part of the lab folder was removed, then the drive refused: {exc.strerror or exc}. "
+                               f"What is left is in {doomed} on {preview['name']}.",
+                               "Check the drive, then delete that folder yourself; the lab no longer uses it.", 409) from None
+            parent.fsync()
+        records = _records(data)
+        entry = records[location_id]
+        for field in ("owner", "stage", "provisioned"):
+            entry.pop(field, None)
+        update_settings(data, {"storage_locations": records})
+    return {"removed": True, "files": preview["files"], "bytes": preview["bytes"]}

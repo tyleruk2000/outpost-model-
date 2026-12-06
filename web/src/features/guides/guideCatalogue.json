@@ -41,7 +41,8 @@
       "docs/concepts/kv-cache.md",
       "docs/concepts/thinking-models.md",
       "docs/concepts/context-and-comparison.md",
-      "docs/concepts/gpu-infrastructure.md"
+      "docs/concepts/gpu-infrastructure.md",
+      "docs/concepts/one-training-format.md"
     ]
   },
   {

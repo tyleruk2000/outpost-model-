@@ -417,42 +417,120 @@ def _csv(lines, column):
         yield row[index]
 
 
-def _jsonl(lines, column):
+def _json_cell(row, column):
+    """The chosen field of one JSON record as text ("" for null); `Unreadable` otherwise."""
     from modellab.datasets.hub_rows import flatten
 
+    if not isinstance(row, dict) or column not in row:
+        raise Unreadable('A JSON record has no chosen text field.')
+    cell = row[column]
+    if cell is None:
+        return ''
+    if isinstance(cell, str):
+        text = cell
+    elif isinstance(cell, list) and all(isinstance(x, str) for x in cell):
+        text = flatten(cell, 'strings')
+    elif isinstance(cell, list) and all(isinstance(x, dict) and isinstance(x.get('content'), str)
+                                        and isinstance(x.get('role'), str) for x in cell):
+        text = flatten(cell, 'chat')
+    else:
+        raise Unreadable('The chosen JSON field contains a value other than text.')
+    if '\0' in text:
+        raise Unreadable('The chosen JSON field contains a NUL character.')
+    text.encode('utf-8')  # refusal for an unpaired surrogate in a JSON escape
+    return text
+
+
+def _jsonl(lines, column):
     for line in lines:
         lines.used = 0
         if not line.strip():
             continue
-        row = json.loads(line)
-        if not isinstance(row, dict) or column not in row:
-            raise Unreadable('A JSON-lines record has no chosen text field.')
-        cell = row[column]
-        if cell is None:
-            continue
-        if isinstance(cell, str):
-            text = cell
-        elif isinstance(cell, list) and all(isinstance(x, str) for x in cell):
-            text = flatten(cell, 'strings')
-        elif isinstance(cell, list) and all(isinstance(x, dict) and isinstance(x.get('content'), str)
-                                            and isinstance(x.get('role'), str) for x in cell):
-            text = flatten(cell, 'chat')
-        else:
-            raise Unreadable('The chosen JSON-lines field contains a value other than text.')
-        if '\0' in text:
-            raise Unreadable('The chosen JSON-lines field contains a NUL character.')
-        text.encode('utf-8')  # refusal for an unpaired surrogate in a JSON escape
-        yield text
+        yield _json_cell(json.loads(line), column)
+
+
+def _json_records(lines, column):
+    """A JSON file holding one array of records: the chosen field of each. The whole file
+    is parsed at once (it is at most `MAX_INPUT` bytes, checked before decoding)."""
+    rows = json.loads(lines.stream.getvalue())
+    if not isinstance(rows, list):
+        raise Unreadable('A JSON table must be one array of records, such as [{"text": "..."}].')
+    for row in rows:
+        yield _json_cell(row, column)
+
+
+def _arrow_rule(kind):
+    """How an Arrow column type is read as text (the rules of `hub_rows.describe_column`):
+    "string", "strings", "chat", or None when it is not text."""
+    import pyarrow.types as types
+
+    if types.is_string(kind) or types.is_large_string(kind):
+        return 'string'
+    if types.is_list(kind) or types.is_large_list(kind):
+        item = kind.value_type
+        if types.is_string(item) or types.is_large_string(item):
+            return 'strings'
+        if types.is_struct(item):
+            names = {item.field(i).name: item.field(i).type for i in range(item.num_fields)}
+            if all(name in names and (types.is_string(names[name]) or types.is_large_string(names[name]))
+                   for name in ('role', 'content')):
+                return 'chat'
+    return None
+
+
+# [excerpt: parquet_table_reader]
+def _parquet(data, column, out):
+    """The chosen column of a Parquet file, a row at a time, into `out`.
+
+    A Parquet file is columnar: its footer lists each row group and, inside it, each
+    column's compressed and unpacked size. The footer is read first, so a file that is
+    not Parquet, lacks the column, holds no text in it, or says one part unpacks to more
+    than `MAX_EXPANDED` is refused before any row is decoded. Rows are then decoded a
+    batch at a time, only the chosen column."""
+    import pyarrow
+    import pyarrow.parquet
+
+    from modellab.datasets.hub_rows import chosen_chunks, flatten
+
+    try:
+        with pyarrow.parquet.ParquetFile(BytesIO(data)) as table:
+            schema = table.schema_arrow
+            if column not in schema.names:
+                raise Unreadable(f'The Parquet file has no column {column!r}.')
+            rule = _arrow_rule(schema.field(column).type)
+            if rule is None:
+                raise Unreadable(f'The Parquet column {column!r} is not text ({schema.field(column).type}).')
+            metadata = table.metadata
+            chunks = chosen_chunks(schema, {column}, metadata.num_columns)
+            for group in range(metadata.num_row_groups):
+                row_group = metadata.row_group(group)
+                checked = range(row_group.num_columns) if chunks is None else chunks
+                if max(row_group.column(index).total_uncompressed_size for index in checked) > MAX_EXPANDED:
+                    raise Unreadable('A part of the Parquet file would unpack to more than the lab reads at a time.')
+            for batch in table.iter_batches(batch_size=256, columns=[column]):
+                for value in batch.column(0).to_pylist():
+                    text = flatten(value, rule)
+                    if text:
+                        out.add(text)
+                        out.paragraph()
+    except (pyarrow.ArrowException, OSError, ValueError, IndexError):
+        raise Unreadable('The Parquet file is damaged or is not a Parquet file.') from None
+# [/excerpt: parquet_table_reader]
 
 
 def table_text(data: bytes, kind: str, encoding: str, column: str) -> str:
     """Return the selected field of each row, with a blank line between non-empty cells."""
     if len(data) > MAX_INPUT:
         raise Unreadable('The table exceeds the input size limit.')
+    if kind == 'parquet':
+        out = _Output()
+        _parquet(data, column, out)
+        return out.result()
     lines = _RecordLines(decode_text(data, encoding).removeprefix('\ufeff'))
     out = _Output()
     try:
-        for cell in (_csv(lines, column) if kind == 'csv' else _jsonl(lines, column)):
+        reader = {'csv': _csv, 'jsonl': _jsonl, 'json': _json_records}[kind]
+        for cell in reader(lines, column):
             if cell:
                 out.add(cell)
                 out.paragraph()

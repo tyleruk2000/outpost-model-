@@ -86,7 +86,7 @@ function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
       {!network && suggestion.isError && `The lab could not suggest a folder (${suggestion.error.message}). Type a folder path. `}
       {!network && suggestion.data?.exists === false && path === suggestion.data.path &&
         "To use the suggested folder, clone Outpost beside this repository. You can also choose another folder. "}
-      The lab reads Markdown, plain text, HTML, PDF, EPUB, DOCX, ODT, Org, reStructuredText, TeX, CSV and JSON lines under this folder.
+      The lab reads Markdown, plain text, HTML, PDF, EPUB, DOCX, ODT, Org, reStructuredText, TeX, and the tables CSV, JSON lines, JSON and Parquet under this folder.
     </p>
     <Explained id="datasets.source.extension">
       {control => <label className="field"><span className="field__label">Extra extension</span>
