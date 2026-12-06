@@ -15,9 +15,6 @@
 .qwen-strip--ignored { fill: var(--line-2); }
 .qwen-splits { margin: 0; padding-inline-start: var(--space-5); }
 .qwen-splits li { overflow-wrap: anywhere; }
-.qwen-table { overflow: auto; max-width: 100%; max-height: 28rem; }
-.qwen-table table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.qwen-table th, .qwen-table td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--line-1); text-align: start; }
 .qwen-table code { white-space: pre; }
 .qwen-row--trained td { background: var(--diagram-output-wash); }
-.qwen-examples h3:focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.qwen-examples h3:focus { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }

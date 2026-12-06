@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
 import { Page } from '../../components/Page';
 import { Empty, ErrorState, Loading } from '../../components/StateViews';
+import { TableScroll } from '../../components/TableScroll';
 import { guideHref } from '../guides/guideSlugs';
 import { useAccessRequired } from '../access/session';
 import type { ExamplesInfo } from './qwenTypes';
@@ -101,16 +102,16 @@ function PreparedDetail({ row }: { row: PreparedRow }) {
       token {tokens[start]!.id} (<code>{tokenText(tokens[start]!.bytes)}</code>), and position {end - 2} to predict the end
       marker. {end - start} predictions are trained; no prompt token is ever a target.
     </p>
-    <div className="qwen-table" tabIndex={0} role="region" aria-label={`Tokens of ${row.id}`}>
-      <table>
+    <TableScroll label={`Tokens of ${row.id}`}>
+      <table className="data-table qwen-table">
         <caption>Token IDs and labels for {row.id}. In the token text, · is a space and \n a new line.</caption>
-        <thead><tr><th scope="col">Position</th><th scope="col">Token text</th><th scope="col">Token ID</th><th scope="col">Label</th><th scope="col">Trained to predict next</th></tr></thead>
+        <thead><tr><th scope="col" className="data-table__num">Position</th><th scope="col">Token text</th><th scope="col" className="data-table__num">Token ID</th><th scope="col" className="data-table__num">Label</th><th scope="col" className="data-table__num">Trained to predict next</th></tr></thead>
         <tbody>{tokens.map((t, i) => {
           const next = i + 1 < tokens.length ? tokens[i + 1]!.label : -100;
-          return <tr key={i} className={next !== -100 ? 'qwen-row--trained' : undefined}><td>{i}</td><td><code>{tokenText(t.bytes)}</code></td><td>{t.id}</td><td>{t.label}</td><td>{next === -100 ? '—' : next}</td></tr>;
+          return <tr key={i} className={next !== -100 ? 'qwen-row--trained' : undefined}><td className="data-table__num">{i}</td><td><code>{tokenText(t.bytes)}</code></td><td className="data-table__num">{t.id}</td><td className="data-table__num">{t.label}</td><td className="data-table__num">{next === -100 ? '—' : next}</td></tr>;
         })}</tbody>
       </table>
-    </div>
+    </TableScroll>
   </div>;
 }
 
@@ -247,11 +248,11 @@ export function QwenOwnExamples({ navigation }: { navigation?: ReactNode } = {})
         {checkError !== undefined && <ErrorState error={checkError} />}
         {checked && <div className="qwen-stack">
           <h3 ref={checkHeading} tabIndex={-1}>{checked.ok ? `All ${checked.rows.length} rows can be saved` : `${checked.problems.length} ${checked.problems.length === 1 ? 'problem' : 'problems'} to fix`}</h3>
-          {checked.problems.length > 0 && <div className="qwen-table" tabIndex={0} role="region" aria-label="Refused lines"><table>
+          {checked.problems.length > 0 && <TableScroll label="Refused lines"><table className="data-table qwen-table">
             <caption>Refused lines and why</caption>
             <thead><tr><th scope="col">Line</th><th scope="col">Field</th><th scope="col">Why</th></tr></thead>
             <tbody>{checked.problems.map((p, i) => <tr key={i}><td>{p.line || 'whole file'}</td><td>{p.field || '—'}</td><td>{describe(p.code)}{p.marker ? ` Marker: ${p.marker}` : ''}{p.other_line ? ` (first seen on line ${p.other_line}${p.other_split ? `, in ${p.other_split}` : ''})` : ''}</td></tr>)}</tbody>
-          </table></div>}
+          </table></TableScroll>}
           {checked.warnings.includes('training_rows_exceed_recipe') && <p role="status">More than 12 training rows: this can be saved, but the fixed recipe trains on at most 12, so preparation refuses it.</p>}
           {checked.rows.length > 0 && <>
             {!checked.ok && <p>The picture below counts only the lines that passed.</p>}
