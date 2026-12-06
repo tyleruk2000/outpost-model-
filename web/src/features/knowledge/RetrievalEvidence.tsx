@@ -49,7 +49,7 @@ function BM25({ search, candidate }: { search: SearchReceipt; candidate: Candida
     </Table>
     <p className="num">Sum of matching contributions = {number(candidate.score)}</p>
     <details className="kb-details"><summary>Word score formula</summary>
-      <p>For each distinct query word, multiply IDF by <code>count × (k1 + 1) ÷ (count + length correction)</code>. The length correction is <code>k1 × (1 − b + b × passage length ÷ average length)</code>. The lab adds the contributions and breaks equal positive scores by chunk ID.</p>
+      <p>For each distinct query word, multiply IDF by <code>count × (k1 + 1) ÷ (count + length correction)</code>. The length correction is <code>k1 × (1 − b + b × passage length ÷ average length)</code>. The IDF is <code>IDF = ln(1 + (N − n + 0.5) ÷ (n + 0.5))</code>, where N is the number of indexed passages and n is the number of those passages that contain the word. The lab adds the contributions and breaks equal positive scores by chunk ID.</p>
     </details>
   </div>;
 }

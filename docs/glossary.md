@@ -1857,6 +1857,13 @@ again. See [tool use and agents](real-world/agents.md).
 An identifier for a published set of indexed records and the rules and
 inputs that produced it. See [the data workflow](real-world/data-workflow.md).
 
+### Inverse document frequency (IDF)
+
+The weight BM25 gives a word for how rare it is among the indexed passages.
+The Knowledge-base lab calculates it as `ln(1 + (N − n + 0.5) ÷ (n + 0.5))`,
+where `N` is the number of passages and `n` the number containing the word, so
+a word found in fewer passages counts for more. See [BM25](#bm25).
+
 ### Knowledge-base snapshot (source snapshot)
 
 A saved version of prepared text, passage cuts, source locations and
