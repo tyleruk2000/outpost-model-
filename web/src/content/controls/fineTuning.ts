@@ -196,11 +196,11 @@ export const fineTuningControls = {
   "fineTuning.gpt2.source": {
     kind: "setting",
     label: "Local model source",
-    short: "The GPT-2 folder an operator configured on this computer. The original files are never changed; Admit copies them into the lab.",
+    short: "A GPT-2 folder on this computer, listed in the file MODELLAB_GPT2_SOURCES_FILE names when the lab starts. The original files are never changed; Admit copies them into the lab.",
     choices: [["A configured source", "GPT-2 configuration, one model.safetensors file and its tokeniser, at most 512 MiB. Choosing it reads nothing."]],
     defaultValue: "None: you choose one",
     defaultWhy: NO_REASON,
-    range: "Only sources the operator configured; the page cannot browse other folders or download a model.",
+    range: "Only sources listed in that file, at most 32; the page cannot browse other folders or download a model.",
     term: "Pretrained model",
     notMeasured: "A choice of model, not an amount.",
     source: "server/modellab/fine_tuning/gpt2_assets.py scan_source, admit_asset",

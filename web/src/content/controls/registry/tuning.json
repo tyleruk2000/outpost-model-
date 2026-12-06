@@ -3,7 +3,7 @@
   "tuning.setup.use_local": {
    "kind": "action",
    "label": "Use a verified local copy",
-   "does": "Reads the Qwen3-0.6B files from the folder the operator configured (MODELLAB_QWEN3_SOURCE), checks each against its fixed SHA-256 digest, and copies them into the lab's data. The source folder is never changed.",
+   "does": "Reads the Qwen3-0.6B files from the folder MODELLAB_QWEN3_SOURCE named when the lab started, checks each against its fixed SHA-256 digest, and copies them into the lab's data. The source folder is never changed.",
    "undo": "The copy stays in the lab's data; there is no button to remove only it. Settings → Delete lab data removes it with all the lab's other data.",
    "connectsOut": false,
    "source": "server/modellab/tuning/chat_assets.py use_local, verify_local_bundle, _publish"
