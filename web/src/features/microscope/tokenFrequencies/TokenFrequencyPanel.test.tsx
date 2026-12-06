@@ -64,6 +64,10 @@ describe("exact token frequencies", () => {
     const least = screen.getByRole("region", { name: "Least common observed pieces" });
     expect(within(least).getAllByRole("button")[0]).toHaveAccessibleName(/ID 3.*1 occurrence/i);
     expect(within(least).getAllByRole("button")).toHaveLength(3);
+    expect(screen.getByText(/Both charts share one scale: a full bar is the most common piece, 3 occurrences\./)).toBeVisible();
+    const fill = (region: HTMLElement) => region.querySelector<HTMLElement>(".token-frequency-bar__track > span")!.style.inlineSize;
+    expect(fill(most)).toBe("100%");
+    expect(fill(least)).not.toBe("100%");
 
     const table = screen.getByRole("table", { name: "Frozen vocabulary counts" });
     expect(within(table).getAllByRole("row")).toHaveLength(7);

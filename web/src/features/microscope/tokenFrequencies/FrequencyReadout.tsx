@@ -39,11 +39,10 @@ function occurrences(count: number) {
   return `${formatCount(count)} ${count === 1 ? "occurrence" : "occurrences"}`;
 }
 
-function Bars({ title, entries, selected, select }: {
-  title: string; entries: Entry[]; selected?: number; select: (id: number) => void;
+function Bars({ title, entries, largest, selected, select }: {
+  title: string; entries: Entry[]; largest: number; selected?: number; select: (id: number) => void;
 }) {
   const heading = useId();
-  const largest = Math.max(...entries.map(entry => entry.count));
   return <section className="token-frequency-chart" aria-labelledby={heading}>
     <h3 id={heading}>{title}</h3>
     <ul>
@@ -131,10 +130,11 @@ export function FrequencyReadout({ result }: { result: FrequencyResult }) {
     </header>
     {total === 0 ? <p>The verified split contains no token IDs.</p> : <>
       <div className="token-frequency-charts">
-        <Bars title="Most common pieces" entries={most} selected={selected} select={selectBar} />
-        <Bars title="Least common observed pieces" entries={least} selected={selected} select={selectBar} />
+        <Bars title="Most common pieces" entries={most} largest={most[0]!.count} selected={selected} select={selectBar} />
+        <Bars title="Least common observed pieces" entries={least} largest={most[0]!.count} selected={selected} select={selectBar} />
       </div>
-      <p className="token-frequency-note">Each chart scales its longest bar to the largest count in that chart.</p>
+      <p className="token-frequency-note">Both charts share one scale: a full bar is the most common piece, {occurrences(most[0]!.count)}.
+        {" "}Short bars in the second chart are pieces that appear rarely in this split, so few training targets ask for them.</p>
     </>}
     <OccurrenceBands entries={entries} />
     {chosen && <SelectedPiece entry={chosen} total={total} />}
