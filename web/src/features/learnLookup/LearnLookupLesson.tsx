@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client";
+import { CodeExcerpt } from "../../components/CodeExcerpt";
 import { Explained } from "../../components/ControlHelp";
 import { formatBytes, formatCount, formatDate, formatLearningRate } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
@@ -80,7 +81,7 @@ function Lesson({ overview }: { overview: Overview }) {
         weights stay as they were.</p>
       <p>This page asks the same seven questions both ways, on the lab’s own small models, and checks every answer. Then one note
         changes, and you can see which approach notices.</p>
-      <p className="note">These are tiny models (under a million weights) trained in a minute or two on a few made-up notes. They show
+      <p className="note">These are tiny models (under a million weights) trained on this computer’s processor on a few made-up notes. They show
         how each approach works and what it costs on this computer. They do not show how well a large model would do.</p>
     </section>
 
@@ -126,9 +127,15 @@ function Lesson({ overview }: { overview: Overview }) {
 
     <QwenPanel overview={overview} />
 
+    <section className="kb-panel" aria-labelledby="ll-code">
+      <h2 id="ll-code">The code that does it</h2>
+      <p className="section__note">How one run trains the models and asks every question of each arm.</p>
+      <CodeExcerpt name="learn_lookup_arms" />
+    </section>
+
     <section className="kb-panel" aria-labelledby="ll-practice">
       <h2 id="ll-practice">How this is done in real work</h2>
-      <p>Lewis and others (2020) named retrieval-augmented generation. They describe knowledge stored in a model’s parameters (its
+      <p>Lewis and others (2020) introduced retrieval-augmented generation. They describe knowledge stored in a model’s parameters (its
         weights) and knowledge in an explicit memory the model reads, in their case an index of Wikipedia passages found by a
         search model, and list “updating their world knowledge” as an open problem for models that hold knowledge only in their
         weights (<a href="https://arxiv.org/abs/2005.11401">arXiv 2005.11401</a>, abstract read 6 December 2026).</p>
