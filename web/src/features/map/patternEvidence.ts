@@ -12,6 +12,7 @@ import { api } from "../../api/client";
 import type { RunInfo, TrainedOn } from "../../api/types";
 import { formatCount, formatDate } from "../../components/format";
 import type { BarItem } from "../../components/BarList";
+import { includedLoading } from "../thinking/api";
 
 export type EvidenceSource =
   | "run_losses" | "run_speed" | "run_checkpoints" | "run_data" | "experiment"
@@ -70,7 +71,7 @@ interface StepRow { step: number; input_tokens: number; step_duration_s: number;
 interface ThinkingRun {
   id: string; created_at: string; model: string; think: boolean; verdict: string | null; state: string;
   eval_count: number | null; prompt_eval_count: number | null; prompt_eval_cached_count: number | null;
-  wall_ms: number | null; first_answer_ms: number | null;
+  load_duration: number | null; wall_ms: number | null; first_answer_ms: number | null;
 }
 interface OutpostRun { id: string; set_id: string; set_name: string; created_at: string; state: string; models: { name: string }[] }
 interface Experiment { id: string; title: string; created_at: string; run_ids: string[] }
@@ -83,6 +84,13 @@ async function latestThinking(): Promise<ThinkingRun | null> {
 const THINKING_SOURCE = "GET /api/thinking, saved by server/modellab/thinking/runs.py";
 const thinkingLink = { label: "Open Thinking on and off", href: "/knowledge/thinking" };
 const thinkingTitle = (run: ThinkingRun) => `${run.model}, thinking ${run.think ? "on" : "off"}`;
+/** Ollama's loading time (nanoseconds) as a row, and a note when it was a large part of the lab's time. */
+const loading = (run: ThinkingRun): { row: [string, string]; note?: string } => ({
+  row: ["Of that, Ollama loading the model", run.load_duration == null ? "not reported" : ms(run.load_duration / 1e6)],
+  note: includedLoading(run.load_duration, run.wall_ms)
+    ? "This run included loading the model into memory, so its times are longer than a run with the model already loaded."
+    : undefined,
+});
 
 const readers: Record<EvidenceSource, () => Promise<Latest | null>> = {
   async run_losses() {
@@ -150,8 +158,10 @@ const readers: Record<EvidenceSource, () => Promise<Latest | null>> = {
     if (!run) return null;
     return {
       title: thinkingTitle(run), when: formatDate(run.created_at), link: thinkingLink,
-      rows: [["First answer piece after sending", ms(run.first_answer_ms)], ["Whole reply after sending", ms(run.wall_ms)]],
-      source: `${THINKING_SOURCE} (the lab’s own clock)`,
+      rows: [["First answer piece after sending", run.first_answer_ms === null ? "no answer arrived" : ms(run.first_answer_ms)],
+        ["Whole reply after sending", ms(run.wall_ms)], loading(run).row],
+      note: loading(run).note,
+      source: `${THINKING_SOURCE} (the lab’s own clock; the loading time is Ollama’s report)`,
     };
   },
   async thinking_cache() {
@@ -168,7 +178,8 @@ const readers: Record<EvidenceSource, () => Promise<Latest | null>> = {
     if (!run) return null;
     return {
       title: thinkingTitle(run), when: formatDate(run.created_at), link: thinkingLink,
-      rows: [["Verdict on the answer", run.verdict ?? "none"], ["Tokens Ollama reports writing", count(run.eval_count)], ["Whole reply after sending", ms(run.wall_ms)]],
+      rows: [["Verdict on the answer", run.verdict ?? "none"], ["Tokens Ollama reports writing", count(run.eval_count)], ["Whole reply after sending", ms(run.wall_ms)], loading(run).row],
+      note: loading(run).note,
       source: THINKING_SOURCE,
     };
   },

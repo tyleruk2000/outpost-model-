@@ -127,4 +127,18 @@ describe("Map, Patterns tab", () => {
     expect(card.getByText("8,192 tokens per second")).toBeVisible();
     expect(card.getByText("200.0 ms")).toBeVisible();
   });
+  it("reads the latest Thinking run's times and says when they included loading the model", async () => {
+    fakeFetch({
+      "/api/runs?read_only=true": { body: [] },
+      "/api/thinking?runs=1": { body: { runs: [{ id: "t1", created_at: "2026-12-05T10:00:00Z", model: "qwen3:0.6b", think: true,
+        verdict: "right", state: "complete", eval_count: 120, prompt_eval_count: 19, prompt_eval_cached_count: 18,
+        load_duration: 900_000_000, wall_ms: 2000, first_answer_ms: null }] } },
+    });
+    show("/map?view=patterns&pattern=latency");
+    const card = within(screen.getByRole("region", { name: "Latency budget" }));
+    expect(await card.findByText("no answer arrived")).toBeVisible();
+    expect(card.getByText("2,000 ms")).toBeVisible();
+    expect(card.getByText("900 ms")).toBeVisible();
+    expect(card.getByText(/^This run included loading the model into memory/)).toBeVisible();
+  });
 });

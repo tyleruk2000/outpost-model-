@@ -5,7 +5,7 @@ not seen, look things up before answering, keep work you will need again, measur
 long a person waits. People who build these systems call them by short names, such as
 *RAG* or *KV cache*. An **engineering pattern** here means one of those recurring ideas.
 
-Open **Map** in the running lab and choose **Patterns** (`/map?view=patterns`) to see
+Open **Map** in the running lab and choose **Engineering patterns** (`/map?view=patterns`) to see
 every pattern below in one table. Each one is marked honestly:
 
 - **Runs here**: a screen in the lab does it, and you can watch it and read its numbers.
@@ -111,6 +111,14 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Measures: The number Ollama reports as prompt tokens read from its cache (`prompt_eval_cached_count`), saved with each run.
 - In the lab: Ollama does the caching; the lab reads its report. The lab’s own models keep nothing between requests.
 
+### Response and embedding cache
+
+**Not in the lab yet.** Keep an answer, or the numbers a search model worked out for a passage, the first time, and hand them back when the same request comes again.
+
+- Real-world name: Response cache.
+- In the lab: The Knowledge-base lab encodes the question and every passage again for each search (`rank_dense` in `knowledge/dense.py`, `encode` in `knowledge/minilm_process.py`), and Chat and the chat API write every reply afresh.
+- Elsewhere: GPTCache, an open-source library, describes itself as a project for building a semantic cache that stores model responses. Source: [GPTCache README](https://github.com/zilliztech/GPTCache), read on 6 December 2026.
+
 ### Training in batches
 
 **Runs here.** Train on several pieces of text at once instead of one at a time, so each update is steadier and the computer stays busy.
@@ -163,7 +171,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 
 - Real-world name: Context window.
 - Where: Knowledge-base lab (`/knowledge`), What Outpost put in a model’s context (`/recorder?view=captures`).
-- Measures: Which passages went in and which were left out with the reason “Context budget”, counted in the model’s own tokens.
+- Measures: Knowledge-base lab: which passages went in and which were left out with the reason “Context budget”, counted in the model’s own tokens. Outpost’s context view: each part of a recorded request (instructions, tools, earlier turns, passages, question) and its size, in tokens where the model’s tokeniser is available and in bytes otherwise.
 - In the lab: With “Keep input through output” chosen, the lab’s own GPT leaves out each passage that would not fit beside the question and the reply budget, counted in that model’s tokens.
 
 ### Streaming
@@ -221,7 +229,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Real-world name: Seed.
 - Where: Guided experiments in Train (`/train`).
 - Measures: Two runs started together, a baseline and a variant with one setting changed, compared on the same loss charts.
-- In the lab: The recorded results in the guide used seeds 0, 1 and 2 on the built-in sample; an experiment you start trains one baseline and one variant.
+- In the lab: The results recorded in the [experiments guide](experiments.md) used seeds 0, 1 and 2 on the built-in sample; an experiment you start trains one baseline and one variant.
 
 ### Knowing which data made a result
 
@@ -239,7 +247,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Real-world name: OpenAI-compatible API.
 - Where: Chat API in Settings (`/settings`).
 - Needs: A run that has saved a checkpoint, and the API switched on in Settings.
-- Measures: Records the model names it offers and replies to a test request; the reply’s token counts come back in `usage`.
+- Measures: Settings lists the model names the API offers and shows the reply to a test message. It saves nothing; the API’s own replies carry their token counts in `usage`.
 - In the lab: One saved lab model per name, answering one request at a time through Chat’s own generation code.
 
 ### Experiment tracking

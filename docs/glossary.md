@@ -1956,6 +1956,17 @@ reply; Thinking on and off shows the count Ollama reports as
 Pricing (<https://platform.claude.com/docs/en/about-claude/pricing>), both read on
 6 December 2026. See [engineering patterns](engineering-patterns.md).
 
+### Response cache (semantic cache, embedding cache)
+
+Keeping a model's answer, or the vectors an encoder worked out for a passage, so the
+same request later is answered from the kept copy instead of running the model again.
+GPTCache describes itself as "a project dedicated to building a semantic cache for
+storing LLM responses", where requests are matched by meaning rather than exact text.
+The lab keeps no such cache: its knowledge search encodes every passage again for each
+search, and Chat writes every reply afresh. Source: GPTCache README
+(<https://github.com/zilliztech/GPTCache>), read on 6 December 2026. See
+[engineering patterns](engineering-patterns.md).
+
 ### Token pricing (cost per token)
 
 Charging for a hosted model by the number of tokens sent and written. Anthropic's API

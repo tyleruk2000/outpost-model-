@@ -208,8 +208,8 @@
 }
 
 .pattern-status__dot {
-  inline-size: 0.625rem;
-  block-size: 0.625rem;
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
   border-radius: var(--radius-round);
   background: var(--status-idle);
 }

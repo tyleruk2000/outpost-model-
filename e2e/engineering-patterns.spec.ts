@@ -33,7 +33,7 @@ test.describe("Map, Patterns tab", () => {
       await expect(card.getByRole("link", { name: "Train a GPT", exact: true })).toHaveAttribute("href", "/train");
 
       await main.getByRole("button", { name: /^Not in the lab yet \(\d+\)$/ }).click();
-      await expect(table.getByRole("button")).toHaveCount(3);
+      await expect(table.getByRole("button")).toHaveCount(4);
 
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect(writes).toEqual([]);
