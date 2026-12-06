@@ -40,6 +40,7 @@ from modellab.thinking import routes as thinking_routes
 from modellab.thinking.runs import ThinkingRuns
 from modellab.thinking.steps_runs import StepsRuns
 from modellab.learn_lookup import routes as learn_lookup_routes
+from modellab.courses import routes as courses_routes
 from modellab.learn_lookup.runs import LearnLookupRuns
 from modellab.agents import routes as agents_routes
 from modellab.agents.service import AgentsLab
@@ -445,6 +446,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(knowledge_routes.router)
     app.include_router(thinking_routes.router)
     app.include_router(learn_lookup_routes.router)
+    app.include_router(courses_routes.router)
     app.include_router(tiny_router)
     app.include_router(events.router)
     app.include_router(datasets_routes.router)

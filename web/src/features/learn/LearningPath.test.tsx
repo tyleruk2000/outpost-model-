@@ -15,6 +15,11 @@ describe("learning path", () => {
     expect(screen.getByRole("link", { name: "Try this in Explore" })).toHaveAttribute("href", "/explore?panel=embeddings");
   });
 
+  it("links each lesson to the course lessons that teach the same ideas step by step", () => {
+    renderWithApp(<LearningPath />, { path: "/learn?lesson=text-and-tokenisation" });
+    expect(screen.getByRole("link", { name: "Text becomes tokens" })).toHaveAttribute("href", "/courses/how-a-language-model-writes/text-to-tokens");
+  });
+
   it("falls back to the introduction with its diagram, first action and optional full lesson", async () => {
     renderWithApp(<LearningPath />, { path: "/learn?lesson=missing" });
     expect(screen.getByRole("heading", { name: "Start here", level: 2 })).toBeVisible();

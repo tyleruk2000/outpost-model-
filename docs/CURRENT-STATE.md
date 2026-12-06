@@ -10,10 +10,18 @@ orders the ideas.
 After `scripts/start.sh`, on the CPU, with the built-in sample text:
 
 - **A first step for an empty lab.** While the lab holds no dataset and no run, `/`
-  opens **Start here** (`/start`), whose one button opens Datasets with the built-in
-  sample chosen. Once `/start` has been opened, a strip at the top of each screen says
-  "Step n of 6" and links the next action (dataset, tokeniser, the short training run,
-  the run, Explore, Chat) until it is hidden; it is kept in this browser only. The menu
+  opens **Start here** (`/start`), whose one button, **Take the guided course**, opens the
+  first lesson of the first course. Once `/start` or a lesson has been opened, a strip at
+  the top of each screen says which of the guided course's lessons you are on and links
+  back to it, until it is hidden (whether it shows is kept in this browser only).
+- **Courses.** Three courses of short lessons on the lab's real screens (`/courses`):
+  "How a language model writes", "How a model learns" and "From model to assistant",
+  each ending in a build. A step is one screen with one idea and, on most, an exercise
+  whose feedback says why; answers that depend on the lab are computed from the
+  person's own tokeniser and runs, and do-it steps are checked by the server against
+  what the lab holds. Progress (no scores) is kept in the data folder's `courses/`,
+  counted and deleted per course under Storage, and cleared by Delete lab data. Each
+  Learning path lesson links to the course lessons on the same ideas. The menu
   is grouped (Start, Make a model, Look closer, Build with models, Practise and
   reference, Lab) and folds behind a Menu button at 390 px; Train's tabs are in learner
   order. The short lesson run, Fine-tune a saved model and the Microscope choose the

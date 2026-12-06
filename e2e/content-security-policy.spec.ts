@@ -47,7 +47,7 @@ test("no screen reports a Content-Security-Policy violation", async ({ page, req
   const { dataset, tokeniser, run } = await records(request);
   const violations = await watch(page);
   const screens = [
-    // The start screen first, so its "step n of 6" strip shows on every screen after it.
+    // The start screen first, so its guided-course strip shows on every screen after it.
     "/", "/start", "/datasets", `/datasets/${dataset}`, "/tokenisers", `/tokenisers/${tokeniser}`, "/tokenisers/compare",
     "/train", "/train/lesson", "/train/experiments", "/train/fine-tune", "/train/chat-tuning", "/runs", `/runs/${run}`,
     `/runs/${run}/one-step`, `/runs/${run}/timeline`, `/explore?run=${run}&step=6`, `/explore?run=${run}&step=6&panel=attention`,
@@ -55,7 +55,9 @@ test("no screen reports a Content-Security-Policy violation", async ({ page, req
     "/embeddings/evaluate", "/knowledge", "/knowledge/practice", "/knowledge/changed-note", "/knowledge/thinking",
     "/knowledge/thinking/steps", "/knowledge/learn-or-look-up", "/learn", "/learn/follow",
     "/tiny-laboratory", "/agents", "/agents/team", "/agents/workflows", "/agents/browser", "/coding-laboratory", "/coding-lab.html", "/guides", "/guides/concepts-learn-or-look-up", "/recorder", "/downloads",
-    "/storage", "/map", "/resources", "/settings", "/runs/000000000000", "/nothing-here",
+    "/storage", "/map", "/resources", "/settings", "/courses", "/courses/how-a-language-model-writes",
+    "/courses/how-a-language-model-writes/next-token?step=5", "/courses/how-a-language-model-writes/review",
+    "/runs/000000000000", "/nothing-here",
   ];
   for (const screen of screens) {
     const response = await page.goto(screen);

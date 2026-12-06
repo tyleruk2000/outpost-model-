@@ -1,42 +1,54 @@
 /**
- * A small strip at the top of every screen while the learner follows the first journey:
- * "Step n of 6: <step>. Next: <link>", and a button to hide it. It shows only after the
- * start screen was opened, and never takes focus.
+ * A small strip at the top of every screen while the learner follows the guided course:
+ * "Guided course · Lesson n of 6: <lesson>. Next: <continue>", six marks (one per
+ * lesson) and a button to hide it. It shows only after the start screen or a lesson was
+ * opened, never on the start screen or a course screen (which show the same), and never
+ * takes focus. The six first things to make are steps of the course's lessons, so the
+ * strip and the start screen name one path.
  */
+import { useQuery } from "@tanstack/react-query";
 import { useLayoutEffect } from "react";
 import { Link, useLocation } from "react-router";
-import { hideJourney, journeySteps, noteVisit, useJourneyLab, useJourneyState, visitFor } from "./journey";
+import { FIRST_COURSE } from "../../content/courses";
+import { lessonsOf } from "../../content/courses/types";
+import { progressQuery } from "../courses/api";
+import { continuePlace, lessonFinished, lessonHref } from "../courses/progress";
+import { hideJourney, noteVisit, useJourneyState, visitFor } from "./journey";
 import "./start.css";
 
 export function JourneyStrip() {
   const state = useJourneyState();
   const shown = state.active && !state.hidden;
   const { pathname } = useLocation();
-  const { lab } = useJourneyLab(shown);
+  const progress = useQuery({ ...progressQuery, enabled: shown });
   useLayoutEffect(() => {
     if (!shown) return;
     const visit = visitFor(pathname);
     if (visit) noteVisit(visit);
   }, [pathname, shown]);
-  // The start screen shows the whole journey itself; while the lists load, or if they
-  // fail, the strip stays out of the way rather than guess.
-  if (!shown || pathname === "/start" || !lab) return null;
-  const steps = journeySteps(lab, state.visited);
-  const next = steps.findIndex(step => !step.done);
-  const done = steps.filter(step => step.done).length;
-  return <nav className="journey-strip" aria-label="First steps">
+  // The start screen and the course's own screens show the whole course themselves;
+  // while progress loads, or if it fails, the strip stays out of the way rather than guess.
+  if (!shown || pathname === "/start" || pathname.startsWith("/courses") || !progress.data) return null;
+  const course = FIRST_COURSE;
+  const record = progress.data[course.id];
+  const lessons = lessonsOf(course).map(({ lesson }) => lesson);
+  const place = continuePlace(course, record);
+  const at = place ? lessons.indexOf(place.lesson) : -1;
+  const done = lessons.filter(lesson => lessonFinished(lesson, record)).length;
+  return <nav className="journey-strip" aria-label="Guided course">
     <ol className="journey-strip__dots" aria-hidden="true">
-      {steps.map((step, index) => <li key={step.title} data-done={step.done ? "true" : "false"} data-next={index === next ? "true" : "false"} />)}
+      {lessons.map((lesson, index) => <li key={lesson.id} data-done={lessonFinished(lesson, record) ? "true" : "false"} data-next={index === at ? "true" : "false"} />)}
     </ol>
-    {next < 0
-      ? <p className="journey-strip__text">All six first steps done. <Link to="/learn">Carry on with the learning path</Link></p>
+    {!place
+      ? <p className="journey-strip__text">Guided course finished. <Link to="/courses">Choose the next course</Link></p>
       : <p className="journey-strip__text">
-        <span className="journey-strip__count">Step {next + 1} of {steps.length}:</span>{" "}
-        <span className="visually-hidden">({done} done)</span>
-        {steps[next]!.title}. <span className="journey-strip__next">Next:</span>{" "}
-        {/* A new link for each step, so focus never sits on a link that now goes elsewhere. */}
-        <Link key={steps[next]!.title} to={steps[next]!.href}>{steps[next]!.action}</Link>
-        {" · "}<Link to="/start">All steps</Link>
+        <span className="journey-strip__count">Guided course, lesson {at + 1} of {lessons.length}:</span>{" "}
+        <span className="visually-hidden">({done} finished)</span>
+        {place.lesson.title}. <span className="journey-strip__next">Next:</span>{" "}
+        {/* A new link for each place, so focus never sits on a link that now goes elsewhere. */}
+        <Link key={`${place.lesson.id}/${place.step}`} to={lessonHref(course, place.lesson, place.step)}>
+          {record?.updated_at ? `Back to the lesson, step ${place.step + 1}` : "Start the first lesson"}</Link>
+        {" · "}<Link to="/start">All lessons</Link>
       </p>}
     <button type="button" className="button button--small" data-no-explain="view" onClick={() => hideJourney()}>Hide steps</button>
   </nav>;

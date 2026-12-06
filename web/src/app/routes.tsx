@@ -34,6 +34,26 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading the start screen" />,
           },
           {
+            path: "courses",
+            lazy: async () => ({ Component: (await import("../features/courses/CoursesScreen")).CoursesScreen }),
+            HydrateFallback: () => <Loading label="Loading courses" />,
+          },
+          {
+            path: "courses/:courseId",
+            lazy: async () => ({ Component: (await import("../features/courses/CoursesScreen")).CourseScreen }),
+            HydrateFallback: () => <Loading label="Loading the course" />,
+          },
+          {
+            path: "courses/:courseId/review",
+            lazy: async () => ({ Component: (await import("../features/courses/ReviewScreen")).ReviewScreen }),
+            HydrateFallback: () => <Loading label="Loading the review" />,
+          },
+          {
+            path: "courses/:courseId/:lessonId",
+            lazy: async () => ({ Component: (await import("../features/courses/LessonScreen")).LessonScreen }),
+            HydrateFallback: () => <Loading label="Loading the lesson" />,
+          },
+          {
             path: "tiny-laboratory",
             lazy: async () => ({ Component: (await import("../features/tiny/TinyLaboratory")).default }),
             HydrateFallback: () => <Loading label="Loading the tiny laboratory" />,
