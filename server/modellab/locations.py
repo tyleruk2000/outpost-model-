@@ -480,7 +480,13 @@ def _owned_preview(data, lid):
     with location_root(data, lid) as parent:
         if parent.lstat(name) is None:
             return result
-        with parent.folder(name) as owned:
+        try:
+            owned_folder = parent.folder(name)
+        except OSError:
+            # A link or a file in the folder's place is never followed or counted.
+            raise LabError("location_not_ours", f"{name} on {entry['name']} is not a folder the lab made (it is a link or a file).",
+                           "The lab removes only a folder it made and marked. Check the folder yourself.", 409) from None
+        with owned_folder as owned:
             if not entry.get("owner") or _marker(owned, _MARKER) != entry["owner"]:
                 raise LabError("location_not_ours", f"The folder {name} on {entry['name']} does not carry this lab's mark.",
                                "The lab removes only a folder it made and marked. Check the folder yourself.", 409)
@@ -509,7 +515,11 @@ class RemoveOwned(BaseModel):
 def owned_preview(request: Request, location_id: str):
     """Preview the lab's own folder on a location: its files, bytes and what still uses it."""
     with transfer_lock:
-        return _owned_preview(request.app.state.data_dir, location_id)
+        try:
+            return _owned_preview(request.app.state.data_dir, location_id)
+        except (OSError, RecursionError) as exc:
+            raise LabError("location_unreadable", f"The lab folder could not be read: {exc.__class__.__name__}.",
+                           "Check that the drive is connected, then preview again.", 409) from None
 
 
 @router.post("/api/storage/locations/{location_id}/owned/remove")
@@ -517,7 +527,11 @@ def remove_owned(request: Request, location_id: str, body: RemoveOwned):
     """Remove `.modellab-<id>` and everything in it, nothing else, after the preview."""
     data = request.app.state.data_dir
     with transfer_lock:
-        preview = _owned_preview(data, location_id)
+        try:
+            preview = _owned_preview(data, location_id)
+        except (OSError, RecursionError) as exc:
+            raise LabError("location_unreadable", f"The lab folder could not be read: {exc.__class__.__name__}.",
+                           "Check that the drive is connected, then preview again.", 409) from None
         if (data, location_id) in _active:
             raise LabError("location_busy", "A speed test is running here.", "Wait for its result.", 409)
         if preview["users"] or _in_use(data, location_id):
@@ -531,8 +545,17 @@ def remove_owned(request: Request, location_id: str, body: RemoveOwned):
         with location_root(data, location_id) as parent:
             doomed = ".modellab-removing-" + uuid.uuid4().hex
             # Renamed first, so a half-finished removal never looks like a usable folder.
-            parent.rename_exclusive(name, parent, doomed)
-            parent.remove_folder(doomed)
+            try:
+                parent.rename_exclusive(name, parent, doomed)
+            except OSError as exc:
+                raise LabError("location_unreadable", f"The lab folder could not be renamed for removal: {exc.strerror or exc}.",
+                               "Nothing was deleted. Check the drive, then preview again.", 409) from None
+            try:
+                parent.remove_folder(doomed)
+            except OSError as exc:
+                raise LabError("location_partly_removed", f"Part of the lab folder was removed, then the drive refused: {exc.strerror or exc}. "
+                               f"What is left is in {doomed} on {preview['name']}.",
+                               "Check the drive, then delete that folder yourself; the lab no longer uses it.", 409) from None
             parent.fsync()
         records = _records(data)
         entry = records[location_id]

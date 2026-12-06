@@ -149,3 +149,18 @@ def test_snapshot_files_are_written_once(lab):
     before = (folder / "snapshot.json").stat().st_mtime_ns
     snapshot(lab, V2)
     assert (folder / "snapshot.json").stat().st_mtime_ns == before
+
+
+def test_the_same_export_in_another_order_makes_no_new_snapshot(lab):
+    snapshot(lab, V1)
+    same = snapshot(lab, list(reversed(V1)))
+    assert same.status_code == 200 and same.json()["unchanged"] is True
+
+
+def test_a_page_and_a_database_sharing_one_id_are_matched_separately(lab):
+    shared = "44444444444444444444444444444444"
+    older = [(f"Tasks {shared}.md", "# Tasks\n"), (f"Tasks {shared}.csv", "Name\nPaint mast\n")]
+    newer = [(f"Tasks {shared}.md", "# Tasks\n"), (f"Tasks {shared}.csv", "Name\nPaint mast\nCheck generator\n")]
+    snapshot(lab, older)
+    changes = {(c["status"], c["path"]) for c in snapshot(lab, newer).json()["changes"]}
+    assert changes == {("unchanged", f"Tasks {shared}.md"), ("changed", f"Tasks {shared}.csv")}

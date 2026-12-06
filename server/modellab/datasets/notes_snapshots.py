@@ -169,13 +169,16 @@ def _blob_text(folder: Path, sha: str | None) -> str:
 def compare(folder: Path, older: dict, newer: dict) -> list[dict]:
     """What changed from one snapshot to the next, file by file.
 
-    A file is matched by its page id when both snapshots have one for it, otherwise by
+    A file is matched by its page id and file type (a page's `.md` and a database's
+    `.csv` can carry the same id) when both snapshots have one for it, otherwise by
     its path. Matched files are "unchanged", "changed" (different bytes, same place) or
     "renamed" (same id, different path; its text may also differ). The rest are "added"
     or "removed". For a page or database whose text differs, `lines` lists the lines
     removed and added (difflib, at most `MAX_DIFF_LINES`)."""
     def key(page):
-        return ("id", page["notion_id"]) if page["notion_id"] else ("path", page["path"])
+        if page["notion_id"]:
+            return ("id", page["notion_id"], PurePosixPath(page["path"]).suffix.lower())
+        return ("path", page["path"])
 
     before = {key(page): page for page in older["pages"]}
     changes = []
@@ -223,7 +226,8 @@ def take_snapshot(data_dir: Path, upload_id: str, collection: str) -> tuple[dict
             collection_id = existing["id"]
             folder = _root(data_dir) / collection_id
             previous = read_snapshot(data_dir, collection_id, existing["snapshots"][-1]) if existing["snapshots"] else None
-        if previous is not None and [(p["path"], p["sha256"]) for p in previous["pages"]] == [(p["path"], p["sha256"]) for p in pages]:
+        # Compared as sets: the same files listed in another order in the ZIP are the same export.
+        if previous is not None and sorted((p["path"], p["sha256"]) for p in previous["pages"]) == sorted((p["path"], p["sha256"]) for p in pages):
             return {**previous, "unchanged": True, "changes": None}, False
         for entry, text in members:
             if text is not None:

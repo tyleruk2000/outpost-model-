@@ -90,3 +90,20 @@ def test_a_folder_without_the_labs_marker_is_never_removed(lab, tmp_path):
 
 def test_the_lab_data_folder_has_no_owned_folder_to_remove(lab):
     assert lab.client.get("/api/storage/locations/local/owned").status_code == 400
+
+
+def test_a_link_in_place_of_the_labs_folder_is_refused_and_not_followed(lab, tmp_path):
+    import shutil
+    disk = tmp_path / "nas"
+    lid = add(lab, disk)
+    provision(lab, lid)
+    owned = disk / f".modellab-{lid}"
+    elsewhere = tmp_path / "elsewhere"
+    shutil.copytree(owned, elsewhere)  # carries the lab's real mark
+    (elsewhere / "precious.txt").write_text("keep")
+    shutil.rmtree(owned)
+    os.symlink(elsewhere, owned)
+    answer = lab.client.get(f"/api/storage/locations/{lid}/owned")
+    assert answer.status_code == 409 and answer.json()["error"]["code"] == "location_not_ours"
+    assert lab.client.post(f"/api/storage/locations/{lid}/owned/remove", json={"files": 2, "bytes": 1002}).status_code == 409
+    assert (elsewhere / "precious.txt").read_text() == "keep" and owned.is_symlink()
