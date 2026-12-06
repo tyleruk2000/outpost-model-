@@ -199,9 +199,11 @@ four tasks, and runs saved as files. Left out on purpose:
 
 - **Running code.** The coding laboratory's guarded runner needs Docker, so the agents lab
   offers no code-running tool.
-- **Human approval points.** No agent tool here changes anything, so there is nothing to
-  approve. The **Workflows** tab has a workflow that stops for your approval before it
+- **Human approval points.** No tool on this tab changes anything, so there is nothing to
+  approve here. The **Workflows** tab has a workflow that stops for your approval before it
   writes one line to the run's own notes file; see [agentic workflows](agentic-workflows.md).
+  The **Browser agent** tab stops before **Confirm order** in its simulated shop until you
+  approve the exact order; see [browser agents](browser-agents.md).
 - **Routing** runs as a workflow on the **Workflows** tab. **Reflection and memory by
   summary** are not built yet.
 - **A browser agent** runs on the **Browser agent** tab, in a small simulated browser over

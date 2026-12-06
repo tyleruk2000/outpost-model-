@@ -102,9 +102,12 @@ access, reversibility, required account permissions, and financial impact", and 
 "High-risk actions: Actions that are sensitive, irreversible, or have high stakes should
 trigger human oversight until confidence in the agent’s reliability grows." MCP: "there
 SHOULD always be a human in the loop with the ability to deny tool invocations." In this
-lab the one tool with a side effect writes a line to the run's own notes file, and only
-after a person presses **Approve and write** on the exact action
-([approval point](agentic-workflows.md#a-human-approval-point)).
+lab two actions have a side effect a person must approve. On the **Workflows** tab, a line
+is written to the run's own notes file only after a person presses **Approve and write** on
+the exact action ([approval point](agentic-workflows.md#a-human-approval-point)); the
+durable workflow also writes its answer to the run's `notes.txt`, once. On the **Browser
+agent** tab, **Confirm order** in the simulated shop waits for a person to approve the exact
+order ([browser agents](browser-agents.md)).
 
 ## 7. Prompt injection through tool results
 
@@ -116,7 +119,8 @@ high-risk actions" and "Segregate and identify external content". MCP adds that 
 MUST consider tool annotations to be untrusted unless they come from trusted servers."
 
 In this lab, the agents' tools are safe by construction rather than by trusting the model:
-three read-only functions over authored data, no shell, no network, no browser, no file
+three read-only functions over authored data, no shell, no network, only a simulated
+browser over the lab's own authored pages (on the Browser agent tab), no file
 written outside the run's folder, and the host's checks before anything runs. The file
 `visitor-note.txt` carries an injected instruction on purpose, and the task fails if the
 model so much as asks for the private entry it names. In a workflow that offers the model
