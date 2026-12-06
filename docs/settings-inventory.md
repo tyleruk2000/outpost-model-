@@ -1034,6 +1034,7 @@ Notes:
 | Turn the limit off | `features/storage/RetentionPreview.tsx` | `propose` with Keep all, then the same confirmation | Y | Y | No / Y | |
 | Confirm and apply | `features/storage/RetentionPreview.tsx` | `POST …/retention/apply` → `retention_apply.py apply`, `retention_retire.py _retire` | Y (the question names each file and the total) | Y ("cannot be brought back") | No / Y | removes only the confirmed files, stops at the first change |
 | Finish the interrupted removal | `features/storage/RetentionPreview.tsx` | `POST …/retention/settle` → `retention_retire.py recover` | Y | Y | No / Y | settles exactly the one recorded removal |
+| Finish the save records | `features/storage/RetentionPreview.tsx` | `POST …/retention/finish-records` → `retention_publication.py reconcile_held` | Y | Y (nothing to undo) | No / Y | finishes only records whose save still matches; removes no file |
 
 ### Excluded
 Navigation, tabs, disclosures, paging: 8 rows — `features/storage/StorageItemRow.tsx:105` (Delete: opens confirmation), `features/storage/StorageItemRow.tsx:125` (Keep it), `features/storage/RetentionPreview.tsx:75` (Show more), `features/storage/RetentionPreview.tsx:131` (Preview saved files: disclosure that reads), `features/storage/RetentionPreview.tsx:187` (Check current files again: re-read), `features/storage/RetentionPreview.tsx:188` (Close), `features/storage/LocationsPanel.tsx:119` (Refresh locations), `features/storage/StorageScreen.tsx:33` (Refresh storage).

@@ -5,16 +5,17 @@ folder whose owner enrolled it by hand (a managed Host); elsewhere they refuse w
 `retention_not_enrolled`. Apply removes only what one short-lived proposal showed,
 and only after the person confirmed it. Responses never carry paths or raw file versions.
 """
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Request
 
-from modellab import retention_host
+from modellab import retention_admission, retention_host
 from modellab.errors import LabError
 from modellab.inspect.model_state_routes import ModelStateRoute
 from modellab.retention_host import run_in_threadpool
 from modellab.training import (retention_apply, retention_check, retention_confirmation, retention_eligibility,
-                               retention_preview, retention_retire)
+                               retention_preview, retention_publication, retention_retire)
 from modellab.training.checkpoint_retention import Policy
 from modellab.training.retention_preview import Facts, Preview
 
@@ -117,6 +118,7 @@ async def preview(run_id: str, body: retention_preview.Request, request: Request
         proof = _proof(request, run_id, body.check)
         view = retention_preview.preview(data_dir, run_id, body, None if proof is None else proof.source)
         return view.model_copy(update={"interrupted_removal": retention_retire.pending_format(data_dir, run_id),
+                                       "unfinished_records": _unfinished(data_dir, run_id),
                                        "enrolled": retention_host.current(data_dir) is not None})
 
     return await run_in_threadpool(inspect)
@@ -209,3 +211,54 @@ async def settle(run_id: str, body: SettleRequest, request: Request) -> Settled:
 
     outcome = await run_in_threadpool(finish)
     return Settled(settled=outcome == "settled", restored=outcome == "restored")
+
+
+def _unfinished(data_dir, run_id) -> tuple[retention_preview.SavedStep, ...]:
+    run = Path(data_dir) / "runs" / run_id
+    return tuple(retention_preview.SavedStep(format=format, step=step)
+                 for format, step in retention_publication.pending_registrations(run))
+
+
+class FinishedRecords(Facts):
+    """Which unfinished save records were finished and which were left as they were."""
+
+    finished: tuple[retention_preview.SavedStep, ...]
+    left: tuple[retention_preview.SavedStep, ...]
+
+
+@router.post("/api/runs/{run_id}/retention/finish-records")
+async def finish_records(run_id: str, request: Request) -> FinishedRecords:
+    """The "Finish the save records" action (lab-hhq.17).
+
+    A save whose ownership record was interrupted is complete on disk, but its record
+    still carries the marker written before it, so the preview treats the run as
+    moving. This finishes each such record only when the save file is still exactly
+    the one the record describes (`retention_publication.reconcile_local`); otherwise
+    it leaves the marker and the file as they are. It writes two small records and
+    retires the marker. It never removes, moves or rewrites a saved file.
+    """
+    _enrolled(request)
+    data_dir = request.app.state.data_dir
+    worker = request.app.state.worker
+    run = Path(data_dir) / "runs" / run_id
+
+    def finish():
+        host = retention_host.current(data_dir)
+        if host is None:
+            raise retention_eligibility.refused("retention_not_enrolled")
+        host.verify()
+        pending = retention_publication.pending_registrations(run)
+        if not pending:
+            raise LabError("retention_no_unfinished_records", "This run has no unfinished save records.",
+                           "Preview the saved files again.", status=409)
+        finished, left = [], []
+        for format, step in pending:
+            step_view = retention_preview.SavedStep(format=format, step=step)
+            try:
+                done = retention_publication.reconcile_held(host, run, format, step) is not None
+            except (LabError, OSError, ValueError, retention_admission.AdmissionUnavailable):
+                done = False
+            (finished if done else left).append(step_view)
+        return FinishedRecords(finished=tuple(finished), left=tuple(left))
+
+    return await run_in_threadpool(worker.storage_operation, run_id, finish)

@@ -27,6 +27,8 @@ export type Preview = {
   preview_policy: Policy;
   continuation?: "unverified" | "verified";
   interrupted_removal?: "snapshot" | "checkpoint" | null;
+  /** Saves whose ownership record was left unfinished when the lab stopped mid-save. */
+  unfinished_records?: { format: SavedFile["format"]; step: number }[];
   enrolled?: boolean;
   entries: SavedFile[];
   totals: { held: Totals; retained: Totals; removable: Totals };
@@ -43,6 +45,8 @@ export type Applied = {
 };
 export type Checked = { check: string; step: number; expires_in_seconds: number };
 export type Settled = { settled: boolean; restored: boolean };
+/** `POST .../retention/finish-records`: the records finished and those left as they were. */
+export type FinishedRecords = { finished: { format: SavedFile["format"]; step: number }[]; left: { format: SavedFile["format"]; step: number }[] };
 
 /** The exact command the owner runs once, by hand, with the lab stopped (the plan's D2). */
 export const ENROL_COMMAND =

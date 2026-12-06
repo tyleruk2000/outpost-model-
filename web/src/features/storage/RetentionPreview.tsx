@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, ApiError } from "../../api/client";
 import { Explained } from "../../components/ControlHelp";
@@ -8,7 +8,7 @@ import { guideHref } from "../guides/guideSlugs";
 import { runPath } from "../runs/queries";
 import {
   count, decision, ENROL_COMMAND, fileName, inStepOrder, kindName, removals, sameFiles, size,
-  type Applied, type Checked, type Policy, type Preview, type Proposal, type SavedFile, type Settled,
+  type Applied, type Checked, type FinishedRecords, type Policy, type Preview, type Proposal, type SavedFile, type Settled,
 } from "./retention";
 import { LimitMeter, SavedStepsPicture } from "./SavedStepsPicture";
 
@@ -88,6 +88,7 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
   const [pending, setPending] = useState<Pending>();
   const [applied, setApplied] = useState<Applied>();
   const [settled, setSettled] = useState<Settled>();
+  const [records, setRecords] = useState<FinishedRecords>();
   const [actionError, setActionError] = useState<unknown>();
   const proposed = Number(target);
   const validTarget = /^[1-9][0-9]*$/.test(target) && Number.isSafeInteger(proposed);
@@ -111,7 +112,8 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
     if (pending) question.current?.focus();
     else if (backToReview.current) { backToReview.current = false; reviewButton.current?.focus(); }
   }, [pending]);
-  useEffect(() => { if (applied || settled) outcome.current?.focus(); }, [applied, settled]);
+  // The outcome takes the focus before paint, so nothing can move it in between.
+  useLayoutEffect(() => { if (applied || settled || records) outcome.current?.focus(); }, [applied, settled, records]);
 
   async function request<T>(address: string, body: object, done: (value: T) => void, failed: (error: unknown) => void) {
     if (inFlight.current) return;
@@ -179,6 +181,14 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
       queueMicrotask(() => look());
     }, setActionError);
   }
+  function finishRecords() {
+    setActionError(undefined);
+    setRecords(undefined);
+    void request<FinishedRecords>("finish-records", {}, result => {
+      setRecords(result);
+      queueMicrotask(() => look());
+    }, setActionError);
+  }
   function keepFiles() {
     setPending(undefined);
     backToReview.current = true;
@@ -193,6 +203,7 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
     setPending(undefined);
     setApplied(undefined);
     setSettled(undefined);
+    setRecords(undefined);
     setActionError(undefined);
     // The opener remains mounted even when the panel is open.
     opener.current?.focus();
@@ -240,6 +251,12 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
           : "The one file it had started to remove is gone. No other file was touched."}</p>
       </div>}
 
+      {records && <div className="retention-result" role="group" aria-labelledby={id + "-records"}>
+        <h5 ref={outcome} tabIndex={-1} id={id + "-records"}>{records.left.length ? "Some records were left as they were" : "The save records are finished"}</h5>
+        {records.finished.length > 0 && <><p>Finished, because each save is still exactly the file its record describes:</p><FileList files={records.finished} /></>}
+        {records.left.length > 0 && <><p>Left with their unfinished marker, because the save or its record no longer matches. The lab does not guess; the files stay as they are:</p><FileList files={records.left} /></>}
+      </div>}
+
       {preview && <>
         <p><strong>{applied?.removed.length ? "Showing the files now." : "No files deleted by this preview."}</strong> {placementText[preview.placement]}</p>
         {!enrolled && <div className="note retention-enrol">
@@ -260,6 +277,22 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
             <Explained action="storage.retention.settle">
               {control => <button className="button button--small" type="button" {...control} disabled={loading}
                 onClick={finishInterrupted}>Finish the interrupted removal</button>}
+            </Explained>
+          </div>}
+        </div>}
+
+        {(preview.unfinished_records?.length ?? 0) > 0 && <div className="note retention-interrupted" role="group" aria-labelledby={id + "-unfinished"}>
+          <h5 id={id + "-unfinished"}>A save&apos;s record was left unfinished</h5>
+          <p>When the lab saves a file it also writes a small record saying the lab wrote it, then removes a marker that says the record is being written.
+            The lab stopped between the two for:</p>
+          <FileList files={preview.unfinished_records ?? []} />
+          <p>The saved files themselves are complete and the run opens and continues as before. While a marker is there the lab treats this run&apos;s
+            storage as unfinished, so it previews no removals for it. Finishing checks that each save is still exactly the file its record describes,
+            then writes the record&apos;s last part and removes the marker. No saved file is removed, moved or changed.</p>
+          {enrolled && <div className="storage-actions">
+            <Explained action="storage.retention.finish_records">
+              {control => <button className="button button--small" type="button" {...control} disabled={loading}
+                onClick={finishRecords}>Finish the save records</button>}
             </Explained>
           </div>}
         </div>}
