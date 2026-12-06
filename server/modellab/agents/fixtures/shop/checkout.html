@@ -1,0 +1,11 @@
+<!doctype html>
+<html><head><title>Checkout · Hilltop Garden Shop</title></head>
+<body>
+<nav><a href="/">Home</a> <a href="/seeds">Seeds</a> <a href="/tools">Tools</a> <a href="/basket">Basket</a> <a href="/help">Help</a></nav>
+<h1>Checkout</h1>
+{{basket}}
+<form action="/checkout" method="post">
+<label>Name for delivery <input type="text" name="name" value="{{name}}"></label>
+<button type="submit">Continue to confirm</button>
+</form>
+</body></html>

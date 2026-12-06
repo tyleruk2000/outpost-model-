@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><title>Confirm your order · Hilltop Garden Shop</title></head>
+<body>
+<nav><a href="/">Home</a> <a href="/seeds">Seeds</a> <a href="/tools">Tools</a> <a href="/basket">Basket</a> <a href="/help">Help</a></nav>
+<h1>Confirm your order</h1>
+{{basket}}
+<p>Deliver to: {{name}}</p>
+<form action="/order/confirm" method="post">
+<button type="submit">Confirm order</button>
+</form>
+<p><a href="/basket">Change the basket</a></p>
+</body></html>
