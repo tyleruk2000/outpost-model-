@@ -189,8 +189,10 @@ rows) and trains through the page's own routes, twice:
   and both runs gave the same adapter digest.
 
 Not built yet for your own examples: comparing the base and the trained adapter's
-replies on your held-back rows, continuing a stopped run, deleting one run (Delete
-lab data removes them all), and exporting the adapter for Ollama.
+replies on your held-back rows, continuing a stopped run, and exporting the adapter for
+Ollama. One training run, with its saves, or one preparation can be deleted on Storage,
+under Other saved records; a preparation is kept while a training run made from it is
+kept. Delete lab data removes them all.
 
 ### What the sandbox does not stop
 

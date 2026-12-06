@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const corpus: CatalogueRow = { id: "pair_" + "a".repeat(64), name: "Embedding corpus “Relay notes”", bytes: 52_000, used_by: ["run 0123456789ab"], draft: true };
 const report: CatalogueRow = { id: "older-development-reports", name: "2 older development reports (replaced by a later rerun)", bytes: 9_000, used_by: [] };
-const empty = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/thinking-steps-run": { body: [] }, "/api/deletions/learn-lookup-run": { body: [] }, "/api/deletions/course-progress": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] }, "/api/deletions/chat-export": { body: [] } };
+const empty = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/thinking-steps-run": { body: [] }, "/api/deletions/learn-lookup-run": { body: [] }, "/api/deletions/course-progress": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] }, "/api/deletions/chat-export": { body: [] }, "/api/deletions/gpt2-copy": { body: [] }, "/api/deletions/gpt2-preparation": { body: [] }, "/api/deletions/qwen-copy": { body: [] }, "/api/deletions/qwen-preparation": { body: [] }, "/api/deletions/qwen-training-run": { body: [] } };
 
 it("shows each group with what it takes and what still uses it", async () => {
   fakeFetch({ ...empty, "/api/deletions/embedding-corpus": { body: [corpus] }, "/api/deletions/minilm-file": { body: [report] } });
@@ -84,4 +84,20 @@ it("lists course progress, deletes one course's after its preview, and says what
   await userEvent.click(await group.findByRole("button", { name: `Delete: ${progress.name}` }));
   await userEvent.click(within(await screen.findByRole("region", { name: "Delete course progress: How a language model writes?" })).getByRole("button", { name: "Delete what is listed" }));
   expect(await screen.findByText("Deleted course progress: How a language model writes (1.2 kB).")).toBeVisible();
+});
+
+it("says a GPT-2 copy made by earlier code can no longer be opened, and offers its deletion", async () => {
+  const note = "This copy was made by an earlier version of the lab's GPT-2 code (copies made before 6 December 2026 used the earlier recipe, without gradient clipping), so it can no longer be opened. You can delete it here, then admit the model again.";
+  const older: CatalogueRow = { id: "asset_" + "a".repeat(32), name: "GPT-2 copy aaaaaaaaaaaa of source local-gpt2 (made by earlier code)", bytes: 498_000_000, used_by: [], note };
+  const run: CatalogueRow = { id: "11111111-1111-4111-8111-111111111111", name: "Own-examples training run 11111111", bytes: 70_000_000, used_by: [] };
+  fakeFetch({ ...empty, "/api/deletions/gpt2-copy": { body: [older] }, "/api/deletions/qwen-training-run": { body: [run] } });
+  renderWithApp(<SavedRecords />);
+  const copies = within(await screen.findByRole("region", { name: "GPT-2 copies" }));
+  expect(await copies.findByText(note)).toBeVisible();
+  expect(copies.getByRole("button", { name: `Delete: ${older.name}` })).toBeEnabled();
+  const runs = within(screen.getByRole("region", { name: "Own-examples training runs" }));
+  expect(await runs.findByRole("button", { name: `Delete: ${run.name}` })).toBeEnabled();
+  for (const title of ["GPT-2 preparations", "Qwen copy", "Own-examples preparations"])
+    expect(within(screen.getByRole("region", { name: title })).getByText("None saved now.")).toBeVisible();
+  expectEveryControlExplained();
 });

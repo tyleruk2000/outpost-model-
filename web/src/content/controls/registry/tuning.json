@@ -4,7 +4,7 @@
    "kind": "action",
    "label": "Use a verified local copy",
    "does": "Reads the Qwen3-0.6B files from the folder MODELLAB_QWEN3_SOURCE named when the lab started, checks each against its fixed SHA-256 digest, and copies them into the lab's data. The source folder is never changed.",
-   "undo": "The copy stays in the lab's data; there is no button to remove only it. Settings → Delete lab data removes it with all the lab's other data.",
+   "undo": "The copy stays in the lab's data. To remove only it, delete it on Storage, under Other saved records, Qwen copy; that is refused while a chat lesson run or own-examples record names it. Settings → Delete lab data removes it with all the lab's other data.",
    "connectsOut": false,
    "source": "server/modellab/tuning/chat_assets.py use_local, verify_local_bundle, _publish"
   },
@@ -34,7 +34,7 @@
    "kind": "action",
    "label": "Download the training model",
    "does": "Queues nine files of Qwen/Qwen3-0.6B at one pinned revision in Downloads and tasks, about 1.5 GB in all, each checked against its expected size and SHA-256 digest. It first refuses if there is not enough free disk.",
-   "undo": "Queued downloads can be cancelled in Downloads and tasks. Each finished download's own file can be removed there with Remove from history. The verified copy the lab makes from them has no button to remove only it; Settings → Delete lab data removes it.",
+   "undo": "Queued downloads can be cancelled in Downloads and tasks. Each finished download's own file can be removed there with Remove from history. The verified copy the lab makes from them can be deleted on Storage, under Other saved records, Qwen copy; Settings → Delete lab data removes it too.",
    "connectsOut": "huggingface.co, for the nine files of Qwen/Qwen3-0.6B at the pinned revision, and any address huggingface.co redirects a file to, which the lab checks before following (server/modellab/downloads/fetcher.py)",
    "source": "server/modellab/tuning/chat_assets.py download; server/modellab/tuning/chat_asset_manifest.json"
   },

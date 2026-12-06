@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { renderWithApp } from '../../test/render';
@@ -127,4 +127,20 @@ it('on Linux says GPT-2 fine-tuning runs only on macOS, and why (lab-9bu)',async
  setup({'/api/system':{body:{device:'cpu',devices:['cpu'],torch_version:'2',threads:1,operating_system:'Linux',container:false}}});
  expect(await screen.findByRole('heading',{name:'Not available on this computer'})).toBeVisible();
  expect(screen.getByText(/This lab is running on Linux\. GPT-2 fine-tuning runs only on macOS: .*Apple M2 Max, macOS 15\.6\.1/)).toBeVisible();
+});
+
+it('says a copy made by earlier GPT-2 code can no longer be opened, and deletes it after the shared preview',async()=>{
+ const message="This copy was made by an earlier version of the lab's GPT-2 code (copies made before 6 December 2026 used the earlier recipe, without gradient clipping), so it can no longer be opened. You can delete it here, then admit the model again.";
+ const older={...source,status:'unavailable',asset_id:'asset_'+'a'.repeat(32),revision:'a'.repeat(64),reasons:[{code:'older_copy',message}]};
+ const path=`/api/deletions/gpt2-copy/asset_${'a'.repeat(32)}`;
+ const preview={kind:'gpt2-copy',id:older.asset_id,noun:'GPT-2 copy',items:[{kind:'GPT-2 copy',id:older.asset_id,name:'GPT-2 copy aaaaaaaaaaaa of source local (made by earlier code)',path:`gpt2-assets/${older.asset_id}`,files:12,bytes:498_000_000,used_by:[]}],
+  files:12,bytes:498_000_000,used_by:[],working:null,blocked:false,token:'1.abc',expires_in:600};
+ const fetch=setup({'/api/fine-tuning/gpt2/sources':{body:[older]},[path]:{body:preview},[`POST ${path}`]:{body:{deleted:preview.items,files:12,bytes:498_000_000,finished:[]}}});
+ const u=await select();
+ expect(await screen.findByText(message)).toBeVisible();
+ await u.click(screen.getByRole('button',{name:'Delete this older copy'}));
+ const question=await screen.findByRole('region',{name:'Delete this older GPT-2 copy?'});
+ await u.click(within(question).getByRole('button',{name:'Delete what is listed'}));
+ await waitFor(()=>expect(fetch.mock.calls.some(([url,init])=>String(url).endsWith(path)&&(init as RequestInit|undefined)?.method==='POST')).toBe(true));
+ expectEveryControlExplained();
 });

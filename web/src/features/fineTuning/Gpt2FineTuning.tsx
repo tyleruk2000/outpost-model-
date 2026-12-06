@@ -1,6 +1,7 @@
 import { Gpt2AcceptanceNotice } from './Gpt2FineTuningResult';
 import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ConfirmDeletion, serverDeletion } from '../../components/ConfirmDeletion';
 import { Link, useSearchParams } from 'react-router';
 import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
 import { AskFirst } from '../../components/AskFirst';
@@ -55,7 +56,7 @@ function Operations({source,dataset,onStarted,onHolding}:{source?:SourceInfo;dat
  const [scan,setScan]=useState<ScanReceipt>(),[asset,setAsset]=useState<AssetInfo>(),[prepared,setPrepared]=useState<PreparationInfo>();
  const [consent,setConsent]=useState<Partial<Record<Action,boolean>>>({});const [busy,setBusy]=useState(false),[job,setJob]=useState<JobInfo>(),[error,setError]=useState<unknown>(),[child,setChild]=useState<string>();
  const [steps,setSteps]=useState('3'),[rate,setRate]=useState('0.005'),[seed,setSeed]=useState('42');
- const childLink=useRef<HTMLAnchorElement|null>(null);
+ const childLink=useRef<HTMLAnchorElement|null>(null);const client=useQueryClient();
  // Tells the page what a refresh would clear, so it can ask before clearing it.
  useEffect(()=>{onHolding?.({results:[scan&&'scan',asset&&'admission',prepared&&'preparation'].filter((name):name is string=>!!name),waiting:busy});},[scan,asset,prepared,busy,onHolding]);
  // Once this part is gone (the lab locked, or a fresh visit), it holds nothing a refresh could clear.
@@ -133,6 +134,9 @@ function Operations({source,dataset,onStarted,onHolding}:{source?:SourceInfo;dat
  return <section className="gpt2-stack" aria-label="Explicit GPT-2 actions">
  {!source?<p role="status">Choose a configured model source first.</p>:<>
  {source.reasons.map((r,i)=><p role="status" key={`${r.code}-${i}`}>{r.message}</p>)}
+ {/* A copy made by earlier GPT-2 code (gpt2_assets.py `_older_copy`): its deletion, through the shared preview (deletion_model_kinds.py). */}
+ {source.asset_id&&source.reasons.some(r=>r.code==='older_copy')&&<ConfirmDeletion label="Delete this older copy" title="Delete this older GPT-2 copy?"
+  {...serverDeletion('gpt2-copy',source.asset_id)} onDeleted={()=>{void client.invalidateQueries({queryKey:['gpt2-sources']});}}/>}
  {source.status==='unavailable'&&<p role="status">This source is unavailable for training. Admission cannot bypass missing approval or an unsupported runtime.</p>}
  {step('scan',<input {...box('scan')} data-explain="fineTuning.gpt2.scan_private"/>,<button {...press('scan',false)} data-action="fineTuning.gpt2.scan">Scan local model</button>)}{scan&&<><p>Scanned {scan.files.length} files · {scan.bundle_bytes} bytes. A scan is an inventory, not proof the model can train.</p>{step('admit',<input {...box('admit')} data-explain="fineTuning.gpt2.admit_private"/>,<button {...press('admit',Date.parse(scan.expires_at)<=Date.now())} data-action="fineTuning.gpt2.admit">Admit this model</button>)}</>}
  {asset?<><h2>Admitted model evidence</h2><p>GPT-2 · {asset.parameter_count} parameters · {asset.weight_bytes} weight bytes · {asset.bundle_bytes} bundle bytes.</p><p>Original dictionary <code>{asset.tokeniser_revision}</code>. Model context {asset.context_limit}; this prose recipe uses at most 64 positions. CPU FP32 eligibility is separately checked; a size limit is not a memory measurement.</p>{asset.reasons.map((r,i)=><p role="status" key={`${r.code}-${i}`}>{r.message}</p>)}</>:source.asset_id&&<p>Model details are not loaded in this visit.</p>}

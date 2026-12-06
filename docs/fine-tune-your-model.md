@@ -249,7 +249,12 @@ removing or replacing these folders can make their saved evidence unavailable;
 it does not switch a child to a different model.
 
 Use the app's run and storage actions. Queued or active runs cannot be deleted
-or moved, and unresolved checkpoint publication blocks those actions too.
+or moved, and unresolved checkpoint publication blocks those actions too. One
+admitted copy or one preparation can be deleted on Storage, under Other saved
+records: the lab refuses while a GPT-2 job or any training run is using the model
+slot, and while a preparation or run made from it is kept. A copy made by an
+earlier version of the lab's GPT-2 code can no longer be opened; the fine-tune page
+says so and offers its deletion.
 Restore an archived child or reconnect its storage before trying to read its
 saved weights. Moving a child's checkpoints is not a self-contained model export:
 its exact base and recorded inputs are still required.

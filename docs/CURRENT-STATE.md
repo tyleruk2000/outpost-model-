@@ -280,8 +280,12 @@ the code and its tests, not seen.
   routes: runs, their saved snapshots and recorder sessions are each deleted in one
   request with no server preview (`DELETE /api/runs/{id}`, `/api/runs/{id}/snapshots`,
   `/api/recorder/sessions/{sid}`), and knowledge evidence keeps its own preview. Delete lab data and retention
-  keep their own protocols on purpose. Qwen example sets and preparations and the GPT-2
-  and Qwen model copies cannot be deleted one at a time (they need locked files).
+  keep their own protocols on purpose. GPT-2 copies and preparations, the Qwen copy, and
+  own-example Qwen preparations and training runs are deleted one at a time on Storage,
+  under Other saved records (`deletion_model_kinds.py`, 6 December 2026, unreviewed): each
+  is refused while a run or job is using the model slot or a saved record names it. A
+  GPT-2 copy made by earlier GPT-2 code says it can no longer be opened, and offers its
+  deletion on the fine-tune page. Qwen example sets cannot be deleted one at a time.
   Downloads, including Hub ones, are removed from Downloads.
 - **Learn or look up on Qwen3-0.6B.** Built on 6 December 2026 (unreviewed): the arms on
   the float Qwen3-0.6B bundle (base alone, a LoRA adapter trained on the notes, with
