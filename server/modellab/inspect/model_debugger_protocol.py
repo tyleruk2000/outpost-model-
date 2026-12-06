@@ -29,3 +29,8 @@ def failure(code: str) -> LabError:
         code = "debugger_failed"
     message, status = ERRORS[code]
     return LabError(code, message, "Choose a supported full CPU checkpoint and try the capture again.", status=status)
+
+
+def exchange_failure(kind: str) -> LabError:
+    """Name a failure of the shared child exchange with this protocol's codes."""
+    return failure({"timeout": "debugger_timeout", "budget": "debugger_budget"}.get(kind, "debugger_failed"))

@@ -1,26 +1,22 @@
 """Run one bounded projection in a cancellable NumPy subprocess."""
 
 from collections.abc import Callable
-from contextlib import suppress
 import json
 from math import isfinite
-import os
-from pathlib import Path
-import selectors
-import signal
-import subprocess
-import sys
-from time import monotonic
 
 from pydantic import TypeAdapter, ValidationError
 
+from modellab import child_exchange
 from modellab.errors import LabError
-from modellab.inspect.model_projections_math import EmbeddingTable, Projection, ProjectionBudget, ProjectionValues
-from modellab.inspect.model_projections_protocol import MAX_WORKER_RESULT_BYTES, WORKER_ERRORS, projection_payload
+from modellab.inspect.model_projections_math import (
+    MAX_FRAMES, MAX_TABLE_CELLS, EmbeddingTable, Projection, ProjectionBudget, ProjectionValues,
+)
+from modellab.inspect.model_projections_protocol import (
+    INPUT, MAX_WORKER_RESULT_BYTES, WORKER_ERRORS, projection_payload,
+)
 
 DEFAULT_TIMEOUT = 15.0
-_POLL = 0.05
-_CHUNK = 64 * 1024
+_MAX_INPUT_BYTES = INPUT.size + MAX_FRAMES * MAX_TABLE_CELLS * 4
 _WORKER = "modellab.inspect.model_projections_worker"
 _RESULT = TypeAdapter(Projection)
 _ERRORS = {
@@ -37,92 +33,16 @@ def _error(code: str) -> LabError:
     return LabError(code, message, "Choose a smaller saved model or try again.", status=status)
 
 
-def _reap(child: subprocess.Popen) -> None:
-    if child.poll() is None:
-        with suppress(ProcessLookupError):
-            os.killpg(child.pid, signal.SIGTERM)
-        try:
-            child.wait(timeout=0.25)
-        except subprocess.TimeoutExpired:
-            with suppress(ProcessLookupError):
-                os.killpg(child.pid, signal.SIGKILL)
-    child.wait()
+_KINDS = {"timeout": "projection_timeout", "budget": "projection_budget"}
 
 
 def _exchange(parts: tuple[bytes, ...], stop: Callable[[], None], timeout: float) -> bytes:
-    stop()
-    deadline = monotonic() + timeout
-    if timeout <= 0:
-        raise _error("projection_timeout")
     # Use installed code even if the parent was launched from another directory.
-    env = {
-        "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
-        "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
-        "MKL_NUM_THREADS": "1", "VECLIB_MAXIMUM_THREADS": "1",
-    }
-    program = [sys.executable, "-B", "-P", "-m", _WORKER]
-    incoming = bytearray()
-    pending = iter(map(memoryview, parts))
-    outgoing = next(pending)
-    try:
-        with subprocess.Popen(program, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                              close_fds=True, start_new_session=True, env=env) as child:
-            assert child.stdin is not None and child.stdout is not None
-            write_fd, read_fd = child.stdin.fileno(), child.stdout.fileno()
-            try:
-                os.set_blocking(write_fd, False)
-                os.set_blocking(read_fd, False)
-                with selectors.DefaultSelector() as selector:
-                    selector.register(write_fd, selectors.EVENT_WRITE)
-                    selector.register(read_fd, selectors.EVENT_READ)
-                    while selector.get_map():
-                        stop()
-                        remaining = deadline - monotonic()
-                        if remaining <= 0:
-                            raise _error("projection_timeout")
-                        for key, event in selector.select(min(_POLL, remaining)):
-                            if event == selectors.EVENT_WRITE:
-                                try:
-                                    outgoing = outgoing[os.write(key.fd, outgoing[:_CHUNK]):]
-                                except BlockingIOError:
-                                    continue
-                                except BrokenPipeError:
-                                    selector.unregister(key.fd)
-                                    child.stdin.close()
-                                    continue
-                                if not outgoing:
-                                    next_part = next(pending, None)
-                                    if next_part is None:
-                                        selector.unregister(key.fd)
-                                        child.stdin.close()
-                                    else:
-                                        outgoing = next_part
-                            else:
-                                try:
-                                    chunk = os.read(key.fd, min(_CHUNK, MAX_WORKER_RESULT_BYTES + 1 - len(incoming)))
-                                except BlockingIOError:
-                                    continue
-                                if not chunk:
-                                    selector.unregister(key.fd)
-                                elif len(incoming) + len(chunk) > MAX_WORKER_RESULT_BYTES:
-                                    raise _error("projection_budget")
-                                else:
-                                    incoming.extend(chunk)
-                while child.poll() is None:
-                    stop()
-                    remaining = deadline - monotonic()
-                    if remaining <= 0:
-                        raise _error("projection_timeout")
-                    with suppress(subprocess.TimeoutExpired):
-                        child.wait(timeout=min(_POLL, remaining))
-                if child.returncode:
-                    raise _error("projection_worker_failed")
-            finally:
-                _reap(child)
-    except OSError as error:
-        raise _error("projection_worker_failed") from error
-    stop()
-    return bytes(incoming)
+    return child_exchange.exchange(
+        child_exchange.module_program(_WORKER), parts, check_stop=stop, timeout=timeout,
+        max_input=_MAX_INPUT_BYTES, max_output=MAX_WORKER_RESULT_BYTES,
+        errors=lambda kind: _error(_KINDS.get(kind, "projection_worker_failed")), env=child_exchange.lab_environment(),
+    )
 
 
 def _finite_result(result: Projection, table: EmbeddingTable, count: int, reference: int) -> bool:

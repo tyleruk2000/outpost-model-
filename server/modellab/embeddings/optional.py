@@ -14,6 +14,7 @@ from threading import BoundedSemaphore, Condition, Event, Lock
 from time import monotonic, sleep
 
 from modellab import retention_host
+from modellab.child_exchange import THREAD_LIMITS
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.knowledge.minilm_protocol import LICENCE, PACKAGE_VERSIONS, REPOSITORY, REVISION, TOTAL_ASSET_BYTES
@@ -82,7 +83,7 @@ def _environment(root: Path) -> dict[str, str]:
         "HF_HOME": str(root / "cache"), "XDG_CACHE_HOME": str(root / "cache"), "TMPDIR": str(root),
         "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1",
         "HF_HUB_DISABLE_TELEMETRY": "1", "DO_NOT_TRACK": "1", "TOKENIZERS_PARALLELISM": "false",
-        "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "VECLIB_MAXIMUM_THREADS": "1",
+        **THREAD_LIMITS,
     }
 
 
@@ -99,6 +100,8 @@ def _signal_group(process, number):
 
 
 def _reap(process: subprocess.Popen) -> None:
+    # Unlike modellab.child_exchange.reap, this also signals the group of a leader that
+    # poll() has already collected, so a descendant of an exited worker is still stopped.
     # A failed child can leave a descendant with an inherited pipe. Signal the group even
     # when its leader has just exited, then close this process's ends of the pipes.
     _signal_group(process, signal.SIGTERM)

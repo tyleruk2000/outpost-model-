@@ -1,19 +1,14 @@
 """Run trusted isolated MiniLM code with bounded local input, output and lifetime."""
 
 from collections.abc import Callable, Sequence
-from contextlib import suppress
 import json
 from math import fsum, hypot, isclose
 import os
 from pathlib import Path
-import selectors
-import signal
-import subprocess
-from tempfile import TemporaryFile
-from time import monotonic
 
 from pydantic import ValidationError
 
+from modellab import child_exchange
 from modellab.errors import LabError
 
 from .lexical import TextChunk
@@ -67,70 +62,20 @@ def setup_status(data_dir: Path) -> dict:
     }
 
 
-def _reap(child: subprocess.Popen) -> None:
-    if child.poll() is None:
-        with suppress(ProcessLookupError):
-            os.killpg(child.pid, signal.SIGTERM)
-        try:
-            child.wait(timeout=0.25)
-        except subprocess.TimeoutExpired:
-            with suppress(ProcessLookupError):
-                os.killpg(child.pid, signal.SIGKILL)
-    child.wait()
+_ENVIRONMENT = {
+    "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1",
+    "HF_HUB_DISABLE_TELEMETRY": "1", "DO_NOT_TRACK": "1", "TOKENIZERS_PARALLELISM": "false",
+    **child_exchange.THREAD_LIMITS,
+}
+_KINDS = {"start": "runtime", "timeout": "timeout", "budget": "budget"}
 
 
 def _exchange(program: list[str], request: bytes, check_stop: Callable[[], None],
               *, timeout: float = DEADLINE_SECONDS) -> bytes:
-    check_stop()
-    deadline = monotonic() + timeout
-    env = {
-        "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1",
-        "HF_HUB_DISABLE_TELEMETRY": "1", "DO_NOT_TRACK": "1", "TOKENIZERS_PARALLELISM": "false",
-        "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",
-        "VECLIB_MAXIMUM_THREADS": "1",
-    }
-    # File input lets us drain just one non-blocking pipe while still letting
-    # the worker start and stop independently. The temporary file is anonymous.
-    with TemporaryFile() as stdin:
-        stdin.write(request)
-        stdin.seek(0)
-        try:
-            child = subprocess.Popen(program, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                     env=env, close_fds=True, start_new_session=True)
-        except OSError:
-            raise _error("runtime") from None
-        try:
-            assert child.stdout is not None
-            with child.stdout as stdout, selectors.DefaultSelector() as selector:
-                os.set_blocking(stdout.fileno(), False)
-                selector.register(stdout, selectors.EVENT_READ)
-                received = bytearray()
-                while selector.get_map() or child.poll() is None:
-                    check_stop()
-                    remaining = deadline - monotonic()
-                    if remaining <= 0:
-                        raise _error("timeout")
-                    interval = min(0.05, remaining)
-                    if not selector.get_map():
-                        with suppress(subprocess.TimeoutExpired):
-                            child.wait(timeout=interval)
-                        continue
-                    for key, _ in selector.select(interval):
-                        try:
-                            part = os.read(key.fd, min(65536, MAX_RESULT_BYTES + 1 - len(received)))
-                        except BlockingIOError:
-                            continue
-                        if not part:
-                            selector.unregister(stdout)
-                        received.extend(part)
-                        if len(received) > MAX_RESULT_BYTES:
-                            raise _error("budget")
-                if child.returncode:
-                    raise _error("worker")
-        finally:
-            _reap(child)
-    check_stop()
-    return bytes(received)
+    return child_exchange.exchange(
+        program, (request,), check_stop=check_stop, timeout=timeout, max_input=MAX_INPUT_BYTES,
+        max_output=MAX_RESULT_BYTES, errors=lambda kind: _error(_KINDS.get(kind, "worker")), env=_ENVIRONMENT,
+    )
 
 
 def _valid_encoding(encoding: MiniLMEncoding) -> bool:

@@ -34,6 +34,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/classic/{table,logistic,tree,boosting,scoring,kmeans,linear}.py",
   "../../../../examples/classic_models/{compare.py,test_agreement.py,pyproject.toml}",
   "../../../../server/modellab/outpost_chat/{tokeniser,template,context,replay,outpost_eval}.py",
+  "../../../../server/modellab/child_exchange.py",
   "../../../../server/modellab/hardware.py",
   "../../../../server/modellab/locations.py",
   "../../../../server/modellab/storage.py",
