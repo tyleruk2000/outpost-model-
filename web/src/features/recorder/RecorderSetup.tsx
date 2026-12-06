@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { guideHref } from "../guides/guideSlugs";
 import { Explained } from "../../components/ControlHelp";
 import { GuideDiagram } from "../guides/GuideDiagram";
 import { DataText, Facts, stateLabel } from "./Display";
@@ -58,7 +59,7 @@ export function RecorderSetup({ status, busy, submit }: { status: RecorderStatus
   return <>
     <p>This experiment uses a separate Outpost library. Outpost and Ollama run offline during the experiment.</p>
     {assets && <section className="rec-section" aria-labelledby="rec-model-assets"><h2 id="rec-model-assets">Get a local model</h2>
-      <p>Ollama runs Qwen3 0.6B, an already-trained model. Its weights are learned numbers used to predict the next token. Outpost can later add passages from your documents to a question.</p>
+      <p><Link to={guideHref("docs/glossary.md", "ollama")}>Ollama</Link> (a program that runs models on this computer) runs Qwen3 0.6B, an already-trained model. Its weights are learned numbers used to predict the next token. Outpost can later add passages from your documents to a question.</p>
       <Facts rows={[
         ["Model download", "About 523 MB of finished model files."],
         ["Model drive", "Allow about 1.1 GB of free space for the download and its verified copy."],
@@ -97,7 +98,7 @@ export function RecorderSetup({ status, busy, submit }: { status: RecorderStatus
     </section>}
     <section className="rec-section"><h2>Set up the isolated instance</h2>
       <p>Prepare builds the Outpost and recorder helper images on the lab machine. This explicit step can download build dependencies.
-        Start requires Docker, a locally installed Linux Ollama image and model weights, including the full model tag. Start never pulls a model.</p>
+        Start requires <Link to={guideHref("docs/glossary.md", "docker")}>Docker</Link> (a tool that runs programs in sealed containers), a locally installed Linux Ollama image and model weights, including the full model tag. Start never pulls a model.</p>
       {missing.length > 0 && <p>Missing prepared images: {missing.join(", ")}. Choose Prepare to build them.</p>}
       <Facts rows={[["Runtime", stateLabel(runtime.state)], ["Outpost source revision", setup.source_revision], ["Capture folder", setup.capture_root]]} />
       {active && <><Facts rows={[["Running model tag", active.metadata.model], ["Model digest", active.metadata.model_digest]]} />

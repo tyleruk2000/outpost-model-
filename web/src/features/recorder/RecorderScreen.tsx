@@ -40,7 +40,7 @@ export function RecorderScreen() {
   const operation = current?.operation;
   const receipt = action.data?.operation;
   const busy = action.isPending || operation?.state === "running";
-  return <Page title="Outpost recorder" lede="See what an isolated Outpost sends to its local model and how it turns the reply into an answer."
+  return <Page title="Outpost recorder" lede="Outpost is a separate app that answers questions about your documents by asking a local model. Watch the exact messages it sends and the reply it turns into an answer."
     actions={<Link to="/guides/outpost-recorder">Recorder guide</Link>}>
     <div className="recorder">
       <nav className="rec-nav" aria-label="Recorder views">{[["setup", "Set up", "/recorder"], ["ask", "Ask Outpost", "/recorder?view=ask"],

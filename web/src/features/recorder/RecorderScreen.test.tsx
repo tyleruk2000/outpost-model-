@@ -369,3 +369,10 @@ it("tests an empty library in a new searching conversation whatever the choices 
   await userEvent.click(screen.getByRole("button", { name: "Test an empty library" }));
   await waitFor(() => expect(bodies).toEqual([{ text: "Fixture question", use_library: true }]));
 });
+it("says what Outpost is in the first view and defines Docker where setup first needs it", async () => {
+  open({ [root]: { body: status } });
+  expect(await screen.findByText(/^Outpost is a separate app that answers questions about your documents by asking a local model\./)).toBeVisible();
+  await screen.findByRole("button", { name: "Prepare" });
+  expect(screen.getByRole("link", { name: "Docker" })).toHaveAttribute("href", "/guides/glossary#docker");
+  expect(screen.getByText(/a tool that runs programs in sealed containers/)).toBeVisible();
+});
