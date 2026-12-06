@@ -81,7 +81,7 @@ export function Retrieval({ initialEncoder, snapshot, evidenceSnapshot, search, 
         </div>
         {method === "bm25" && <p className="section__note">Word search ranks passages by shared words and how rare those words are. Try it for names or exact terms. It can miss the same idea expressed in different words.</p>}
         {method === "scratch_encoder" && <>
-          <p className="section__note">The saved embedding model compares a list of numbers for the question with one for each passage. It uses the first 64 characters of each. For longer notes, try the shorter passage preset in Prepare documents.</p>
+          <p className="section__note">The saved embedding model compares a list of numbers for the question with one for each passage. It uses the first 64 characters of each. For longer notes, try “Use short passages for small models” in Prepare documents.</p>
           <ModelPicker purpose="search" disabled={busy || submit.isPending}
             initial={setup.retrieval?.kind === "scratch_encoder" ? setup.retrieval : initialEncoder}
             onChange={() => onSetup({ ...setup, retrieval: null, encoderPrivate: false })}
