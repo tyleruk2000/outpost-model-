@@ -166,7 +166,8 @@ What the runs show:
   learned (or a fragment), never 5.
 - **Retraining did not keep up either.** The fresh copy of the base trained on snapshot
   2 wrote 5 for the servers question in none of the ten runs; like C, it mostly wrote
-  fragments of the notes.
+  fragments of the notes. Why, and what gentler training gave, is below
+  ("Why C writes pieces of the notes").
 - **A almost never answered.** Trained on the notes alone, it mostly repeats pieces of
   them (" ts ts ts", "Thethethe"); it has never seen a question. In one run it wrote "4."
   for both floor questions.
@@ -228,6 +229,57 @@ What changed, each measured with six threads:
    60 after 1,500 updates, 38 and 59 after 2,000, and 60 in every seed tried after
    3,000, when D also wrote the new number in every run. Below about 3,000 updates,
    whether a seed's base had learned to read was itself a matter of chance.
+
+### Why C writes pieces of the notes, and why the retrained copy never wrote 5
+
+C's 150 updates each read 8 windows of 64 characters: 76,800 characters of notes that
+are 267 characters long, so about 288 times over, at a constant learning rate of 0.001
+(about three times the rate the base finished on, a tenth of 0.003). None of that text
+is a question with its answer. The training makes the notes' own text more likely after
+any input, so asked a question, C often goes on with a stretch of a note ("Frvets on
+Friday.") rather than the short answer the base learned to give. The page shows this
+count for each run, computed from its record.
+
+A reviewer tried two gentler settings for C and the retrained copy, to see whether the
+fragments hid facts the weights had learned. They started from the bases of the
+reviewer's six-thread repeats of seeds 0 to 3, which gave the same answers as the table
+above, and trained further with three threads:
+
+- **Gentle**: the same notes, 60 updates at a constant 0.0001 (about 115 times over).
+- **Mixed with practice**: 150 updates of 16 windows of 256 characters, each starting at
+  a piece of the practice text with each Falcon note put in 300 times among the pieces,
+  at a constant 0.0003. The practice text's questions and answers keep the answer layout.
+
+Both were first tried on two made-up collections in the Falcon notes' shape ("Hawk" and
+"Owl", with other values), not on the Falcon questions. On the Falcon questions
+(right answers of 7, snapshot 1; the original setting's C from the six-thread runs):
+
+| Seed | Original C | Gentle C | Mixed C | Gentle: servers, C then retrained | Mixed: servers, C then retrained |
+|---|---|---|---|---|---|
+| 0 | 3 | 4 | 3 | 3, then 3 | 8, then 8 |
+| 1 | 3 | 3 | 4 | a fragment, then a fragment | 3, then 8 |
+| 2 | 3 | 5 | 2 | 3, then 3 | 8, then 8 |
+| 3 | 4 | 4 | 3 | 5, then 5 | 3, then 9 |
+
+Both mostly answered in the layout, without fragments. Both wrote Friday for "Which day
+does the Falcon team meet?" in all eight runs, and for the reworded question in seven.
+The floor, written once, came out as 4 for the first wording in two of the eight runs and
+never for the reworded one. C wrote 3 servers in four of the eight runs, but in none of
+those four did the copy retrained on snapshot 2 write 5, so these runs do not show the
+servers fact moving into the weights (the base alone already wrote 3 with seed 2). The
+one retrained copy that wrote 5 is the gentle seed-3 one, whose C had written 5 too,
+before it saw snapshot 2. On the made-up collections the day written three times came
+back in most runs and the servers written once mostly did not; the floor came back for
+Hawk (floor 2) but not for Owl (floor 8).
+
+So at this size, training on the notes put the fact written three times into the weights
+and not the facts written once. The retrained copy never wrote 5 for the same reason: the
+servers fact is written once in snapshot 2 as well. The lesson keeps the original setting,
+in which A and C take the same 150 updates of the same size, and the gentler settings
+are recorded here. Ovadia and others' abstract (below) reports, for large models, that
+models "struggle to learn new factual information through unsupervised fine-tuning" and
+that many variations of a fact could help; these runs are a small case of the same
+pattern, not evidence for it.
 
 ## See it
 
