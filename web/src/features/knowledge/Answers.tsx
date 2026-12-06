@@ -84,7 +84,7 @@ function WindowCut({ arm }: { arm: PromptArm }) {
   return <p className="note">This model reads at most {capacity}{" "}
     <GlossaryTerm term="token">tokens</GlossaryTerm> (numbered pieces of text) at once: that is its{" "}
     <GlossaryTerm term="context window" />. The RAG input had {total} tokens, so its first prediction saw only the
-    last {capacity} and the first {cut} were cut off. A passage that starts before the cut is only partly visible.</p>;
+    last {capacity} and the first {cut} were cut off. A passage that ends before the cut was not seen at all; one that crosses the cut was only partly seen.</p>;
 }
 
 function Reading({ comparison, arm, input, level, onInspect, onInput }: {

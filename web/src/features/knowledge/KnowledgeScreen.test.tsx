@@ -35,7 +35,7 @@ it("points a newcomer with no datasets to the experiment that imports its own tw
   mount({ "/api/datasets": { body: [] } });
   expect(await screen.findByRole("heading", { name: "No ready datasets" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Open the Change a note experiment" })).toHaveAttribute("href", "/knowledge/changed-note");
-  expect(screen.getByText(/New here\?/)).toHaveTextContent("New here? The Change a note experiment imports two one-line notes for you, so you can try every step on a tiny example first.");
+  expect(screen.getByText(/New here\?/)).toHaveTextContent("New here? The Change a note experiment imports two short notes for you, so you can try every step on a tiny example first.");
 });
 
 it("previews and saves a snapshot, retrieves the same question, pins a saved step and runs the exact reviewed input", async () => {
@@ -120,7 +120,7 @@ it("says with the real counts how much of a long RAG input the context window cu
   const result = await screen.findByRole("region", { name: "Answer comparison" });
   expect(within(result).getByText(/What to notice:/).parentElement).toHaveTextContent(/compare each reply with the passage text under Search only/);
   expect(within(result).getByText(/This model reads at most 256/)).toHaveTextContent(
-    "This model reads at most 256 tokens (numbered pieces of text) at once: that is its context window. The RAG input had 300 tokens, so its first prediction saw only the last 256 and the first 44 were cut off. A passage that starts before the cut is only partly visible.");
+    "This model reads at most 256 tokens (numbered pieces of text) at once: that is its context window. The RAG input had 300 tokens, so its first prediction saw only the last 256 and the first 44 were cut off. A passage that ends before the cut was not seen at all; one that crosses the cut was only partly seen.");
   expect(await within(result).findByRole("link", { name: "context window" })).toHaveAttribute("href", expect.stringContaining("glossary"));
 });
 

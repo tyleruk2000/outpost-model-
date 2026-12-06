@@ -39,7 +39,7 @@ export function SearchIdea() {
         <strong>Compare the two lists:</strong> <GlossaryTerm term="cosine similarity" /> multiplies the matching
         numbers and adds them up (each list is first scaled to length 1). The result is 1 when the lists point the same
         way and smaller when they point apart. The boxes stand for the {WIDTH} numbers of the lab’s scratch encoder;
-        Inspect shows the real ones for this question.
+        Inspect can show the real ones for this question.
       </figcaption>
     </figure>
     <p className="corpus-muted"><GlossaryTerm term="BM25">Word search</GlossaryTerm> scores only words the two texts share.

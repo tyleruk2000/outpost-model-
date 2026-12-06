@@ -42,7 +42,7 @@ export function Preparation({ snapshot, preparationJob, waiting, level, busy, on
   return <div className="kb-stack">
     <section className="kb-panel">
       <div className="kb-head"><h2>Prepare documents</h2><Link to="/datasets">Import documents in Datasets</Link></div>
-      <p className="note">New here? The <Link to="/knowledge/changed-note">Change a note experiment</Link> imports two one-line notes for you, so you can try every step on a tiny example first.</p>
+      <p className="note">New here? The <Link to="/knowledge/changed-note">Change a note experiment</Link> imports two short notes for you, so you can try every step on a tiny example first.</p>
       <p>Import your own notes first, for example a manual Notion Markdown &amp; CSV export. Choose the resulting dataset here. The lab copies saved text from its training and validation splits into records for search. Preparing these records leaves model weights unchanged.</p>
       {query.isPending && <Loading label="Loading ready datasets" />}
       {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}

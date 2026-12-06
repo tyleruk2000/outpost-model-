@@ -301,11 +301,11 @@
 .corpus-idea__text { font-size: var(--text-sm); }
 .corpus-idea__step { color: var(--section-accent); font-size: var(--text-sm); white-space: nowrap; }
 .corpus-idea__vector { display: grid; gap: var(--space-1); }
-.corpus-idea__cells { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; }
+.corpus-idea__cells { display: grid; grid-template-columns: repeat(16, 1fr); gap: var(--space-1); }
 .corpus-idea__cells > span {
   aspect-ratio: 1;
   border: var(--line-width) solid var(--section-accent);
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
   background: var(--surface-panel);
 }
 .corpus-idea__figure figcaption { font-size: var(--text-sm); max-inline-size: var(--measure); }
