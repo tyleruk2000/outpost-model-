@@ -210,8 +210,8 @@ class Kind:
       in from the lab's provenance records. It raises a 404 `LabError` for an unknown id.
     - `working(state, item_id)` says what is working on it now, as a clause that starts
       a sentence ("A search is reading it"), or None.
-    - `lock(state)` is a feature lock held while the listing is re-read and removed, so
-      the feature cannot start using the record in between.
+    - `lock(state, item_id)` is a feature lock held while the listing is re-read and
+      removed, so the feature cannot start using the record in between.
     - `catalogue(state)` optionally lists the records of this kind, for pages that have
       no list of their own.
     - `removed(state, items)` optionally runs after the files are gone (to tell the page).
@@ -220,7 +220,7 @@ class Kind:
     noun: str
     listing: Callable[[Any, str], list[Item]]
     working: Callable[[Any, str], str | None] = _no_work
-    lock: Callable[[Any], AbstractContextManager] | None = None
+    lock: Callable[[Any, str], AbstractContextManager] | None = None
     catalogue: Callable[[Any], list[dict]] | None = None
     removed: Callable[[Any, list[Item]], None] | None = None
 
@@ -275,7 +275,7 @@ def _stale(kind: Kind) -> LabError:
 def confirm(state: Any, name: str, item_id: str, token: str) -> dict:
     """Delete exactly what the preview with this token listed, or nothing."""
     kind = _kind(name)
-    with _LOCK, (kind.lock(state) if kind.lock else nullcontext()):
+    with _LOCK, (kind.lock(state, item_id) if kind.lock else nullcontext()):
         working = kind.working(state, item_id)
         if working:
             raise LabError("deletion_busy", f"{working}, so this {kind.noun} cannot be deleted now.",
