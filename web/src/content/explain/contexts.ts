@@ -415,6 +415,36 @@ export const excerptContexts = {
     next: "Outpost's rules grade the reply, or it waits for your grade.",
     example: "A request recorded with `\"model\":\"qwen3:0.6b\"` is sent again with `\"model\":\"qwen3:1.7b\"`; the messages, passages, tools and options are unchanged.",
   },
+  parquet_table_reader: {
+    title: "Read one column of a Parquet table",
+    trigger: "You make a dataset from a Parquet file you uploaded, ticked in a ZIP or kept in a folder.",
+    location: "Dataset builder",
+    input: "The file's bytes and the chosen text column (text when left empty).",
+    operation: "Python reads the file's footer first: the column must exist, hold text, and no part may unpack to more than 64 MiB. Then it decodes that column only, 256 rows at a time.",
+    output: "Each non-empty cell as a passage, with a blank line between cells.",
+    next: "The builder applies your cleaning steps and writes the same passage records as for any other source.",
+    example: "A file with columns `id` and `text` and rows 1 \"Falcon has 3 servers.\" and 2 \"The mast faces north east.\" gives two passages; `id` is ignored.",
+  },
+  notes_snapshot_entry: {
+    title: "Describe one file of a notes export",
+    trigger: "You press Save snapshot under a ZIP's file list.",
+    location: "Notes snapshots on the Python server",
+    input: "One file's path inside the ZIP and its bytes.",
+    operation: "Python takes the title and any 32-character page id from the file name, the parents from its folders, hashes the bytes, and for a page or database decodes the text; a database is counted by its rows.",
+    output: "One entry of the snapshot's manifest, and the page's text when it has any.",
+    next: "The snapshot keeps the text once by its hash; comparing two snapshots reads these entries.",
+    example: "`Station 0123…cdef/Rack 1111…1111.md` becomes title Rack, page id 1111…1111, parent Station.",
+  },
+  notes_snapshot_diff: {
+    title: "Compare two notes snapshots",
+    trigger: "You save a snapshot into a collection that already has one.",
+    location: "Notes snapshots on the Python server",
+    input: "The previous snapshot's entries, the new one's, and the kept page text.",
+    operation: "Python matches files by page id when both have one, else by path, and compares the text of matched pages line by line.",
+    output: "Each file marked added, removed, changed, renamed or unchanged, with the lines removed and added.",
+    next: "The screen counts the changes and lists each changed file.",
+    example: "Snapshot 1 says \"Falcon has 3 servers.\" and snapshot 2 \"Falcon has 5 servers.\": the Station page is changed, one line removed and one added.",
+  },
 } satisfies Record<ExcerptName, ExcerptContext>;
 
 export const excerptTopicNotes: Partial<Record<ExplainTopic, string>> = {
