@@ -71,8 +71,10 @@ export function assistantRevealView(data: AssistantRevealData, guess: string): {
     body: <>
       <p>{guessed ? `You chose “${guessed.term}”, found in ${guessed.document_frequency} of ${data.search.candidate_count} passages.` : `“${guess.trim()}” is not one of the words the search used.`}
         {top ? ` “${top.term}” is in only ${top.document_frequency} of them, so a match on it counts most.` : ""}</p>
-      <BarList label="How much each word of your question counts (its IDF)" format={value => value.toFixed(2)}
-        items={terms.map(term => ({ key: term.term, label: `“${term.term}” · ${term.document_frequency}`, value: term.idf }))} />
+      <div className="course-idf">
+        <BarList label="How much each word of your question counts (its IDF)" format={value => value.toFixed(2)}
+          items={terms.map(term => ({ key: term.term, label: `“${term.term}” · ${term.document_frequency}`, value: term.idf }))} />
+      </div>
       <p className="course-feedback__source">Each word is followed by how many of the {data.search.candidate_count} passages hold it; the bar is its weight.</p>
     </>,
   };

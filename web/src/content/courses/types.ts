@@ -37,8 +37,8 @@ export type Compute =
   | { kind: "uniform" }
   /** The context length of the person's newest run. */
   | { kind: "context-length" }
-  /** The first evaluation step of the newest run whose validation loss is below ln V. */
-  | { kind: "val-below-ln-v" }
+  /** ln V minus the newest run's latest validation loss: how far below an even guess training took it. */
+  | { kind: "ln-v-minus-val" }
   /** The newest run's latest validation loss minus its latest training loss. */
   | { kind: "val-train-gap" }
   /** e to the minus the newest run's latest validation loss: the loss turned back into a chance. */

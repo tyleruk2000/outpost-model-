@@ -17,11 +17,6 @@ export async function runVocab(lab: CourseLab, run: RunInfo, signal?: AbortSigna
   return (await api.get<TokeniserInfo>(`/api/tokenisers/${encodeURIComponent(id)}`, { signal })).vocab_size;
 }
 
-/** The first evaluation whose validation loss is below ln V, if any. */
-export function firstBelow(losses: RunLosses, lnV: number) {
-  return losses.evals.find(row => row.val_loss < lnV);
-}
-
 /** Whether the run started from another model's weights (a fine-tune), not from random ones. */
 export const isFineTune = (run: RunInfo) => run.config.native_fine_tuning != null;
 
@@ -37,7 +32,5 @@ export async function lossAnswer(compute: { kind: string }, lab: CourseLab, run:
   if (compute.kind === "val-train-gap") return { value: last.val_loss - last.train_loss, source: `${source}, its evaluation at update ${last.step.toLocaleString("en-GB")}` };
   if (compute.kind === "chance-from-val") return { value: Math.exp(-last.val_loss), source: `${source}, its validation loss ${last.val_loss.toFixed(3)} at update ${last.step.toLocaleString("en-GB")}` };
   const lnV = Math.log(await runVocab(lab, run, signal));
-  const found = firstBelow(losses, lnV);
-  if (!found) throw new Error(`No evaluation of your run has a validation loss below ln V (${lnV.toFixed(3)}) yet.`);
-  return { value: found.step, source: `${source}: ln V is ${lnV.toFixed(3)}, and its evaluations were at updates ${losses.evals.map(row => row.step.toLocaleString("en-GB")).join(", ")}` };
+  return { value: lnV - last.val_loss, source: `${source}: ln V is ${lnV.toFixed(3)} and its validation loss at update ${last.step.toLocaleString("en-GB")} was ${last.val_loss.toFixed(3)}` };
 }

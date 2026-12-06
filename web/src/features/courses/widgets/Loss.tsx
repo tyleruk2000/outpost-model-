@@ -32,8 +32,8 @@ export function Loss({ lab, run }: { lab: CourseLab; run: RunInfo }) {
   return <figure className="course-widget">
     <LineChart series={series} xLabel="Update" yLabel="Loss" height={200} references={[{ y: lnV, label: "ln V" }]} />
     <figcaption>Your newest run trained from scratch, {run.step.toLocaleString("en-GB")} of {run.total_steps.toLocaleString("en-GB")} updates.
-      The faint line is the loss of each update's own batch. The dots are evaluations, every {String(run.config.eval_interval ?? "few")} updates: the same windows of the training text (dashed) and of the held-back text, measured without changing any weight.
-      The dashed line is ln V = {lnV.toFixed(3)}, for a vocabulary of {vocab.toLocaleString("en-GB")}.
+      The faint line is the loss of each update's own batch. The dots are evaluations, every {String(run.config.eval_interval ?? "few")} updates: the same windows of the training text and of the held-back text, measured without changing any weight.
+      The straight line marked ln V is the loss of an even guess, ln V = {lnV.toFixed(3)} for a vocabulary of {vocab.toLocaleString("en-GB")}.
       {isFineTune(run) ? " This run is a fine-tune: it started from trained weights, so it starts below ln V." : ""}</figcaption>
   </figure>;
 }

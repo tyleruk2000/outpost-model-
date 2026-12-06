@@ -94,12 +94,13 @@ export const learnsCourse = {
                 "A model that knows nothing gives each of its V tokens the same chance, 1 ÷ V. Its loss is then −ln(1 ÷ V), which is ln V.",
               ],
               terms: [["V", "Vocabulary"]],
+              widget: { kind: "lab-facts" },
               exercise: {
                 kind: "fill",
                 prompt: "What is ln V for your tokeniser? Give it to two decimal places.",
                 answer: { kind: "computed", compute: { kind: "ln-v" }, tolerance: 0.01 },
                 why: "ln V is the loss of an even guess over your vocabulary. A run that ends above it has learned nothing that helps; below it, the model gives the real tokens more than an even share.",
-                hint: "Use a calculator's ln (natural log) key on your vocabulary size.",
+                hint: "Your vocabulary size V is in the box above. Use a calculator's ln (natural log) key on it.",
               },
             },
             {
@@ -141,13 +142,13 @@ export const learnsCourse = {
               widget: { kind: "loss" },
               exercise: {
                 kind: "choose",
-                prompt: "What does the dashed line marked ln V stand for?",
+                prompt: "Your run's first points start close to the line marked ln V, and its later points are well below it. What does that show?",
                 options: [
-                  { text: "The loss of a guess that gives every token the same chance", right: true, why: "Right. Points below it mean your model gives the real next tokens more than an even share of its chance." },
-                  { text: "The lowest loss the model can ever reach", right: false, why: "No. The lowest possible loss is 0, a chance of 1 for every real token. ln V is where a model that knows nothing sits." },
-                  { text: "The loss the run was asked to reach before stopping", right: false, why: "No. A run stops after the number of updates it was given; it has no loss target." },
+                  { text: "It started out guessing about evenly, and training taught it to give the real next tokens more than an even share", right: true, why: "Right. ln V is the loss of a guess that gives every token the same chance; every point below it is a model doing better than that." },
+                  { text: "It reached the lowest loss a model can have", right: false, why: "No. The lowest possible loss is 0, a chance of 1 for every real token. ln V is where a model that knows nothing sits; your run is somewhere between." },
+                  { text: "It got worse as it trained, because the line went down", right: false, why: "The other way round. Loss is a penalty, so lower is better: falling away from ln V means the model's chances for the real tokens grew." },
                 ],
-                hint: "You worked out ln V two steps ago.",
+                hint: "ln V is the score of knowing nothing, and lower is better.",
               },
             },
             {
@@ -182,6 +183,15 @@ export const learnsCourse = {
               ],
               terms: [["batch", "Batch"]],
               facts: ["training_lesson_batch_size", "tiny_context"],
+              widget: {
+                kind: "flow",
+                label: "One batch, scored",
+                steps: [
+                  { visual: "text", label: "A few windows", detail: "Cut at random from the training text", why: "One batch for one update." },
+                  { visual: "scores", label: "A prediction at every position", detail: "Each token predicts the one after it", why: "The text says what really came next." },
+                  { visual: "compare", label: "One loss", detail: "The average penalty over every prediction", why: "One number for the update to make smaller." },
+                ],
+              },
               exercise: {
                 kind: "fill",
                 prompt: "The short training run uses batches of 4 windows of 64 tokens. How many next-token predictions does one update score?",
@@ -290,7 +300,7 @@ export const learnsCourse = {
         {
           id: "descent-on-your-run",
           title: "Gradient descent on your run",
-          summary: "Read your own run's falling loss, its evaluations and the step where it beat an even guess.",
+          summary: "Read your own run's falling loss, its evaluations, and how far below an even guess it ended.",
           minutes: 6,
           learningPath: "loss-and-evaluation",
           steps: [
@@ -334,14 +344,14 @@ export const learnsCourse = {
             {
               id: "below-ln-v",
               title: "Beating an even guess",
-              text: ["Your run's evaluations can be read off one by one: focus the chart and use the arrow keys."],
+              text: ["Your run's first evaluation, at update 0, came before any training, so its losses sit close to ln V. What counts is how far training took them."],
               widget: { kind: "loss" },
               exercise: {
                 kind: "fill",
-                prompt: "At which update did an evaluation of your run first find the validation loss below ln V?",
-                answer: { kind: "computed", compute: { kind: "val-below-ln-v" }, tolerance: 0 },
-                why: "At that evaluation your model gave the real next tokens of held-back text more than an even share of its chance. Evaluations happen only every so often, so it crossed ln V at or before that update. If your answer is 0, even the untrained weights were a hair below ln V: random weights never give exactly even chances.",
-                hint: "Move along the chart with the arrow keys; at each evaluation compare the validation loss with ln V, which the chart's note gives.",
+                prompt: "At your run's latest evaluation, how far below ln V was its validation loss? Work out ln V minus that loss.",
+                answer: { kind: "computed", compute: { kind: "ln-v-minus-val" }, tolerance: 0.01 },
+                why: "That gap is what training bought on text the model never trained on: the larger it is, the more than an even share of its chance the model gave the real next tokens. A gap near 0 would mean it still guesses about evenly.",
+                hint: "The chart's note gives ln V, and its legend the latest validation loss. Subtract the loss from ln V.",
               },
             },
             {

@@ -25,7 +25,7 @@ export function firstLossView(data: FirstLoss, guess: string, lab: CourseLab): {
   return {
     title: guessed !== null && Math.abs(guessed - first.loss) <= 0.25 ? "Close: within 0.25 of your run's first loss" : `Your run's first loss was ${first.loss.toFixed(3)}`,
     body: <>
-      <p>You predicted {guess.trim()}. At update {formatAnswer(first.step)} your newest run trained from scratch had a loss was {first.loss.toFixed(3)}; ln V for its vocabulary of {formatAnswer(data.vocab)} is {lnV.toFixed(3)}, {near.toFixed(3)} away.</p>
+      <p>You predicted {guess.trim()}. At update {formatAnswer(first.step)} your newest run trained from scratch had a loss of {first.loss.toFixed(3)}; ln V for its vocabulary of {formatAnswer(data.vocab)} is {lnV.toFixed(3)}, {near.toFixed(3)} away.</p>
       {isFineTune(trainingRun(lab)!) && <p>This run is a fine-tune: it started from another model's trained weights, not random ones, so its first loss need not be near ln V.</p>}
     </>,
   };
