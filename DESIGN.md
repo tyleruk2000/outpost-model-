@@ -158,6 +158,33 @@ Menu links: `--ink-2`; current page in the section accent on its wash, bold, wit
 in tabular sans (`.data-table__num`), ids and paths in mono. Wide tables scroll inside
 `TableScroll`, never the page.
 
+### Long pages: one thing first, the rest one action away
+A page that grows past a few screens is reorganised, not shortened: the first screen
+says what the page is for and shows the one most important picture with the person's
+own data; everything else is one deliberate action away and says what is inside before
+it is opened. Nothing is removed; the long explanations become that one action.
+- **Summary strip** (`components/SummaryStrip`): the few facts a page is about, in one
+  row at its top, each a label, a value in `--text-lg` bold and a short `--ink-2` line
+  saying what the value is. Every value is also on the page below, with its chart and
+  explanation. Used by the run page (what was trained, on what, for how long, the first
+  and latest loss beside ln V, held-back loss, status).
+- **Small multiples that open in place** (`components/ChartTile`): a grid of closed
+  tiles, each a heading button (`aria-expanded`) holding the measure's name, its one
+  key number and one line on what is inside, with a `Sparkline` of the series in its
+  full chart's series colour. Opening a tile spans it across the grid, in place, with
+  the full chart and its teaching panel. `#<tile id>`, or an id the tile lists in
+  `anchors`, opens it and moves focus there before paint, so old links into the page
+  keep working. Used by the run page after its loss curve.
+- **Panel index** (`features/explore/PanelIndex`, `features/microscope/ViewIndex`):
+  when a page holds many separate tools, show one at a time and make the index the
+  navigation. Group the choices under the question each answers, each a link to its
+  own address with one `--text-xs` line on what it shows; the open one takes the
+  button's on state with `aria-current="page"`. Arrow keys in the index show the
+  neighbouring choice; links under the open one name the previous and next. Every
+  address that named a part of the old long page still opens that part. On a phone
+  the index folds into one button that names the open choice ("Panel 3 of 11: Tokens").
+  Used by Explore (a sticky rail beside the panel) and the Model microscope's views.
+
 ### Loading, empty, error
 `Loading`, `Empty`, `ErrorState` in `components/StateViews.tsx`. Loading is a quiet line
 with a pulse. Empty is a dashed outline on the panel surface, neutral ink, and the next
