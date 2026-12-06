@@ -257,34 +257,58 @@ def test_device_probe_launch_carries_the_profile_inline(injected_lifecycle, tmp_
     assert argv[:2] == ['/usr/bin/sandbox-exec', '-p'] and argv[2].encode() == recorded
 
 
+HIGH_DESCRIPTOR = 1100  # above FD_SETSIZE (1024), where select() refuses a descriptor
+
+
 @pytest.mark.parametrize('name', ('gpt2_product', *PILOTS))
-def test_replies_are_read_when_pipe_descriptors_exceed_fd_setsize(tmp_path, name):
+def test_replies_are_read_when_pipe_descriptors_exceed_fd_setsize(tmp_path, name, monkeypatch):
     """select() refuses descriptors at or above 1024; the lab process can hold
-    more (an own-Qwen checked execution alone holds about 2,000)."""
+    more (an own-Qwen checked execution alone holds about 2,000).
+
+    Each pipe the worker's Popen makes is moved to a number at or above 1100
+    with F_DUPFD_CLOEXEC, so the worker's pipes are above FD_SETSIZE whatever
+    else this process holds. (Filling the low numbers with 1,100 descriptors
+    was not enough: a pipe left by an earlier test, finalised by the garbage
+    collector meanwhile, freed a low number and the worker's stdout took it.)
+    The soft limit is raised within the hard limit for the test and restored."""
+    import fcntl
     import resource
     from test_gpt2_product_sandbox import idle_worker as product_worker, supervisor
     soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
-    if soft < 1200:
-        if hard != resource.RLIM_INFINITY and hard < 1200:
-            pytest.skip('descriptor limit below 1200')
-        resource.setrlimit(resource.RLIMIT_NOFILE, (1200, hard))
-    filler = []
-    try:
-        while len(filler) < 1100:
-            filler.append(os.open('/dev/null', os.O_RDONLY))
-        if name == 'gpt2_product':
-            w = product_worker(supervisor(), tmp_path, 'group', watchdog=False)
-        else:
-            w = idle_worker(pilot(name), tmp_path, 'group')
+    needed = HIGH_DESCRIPTOR + 100
+    if soft != resource.RLIM_INFINITY and soft < needed:
+        if hard != resource.RLIM_INFINITY and hard < needed:
+            pytest.skip(f'the hard descriptor limit ({hard}) is below {needed}, so no descriptor can reach 1100')
+        resource.setrlimit(resource.RLIMIT_NOFILE, (needed, hard))
+    plain_pipe = os.pipe
+    moved = []
+
+    def high_pipe():
+        ends = plain_pipe()
         try:
-            assert w.process.stdout.fileno() >= 1024
+            high = tuple(fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, HIGH_DESCRIPTOR) for fd in ends)
+        finally:
+            for fd in ends:
+                os.close(fd)
+        moved.extend(high)
+        return high
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(os, 'pipe', high_pipe)
+            if name == 'gpt2_product':
+                w = product_worker(supervisor(), tmp_path, 'group', watchdog=False)
+            else:
+                w = idle_worker(pilot(name), tmp_path, 'group')
+        try:
+            assert moved and min(moved) >= HIGH_DESCRIPTOR
+            assert {w.process.stdin.fileno(), w.process.stdout.fileno(), w.process.stderr.fileno()} <= set(moved)
             pid = w.command('probe', {})['grandchild']
             created = psutil.Process(pid).create_time()
             assert w.close() == {}
             assert wait_dead(pid, created)
         finally:
             w.abort()
+            for stream in (w.process.stdin, w.process.stdout, w.process.stderr):
+                stream.close()
     finally:
-        for fd in filler:
-            os.close(fd)
         resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))

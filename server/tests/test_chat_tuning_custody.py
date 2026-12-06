@@ -50,6 +50,12 @@ def injected_lifecycle(tmp_path,monkeypatch):
             worker.abort()
         assert all(worker.lock_fd is None for worker in workers), 'Fixture left stale descriptor custody'
         assert all(worker._watchdog_thread is None or not worker._watchdog_thread.is_alive() for worker in workers)
+        # A worker retained by CleanupUnconfirmed never closes its child's pipes;
+        # close them here, or the garbage collector frees their numbers during a
+        # later test (test_replies_are_read_when_pipe_descriptors_exceed_fd_setsize).
+        for child,_ in children:
+            for stream in (child.stdin,child.stdout,child.stderr):
+                if stream is not None:stream.close()
 
 
 def assert_recoverable(error,children):
