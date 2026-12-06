@@ -146,22 +146,32 @@ attention work that grows with the square of its length, since every token is co
 with every token before it. With a key-value cache, each new token then takes work that
 grows in proportion to the context, and the cache's memory grows with every token too.
 (Some models use other kinds of attention to cut these costs.) Replies over long
-contexts come more slowly, and hosted services usually charge by the token, for what is
-sent as well as what is written.
+contexts come more slowly. A hosted service may charge for every token sent as well as
+every token written: Anthropic's API, for example, prices input and output tokens
+per million, at different rates
+([pricing](https://platform.claude.com/docs/en/about-claude/pricing), read
+6 December 2026).
 
 **When a conversation outgrows the window**, something has to be left out. This lab
 simply cuts the oldest tokens, wherever that falls, mid-message or inside "You:".
-Applications usually do better: they drop whole turns, oldest first, while keeping the
-system prompt, or replace older turns with a summary, which keeps the gist and loses
-the detail. Hosted model services typically refuse a request that is too long rather
-than cut it silently, leaving the choice to the application. Either way, something the
-person said is no longer there for the model to read.
+Other software makes other choices. Ollama, for example, drops whole messages, oldest
+first, and always keeps the system messages and the latest one (`chatPrompt` in
+[`server/prompt.go`](https://github.com/ollama/ollama/blob/main/server/prompt.go), read
+6 December 2026). Anthropic's API refuses a request whose input alone is longer than the
+window, with an error ("prompt is too long"), rather than cutting it; it also offers
+compaction, which summarises earlier parts of the conversation so it can go on
+([Context windows](https://platform.claude.com/docs/en/build-with-claude/context-windows),
+read 6 December 2026). A summary keeps the gist and loses the detail. Either way,
+something the person said is no longer there for the model to read.
 
 In this lab, and in its OpenAI-compatible API, system lines sit at the front of the
-script, so they are the first to be cut; real applications protect the system prompt.
+script, so they are the first to be cut; Ollama's `chatPrompt`, above, keeps them instead.
 
-Deciding what goes into the window, in what order, and what to leave out is often
-called **context engineering**, since that decides what the model can possibly take
+Deciding what goes into the window, in what order, and what to leave out is what
+Anthropic calls **context engineering**: "the set of strategies for curating and
+maintaining the optimal set of tokens"
+([Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents),
+29 September 2025, read 6 December 2026). It decides what the model can possibly take
 into account.
 
 ## See it

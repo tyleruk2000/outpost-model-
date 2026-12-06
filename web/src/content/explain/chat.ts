@@ -40,7 +40,7 @@ export const entries: Record<ChatTopic, ExplainEntry> = {
       "**The reply joins the context as it is written.** Each prediction adds a token after it reads its input. The separate box shows that new token. A following step can read it. This reply's last token can be read in a later turn if its script keeps the token and it fits. Chat omits the newline token that ended a line and inserts the script's line break.",
       "The first event reports the script's token count `total` and the window length `block_size`. After writing `n` tokens, the next prediction uses `min(total + n, block_size)` input positions. The key-value cache can reuse results while the positions stay the same. When the window slides, the model recomputes it.",
       "**What to try.** Open **Show the tokens in the window** after a short reply. Send a longer message and find where the window begins. Then compare separate conversations with the same message and different reply budgets. The budget limits the number written. The window limits how many can be read at each step.",
-      "An application can put its instructions, earlier messages, retrieved passages and tool results into the same window. Deciding what to include and in what order is called *context engineering*. Use the guide to compare that with this lab's script.",
+      "An application can put its instructions, earlier messages, retrieved passages and tool results into the same window. Deciding what to include and in what order is what Anthropic calls *context engineering* (the guide cites its article). Use the guide to compare that with this lab's script.",
     ].join("\n\n"),
     excerpt: "chat_context",
   },
