@@ -510,3 +510,65 @@ def test_forced_stage_is_a_fresh_stage_and_needs_a_preparation(tmp_path):
     with pytest.raises(ValueError):a.require_fresh_stage(journal,'forced')
     with pytest.raises(SystemExit):a.main(['forced','--execute','--workspace',str(tmp_path),'--installation',str(tmp_path),
         '--python','/python','--case','c','--control-run','a'*12])
+
+
+def forced_work(tmp_path,monkeypatch,*,kill=True,return_code=-9):
+    import os,signal,subprocess,sys,time
+    from types import SimpleNamespace
+    a=module();data=tmp_path/'data';operation=data/'gpt2-work'/'00000000-0000-4000-8000-000000000001'
+    job=operation/'gpt2-worker-live';(job/'output').mkdir(parents=True)
+    case=tmp_path/'case';case.mkdir();journal=a.Journal(case,{},lambda:None)
+    identity={'run_id':'b'*12,'lineage_revision':'c'*64,'goal':40,'preparation_revision':'d'*64}
+    config={'steps':40,'seed':42,'learning_rate':.005,'gpt2_product':{'identity':identity,'start_operation_id':operation.name}}
+    run={'id':'b'*12,'kind':'gpt2_lora','status':'running','config':config}
+    control={**run,'id':'e'*12,'status':'finished','step':40,'total_steps':40,'checkpoints':list(range(41)),
+             'config':{**config,'gpt2_product':{**config['gpt2_product'],'identity':{**identity,'run_id':'e'*12}}}}
+    child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(60)'],start_new_session=True)
+    import psutil
+    handle=psutil.Process(child.pid)
+    monkeypatch.setattr(a,'_live_segment_child',lambda work,run_id,op,step:(handle,job))
+    monkeypatch.setattr(a,'FORCED_CHILD_AGE',0.)
+    monkeypatch.setattr(a,'probe_native_lock',lambda path:{'acquired_nonblocking':True})
+    state={'status':'running'}
+    def terminal(work,binding,before):
+        pads=list((job/'output').glob('acceptance-resource-pad-*'))
+        assert len(pads)==1
+        if kill:os.killpg(child.pid,signal.SIGKILL);child.wait(5)
+        (job/'supervisor.json').write_text(json.dumps({'signal_outcome':'delivered','return_code':return_code,'child_exit_confirmed':True,
+            'stop_reason':'ValueError','stage_observations':[{'command':'probe'},{'command':'inspect'}]}))
+        owner_files(operation,'6'*32,outcome='child_exited',launched=True,return_code=return_code,child=job.name)
+        state['status']='failed'
+        return {'id':'b'*12,'status':'failed','config':config},before
+    monkeypatch.setattr(a,'_terminal',terminal)
+    def call(method,path,body=None):
+        if method=='POST' and path.endswith('/runs'):
+            assert journal.latest('forced-start-intent')==body
+            return run
+        if path=='/api/system':return {'activity':{'busy':False}}
+    def get(run_id):
+        return control if run_id=='e'*12 else {**run,'status':state['status']}
+    work=SimpleNamespace(journal=journal,data=data,check=lambda:None,api=SimpleNamespace(call=call),run=get,check_run=lambda *args:None,
+        prefix=lambda run:{'0':{'revision':'r'}},args=SimpleNamespace(control_run='e'*12,preparation_id='p'))
+    return a,work,job,child
+
+
+def test_forced_stage_records_a_delivered_sigkill_with_the_server_up(tmp_path,monkeypatch):
+    a,work,job,child=forced_work(tmp_path,monkeypatch)
+    try:
+        a.forced_case(work)
+        observed=work.journal.latest('forced-observed')
+        assert observed['interrupted_command']=='restore' and observed['process_group_gone'] is True
+        assert observed['supervisor']['signal_outcome']=='delivered' and work.journal.latest('forced-pad-removed')
+        assert not list((job/'output').iterdir())
+    finally:
+        if child.poll() is None:child.kill();child.wait()
+
+
+@pytest.mark.parametrize('fault',['alive','graceful'])
+def test_forced_stage_refuses_a_live_child_or_a_graceful_exit(tmp_path,monkeypatch,fault):
+    a,work,job,child=forced_work(tmp_path,monkeypatch,kill=fault!='alive',return_code=0 if fault=='graceful' else -9)
+    try:
+        with pytest.raises(ValueError):a.forced_case(work)
+        assert work.journal.latest('forced-observed') is None
+    finally:
+        if child.poll() is None:child.kill();child.wait()

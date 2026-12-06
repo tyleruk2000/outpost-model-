@@ -702,14 +702,17 @@ def forced_case(work):
     prefix=work.prefix(work.run(binding['run_id']))
     before={'pid':child.pid,'created_at':created_at,'pgid':pgid,'descendants':descendants,'job':job.name,'prefix':prefix,
             'child_age_seconds':time.time()-created_at}
+    created=[False]
     def authority():
         work.check()
-        state=work.run(binding['run_id'])
-        if state['status'] not in base.TERMINAL:raise ValueError('Fault cleanup before terminal state refused')
-        require_idle(work.api.call('GET','/api/system'))
+        if created[0]:
+            state=work.run(binding['run_id'])
+            if state['status'] not in base.TERMINAL:raise ValueError('Fault cleanup before terminal state refused')
+            require_idle(work.api.call('GET','/api/system'))
     pad=SparsePad(job/'output',authority)
     work.journal.append('forced-pad-intent',{**before,'name':pad.name})
     with pad:
+        created[0]=True
         work.journal.append('forced-pad-created',pad.record)
         terminal,after=_terminal(work,binding,prefix)
         # The server is still up: nothing below relies on its exit.
