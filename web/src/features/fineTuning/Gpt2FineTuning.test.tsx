@@ -77,3 +77,10 @@ it.each(['scan','admit','prepare'] as const)('retires confirmed terminal operati
  for(let i=0;i<3;i++){await u.click(await screen.findByRole('button',{name:title}));await screen.findByRole('alert');}
  expect(ids).toHaveLength(3);expect(new Set(ids).size).toBe(3);
 });
+it('defines fine-tuning, frozen weights and LoRA where the local GPT-2 page first names them',async()=>{
+ fakeFetch({'/api/fine-tuning/gpt2/sources':{body:[]},'/api/datasets':{body:[]}});
+ renderWithApp(<Gpt2FineTuning/>);
+ expect(await screen.findByText(/GPT-2 is an existing pretrained text model/)).toBeVisible();
+ expect(screen.getByRole('link',{name:'LoRA'})).toHaveAttribute('href','/guides/glossary#lora-low-rank-adaptation');
+ expect(screen.getByRole('link',{name:'frozen'})).toHaveAttribute('href','/guides/glossary#frozen-weights');
+});
