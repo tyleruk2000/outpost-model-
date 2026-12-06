@@ -40,7 +40,9 @@ function ComparisonForm({ options, first }: { options: TokeniserInfo[]; first: s
   const { codePoints, bytes, validUnicode } = sizeOf(text);
   const withinLimit = codePoints <= MAX_CODE_POINTS && bytes <= MAX_UTF8_BYTES;
   const hasPair = [selected.a, selected.b].every(value => options.some(option => option.id === value));
-  const ready = hasPair && withinLimit && validUnicode;
+  // The server encodes an empty text or one tokeniser twice, but neither shows a learner a difference.
+  const sameTwice = hasPair && selected.a === selected.b;
+  const ready = hasPair && !sameTwice && codePoints > 0 && withinLimit && validUnicode;
 
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
@@ -134,6 +136,8 @@ function ComparisonForm({ options, first }: { options: TokeniserInfo[]; first: s
           {formatCount(codePoints)} {codePoints === 1 ? "code point" : "code points"} · {formatCount(bytes)} UTF-8 {bytes === 1 ? "byte" : "bytes"}
         </span>
       </div>
+      {codePoints === 0 && <p className="section__note">Type some text to compare: an empty text has no pieces to cut.</p>}
+      {sameTwice && <p className="tokeniser-compare__invalid">Choose two different tokenisers: the same one twice cuts the text identically on both sides.</p>}
       {!withinLimit && <p className="tokeniser-compare__invalid">Shorten your text to compare.</p>}
       {!validUnicode && <p className="tokeniser-compare__invalid">Use valid Unicode text to compare.</p>}
     </form>

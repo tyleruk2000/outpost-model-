@@ -40,6 +40,7 @@ export function WorkStatus({ work, showDuration = true }: { work: ReturnType<typ
       </div>
       {pending && <progress aria-label="Work progress"
         {...(data.done !== null && data.total !== null && data.total > 0 ? { value: data.done, max: data.total } : {})} />}
+      {pending && data.kind === "compare" && <p>Stopping keeps the answers already finished, saved as a cancelled attempt that you can open or delete.</p>}
       {pending && <Explained action="knowledge.work.stop">
         {control => <div><button {...control} className="button button--small" type="button"
           disabled={data.state === "stopping" || stop.isPending} onClick={() => stop.mutate()}>Stop</button></div>}

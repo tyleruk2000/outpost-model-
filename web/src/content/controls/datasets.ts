@@ -23,7 +23,7 @@ const VALIDATION_TENTH = "When the dataset is made, the last tenth of each docum
 const HUB_HOSTS = "huggingface.co and datasets-server.huggingface.co, from the lab computer";
 const OUTPOST_OUT = "Yes: to the Outpost address you entered (localhost or a private network address), at its /mcp endpoint, from the lab computer";
 const DUPLICATE_MEMORY = {
-  recorded: "The duplicate steps remember every passage they keep: about 110 bytes a passage for the exact step and 640 for the near-duplicate step, and they may use 1 GB of the reading process's 2 GB between them, about 9 million passages for the exact step and 1.5 million for the near one. The machine these were measured on is not recorded, so they are not from this computer. The code comment gives 640 bytes for a signature of 128 numbers, but the near-duplicate step now keeps 64 (_HASHES in cleaning.py), so that figure may be out of date.",
+  recorded: "The duplicate steps remember every passage they keep. The code allows 110 bytes a passage for the exact step and 8,000 for the near-duplicate step, rounded up from 91 and 7,508 bytes measured on 6 Dec 2026 on an Apple arm64 Mac with Python 3.15.2 (an earlier figure of 640 was more than ten times too low). They may use 1 GB of the reading process's 2 GB between them: about 9 million passages for the exact step and 125,000 for the near one.",
   where: "docs/data-pipeline.md, \"Large datasets\" (the Cleaning row), and server/modellab/datasets/cleaning.py REMEMBERED_BYTES",
 };
 

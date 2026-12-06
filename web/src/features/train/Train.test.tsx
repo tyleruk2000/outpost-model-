@@ -235,6 +235,7 @@ describe("Train", () => {
     expect(await screen.findByText(/No matching run was visible when checked/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Start encoder training" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "I’ve checked Runs" })).toBeEnabled();
+    expect(screen.getByText("I’ve checked Runs lets you start again. If the earlier start did go through, that makes a second encoder run.")).toBeVisible();
     listed = [run({ kind: "embedding", config: { pair_bundle_id: id, preset: "tiny", device: "cpu", steps: 24 }, status: "queued", queue_position: 1 })];
     await user.click(screen.getByRole("button", { name: "Check for the encoder run" }));
     const candidate = await screen.findByRole("link", { name: "Open matching run 123456" });

@@ -865,7 +865,7 @@ export const embeddingsControls = {
     up: "A later piece of the stretch.",
     down: "An earlier piece. 0 is the [CLS] marker; 1 is the first word piece.",
     defaultValue: "1",
-    defaultWhy: `${NO_REASON} Observed, not a reason: position 1 is the first word piece after [CLS]. The server's own default is 0.`,
+    defaultWhy: "server/modellab/embeddings/minilm_routes.py TracePosition gives the reason: position 1 is the first word piece after the [CLS] marker at 0. The server uses the same default when no position is sent.",
     range: "0 to 255; the server refuses others. It must lie inside the chosen stretch.",
     term: "Token position",
     notMeasured: "Chooses what to read.",
@@ -963,7 +963,7 @@ export const embeddingsControls = {
       ["One scale per weight matrix", "One scale for the whole matrix, shared by every channel."],
     ],
     defaultValue: "One scale per output channel",
-    defaultWhy: `${NO_REASON} Observed, not a reason: docs/embedding-training.md says the tested per-matrix recipe missed the frozen cosine floor and the tested per-channel recipe passed.`,
+    defaultWhy: "examples/embeddings/minilm/export.py main gives the reason: docs/embedding-training.md records that the tested one-scale-per-matrix recipe missed the frozen cosine floor. The terminal export tool has the same default (--no-per-channel chooses one scale per matrix), and the page names its choice to it either way.",
     range: "The two recipes. Each keeps its own saved comparison, so switching does not discard the other.",
     term: "Dynamic quantisation",
     measured: {

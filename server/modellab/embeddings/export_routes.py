@@ -156,7 +156,7 @@ def _invoke(session, paths, tuned, publication, per_channel):
     lineage = ["--expected-lineage-sha256", tuned["lineage_sha256"]]
     model_dir = session.data_dir / tuned["folder"]
     raw = session.run_command([*python, str(_OPTIONAL / "export.py"), str(model_dir), str(graph_store), *lineage,
-                               *(["--per-channel"] if per_channel else [])], timeout=180)
+                               "--per-channel" if per_channel else "--no-per-channel"], timeout=180)
     created = Path(raw.decode("utf-8").strip())
     if created.parent != graph_store or not _CANDIDATE.fullmatch(created.name):
         raise _corrupt()

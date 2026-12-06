@@ -105,6 +105,16 @@ describe("Downloads and tasks", () => {
     expect(within(queue).getByText(/A download starts only\s+when a dataset needs a file larger than the 50 MB the lab fetches in one go/)).toBeVisible();
     expect(within(queue).getByRole("link", { name: "Datasets" })).toHaveAttribute("href", "/datasets");
   });
+  it("says before saving that fewer slots stop none of the downloads already running", async () => {
+    const two = { in_progress: [measured, { ...measured, id: "two", title: "Another text" }], history: [], history_total: 0, needs_attention: [], set_aside: [] };
+    open({ "/api/downloads": { body: two } });
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText("Downloads at once"), "1");
+    expect(await screen.findByText("2 downloads are running now. Saving 1 stops none of them: each finishes, and a waiting download starts only when fewer than 1 is running.")).toBeVisible();
+    await user.selectOptions(screen.getByLabelText("Downloads at once"), "3");
+    expect(screen.queryByText(/stops none of them/)).toBeNull();
+  });
+
   it("explains transfer slots, the shared cap and dataset preparation without saving a draft", async () => {
     const requests = open();
     const user = userEvent.setup();

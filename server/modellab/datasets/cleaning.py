@@ -55,12 +55,17 @@ from modellab.datasets.records import passages
 
 EXAMPLES = 3  # examples kept of what each step changed or dropped
 # The duplicate steps remember every passage they keep: about 110 bytes each for
-# `exact_duplicates` (a 16-byte hash in a set) and 640 for `near_duplicates` (a
-# signature of 128 numbers and its bands), measured. They may use this much of the
+# `exact_duplicates` (a 16-byte hash in a set) and 8,000 for `near_duplicates` (a
+# signature of `_HASHES` = 64 Python integers, and an entry in each of its 16 band
+# lists). Measured on 6 Dec 2026 with tracemalloc on an Apple arm64 Mac, Python 3.15.2:
+# 91 bytes a passage for the exact step (200,000 passages) and 7,309 to 7,508 for the
+# near step (20,000 and 3,000 passages); the figures are rounded up, and
+# tests/test_large_datasets.py measures them again on every test run. (An earlier
+# figure of 640 bytes was more than ten times too low.) They may use this much of the
 # reading process's 2 GB between them; past it the dataset is refused with the reason,
 # rather than the process running out of memory part way.
 REMEMBERED_BYTES = 1_000_000_000
-_REMEMBERED_EACH = {"exact_duplicates": 110, "near_duplicates": 640}
+_REMEMBERED_EACH = {"exact_duplicates": 110, "near_duplicates": 8_000}
 EXAMPLE_CHARS = 200  # the most of one example kept
 
 StepName = Literal[

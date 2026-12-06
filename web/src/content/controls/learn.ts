@@ -45,9 +45,17 @@ export const learnControls = {
     kind: "action",
     label: "Use an accent and emoji example",
     does: "Replaces whatever is in Practice text with \"café 🙂\" on three lines, so you can see a character that takes two bytes and one that takes four.",
-    undo: "Your previous text is not kept: type or paste it back. Nothing is sent or saved until you run the lesson.",
+    undo: "Bring back the previous text puts your earlier practice text back while the lesson stays open. Nothing is sent or saved until you run the lesson.",
     connectsOut: false,
     source: "web/src/features/learn/TokeniserLesson.tsx unicodeCorpus",
+  },
+  "learn.tokeniser.bring_back": {
+    kind: "action",
+    label: "Bring back the previous text",
+    does: "Puts back the practice text that Use an accent and emoji example replaced. If you had edited the example, your edited text is kept in its place, so pressing again swaps back; an unedited example is simply replaced and the button hides itself.",
+    undo: "Press it again if it is still shown, or press Use an accent and emoji example again.",
+    connectsOut: false,
+    source: "web/src/features/learn/TokeniserLesson.tsx TokeniserLesson (replacedCorpus)",
   },
   "learn.tokeniser.new_text": {
     kind: "setting",

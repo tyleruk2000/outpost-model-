@@ -220,10 +220,18 @@ export const fineTuningControls = {
   "fineTuning.gpt2.refresh": {
     kind: "action",
     label: "Refresh source status",
-    does: "Reads the configured sources and datasets again, and clears this page's scan, admission and preparation results, so those steps must be pressed again.",
-    undo: "Nothing on the server changes; an admitted model stays admitted.",
+    does: "Reads the configured sources and datasets again. When this page holds scan, admission or preparation results, or is waiting for a job, it first asks, naming what would be cleared; with nothing held it refreshes at once.",
+    undo: "Nothing on the server changes; an admitted model stays admitted. Keep it, in the question, leaves the results as they were.",
     connectsOut: false,
     source: "web/src/features/fineTuning/Gpt2FineTuning.tsx Gpt2FineTuning (visit)",
+  },
+  "fineTuning.gpt2.refresh_confirm": {
+    kind: "action",
+    label: "Clear and refresh",
+    does: "Answers Refresh source status's question: reads the sources and datasets again and clears this page's scan, admission and preparation results, so those steps must be pressed again. A job being waited for keeps running on the server; this page stops waiting for it.",
+    undo: "Press the cleared steps again; nothing on the server changes and an admitted model stays admitted.",
+    connectsOut: false,
+    source: "web/src/features/fineTuning/Gpt2FineTuning.tsx Gpt2FineTuning (refresh, visit)",
   },
   "fineTuning.gpt2.scan_private": {
     kind: "setting",

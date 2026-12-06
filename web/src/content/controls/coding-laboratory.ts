@@ -44,6 +44,14 @@ export const codingLaboratoryControls = {
     connectsOut: false,
     source: "web/src/features/coding-laboratory/CodingLaboratory.tsx download",
   },
+  "coding-laboratory.editor.bring_back": {
+    kind: "action",
+    label: "Bring back the previous text",
+    does: "Puts back the editor text that the last opened file replaced. The text on screen is kept in its place, so pressing it again swaps back. It clears the breakpoints, the output and the paused values, as any edit does.",
+    undo: "Press it again: the two texts swap back. Both are kept only while this page is open.",
+    connectsOut: false,
+    source: "web/src/features/coding-laboratory/CodingLaboratory.tsx CodingLaboratory (replaced)",
+  },
   "coding-laboratory.editor.source": {
     kind: "setting",
     label: "Experiment Python source",
@@ -65,7 +73,7 @@ export const codingLaboratoryControls = {
     label: "Open Python file",
     short: "Reads a Python file from this computer into the editor, replacing all of its text. The file is read in the browser and is not sent anywhere until you run it.",
     choices: [
-      ["A file of up to 32 KiB", "Replaces the editor's text without asking, and clears the breakpoints, the output and the paused values. Download the current text first if you want to keep it."],
+      ["A file of up to 32 KiB", "Replaces the editor's text and clears the breakpoints, the output and the paused values. The replaced text is kept on the page: Bring back the previous text puts it back while the page stays open."],
       ["A larger file", "Refused with \"Open a Python file of up to 32 KiB.\" The editor keeps its text."],
     ],
     defaultValue: "No file: the editor starts with the bundled tiny_model.py",

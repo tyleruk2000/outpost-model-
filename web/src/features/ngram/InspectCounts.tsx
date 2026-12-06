@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router";
+import { guideHref } from "../guides/guideSlugs";
 import { useLimits } from "../../api/limits";
 import { EXACT_IN_A_BROWSER, FieldProblem, describedBy } from "../../components/GenerationSettings";
 import { checkNumber, formatLimit } from "../../components/limits";
@@ -42,6 +44,12 @@ function CountResult({ result, model }: { result: Inspection; model: Model }) {
     <TokenStrip tokens={visible} label="Submitted tokens" shades={visible.map((_, i) =>
       i >= retained ? { step: 6, note: "Used as history" } : { step: null, note: "Outside the history" })} />
     <p>History used, in order: <strong>{history}</strong>. Each box above shows a token and its ID. ␣ marks a space and ↵ a new line.</p>
+    {model.order === 3 && result.history_ids.length === 2 && result.row_total === 0 && <p>
+      The history {history} never occurred in the training text, so its row is empty and every one of the {result.vocab_size} tokens
+      gets (0 + {result.alpha}) ÷ (0 + {result.alpha} × {result.vocab_size}) = 1/{result.vocab_size} ≈ {percentage(1 / result.vocab_size)}.
+      {" "}It does not fall back to the row for the last token alone, {result.history_ids[1]}, even if that row has counts.
+      {" "}Using a shorter history like that is called <Link to={guideHref("docs/glossary.md", "backoff")}>backoff</Link>; this lab does not do it.
+    </p>}
     <h3>Most likely next tokens</h3>
     <p>Choose a bar to see how its count becomes a chance. Every bar uses the same history and row total.</p>
     <BarList label="Fitted next-token probabilities" max={1} format={percentage} selected={selected} onSelect={setPicked} noExplain="selection" items={result.candidates.map((item, index) => ({
@@ -85,6 +93,9 @@ function CountResult({ result, model }: { result: Inspection; model: Model }) {
 }
 
 interface Transcript { text: string; ids: number[] }
+interface SetAside { prompt: string; transcript?: Transcript; draws: Draw[]; drawIndex: number }
+/** A prompt short enough to quote in one line. */
+const shorten = (text: string) => { const chars = Array.from(text); return chars.length > 40 ? chars.slice(0, 40).join("") + "…" : text; };
 export function InspectCounts({ model, limits }: { model: Model; limits: Limits }) {
   const [prompt, setPrompt] = useState("");
   const [candidate, setCandidate] = useState("");
@@ -108,10 +119,22 @@ export function InspectCounts({ model, limits }: { model: Model; limits: Limits 
     message: `This model counted private writing from “${model.dataset_name}” and can repeat it word for word.`,
   } : undefined);
 
+  // Continued text that an edit or "Return to the original prompt" took off the screen, kept
+  // until the page is left so it can be brought back; nothing about it is stored anywhere.
+  const [aside, setAside] = useState<SetAside>();
   function edit(text: string) {
     work.current?.abort();
+    if (transcript) setAside({ prompt, transcript, draws, drawIndex });
     setMode(undefined); setFailure(undefined); setStatus(""); setResult(undefined);
     setTranscript(undefined); setDraws([]); setPrompt(text);
+  }
+  function bringBack() {
+    if (!aside) return;
+    work.current?.abort();
+    // Swap, so whatever is on screen is set aside in its turn.
+    setAside(transcript || prompt !== aside.prompt ? { prompt, transcript, draws, drawIndex } : undefined);
+    setMode(undefined); setFailure(undefined); setStatus(""); setResult(undefined);
+    setPrompt(aside.prompt); setTranscript(aside.transcript); setDraws(aside.draws); setDrawIndex(aside.drawIndex);
   }
   const promptLimit = { bytes: limits.max_prompt_bytes, characters: null };
   const fitsPrompt = prompt.length > 0 && fitsTextLimit(prompt, promptLimit);
@@ -190,7 +213,13 @@ export function InspectCounts({ model, limits }: { model: Model; limits: Limits 
       <Explained id="ngram.counts.prompt">{control => <div className="field"><label htmlFor={ids.prompt}>Prompt</label><textarea {...control} id={ids.prompt} value={prompt} onChange={e => edit(e.target.value)} rows={3}
         aria-invalid={prompt.length > 0 && !fitsPrompt || undefined} aria-describedby={describedBy(control, `${ids.prompt}-count`)} />
         <TextLimitNote id={`${ids.prompt}-count`} text={prompt} limit={promptLimit} /></div>}</Explained>
-      <p>{prompt.length === 0 ? "Enter some text to look up a history." : !fitsPrompt ? `Shorten the prompt to ${formatLimit(limits.max_prompt_bytes)} UTF-8 bytes.` : transcript ? "Further lookups and draws use the exact IDs of your completed text. Editing the prompt starts a new sequence." : "The model reads the tokens of your prompt directly."}</p>
+      <p>{prompt.length === 0 ? "Enter some text to look up a history." : !fitsPrompt ? `Shorten the prompt to ${formatLimit(limits.max_prompt_bytes)} UTF-8 bytes.` : transcript ? "Further lookups and draws use the exact IDs of your completed text. Editing the prompt starts a new sequence and sets this text aside." : "The model reads the tokens of your prompt directly."}</p>
+      {aside && <div className="ngram-actions"><p role="status">{aside.transcript
+        ? `The continued text from the prompt “${shorten(aside.prompt)}” was set aside, with its draws.`
+        : `The prompt “${shorten(aside.prompt)}” was set aside.`} It is kept on this page until you leave it.</p>
+        {aside.transcript
+          ? <Explained action="ngram.draw.bring_back">{control => <button {...control} className="button" disabled={!!mode} onClick={bringBack}>Bring back the continued text</button>}</Explained>
+          : <Explained action="ngram.draw.bring_back_prompt">{control => <button {...control} className="button" disabled={!!mode} onClick={bringBack}>Bring back that prompt</button>}</Explained>}</div>}
       <Explained id="ngram.counts.candidate">{control => <label>Candidate token ID<input {...control} type="number" min="0" max={model.vocab_size - 1} value={candidate} onChange={e => { setCandidate(e.target.value); setResult(undefined); setFailure(undefined); }} disabled={!!mode} /></label>}</Explained>
       <p>Leave blank for the likeliest token, or enter any ID from 0 to {model.vocab_size - 1}, including one absent from the chart.</p>
       <Explained action="ngram.counts.inspect">{control => <button {...control} className="button" disabled={!fitsPrompt || !validCandidate || !!mode} onClick={() => void inspect()}>Inspect counts</button>}</Explained>

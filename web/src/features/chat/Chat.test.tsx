@@ -636,6 +636,29 @@ describe("Chat", () => {
     expect(getChatHandoff()?.point.event.token).toEqual({ text: " ok", id: 1 });
   });
 
+  it("asks before opening a point elsewhere stops a reply still being written", async () => {
+    const stream = liveStream();
+    fakeFetch(routes({ "POST /api/chat": () => stream.response }));
+    renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
+    await say("hi");
+    stream.send({ prompt: "You: hi\nModel:" });
+    stream.send(step(0, " He"));
+    await waitFor(() => expect(replyTokens(1)).toEqual(["␣He"]));
+    const side = screen.getByRole("complementary", { name: "Candidates" });
+    await userEvent.click(within(side).getByRole("button", { name: "Open this point in Explore" }));
+    const question = screen.getByRole("group", { name: "Stop the reply being written?" });
+    expect(question).toHaveTextContent("stays stopped at the 1 token written so far");
+    expectEveryControlExplained();
+    await userEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    // Keeping it leaves the reply running.
+    stream.send(step(1, "llo"));
+    await waitFor(() => expect(replyTokens(1)).toEqual(["␣He", "llo"]));
+    await userEvent.click(within(side).getByRole("button", { name: "Open this point in Explore" }));
+    await userEvent.click(screen.getByRole("button", { name: "Stop the reply and open" }));
+    await screen.findByText("Explore opened");
+  });
+
   it("shows a stream's error in place, keeps the conversation, and retries the reply", async () => {
     const requests: ChatRequest[] = [];
     let calls = 0;
@@ -686,20 +709,45 @@ describe("Chat", () => {
 
   it("starts a new conversation on another checkpoint only once the person agrees", async () => {
     fakeFetch(routes({ "POST /api/chat": cannedChat([]) }));
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const confirm = vi.spyOn(window, "confirm");
     renderAt(`/chat?run=${NEW}`);
     await openTeachingTools();
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
     const checkpoint = screen.getByRole("combobox", { name: "Checkpoint" });
     await userEvent.selectOptions(checkpoint, "100");
-    expect(confirm).toHaveBeenCalledOnce();
+    // Asked in the page, naming what goes; the browser's own dialog is never used.
+    const question = screen.getByRole("group", { name: "Change the checkpoint?" });
+    expect(question).toHaveTextContent("2 messages on screen will be cleared");
+    expect(screen.getByRole("heading", { name: "Change the checkpoint?" })).toHaveFocus();
+    expectEveryControlExplained();
+    await userEvent.click(screen.getByRole("button", { name: "Keep it" }));
     expect(checkpoint).toHaveValue("200");
     expect(within(screen.getByRole("list", { name: "Messages" })).getByText("hi")).toBeInTheDocument();
 
-    confirm.mockReturnValue(true);
     await userEvent.selectOptions(checkpoint, "100");
+    await userEvent.click(screen.getByRole("button", { name: "Clear and change checkpoint" }));
     await waitFor(() => expect(checkpoint).toHaveValue("100"));
+    expect(screen.queryByText("hi")).not.toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("asks before New conversation clears the messages on screen", async () => {
+    fakeFetch(routes({ "POST /api/chat": cannedChat([]) }));
+    renderAt(`/chat?run=${NEW}`);
+    await openTeachingTools();
+    await say("hi");
+    await waitFor(() => expect(replyTokens(1)).toHaveLength(2));
+    const opener = screen.getByRole("button", { name: "New conversation" });
+    await userEvent.click(opener);
+    const question = screen.getByRole("group", { name: "Start a new conversation?" });
+    expect(question).toHaveTextContent("2 messages on screen will be cleared");
+    expectEveryControlExplained();
+    await userEvent.keyboard("{Escape}");
+    expect(opener).toHaveFocus();
+    expect(within(screen.getByRole("list", { name: "Messages" })).getByText("hi")).toBeInTheDocument();
+    await userEvent.click(opener);
+    await userEvent.click(screen.getByRole("button", { name: "Clear the conversation" }));
     expect(screen.queryByText("hi")).not.toBeInTheDocument();
   });
 
@@ -1014,8 +1062,8 @@ it("requires the chosen run's named private-writing acknowledgement for Send and
   await user.click(consent);
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   await user.click(consent);
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   await user.selectOptions(screen.getByRole("combobox", { name: "Run" }), OLD);
+  await user.click(screen.getByRole("button", { name: "Clear and change checkpoint" }));
   expect(screen.getByRole("checkbox", { name: /^use this private model$/i })).not.toBeChecked();
   await openTeachingTools();
   await say("Next");
@@ -1393,6 +1441,11 @@ it("hands the selected private piece over on an opaque address and restores it o
     const invoke = within(view).getByRole("button", { name: "Open this piece in the model microscope" });
     invoke.focus();
     await userEvent.keyboard("{Enter}");
+    // The reply is still being written, so the page asks first; the answer is given by keyboard.
+    expect(screen.getByRole("heading", { name: "Stop the reply being written?" })).toHaveFocus();
+    expect(signal?.aborted).toBe(false);
+    screen.getByRole("button", { name: "Stop the reply and open" }).focus();
+    await userEvent.keyboard("{Enter}");
     const at = await screen.findByRole("button", { name: "Browser Back" });
     expect(screen.getByTestId("chat-location").textContent).toMatch(/^\/microscope\?reply=[a-f0-9]{32}$/);
     expect(signal?.aborted).toBe(true);
@@ -1437,6 +1490,7 @@ it("leaves the ordinary history entry and ongoing reply intact when the handoff 
   });
   await userEvent.click(await screen.findByRole("button", { name: "Explain this reply" }));
   fireEvent.click(screen.getByRole("button", { name: "Open this piece in the model microscope" }));
+  fireEvent.click(screen.getByRole("button", { name: "Stop the reply and open" }));
   expect(screen.getByRole("alert")).toHaveTextContent("This conversation is too large to keep");
   expect(screen.getByTestId("chat-location")).toHaveTextContent("/chat?run=" + NEW + "&step=200");
   expect(screen.getByTestId("chat-location")).not.toHaveTextContent("reply=");

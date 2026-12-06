@@ -63,7 +63,7 @@ An **unseen candidate** in a known row gets `alpha / (row total + alpha × V)`. 
 
 ## Draw a continuation
 
-A prediction gives chances. A draw uses those chances to pick one ID. Temperature changes how concentrated the sampling distribution is. Top-k restricts the choice to its highest-ranked IDs and renormalises their probabilities. At temperature zero the model makes a greedy pick. Equal counts at a top-k boundary and equal maxima for a greedy pick favour the lowest ID. Seed and sampling settings can change the text you see while preserving all recorded counts and fitted probabilities.
+A prediction gives chances. A draw uses those chances to pick one ID. Temperature changes how concentrated the sampling distribution is. Top-k restricts the choice to its highest-ranked IDs and renormalises their probabilities. IDs with the same count as the k-th are all kept, so more than k can remain: after an unseen history every count is 0 and top-k keeps every ID. At temperature zero the model makes a greedy pick, and equal maxima favour the lowest ID. Seed and sampling settings can change the text you see while preserving all recorded counts and fitted probabilities.
 
 ```mermaid
 flowchart TD
@@ -173,7 +173,7 @@ The saved artefact can occupy up to 96 MiB. The app checks for 104 MiB free loca
 
 The 256-draw default is a generation budget you can change. The interactive ceiling is **4,096 new tokens**. A text prompt can use 4,096 UTF-8 bytes and an exact-ID prompt up to 8,192 IDs. Shorten an oversized prompt or request fewer draws. Use Stop while reading a continuation.
 
-With a 4,096-byte prompt, seed 42, all candidates and 4,096 draws, the pinned character model's actual HTTP event stream was 703,955 bytes in 0.923 s. The pinned byte-pair model's was 663,484 bytes in 1.188 s. A **separate** core run with constructed 8,192-entry vocabulary, seed 42 and unrestricted sampling took 0.025 s for 256 draws and 0.383 s for 4,096, including event framing and excluding HTTP and rendering. With top-k 40 it took 0.893 s for 4,096. Different token pieces change stream bytes and real browsers add rendering time.
+With a 4,096-byte prompt, seed 42, all candidates and 4,096 draws, the pinned character model's actual HTTP event stream was 703,955 bytes in 0.923 s. The pinned byte-pair model's was 663,484 bytes in 1.188 s. A **separate** core run with constructed 8,192-entry vocabulary, seed 42 and unrestricted sampling took 0.025 s for 256 draws and 0.383 s for 4,096, including event framing and excluding HTTP and rendering. With top-k 40 it took 0.893 s for 4,096, measured before 6 Dec 2026, when top-k sorted every count; it now keeps ties with the k-th count and has not been timed again. Different token pieces change stream bytes and real browsers add rendering time.
 
 ### Comparing a GPT step
 

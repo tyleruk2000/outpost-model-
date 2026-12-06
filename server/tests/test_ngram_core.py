@@ -208,17 +208,27 @@ def test_n_gram_continuation_uses_the_seeded_double_precision_draw():
     assert step["sampled_probability"] == pytest.approx(1 / 3)
 
 
-def test_top_k_fits_a_uniform_tie_by_keeping_the_lowest_ids():
+def test_top_k_keeps_every_token_tied_with_the_kth_so_no_id_is_favoured():
+    # Changed on purpose (6 Dec 2026): top-k used to cut a tie by ID, so an unseen
+    # history (every count 0) kept only the lowest IDs. Equal counts are now kept or
+    # dropped together, and the unseen history keeps all three tokens.
     model = fit()
     tokeniser = CharTokeniser(["a", "b"])
     steps = [
         next(continuation(model, tokeniser, [2, 0], seed=seed, temperature=1, top_k=2))
-        for seed in range(20)
+        for seed in range(40)
     ]
 
-    assert {step["token"]["id"] for step in steps} == {0, 1}
-    assert {step["sampled_probability"] for step in steps} == {0.5}
+    assert {step["token"]["id"] for step in steps} == {0, 1, 2}
+    assert all(step["sampled_probability"] == pytest.approx(1 / 3) for step in steps)
     assert {step["fitted_probability"] for step in steps} == {1 / 3}
+
+
+def test_top_k_still_drops_tokens_counted_less_than_the_kth():
+    # After 0 this text has 1 twice and 2 once, so top-k 1 keeps only 1.
+    model = fit([[0, 1, 0, 1, 0, 2]], order=2, vocab_size=3)
+    steps = [next(continuation(model, CharTokeniser(["a", "b"]), [0], seed=seed, temperature=1, top_k=1)) for seed in range(20)]
+    assert {step["token"]["id"] for step in steps} == {1}
 
 
 def test_default_sampling_probabilities_agree_with_fitted_ones():

@@ -230,3 +230,17 @@ it('the stage panel speaks to a learner and keeps where the numbers come from fo
  expect(within(panel).getByText('Where the numbers come from')).toBeVisible();
  expect(within(panel).getByText(/Saved gradient, clipping and AdamW operands/)).toBeVisible();
 });
+it('says before Stop how many completed updates come after the latest save and would be lost',async()=>{
+ setup({['/api/runs/'+id]:{body:{...run,step:3}}},`?run=${id}&step=1`);
+ expect(await screen.findByText('Completed step 3. The latest save is step 1, so stopping now loses 2 updates; Continue from latest save repeats them. The recipe saves only at steps 0, 1, 4, 8 and 12.')).toBeVisible();
+});
+it('says Stop loses nothing when the latest save is the completed step',async()=>{
+ setup({},`?run=${id}&step=1`);
+ expect(await screen.findByText('Completed step 1. The latest save is step 1, so stopping now loses no updates. The recipe saves only at steps 0, 1, 4, 8 and 12.')).toBeVisible();
+});
+it('says nothing about lost updates before Stop while the saves cannot be read, rather than claiming none',async()=>{
+ setup({[root+'/runs/'+id]:{status:500,body:{code:'internal',message:'Saved evidence could not be read.'}},['/api/runs/'+id]:{body:{...run,step:3}}},`?run=${id}`);
+ expect(await screen.findByRole('button',{name:'Stop'})).toBeVisible();
+ expect(screen.queryByText(/No save is published yet/)).toBeNull();
+ expect(screen.queryByText(/so stopping now loses/)).toBeNull();
+});

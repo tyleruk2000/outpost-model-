@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { renderWithApp } from '../../test/render';
@@ -90,4 +90,35 @@ it('with no source listed, shows the setup step itself and links to how to do it
  expect(screen.getByText(/write a short JSON file naming it/)).toHaveTextContent('MODELLAB_GPT2_SOURCES_FILE');
  expect(screen.queryByText(/operator/)).not.toBeInTheDocument();
  expect(screen.getByRole('link',{name:'How to list a GPT-2 folder'})).toHaveAttribute('href','/guides/fine-tune-your-model#configure-an-existing-local-source');
+});
+it('asks before Refresh source status clears this page’s scan and admission, and keeps them when kept',async()=>{
+ const fetch=setup();const u=await select();
+ // With nothing to lose, refreshing reads the lists again at once.
+ await u.click(screen.getByRole('button',{name:'Refresh source status'}));expect(screen.queryByRole('group')).toBeNull();
+ await u.click(screen.getByRole('button',{name:'Scan local model'}));await u.click(await screen.findByRole('button',{name:'Admit this model'}));
+ expect(await screen.findByText(/3016 parameters/)).toBeVisible();
+ const reads=fetch.mock.calls.filter(([url])=>url==='/api/fine-tuning/gpt2/sources').length;
+ await u.click(screen.getByRole('button',{name:'Refresh source status'}));
+ const question=screen.getByRole('group',{name:'Clear this page’s results?'});
+ expect(question).toHaveTextContent('scan and admission results on this page will be cleared');expectEveryControlExplained();
+ await u.click(screen.getByRole('button',{name:'Keep it'}));
+ expect(screen.getByText(/3016 parameters/)).toBeVisible();expect(fetch.mock.calls.filter(([url])=>url==='/api/fine-tuning/gpt2/sources')).toHaveLength(reads);
+ await u.click(screen.getByRole('button',{name:'Refresh source status'}));await u.click(screen.getByRole('button',{name:'Clear and refresh'}));
+ await waitFor(()=>expect(screen.queryByText(/3016 parameters/)).not.toBeInTheDocument());
+ await waitFor(()=>expect(fetch.mock.calls.filter(([url])=>url==='/api/fine-tuning/gpt2/sources').length).toBeGreaterThan(reads));
+});
+it('states the LoRA recipe beside its settings: a constant rate and no gradient clipping',async()=>{
+ setup();const u=await select();
+ await u.click(screen.getByRole('button',{name:'Scan local model'}));await u.click(await screen.findByRole('button',{name:'Admit this model'}));
+ await u.click(await screen.findByRole('button',{name:'Prepare prose targets'}));
+ expect(await screen.findByText(/^Every update uses the same learning rate/)).toHaveTextContent('Every update uses the same learning rate: there is no warm-up and no decay. Nothing limits the size of the gradient before AdamW uses it (no gradient clipping). Each update draws 4 training windows at random, and the same window can be drawn twice. AdamW’s weight decay is 0.01.');
+});
+it('does not ask about results the page no longer holds once the lab is locked',async()=>{
+ setup();const u=await select();
+ await u.click(screen.getByRole('button',{name:'Scan local model'}));await u.click(await screen.findByRole('button',{name:'Admit this model'}));
+ expect(await screen.findByText(/3016 parameters/)).toBeVisible();
+ act(()=>requireAccess(true));
+ expect(await screen.findByText('Access required')).toBeVisible();
+ await u.click(screen.getByRole('button',{name:'Refresh source status'}));
+ expect(screen.queryByRole('group',{name:'Clear this page’s results?'})).toBeNull();
 });

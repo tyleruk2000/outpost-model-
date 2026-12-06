@@ -1,0 +1,3 @@
+{
+  "web/src/components/AskFirst.tsx :: AskFirst :: button :: {keepLabel}": { "count": 1, "reason": "disclosure", "why": "Closes the question before a discarding action without doing anything, and returns focus to where it was. Nothing is sent." }
+}

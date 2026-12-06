@@ -443,3 +443,49 @@ it("shows chances to three significant figures, never rounding a possible token 
   expect(percentage(1)).toBe("100%");
   expect(percentage(0)).toBe("0%");
 });
+it("sets continued text aside when the prompt is edited or reset, and brings it back", async () => {
+  mount({ ["POST " + path + "/continue"]: () =>
+    events({ prompt_ids: [97] }, draw(98, [97]), { done: true, ids: [97, 98], text: "ab", text_edit: { remove_chars: 0, append_from: 0 } }) });
+  const prompt = await screen.findByLabelText("Prompt");
+  await userEvent.type(prompt, "a");
+  await userEvent.click(button("Continue text"));
+  expect(await screen.findByLabelText("Decoded text")).toHaveTextContent("ab");
+  await userEvent.type(prompt, "x");
+  expect(screen.queryByLabelText("Decoded text")).toBeNull();
+  expect(screen.getByText(/The continued text from the prompt “a” was set aside/)).toBeVisible();
+  await userEvent.click(button("Bring back the continued text"));
+  expect(screen.getByLabelText("Decoded text")).toHaveTextContent("ab");
+  expect(prompt).toHaveValue("a");
+  // The prompt that was on screen is set aside in its turn.
+  expect(screen.getByText(/The prompt “ax” was set aside/)).toBeVisible();
+  await userEvent.click(button("Return to the original prompt"));
+  expect(screen.queryByLabelText("Decoded text")).toBeNull();
+  await userEvent.click(button("Bring back the continued text"));
+  expect(screen.getByLabelText("Decoded text")).toHaveTextContent("ab");
+  expectEveryControlExplained();
+});
+it("says at once that a smoothing amount of 0 or less is refused, and keeps Fit counts unavailable", async () => {
+  mount({}, "/ngram");
+  const box = await screen.findByLabelText("Smoothing amount");
+  expect(box).not.toHaveAttribute("min", "0");
+  await userEvent.clear(box);
+  await userEvent.type(box, "0");
+  expect(box).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByText("Choose an amount above 0: with 0, a token never seen after a history would get no chance at all, and the lab refuses it.")).toBeVisible();
+  expect(button("Fit counts")).toBeDisabled();
+  await userEvent.clear(box);
+  await userEvent.type(box, "0.5");
+  expect(box).not.toHaveAttribute("aria-invalid");
+});
+it("works through an unseen two-token history with this model's numbers and says it does not back off", async () => {
+  const unseen = { ...inspection, history_ids: [97, 98], tokens: [{ id: 97, text: "a" }, { id: 98, text: "b" }], row_total: 0,
+    candidate_id: 32, candidate_text: " ", candidate_count: 0, numerator: 1, denominator: 257, probability: 1 / 257,
+    candidates: [{ id: 0, text: "\u0000", count: 0, probability: 1 / 257 }] };
+  mount({ ["POST " + path + "/inspect"]: { body: unseen } });
+  await userEvent.type(await screen.findByLabelText("Prompt"), "ab");
+  await userEvent.click(button("Inspect counts"));
+  const note = await screen.findByText(/The history 97, 98 never occurred in the training text/);
+  expect(note).toHaveTextContent("so its row is empty and every one of the 257 tokens gets (0 + 1) ÷ (0 + 1 × 257) = 1/257 ≈ 0.389%.");
+  expect(note).toHaveTextContent("It does not fall back to the row for the last token alone, 98, even if that row has counts. Using a shorter history like that is called backoff; this lab does not do it.");
+  expect(screen.getByRole("link", { name: "backoff" })).toHaveAttribute("href", expect.stringContaining("backoff"));
+});

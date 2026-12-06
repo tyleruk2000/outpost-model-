@@ -160,6 +160,8 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
   const [consoleText, setConsoleText] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  // The editor's text from before the last file was opened, so opening a file never loses it.
+  const [replaced, setReplaced] = useState<{ text: string; note: string }>();
   const [access, setAccess] = useState<"checking" | "disabled" | "denied" | "offline" | "pending" | "enabled">("checking");
   const [check, setCheck] = useState(0);
   useEffect(() => {
@@ -354,12 +356,24 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
           if (!file) return;
           if (file.size > 32768) { setError("Open a Python file of up to 32 KiB."); return; }
           setOpening(true);
-          try { edit(await file.text()); setError(""); }
+          try {
+            const text = await file.text();
+            if (text !== source) setReplaced({ text: source, note: `Opened ${file.name}.` });
+            edit(text); setError("");
+          }
           catch { setError("This Python file could not be opened."); }
           finally { setOpening(false); }
         }} /></label>}
         </Explained>
       </div>
+      {replaced && <div className="coding-controls"><p role="status">{replaced.note} The text it replaced is kept on this page until you leave it.</p>
+        <Explained action="coding-laboratory.editor.bring_back">
+          {control => <button {...control} type="button" className="button button--small" disabled={sourceLocked} onClick={() => {
+            // Swap, so the text on screen is kept in its turn and neither version is lost.
+            setReplaced({ text: source, note: "Brought back the previous text." });
+            edit(replaced.text);
+          }}>Bring back the previous text</button>}
+        </Explained></div>}
       <PythonEditor explain="coding-laboratory.editor.source" source={source} locked={sourceLocked} breakpoints={breakpoints} paused={paused?.line} onChange={edit} onBreakpoint={toggle} />
       <div className="coding-controls"><Explained id="coding-laboratory.editor.breakpoint_line">
         {control => <label>Breakpoint line <input {...control} type="number" min="1" value={line} disabled={sourceLocked} onChange={e => setLine(e.target.value)} /></label>}

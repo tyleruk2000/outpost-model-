@@ -46,7 +46,7 @@ class TracePosition(CheckedInput):
     stretch: Annotated[int, Field(ge=0, le=196)] = 0
     layer: Annotated[int, Field(ge=0, le=5)] = 0
     head: Annotated[int, Field(ge=0, le=11)] = 0
-    position: Annotated[int, Field(ge=0, le=255)] = 0
+    position: Annotated[int, Field(ge=0, le=255)] = 1  # the first word piece after [CLS], as the page starts
     coordinate: Annotated[int, Field(ge=0, le=383)] = 0
 
     def command(self) -> list[int]:

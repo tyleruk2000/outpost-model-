@@ -48,7 +48,7 @@ export const downloadsControls = {
     down: "A cap below the speed downloads would otherwise reach makes them take longer; a cap above it changes nothing. Blank removes the cap.",
     defaultValue: "Blank: no limit",
     defaultWhy: `${NO_REASON} Observed, not a reason: it is the value in DEFAULT_SETTINGS (server/modellab/downloads/records.py), which has no comment.`,
-    range: "Blank, or at least 16 kB/s (16,000 bytes a second), the server's lowest: its comment calls that \"one slice of a transfer a second\" (MIN_RATE_LIMIT). Lower values are refused. The screen multiplies by 1,000 and rounds to whole bytes. Up to a quarter of a second's worth may pass at once, so the rate over a short moment can exceed the cap.",
+    range: "Blank, or at least 16 kB/s (16,000 bytes a second), the server's lowest: its comment calls that \"one slice of a transfer a second\" (MIN_RATE_LIMIT). Lower values are refused. The screen multiplies by 1,000 and rounds to whole bytes. Up to a quarter of a second's worth may pass at once, so the rate over a short moment can exceed the cap. A limit already stored below 16 kB/s (from an older or hand-edited settings file) is read as 16 kB/s, and the screen then shows 16 without saying it was raised (server/modellab/downloads/records.py settings).",
     term: "Speed limit",
     notMeasured: "No experiment has measured downloads under a limit.",
     source: "server/modellab/downloads/service.py RateLimiter; server/modellab/downloads/records.py MIN_RATE_LIMIT",

@@ -22,6 +22,7 @@ import { RetrievalNextStep } from "./RetrievalNextStep";
 import { clearChatHandoff, type ChatDestination } from "./chatHandoff";
 import { CandidatesPanel } from "./CandidatesPanel";
 import { Explained } from "../../components/ControlHelp";
+import { AskFirst } from "../../components/AskFirst";
 import { Composer } from "./Composer";
 import { ContinuationNotice } from "./ContinuationNotice";
 import { replyCount, type TokenRef, type Turn } from "./conversation";
@@ -43,6 +44,16 @@ function defaults(gpt: GenerationLimits): ChatSettings {
     maxNewTokens: Number(gpt.max_new_tokens.default) };
 }
 
+/** Where each hand-off opens, in the words of the buttons that start it. */
+const destinationNames: Record<ChatDestination, string> = {
+  explore: "Explore", continue: "Explore's Step through", playback: "Explore's reply playback", microscope: "the model microscope",
+};
+
+/** An action waiting for the person's answer because it would throw away their conversation or a reply. */
+type Asking = { kind: "new" } | { kind: "checkpoint"; runId: string; at: number | null } | { kind: "open"; token: TokenRef; destination: ChatDestination };
+
+const messages = (count: number) => count === 1 ? "The 1 message on screen will be cleared" : `The ${formatCount(count)} messages on screen will be cleared`;
+
 /** `chosen` if it still names a token, else the latest token of the latest reply that has one. */
 function resolve(turns: Turn[], chosen: TokenRef | null): TokenRef | null {
   if (chosen) {
@@ -54,6 +65,13 @@ function resolve(turns: Turn[], chosen: TokenRef | null): TokenRef | null {
     if (turn?.role === "model" && turn.reply.steps.length > 0) return { turn: index, step: turn.reply.steps.length - 1 };
   }
   return null;
+}
+
+/** "3 tokens": how much of the reply being written exists now. */
+function streamingTokens(turns: Turn[]): string {
+  const last = turns[turns.length - 1];
+  const count = last?.role === "model" ? last.reply.steps.length : 0;
+  return count === 1 ? "1 token" : `${formatCount(count)} tokens`;
 }
 
 export interface ChatViewProps {
@@ -89,8 +107,14 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
   useLayoutEffect(() => { explainFocus.current = undefined; }, [explainRequest]);
   const [handoffIssue, setHandoffIssue] = useState<string>();
   const { turns } = conversation;
-  const openDecision = (token: TokenRef, destination: ChatDestination) =>
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const openNow = (token: TokenRef, destination: ChatDestination) =>
     setHandoffIssue(open(turns, token, destination, conversation.stop));
+  // Opening a point elsewhere stops a reply still being written, so that is asked first.
+  const openDecision = (token: TokenRef, destination: ChatDestination) => {
+    if (conversation.streaming) setAsking({ kind: "open", token, destination });
+    else openNow(token, destination);
+  };
   useLayoutEffect(() => {
     if (consent.blocked) clearChatHandoff();
   }, [consent.blocked]);
@@ -125,7 +149,11 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
   const dataset = useQuery({ ...datasetQuery(datasetId ?? ""), enabled: datasetId !== null });
 
   const changeCheckpoint = (runId: string, at: number | null) => {
-    if (turns.length > 0 && !window.confirm("Start a new conversation with this checkpoint? The conversation on screen will be cleared.")) return;
+    if (turns.length > 0) setAsking({ kind: "checkpoint", runId, at });
+    else switchCheckpoint(runId, at);
+  };
+  const switchCheckpoint = (runId: string, at: number | null) => {
+    setAsking(null);
     clearChatHandoff();
     conversation.clear();
     setChosen(null);
@@ -133,6 +161,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
     setSearch(writeParams(search, runId === run.id ? { step: at } : { run: runId, step: null }));
   };
   const startAgain = () => {
+    setAsking(null);
     clearChatHandoff();
     conversation.clear();
     setChosen(null);
@@ -193,11 +222,24 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
           <p className="field__help">Record CPU time, timings and sampled memory for replies you send with this option on.</p>
         </details>
         <Explained action="chat.view.new_conversation">
-          {control => <button type="button" className="button chat-controls__new" {...control} disabled={turns.length === 0} onClick={startAgain}>
+          {control => <button type="button" className="button chat-controls__new" {...control} disabled={turns.length === 0} onClick={() => setAsking({ kind: "new" })}>
             New conversation
           </button>}
         </Explained>
       </div>
+
+      {asking?.kind === "new" || asking?.kind === "checkpoint" ? <AskFirst
+        key={asking.kind}
+        title={asking.kind === "new" ? "Start a new conversation?" : "Change the checkpoint?"}
+        onKeep={() => setAsking(null)}
+        confirm={asking.kind === "new"
+          ? <Explained action="chat.view.clear_conversation">{control => <button {...control} type="button" className="button" onClick={startAgain}>Clear the conversation</button>}</Explained>
+          : <Explained action="chat.view.change_checkpoint">{control => <button {...control} type="button" className="button"
+              onClick={() => switchCheckpoint(asking.runId, asking.at)}>Clear and change checkpoint</button>}</Explained>}>
+        <p>{asking.kind === "checkpoint" && "Talking to another checkpoint starts a new conversation. "}
+          {messages(turns.length)}{conversation.streaming ? ", and the reply still being written will stop" : ""}. The conversation is kept nowhere else.</p>
+        <p>To keep a reply first, open it in Explore, the model microscope or playback and use Download reply JSON there. The reply settings are kept either way.</p>
+      </AskFirst> : null}
 
       <p className="note">This tiny model continues text; it is not a reliable assistant, and chatting does not train it. Replies stop at a new line or after the maximum new tokens in the reply settings (text pieces, not words); you can stop sooner.
         {" "}It writes what tended to follow text like yours in its training text, so after a short run a reply can read as scrambled letters, not an answer: "You:" and "Model:" are just more text to it.</p>
@@ -238,6 +280,14 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
         </section>
         {!plain ? <CandidatesPanel turns={turns} selection={selection} onOpen={token => openDecision(token, "explore")} /> : null}
       </div>
+      {asking?.kind === "open" ? <AskFirst title="Stop the reply being written?" onKeep={() => setAsking(null)}
+        confirm={<Explained action="chat.view.stop_and_open">{control => <button {...control} type="button" className="button"
+          onClick={() => { const { token, destination } = asking; setAsking(null); openNow(token, destination); }}>Stop the reply and open</button>}</Explained>}>
+        {conversation.streaming
+          ? <><p>Opening this point in {destinationNames[asking.destination]} stops the reply the model is still writing. It stays stopped at the {streamingTokens(turns)} written so far and is marked incomplete; Back returns to the conversation.</p>
+            <p>Keep it to let the reply finish, then open the point.</p></>
+          : <p>The reply has finished since you asked, so nothing will be stopped. Opening this point in {destinationNames[asking.destination]} leaves the conversation as it is; Back returns to it.</p>}
+      </AskFirst> : null}
       {handoffIssue && <p role="alert">{handoffIssue}</p>}
       {!plain && selection && selectedTurn?.role === "model" && !consent.blocked &&
         <ReplyWalkthrough key={`${key}/${selection.turn}/${selectedTurn.reply.seed}`}

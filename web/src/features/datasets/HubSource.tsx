@@ -151,6 +151,8 @@ export function HubSource({ onAdd }: { onAdd: AddHubSource }) {
           </label>}
         </Explained>}
       </div>}
+      {/* server/modellab/datasets/store.py split_texts: VALIDATION_FRACTION 0.1 of each source, whatever its Hub split. */}
+      {config && <p className="section__note">Whichever split you choose, the lab holds back the last tenth of its text for validation when the dataset is made. A Hub split named validation or test is not used as the lab’s validation text.</p>}
     </>}
     {busy && <Loading label={target ? "Reading dataset details" : "Searching Hugging Face"} />}
     {error != null && <ErrorState error={error} retry={() => void (target ? open(target) : search())} />}

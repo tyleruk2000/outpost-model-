@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { FieldProblem, describedBy } from "../../components/GenerationSettings";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Explained } from "../../components/ControlHelp";
@@ -21,6 +22,9 @@ export function FitModel({ limits, onSaved }: { limits: Limits; onSaved: (id: st
   const [location, setLocation] = useState("local");
   const [order, setOrder] = useState("2");
   const [alpha, setAlpha] = useState("1");
+  // The server takes only an amount above 0 (routes.py FitRequest alpha, gt=0), so the page says so as it is typed.
+  const alphaTooSmall = alpha.trim() !== "" && Number.isFinite(Number(alpha)) && Number(alpha) <= 0;
+  const alphaProblem = useId();
   const job = useJob<{ model_id: string }>();
   const completed = useRef("");
   const afterFit = useRef(onSaved);
@@ -78,7 +82,9 @@ export function FitModel({ limits, onSaved }: { limits: Limits; onSaved: (id: st
           <Explained id="ngram.fit.order">{control => <label>Model order<select {...control} value={order} onChange={e => setOrder(e.target.value)}>
             <option value="2">Bigram · one preceding token</option><option value="3">Trigram · two preceding tokens</option>
           </select></label>}</Explained>
-          <Explained id="ngram.fit.alpha">{control => <label>Smoothing amount<input {...control} type="number" step="any" min="0" required value={alpha} onChange={e => setAlpha(e.target.value)} /></label>}</Explained>
+          <Explained id="ngram.fit.alpha">{control => <><label>Smoothing amount<input {...control} type="number" step="any" required value={alpha} onChange={e => setAlpha(e.target.value)}
+            aria-invalid={alphaTooSmall || undefined} aria-describedby={describedBy(control, alphaTooSmall && alphaProblem)} /></label>
+            <FieldProblem id={alphaProblem} problem={alphaTooSmall ? "Choose an amount above 0: with 0, a token never seen after a history would get no chance at all, and the lab refuses it." : null} /></>}</Explained>
         </fieldset>
         <p>Each possible next token gets this much added to its count. Start with 1. A larger amount pulls the chances closer together.</p>
         <p><Link to={token ? '/tokenisers/' + token.id : '/tokenisers?dataset=' + dataset.id}>{token ? "Explore the tokeniser" : "Make a ready tokeniser for this dataset"}</Link> · <Link to="/storage">Check storage connections</Link></p>

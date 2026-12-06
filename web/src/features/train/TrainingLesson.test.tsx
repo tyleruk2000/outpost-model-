@@ -351,6 +351,8 @@ it.each([
   await user.selectOptions(screen.getByLabelText("Saved tokeniser"), TOK);
   expect(button).toBeDisabled();
   expect(receipts.mock.calls.filter(([path]) => path === "/api/training-lesson/runs")).toHaveLength(1);
+  // Said before the button lifts the guard: a second start may make a second run.
+  expect(recovery).toHaveTextContent("I’ve checked Runs lets you start again. If the earlier start did go through, that makes a second run.");
   await user.click(within(recovery).getByRole("button", { name: "I’ve checked Runs" }));
   expect(button).toBeEnabled();
   expect(accepted).toBe(1);

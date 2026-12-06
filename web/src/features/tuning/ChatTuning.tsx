@@ -116,6 +116,18 @@ function SetupPanel({setup,mode,selectedCase,position,onSelect}:{setup:Setup;mod
  {pending&&<><p role='status'>{pending}… <button className='button' data-action='tuning.setup.stop_waiting' aria-describedby={help.wait.help.describedId} onClick={cancel}>Stop waiting</button></p><ControlHelp {...help.wait.help}/></>}{error!==null&&<ErrorState error={error}/>} {notice&&<p role='status'>{notice}</p>}
  </section>;
 }
+/**
+ * Said before Stop: how many completed updates come after the latest published save, which Stop
+ * loses. The recipe saves at steps 0, 1, 4, 8 and 12 (server/modellab/tuning/chat_lesson_contract.py RECIPE).
+ */
+function StopLoss({step,saved}:{step:number;saved:number[]}){
+ // Shown only once the saved steps are read: before then nothing true can be said about them.
+ const latest=Math.max(-1,...saved.filter(s=>s<=step));
+ const recipe='The recipe saves only at steps 0, 1, 4, 8 and 12.';
+ if(latest<0)return <p>Completed step {step}. No save is published yet, so stopping now loses every update so far. {recipe}</p>;
+ const lost=step-latest;
+ return <p>Completed step {step}. The latest save is step {latest}, so stopping now loses {lost===0?'no updates. ':<>{lost===1?'1 update':`${lost} updates`}; Continue from latest save repeats them. </>}{recipe}</p>;
+}
 function SavedRun({id,selection,select}:{id:string;selection:ReturnType<typeof lessonSelection>;select:(changes:Record<string,string>)=>void}){
  const client=useQueryClient(),meta=useQuery(evidenceQuery(id)),run=useQuery(runQuery(id));
  const [pinned,setPinned]=useState<string|null>(null),[receipt,setReceipt]=useState<string|null>(null);const [busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null);
@@ -130,7 +142,7 @@ function SavedRun({id,selection,select}:{id:string;selection:ReturnType<typeof l
  const changedComparison=!!comparisonRevision&&receipt!==null&&receipt!==comparisonRevision;
  async function perform(action:RunAction){setBusy(true);setError(null);try{const info=await runAction(id,action);client.setQueryData(runQuery(id).queryKey,info);await client.invalidateQueries({queryKey:['runs',id]});}catch(e){setError(e);}finally{setBusy(false);}}
  return <section id='chat-tuning-saved' tabIndex={-1} className='chat-tuning__saved' aria-label='Saved lesson run'><h2>Your training run</h2><p><Link to={'/runs/'+id}>Open run {id}</Link></p>
- {run.isPending?<Loading label='Reading run status'/>:run.isError?<ErrorState error={run.error} retry={()=>void run.refetch()}/>:<><p><RunStatusWord status={run.data.status}/> · completed step {run.data.step}</p>{run.data.error&&<ErrorState error={new Error(run.data.error.message)}/>}<div className='chat-tuning__actions'>
+ {run.isPending?<Loading label='Reading run status'/>:run.isError?<ErrorState error={run.error} retry={()=>void run.refetch()}/>:<><p><RunStatusWord status={run.data.status}/> · completed step {run.data.step}</p>{run.data.error&&<ErrorState error={new Error(run.data.error.message)}/>}{isActive(run.data)&&meta.data&&<StopLoss step={run.data.step} saved={meta.data.saved_steps}/>}<div className='chat-tuning__actions'>
  {isActive(run.data)&&<button className='button' data-action='tuning.run.stop' aria-describedby={help.stop.help.describedId} disabled={busy} onClick={()=>void perform('stop')}>Stop</button>}{run.data.status==='running'&&<button className='button' data-action='tuning.run.pause' aria-describedby={help.pause.help.describedId} disabled={busy} onClick={()=>void perform('pause')}>Pause</button>}{run.data.status==='paused'&&<button className='button' data-action='tuning.run.resume' aria-describedby={help.resume.help.describedId} disabled={busy} onClick={()=>void perform('resume')}>Resume paused training</button>}{RESUMABLE.has(run.data.status)&&<button className='button' data-action='tuning.run.continue' aria-describedby={help.continue.help.describedId} disabled={busy} onClick={()=>void perform('continue')}>Continue from latest save</button>}</div>
  {isActive(run.data)&&<ControlHelp {...help.stop.help}/>}{run.data.status==='running'&&<ControlHelp {...help.pause.help}/>}{run.data.status==='paused'&&<ControlHelp {...help.resume.help}/>}{RESUMABLE.has(run.data.status)&&<ControlHelp {...help.continue.help}/>}<p>Stop takes effect at a completed update boundary. Continue uses the latest verified save; it does not start from the step selected for reading.</p></>}
  {error!==null&&<ErrorState error={error}/>}

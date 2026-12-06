@@ -224,7 +224,7 @@ def _source_bytes(tuned, expected_sha):
     return record, data
 
 
-def export_onnx(tuned: Path, store: Path, *, expected_lineage_sha256: str, per_channel: bool = False) -> Path:
+def export_onnx(tuned: Path, store: Path, *, expected_lineage_sha256: str, per_channel: bool = True) -> Path:
     """Write both checked ONNX graphs atomically, bound to one selected tuned parent."""
     tuned, store = Path(tuned), Path(store)
     _offline()
@@ -288,7 +288,11 @@ def main(argv=None):
     parser.add_argument("tuned", type=Path)
     parser.add_argument("store", type=Path)
     parser.add_argument("--expected-lineage-sha256", required=True)
-    parser.add_argument("--per-channel", action="store_true", help="Use one scale per output channel in each quantised matrix.")
+    # One scale per output channel by default, as on the lab's page: docs/embedding-training.md
+    # records that the tested one-scale-per-matrix recipe missed the frozen cosine floor.
+    parser.add_argument("--per-channel", action=argparse.BooleanOptionalAction, default=True,
+                        help="One scale per output channel in each quantised matrix (the default); "
+                             "--no-per-channel uses one scale for the whole matrix.")
     args = parser.parse_args(argv)
     try:
         result = export_onnx(args.tuned, args.store, expected_lineage_sha256=args.expected_lineage_sha256, per_channel=args.per_channel)

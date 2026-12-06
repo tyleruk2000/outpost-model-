@@ -253,7 +253,8 @@ def continuation(
 ) -> Iterator[dict]:
     """Yield one token and its history, fitted probability and sampled probability.
 
-    For sampling, top-k and greedy ties favour the lowest token ID. A private
+    Top-k keeps every token tied with the k-th likeliest; greedy ties favour the
+    lowest token ID. A private
     CPU generator keeps the seeded draws independent of other work. Each event
     carries a single new ID. Append it to the original IDs and decode them
     together, since a byte-pair token can contain only part of a character.
@@ -305,9 +306,12 @@ def continuation(
             # With very small alpha, count / alpha could overflow.
             logits = (counts_float + model.alpha).log()
         if top_k and top_k < model.vocab_size:
-            # A stable count sort leaves ties in the original ascending ID order.
-            ranked = torch.argsort(observed, descending=True, stable=True)
-            logits[ranked[top_k:]] = -math.inf
+            # Keep every token counted at least as often as the k-th likeliest. Counts
+            # tie often, and cutting a tie at exactly k would keep the lower IDs only
+            # because of their numbers: after an unseen history every count is 0, so
+            # all tokens are kept. More than k can therefore remain.
+            kth = torch.topk(observed, top_k).values[-1]
+            logits[observed < kth] = -math.inf
         probabilities = adjust(logits, temperature, None)
         target = sample(probabilities, generator, draw_dtype=torch.float64)
         sequence.append(target)

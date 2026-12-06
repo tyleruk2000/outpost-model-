@@ -83,9 +83,21 @@ export function TokeniserLesson() {
     compare.mutate({ corpus: fitted.corpus, text });
   };
 
+  // The practice text the example replaced, so pressing the example never loses typed text.
+  const [replacedCorpus, setReplacedCorpus] = useState<string>();
   const editCorpus = (newCorpus: string) => {
     setCorpus(newCorpus);
     if (fit.isError) fit.reset();
+  };
+  const chooseExample = () => {
+    if (corpus !== unicodeCorpus) setReplacedCorpus(corpus);
+    editCorpus(unicodeCorpus);
+  };
+  const bringBack = () => {
+    if (replacedCorpus === undefined) return;
+    // An example the person has edited is their work too: it is set aside in its turn.
+    setReplacedCorpus(corpus !== unicodeCorpus ? corpus : undefined);
+    editCorpus(replacedCorpus);
   };
 
   const submit = (action: () => void) => (event: FormEvent) => {
@@ -104,6 +116,7 @@ export function TokeniserLesson() {
         <p className="tokeniser-lesson__hint" id={`${titleId}-practice-hint`}>{!corpusLength ? "Add some practice text to start." : `Up to ${lessonTextLimit} characters · ${corpusLength} entered`}</p>
       </>}
     </Explained>
+    {stage === "practice" && replacedCorpus !== undefined ? <p role="status">Your previous practice text is kept on this page until you leave the lesson.</p> : null}
     {stage !== "practice" && editingDraft ? <p role="status">The recording still shows the previous practice text. Run again to use your edits.</p> : null}
     <div className="tokeniser-lesson__actions">
       <Explained action="learn.tokeniser.fit">
@@ -112,7 +125,10 @@ export function TokeniserLesson() {
         </button>}
       </Explained>
       {stage === "practice" ? <Explained action="learn.tokeniser.accent_example">
-        {control => <button {...control} type="button" className="button" disabled={fit.isPending} onClick={() => editCorpus(unicodeCorpus)}>Use an accent and emoji example</button>}
+        {control => <button {...control} type="button" className="button" disabled={fit.isPending} onClick={chooseExample}>Use an accent and emoji example</button>}
+      </Explained> : null}
+      {stage === "practice" && replacedCorpus !== undefined ? <Explained action="learn.tokeniser.bring_back">
+        {control => <button {...control} type="button" className="button" disabled={fit.isPending} onClick={bringBack}>Bring back the previous text</button>}
       </Explained> : null}
     </div>
     {fit.isPending ? <Loading label="Fitting both tokenisers" /> : null}

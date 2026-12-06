@@ -1,3 +1,4 @@
+import { AskFirst } from "../../components/AskFirst";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Link } from "react-router";
@@ -54,6 +55,8 @@ function RankReview({ receipts, chunks, level }: { receipts: SearchReceipt[]; ch
   const [grades, setGrades] = useState<Record<string, Grade>>({});
   const [holdback, setHoldback] = useState(false);
   const [revealed, reveal] = useState(false);
+  // Revealing is one-way (grades made after seeing ranks are no longer blind), so it asks first.
+  const [asking, setAsking] = useState(false);
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string>();
   const judged = chunks.filter(chunk => grades[chunk.id]);
@@ -78,7 +81,7 @@ function RankReview({ receipts, chunks, level }: { receipts: SearchReceipt[]; ch
         </> : <>Word policy <code>{retrieval.normalisation_version}</code> · k₁ {retrieval.k1} · b {retrieval.b}</>}</td>
       </tr>)}
     </Table>
-    <p className="section__note">For a held-back question, choose it before tuning search. Read the passages and grade which ones support an answer before revealing the ranks. Grades stay in this comparison while it is open.</p>
+    <p className="section__note">For a held-back question, choose it before tuning search. Read the passages and grade which ones support an answer before revealing the ranks. Grades stay in this comparison while it is open. Your grades are not saved anywhere: closing or clearing this comparison loses them.</p>
     {!revealed && <>
       <Explained id="knowledge.compare.holdback">
         {control => <label className="kb-check"><input {...control} type="checkbox" checked={holdback} onChange={event => setHoldback(event.target.checked)} />
@@ -98,8 +101,14 @@ function RankReview({ receipts, chunks, level }: { receipts: SearchReceipt[]; ch
         </tr>)}
       </Table>
       <Explained action="knowledge.compare.reveal">
-        {control => <button {...control} type="button" className="button" onClick={() => reveal(true)}>Reveal ranks and evaluate</button>}
+        {control => <button {...control} type="button" className="button" onClick={() => setAsking(true)}>Reveal ranks and evaluate</button>}
       </Explained>
+      {asking && <AskFirst title="Reveal the ranks?" onKeep={() => setAsking(false)}
+        confirm={<Explained action="knowledge.compare.reveal_confirm">{control => <button {...control} type="button" className="button"
+          onClick={() => { setAsking(false); reveal(true); }}>Reveal the ranks</button>}</Explained>}>
+        <p>You have graded {judged.length} of {chunks.length} passages. Once the ranks are shown, the grading table closes and cannot be opened again in this review, because grades given after seeing the ranks would no longer be blind.</p>
+        <p>Passages you have not graded count as unjudged.</p>
+      </AskFirst>}
     </>}
     <p>{judged.length} of {chunks.length} passages judged · {chunks.length - judged.length} unknown · {relevant.length} known to support the answer</p>
     {revealed && <>
