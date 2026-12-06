@@ -102,6 +102,7 @@ def execution_for(binding):
     checked.runtime = RuntimeInventory(python, ((str(python), hashlib.sha256(raw).hexdigest(), len(raw)),), 'f' * 64)
     checked.source_inventory = tuple(sorted(inventory.items()))
     checked.operation_revision = binding.operation_revision
+    checked.weights_verified = False
     checked.recheck = lambda: None
     return checked
 

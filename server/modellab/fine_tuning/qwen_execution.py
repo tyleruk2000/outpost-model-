@@ -229,7 +229,11 @@ def checked_execution(acceptance,binding,asset,runtime,*,weights=False):
     require(asset.asset_revision==ASSET and set(asset.files)=={
         'LICENSE','README.md','config.json','generation_config.json','merges.txt',
         'model.safetensors','tokenizer.json','tokenizer_config.json','vocab.json'})
+    require(type(weights) is bool)
     checked=CheckedExecution.__new__(CheckedExecution);checked.pins=Pins()
+    # Recorded so a job that reads the weights refuses the cheap mode
+    # (supervision.require_weights_mode, before the launch marker).
+    checked.weights_verified=weights
     checked.acceptance=acceptance;checked.binding=binding;checked.asset=asset
     checked.operation_revision=binding.operation_revision
     try:

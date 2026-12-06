@@ -101,6 +101,22 @@ def environment(job):
             'PYTHONNOUSERSITE': '1'}
 
 
+def require_weights_mode(policy, execution):
+    """The cheap tokeniser-only check cannot be used silently for weights.
+
+    ``checked_execution`` records ``weights_verified`` (True only when every
+    byte of the weights was hashed). The policy pinned by the operation's
+    source revision, which the launch plan names, says whether the child reads
+    weights (``tokeniser_only``). A job that reads them needs a verified
+    execution; a missing or non-boolean mode always refuses.
+    """
+    verified = getattr(execution, 'weights_verified', None)
+    if type(verified) is not bool or type(policy.get('tokeniser_only')) is not bool:
+        raise ValueError('weights_mode_unrecorded')
+    if not policy['tokeniser_only'] and not verified:
+        raise ValueError('weights_not_verified')
+
+
 def profile_string(path):
     """One path as a profile string literal (review fix A).
 
@@ -298,6 +314,7 @@ class NativeSupervisor:
                  and policy['tokeniser_only'] is True and policy['prepare_seconds'] == 600
                  and policy['maximum_request_bytes'] == MAX_REQUEST and policy['maximum_reply_bytes'] == MAX_FRAME
                  and tuple(policy['roles']) == ('prepare-train', 'prepare-heldout') and child.role in policy['roles'])
+        require_weights_mode(policy, execution)
         _require(platform.system() == 'Darwin' and SANDBOX.is_file())
         _require(all(name in inventory for name in CHILD_SOURCES))
         self.clock.check()
