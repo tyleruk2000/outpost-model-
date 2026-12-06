@@ -405,7 +405,11 @@ export function BrowserTab({ overview, connection, model }: { overview: Overview
   const stepParam = params.get("step");
   const stepN = stepParam != null && /^\d+$/.test(stepParam) ? Number(stepParam) - 1 : undefined;
   const run = useRun(runId);
-  const start = useMutation({ mutationFn: startRuns, onSuccess: () => void client.invalidateQueries({ queryKey: overviewKey }) });
+  // The batch this screen started: a fixed script can finish before the overview is next read, so "running" may never be seen.
+  const startedGroup = useRef<string | null>(null);
+  const start = useMutation({ mutationFn: startRuns, onSuccess: started => {
+    startedGroup.current = started?.group ?? null; void client.invalidateQueries({ queryKey: overviewKey });
+  } });
   const stop = useMutation({ mutationFn: stopRuns, onSuccess: () => void client.invalidateQueries({ queryKey: overviewKey }) });
   const active = overview.active?.kind === "browser" ? overview.active : null;
   const running = !!overview.active && ["running", "stopping"].includes(overview.active.state);
@@ -421,8 +425,8 @@ export function BrowserTab({ overview, connection, model }: { overview: Overview
   useEffect(() => { if (opened && !running) setTask(opened.task.id); }, [opened?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const watched = useRef(false);
   if (active && running) watched.current = true;
-  const last = active && !running && watched.current ? active.run_ids.at(-1) : undefined;
-  useEffect(() => { if (last) { watched.current = false; if (last !== runId) show(last); } }, [last]); // eslint-disable-line react-hooks/exhaustive-deps
+  const last = active && !running && (watched.current || active.group === startedGroup.current) ? active.run_ids.at(-1) : undefined;
+  useEffect(() => { if (last) { watched.current = false; startedGroup.current = null; if (last !== runId) show(last); } }, [last]); // eslint-disable-line react-hooks/exhaustive-deps
   const runHeading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { if (runId) runHeading.current?.focus(); }, [runId]);
 
@@ -453,7 +457,7 @@ export function BrowserTab({ overview, connection, model }: { overview: Overview
         <code>server/modellab/agents/fixtures/shop/</code>) with Python’s standard HTML reader. It opens only the shop’s own addresses and refuses every
         other link without fetching it. The shop’s basket and orders live in each run’s own folder; nothing is bought.</p>
         <p>A real browser agent adds a real rendering engine that runs the page’s scripts, screenshots read by a model that can see images, or the browser’s
-          own accessibility tree; pages hundreds of times longer and messier than these; logins, pop-ups and slow loading; and real consequences, such as
+          own accessibility tree; pages far longer and messier than these; logins, pop-ups and slow loading; and real consequences, such as
           money spent or a message sent. The loop, the host’s checks, the approval point and the check on the site’s state are the same idea.</p></div>
     </section>
 
