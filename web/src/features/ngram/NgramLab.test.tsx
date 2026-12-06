@@ -7,7 +7,7 @@ import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { Layout } from "../../app/Layout";
 import { eventSources, fakeEventSource } from "../../test/fakes";
-import { NgramLab } from "./NgramLab";
+import { NgramLab, seconds } from "./NgramLab";
 
 const id = "a".repeat(32);
 const other = "b".repeat(32);
@@ -398,4 +398,12 @@ it("releases a fit when cancellation finds the job has gone, ignoring its delaye
   expect(button("Fit counts")).toBeEnabled();
   await act(async () => { release(); await pending; });
   expect(screen.getByLabelText("Saved model")).toHaveValue("");
+});
+
+it("reads a fit time in milliseconds and names histories as the rest of the page does", async () => {
+  mount();
+  expect(await screen.findByText("40 ms")).toBeVisible();
+  expect(screen.getByText("Observed histories")).toBeVisible();
+  expect(seconds(0.003612374886870384)).toBe("3.6 ms");
+  expect(seconds(2.5)).toBe("2.50 s");
 });
