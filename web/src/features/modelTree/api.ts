@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import type { ErrorInfo, RunInfo } from "../../api/types";
+import { formatCount } from "../../components/format";
 
 /** What `/api/model-tree/limits` reports: the ranks offered and the learning-rate bounds. */
 export interface TreeLimits {
@@ -125,7 +126,7 @@ export function useTreeJob(onDone: (treeId: string) => void) {
 
 /** Bytes in the unit a person reads most easily: B, KiB or MiB. */
 export function bytes(value: number): string {
-  if (value < 1024) return `${value.toLocaleString()} B`;
+  if (value < 1024) return `${formatCount(value)} B`;
   if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KiB`;
   return `${(value / 1024 ** 2).toFixed(2)} MiB`;
 }
