@@ -36,12 +36,17 @@ def refused(kind, script, **options):
     assert caught.value.kind == kind
 
 
-def gone(pid):
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return True
-    return False
+def gone(pid, wait=3.0):
+    """True once no process has this pid. A killed orphan may stay briefly until the system reaps it."""
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.05)
 
 
 def open_descriptors():
