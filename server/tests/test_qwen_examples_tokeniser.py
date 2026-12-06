@@ -114,8 +114,15 @@ print(json.dumps(result))
 
 @needs_macos_sandbox
 @needs_qwen_tokeniser
-def test_real_tokeniser_preparation_parity_and_one_causal_shift(tmp_path):
+def test_real_tokeniser_preparation_parity_and_one_causal_shift(tmp_path, monkeypatch):
+    from modellab.downloads.safefs import CompletedFile
     from modellab.fine_tuning.qwen_coordinator import preparation_record, run_role
+    hashed = []
+    real_sha256 = CompletedFile.sha256
+    def recorded(self, block_size, on_block):
+        hashed.append(self.name)
+        return real_sha256(self, block_size, on_block)
+    monkeypatch.setattr(CompletedFile, 'sha256', recorded)
     from modellab.fine_tuning.qwen_execution import checked_execution, issue_acceptance
     from modellab.fine_tuning.qwen_jobs import PreparationJobs
     asset = asset_receipt()
@@ -157,6 +164,9 @@ def test_real_tokeniser_preparation_parity_and_one_causal_shift(tmp_path):
                              confirm_private=True, operation_id=str(uuid4()))
         assert job.done.wait(600)
         assert job.status()['state'] == 'completed', seen.get('error', job.status())
+        # Review S6: the tokeniser-only child never receives the weights, so
+        # checked execution binds them by the manifest digest and size only.
+        assert hashed and 'model.safetensors' not in hashed
         # Settled, so archived outside the guard's walk with the staged copies removed.
         assert not (acceptance.data_root / 'qwen-prepare-work' / job.operation_id).exists()
         path = acceptance.data_root / 'qwen-prepare-archive' / job.operation_id

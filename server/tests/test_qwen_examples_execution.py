@@ -95,3 +95,23 @@ def test_acceptance_data_root_cannot_be_replaced(tmp_path):
     try:
         with pytest.raises(ValueError):a.recheck()
     finally:a.close()
+
+
+def test_pins_hash_each_file_once_and_recheck_stamps(tmp_path, monkeypatch):
+    """Review S6: every add re-hashed all earlier pins (quadratic)."""
+    import hashlib
+    m=api();pins=m.Pins();hashed=[];real=hashlib.sha256
+    class Counting:
+        def __init__(self,data=b''):hashed.append(len(data));self.inner=real(data)
+        def hexdigest(self):return self.inner.hexdigest()
+    monkeypatch.setattr(m.hashlib,'sha256',Counting)
+    files=[]
+    for i in range(20):
+        p=tmp_path/f'{i}.py';p.write_bytes(b'x'*i);files.append(p);pins.add(p,64)
+    assert len(hashed)==20
+    pins.recheck();assert len(hashed)==20
+    pins.recheck(full=True);assert len(hashed)==40
+    # A write changes the stamp, so the cheap recheck still refuses it.
+    files[5].chmod(0o600);files[5].write_bytes(b'y'*5)
+    with pytest.raises(ValueError):pins.recheck()
+    pins.close()

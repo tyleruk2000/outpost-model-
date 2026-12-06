@@ -85,7 +85,14 @@ class RetainedDirectory(HeldDirectory):
 
 
 class Pins:
-    """Owned readonly file pins; uncertain close is sticky, never retried."""
+    """Owned readonly file pins; uncertain close is sticky, never retried.
+
+    Each file is hashed once when pinned. ``recheck()`` then compares only each
+    held descriptor's and its name's full stat stamp (device, inode, mode,
+    owner, links, size and both change times), which any write changes;
+    ``recheck(full=True)`` re-hashes every pin as well (review S6: re-hashing
+    every earlier pin on each add was quadratic).
+    """
     def __init__(self):self.items=[];self.closed=False;self.failed=False
     def add(self,path,limit):
         require(not self.closed and not self.failed)
@@ -100,12 +107,12 @@ class Pins:
         require(len(raw)==node.st_size and stamp(os.fstat(fd))==before)
         item[2]=(Path(path).name,before);item[3]=hashlib.sha256(raw).hexdigest();self.recheck()
         return raw
-    def recheck(self):
+    def recheck(self,full=False):
         require(not self.closed and not self.failed)
         for folder,fd,pin,sha in self.items:
             require(fd is not None and pin is not None);folder.recheck();name,before=pin
             require(stamp(os.fstat(fd))==before and stamp(os.stat(name,dir_fd=folder.fd,follow_symlinks=False))==before)
-            require(hashlib.sha256(os.pread(fd,before[6]+1,0)).hexdigest()==sha)
+            if full:require(hashlib.sha256(os.pread(fd,before[6]+1,0)).hexdigest()==sha)
     def close(self):
         if self.failed:raise RuntimeError('Execution pin cleanup remains unconfirmed')
         if self.closed:return
@@ -200,7 +207,16 @@ class CheckedExecution:
     def close(self):self.pins.close()
 
 
-def checked_execution(acceptance,binding,asset,runtime):
+def checked_execution(acceptance,binding,asset,runtime,*,weights=False):
+    """Bind one role's execution to the accepted asset, sources and runtime.
+
+    The own-Qwen preparation child is tokeniser-only: it never receives the
+    weights. By default the asset is bound by the original manifest's digest
+    (which must equal the accepted asset revision), every file's size, and the
+    hash of each tokeniser file; the weights are not read. ``weights=True``
+    keeps the full check (every byte, with the binding rechecked per block) for
+    any future path that does read them.
+    """
     from modellab.tuning.chat_assets import AssetReceipt,MANIFEST
     require(type(acceptance) is QwenPreparationAcceptance and type(binding) is OperationBinding
             and type(asset) is AssetReceipt and type(runtime) is RuntimeInventory)
@@ -224,9 +240,11 @@ def checked_execution(acceptance,binding,asset,runtime):
         require(digest(manifest)==ASSET and set(manifest['files'])==set(asset.files))
         for name,expected_file in manifest['files'].items():
             require(asset.files[name].size==expected_file['bytes'])
+        require(type(weights) is bool)
         for name,expected_file in manifest['files'].items():
+            if name=='model.safetensors' and not weights:continue
             binding.recheck();asset.recheck()
-            observed=asset.files[name].sha256(65536,lambda _:binding.recheck())
+            observed=asset.files[name].sha256(65536,(lambda _:binding.recheck()) if weights else (lambda _:None))
             require(observed==expected_file['sha256'])
         binding.recheck();asset.recheck()
         inventory={};captured_policy=None
@@ -267,6 +285,8 @@ def checked_execution(acceptance,binding,asset,runtime):
                      'examples/standard_tools/qwen_examples/supervision.py')
         require(digest({p:inventory[p] for p in guard_paths})==expected['guard_revision'])
         checked.runtime=runtime;checked.source_inventory=tuple(sorted(inventory.items()))
+        # One full re-hash of every pin at the end; later rechecks compare stamps.
+        checked.pins.recheck(full=True)
         checked.recheck();return checked
     except BaseException:
         try:checked.close()
