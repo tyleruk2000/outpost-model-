@@ -34,7 +34,9 @@ sliding window. With learned positions the retained tokens use earlier position
 rows. Even without those rows, dropping a token can change later layers’ inputs.
 
 The **maximum new tokens** setting limits how many tokens one reply may
-write. It counts pieces rather than words. The lab allows up to 500. A smaller
+write. It counts pieces rather than words. Chat starts at 100, the server's
+default, and the server allows up to 500 (`server/modellab/generation_limits.py`);
+a number outside that stays in the field with a message, and Chat waits. A smaller
 budget can stop a reply even if most of the context window is free. A longer
 reply can keep writing while the window slides. One limit controls work for a
 reply and the other controls how much goes into each prediction.
