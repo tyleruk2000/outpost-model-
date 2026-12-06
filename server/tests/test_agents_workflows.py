@@ -6,11 +6,14 @@ MODELLAB_TEST_REAL_OLLAMA=1.
 """
 
 import json
+import shutil
+import threading
 import time
 
 import pytest
 
 from modellab.agents import workflows
+from modellab.errors import LabError
 from prerequisites import needs_local_ollama_qwen3
 from test_agents import DIGEST, agents, reply  # noqa: F401 (agents is a fixture)
 
@@ -184,6 +187,11 @@ def test_votes_send_different_seeds_and_take_the_majority(agents):
     fake.script = lambda body: reply(next(said))
     [record] = run_workflow(lab, "votes", "seed-cost", votes=5)
     assert sorted(c["options"]["seed"] for c in fake.chats) == [101, 102, 103, 104, 105]
+    # Each vote's seed is kept with it, and matches the seed in that vote's saved request.
+    assert [v["seed"] for v in record["workflow"]["votes"]] == [101, 102, 103, 104, 105]
+    for call in record["calls"]:
+        sent = json.loads(lab.client.get(f"/api/agents/runs/{record['id']}/calls/{call['n']}/request").content)
+        assert sent["options"]["seed"] == 100 + int(call["role"].split()[-1])
     assert record["workflow"]["majority"] == {"value": 39, "count": 3, "of": 5}
     assert record["answer"] == "39 (3 of 5 votes)" and record["check"]["passed"]
 
@@ -268,6 +276,160 @@ def test_rejecting_writes_nothing(agents):
     assert decided["ended"] == "rejected" and not decided["check"]["passed"]
     assert lab.client.get(f"/api/agents/runs/{record['id']}/note").json() == {"text": None}
     assert not any(s.get("tool") == "write_run_note" for s in decided["steps"])
+
+
+def waiting_run(lab, fake, line="42 litres a day."):
+    fake.script = lambda body: reply(json.dumps({"line": line}))
+    [record] = run_workflow(lab, "approval", "record-water")
+    assert record["state"] == "waiting", record
+    return record
+
+
+def note_path(lab, run_id):
+    return lab.data_dir / "agents" / "runs" / run_id / "notes.txt"
+
+
+def test_two_approvals_sent_at_once_write_once_and_one_is_refused(agents):
+    lab, fake = agents
+    record = waiting_run(lab, fake)
+    service = lab.app.state.agents
+    barrier, outcomes = threading.Barrier(4), []
+    writes = []
+    original = workflows.store.folder
+
+    def counting_folder(*args, **kwargs):
+        opened = original(*args, **kwargs)
+        write = opened.write
+        opened.write = lambda name, *a, **k: (writes.append(name), write(name, *a, **k))[1]
+        return opened
+
+    def decide(approve):
+        barrier.wait()
+        try:
+            outcomes.append(service.decide(record["id"], approve)["approval"]["state"])
+        except LabError as error:
+            outcomes.append(error.status)
+
+    workflows.store.folder = counting_folder
+    try:
+        threads = [threading.Thread(target=decide, args=(a,)) for a in (True, True, True, False)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+    finally:
+        workflows.store.folder = original
+    assert sorted(map(str, outcomes)).count("409") == 3 and len(outcomes) == 4
+    assert writes.count("notes.txt") <= 1
+    saved = lab.client.get(f"/api/agents/runs/{record['id']}").json()
+    assert saved["approval"]["state"] in ("approved", "rejected")
+    if saved["approval"]["state"] == "approved":
+        assert note_path(lab, record["id"]).read_text(encoding="utf-8") == "42 litres a day.\n"
+        assert sum(1 for s in saved["steps"] if s.get("tool") == "write_run_note") == 1
+    else:
+        assert not note_path(lab, record["id"]).exists()
+
+
+def test_a_decision_touches_only_its_own_run(agents):
+    lab, fake = agents
+    first, second = waiting_run(lab, fake, "First: 42 litres."), waiting_run(lab, fake, "Second: 42 litres.")
+    assert lab.client.post(f"/api/agents/runs/{first['id']}/approval", json={"approve": True}).status_code == 200
+    assert note_path(lab, first["id"]).read_text(encoding="utf-8") == "First: 42 litres.\n"
+    assert not note_path(lab, second["id"]).exists()
+    assert lab.client.get(f"/api/agents/runs/{second['id']}").json()["approval"]["state"] == "waiting"
+    # A run that is not waiting, of any kind, is refused.
+    fake.script = chain_script()
+    [chained] = run_workflow(lab, "chain", "water-needed")
+    assert lab.client.post(f"/api/agents/runs/{chained['id']}/approval", json={"approve": True}).status_code == 409
+    assert not note_path(lab, chained["id"]).exists()
+
+
+@pytest.mark.parametrize("run_id", ["..", "..%2F..%2Fsecret", "A" * 32, "0" * 31, "0" * 33, "0" * 31 + "g", "%00"])
+def test_a_crafted_run_id_is_refused_and_nothing_is_written(agents, run_id):
+    lab, fake = agents
+    response = lab.client.post(f"/api/agents/runs/{run_id}/approval", json={"approve": True})
+    assert response.status_code in (404, 405)
+    assert not any(p.name == "notes.txt" for p in lab.data_dir.rglob("*"))
+
+
+def test_extra_fields_in_a_decision_are_refused(agents):
+    lab, fake = agents
+    record = waiting_run(lab, fake)
+    body = {"approve": True, "line": "something else"}
+    assert lab.client.post(f"/api/agents/runs/{record['id']}/approval", json=body).status_code == 422
+    assert lab.client.post(f"/api/agents/runs/{record['id']}/approval", json={"approve": "yes please"}).status_code == 422
+    assert not note_path(lab, record["id"]).exists()
+
+
+def test_approving_a_deleted_run_writes_nothing_and_makes_no_folder(agents):
+    lab, fake = agents
+    record = waiting_run(lab, fake)
+    service = lab.app.state.agents
+    loaded = workflows.store.load_record(lab.data_dir, record["id"])
+    shutil.rmtree(lab.data_dir / "agents" / "runs" / record["id"])
+    # Deleted before the request: not found.
+    assert lab.client.post(f"/api/agents/runs/{record['id']}/approval", json={"approve": True}).status_code == 404
+    # Deleted between reading the record and writing (a data reset in between): not found, no folder made.
+    with pytest.raises(LabError) as caught:
+        workflows.decide(service.data_dir, loaded, True)
+    assert caught.value.status == 404
+    assert not (lab.data_dir / "agents" / "runs" / record["id"]).exists()
+
+
+@pytest.mark.parametrize("line", ["42 litres\nrm -rf /", "42\rlitres", "\x1b[31m42 litres", "42\u2028litres",
+                                  "42\u2029litres", "42\u202elitres", "42\x00litres", "42\tlitres", "x" * 201, "   ", ""])
+def test_the_approval_gate_refuses_anything_but_one_plain_line(agents, line):
+    lab, fake = agents
+    fake.script = lambda body: reply(json.dumps({"line": line}))
+    [record] = run_workflow(lab, "approval", "record-water")
+    assert record["ended"] == "gate" and "approval" not in record and record["state"] == "complete"
+    assert lab.client.post(f"/api/agents/runs/{record['id']}/approval", json={"approve": True}).status_code == 409
+    assert not note_path(lab, record["id"]).exists()
+
+
+def test_a_line_at_the_limit_is_written_as_exactly_one_line_of_text(agents):
+    lab, fake = agents
+    start = "42 litres — \u00e9t\u00e9 <b>&amp;</b> "
+    line = start + "x" * (workflows.MAX_NOTE_CHARS - len(start))
+    assert len(line) == workflows.MAX_NOTE_CHARS
+    record = waiting_run(lab, fake, "  " + line + "  ")
+    assert record["approval"]["arguments"]["line"] == line
+    lab.client.post(f"/api/agents/runs/{record['id']}/approval", json={"approve": True}).raise_for_status()
+    raw = note_path(lab, record["id"]).read_bytes()
+    assert raw == (line + "\n").encode("utf-8") and raw.count(b"\n") == 1
+
+
+def test_a_rejection_cannot_be_undone(agents):
+    lab, fake = agents
+    record = waiting_run(lab, fake)
+    assert lab.client.post(f"/api/agents/runs/{record['id']}/approval", json={"approve": False}).status_code == 200
+    assert lab.client.post(f"/api/agents/runs/{record['id']}/approval", json={"approve": True}).status_code == 409
+    assert not note_path(lab, record["id"]).exists()
+    assert lab.client.get(f"/api/agents/runs/{record['id']}").json()["approval"]["state"] == "rejected"
+
+
+def test_a_waiting_action_changed_outside_the_lab_is_not_written(agents):
+    lab, fake = agents
+    record = waiting_run(lab, fake)
+    path = lab.data_dir / "agents" / "runs" / record["id"] / "record.json"
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    saved["approval"]["arguments"]["line"] = "two\nlines"
+    path.write_text(json.dumps(saved), encoding="utf-8")
+    assert lab.client.post(f"/api/agents/runs/{record['id']}/approval", json={"approve": True}).status_code == 409
+    assert not note_path(lab, record["id"]).exists()
+
+
+def test_reading_a_decided_run_again_never_writes_or_calls(agents):
+    lab, fake = agents
+    record = waiting_run(lab, fake)
+    lab.client.post(f"/api/agents/runs/{record['id']}/approval", json={"approve": True}).raise_for_status()
+    before = note_path(lab, record["id"]).stat().st_mtime_ns
+    calls = len(fake.requests)
+    for _ in range(3):
+        lab.client.get(f"/api/agents/runs/{record['id']}").raise_for_status()
+        lab.client.get(f"/api/agents/runs/{record['id']}/note").raise_for_status()
+        lab.client.get(f"/api/agents/runs/{record['id']}/calls/1/context").raise_for_status()
+    assert note_path(lab, record["id"]).stat().st_mtime_ns == before and len(fake.requests) == calls
 
 
 def test_approval_gate_refuses_a_line_that_is_not_one_short_line(agents):

@@ -29,6 +29,7 @@ output, the model calls it made and its state.
 """
 
 import json
+import unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
@@ -248,7 +249,7 @@ def chain(run: Run, task: dict) -> str:
         raise Ended("gate", gate["detail"])
     close(run, gate, "done", detail="Passed: every number listed appears in the facts.")
 
-    named = "\n".join(f"- {n.get('name')}: {n.get('value'):g}" for n in listed)
+    named = "\n".join(f"- {n.get('name')}: {n.get('value'):g}" for n in listed if isinstance(n, dict))
     item = stage(run, "formula", "Call 2: write the arithmetic", "call", f"{task['question']}\n\nNumbers:\n{named}")
     text = ask(run, item, "formula", FORMULA, item["input"], format=FORMULA_SCHEMA)
     close(run, item, "done", text)
@@ -379,7 +380,7 @@ def votes(run: Run, task: dict) -> str:
     top, top_count = tally.most_common(1)[0] if tally else (None, 0)
     item = stage(run, "tally", "The code counts the votes", "code", "\n".join(f"Vote {i}: {'—' if p is None else f'{p:g}'}" for i, p in enumerate(picked, 1)))
     with run.lock:
-        run.record["workflow"]["votes"] = [{"index": i, "value": p, "passed": right(task, t)}
+        run.record["workflow"]["votes"] = [{"index": i, "seed": base + i, "value": p, "passed": right(task, t)}
                                            for i, (p, t) in enumerate(zip(picked, texts), 1)]
         run.record["workflow"]["majority"] = {"value": top, "count": top_count, "of": count}
     if top_count * 2 <= count:
@@ -444,6 +445,13 @@ WRITE_LINE = ("Work out the answer from the facts and write it as one short line
               "Reply only with JSON: {\"line\": \"...\"}.")
 
 
+def one_line(line) -> bool:
+    """One line of printable text, 1 to MAX_NOTE_CHARS characters: no line breaks of any kind,
+    no control or formatting characters (such as escape codes or bidirectional overrides)."""
+    return (isinstance(line, str) and 0 < len(line) <= MAX_NOTE_CHARS and line == line.strip()
+            and not any(unicodedata.category(c)[0] == "C" or unicodedata.category(c) in ("Zl", "Zp") for c in line))
+
+
 def approval(run: Run, task: dict) -> None:
     """A human approval point: everything up to the side effect runs; then the run waits.
 
@@ -459,16 +467,18 @@ def approval(run: Run, task: dict) -> None:
     close(run, item, "done", text)
     gate = stage(run, "gate", "Gate: one short line?", "gate", text)
     line = (_json(text) or {}).get("line")
-    if not isinstance(line, str) or not line.strip() or "\n" in line.strip() or len(line) > MAX_NOTE_CHARS:
-        close(run, gate, "failed", detail=f"Stopped: the reply is not one line of text of at most {MAX_NOTE_CHARS} characters.")
+    line = line.strip() if isinstance(line, str) else line
+    if not one_line(line):
+        close(run, gate, "failed", detail=f"Stopped: the reply is not one line of plain text of at most {MAX_NOTE_CHARS} "
+                                          "characters (no line breaks or control characters).")
         raise Ended("gate", gate["detail"])
     close(run, gate, "done", detail="Passed: one line of text.")
     stage(run, "approve", "Waiting for your approval", "approval",
-          f"write_run_note({json.dumps({'line': line.strip()}, ensure_ascii=False)})")
+          f"write_run_note({json.dumps({'line': line}, ensure_ascii=False)})")
     with run.lock:
-        run.record["approval"] = {"state": "waiting", "tool": "write_run_note", "arguments": {"line": line.strip()},
+        run.record["approval"] = {"state": "waiting", "tool": "write_run_note", "arguments": {"line": line},
                                   "file": NOTE_FILE, "asked_ms": run.clock()}
-        run.record.update(state="waiting", answer=line.strip())
+        run.record.update(state="waiting", answer=line)
 
 
 def decide(data_dir, record: dict, approve: bool) -> dict:
@@ -479,13 +489,20 @@ def decide(data_dir, record: dict, approve: bool) -> dict:
                        "It was decided already; a saved run never runs a tool again.", 409)
     stages = record["workflow"]["stages"]
     waiting = next(s for s in stages if s["id"] == "approve")
-    line = pending["arguments"]["line"]
+    line = (pending.get("arguments") or {}).get("line")
+    if not one_line(line):  # The saved record was changed outside the lab: write nothing.
+        raise store.damaged()
     pending.update(state="approved" if approve else "rejected", decided_at=store.now())
     waiting.update(state="done" if approve else "failed",
                    detail="You approved it." if approve else "You rejected it; nothing was written.")
     if approve:
-        with store.folder(data_dir, "runs", record["id"], create=True) as target:
-            target.write(NOTE_FILE, (line + "\n").encode("utf-8"), durable=True, strict=True)
+        # The run's own folder, which must still exist: a data reset since loading the record
+        # leaves nothing to write into, and the lab does not make the folder again.
+        try:
+            with store.folder(data_dir, "runs", store.check_id(record["id"])) as target:
+                target.write(NOTE_FILE, (line + "\n").encode("utf-8"), durable=True, strict=True)
+        except FileNotFoundError:
+            raise store.missing() from None
         content = json.dumps({"ok": True, "result": f"Wrote 1 line to {NOTE_FILE}."})
         record["steps"].append({"kind": "tool", "call": None, "role": "code", "tool": "write_run_note",
                                 "arguments": {"line": line}, "source": "approved", "repeat": False, "at_ms": None,
