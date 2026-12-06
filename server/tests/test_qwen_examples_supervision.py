@@ -127,6 +127,29 @@ def close(self):
             os.setsid()
             time.sleep(1.5)
             os._exit(0)
+    if variant == 'boundary':
+        import json, signal, subprocess
+        found = {{}}
+        try:
+            subprocess.run(['/bin/echo', 'exec-ran'], stdout=subprocess.DEVNULL)
+            found['exec'] = 0
+        except OSError as error:
+            found['exec'] = error.errno
+        for name, target in (('signal_parent', os.getppid()), ('signal_self', os.getpid())):
+            try:
+                os.kill(target, 0)
+                found[name] = 0
+            except OSError as error:
+                found[name] = error.errno
+        for name, path in (('write_job', os.path.join(os.getcwd(), 'outside-write')),
+                           ('write_cache', os.path.join(os.environ['TMPDIR'], 'inside-write'))):
+            try:
+                os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+                found[name] = 0
+            except OSError as error:
+                found[name] = error.errno
+        with open(os.path.join(os.environ['TMPDIR'], 'boundary.json'), 'w') as out:
+            json.dump(found, out)
     if variant in ('linger', 'escape'):
         if os.fork() == 0:
             if variant == 'escape':
@@ -555,3 +578,24 @@ def test_watchdog_does_not_collect_the_childs_exit(service, tmp_path, monkeypatc
         assert native.backend.process.returncode is None and not native.backend.reaped
         settle(job, native)
         assert job.child.terminal['return_code'] == 3
+
+
+@needs_macos_sandbox
+def test_qwen_profile_refuses_exec_signals_and_writes_outside_its_folders(service, tmp_path, monkeypatch):
+    """Review S4: the child could run any binary and signal other processes of
+    the same user. The Qwen profile now allows exec of the pinned interpreter
+    only, signals to the child itself only, and writes to job/output and
+    job/cache only; it is passed inline, so no file is read at exec time."""
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'boundary')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        argv = native.backend.argv
+        assert argv[1] == '-p' and argv[2] == native.backend.profile.decode()
+        native.run()
+        settle(job, native)
+        assert job.child.successful
+        found = json.loads((Path(job.files.path) / 'cache' / 'boundary.json').read_bytes())
+        assert found['exec'] in (1, 13)
+        assert found['signal_parent'] == 1 and found['signal_self'] == 0
+        assert found['write_job'] in (1, 13) and found['write_cache'] == 0
+        assert not (Path(job.files.path) / 'outside-write').exists()
+    assert_jobs_settled(service.data_dir)

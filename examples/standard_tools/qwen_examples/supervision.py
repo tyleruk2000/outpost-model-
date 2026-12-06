@@ -100,20 +100,38 @@ def environment(job):
             'PYTHONNOUSERSITE': '1'}
 
 
-def seatbelt_profile(job, sources, directories, runtime_roots):
-    """The pilot fence: no network, no reads under protected roots except the
-    named files, directories and runtime, writes only to job/output and job/cache."""
+def seatbelt_profile(job, sources, directories, runtime_roots, executables):
+    """The pilot fence plus three Qwen-only rules (review S4).
+
+    No network; no reads under protected roots except the named files,
+    directories and runtime; writes only to job/output and job/cache. Also:
+    exec only of the pinned interpreter's files (the venv link, the binary it
+    resolves to and the framework app binary that one re-executes); signals
+    only to the child itself. Each rule was kept only after a real sandboxed
+    child showed it still runs and the forbidden action is refused."""
     quote = json.dumps
     protected = ' '.join(f'(subpath {quote(p)})' for p in PROTECTED)
     reads = ' '.join([f'(subpath {quote(str(job))})',
                       *(f'(literal {quote(str(p))})' for p in sorted(sources)),
                       *(f'(literal {quote(str(p))})' for p in sorted(directories)),
                       *(f'(subpath {quote(str(p))})' for p in sorted(runtime_roots))])
+    runnable = ' '.join(f'(literal {quote(str(p))})' for p in sorted(executables))
     return ('(version 1)\n(allow default)\n(deny network*)\n'
+            f'(deny process-exec)\n(allow process-exec {runnable})\n'
+            '(deny signal)\n(allow signal (target self))\n'
             f'(deny file-read-data {protected})\n(allow file-read-data {reads})\n'
             '(deny file-write*)\n'
             f'(allow file-write* (subpath {quote(str(Path(job) / "output"))}) '
             f'(subpath {quote(str(Path(job) / "cache"))}) (literal "/dev/null"))\n')
+
+
+def interpreter_executables(python, resolved):
+    """The venv link, its target, and a framework build's re-executed app binary."""
+    found = [Path(python), Path(resolved)]
+    app = Path(resolved).parent.parent / 'Resources/Python.app/Contents/MacOS/Python'
+    if app.is_file():
+        found.append(app)
+    return found
 
 
 class _JobWriter:
@@ -284,14 +302,18 @@ class NativeSupervisor:
             sources.append(Path(ENTRYPOINT))
         directories = {p.parent for p in sources} | {ROOT / name for name in CHILD_PATH_ROOTS}
         runtime_roots = {VENV, resolved.parent.parent}
-        self.profile = seatbelt_profile(job, sources, directories, runtime_roots).encode()
+        self.profile = seatbelt_profile(job, sources, directories, runtime_roots,
+                                        interpreter_executables(python, resolved)).encode()
         self.profile_revision = hashlib.sha256(self.profile).hexdigest()
         self.writer.write('profile.sb', self.profile)
         self.writer.pin('profile.sb', self.profile)
         startup_fd = files.startup_fd
         startup = os.pread(startup_fd, 8193, 0)
         _require(0 < len(startup) <= 8192)
-        self.argv = [str(SANDBOX), '-f', str(Path(job) / 'profile.sb'), str(python), '-I',
+        # Inline (-p), not by path: nothing is read from disk between the
+        # pinned check and sandbox-exec applying it. profile.sb stays as the
+        # record whose digest the launch plan names.
+        self.argv = [str(SANDBOX), '-p', self.profile.decode(), str(python), '-I',
                      str(ENTRYPOINT), str(startup_fd)]
         self.env = environment(job)
         lock = os.fstat(self.lock_fd)
