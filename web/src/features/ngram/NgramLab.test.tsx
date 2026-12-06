@@ -443,3 +443,24 @@ it("shows chances to three significant figures, never rounding a possible token 
   expect(percentage(1)).toBe("100%");
   expect(percentage(0)).toBe("0%");
 });
+it("sets continued text aside when the prompt is edited or reset, and brings it back", async () => {
+  mount({ ["POST " + path + "/continue"]: () =>
+    events({ prompt_ids: [97] }, draw(98, [97]), { done: true, ids: [97, 98], text: "ab", text_edit: { remove_chars: 0, append_from: 0 } }) });
+  const prompt = await screen.findByLabelText("Prompt");
+  await userEvent.type(prompt, "a");
+  await userEvent.click(button("Continue text"));
+  expect(await screen.findByLabelText("Decoded text")).toHaveTextContent("ab");
+  await userEvent.type(prompt, "x");
+  expect(screen.queryByLabelText("Decoded text")).toBeNull();
+  expect(screen.getByText(/The continued text from the prompt “a” was set aside/)).toBeVisible();
+  await userEvent.click(button("Bring back the continued text"));
+  expect(screen.getByLabelText("Decoded text")).toHaveTextContent("ab");
+  expect(prompt).toHaveValue("a");
+  // The prompt that was on screen is set aside in its turn.
+  expect(screen.getByText(/The prompt “ax” was set aside/)).toBeVisible();
+  await userEvent.click(button("Return to the original prompt"));
+  expect(screen.queryByLabelText("Decoded text")).toBeNull();
+  await userEvent.click(button("Bring back the continued text"));
+  expect(screen.getByLabelText("Decoded text")).toHaveTextContent("ab");
+  expectEveryControlExplained();
+});
