@@ -1727,6 +1727,37 @@ def test_a_file_replaced_just_after_it_is_opened_is_read_as_the_old_file(tmp_pat
             folder.open("record.json", "rb")
 
 
+@pytest.mark.parametrize("mode", ["r+b", "ab"])
+def test_a_file_removed_just_after_it_is_opened_to_write_is_refused(tmp_path, monkeypatch, mode):
+    """Only a reader may hold a file with no link left; a writer would write into a file
+    no longer there. A finished download's checked identity still asks for one link."""
+    import os
+
+    from modellab.downloads import safefs
+    from modellab.downloads.safefs import CompletedFile, Folder, UnsafeFile
+
+    real_open = os.open
+
+    def open_then_removed(path, flags, *args, **kwargs):
+        handle = real_open(path, flags, *args, **kwargs)
+        if path == "record.json":
+            monkeypatch.setattr(safefs.os, "open", real_open)
+            os.unlink(tmp_path / "folder" / "record.json")
+        return handle
+
+    with Folder.at(tmp_path / "folder", create=True) as folder:
+        folder.write("record.json", b"old")
+        completed = CompletedFile.capture(folder, "record.json")
+        monkeypatch.setattr(safefs.os, "open", open_then_removed)
+        with pytest.raises(UnsafeFile):
+            folder.open("record.json", mode)
+        folder.write("record.json", b"old")
+        completed = CompletedFile.capture(folder, "record.json")
+        monkeypatch.setattr(safefs.os, "open", open_then_removed)
+        with pytest.raises(UnsafeFile), completed.open():
+            pass
+
+
 # ---------------------------------------------------------------- the lab still starts and lists downloads
 
 
