@@ -14,7 +14,7 @@ from threading import BoundedSemaphore, Condition, Event, Lock
 from time import monotonic, sleep
 
 from modellab import retention_host
-from modellab.child_exchange import THREAD_LIMITS, reap as _reap, signal_group as _signal_group
+from modellab.child_exchange import THREAD_LIMITS
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.knowledge.minilm_protocol import LICENCE, PACKAGE_VERSIONS, REPOSITORY, REVISION, TOTAL_ASSET_BYTES
@@ -85,6 +85,36 @@ def _environment(root: Path) -> dict[str, str]:
         "HF_HUB_DISABLE_TELEMETRY": "1", "DO_NOT_TRACK": "1", "TOKENIZERS_PARALLELISM": "false",
         **THREAD_LIMITS,
     }
+
+
+def _signal_group(process, number):
+    try:
+        os.killpg(process.pid, number)
+    except ProcessLookupError:
+        pass
+    except PermissionError:
+        # Managed hosts may allow signalling the owned child but deny group
+        # signals. Never replace the original operation error on an exited child.
+        if process.poll() is None:
+            process.send_signal(number)
+
+
+def _reap(process: subprocess.Popen) -> None:
+    # Unlike modellab.child_exchange.reap, this also signals the group of a leader that
+    # poll() has already collected, so a descendant of an exited worker is still stopped.
+    # A failed child can leave a descendant with an inherited pipe. Signal the group even
+    # when its leader has just exited, then close this process's ends of the pipes.
+    _signal_group(process, signal.SIGTERM)
+    try:
+        process.wait(timeout=0.25)
+    except subprocess.TimeoutExpired:
+        pass
+    _signal_group(process, signal.SIGKILL)
+    process.wait()
+    if process.stdin is not None:
+        process.stdin.close()
+    if process.stdout is not None:
+        process.stdout.close()
 
 
 def start_local_sessions(data_dir: Path) -> None:
