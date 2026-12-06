@@ -159,14 +159,16 @@ the code and its tests, not seen.
   unavailable even when it is switched on (the field is in a locked file); the page reads
   the true state from its own preparation status. The page writes the 80-character name
   limit and the 1 MiB file limit itself rather than reading them from the server.
-- **Deletion, not done yet.** A confirmed removal cut short is now finished at the next
-  preview (`deletion.sweep`). Runs and their snapshots, datasets, tokenisers, n-gram
-  models, recorder sessions, knowledge evidence and Delete lab data keep their own
-  routes. Agents and workflow runs, notes snapshots, Qwen example sets and preparations,
-  and the GPT-2 and Qwen model copies cannot be deleted one at a time (the last three
-  need locked files). Downloads, including Hub ones, are removed from Downloads.
-  Storage counts practice attempts and thinking runs twice: in the knowledge row and
-  again under Other saved records.
+- **Deletion, not done yet.** A confirmed removal cut short is finished at the next
+  preview (`deletion.sweep`). Now on the shared preview and confirmation: one agents lab
+  run of any kind (kept while its batch goes, or while a durable copy names it), one
+  notes snapshot (with only the page text no other snapshot keeps; kept while a dataset
+  names it), n-gram models, tokenisers and datasets (each with its earlier refusals; the
+  older `DELETE` routes still work). Still on their own routes: runs and their
+  snapshots, recorder sessions and knowledge evidence. Delete lab data and retention
+  keep their own protocols on purpose. Qwen example sets and preparations and the GPT-2
+  and Qwen model copies cannot be deleted one at a time (they need locked files).
+  Downloads, including Hub ones, are removed from Downloads.
 - **Private corpora.** The passage list of a private embedding corpus still shows each
   passage's first 200 characters without the agreement; the grading view and a whole
   passage need it. Whether the list should need it too is the owner's decision.

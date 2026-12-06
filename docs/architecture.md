@@ -357,7 +357,7 @@ happened, the hint what to do.
 | Generation | `POST /api/generate` (SSE), `POST /api/chat` (SSE) |
 | Settings and access | `GET` or `PUT /api/settings`, `GET /api/settings/reset-preview`, `POST /api/settings/reset`; `POST /api/access` exchanges the token for the sign-in cookie and `POST /api/access/sign-out` tells this browser to drop it (other browsers stay signed in); `GET /api/roots` and `GET /api/browse` supply shared folder lists in network mode. |
 | Storage | `GET /api/storage`, `GET` or `POST /api/storage/locations`. Post to a location's `/benchmark`; runs have `/archive` and `/restore` POST actions. |
-| Deleting saved records | `GET /api/deletions/{kind}` lists a kind's saved records with sizes measured now; `GET /api/deletions/{kind}/{id}` previews one deletion (each file or folder inside the data folder, its files and bytes, what still uses it, work running on it, and a `token`); `POST /api/deletions/{kind}/{id}` with `{token}` deletes exactly that listing. See "One way to delete" below. Kinds: `practice-attempt`, `thinking-run`, `upload`, `embedding-corpus`, `minilm-file`. |
+| Deleting saved records | `GET /api/deletions/{kind}` lists a kind's saved records with sizes measured now; `GET /api/deletions/{kind}/{id}` previews one deletion (each file or folder inside the data folder, its files and bytes, what still uses it, work running on it, and a `token`); `POST /api/deletions/{kind}/{id}` with `{token}` deletes exactly that listing. See "One way to delete" below. Kinds: `practice-attempt`, `thinking-run`, `upload`, `embedding-corpus`, `minilm-file`, `model-tree`, `agent-run`, `notes-snapshot`, `ngram-model`, `tokeniser`, `dataset`. |
 | OpenAI-compatible chat | `GET /v1/models`, `GET /v1/models/{model}`, `POST /v1/chat/completions` after the setting is enabled. |
 | Code and examples | `GET /api/source`, `GET /api/source/{name}`, `GET /api/snippets`, `POST /api/snippets/{name}`. |
 | Outpost chat | `GET /api/outpost-chat`, `GET /api/outpost-chat/models`, `GET /api/outpost-chat/outpost-questions`, `GET /api/outpost-chat/context/{sid}/{eid}`, `POST /api/outpost-chat/sets`, `GET /api/outpost-chat/sets/{id}`, `POST /api/outpost-chat/sets/{id}/runs`, `GET /api/outpost-chat/runs/{id}`, `POST /runs/{id}/stop`, `PUT /runs/{id}/grades`, `GET /runs/{id}/evidence/{index}/{request,response}`, `GET /runs/{id}/warm-up/{n}/{request,response}`, `GET /sets/{id}/delete-preview`, `POST /sets/{id}/delete`, `GET /runs/{id}/delete-preview`, `POST /runs/{id}/delete`. |
@@ -478,22 +478,43 @@ confirmed removal makes the name (the knowledge store's own `.deleting-<32 hex>`
 anything else are left alone), a link with the name is never followed or removed, and
 nothing outside those folders is looked at.
 
+A kind's `staging` place may hold a `*` part, which stands for each plain folder at that
+level (`("notes", "*", "snapshots")`), so a record kept one folder deeper per owner is
+covered too. A kind that already had its own receipted removal passes `delete`: the
+helper does the preview, token, locks and checks, then calls that removal in place of
+its own rename (tokenisers: `staged_delete`; datasets: `store.delete_dataset`, which also
+removes the dataset's token files on named locations and forgets its downloads).
+
 The kinds today: knowledge practice attempts, temporary uploads, embedding corpora (with
 their grading draft), MiniLM exports, ONNX comparisons and older development reports,
-thinking runs, and model trees (`model_tree/<id>/`, refused while a tree grows or while
-another tree or a run's settings name it). Storage lists each under "Other saved records".
-Not deletable one at a time yet: Qwen own-example sets and preparations (their completion
-is joined to a ledger read by the locked `qwen_ledger_io.py`), the GPT-2 and Qwen model
-copies (locked custody), agents and workflow runs, and notes snapshots.
+thinking runs, model trees (`model_tree/<id>/`, refused while a tree grows or while
+another tree or a run's settings name it), agents lab runs (`agent-run`:
+`agents/runs/<id>/` of any kind the store holds, refused while its batch is going or
+while a durable run started again from it names it in `copy_of`; the agents lab's lock
+is held), notes snapshots (`notes-snapshot`, id `<collection>-<n>`: the snapshot's
+folder and only the page text no other snapshot of the collection names, none when
+another manifest cannot be read; refused while a dataset's source names
+"<collection>, snapshot <n>"; the collection records its highest number in
+`highest-number` so a later import never reuses it), saved n-gram models
+(`ngram-model`, refused while work is on it), tokenisers (refused while training or
+while a run names it) and datasets (refused while built, converted or read, or while a
+tokeniser or run names it). Storage lists practice attempts, thinking runs, embedding
+corpora, MiniLM files, model trees and notes snapshots under "Other saved records"
+(temporary uploads are listed with the datasets); agents runs are deleted beside the shown run in the agents lab,
+n-gram models on the n-gram page, tokenisers in Storage and datasets on their page and in
+Storage. The n-gram, tokeniser and dataset `DELETE` routes still work as before, with the
+same refusals (the n-gram one now removes through `remove`). Not deletable one at a time
+yet: Qwen own-example sets and preparations (their completion is joined to a ledger read
+by the locked `qwen_ledger_io.py`) and the GPT-2 and Qwen model copies (locked custody).
 
 Outpost chat's case set and comparison deletions use the same token functions with their
-own listings. Not on it yet: runs and their snapshots, datasets, tokenisers and uploads
-from Storage, n-gram models, recorder sessions and knowledge-base evidence keep their own
-routes; the lab's folder on a storage location keeps its totals check (its page uses the
-shared component). Two removals stay on their own stricter protocols on purpose, as the
-helper's docstring says: Delete lab data (`reset_data.py`: an expiring preview of the
-whole data folder and a typed phrase) and retention's removal of saved steps
-(`training/retention_*`: enrolment, preview, check, proposal, apply and settle).
+own listings. Not on it yet: runs and their snapshots, uploads from Storage, recorder
+sessions and knowledge-base evidence keep their own routes; the lab's folder on a
+storage location keeps its totals check (its page uses the shared component). Two
+removals stay on their own stricter protocols on purpose, as the helper's docstring
+says: Delete lab data (`reset_data.py`: an expiring preview of the whole data folder and
+a typed phrase) and retention's removal of saved steps (`training/retention_*`:
+enrolment, preview, check, proposal, apply and settle).
 
 ## Model kinds and adapters
 
