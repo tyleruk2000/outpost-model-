@@ -50,11 +50,28 @@ def validate_inputs(receipt_bytes,rows_bytes,role,operation_id):
     return receipt,rows
 
 
+def sandboxed():
+    """Affirmative kernel report that this process runs under a macOS sandbox.
+
+    False on any other platform or if the check is unavailable, so every caller
+    refuses rather than assumes a guard.
+    """
+    if sys.platform!='darwin':return False
+    import ctypes
+    try:check=ctypes.CDLL('/usr/lib/libSystem.B.dylib').sandbox_check
+    except (OSError,AttributeError):return False
+    check.restype=ctypes.c_int;check.argtypes=(ctypes.c_int,ctypes.c_char_p,ctypes.c_int)
+    return check(os.getpid(),None,0)==1
+
+
 class PreparationBackend:
     def __init__(self,owned,rows):
         self.owned=owned;self.rows=rows
     def probe(self):
         import errno,socket
+        # The probes below must never run unguarded: refuse before touching the
+        # network or any path unless the kernel reports this process sandboxed.
+        if not sandboxed():raise ValueError('guard_probe_failed')
         def denied(fn):
             try:fn()
             except OSError as error:
@@ -63,9 +80,13 @@ class PreparationBackend:
             raise ValueError('guard_probe_failed')
         with socket.socket() as connection:
             network=denied(lambda:connection.connect(('127.0.0.1',9)))
-        sentinel=self.owned.path.parent/'outside-sentinel'
-        return dict(network_errno=network,outside_read_errno=denied(sentinel.read_bytes),
-                    outside_write_errno=denied(lambda:sentinel.write_bytes(b'no')))
+        # The parent places this sentinel beside the job folder. Both probes only
+        # open it: nothing is ever created, truncated or written, even if a
+        # broken guard let an open succeed (the descriptor is closed at once).
+        sentinel=str(self.owned.path.parent/'outside-sentinel')
+        def opened(flags):os.close(os.open(sentinel,flags|os.O_NOFOLLOW|os.O_NONBLOCK))
+        return dict(network_errno=network,outside_read_errno=denied(lambda:opened(os.O_RDONLY)),
+                    outside_write_errno=denied(lambda:opened(os.O_WRONLY)))
     def _publish(self,name,value):
         raw=canonical(value);self.owned.write_output(name,raw)
         return dict(sha256=hashlib.sha256(raw).hexdigest(),bytes=len(raw))
@@ -128,9 +149,10 @@ def main(argv=None,*,stdin=None,stdout=None):
 
 
 def cli():
-    # The trusted supervisor must launch the pinned interpreter with -I.
-    # Refuse ambient PYTHONPATH/user-site execution before reading any input.
-    if sys.flags.isolated != 1:return 70
+    # The trusted supervisor must launch the pinned interpreter with -I under
+    # its sandbox. Refuse ambient PYTHONPATH/user-site execution, and any
+    # unsandboxed execution, before reading any input.
+    if sys.flags.isolated != 1 or not sandboxed():return 70
     return main()
 
 

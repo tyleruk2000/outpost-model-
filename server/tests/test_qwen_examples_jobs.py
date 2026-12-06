@@ -168,7 +168,7 @@ def test_unsettled_child_keeps_the_lease_ticket_and_thread(examples):
     examples.expected_unsettled = True
     def launch_marker_without_process(job, composite):
         child = composite.begin_child('prepare-train')
-        child.mark_launch_attempted()
+        child.mark_launch_attempted('a'*64,'b'*64)
         return 'failed', None
     service = jobs(examples, launch_marker_without_process)
     job = submit(service, examples)

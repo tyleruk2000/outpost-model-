@@ -78,13 +78,13 @@ def test_uncertain_pin_close_never_retries_reused_descriptor(tmp_path,monkeypatc
     finally:real_close(foreign[0])
 
 
-def test_missing_supervisor_is_prospective_not_approved():
+def test_checked_closure_names_the_supervisor_and_admission_hook():
+    # Both former placeholders now exist; the closure is complete, but listing
+    # it still grants nothing: checked_execution needs acceptance and assets.
     m=api();paths=m.source_paths()
-    missing=[p for p in paths if not (m.ROOT/p).is_file()]
-    assert 'examples/standard_tools/qwen_examples/supervision.py' in missing
-    # The admission hook now exists and is part of the checked closure.
-    assert 'server/modellab/fine_tuning/qwen_admission.py' in paths
-    assert 'server/modellab/fine_tuning/qwen_admission.py' not in missing
+    assert [p for p in paths if not (m.ROOT/p).is_file()]==[]
+    for name in ('examples/standard_tools/qwen_examples/supervision.py','server/modellab/fine_tuning/qwen_admission.py'):
+        assert name in paths
 
 
 def test_acceptance_data_root_cannot_be_replaced(tmp_path):

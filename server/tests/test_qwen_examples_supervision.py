@@ -1,0 +1,353 @@
+"""Own-Qwen native supervisor with real sandboxed harmless children (macOS only).
+
+Each test admits a real operation (pending ticket, queued record, heavy lease,
+closed admission, registered composite), stages one role's inputs with dummy
+tokeniser bytes in a temporary data folder, and starts a real child under
+sandbox-exec with the pinned optional interpreter. The children are harmless:
+the real entrypoint, or a small script that reuses it with a stand-in prepare
+step. No model or tokeniser is opened and nothing is downloaded.
+"""
+from contextlib import contextmanager
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+import textwrap
+import time
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+
+from modellab.events import EventBus
+from modellab.fine_tuning import qwen_admission as admission
+from modellab.fine_tuning import qwen_constructor as contracts
+from modellab.fine_tuning import qwen_process as process
+from modellab.fine_tuning.qwen_contracts import ImportRequest, canonical, digest
+from modellab.fine_tuning.qwen_custody import CleanupUnconfirmed, OwnerRegistry, PreparationClock, create_owner
+from modellab.fine_tuning.qwen_data import ExamplesService
+from modellab.fine_tuning.qwen_ledger_io import read_ledger
+from modellab.fine_tuning.qwen_preparation import partition_inputs
+from modellab.training.runs import RunStore
+from modellab.training.worker import TrainingWorker
+from modellab.tuning.chat_ownership import assert_jobs_settled
+from prerequisites import needs_macos_sandbox, OPTIONAL_RUNTIME
+from test_qwen_examples_constructor_binding import source_rows
+from test_qwen_examples_constructor_contract import request
+
+ROOT = Path(__file__).resolve().parents[2]
+TOKENISER_FILES = ('LICENSE', 'README.md', 'config.json', 'generation_config.json', 'merges.txt',
+                   'tokenizer.json', 'tokenizer_config.json', 'vocab.json')
+
+
+@pytest.fixture
+def service(tmp_path):
+    data = tmp_path / 'data'
+    data.mkdir(mode=0o700)
+    worker = TrainingWorker(data, EventBus(), RunStore(data))
+    s = ExamplesService(worker)
+    yield s
+    try:
+        worker.shutdown(timeout=0.01)
+    except RuntimeError:
+        assert getattr(s, 'expected_unsettled', False)
+
+
+def _write(path, raw):
+    path.write_bytes(raw)
+    path.chmod(0o400)
+
+
+def role_input(owned, operation_id, role):
+    group = 'train' if role == 'prepare-train' else 'heldout'
+    rows = partition_inputs(owned.document.rows)[group]
+    info = owned.info
+    receipt = dict(version=1, operation_id=operation_id, group=group, examples_revision=info.revision,
+                   permission_revision=info.permission_revision, effective_private=info.effective_private,
+                   input_sha256=digest(rows), input_bytes=len(canonical(rows)),
+                   rows=[dict(id=r['id'], split=r['split'], source_sha256=digest(r)) for r in rows])
+    return receipt, canonical(rows)
+
+
+def stage(child, owned, operation_id, tokeniser=None):
+    job = Path(child.folder.path)
+    for name in ('input', 'output', 'model'):
+        os.mkdir(job / name, 0o700)
+    receipt, rows = role_input(owned, operation_id, child.role)
+    _write(job / 'input' / 'receipt.json', canonical(receipt))
+    _write(job / 'input' / 'rows.json', rows)
+    for name in TOKENISER_FILES:
+        _write(job / 'model' / name, (Path(tokeniser) / name).read_bytes() if tokeniser else b'stand-in\n')
+
+
+def execution_for(binding):
+    """A CheckedExecution carrying real source hashes; acceptance/asset are stand-ins.
+
+    The positive asset/acceptance issuance is exercised separately with the real
+    model files (test_qwen_examples_tokeniser.py). Here only the supervisor's own
+    use of the execution (inventory, policy pin, interpreter) matters.
+    """
+    from modellab.fine_tuning.qwen_execution import CheckedExecution, Pins, RuntimeInventory, source_paths
+    inventory = {rel: hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
+                 for rel in source_paths() if (ROOT / rel).is_file()}
+    python = OPTIONAL_RUNTIME.resolve()
+    raw = python.read_bytes()
+    checked = CheckedExecution.__new__(CheckedExecution)
+    checked.pins = Pins()
+    checked.binding = binding
+    checked.acceptance = SimpleNamespace(record={'session': 'c' * 32})
+    checked.asset = None
+    checked.runtime = RuntimeInventory(python, ((str(python), hashlib.sha256(raw).hexdigest(), len(raw)),), 'f' * 64)
+    checked.source_inventory = tuple(sorted(inventory.items()))
+    checked.operation_revision = binding.operation_revision
+    checked.recheck = lambda: None
+    return checked
+
+
+HARMLESS = '''
+import os, sys, time
+sys.path.insert(0, {server!r}); sys.path.insert(0, {optional!r})
+from qwen_examples import entrypoint
+variant = {variant!r}
+def prepare(self, group):
+    self.owned.verify_snapshot()
+    if variant == 'exit-early':
+        os._exit(3)
+    if variant == 'hang':
+        time.sleep(60)
+    outcomes = [dict(id=r['id'], split=r['split'], row=None, reason='token_boundary') for r in self.rows]
+    return {{**self._publish('preparation.json', outcomes), 'row_count': len(outcomes)}}
+original_close = entrypoint.PreparationBackend.close
+def close(self):
+    result = original_close(self)
+    if variant == 'grandchild':
+        if os.fork() == 0:
+            os.setsid()
+            time.sleep(1.5)
+            os._exit(0)
+    return result
+def probe(self):
+    if variant == 'bad-probe':
+        return dict(network_errno=2, outside_read_errno=2, outside_write_errno=2)
+    return original_probe(self)
+original_probe = entrypoint.PreparationBackend.probe
+entrypoint.PreparationBackend.prepare = prepare
+entrypoint.PreparationBackend.close = close
+entrypoint.PreparationBackend.probe = probe
+raise SystemExit(entrypoint.cli())
+'''
+
+
+def harmless(tmp_path, variant):
+    folder = tmp_path / 'harmless'
+    folder.mkdir(exist_ok=True)
+    script = folder / f'{variant}.py'
+    script.write_text(HARMLESS.format(server=str(ROOT / 'server'), optional=str(ROOT / 'examples/standard_tools'),
+                                      variant=variant))
+    return script
+
+
+@contextmanager
+def admitted(service, tmp_path, monkeypatch, *, entrypoint=None, seconds_left=None, available=16 * 1024 ** 3):
+    import psutil
+    # The supervisor's parent-memory floors are facts about this Mac at that
+    # moment; harmless children need none of it, so tests state the reading.
+    monkeypatch.setattr(psutil, 'virtual_memory', lambda: SimpleNamespace(available=available))
+    info = service.import_bytes(b'\n'.join(canonical(r) for r in source_rows()),
+        ImportRequest(display_name='Authored', reviewed=True, confirm_private=True, operation_id=str(uuid4())))
+    operation_id = str(uuid4()); reader_id = str(uuid4())
+    lock_dir = tmp_path / 'locks'
+    lock_dir.mkdir(exist_ok=True)
+    original = process._supervisor
+    def loaded(execution):
+        cls = original(execution)
+        # The real loader ran on checked bytes; point this test's copy at a
+        # private lock and, if asked, a harmless child script.
+        cls.__init__.__globals__['LOCK_DIR'] = lock_dir
+        if entrypoint is not None:
+            cls.__init__.__globals__['ENTRYPOINT'] = entrypoint
+        return cls
+    monkeypatch.setattr(process, '_supervisor', loaded)
+    with service.read(info.examples_id, info.revision, confirm_private=True, operation_id=reader_id) as owned:
+        req = request()
+        req.update(operation_id=operation_id, reader_operation_id=reader_id, examples_id=info.examples_id,
+                   examples_revision=info.revision, permission_revision=info.permission_revision)
+        req['inputs'] = contracts.input_bindings(owned, operation_id)
+        revision = contracts.request_revision(req)
+        ticket = service.worker.pending_job_custody(operation_id=operation_id, kind='prepare',
+                                                    job_id=req['job_id'], request_digest=revision)
+        op = {**req, 'request_revision': revision, 'generation': ticket.generation}
+        admission.publish_operation(service.data_dir, op)
+        try:
+            with service.worker.auxiliary_job(operation_id=operation_id, kind='prepare', check_stop=lambda: None) as lease:
+                binding = contracts.OperationBinding(lease, owned, op)
+                record = admission.close_admission(binding)
+                clock = PreparationClock()
+                if seconds_left is not None:
+                    object.__setattr__(clock, 'started', time.monotonic() - 600 + seconds_left)
+                composite = create_owner(binding, OwnerRegistry(), clock)
+                child = composite.begin_child('prepare-train')
+                stage(child, owned, operation_id)
+                files = child.prepare_files()
+                execution = execution_for(binding)
+                yield SimpleNamespace(binding=binding, composite=composite, child=child, files=files,
+                                      execution=execution, owned=owned, path=composite.path)
+                admission.retire_admission(record)
+                lease.confirm_teardown()
+        finally:
+            ticket.seal_no_native()
+            if ticket._lease is None or ticket._lease.finished.is_set():
+                ticket.finish()
+
+
+def settle(job, native):
+    for _ in range(200):
+        try:
+            native.finish_after_launch()
+            break
+        except CleanupUnconfirmed:
+            if native.cleanup_failed:
+                raise
+            time.sleep(0.05)
+    job.child.finish_after_exit()
+    assert job.child.settled()
+    job.composite.finish('failed')
+    assert job.composite.settled()
+
+
+@needs_macos_sandbox
+def test_real_entrypoint_starts_sandboxed_probes_and_closes(service, tmp_path, monkeypatch):
+    order = []
+    real_popen = subprocess.Popen
+    def popen(*args, **kwargs):
+        order.append(('popen', (Path(kwargs['cwd']).parent / 'prepare-train-launch.json').is_file()))
+        return real_popen(*args, **kwargs)
+    monkeypatch.setattr(subprocess, 'Popen', popen)
+    with admitted(service, tmp_path, monkeypatch) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        # The durable marker existed when Popen ran; the probe saw the refusals.
+        assert order == [('popen', True)]
+        backend = native.backend
+        assert backend.launch_state == 'launched' and set(backend.probe.values()) <= {1, 13}
+        assert (job.path / 'outside-sentinel').read_bytes() == backend.__class__.__init__.__globals__['SENTINEL_BYTES']
+        assert backend.command('close', {})['bytes'] > 0
+        settle(job, native)
+        assert not (job.path / 'outside-sentinel').exists()
+        result = read_ledger(job.path, job.binding.operation, require_admission=True)
+        assert result['outcome'] == 'failed' and result['roles_settled'] == 1
+        receipt = (Path(job.child.native_owners[0].files.path) / 'supervisor.json').read_bytes()
+        assert b'"return_code":0' in receipt and b'"commands_completed":false' in receipt
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_harmless_child_command_and_output_path_completes(service, tmp_path, monkeypatch):
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'omit')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        outcomes = native.run()
+        rows = partition_inputs(job.owned.document.rows)['train']
+        assert [o['id'] for o in outcomes] == [r['id'] for r in rows]
+        assert native.commands_completed and native.output_sha256 is not None
+        settle(job, native)
+        assert job.child.terminal['return_code'] == 0
+        assert job.child.successful
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_child_that_exits_before_replying_is_reaped_and_recorded(service, tmp_path, monkeypatch):
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'exit-early')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        with pytest.raises(ValueError, match='worker_failed'):
+            native.run()
+        settle(job, native)
+        assert job.child.terminal['return_code'] == 3 and not job.child.successful
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_whole_attempt_deadline_kills_the_owned_group(service, tmp_path, monkeypatch):
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'hang'), seconds_left=3) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        started = time.monotonic()
+        with pytest.raises(ValueError, match='worker_failed'):
+            native.run()
+        assert time.monotonic() - started < 10
+        settle(job, native)
+        assert job.child.terminal['return_code'] == -9
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_descendant_holding_the_inherited_lock_delays_settlement(service, tmp_path, monkeypatch):
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'grandchild')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        native.run()
+        with pytest.raises(CleanupUnconfirmed):
+            native.finish_after_launch()
+        assert not native.cleanup_failed and not native.settled()
+        assert not native.backend.process_settled()
+        settle(job, native)
+        assert job.child.successful
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_probe_without_refusals_fails_the_constructor_after_launch(service, tmp_path, monkeypatch):
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'bad-probe')) as job:
+        with pytest.raises(ValueError):
+            process.open_preparation(job.child, job.execution, job.files)
+        native = job.child.native_owners[0]
+        assert job.child.launch_attempted and native.backend.launch_state == 'launched'
+        settle(job, native)
+        assert not job.child.successful
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_memory_floor_refuses_before_the_marker_and_settles_without_launch(service, tmp_path, monkeypatch):
+    with admitted(service, tmp_path, monkeypatch, available=1024 ** 3) as job:
+        with pytest.raises(RuntimeError, match='insufficient_parent_memory'):
+            process.open_preparation(job.child, job.execution, job.files)
+        native = job.child.native_owners[0]
+        assert not job.child.launch_attempted and native.settled_without_launch()
+        assert not (job.path / 'outside-sentinel').exists()
+        job.child.finish_without_launch()
+        assert job.child.terminal['outcome'] == 'registered_without_launch'
+        job.composite.finish('failed')
+        assert job.composite.settled()
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_popen_failure_after_the_marker_stays_unresolved(service, tmp_path, monkeypatch):
+    service.expected_unsettled = True
+    def refuse(*args, **kwargs):
+        raise OSError('no process handle')
+    monkeypatch.setattr(subprocess, 'Popen', refuse)
+    with pytest.raises(RuntimeError):
+        with admitted(service, tmp_path, monkeypatch) as job:
+            with pytest.raises(OSError):
+                process.open_preparation(job.child, job.execution, job.files)
+            native = job.child.native_owners[0]
+            assert native.backend.launch_state == 'unknown'
+            with pytest.raises(RuntimeError):
+                native.finish_after_launch()
+            with pytest.raises(CleanupUnconfirmed):
+                job.child.finish_after_exit()
+            with pytest.raises(CleanupUnconfirmed):
+                job.composite.finish('failed')
+    from modellab.errors import LabError
+    with pytest.raises(LabError):
+        assert_jobs_settled(service.data_dir)
+
+
+def test_entrypoint_refuses_to_run_unsandboxed(tmp_path):
+    """The real entrypoint, started without the sandbox, reads nothing and exits 70."""
+    outside = tmp_path / 'outside-sentinel'
+    outside.write_bytes(b'unchanged')
+    completed = subprocess.run([sys.executable, '-I', str(ROOT / 'examples/standard_tools/qwen_examples/entrypoint.py'), '0'],
+                               cwd=tmp_path, env={'PATH': '/usr/bin:/bin'}, input=b'', capture_output=True, timeout=30)
+    assert completed.returncode == 70 and completed.stdout == b''
+    assert outside.read_bytes() == b'unchanged'

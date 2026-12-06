@@ -122,7 +122,7 @@ class ChildOwner:
         self.store=None;self.folder=None;self.native=None;self._native_owners=[];self._files=[]
         self.initialised=False;self.intent_durable=False;self.binding_durable=False
         self.constructing=True;self.launch_attempted=False;self.launch_durable=False
-        self.binding=None;self.terminal=None;self.cleanup_failed=False;self.ledger_closed=False
+        self.binding=None;self.terminal=None;self.cleanup_failed=False;self.ledger_closed=False;self.launch_record=None
         try:
             self.store=LedgerFiles.__new__(LedgerFiles)
             LedgerFiles.__init__(self.store,parent.path,parent.operation)
@@ -183,16 +183,58 @@ class ChildOwner:
         PreparationFiles.__init__(files,self.folder.path,self.role,self.parent.operation['operation_id'],self.parent.check_active)
         return files
 
-    def mark_launch_attempted(self):
+    def mark_launch_attempted(self,plan_revision,profile_revision):
+        """Durable pre-Popen marker naming the persisted launch plan and profile."""
         self.parent.check_active()
         require(self.initialised and self.binding_durable and not self.constructing
                 and self.binding is not None and not self.launch_attempted and not self.cleanup_failed)
+        require(all(type(v) is str and len(v)==64 and set(v)<=set('0123456789abcdef') for v in (plan_revision,profile_revision)))
         # Set before durable write: any partial marker outcome is conservative.
         self.launch_attempted=True
         record=dict(version=1,owner_id=self.parent.owner_id,claim_sha256=digest(self.parent.claim),
-                    binding_sha256=digest(self.binding),role=self.role,launch_attempted=True)
+                    binding_sha256=digest(self.binding),role=self.role,launch_attempted=True,
+                    plan_revision=plan_revision,profile_revision=profile_revision)
         self.store.write(self.role+'-launch.json',record,check=self.parent.check_active)
-        self.launch_durable=True
+        self.launch_record=record;self.launch_durable=True
+
+    def finish_after_exit(self):
+        """Role terminal for a launched child, after confirmed process settlement.
+
+        The one concrete native owner must have closed its work resources and its
+        supervisor must hold the durable exit receipt through its own ledger
+        handle. The terminal is written before those last handles close.
+        """
+        from .qwen_process import NativeOwner
+        if self.cleanup_failed:raise CleanupUnconfirmed(self.parent)
+        if self.settled():return
+        natives=self.native_owners
+        if (not self.initialised or not self.binding_durable or self.constructing or not self.launch_attempted
+                or not self.launch_durable or len(natives)!=1 or type(natives[0]) is not NativeOwner
+                or natives[0].child is not self or not natives[0].closed or natives[0].cleanup_failed):
+            raise CleanupUnconfirmed(self.parent)
+        native=natives[0];backend=native.backend
+        if backend is None or type(backend) is not native.backend_type or not backend.process_settled():
+            raise CleanupUnconfirmed(self.parent)
+        try:
+            _owned(self.parent.binding);self.store.recheck();self.folder.recheck()
+            receipt=backend.receipt()
+            require(receipt['role']==self.role and receipt['plan_revision']==self.launch_record['plan_revision']
+                    and receipt['profile_revision']==self.launch_record['profile_revision']
+                    and receipt['commands_completed'] is native.commands_completed
+                    and receipt['output_sha256']==native.output_sha256)
+            for files in self.files:files.close()
+            self.folder.close();self.folder=None
+            terminal=dict(version=1,owner_id=self.parent.owner_id,claim_sha256=digest(self.parent.claim),
+                intent_sha256=digest(self.intent),binding_sha256=digest(self.binding),role=self.role,
+                outcome='child_exited',constructor_finished=True,launch_attempted=True,
+                return_code=receipt['return_code'],supervisor_sha256=digest(receipt),native_lock_released=True,
+                watchdog_joined=True,work_descriptors_closed=True,ledger_handles_pending=True)
+            self.native=None
+            self.store.write(self.role+'-terminal.json',terminal)
+            backend.close_ledger()
+            self.store.close();self.ledger_closed=True;self.terminal=terminal
+        except BaseException:
+            self.cleanup_failed=True;raise
 
     def finish_without_launch(self):
         if self.cleanup_failed:raise CleanupUnconfirmed(self.parent)

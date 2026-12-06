@@ -64,3 +64,44 @@ def test_cli_requires_interpreter_isolation_before_descriptor_access(monkeypatch
     monkeypatch.setattr(m,'sys',SimpleNamespace(flags=SimpleNamespace(isolated=0)))
     monkeypatch.setattr(m,'main',lambda *a,**kw:pytest.fail('Nonisolated CLI reached main'))
     assert m.cli()==70
+
+
+def test_probe_refuses_before_any_network_or_path_access_when_unsandboxed(tmp_path,monkeypatch):
+    m=api();import socket
+    monkeypatch.setattr(m,'sandboxed',lambda:False)
+    monkeypatch.setattr(socket,'socket',lambda *a,**k:pytest.fail('Unsandboxed probe reached the network'))
+    owned=type('Owned',(),{'path':tmp_path/'job'})()
+    with pytest.raises(ValueError,match='guard_probe_failed'):m.PreparationBackend(owned,[]).probe()
+    assert list(tmp_path.iterdir())==[]
+
+
+@pytest.mark.parametrize('present',[True,False])
+def test_probe_only_opens_the_sentinel_and_never_creates_or_writes_it(tmp_path,monkeypatch,present):
+    # Pretend the kernel check passed in an unguarded process: the network probe
+    # is refused by a stand-in, so the sentinel probes run for real and must fail
+    # without creating, truncating or writing anything.
+    m=api();import errno,socket
+    monkeypatch.setattr(m,'sandboxed',lambda:True)
+    class Refused:
+        def __enter__(self):return self
+        def __exit__(self,*_):pass
+        def connect(self,_):raise PermissionError(errno.EPERM,'refused')
+    monkeypatch.setattr(socket,'socket',lambda *a,**k:Refused())
+    sentinel=tmp_path/'outside-sentinel'
+    if present:sentinel.write_bytes(b'unchanged')
+    before=sentinel.stat() if present else None
+    owned=type('Owned',(),{'path':tmp_path/'job'})()
+    with pytest.raises(ValueError,match='guard_probe_failed'):m.PreparationBackend(owned,[]).probe()
+    if present:
+        after=sentinel.stat()
+        assert sentinel.read_bytes()==b'unchanged' and (after.st_size,after.st_mtime_ns)==(before.st_size,before.st_mtime_ns)
+    else:assert not sentinel.exists()
+
+
+def test_cli_refuses_an_isolated_but_unsandboxed_interpreter(monkeypatch):
+    m=api()
+    from types import SimpleNamespace
+    monkeypatch.setattr(m,'sys',SimpleNamespace(flags=SimpleNamespace(isolated=1),platform='darwin'))
+    monkeypatch.setattr(m,'sandboxed',lambda:False)
+    monkeypatch.setattr(m,'main',lambda *a,**kw:pytest.fail('Unsandboxed CLI reached main'))
+    assert m.cli()==70

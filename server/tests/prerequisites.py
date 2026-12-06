@@ -57,3 +57,23 @@ def _local_ollama_model(model: str) -> str | None:
 # The model the thinking lesson was checked with (`modellab/thinking/template.py`).
 _OLLAMA_REASON = _local_ollama_model("qwen3:0.6b")
 needs_local_ollama_qwen3 = pytest.mark.skipif(_OLLAMA_REASON is not None, reason=_OLLAMA_REASON or "")
+
+# The macOS Seatbelt wrapper every guarded native child runs under. Tests that start
+# a real sandboxed child (with harmless code) need it and the optional runtime.
+SANDBOX_EXEC = Path("/usr/bin/sandbox-exec")
+
+needs_macos_sandbox = pytest.mark.skipif(
+    platform.system() != "Darwin" or not SANDBOX_EXEC.is_file() or not OPTIONAL_RUNTIME.is_file(),
+    reason="needs macOS sandbox-exec and the optional standard-tools runtime "
+    "(examples/standard_tools/.venv) to start a real sandboxed child",
+)
+
+# An already verified local copy of the approved Qwen3-0.6B tokeniser files, named by
+# the same variable the chat-tuning example tests read. Tests open it read-only.
+QWEN_BUNDLE_VARIABLE = "MODELLAB_TEST_QWEN_BUNDLE"
+
+needs_qwen_tokeniser = pytest.mark.skipif(
+    not __import__("os").environ.get(QWEN_BUNDLE_VARIABLE),
+    reason="needs MODELLAB_TEST_QWEN_BUNDLE naming a verified local Qwen3-0.6B bundle "
+    "(its tokeniser files are read, never changed)",
+)

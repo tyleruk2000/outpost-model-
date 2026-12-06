@@ -85,6 +85,29 @@ class NativeOwner:
         except BaseException:
             self.cleanup_failed=True;raise
 
+    def finish_after_launch(self):
+        """Confirm a launched child's teardown, then close its work resources.
+
+        Retryable (CleanupUnconfirmed, not sticky) while the supervisor still
+        waits for exit, watchdog or inherited-lock confirmation. Any other
+        failure is sticky. A launch whose process handle was never returned can
+        never be finished here; it stays retained until outside reconciliation.
+        """
+        require(not getattr(self,'constructing',True) and self.child.launch_attempted)
+        if self.cleanup_failed:raise CleanupUnconfirmed(self.child.parent)
+        if self.closed:return
+        backend=self.backend
+        if backend is None or type(backend) is not self.backend_type:raise CleanupUnconfirmed(self.child.parent)
+        try:
+            confirmed=backend.finish(commands_completed=self.commands_completed,output_sha256=self.output_sha256)
+        except BaseException:
+            self.cleanup_failed=True;raise
+        if confirmed is not True:raise CleanupUnconfirmed(self.child.parent)
+        try:
+            self.files.close();self.execution.close();self.closed=True
+        except BaseException:
+            self.cleanup_failed=True;raise
+
     def settled_without_launch(self):
         return (not getattr(self,'constructing',True) and getattr(self,'closed',False)
             and not getattr(self,'cleanup_failed',True) and not self.child.launch_attempted
