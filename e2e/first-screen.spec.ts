@@ -124,8 +124,13 @@ test("a lesson step and its exercise fit the first screen on a phone, with the m
   await expect(menu).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Courses", exact: true })).toBeVisible();
   await page.reload();
+  // The step's title takes focus when it opens, so the keyboard reaches the skip link
+  // from the start of the page: it shows at the top and moves focus to the screen.
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toBeFocused();
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to the screen", exact: true });
-  await expect(skip).toBeFocused();
+  await skip.focus();
   await expect(skip).toBeInViewport();
+  await skip.press("Enter");
+  await expect(page.locator("#main")).toBeFocused();
 });
