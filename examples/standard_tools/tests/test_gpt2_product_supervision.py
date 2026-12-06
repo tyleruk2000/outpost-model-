@@ -471,3 +471,37 @@ def test_disk_pressure_stop_carries_the_numbers(tmp_path,monkeypatch):
         with pytest.raises(ValueError) as caught:worker._check_disk()
         assert caught.value.gpt2_reason=={'cause':'storage','measure':'disk_free','limit_bytes':module.MIN_WRITE_FREE,'observed_bytes':GIB}
     finally:worker.abort()
+
+
+def test_memory_falling_between_the_health_check_and_the_floor_check_of_a_running_attempt_says_stopped(tmp_path,monkeypatch):
+    """A running attempt's floor is the running limit: falling below it is a stop, not 'not started'."""
+    from types import SimpleNamespace
+    from gpt2_product import supervision as module
+    worker,writes=recording_worker(tmp_path)
+    worker._admission_floor=module.POLICY['parent_available_stop_below_bytes'];worker._within_running_attempt=True
+    import sys as _sys
+    # Above the running limit for the health check (and the watchdog), below it at the floor check in command().
+    def reading():
+        return SimpleNamespace(available=int(3.5*GIB) if _sys._getframe(1).f_code.co_name=='command' else 5*GIB)
+    monkeypatch.setattr(module.psutil,'virtual_memory',reading)
+    try:
+        with pytest.raises(RuntimeError) as caught:worker.command('restore',{})
+        assert writes==[]
+        assert caught.value.gpt2_reason=={'cause':'memory_stopped','limit_bytes':4*GIB,'available_bytes':int(3.5*GIB)}
+    finally:worker.abort()
+
+
+def test_the_storage_check_is_the_last_check_before_the_launch_marker():
+    """A file placed while the sources are hashed must be seen before the child starts:
+    the attempt storage is checked after the source and stop checks, then the marker, then Popen."""
+    import ast,inspect,textwrap
+    from gpt2_product.supervision import ProductWorker
+    source=textwrap.dedent(inspect.getsource(ProductWorker.__init__))
+    body=source[source.index('self._capture_staged_inputs()'):source.index('self.process=subprocess.Popen(')]
+    order=[line.strip() for line in body.splitlines() if line.strip() and not line.strip().startswith('#')]
+    marker=next(i for i,line in enumerate(order) if 'mark_launch_attempted' in line)
+    storage=next(i for i,line in enumerate(order) if '_attempt_storage.check()' in line)
+    sources=next(i for i,line in enumerate(order) if 'checked_sources()' in line)
+    stop=next(i for i,line in enumerate(order) if line=='self.check_stop()')
+    assert sources<stop<storage==marker-1, order
+    ast.parse(source)

@@ -571,6 +571,19 @@ def require_fresh_stage(journal,stage,active_token=None):
         raise ValueError('Prior stage admission is unresolved; do not replay')
 
 
+def expected_deadline_error(prefix,budget):
+    """The error the run must report when the attempt's budget ends while paused after
+    saving `prefix`: the deadline, its length, and the last saved step that is kept."""
+    if not prefix:raise ValueError('A paused deadline proof needs a saved state')
+    seconds=budget['deadline_monotonic']-budget['started_monotonic']
+    if type(seconds) not in (int,float) or seconds<=0 or seconds!=int(seconds):raise ValueError('Attempt budget length differs')
+    seconds=int(seconds);length=f'{seconds//60}-minute' if not seconds%60 else f'{seconds}-second'
+    step=max(int(key) for key in prefix)
+    return {'code':'gpt2_deadline',
+            'message':f'Stopped: this attempt reached its {length} time limit. Saved states up to step {step} are kept.',
+            'hint':'Continue starts a new attempt with a new time limit.'}
+
+
 def deadline_case(work):
     require_fresh_stage(work.journal,'deadline',getattr(work,'stage_token',None))
     if work.journal.latest('fault-run') is not None or work.journal.latest('start-intent') is not None:raise ValueError('Deadline Start already recorded; never replay a new child')
@@ -596,8 +609,11 @@ def deadline_case(work):
         time.sleep(min(5,max(.125,end-time.monotonic())))
     terminal,after=_terminal(work,binding,prefix)
     if terminal['status']!='failed' or after!=prefix:raise ValueError('Deadline did not preserve exact paused prefix')
-    work.journal.append('deadline-observed',{'run':terminal,'prefix':after,'budget':attempt['budget'],
-        'scope':'Observed unchanged deadline elapsed, terminal failure and preserved prefix. Deadline cause is an inference from the frozen pause-health path unless an actual diagnostic confirms it.'})
+    expected=expected_deadline_error(prefix,attempt['budget'])
+    if terminal.get('error')!=expected:raise ValueError('The run did not report the deadline and the kept saved step')
+    work.journal.append('deadline-observed',{'run':terminal,'prefix':after,'budget':attempt['budget'],'error':terminal['error'],
+        'scope':'Observed unchanged deadline elapsed, terminal failure, preserved prefix, and the product\'s deadline reason naming '
+                'the attempt\'s time limit and the last kept step, as the screen shows it.'})
 
 
 def resource_case(work):

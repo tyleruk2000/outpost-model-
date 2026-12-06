@@ -572,3 +572,42 @@ def test_forced_stage_refuses_a_live_child_or_a_graceful_exit(tmp_path,monkeypat
         assert work.journal.latest('forced-observed') is None
     finally:
         if child.poll() is None:child.kill();child.wait()
+
+
+def test_live_segment_child_finds_only_the_live_worker_of_the_named_segment(tmp_path):
+    """Exercised against real processes: harmless sleeping children of this test, whose command
+    lines name their job folder and gpt2_product/worker.py as the guarded worker's does."""
+    import os,subprocess,time
+    from types import SimpleNamespace
+    a=module();operation='op';work=SimpleNamespace(data=tmp_path,server=SimpleNamespace(process=SimpleNamespace(pid=os.getpid())))
+    def job(name,*,restore_step,run_id='run_a',mode='train',settled=False):
+        folder=tmp_path/'gpt2-work'/operation/name;folder.mkdir(parents=True)
+        (folder/'launch.json').write_text(json.dumps({'operation':{'mode':mode,'restore_step':restore_step,'training':{'run_id':run_id}}}))
+        if settled:(folder/'supervisor.json').write_text('{}')
+        return folder
+    jobs=[job('gpt2-worker-settled',restore_step=1,settled=True),job('gpt2-worker-other-step',restore_step=2),
+          job('gpt2-worker-other-run',restore_step=1,run_id='run_b'),job('gpt2-worker-compare',restore_step=1,mode='compare'),
+          job('gpt2-worker-live',restore_step=1)]
+    children=[subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)',str(folder),'gpt2_product/worker.py'])
+              for folder in jobs]
+    try:
+        time.sleep(.2)
+        child,found=a._live_segment_child(work,'run_a',operation,1)
+        assert found==jobs[-1] and child.pid==children[-1].pid
+        assert a._live_segment_child(work,'run_a',operation,3)==(None,None)
+        children[-1].kill();children[-1].wait()
+        assert a._live_segment_child(work,'run_a',operation,1)==(None,None)
+    finally:
+        for process in children:
+            process.kill();process.wait()
+
+
+def test_the_deadline_stage_expects_the_reason_and_the_kept_step_the_screen_shows():
+    a=module();prefix={'0':{},'1':{},'2':{},'3':{},'4':{},'5':{}}
+    budget={'session_id':'a'*32,'started_monotonic':100.,'deadline_monotonic':1000.}
+    assert a.expected_deadline_error(prefix,budget)=={'code':'gpt2_deadline',
+        'message':'Stopped: this attempt reached its 15-minute time limit. Saved states up to step 5 are kept.',
+        'hint':'Continue starts a new attempt with a new time limit.'}
+    with pytest.raises(ValueError):a.expected_deadline_error({},budget)
+    with pytest.raises(ValueError):a.expected_deadline_error(prefix,{**budget,'deadline_monotonic':100.})
+

@@ -3,6 +3,8 @@
 The supervisor puts a bounded `gpt2_reason` on the exception it raises; the attempt adds
 the last committed step. Structural doubles only: no model, guarded runtime or approval.
 """
+from pathlib import Path
+
 import pytest
 
 from test_gpt2_training import admitted_service  # noqa: F401
@@ -280,3 +282,78 @@ def test_a_continue_refused_for_storage_before_its_first_segment_names_the_saved
     assert info['code']=='gpt2_storage_stopped', info
     assert info['message'].startswith('Not started: this attempt’s files would take ')
     assert info['hint']=='Saved states up to step 1 are kept. Continue starts a new attempt with its own working files.'
+
+
+# The supervisor's constructor (examples/standard_tools/gpt2_product/supervision.py): its own memory check.
+
+class _Storage:
+    """Stands in for AttemptStorage (its type is checked): records each check."""
+    def __init__(self,lease,path,calls):self.lease=lease;self.operation=type('Held',(),{'path':path})();self.calls=calls
+    def check(self,**extra):self.calls.append(('storage',extra))
+
+
+def _constructor(tmp_path,monkeypatch,*,gib,running,calls=None):
+    """ProductWorker's real constructor up to its memory check, on doubles for the platform,
+    hardware, sources and interpreter; a train operation with no input files."""
+    import sys as _sys
+    from types import SimpleNamespace
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]/'examples'/'standard_tools'))
+    from gpt2_product import supervision as module
+    from modellab.fine_tuning import gpt2_attempt_storage
+    calls=[] if calls is None else calls
+    expected=module.POLICY['platform']
+    monkeypatch.setattr(module.platform,'system',lambda:expected['system'])
+    monkeypatch.setattr(module.platform,'machine',lambda:expected['machine'])
+    monkeypatch.setattr(module.platform,'mac_ver',lambda:(expected['mac_version'],('','',''),''))
+    monkeypatch.setattr(module.subprocess,'check_output',lambda *a,**k:expected['hardware']+'\n')
+    monkeypatch.setattr(module,'checked_sources',lambda:(calls.append(('sources',None)),'c'*64)[1])
+    monkeypatch.setattr(module,'OPTIONAL_PYTHON',Path(_sys.executable))
+    monkeypatch.setattr(module,'validate_operation',lambda operation:operation)
+    monkeypatch.setattr(gpt2_attempt_storage,'AttemptStorage',_Storage)
+    monkeypatch.setattr(module.psutil,'virtual_memory',lambda:SimpleNamespace(available=int(gib*GIB)))
+    lease=SimpleNamespace(assert_active=lambda:None)
+    return module.ProductWorker(SimpleNamespace(records=[]),job_parent=tmp_path,lease=lease,check_stop=lambda:None,
+        operation={'mode':'train','files':{}},inputs={},session_budget=_LiveBudget(module),
+        attempt_storage=_Storage(lease,tmp_path,calls),within_running_attempt=running)
+
+
+def _LiveBudget(module):
+    import time
+    now=time.monotonic()
+    return module.SessionBudget('a'*32,now,now+900)
+
+
+@pytest.mark.parametrize('running,kind,reason',[
+    (False,'LaunchMemoryRefused',{'cause':'memory_not_started','needed_bytes':8*GIB,'available_bytes':int(7.5*GIB)}),
+    (True,'LaunchMemoryStopped',{'cause':'memory_stopped','limit_bytes':4*GIB,'available_bytes':int(3.5*GIB)}),
+])
+def test_the_constructor_refuses_below_its_floor_with_the_named_reason(tmp_path,monkeypatch,running,kind,reason):
+    gib=3.5 if running else 7.5
+    with pytest.raises(ValueError) as caught:_constructor(tmp_path,monkeypatch,gib=gib,running=running)
+    assert type(caught.value).__name__==kind and caught.value.gpt2_reason==reason
+    assert not list(tmp_path.iterdir())
+
+
+def test_a_running_attempt_launches_above_the_running_limit_but_below_the_open_floor(tmp_path,monkeypatch):
+    """6 GiB is enough for a later segment of a running attempt (it gets past the memory check)."""
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]/'examples'/'standard_tools'))
+    from gpt2_product import supervision as module
+    def stop(*args,**kwargs):raise RuntimeError('past the memory check')
+    monkeypatch.setattr(module,'require_free',stop)
+    with pytest.raises(RuntimeError,match='past the memory check'):_constructor(tmp_path,monkeypatch,gib=6,running=True)
+
+
+def test_the_acceptance_runner_expects_exactly_what_the_server_writes_for_a_paused_deadline(monkeypatch):
+    """examples/standard_tools/gpt2_product/acceptance_faults.py deadline_case and failure_info agree."""
+    import sys
+    from modellab.fine_tuning.gpt2_training import drive_gpt2, failure_info
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]/'examples'/'standard_tools'))
+    monkeypatch.delitem(sys.modules,'gpt2_product.acceptance_faults',raising=False)
+    from gpt2_product.acceptance_faults import expected_deadline_error
+    budget=_session_deadline()
+    class Execution:
+        step=5;identity={'goal':40};_admitted=True
+        def pause_health(self):budget.check(now=901.)
+        def advance(self):raise AssertionError('not reached')
+    with pytest.raises(BaseException) as caught:drive_gpt2(_PausedRun(),Execution())
+    assert failure_info(caught.value)==expected_deadline_error({str(n):{} for n in range(6)},budget.as_dict())

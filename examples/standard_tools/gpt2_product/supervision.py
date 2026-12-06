@@ -333,6 +333,7 @@ class ProductWorker:
         # is held only to parent_available_stop_below_bytes (4 GiB), checked
         # before each command and by the watchdog every sample interval.
         self._admission_floor=POLICY['parent_available_stop_below_bytes' if within_running_attempt else 'minimum_parent_available_bytes_before_open']
+        self._within_running_attempt=within_running_attempt
         self.operation=validate_operation(operation) if operation is not None else None
         if self.operation is not None:
             if not isinstance(session_budget,SessionBudget):raise ValueError('An unchanged parent session budget is required')
@@ -395,9 +396,11 @@ class ProductWorker:
             self._job_anchor.write('launch.json',raw)
             env=runtime_environment(self.job)
             self._capture_staged_inputs()
-            if self._attempt_storage is not None:self._attempt_storage.check()
             if checked_sources()!=self.source_revision:raise ValueError('Trusted GPT2 source changed before launch')
             self.check_stop()
+            # Last, after the slow source hashing: a file placed meanwhile is counted
+            # before the child exists. Every fallible check precedes the launch marker.
+            if self._attempt_storage is not None:self._attempt_storage.check()
             if state is not None:state.mark_launch_attempted()
             # Inline (-p), not by path (-f): nothing is read from disk between
             # building the profile and sandbox-exec applying it. profile.sb is
@@ -624,6 +627,9 @@ class ProductWorker:
                     floor=getattr(self,'_admission_floor',contract.RESOURCE_POLICY['minimum_parent_available_bytes_before_open'])
                     free_memory=psutil.virtual_memory().available
                     if free_memory<floor:
+                        # A running attempt's floor is the running limit: falling below
+                        # it after the health check is a stop, as it would be a moment later.
+                        if getattr(self,'_within_running_attempt',False):raise MemoryStopped(limit=floor,available=free_memory)
                         raise MemoryRefused('insufficient parent available memory before model open',needed=floor,available=free_memory)
                 frame=encode(command,payload,self.sequence)
                 if len(frame)>8192:raise ValueError('request bound')

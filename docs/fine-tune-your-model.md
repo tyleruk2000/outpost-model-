@@ -320,7 +320,8 @@ passed for one source identity. The steps follow the review of 6 December 2026.
    `<installation>/server`.
 3. Print the four identity values:
    `cd <installation>/server && .venv/bin/python -c "from modellab.fine_tuning.gpt2_assets import GuardedExecutor; from modellab.fine_tuning.gpt2_runtime import _snapshot; print(_snapshot(GuardedExecutor(), lambda: None)[1])"`.
-   The source identity must be the one the acceptance ran against.
+   The source identity must be the one the acceptance ran against. Use the values
+   this command prints, not ones copied from a report or from these notes.
 4. Write the approval receipt: JSON with exactly the keys `schema_version` (the
    number 1, not a string), `policy_sha256`, `worker_source_revision`,
    `runtime_revision`, `guard_policy_revision` (the four values above),
@@ -328,7 +329,17 @@ passed for one source identity. The steps follow the review of 6 December 2026.
    (the number 40), `acceptance_report_sha256` and `independent_review_sha256`. It
    must be at most 16,384 bytes, have no repeated key, have one name only (no hard
    link), be owned by the lab's account, and not be writable by group or others:
-   run `chmod 600` on it.
+   run `chmod 600` on it. The command in step 3 prints different names for the
+   same four values; put each under the receipt's name
+   (`gpt2_activation.py matches_authority`):
+
+   | The command prints | The receipt's key |
+   |---|---|
+   | `policy_revision` | `policy_sha256` |
+   | `source_revision` | `worker_source_revision` |
+   | `runtime_revision` | `runtime_revision` |
+   | `guard_revision` | `guard_policy_revision` |
+
 5. Stop the lab that is running (the usual one on port 8321), then start it from the
    installation:
    `MODELLAB_DATA=<data> MODELLAB_GPT2_APPROVAL_FILE=<receipt> MODELLAB_GPT2_SOURCES_FILE=<sources> <installation>/scripts/start.sh`.
