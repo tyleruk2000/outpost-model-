@@ -44,7 +44,8 @@ export function processorNote(logical: number | null, physical: number | null, t
       : "100% is every one of the machine's hardware threads busy all the time.";
   if (torchThreads === null || logical === null) return machine;
   const ceiling = Math.min(100, (torchThreads / logical) * 100);
-  return `${machine} PyTorch computes with ${formatCount(torchThreads)} threads, so a run that keeps them all busy shows about ${formatCount(Math.round(ceiling))}%.`;
+  const threads = torchThreads === 1 ? "1 thread, so a run that keeps it busy" : `${formatCount(torchThreads)} threads, so a run that keeps them all busy`;
+  return `${machine} PyTorch computes with ${threads} shows about ${formatCount(Math.round(ceiling))}%.`;
 }
 
 /** One point per reading that has the figure `read` picks, in `divisor`s of it. */

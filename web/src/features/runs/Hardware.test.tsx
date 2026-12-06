@@ -130,6 +130,9 @@ describe("mergeHardware", () => {
     );
     expect(processorNote(4, 4, null)).toBe("100% is all 4 of this machine's hardware threads busy all the time.");
     expect(processorNote(null, null, 2)).toBe("100% is every one of the machine's hardware threads busy all the time.");
+    expect(processorNote(12, 12, 1)).toBe(
+      "100% is all 12 of this machine's hardware threads busy all the time. PyTorch computes with 1 thread, so a run that keeps it busy shows about 8%.",
+    );
   });
 
   it("works out the summary so far like the server does", () => {

@@ -11,6 +11,9 @@ import { TableScroll } from "../../components/TableScroll";
 import { TokenStrip, visibleText } from "../../components/TokenStrip";
 import { modelPath, percentage, type ContinuationEvent, type Draw, type Inspection, type Limits, type Model } from "./api";
 
+/** How many times, in words for one: "once", "2 times". */
+const times = (count: number) => count === 1 ? "once" : `${count} times`;
+
 function CountResult({ result, model }: { result: Inspection; model: Model }) {
   const [picked, setPicked] = useState<number>();
   const chosen = picked === undefined ? undefined : result.candidates[picked];
@@ -45,7 +48,7 @@ function CountResult({ result, model }: { result: Inspection; model: Model }) {
     }))} />
     <p role="status">Selected {token} (ID {candidate.id}) · count {candidate.count} · {percentage(candidate.probability)}</p>
     <LearningFlow label={`Chance of ${token} (ID ${candidate.id})`} steps={[
-      { visual: "lookup", label: "Count the observations", detail: `This token followed the history ${candidate.count} times out of ${result.row_total} observed next tokens.`,
+      { visual: "lookup", label: "Count the observations", detail: `This token followed the history ${times(candidate.count)} out of ${result.row_total} observed next tokens.`,
         why: "A token can be common overall yet rare after these particular pieces." },
       { visual: "adjust", label: "Give every token a share", detail: `For this token: ${candidate.count} + ${result.alpha} = ${numerator}. For the whole row: ${result.row_total} + ${result.alpha} × ${result.vocab_size} = ${result.denominator}.`,
         why: "A token never seen after this history can still come next. The added share gives it a chance." },
@@ -66,7 +69,7 @@ function CountResult({ result, model }: { result: Inspection; model: Model }) {
       how={`Each row is a vocabulary piece. Count means how often it followed this history. Bar width is its chance after adding smoothing, with full width equal to 100%. Showing ${result.candidates.length} of ${result.vocab_size} vocabulary entries.`}
       why="Comparing two counts uses one saved row. Change the prompt’s ending and choose Inspect counts to try a different row."
       notice={result.row_total === 0 ? `No matching history was observed. All ${result.vocab_size} tokens tie; the first row is not a learned favourite.`
-        : `The selected piece occurred ${candidate.count} times after this history. Smoothing adds a small allowance before the probability calculation above.`}
+        : `The selected piece occurred ${times(candidate.count)} after this history. Smoothing adds a small allowance before the probability calculation above.`}
       source={<>Model <code>{model.id}</code> counted the training split of “{model.dataset_name}”. Its frozen tokeniser is <code>{model.tokeniser_id}</code>; validation text was held back from these counts.</>}
       limits="These are fitted next-piece probabilities, not answer accuracy or retrieval relevance. Changing generation temperature changes draws, not the saved counts. Equal counts are ordered by token ID."
     />

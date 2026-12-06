@@ -96,6 +96,16 @@ it("looks up an off-chart zero count only when requested, with a retained histor
   expect(screen.getByRole("table", { name: "Selected count and chance" })).toHaveTextContent(/97.*32.*3.*3.*4 \/ 260/);
   expect(calls).toEqual([{ text: "a", candidate_id: 256 }]);
 });
+it("says once, not 1 times, when a token followed the history once", async () => {
+  const once = { ...inspection, row_total: 6, candidate_id: 44, candidate_text: ",", candidate_count: 1, numerator: 2, denominator: 263,
+    probability: 2 / 263, candidates: [{ id: 44, text: ",", count: 1, probability: 2 / 263 }] };
+  mount({ ["POST " + path + "/inspect"]: () => ({ body: once }) });
+  await userEvent.type(await screen.findByLabelText("Prompt"), "a");
+  await userEvent.click(button("Inspect counts"));
+  const figure = await screen.findByRole("figure", { name: "Chance of , (ID 44)" });
+  expect(figure).toHaveTextContent("This token followed the history once out of 6 observed next tokens.");
+  expect(screen.getByText(/The selected piece occurred once after this history\./)).toBeInTheDocument();
+});
 function events(...rows: unknown[]) {
   return streamResponse(rows.map(row => "data: " + JSON.stringify(row) + "\n\n"));
 }
