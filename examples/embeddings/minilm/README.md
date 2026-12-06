@@ -205,8 +205,10 @@ candidate=$(/usr/bin/sandbox-exec -f "$offline" "$export_python" -I -B \
 `node_binary` must be the checked Node 26.13.1 executable. The stage command
 copies the exact installed packages, worker source, licences and shipping
 reference into the private practice folder. A failed tolerance leaves its
-report and exits with status 2. To measure the one-scale-per-matrix recipe,
-omit `--per-channel` and give the worker comparison a fresh evidence folder.
+report and exits with status 2. One scale per output channel is the default,
+as on the lab's page. To measure the one-scale-per-matrix recipe, replace
+`--per-channel` with `--no-per-channel` and give the worker comparison a fresh
+evidence folder.
 The two recipes produce distinct candidate identities.
 
 For the app, configure `MODELLAB_MINILM_EXPORT_PYTHON`,
