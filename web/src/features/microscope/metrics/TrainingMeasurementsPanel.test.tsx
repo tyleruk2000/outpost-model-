@@ -127,7 +127,7 @@ it("defines loss in nats and perplexity before the first reading, with the gloss
   const save = await screen.findByRole("region", { name: "Saved step 3" });
   const terms = screen.getByText(/^Loss is −ln/);
   expect(terms).toHaveTextContent(
-    "Loss is −ln of the chance the model gave each real next piece, averaged; it is measured in nats, and lower is better. "
+    "Loss is −ln of the chance the model gave each real next piece, averaged; it is measured in nats. Lower means the real pieces were given higher chances. "
     + "Perplexity is e (2.718…) raised to the loss: about as unsure as choosing evenly among that many pieces.");
   expect(terms.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(await within(terms).findByRole("link", { name: "nats" })).toHaveAttribute("href", expect.stringContaining("glossary"));

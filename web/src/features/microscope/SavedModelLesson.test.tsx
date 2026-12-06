@@ -82,6 +82,16 @@ describe("Learn mode of a saved model", () => {
     expect(chips("Weight update")).toEqual(["0.0003base learning rate", "AdamWthe optimiser", "120 of 120updates done at this save"]);
   });
 
+  it("says when a long input kept only its last pieces", () => {
+    const cropped = observation();
+    cropped.input = { ...cropped.input, first: 5, total: 8, inspector_crop: 5 };
+    const { rerender } = view(cropped, "text");
+    expect(chips("Saved text")).toEqual(["hen" + "the last 3 of your text's 8 pieces"]);
+    rerender(<MemoryRouter><SavedModelLesson manifest={manifest} mode="Learn" stage="tokeniser" prompt={cropped} /></MemoryRouter>);
+    expect(within(example("Tokeniser")).getByText(
+      "The character tokeniser cut your text into 8 pieces. The model reads the last 3, numbered from 0.")).toBeVisible();
+  });
+
   it("says when the selected piece has no real next piece to score", () => {
     const last = observation();
     last.input = { ...last.input, position: 2 };

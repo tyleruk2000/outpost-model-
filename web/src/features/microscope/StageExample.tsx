@@ -38,7 +38,9 @@ function stageChips(stage: StageId, m: ModelManifest, prompt?: PromptObservation
     case "text":
       return input ? {
         chips: [{ value: <code>{visibleText(input.pieces.map(item => item.text).join(""))}</code>,
-          caption: `your text, ${formatCount(input.ids.length)} ${input.ids.length === 1 ? "piece" : "pieces"}` }],
+          caption: input.total > input.ids.length
+            ? `the last ${formatCount(input.ids.length)} of your text's ${formatCount(input.total)} pieces`
+            : `your text, ${formatCount(input.ids.length)} ${input.ids.length === 1 ? "piece" : "pieces"}` }],
         note: "Training reads windows of the training split instead. Your text is only read, never trained on.",
       } : { chips: [
         { value: formatCount(settings.batch_size), caption: "windows of training text per update" },
@@ -49,7 +51,10 @@ function stageChips(stage: StageId, m: ModelManifest, prompt?: PromptObservation
       return input ? {
         chips: around(input.pieces, input.position).map(item => ({ value: <code>{visibleText(item.piece.text)}</code>,
           caption: `position ${item.position}`, current: item.position === input.position })),
-        note: `The ${typeLabel(m.tokeniser.type).toLowerCase()} tokeniser cut your text into ${formatCount(input.ids.length)} pieces, counted from 0.`,
+        // A long input keeps only its last pieces (inspect/model_prompt_forward.py, take_suffix): `total` counts them all.
+        note: input.total > input.ids.length
+          ? `The ${typeLabel(m.tokeniser.type).toLowerCase()} tokeniser cut your text into ${formatCount(input.total)} pieces. The model reads the last ${formatCount(input.ids.length)}, numbered from 0.`
+          : `The ${typeLabel(m.tokeniser.type).toLowerCase()} tokeniser cut your text into ${formatCount(input.ids.length)} pieces, counted from 0.`,
       } : { chips: [{ value: formatCount(arch.vocab_size), caption: `pieces in the ${typeLabel(m.tokeniser.type).toLowerCase()} tokeniser's vocabulary` }] };
     case "ids":
       return input ? {
@@ -114,7 +119,7 @@ function stageChips(stage: StageId, m: ModelManifest, prompt?: PromptObservation
         return { chips: [
           { value: quoted(next), caption: "the real next piece" },
           { value: compact(chance), caption: "the chance it got" },
-          { value: `${compact(-Math.log(chance))} nats`, caption: `−ln(${compact(chance)}), its loss` },
+          { value: chance > 0 ? `${compact(-Math.log(chance))} nats` : "unbounded", caption: `−ln(${compact(chance)}), its loss` },
         ], note: "Training averages this over every position of every window in a batch." };
       }
       return { chips: [
