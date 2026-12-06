@@ -21,3 +21,13 @@
 .chat-tuning__stage { font: inherit; color: var(--ink-1); background: var(--surface-panel); border: var(--line-width) solid var(--line-control); border-radius: var(--radius-md); padding: var(--space-3); cursor: pointer; }
 .chat-tuning__stage[aria-pressed='true'] { background: var(--surface-selected); color: var(--accent-ink); border-color: var(--accent); }
 .chat-tuning__stage:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--space-2); }
+.chat-tuning__intro { display: grid; gap: var(--space-2); max-width: var(--measure); }
+.chat-tuning__intro p { margin-block: 0; }
+.chat-tuning__labels { margin: var(--space-4) 0; }
+.chat-tuning__labels ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.chat-tuning__labels li { display: grid; align-content: start; gap: var(--space-1); padding: var(--space-3); border: var(--line-width) dashed var(--line-2); border-radius: var(--radius-md); background: var(--surface-sunken); color: var(--ink-2); }
+.chat-tuning__labels li strong { color: var(--ink-1); }
+.chat-tuning__labels li code { font-size: var(--text-sm); overflow-wrap: anywhere; }
+.chat-tuning__labels li em { font-style: normal; font-size: var(--text-sm); }
+.chat-tuning__labels .chat-tuning__label--scored { border-style: solid; border-color: var(--status-ok); background: var(--status-ok-wash); color: var(--status-ok-ink); }
+.chat-tuning__labels figcaption { margin-top: var(--space-3); color: var(--ink-2); font-size: var(--text-sm); max-width: var(--measure); }

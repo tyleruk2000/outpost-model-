@@ -198,3 +198,21 @@ it('wrong-device check and mismatched native observation identities are refused'
  setup({[root+'/setup']:{body:ready},['POST '+root+'/devices/check']:{body:{...f.device_check,device:'mps',observed_device:'mps'}},[root+'/runs/'+id]:{body:{...f.run_evidence,model_observation:{...nativeOpen,run_id:'111111111111',identity:f.identity},model_observation_unavailable_reason:null}}},`?run=${id}&step=1&mode=explore`);
  await screen.findByText(/Saved evidence changed. Reopen it explicitly/);await userEvent.setup().click(screen.getByRole('button',{name:'Check training device'}));await screen.findByText('The device check did not match this selection. Refresh local readiness and check again.');expect(screen.queryByText(/596,049,920/)).not.toBeInTheDocument();
 });
+it('opens in plain words and shows which parts of the authored example are scored',async()=>{
+ setup();await screen.findByRole('heading',{name:'Fine-tune a chat model'});
+ const intro=screen.getByRole('region',{name:'This lesson in plain words'});
+ expect(intro).toHaveTextContent('1,146,880 numbers in all');
+ expect(within(intro).getByRole('link',{name:'Fine-tuning'})).toHaveAttribute('href','/guides/glossary#fine-tuning');
+ expect(within(intro).getByRole('link',{name:'adapter (LoRA)'})).toHaveAttribute('href','/guides/glossary#lora-low-rank-adaptation');
+ expect(within(intro).getByRole('link',{name:'frozen'})).toHaveAttribute('href','/guides/glossary#frozen-weights');
+ const parts=within(await screen.findByRole('list',{name:'Which parts of this example are scored'})).getAllByRole('listitem');
+ expect(parts.map(part=>part.textContent)).toEqual([
+  expect.stringContaining('Not scored'),expect.stringContaining('Not scored'),expect.stringContaining('Not scored'),
+  expect.stringContaining(`“${f.setup.fixture.rows[0]!.reference}” and the end marker`)]);
+ expect(parts[3]).toHaveTextContent('Scored: each piece is a target');
+});
+it('does not report the training tools as unavailable before the model files are ready',async()=>{
+ setup();await screen.findByRole('button',{name:'Prepare authored examples'});
+ expect(f.setup.assets.status).not.toBe('ready');
+ expect(screen.getByText(/Training tools: not checked until the model files are ready\./)).toBeVisible();
+});
