@@ -25,7 +25,13 @@ for (const isPrivate of [false, true]) test(`follows real saved ${isPrivate ? "p
 
   await page.goto("/microscope");
   await expect(page).toHaveTitle("Model microscope · Model lab");
-  await expect(page.getByRole("link", { name: "Train a model" })).toBeVisible();
+  // With no run in the address the microscope opens the newest saved GPT, or, with none,
+  // offers training (changed on purpose: it no longer looks empty when a run exists).
+  await expect(page.getByRole("link", { name: "Train a model" }).or(page.getByRole("combobox", { name: "Training run" })).first()).toBeVisible();
+  // Opening the newest saved run reads that run's saved state (a run an earlier test made);
+  // this test counts only the reads of its own run from here on.
+  await page.waitForLoadState("networkidle");
+  modelReads.length = 0;
 
   const text = Array.from({ length: 24 }, (_, index) =>
     `Harbour note ${index}. The oar slips into the water. Two gulls turn over the boats.`).join("\n");

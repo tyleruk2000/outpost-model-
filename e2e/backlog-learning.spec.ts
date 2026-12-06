@@ -62,6 +62,7 @@ test("starts with the sample, replaces a missing upload and opens local learning
   });
   expect(datasetPosts).toEqual([]);
   await press("Cancel");
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expect(button("Try the built-in sample")).toBeInViewport();
   await press("New dataset");
   await expect(source).toHaveValue("folder");

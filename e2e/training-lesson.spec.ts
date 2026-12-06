@@ -105,6 +105,11 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
     // The field's help comes straight after it, then the start button.
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Help with Saved tokeniser", exact: true })).toBeFocused();
+    // Then the optional phrase and its help (added on purpose), then the start button.
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("textbox", { name: "Your phrase (optional)", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Help with Your phrase (optional)", exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(start).toBeFocused();
     await page.keyboard.press("Enter");
