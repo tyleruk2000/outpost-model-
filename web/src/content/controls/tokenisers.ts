@@ -235,7 +235,7 @@ export const tokenisersControls = {
     down: "Less text gives fewer pieces. Empty text is accepted and gives no pieces.",
     defaultValue: "Empty",
     defaultWhy: NO_REASON,
-    range: "From 1 to 120 code points and up to 480 UTF-8 bytes, and valid Unicode. The form disables Compare outside that, and for empty text, saying why; the server accepts empty text but the server refuses the same (tokeniser_compare_text_too_large) and refuses a request body over 4,096 bytes.",
+    range: "From 1 to 120 code points and up to 480 UTF-8 bytes, and valid Unicode. The form disables Compare outside that, and for empty text, saying why; the server accepts empty text but refuses text over the limit (tokeniser_compare_text_too_large) and refuses a request body over 4,096 bytes.",
     term: "UTF-8",
     notMeasured: "The result shows the two encodings of your text; nothing is measured.",
     source: "web/src/features/tokenisers/compare/compareApi.ts; server/modellab/tokenisers/compare.py _compare",
