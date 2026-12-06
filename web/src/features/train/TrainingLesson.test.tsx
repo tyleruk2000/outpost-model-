@@ -190,7 +190,7 @@ it("chooses exact steps, uses one chance scale and preserves unmatched or unavai
   expect(shown()).toHaveTextContent("Outside the leading five");
   expect(shown()).toHaveTextContent("unique initial sample");
   expect(shown()).toHaveTextContent("unique later sample");
-  expect(shown()).toHaveTextContent("1 earlier piece was dropped");
+  expect(shown()).toHaveTextContent("1 earlier token was dropped");
   expect(compare).toHaveBeenCalledTimes(1);
   await user.selectOptions(within(form()).getByLabelText("Later checkpoint"), "12");
   expect(screen.queryByRole("region", { name: "Comparison evidence" })).toBeNull();

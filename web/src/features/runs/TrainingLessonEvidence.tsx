@@ -28,10 +28,10 @@ function ComparisonSummary({ result }: { result: LessonComparison }) {
   return <div className="training-lesson__measurements">
     <div className="training-lesson__card">
       {before && after && <p>{before.id === after.id
-        ? "The same piece ranked first at both steps." : "A different piece ranked first after training."}</p>}
+        ? "The same token ranked first at both steps." : "A different token ranked first after training."}</p>}
       <table className="training-lesson__table">
-        <caption>Most likely next piece at each step</caption>
-        <thead><tr><th scope="col">Save</th><th scope="col">Piece</th><th scope="col">Chance</th></tr></thead>
+        <caption>Most likely next token at each step</caption>
+        <thead><tr><th scope="col">Save</th><th scope="col">Token</th><th scope="col">Chance</th></tr></thead>
         <tbody>{leaders.map(({ step, piece, side }) => <tr key={step}>
           <th scope="row">Step {step}</th>
           <td>{piece ? <><code>{pieceName(piece)}</code><small>ID {piece.id}</small></> : "Unavailable"}</td>
@@ -43,7 +43,7 @@ function ComparisonSummary({ result }: { result: LessonComparison }) {
       <table className="training-lesson__table training-lesson__scope">
         <caption>What stayed fixed and what was measured</caption>
         <tbody>
-          <tr><th scope="row">Input</th><td>Both checkpoints read the same {prompt.retained_length} {prompt.retained_length === 1 ? "piece" : "pieces"}.</td></tr>
+          <tr><th scope="row">Input</th><td>Both checkpoints read the same {prompt.retained_length} {prompt.retained_length === 1 ? "token" : "tokens"}.</td></tr>
           <tr><th scope="row">Model</th><td>The model layout and tokeniser stayed fixed. Step {later.step} includes {later.step - earlier.step} more weight updates.</td></tr>
           <tr><th scope="row">Prediction</th><td>Calculated now from your text using each set of saved weights.</td></tr>
           <tr><th scope="row">Loss</th><td>{result.loss_windows.matched
@@ -62,14 +62,14 @@ function Candidates({ candidates, earlier, later }: Pick<LessonComparison, "cand
   const maximum = Math.min(1, Math.max(tick, Math.ceil(largest / tick) * tick));
   const unchangedChances = candidates.every(candidate => candidate.earlier_prob === candidate.later_prob);
 
-  return <section className="training-lesson__card" aria-label="Next-piece chances">
-    <h4>Which piece could come next?</h4>
-    <p>{unchangedChances ? "The chances shown here stayed the same." : "Each row follows the same piece in both checkpoints."}</p>
+  return <section className="training-lesson__card" aria-label="Next-token chances">
+    <h4>Which token could come next?</h4>
+    <p>{unchangedChances ? "The chances shown here stayed the same." : "Each row follows the same token in both checkpoints."}</p>
     <figure className="training-lesson__odds">
-      <figcaption>Next-piece chance · both columns use the same 0–{percentage(maximum)} scale</figcaption>
+      <figcaption>Next-token chance · both columns use the same 0–{percentage(maximum)} scale</figcaption>
       <table className="training-lesson__table">
         <thead><tr>
-          <th scope="col">Piece</th>
+          <th scope="col">Token</th>
           <th scope="col"><span className="training-lesson__key training-lesson__bar--earlier" />Step {earlier}</th>
           <th scope="col"><span className="training-lesson__key training-lesson__bar--later" />Step {later}</th>
         </tr></thead>
@@ -82,14 +82,14 @@ function Candidates({ candidates, earlier, later }: Pick<LessonComparison, "cand
         </tbody>
       </table>
     </figure>
-    <p className="field__help">The chart includes the five leading pieces from each step. Each chance comes from all possible pieces, so the rows can add up to less than 100%.</p>
+    <p className="field__help">The chart includes the five leading tokens from each step. Each chance comes from all possible tokens, so the rows can add up to less than 100%.</p>
   </section>;
 }
 
 function Weight({ weight, earlier, later }: Pick<LessonComparison, "weight"> & { earlier: number; later: number }) {
   return <section className="training-lesson__card" aria-label="One weight before and after">
     <h4>Look inside one weight</h4>
-    <p>The last input piece uses row {weight.row} of the model’s lookup table. Follow one number in that row.</p>
+    <p>The last input token uses row {weight.row} of the model’s lookup table. Follow one number in that row.</p>
     <code className="training-lesson__coordinate">{weight.name}[{weight.row}, {weight.column}]</code>
     <dl className="training-lesson__values">
       <div><dt>Step {earlier}</dt><dd data-value={weight.earlier}>{weight.earlier.toPrecision(7)}</dd></div>
@@ -125,10 +125,10 @@ function Losses({ earlier, later, loss_windows: windows }: Pick<LessonComparison
     </table>
     {measures.some(measure => measure.first === null || measure.second === null) &&
       <p className="field__help">Unavailable means this checkpoint has no usable record for that measurement.</p>}
-    <p className="field__help">Lower loss means the model tended to give the actual next pieces a higher chance on the text measured.</p>
+    <p className="field__help">Lower loss means the model tended to give the actual next tokens a higher chance on the text measured.</p>
     {windows.matched && recipe && <details>
       <summary>How were the text windows matched?</summary>
-      <p>For each split, both checkpoints used the same encoded text, window selection rule and seed ({recipe.seed}). Each measurement used {recipe.batches} batches of {recipe.batch_size} windows, with {recipe.block_size} input pieces in each. Loss is measured in nats per token.</p>
+      <p>For each split, both checkpoints used the same encoded text, window selection rule and seed ({recipe.seed}). Each measurement used {recipe.batches} batches of {recipe.batch_size} windows, with {recipe.block_size} input tokens in each. Loss is measured in nats per token.</p>
     </details>}
   </section>;
 }
@@ -142,8 +142,8 @@ function Sample({ step, evaluation }: { step: number; evaluation: LessonEvaluati
       {sample === "" && <p className="field__help">This saved sample contains no visible text.</p>}
       <dl className="training-lesson__sample-settings">
         <div><dt>Starting text</dt><dd><code>{exactText(settings.prompt)}</code></dd></div>
-        <div><dt>Draw settings</dt><dd>Temperature {settings.temperature} · seed {settings.seed} · {settings.top_k === null ? "all pieces" : `top ${settings.top_k}`}</dd></div>
-        <div><dt>Length and device</dt><dd>Up to {settings.max_new_tokens} pieces · {settings.device} · cache {settings.use_cache ? "on" : "off"}</dd></div>
+        <div><dt>Draw settings</dt><dd>Temperature {settings.temperature} · seed {settings.seed} · {settings.top_k === null ? "all tokens" : `top ${settings.top_k}`}</dd></div>
+        <div><dt>Length and device</dt><dd>Up to {settings.max_new_tokens} tokens · {settings.device} · cache {settings.use_cache ? "on" : "off"}</dd></div>
       </dl>
     </> : <p>No sample with recorded draw settings is available for this step.</p>}
   </section>;
@@ -158,18 +158,18 @@ export function TrainingLessonEvidence({ result, heading }: { result: LessonComp
       <h3 tabIndex={-1} ref={heading}>Step {earlier.step} to step {later.step}</h3>
       <p>One prompt, two saved versions of the same model.</p>
     </header>
-    <section className="training-lesson__card training-lesson__input-pieces" aria-label="Shared input pieces">
+    <section className="training-lesson__card training-lesson__input-pieces" aria-label="Shared input tokens">
       <h4>Same input at both steps</h4>
-      <TokenStrip tokens={prompt.tokens} selected={prompt.position} marks={marks} isPartial={() => false} label="Retained input pieces and IDs" />
+      <TokenStrip tokens={prompt.tokens} selected={prompt.position} marks={marks} isPartial={() => false} label="Retained input tokens and IDs" />
       <div className="training-lesson__split" aria-hidden="true">
         <span>↳ Step {earlier.step}</span><span>↳ Step {later.step}</span>
       </div>
       <p className="field__help">
-        Both versions read these {prompt.retained_length} pieces and predicted after the highlighted piece.
-        {prompt.dropped_prefix > 0 && ` ${prompt.dropped_prefix} earlier ${prompt.dropped_prefix === 1 ? "piece was" : "pieces were"} dropped to fit the input window.`}
-        {prompt.unknown.length > 0 && " The marked unknown pieces have no matching entry in this tokeniser."}
+        Both versions read these {prompt.retained_length} tokens and predicted after the highlighted token.
+        {prompt.dropped_prefix > 0 && ` ${prompt.dropped_prefix} earlier ${prompt.dropped_prefix === 1 ? "token was" : "tokens were"} dropped to fit the input window.`}
+        {prompt.unknown.length > 0 && " The marked unknown tokens have no matching entry in this tokeniser."}
       </p>
-      {replacement && <p className="field__help">The mark � can appear for an unknown piece, a piece containing part of a character or the literal character itself. Read the ID to distinguish pieces.</p>}
+      {replacement && <p className="field__help">The mark � can appear for an unknown token, a token containing part of a character or the literal character itself. Read the ID to tell them apart.</p>}
       <details>
         <summary>See the saved inputs</summary>
         <dl className="training-lesson__sample-settings">

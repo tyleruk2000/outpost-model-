@@ -93,7 +93,7 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
     const savedTokeniser = page.getByRole("combobox", { name: "Saved tokeniser", exact: true });
     await expect(savedTokeniser).toHaveValue(tokeniser.id);
     const start = page.getByRole("button", { name: "Start short training run", exact: true });
-    const setup = page.getByRole("region", { name: "Will 24 updates change the most likely next piece?" });
+    const setup = page.getByRole("region", { name: "Will 24 updates change the most likely next token?" });
     await page.getByRole("button", { name: "Light", exact: true }).click();
     await capture(setup, info, "training-setup-desktop-light");
     await page.setViewportSize({ width: 390, height: 844 });
@@ -177,17 +177,17 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
     expect(result.inputs).toMatchObject({ dataset_id: dataset.id, tokeniser_id: tokeniser.id });
     expect(result.loss_windows).toMatchObject({ matched: true });
     const scope = comparison.getByRole("table", { name: "What stayed fixed and what was measured" });
-    await expect(scope.getByRole("row", { name: /Both checkpoints read the same.*pieces/ })).toBeVisible();
+    await expect(scope.getByRole("row", { name: /Both checkpoints read the same.*tokens/ })).toBeVisible();
     await expect(scope.getByRole("row", { name: /Prediction.*Calculated now/ })).toBeVisible();
     await expect(scope.getByRole("row", { name: /Loss.*Recorded during training.*held-back/ })).toBeVisible();
     await expect(scope.getByRole("row", { name: /Samples.*Saved during evaluation/ })).toBeVisible();
-    const leaders = comparison.getByRole("table", { name: "Most likely next piece at each step" });
+    const leaders = comparison.getByRole("table", { name: "Most likely next token at each step" });
     const firstLeader = result.candidates.find(candidate => candidate.earlier_rank === 1)!;
     const lastLeader = result.candidates.find(candidate => candidate.later_rank === 1)!;
     await expect(leaders.getByRole("row", { name: /Step 0/ })).toContainText(`ID ${firstLeader.id}`);
     await expect(leaders.getByRole("row", { name: /Step 24/ })).toContainText(`ID ${lastLeader.id}`);
-    const shared = comparison.getByRole("region", { name: "Shared input pieces" });
-    const pieces = shared.getByRole("list", { name: "Retained input pieces and IDs" });
+    const shared = comparison.getByRole("region", { name: "Shared input tokens" });
+    const pieces = shared.getByRole("list", { name: "Retained input tokens and IDs" });
     const renderedIds = await pieces.locator(".token__id").allTextContents();
     expect(renderedIds.map(Number)).toEqual(result.prompt.tokens.map(token => token.id));
     await shared.getByText("See the saved inputs").press("Enter");
@@ -196,7 +196,7 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
 
     const losses = comparison.getByRole("region", { name: "Measured loss at each step" });
     const weights = comparison.getByRole("region", { name: "One weight before and after" });
-    const odds = comparison.getByRole("region", { name: "Next-piece chances" });
+    const odds = comparison.getByRole("region", { name: "Next-token chances" });
     const sides = ["earlier", "later"] as const;
     let inspectedWeight: number | undefined;
     for (const [column, side] of sides.entries()) {
@@ -265,10 +265,10 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
       await page.setViewportSize({ width: 390, height: 844 });
       await noPageOverflow(page);
       for (const [caption, file] of [
-        ["Most likely next piece at each step", "training-leading-pieces"],
+        ["Most likely next token at each step", "training-leading-pieces"],
         ["What stayed fixed and what was measured", "training-measurement-scope"],
       ]) await capture(comparison.getByRole("table", { name: caption }), info, `${file}-390-${theme.toLowerCase()}`);
-      await capture(comparison.getByRole("region", { name: "Next-piece chances" }), info, `training-chances-phone-${theme.toLowerCase()}`);
+      await capture(comparison.getByRole("region", { name: "Next-token chances" }), info, `training-chances-phone-${theme.toLowerCase()}`);
       await capture(comparison.getByRole("region", { name: "One weight before and after" }), info, `training-weight-phone-${theme.toLowerCase()}`);
     }
   });
@@ -331,8 +331,8 @@ test("contains one long piece from a saved byte-pair tokeniser at phone width", 
   await expect(panel.getByRole("combobox", { name: "Later checkpoint" })).toHaveValue("24");
   await panel.getByRole("textbox", { name: "Text to continue" }).fill(longPiece);
   await panel.getByRole("button", { name: "Compare saved steps", exact: true }).press("Enter");
-  const shared = panel.getByRole("region", { name: "Shared input pieces" });
-  const strip = shared.getByRole("list", { name: "Retained input pieces and IDs" });
+  const shared = panel.getByRole("region", { name: "Shared input tokens" });
+  const strip = shared.getByRole("list", { name: "Retained input tokens and IDs" });
   const token = strip.getByRole("listitem");
   await expect(token).toHaveCount(1);
   await expect(token.locator(".token__text")).toHaveJSProperty("textContent", longPiece);

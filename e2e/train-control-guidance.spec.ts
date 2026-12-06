@@ -81,7 +81,7 @@ test("explains the live settings for all three model kinds while keeping trainin
   await expect(widthRow.getByText(/weight tables grow with the width squared/)).toBeVisible();
   await save(widthRow, "train-width");
   await width.fill("96");
-  await expect(page.getByRole("figure", { name: "What one practice batch will use" })).toContainText("× 96 features");
+  await expect(page.getByRole("figure", { name: "What one practice batch will use" })).toContainText("vectors of 96 numbers");
   const removal = page.getByRole("checkbox", { name: "No causal mask", exact: true });
   await removal.press("Space");
   await expect(removal).toBeChecked();

@@ -109,7 +109,7 @@ test("reads the same authored text from token cuts through an exact run evaluati
   const action = page.getByRole("region", { name: "Before you start training" });
   const diagram = action.getByRole("figure", { name: "What one practice batch will use" });
   await expect(diagram).toContainText("2 windows × 12 positions");
-  await expect(diagram).toContainText("2 × 12 × 32 features");
+  await expect(diagram).toContainText("2 × 12 vectors of 32 numbers");
   await expect(diagram).toContainText(`2 × 12 × ${character.vocab_size} scores`);
   await expect(action).toContainText("Authored canal notes");
   await page.getByRole("textbox", { name: "Context length" }).fill("16");

@@ -375,18 +375,21 @@ describe("Train", () => {
     const actions = within(await screen.findByRole("region", { name: "Before you start training" }));
     const diagram = actions.getByRole("figure", { name: "What one practice batch will use" });
     expect(diagram).toHaveTextContent("3 windows × 12 positions");
-    expect(diagram).toHaveTextContent("3 × 12 × 32 features");
+    expect(diagram).toHaveTextContent("3 × 12 vectors of 32 numbers");
     expect(diagram).toHaveTextContent("3 × 12 × 96 scores");
+    // One name per idea: the same words as the layer diagram below it.
+    expect([...diagram.querySelectorAll("li > strong")].map(name => name.textContent)).toEqual(["Token IDs", "Vectors", "Next-token scores"]);
+    expect(diagram).not.toHaveTextContent(/piece|features/i);
     expect(actions.getByText(/updates the weights.*Runs/i)).toBeVisible();
     expect(actions.getByRole("button", { name: "Start training" })).toBeEnabled();
 
     fireEvent.change(width, { target: { value: "64" } });
-    expect(diagram).toHaveTextContent("3 × 12 × 64 features");
+    expect(diagram).toHaveTextContent("3 × 12 vectors of 64 numbers");
     expect(diagram).toHaveTextContent("3 × 12 × 96 scores");
     fireEvent.change(width, { target: { value: "33" } });
-    expect(diagram).toHaveTextContent("Feature dimensions unavailable");
+    expect(diagram).toHaveTextContent("Vector size unavailable");
     expect(diagram).toHaveTextContent("3 windows × 12 positions");
-    expect(diagram).not.toHaveTextContent("64 features");
+    expect(diagram).not.toHaveTextContent("64 numbers");
     expect(actions.getByRole("button", { name: "Start training" })).toBeDisabled();
     expect(fetch.mock.calls.some(([url, init]) => url === "/api/runs" && init?.method === "POST")).toBe(false);
   });

@@ -156,7 +156,7 @@ export function TrainingLessonResult({ run, metrics }: { run: RunInfo; metrics: 
     { label: "Save the starting weights", detail: "Step 0 · before any practice", visual: "save",
       why: "The checkpoint keeps the actual starting numbers from this run." },
     { label: "Updates on training text", detail: `${latestUpdate} of ${run.total_steps} updates recorded`, visual: "adjust",
-      why: "The model uses the actual next piece to check its guesses and adjust many weights." },
+      why: "The model uses the actual next token to check its guesses and adjust many weights." },
     { label: "Evaluate at scheduled saves", detail: "Training text and held-back text", visual: "compare",
       why: "The held-back text gives the model another set of examples to be measured on." },
   ];
