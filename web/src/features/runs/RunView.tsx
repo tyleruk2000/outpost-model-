@@ -307,7 +307,8 @@ export function RunView() {
       </> : requestedSave !== undefined
         ? <p className="run-chart__note">The saved step requested for training measurements is unavailable.</p> : null)}
       {body}
-      {!tiles && <>
+      {/* Until the metrics answer, it is not known whether these become tiles, so neither is drawn yet. */}
+      {!tiles && (encoder || metrics.data !== undefined || metrics.isError) && <>
         <RunSection title="Hardware" topic={encoder ? undefined : "hardware"}>
           <Hardware run={info} steps={metrics.data?.steps ?? EMPTY_STEPS} />
         </RunSection>
