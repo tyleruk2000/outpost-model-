@@ -3,7 +3,9 @@ import { type FormEvent, useId, useLayoutEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError } from "../../api/client";
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../../api/types";
-import { ControlHelp, useExplained } from "../../components/ControlHelp";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
+import { newestDatasetAndTokeniser } from "../../components/newest";
+import { keepLessonPhrase } from "./lessonPhrase";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -40,6 +42,7 @@ function LessonInputs({ datasets, tokenisers, initial }: {
   const startHelp = useExplained("train.lesson.start", "action");
   const checkedHelp = useExplained("train.lesson.checked_runs", "action");
   const [choice, setChoice] = useState(initial);
+  const [phrase, setPhrase] = useState("");
   const [admission, setAdmission] = useState<Admission>({ status: "idle" });
   const request = useRef<AbortController | null>(null);
   const dataset = datasets.find(item => item.id === choice.dataset_id);
@@ -71,6 +74,7 @@ function LessonInputs({ datasets, tokenisers, initial }: {
       // The receipt already includes queue position. Keep it visible while Run
       // fetches the latest status, even if admission happened behind another job.
       client.setQueryData(runQuery(admitted.id).queryKey, admitted);
+      keepLessonPhrase(admitted.id, phrase);
       void client.invalidateQueries({ queryKey: ["runs"], exact: true });
       void navigate(`/runs/${encodeURIComponent(admitted.id)}`);
     } catch (error) {
@@ -129,6 +133,13 @@ function LessonInputs({ datasets, tokenisers, initial }: {
         ? <>There is no ready tokeniser for this dataset. <Link to="/tokenisers">Open Tokenisers</Link> to fit one or check its progress.</>
         : "The tokeniser must have been fitted on the chosen dataset. Choose Character for individual characters, Whole-word for known words, or Byte-pair for learned pieces."}
     </p>
+    <Explained id="train.lesson.phrase">
+      {control => <label className="field">
+        <span className="field__label">Your phrase (optional)</span>
+        <input {...control} className="field__input" type="text" value={phrase} maxLength={200} autoComplete="off" disabled={pending}
+          placeholder="For example, the first few words of a line in your dataset" onChange={event => setPhrase(event.target.value)} />
+      </label>}
+    </Explained>
     <div className="training-lesson__actions">
       <button type="submit" className="button button--primary" disabled={!canStart} data-action="train.lesson.start"
         aria-describedby={startHelp.help.describedId}>Start short training run</button>
@@ -157,17 +168,20 @@ export function TrainingLesson() {
   const fromCatalogue = location.state as SavedInputs | undefined;
   // Saved catalogue links can supply a selection. It is resolved against real
   // ready records. This view keeps subsequent choices off the address.
-  const initial = {
-    dataset_id: fromCatalogue?.dataset_id ?? search.get("dataset_id") ?? undefined,
-    tokeniser_id: fromCatalogue?.tokeniser_id ?? search.get("tokeniser_id") ?? undefined,
-  };
   const ready = datasets.data?.filter(datasetIsUsable) ?? [];
+  const linked = fromCatalogue?.dataset_id ?? search.get("dataset_id") ?? undefined;
+  // With no link choosing them, start from the newest ready dataset and its newest ready
+  // tokeniser, so a learner with one of each can press Start at once.
+  const initial = linked ? {
+    dataset_id: linked,
+    tokeniser_id: fromCatalogue?.tokeniser_id ?? search.get("tokeniser_id") ?? undefined,
+  } : newestDatasetAndTokeniser(ready, tokenisers.data ?? []);
   const error = datasets.error ?? tokenisers.error;
 
   return <section aria-labelledby="training-lesson-prediction" className="training-lesson">
     <header className="training-lesson__intro">
       <h2 id="training-lesson-prediction">Will 24 updates change the most likely next token?</h2>
-      <p>Pick a phrase from your dataset and make a prediction. Later you’ll give exactly the same text to two saved versions of the model and check what changed.</p>
+      <p>Write a phrase from your dataset in the box below and guess which token the model will think most likely to come next, before and after training. Afterwards you give exactly the same text to two saved versions of the model and check what changed.</p>
       <p>A <strong>weight</strong> is a number the model uses to make its guesses. An <strong>update</strong> is one practice and correction cycle that adjusts weights.</p>
     </header>
     <LearningFlow label="What the run will do" steps={stages} />

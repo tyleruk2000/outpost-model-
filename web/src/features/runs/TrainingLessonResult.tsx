@@ -1,4 +1,5 @@
 import { useIsMutating, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { readLessonPhrase } from "../train/lessonPhrase";
 import { type FormEvent, useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, ApiError } from "../../api/client";
@@ -62,7 +63,8 @@ export function TrainingLessonResult({ run, metrics }: { run: RunInfo; metrics: 
   const missing = !steps.includes(earlier) || (later !== null && !steps.includes(later));
   const waitingForInitial = running && run.step === 0 && steps.length === 0 && !selection.locked && later === null;
   const invalidOrder = later !== null && earlier >= later;
-  const [draft, setDraft] = useState("");
+  // The phrase written on the lesson page before training, if this tab kept one.
+  const [draft, setDraft] = useState(() => readLessonPhrase(run.id));
   const bytes = new TextEncoder().encode(draft).byteLength;
   // The server's limit (`GET /api/limits`, `text_limits.TRAINING_LESSON_PROMPT`); unknown while it loads.
   const promptLimits = useLimits();
