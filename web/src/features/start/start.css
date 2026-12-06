@@ -151,3 +151,7 @@
 .journey-strip__next {
   color: var(--ink-2);
 }
+
+.start-steps + .start-steps__note {
+  margin-block-start: var(--space-3);
+}

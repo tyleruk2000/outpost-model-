@@ -2,7 +2,7 @@
 
 import { Explained } from "../../components/ControlHelp";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
@@ -20,6 +20,15 @@ export function DatasetList() {
     params.get("new") === "upload" ? "upload" : params.get("new") === "sample" ? "sample" : null,
   );
   const [madeId, setMadeId] = useState<string | null>(null);
+  // The form that had focus is gone once the dataset is made: focus its new row's link
+  // before paint, so the keyboard carries on from the result.
+  const madeLink = useRef<HTMLAnchorElement>(null);
+  const focusedMade = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!madeId || focusedMade.current === madeId || !madeLink.current) return;
+    focusedMade.current = madeId;
+    madeLink.current.focus();
+  });
   const zipButton = useRef<HTMLButtonElement>(null);
   const returnToZip = useRef(false);
   useEffect(() => {
@@ -70,7 +79,7 @@ export function DatasetList() {
             {datasets.data.map((dataset) => (
               <tr key={dataset.id} className={dataset.id === madeId ? "data-table__row--new" : undefined}>
                 <th scope="row">
-                  <Link to={dataset.id}>{dataset.name}</Link>
+                  <Link to={dataset.id} ref={dataset.id === madeId ? madeLink : undefined}>{dataset.name}</Link>
                   {dataset.private && <span className="dataset-private">Private</span>}
                 </th>
                 <td><span className={`status status--${dataset.status ?? "ready"}`}>{datasetStateLabel(dataset)}</span></td>

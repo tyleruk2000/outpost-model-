@@ -31,10 +31,11 @@ export function JourneyStrip() {
     {next < 0
       ? <p className="journey-strip__text">All six first steps done. <Link to="/learn">Carry on with the learning path</Link></p>
       : <p className="journey-strip__text">
-        <span className="journey-strip__count">Step {next + 1} of {steps.length}</span>{" "}
+        <span className="journey-strip__count">Step {next + 1} of {steps.length}:</span>{" "}
         <span className="visually-hidden">({done} done)</span>
         {steps[next]!.title}. <span className="journey-strip__next">Next:</span>{" "}
-        <Link to={steps[next]!.href}>{steps[next]!.action}</Link>
+        {/* A new link for each step, so focus never sits on a link that now goes elsewhere. */}
+        <Link key={steps[next]!.title} to={steps[next]!.href}>{steps[next]!.action}</Link>
         {" · "}<Link to="/start">All steps</Link>
       </p>}
     <button type="button" className="button button--small" data-no-explain="view" onClick={() => hideJourney()}>Hide steps</button>

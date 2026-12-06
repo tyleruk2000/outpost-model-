@@ -127,6 +127,8 @@ describe("Datasets list", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add source" }));
     await userEvent.click(screen.getByRole("button", { name: "Make dataset" }));
     expect(await screen.findByRole("link", { name: "My docs" })).toBeInTheDocument();
+    // The form that had focus is gone; focus is on the new row's link.
+    await waitFor(() => expect(screen.getByRole("link", { name: "My docs" })).toHaveFocus());
     expect(posted).toEqual({ name: "My docs", sources: [{ type: "folder", path: "/home/me/outpost/docs" }] });
   });
 
