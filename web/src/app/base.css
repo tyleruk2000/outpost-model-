@@ -43,6 +43,11 @@ pre {
   font-variant-ligatures: none;
 }
 
+/* A path or name in running text breaks where it must rather than run past a phone's edge. */
+:where(p, li, dd, figcaption) code {
+  overflow-wrap: anywhere;
+}
+
 /* Numbers that sit in columns or change live keep their width. */
 .num,
 code,

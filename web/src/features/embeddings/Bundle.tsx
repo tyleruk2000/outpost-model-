@@ -195,7 +195,7 @@ function BundleFiles({ bundle }: { bundle: Detail }) {
       <Link className="button" to="/embeddings" state={{ previousBundleId: bundle.bundle_id }}>Compare with a new preparation</Link>
     </div>
     <ControlHelp {...exportHelp.help} />
-    <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
+    <div className="context-help-row">
       <p>JSONL packages the prepared corpus and its grades so you can open the same evidence again.</p>
       <ContextHelp term="the corpus export">
         <p>The corpus JSONL holds the text, split assignments, questions and grades. Selected trace JSON records calculations from inspection or replay. A run’s checkpoints hold the model weights used in those calculations.</p>

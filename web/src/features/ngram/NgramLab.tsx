@@ -77,7 +77,7 @@ function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: L
       {!("error" in entry) && <Explained action="ngram.saved.export">{control => <button {...control} ref={download} className="button" disabled={busy} onClick={() => void act("export")}>Export model</button>}</Explained>}
       <Explained action="ngram.saved.delete">{control => <button {...control} ref={confirmOpener} className="button" disabled={busy || confirm} onClick={() => { setFailure(undefined); setConfirm(true); }}>Delete model</button>}</Explained>
     </div>
-    {!("error" in entry) && <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
+    {!("error" in entry) && <div className="context-help-row">
       <p>The exported JSON keeps the table and tokeniser so you can repeat a lookup or draw in the terminal.</p>
       <ContextHelp term="using the exported model">
         <p>Use the absolute path to your downloaded model, the exact prompt and candidate IDs shown on this page, and the same seed, temperature and candidate limit (top-k). For the same number of draws, pass <strong>New tokens</strong> as <code>--draws</code>.</p>

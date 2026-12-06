@@ -2,6 +2,9 @@
    the page flow, so it can never widen the page. */
 .explained {
   display: grid;
+  /* One column no wider than the box: a select is as wide as its longest option, and
+     an automatic column would grow to it and widen the page. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-2);
   min-inline-size: 0;

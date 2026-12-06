@@ -308,7 +308,7 @@ export function Sources({ onAdd, addedPassages, onImportPending, showUploads = 0
           </select>
         </label>}
       </Explained>
-      <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
+      <div className="context-help-row">
         <p className="field__help">Choose by where the text is now and how the lab can read it.</p>
         <ContextHelp term="choosing a source">
           <p>Use Folder for files the lab computer can read. Some folders stay linked, so keep the originals accessible. Use Upload files or ZIP to send files from this device, or Paste text for a short excerpt.</p>

@@ -92,7 +92,7 @@ function LossSection({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] })
   );
   return (
     <Section title="Loss" id="compare-loss">
-      <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
+      <div className="context-help-row">
         <p className="run-chart__note">To judge which run predicted better, compare the same next-token targets on the same text.</p>
         <ContextHelp term="comparing loss">
           <p>Switching between Steps and Tokens seen changes only the horizontal axis. The loss still averages the penalty per token. Different tokenisers can divide the same text into different targets.</p>
