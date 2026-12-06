@@ -183,6 +183,15 @@ export const learnsCourse = {
               ],
               terms: [["batch", "Batch"]],
               facts: ["training_lesson_batch_size", "tiny_context"],
+              widget: {
+                kind: "flow",
+                label: "One batch, scored",
+                steps: [
+                  { visual: "text", label: "A few windows", detail: "Cut at random from the training text", why: "One batch for one update." },
+                  { visual: "scores", label: "A prediction at every position", detail: "Each token predicts the one after it", why: "The text says what really came next." },
+                  { visual: "compare", label: "One loss", detail: "The average penalty over every prediction", why: "One number for the update to make smaller." },
+                ],
+              },
               exercise: {
                 kind: "fill",
                 prompt: "The short training run uses batches of 4 windows of 64 tokens. How many next-token predictions does one update score?",

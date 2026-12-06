@@ -116,6 +116,15 @@ export const assistantCourse = {
                 "Hugging Face's “Chat templates” guide (read 6 December 2026) says different models may use different formats or control tokens, and that with the wrong control tokens a model can do much worse.",
               ],
               terms: [["chat template", "Chat template"], ["special tokens", "Special token"]],
+              widget: {
+                kind: "flow",
+                label: "From messages to one text",
+                steps: [
+                  { visual: "chat", label: "Messages with roles", detail: "system, user, assistant", why: "What a program sends." },
+                  { visual: "split", label: "Chat template", detail: "The model's own layout and marker tokens", why: "The layout it was tuned on." },
+                  { visual: "pieces", label: "One sequence of tokens", detail: "What the model reads", why: "A model reads one text." },
+                ],
+              },
               exercise: {
                 kind: "choose",
                 prompt: "In the knowledge-base lab, the lab sends a local Ollama model a list of messages with their roles. Who turns them into the model's text?",
