@@ -482,7 +482,7 @@ function QwenPanel({ overview }: { overview: Overview }) {
         {" "}<code>MODELLAB_QWEN3_SOURCE</code> set to the folder holding it and press <em>Use a verified local copy</em>, or use that
         page’s owner-approved <em>Download the training model</em>. Revision <code>{short(q.revision)}</code>.</>}</li>
       <li>Add the Qwen answer and continued-pretraining steps to the chat-tuning worker (listed for the next pinned-file batch).</li>
-      <li>Run this comparison again; the Qwen arms will appear beside the small-model arms on the same questions.</li>
+      <li>Build the Qwen arms into this lesson on those steps, asking the same questions. Until then, the comparison runs only the small models above.</li>
     </ol>
   </section>;
 }
