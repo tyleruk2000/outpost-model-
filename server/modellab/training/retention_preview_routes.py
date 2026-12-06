@@ -10,10 +10,11 @@ from typing import Literal
 from fastapi import APIRouter, Request
 
 from modellab import retention_host
+from modellab.errors import LabError
 from modellab.inspect.model_state_routes import ModelStateRoute
 from modellab.retention_host import run_in_threadpool
 from modellab.training import (retention_apply, retention_check, retention_confirmation, retention_eligibility,
-                               retention_preview)
+                               retention_preview, retention_retire)
 from modellab.training.checkpoint_retention import Policy
 from modellab.training.retention_preview import Facts, Preview
 
@@ -114,7 +115,8 @@ async def preview(run_id: str, body: retention_preview.Request, request: Request
 
     def inspect():
         proof = _proof(request, run_id, body.check)
-        return retention_preview.preview(data_dir, run_id, body, None if proof is None else proof.source)
+        view = retention_preview.preview(data_dir, run_id, body, None if proof is None else proof.source)
+        return view.model_copy(update={"interrupted_removal": retention_retire.pending_format(data_dir, run_id)})
 
     return await run_in_threadpool(inspect)
 
@@ -138,6 +140,8 @@ async def propose(run_id: str, body: ProposeRequest, request: Request) -> Propos
                                               _proof(request, run_id, body.check))
 
     view, token = await run_in_threadpool(hold)
+    view = view.model_copy(update={"interrupted_removal": await run_in_threadpool(
+        retention_retire.pending_format, request.app.state.data_dir, run_id)})
     return Proposal(preview=view, token=token, expires_in_seconds=retention_confirmation.TTL_SECONDS)
 
 
@@ -160,3 +164,39 @@ async def apply(run_id: str, body: ApplyRequest, request: Request) -> Applied:
     outcome = await run_in_threadpool(retention_apply.apply, request.app.state.worker, run_id, body.token)
     return _applied(outcome)
 
+
+class SettleRequest(Facts):
+    """Finish this run's interrupted removal; a full checkpoint's needs a current check id."""
+
+    check: str | None = None
+
+
+class Settled(Facts):
+    """The interrupted removal finished: that one file is gone and its record is cleared."""
+
+    settled: bool
+
+
+def _nothing_pending():
+    return LabError("retention_nothing_pending", "This run has no interrupted saved-file removal.",
+                    "Preview the saved files again.", status=409)
+
+
+@router.post("/api/runs/{run_id}/retention/settle")
+async def settle(run_id: str, body: SettleRequest, request: Request) -> Settled:
+    """The "Finish the interrupted removal" action: settle exactly the one recorded removal, nothing else."""
+    _enrolled(request)
+    data_dir = request.app.state.data_dir
+    worker = request.app.state.worker
+
+    def finish():
+        proof = _proof(request, run_id, body.check)
+
+        def recover():
+            if not retention_retire.pending(data_dir, run_id):
+                raise _nothing_pending()
+            return retention_retire.recover(data_dir, proof=proof)
+
+        return worker.storage_operation(run_id, recover)
+
+    return Settled(settled=await run_in_threadpool(finish))

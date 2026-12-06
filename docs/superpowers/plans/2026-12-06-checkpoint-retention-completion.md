@@ -1,7 +1,7 @@
 # Checkpoint retention: completion plan
 
 Date: 6 December 2026. Tickets: lab-g3c.11.8, lab-g3c.11.2, lab-g3c.11.3, lab-g3c.11.9, then lab-g3c.11 and lab-g3c.
-Not yet built. Builds on `2026-12-01-checkpoint-retention.md` and the timeline-retention contract.
+Steps 1 to 6 built (see "Built" below); steps 7 to 13 remain. Builds on `2026-12-01-checkpoint-retention.md` and the timeline-retention contract.
 
 **Where things stand.** The app serves only the passive preview (`retention_preview_routes.py`). Retirement
 (`retention_retire`), staging, confirmation (`retention_confirmation.propose/claim`) and the continuation proof
@@ -14,22 +14,42 @@ malformed policy never deletes. Never loosen a guard. Lock order: worker guard (
 → `storage.transfer_lock`; never join a job or take a scheduler lock while holding the transfer lock. Tests use
 disposable managed roots only. Nobody enrols or sets a policy on the owner's lab or `data/`.
 
-## Owner decisions (needed before the step named)
+## Owner decisions (decided on 6 December 2026)
 
-- **D1 (step 9): when retention runs.** Recommendation: **button only**. Every removal follows a fresh preview and
-  confirmation; a save never triggers removal. That follows the owner's rule, and it removes the automatic post-save
-  path, the browser-lease scheduling and most save-time races from scope. If the owner wants automatic removal
-  later, it needs its own design.
-- **D2 (step 13): enrolment.** Retention works only on an enrolled catalogue (one with a managed Host). Who enrols the
-  owner's root, and when? Recommendation: the owner does it, by hand, after release, from written steps. No agent does it.
-- **D3 (step 5): finished runs.** The proof of a final save has no next update, so under the contract it cannot
-  authorise removing an older full checkpoint. For a finished run, only snapshots can be removed.
-  Recommendation: accept this and say so on screen.
-- **D4 (step 6): interrupted full-checkpoint removal at start-up.** Settling one needs a fresh CPU proof, which can take
-  up to 20 s. Recommendation: settle snapshot intents at start-up. Leave a full-checkpoint intent pending until the
-  person presses "Finish the interrupted removal".
-- **D5 (step 5): accelerator runs.** The proof is CPU-only (`_require_native_cpu`), so older full checkpoints from runs
-  that need MPS or CUDA stay protected. Recommendation: accept this and say so on screen.
+- **D1: when retention runs.** Button only. Every removal follows a fresh preview and the person's confirmation,
+  every time. A save never triggers removal. Automatic removal would need its own design.
+- **D2: enrolment.** The owner enrols their own data folder by hand. No agent does it.
+- **D3: finished runs.** A finished run can only lose snapshots; its full checkpoints are kept.
+- **D4: interrupted removals at start-up.** An interrupted snapshot removal is completed at start-up. An interrupted
+  full-checkpoint removal waits, with its file preserved, until the person presses "Finish the interrupted removal".
+- **D5: accelerator runs.** A run that needs MPS or CUDA keeps all of its full checkpoints, because the continuation
+  proof runs on the CPU only. Only its snapshots can be removed.
+
+### How enrolment works (D2)
+
+Enrolment is the existing managed-catalogue record: the files `.retention-enrolment` and `.retention-admission/`
+at the top of a data folder, made by `modellab.retention_admission.enrol`. Nothing in the lab creates them, no route
+can, and a lab without them refuses `check`, `propose`, `apply` and `settle` with `retention_not_enrolled` (the
+read-only preview still works). Enrolment also turns on the managed Host's saved-source protection for that folder.
+The owner, with the lab stopped, after release and from the written steps (step 13), runs:
+
+```sh
+cd server && uv run python -c "from pathlib import Path; from modellab.retention_admission import enrol; enrol(Path('../data').resolve())"
+```
+
+There is no way to un-enrol from the browser. Tests enrol temporary folders only.
+
+### What the decisions removed from scope
+
+- D1: no post-save retention pass, no browser-lease scheduling of automatic pruning, no "suspend automatic pruning"
+  states, no retention call in `training/loop.py` or `training/worker.py` after a save. Step 9 shrinks to: a new
+  save changes the evidence, so a pending proposal is refused.
+- D3 and D5: the full-checkpoint path applies only to unfinished runs that train on the CPU. The rules and their
+  codes are in one place, `training/retention_eligibility.py`: `retention_run_finished`,
+  `retention_needs_accelerator`, `retention_run_active`, `retention_no_full_checkpoint`, and for any policy
+  `retention_unsupported_kind`, `retention_training_lesson`, `retention_tiny_laboratory`, `retention_run_archived`,
+  `retention_run_moving` and `retention_not_enrolled`.
+- D4: start-up never runs a continuation proof.
 
 ## Steps
 
@@ -147,3 +167,24 @@ then close lab-g3c.11 and lab-g3c.
 - **Power loss.** SIGKILL of a child process is the nearest test. It does not prove that `fsync` survives power loss.
 - **ENOSPC on a real volume.** Use error injection. As an optional manual check, use a small disk image
   (`hdiutil create -size 20m`), never the main drive.
+
+## Built (6 December 2026, not yet independently reviewed)
+
+- **Step 2.** `training/retention_policy.py: write(local, policy, expected_sha256)` writes
+  `checkpoint-retention.json` atomically (exclusive temporary file, fsync, rename, directory fsync) only while
+  `retention_confirmation.claim` is held for that run, and only if the file's SHA-256 is still the previewed one
+  (`ObservedInventory.policy_sha256`, now part of the evidence hash). Tests: `test_retention_policy.py`.
+- **Step 3.** `training/retention_apply.py: apply(worker, run_id, token)`. The preview now protects the run's
+  newest save (`published`), which retirement requires anyway. Tests: `test_retention_apply.py`.
+- **Step 4.** `POST /api/runs/{id}/retention/propose {policy, check?}` returns `{preview, token,
+  expires_in_seconds}`; `POST .../retention/apply {token}` returns `{policy, removed: [{format, step, bytes}],
+  removed_bytes, not_removed: [{format, step}], stopped: {code, message, hint} | null}`. Tests:
+  `test_retention_routes.py`.
+- **Step 5.** `training/retention_check.py` and `POST .../retention/check {confirm_private}` returning `{check, step,
+  expires_in_seconds}`. Preview and propose take `check`; the proposal holds the proof, the claim re-runs
+  `proof.check()`, and apply passes it to every retirement. Tests: `test_retention_check.py`.
+- **Step 6.** `retention_retire.settle_at_startup(host)`, called from `create_app` inside
+  `retention_host.constructing`, and `POST .../retention/settle {check?}` for "Finish the interrupted removal".
+  The preview reports `interrupted_removal`. Tests: `test_retention_startup.py` (a crash simulated by raising a
+  `BaseException` at each boundary, not by SIGKILL; step 12 should add the SIGKILL child-process version).
+

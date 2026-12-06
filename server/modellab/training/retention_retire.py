@@ -1,9 +1,12 @@
-"""Verify and retire one approved snapshot through a durable physical intent.
+"""Verify and retire one approved saved file through a durable physical intent.
 
-This internal entry point has no HTTP or startup consumer. The eventual caller
-must hold the worker's run mutation guard and supply an exact disclosed decision.
+Callers: `retention_apply` (a confirmed preview, under the worker's run mutation
+guard), the start-up settlement of an interrupted snapshot removal
+(`settle_at_startup`, decision D4) and the person's "Finish the interrupted
+removal" action (`recover`). None of them scans for new candidates.
 """
 import hashlib
+import logging
 import os
 import secrets
 import stat
@@ -28,6 +31,7 @@ from modellab.training.retention_continue import ContinuationProof, _issued
 from modellab.training.retention_preview import MAX_ENTRIES, _step
 from modellab.training.retention_staging import Stage, _checked_file, _identity, _owned_directory, _sync, _version
 
+logger = logging.getLogger(__name__)
 _CONTROL = ".checkpoint-retirement"
 _INTENT = "intent.json"
 _POLICY = "checkpoint-retention.json"
@@ -519,9 +523,51 @@ def retire_snapshot(data_dir, approval: Approval):
         return _retire(host, catalogue, approval)
 
 def recover(data_dir, *, proof=None):
-    """Settle one exact existing intent under startup's exclusive managed authority."""
+    """Settle one exact existing intent under exclusive managed authority."""
     host = _host(data_dir)
-    with host.exclusive(), storage.transfer_lock, host.folder() as catalogue, _control(catalogue) as control:
+    with host.exclusive():
+        return _recover_held(host, proof=proof)
+
+
+def settle_at_startup(host) -> str:
+    """Settle an interrupted snapshot removal while the starting lab holds exclusive admission (D4).
+
+    Returns "none" when nothing is pending, "settled" when a snapshot's recorded
+    removal finished, "waiting" for an interrupted full-checkpoint removal (it
+    needs a fresh continued-training check, so its file stays until the person
+    asks), and "kept" when the recorded removal can no longer be verified (its
+    bytes and record stay for inspection). It never scans for new candidates and
+    never removes any other file. A refusal never stops the lab from starting.
+    """
+    try:
+        with storage.transfer_lock, host.folder() as catalogue, _control(catalogue) as control:
+            found = _read_intent(control)
+        if found is None:
+            return "none"
+        if found[0].approval.source.format != "snapshot":
+            return "waiting"
+        _recover_held(host)
+        return "settled"
+    except (LabError, OSError) as error:
+        logger.warning("An interrupted saved-file removal was kept for inspection: %s",
+                       getattr(error, "code", type(error).__name__))
+        return "kept"
+
+
+def pending_format(data_dir, run_id) -> str | None:
+    """The format of this run's interrupted removal ("snapshot" or "checkpoint"), or None."""
+    with retention_runtime.source_folder(data_dir) as catalogue:
+        if catalogue is None:
+            return None
+        with storage.transfer_lock, _control(catalogue) as control:
+            found = _read_intent(control)
+            if found is None or found[0].approval.source.run_id != run_id:
+                return None
+            return found[0].approval.source.format
+
+
+def _recover_held(host, *, proof=None):
+    with storage.transfer_lock, host.folder() as catalogue, _control(catalogue) as control:
         found = _read_intent(control)
         if found is None:
             return False

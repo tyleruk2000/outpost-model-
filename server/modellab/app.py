@@ -69,7 +69,7 @@ from modellab.storage import StorageService
 from modellab.tokenisers import routes as tokenisers_routes
 from modellab.tokenisers.store import fail_interrupted_training, stop_training
 from modellab.coding_laboratory.bridge import router as coding_runner_router
-from modellab.training import one_step, retention_preview_routes
+from modellab.training import one_step, retention_preview_routes, retention_retire
 from modellab.training import routes as runs_routes
 from modellab.training.runs import RunStore
 from modellab.training.worker import TrainingWorker, mark_interrupted_runs
@@ -225,6 +225,9 @@ def create_app(
     data_dir.mkdir(parents=True, exist_ok=True)
     host = retention_host.elect(data_dir)
     with retention_host.constructing(host):
+        if host is not None:
+            # Finish an interrupted snapshot removal; a full checkpoint's waits for the person (D4).
+            retention_retire.settle_at_startup(host)
         return _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, network, host, acceptance)
 
 
