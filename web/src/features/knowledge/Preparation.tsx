@@ -1,11 +1,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { formatBytes } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { knowledge } from "./api";
+import { ChunkPicture } from "./ChunkPicture";
 import { codePoints, Developer, short, splitTitle, Table, Text, wallDuration } from "./Teaching";
 import type { Chunk, JobStatus, Level, Snapshot, SourceRecord } from "./types";
 
@@ -24,7 +25,6 @@ type Props = {
 
 export function Preparation({ snapshot, preparationJob, waiting, level, busy, onJob }: Props) {
   const query = useQuery(datasetsQuery);
-  const shortPresetHelp = useId();
   const shortPreset = useExplained("knowledge.prepare.short_preset", "action");
   const [datasetId, setDatasetId] = useState(snapshot?.dataset.id ?? "");
   const [size, setSize] = useState(String(snapshot?.recipe.size ?? 600));
@@ -73,7 +73,7 @@ export function Preparation({ snapshot, preparationJob, waiting, level, busy, on
           </Explained>
           <div className="explained">
             <button className="button button--small kb-field-action" type="button" {...shortPreset.control} data-action="knowledge.prepare.short_preset"
-              aria-describedby={`${shortPreset.help.describedId} ${shortPresetHelp}`} onClick={() => {
+              onClick={() => {
                 setSize(String(shortPassages.size)); setOverlap(String(shortPassages.overlap)); preview.reset(); save.reset();
               }}>Use short passages for small models</button>
             <ControlHelp {...shortPreset.help} />
@@ -86,7 +86,7 @@ export function Preparation({ snapshot, preparationJob, waiting, level, busy, on
           </label>}
         </Explained>}
         <p className="section__note">A chunk is a passage search can return. The lab cuts near paragraph or word breaks and repeats some characters across a cut so nearby words stay together. Overlap can be up to half the chunk size.</p>
-        <p id={shortPresetHelp} className="section__note">The short preset uses {shortPassages.size} characters per chunk with no overlap. On the built-in sample it makes {shortPassages.sampleChunks} passages, inside the 512 limit. Each passage fits in the 64 characters the scratch embedding model reads, and leaves room for a short question in a 64-token Tiny GPT that uses a character tokeniser.</p>
+        {dataset && valid && !reviewed && <ChunkPicture datasetId={dataset.id} datasetName={dataset.name} size={Number(size)} overlap={Number(overlap)} />}
         <div className="kb-actions"><Explained action="knowledge.prepare.preview">
           {control => <button {...control} className="button" disabled={!valid || busy || preview.isPending || save.isPending}>
             Preview document snapshot</button>}

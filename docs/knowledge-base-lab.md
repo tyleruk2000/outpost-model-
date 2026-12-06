@@ -85,7 +85,15 @@ first 64 code points, so these short chunks fit that limit. A Tiny GPT with a
 newest tokens when full**, one such passage, its `[1] ` label and line break,
 `Q: `, the question, a line break and `A:` must all be among the newest 64,
 which leaves room for a question of about 9 characters beside a full
-44-character passage (measured: “Stopcock?” fits, “Where is the torch?” does not). Unfamiliar characters can still become unknown tokens; fitting the
+44-character passage (measured: “Stopcock?” fits, “Where is the torch?” does not).
+
+Before any preview, **How these settings cut your text** draws the first two
+passages the chosen size and overlap would cut from the opening of the
+dataset's training text (up to 4,096 characters read through
+`GET /api/datasets/{id}/sample`), with the shared characters marked. It applies
+the server's cutting rule in the browser (`web/src/features/knowledge/cutPassages.ts`,
+tested against `chunks.py _cut`); if the first document ends sooner, the saved
+passage ends there. Unfamiliar characters can still become unknown tokens; fitting the
 length limit does not mean every character has a learned vocabulary entry.
 
 The snapshot binds its text, provenance and recipe to a content digest.

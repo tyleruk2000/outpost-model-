@@ -109,11 +109,34 @@ it("offers a measured short-passage preset that fits small models, in characters
   const net = mount();
   await screen.findByLabelText("Ready dataset");
   const preset = button("Use short passages for small models");
-  expect(preset).toHaveAccessibleDescription(/44 characters.*no overlap.*built-in sample.*480 passages.*512.*64 characters.*64-token/);
+  expect(preset).toHaveAccessibleDescription(/Chunk size to 44 and Overlap to 0.*built-in sample.*480 passages.*512.*64 characters.*64-token/);
   await user.click(preset);
   expect(screen.getByLabelText("Chunk size (characters)")).toHaveValue(44);
   expect(screen.getByLabelText("Overlap (characters)")).toHaveValue(0);
   expect(screen.getByText(/512 KiB.*128 records.*512 passages/)).toBeVisible();
+  expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+});
+
+it("draws the first two passages these settings would cut from the chosen dataset, with the shared characters marked, before any preview", async () => {
+  const user = userEvent.setup();
+  const text = "Falcon uses three servers. Its coordinator is Mira. The handbook is stored in the local archive.";
+  const net = mount({ [`/api/datasets/${datasetId}/sample?split=train&chars=4096`]: { body: { dataset_id: datasetId, split: "train", text, truncated: false } } });
+  await screen.findByRole("option", { name: "Falcon notes" });
+  await user.selectOptions(screen.getByLabelText("Ready dataset"), datasetId);
+  let picture = await screen.findByRole("region", { name: "How these settings cut your text" });
+  expect(await within(picture).findByText(/shorter than one passage/)).toBeVisible();
+  await user.clear(screen.getByLabelText("Chunk size (characters)"));
+  await user.type(screen.getByLabelText("Chunk size (characters)"), "44");
+  await user.clear(screen.getByLabelText("Overlap (characters)"));
+  await user.type(screen.getByLabelText("Overlap (characters)"), "8");
+  picture = screen.getByRole("region", { name: "How these settings cut your text" });
+  expect(within(picture).getByRole("img")).toHaveAccessibleName("Passage 1 covers characters 0 to 43 and passage 2 covers 35 to 78; 8 characters are in both");
+  expect(within(picture).getByText(/^Passage 1: characters/)).toHaveTextContent(
+    "Passage 1: characters 0–43, cut at a word break. Passage 2 starts 8 characters before that cut and runs to 78. The 8 marked characters, “dinator ”, are in both.");
+  expect(within(picture).getAllByText("dinator")).toHaveLength(2);
+  await user.click(button("Use short passages for small models"));
+  expect(within(picture).getByText(/^Passage 1: characters/)).toHaveTextContent(
+    "Passage 1: characters 0–43, cut at a word break. Passage 2 starts at that cut and runs to 82, so no characters repeat.");
   expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
 });
 
