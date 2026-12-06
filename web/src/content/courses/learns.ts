@@ -206,7 +206,7 @@ export const learnsCourse = {
               id: "one-step",
               title: "One real update, part by part",
               text: [
-                "Press the button to have the lab take your run's next update on a copy in memory, as training would, and step through its parts: the batch, the loss, the gradients and one weight moving. Your run does not change.",
+                "Press the button to have the lab take one of your run's updates again, on a copy in memory, as training took it, and step through its parts: the batch, the loss, the gradients and one weight moving. Your run does not change.",
               ],
               widget: { kind: "one-update" },
               exercise: {
@@ -218,7 +218,7 @@ export const learnsCourse = {
                   { text: "Higher", right: false, why: "An update moves each weight against its gradient, which is the way that lowers this batch's loss, so higher would mean the step overshot. It can happen, but it is not what the update aims for." },
                   { text: "The same", right: false, why: "Every weight with a gradient moved, so the loss on the batch moves too; it stays exactly the same only if nothing changed." },
                 ],
-                afterwards: "That was one update of thousands of numbers. Your run repeated it once per update, each time on a new batch.",
+                afterwards: "In that one update every weight of the model moved at once. Your run repeated it once per update, each time on a new batch.",
                 hint: "The update moves each weight the way its gradient says lowers this batch's loss.",
               },
             },

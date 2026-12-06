@@ -45,7 +45,9 @@ export function windowEndsView(data: WindowEnds, lab: CourseLab, picked: Option 
     return <li>{name}: {same ? "the same chances as the whole text." : best ? `different: its top token is ${shownToken(best.text)}, ${percent(best.prob)}.` : "different."}</li>;
   };
   return {
-    title: fits ? "This text fits in your model's window" : sameLast ? "Your model reads the last tokens" : "Here is what your model read",
+    title: fits ? "This text fits in your model's window"
+      : sameLast ? `${picked ? picked.right ? "Your prediction matches: " : "Your prediction does not match: " : ""}your model reads the last tokens`
+      : "Here is what your model read",
     body: <>
       {picked && <p>You predicted “{picked.text}”.</p>}
       <p>The text is {formatAnswer(data.total)} tokens; your model's window is {formatAnswer(data.context)}.{fits ? " Nothing is cut, so all three prompts are the same text." : ""} With the whole text, its top token is {top(data.whole) ? `${shownToken(top(data.whole)!.text)}, ${percent(top(data.whole)!.prob)}` : "not known"}.</p>
@@ -65,7 +67,7 @@ export function updateAfterView(data: UpdateAfter, picked: Option | undefined, w
   const { loss_before: before, loss_after: after } = data.result.after;
   const went = after < before ? "lower" : after > before ? "higher" : "the same";
   return {
-    title: went === "the same" ? "The loss stayed the same" : `The loss went ${went}`,
+    title: `${picked ? picked.text.toLowerCase() === went ? "Your prediction matches: " : "Your prediction does not match: " : ""}${went === "the same" ? "the loss stayed the same" : `the loss went ${went}`}`,
     body: <>
       {picked && <p>You predicted “{picked.text}”.</p>}
       <p>On the same batch, before the update {figure(before)}, after it {figure(after)}{went === "the same" ? "." : `: ${went} by ${figure(Math.abs(after - before), 3)}.`} This was update {formatAnswer(data.result.step)} of your run, taken on a copy in memory.</p>

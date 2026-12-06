@@ -1,6 +1,6 @@
 /**
  * One real update of the person's run, part by part: on a press, the server takes the
- * run's next training step in memory from its latest full checkpoint (`POST
+ * run's update again in memory from the full checkpoint before it (`replayFrom`, `POST
  * /api/runs/{id}/one-step`, the loop's own `get_batch`, `compute_gradients` and
  * `update_weights`; nothing is written to the run), and the widget steps through what it
  * reports: the batch, the forward pass and its loss, the gradients, one weight's update
@@ -14,7 +14,7 @@ import type { OneStepResult, RunInfo } from "../../../api/types";
 import { BarList } from "../../../components/BarList";
 import { Explained } from "../../../components/ControlHelp";
 import { ErrorState, Loading } from "../../../components/StateViews";
-import { latestFullCheckpoint, oneUpdate } from "../labData";
+import { replayFrom, oneUpdate } from "../labData";
 import { shownToken } from "./Odds";
 
 /** The parts drawn; the loss on the batch afterwards is left to the step's prediction to reveal. */
@@ -29,7 +29,7 @@ export const figure = (value: number, digits = 4) => Number(value.toPrecision(di
 
 export function oneUpdateQuery(run: RunInfo) {
   return {
-    queryKey: ["courses", "one-update", run.id, latestFullCheckpoint(run)] as const,
+    queryKey: ["courses", "one-update", run.id, replayFrom(run)] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) => oneUpdate(run, signal),
     staleTime: Infinity,
     retry: false,
@@ -40,7 +40,7 @@ export function OneUpdateWidget({ run, onRan }: { run: RunInfo; onRan: () => voi
   const [asked, setAsked] = useState(false);
   const [part, setPart] = useState(0);
   const result = useQuery({ ...oneUpdateQuery(run), enabled: asked });
-  const from = latestFullCheckpoint(run);
+  const from = replayFrom(run);
   if (from === null) return <p className="course-widget__note">Your run has no full checkpoint yet. Check again when its first is saved.</p>;
   return <figure className="course-widget course-update">
     {!result.data && <Explained action="courses.update.take">
@@ -58,7 +58,10 @@ export function OneUpdateWidget({ run, onRan }: { run: RunInfo; onRan: () => voi
       <ol className="course-update__marks" aria-hidden="true">{PARTS.map((name, index) => <li key={name} data-state={index === part ? "current" : index < part ? "done" : "todo"} />)}</ol>
       <Part result={result.data} part={part} />
     </>}
-    <figcaption>Your run's update {from + 1}, taken now on a copy in memory from its checkpoint at update {from}; your run is not changed. <Link to={`/runs/${run.id}/one-step?step=${from}`}>Open it in One step</Link> for every number.</figcaption>
+    <figcaption>{from < run.step
+      ? `Your run's update ${from + 1}, taken again now on a copy in memory from its checkpoint at update ${from}, with the batch the run drew for it; your run is not changed.`
+      : `An update after your run's last, taken now on a copy in memory from its checkpoint at update ${from}; your run is not changed.`}
+      {result.data?.note ? ` ${result.data.note}` : ""} <Link to={`/runs/${run.id}/one-step?step=${from}`}>Open it in One step</Link> for every number.</figcaption>
   </figure>;
 }
 

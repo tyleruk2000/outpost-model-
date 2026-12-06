@@ -107,11 +107,19 @@ export function runMetrics(run: RunInfo, signal?: AbortSignal) {
   return api.get<RunMetrics>(`/api/runs/${encodeURIComponent(run.id)}/metrics`, { signal });
 }
 
-/** The latest full checkpoint (with the optimiser's state), which One step can start from; null when there is none yet. */
-export const latestFullCheckpoint = (run: RunInfo) => run.checkpoints.at(-1) ?? null;
+/**
+ * The full checkpoint (one with the optimiser's state) to replay an update from: the
+ * latest before the run's own last update, so the update replayed is one the run really
+ * took (One step from checkpoint N takes the run's update N + 1); the latest when there
+ * is none before it; null when the run has none yet.
+ */
+export function replayFrom(run: RunInfo): number | null {
+  const before = run.checkpoints.filter(step => step < run.step);
+  return before.at(-1) ?? run.checkpoints.at(-1) ?? null;
+}
 
-/** One real update of the run, taken in memory on the server from its latest full checkpoint: nothing is written to the run. */
+/** One update of the run, taken in memory on the server from `replayFrom`'s checkpoint: nothing is written to the run. */
 export function oneUpdate(run: RunInfo, signal?: AbortSignal) {
   return api.post<OneStepResult>(`/api/runs/${encodeURIComponent(run.id)}/one-step`,
-    { step: latestFullCheckpoint(run), seed: null, steps: 1, weight: "largest" }, { signal });
+    { step: replayFrom(run), seed: null, steps: 1, weight: "largest" }, { signal });
 }

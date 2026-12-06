@@ -80,7 +80,8 @@ describe("the context window, on the learner's own text and model", () => {
     await waitFor(() => expect(read.some(ids => ids.length === 64 && ids[0] === 136)).toBe(true));
     expect(await screen.findByText("The same chances as with nothing dropped: every token it reads is still there.")).toBeVisible();
     fireEvent.change(slider, { target: { value: "37" } });
-    expect(await screen.findByText("Different from the chances with nothing dropped: a token it read is gone.")).toBeVisible();
+    expect(await screen.findByText(/^Different from the chances with nothing dropped: a token it read is gone\./)).toHaveTextContent(
+      "Its top token is now “ w137” at 30.0%; with nothing dropped it was “ w7” at 30.0%.");
     expect(screen.getByRole("list", { name: /five likeliest next tokens with 37 dropped/ })).toBeVisible();
     expectEveryControlExplained();
     // The answer is the text's tokens less the context: 36.
@@ -96,7 +97,7 @@ describe("the context window, on the learner's own text and model", () => {
     open(`${WRITES}/context-window?step=3`);
     await user.click(await screen.findByRole("button", { name: "Only its first tokens" }));
     await user.click(screen.getByRole("button", { name: "Run it and compare" }));
-    const reveal = await screen.findByRole("group", { name: "Your model reads the last tokens" });
+    const reveal = await screen.findByRole("group", { name: "Your prediction does not match: your model reads the last tokens" });
     expect(reveal).toHaveTextContent("You predicted “Only its first tokens”.");
     expect(reveal).toHaveTextContent("The text is 100 tokens; your model's window is 64.");
     expect(reveal).toHaveTextContent("Only its last 64 tokens: the same chances as the whole text.");
@@ -155,7 +156,7 @@ describe("one training step and the schedule, on the learner's own run", () => {
   it("takes one real update only when asked, steps through its parts, then reveals the batch's loss afterwards", async () => {
     const user = userEvent.setup();
     let taken = 0;
-    lab({ [`POST /api/runs/${FAKE_RUN.id}/one-step`]: init => { taken += 1; expect(JSON.parse(String(init!.body))).toEqual({ step: 500, seed: null, steps: 1, weight: "largest" }); return EVERY_STEP_FAKES[`POST /api/runs/${FAKE_RUN.id}/one-step`] as { body: unknown }; } });
+    lab({ [`POST /api/runs/${FAKE_RUN.id}/one-step`]: init => { taken += 1; expect(JSON.parse(String(init!.body))).toEqual({ step: 250, seed: null, steps: 1, weight: "largest" }); return EVERY_STEP_FAKES[`POST /api/runs/${FAKE_RUN.id}/one-step`] as { body: unknown }; } });
     open(`${LEARNS}/one-training-step?step=2`);
     const take = await screen.findByRole("button", { name: "Take one real update" });
     expect(taken).toBe(0);
@@ -172,7 +173,7 @@ describe("one training step and the schedule, on the learner's own run", () => {
     expect(screen.queryByText(/2\.28/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Lower" }));
     await user.click(screen.getByRole("button", { name: "Run it and compare" }));
-    const reveal = await screen.findByRole("group", { name: "The loss went lower" });
+    const reveal = await screen.findByRole("group", { name: "Your prediction matches: the loss went lower" });
     expect(reveal).toHaveTextContent("before the update 2.3, after it 2.28: lower by 0.02.");
     expect(taken).toBe(1);
   });

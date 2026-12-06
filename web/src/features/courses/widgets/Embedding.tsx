@@ -24,7 +24,11 @@ export function shade(value: number, largest: number): number {
   return Math.max(-4, Math.min(4, step));
 }
 
-const signed = (value: number, digits = 2) => value.toFixed(digits).replace("-", "−");
+/** A value to `digits` decimals with a true minus sign; one that rounds to 0 is written 0, never −0. */
+const signed = (value: number, digits = 2) => {
+  const text = value.toFixed(digits);
+  return Number(text) === 0 ? (0).toFixed(digits) : text.replace("-", "−");
+};
 
 export function EmbeddingWidget({ run, text: start }: { run: RunInfo; text: string }) {
   const [text, setText] = useState(start);

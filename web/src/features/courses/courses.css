@@ -914,6 +914,8 @@
 }
 
 .course-update__where {
+  flex: 1 1 100%;
+  order: -1;
   font-weight: var(--weight-medium);
 }
 

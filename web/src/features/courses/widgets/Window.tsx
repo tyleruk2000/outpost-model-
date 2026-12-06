@@ -12,7 +12,7 @@ import type { Candidate, RunInfo } from "../../../api/types";
 import { Explained } from "../../../components/ControlHelp";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { allTokens, contextLength, oddsOfIds } from "../labData";
-import { OddsBars, savedAt } from "./Odds";
+import { OddsBars, percent, savedAt, shownToken } from "./Odds";
 
 /** Whether two answers give the same tokens the same chances, to the precision the server sends. */
 export function sameChances(a: readonly Candidate[], b: readonly Candidate[]): boolean {
@@ -26,6 +26,8 @@ export function windowPlaces(total: number, dropped: number, context: number): W
   const firstRead = Math.max(dropped, total - context);
   return Array.from({ length: total }, (_, index) => index < dropped ? "dropped" : index < firstRead ? "outside" : "read");
 }
+
+const top = (result: { odds?: { raw: Candidate[] } } | undefined) => result?.odds?.raw[0];
 
 const PLACE_WORDS: Record<WindowPlace, string> = { dropped: "dropped", outside: "outside the window", read: "read" };
 
@@ -90,7 +92,8 @@ function Window({ run, ids, texts }: { run: RunInfo; ids: number[]; texts: strin
       : <>
         <p className="course-window__verdict" role="status">{same === undefined ? "Asking your model…" : same
           ? `The same chances as with nothing dropped: every token it reads is still there.`
-          : `Different from the chances with nothing dropped: a token it read is gone.`}</p>
+          : `Different from the chances with nothing dropped: a token it read is gone.`}
+          {same === false && top(now.data) && top(whole.data) ? ` Its top token is now ${shownToken(top(now.data)!.text)} at ${percent(top(now.data)!.prob)}; with nothing dropped it was ${shownToken(top(whole.data)!.text)} at ${percent(top(whole.data)!.prob)}.` : ""}</p>
         <OddsBars candidates={now.data.odds?.raw ?? []} count={5} label={`Your model's five likeliest next tokens with ${settled} dropped`} />
       </>}
     <figcaption>The text is the sample's opening, cut by your newest run's own tokeniser. {savedAt(run)}</figcaption>

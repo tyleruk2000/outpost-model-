@@ -169,10 +169,10 @@ export const coursesControls = {
   "courses.update.take": {
     kind: "action",
     label: "Take one real update",
-    does: "Asks the lab to take your run's next training update on a copy in memory, from its latest full checkpoint, with the training loop's own batch, gradients and AdamW step, and shows what it did part by part. Your run's files are not changed.",
+    does: "Asks the lab to take one of your run's updates again on a copy in memory, from the full checkpoint before it, with the training loop's own batch, gradients and AdamW step, and shows what it did part by part. Your run's files are not changed.",
     undo: "Nothing to undo: the copy is kept in memory only and forgotten when the run's files change or the lab stops.",
     connectsOut: false,
-    source: "web/src/features/courses/widgets/OneUpdate.tsx OneUpdateWidget; web/src/features/courses/labData.ts oneUpdate; server/modellab/training/one_step.py one_step",
+    source: "web/src/features/courses/widgets/OneUpdate.tsx OneUpdateWidget; web/src/features/courses/labData.ts oneUpdate, replayFrom; server/modellab/training/one_step.py one_step",
   },
   "courses.overfit.evaluation": {
     kind: "setting",
