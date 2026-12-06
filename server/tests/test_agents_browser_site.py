@@ -131,3 +131,13 @@ def test_typed_text_is_escaped_into_the_page_not_parsed_as_markup():
     b.act("submit", {"element": 7})
     links = [e for e in b.page.elements if e.kind == "link"]
     assert all(shop_address(e.href) for e in links)
+
+
+def test_typed_text_that_looks_like_a_placeholder_is_shown_as_typed():
+    shop = Browser(address="/search")
+    box = next(e.number for e in shop.page.elements if e.kind == "textbox")
+    shop.act("type_text", {"element": box, "text": "{{results}} tomato"})
+    shop.act("submit", {"element": box})
+    assert [e.value for e in shop.page.elements if e.kind == "textbox"] == ["{{results}} tomato"]
+    assert [e.text for e in shop.page.elements if e.kind == "link"][-1] == "Tomato seeds, 2.50 pounds"
+    assert len([e for e in shop.page.elements if e.kind == "link"]) == 6  # the five in the menu and one result

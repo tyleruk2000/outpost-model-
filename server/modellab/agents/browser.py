@@ -33,6 +33,7 @@ computer, both refused. ``tomato-old.html`` is a wrong link that only says the p
 
 import html
 import json
+import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
@@ -104,14 +105,18 @@ def _search_html(query: str) -> str:
 
 
 def render(address: str, state: dict) -> str:
-    """The HTML of one shop page for this state. ``address`` must be a shop page (path and query)."""
+    """The HTML of one shop page for this state. ``address`` must be a shop page (path and query).
+
+    Every ``{{name}}`` is filled in one pass at the end, so text a run typed (a search, a
+    delivery name) that itself contains ``{{results}}`` is shown as typed, never filled in."""
     path, _, query = address.partition("?")
     text = (SHOP / PAGES[path]).read_text(encoding="utf-8")
+    fill = {}
     if path == "/search":
         q = (parse_qs(query).get("q") or [""])[0][:MAX_TEXT]
-        text = text.replace("{{query}}", html.escape(q, quote=True)).replace("{{results}}", _search_html(q))
+        fill.update(query=html.escape(q, quote=True), results=_search_html(q))
     if path == "/basket":
-        text = text.replace("{{basket}}", _basket_html(state, editable=True))
+        fill["basket"] = _basket_html(state, editable=True)
     if path in ("/checkout", "/confirm"):
         summary = _basket_html(state, editable=False)
         name = html.escape(state["name"], quote=True)
@@ -119,7 +124,7 @@ def render(address: str, state: dict) -> str:
             # Nothing to confirm: the button is left out, as a real shop would.
             text = text.replace('<form action="/order/confirm" method="post">\n<button type="submit">Confirm order</button>\n</form>',
                                 "<p>There is nothing to confirm yet: the basket and a name for delivery are both needed.</p>")
-        text = text.replace("{{basket}}", summary).replace("{{name}}", name or "(no name yet)" if path == "/confirm" else name)
+        fill.update(basket=summary, name=name or "(no name yet)" if path == "/confirm" else name)
     if path == "/order-placed":
         if state["orders"]:
             last = state["orders"][-1]
@@ -128,8 +133,8 @@ def render(address: str, state: dict) -> str:
                      f"<p>Total: {pounds(last['total_pence'])}</p>")
         else:
             order = "<p>No order has been placed.</p>"
-        text = text.replace("{{order}}", order)
-    return text
+        fill["order"] = order
+    return re.sub(r"\{\{([a-z]+)\}\}", lambda m: fill.get(m[1], m[0]), text)
 
 
 def shop_address(href: str) -> str | None:
