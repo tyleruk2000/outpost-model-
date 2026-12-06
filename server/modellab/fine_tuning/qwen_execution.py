@@ -21,10 +21,14 @@ from .qwen_ledger_io import require,decode
 ROOT=Path(__file__).resolve().parents[3]
 ASSET='78c18f2779924e2f9427fd085d00022d91d7865a660777f35a047de7069cfd8f'
 IDENTITIES=frozenset(('source_revision','runtime_revision','guard_revision','asset_revision'))
-ROOT_MODULES=('modellab.fine_tuning.qwen_execution','modellab.fine_tuning.qwen_admission','modellab.fine_tuning.qwen_custody',
- 'modellab.fine_tuning.qwen_files','modellab.fine_tuning.qwen_preparation',
- 'modellab.fine_tuning.qwen_process','qwen_examples.entrypoint','qwen_examples.execution','qwen_examples.supervision',
- 'modellab.tuning.chat_assets')
+# What the identity binds (review S5): code that runs because of this
+# preparation, not modules the lab already imported. The supervisor modules
+# qwen_process loads from checked bytes, and the parent launch contract their
+# execution.py imports (with its package initialiser and canonical encoding).
+CHECKED_LOADED=tuple('examples/standard_tools/qwen_examples/'+name+'.py'
+                     for name in ('common','protocol','execution','supervision'))
+LAUNCH_CONTRACT=('server/modellab/fine_tuning/__init__.py','server/modellab/fine_tuning/qwen_launch.py',
+ 'server/modellab/fine_tuning/qwen_contracts.py')
 DATA_SOURCES=('runtime/qwen_examples/policy.json','runtime/chat_tuning/policy.json',
  'server/modellab/tuning/chat_asset_manifest.json')
 
@@ -36,42 +40,31 @@ def _identity(value):
     return json.loads(canonical(value))
 
 
-def source_paths(root=ROOT):
-    """Conservative static local import closure, including lazy local imports.
+def child_sources(root=ROOT):
+    """The supervisor's CHILD_SOURCES: exactly what the sandboxed child may read.
 
-    Explicit roots include not-yet-implemented supervisor modules. Listing paths
-    is prospective; checking them refuses missing files. Runtime-generated local
-    imports need explicit roots before a future inventory may be approved.
+    Read from supervision.py's bytes without importing it (only qwen_process
+    loads it, from checked bytes); the profile denies the child anything else
+    under the protected roots, so this list is also the child's import boundary.
     """
-    root=Path(root);pending=list(ROOT_MODULES);seen=set();paths=set(DATA_SOURCES)
-    def locate(name):
-        base='server' if name.startswith('modellab') else 'examples/standard_tools'
-        p=Path(base)/name.replace('.','/')
-        if (root/p).is_dir():return str(p/'__init__.py')
-        return str(p.with_suffix('.py'))
-    while pending:
-        name=pending.pop()
-        if name in seen:continue
-        seen.add(name);relative=locate(name);paths.add(relative);path=root/relative
-        parts=name.split('.')
-        for i in range(1,len(parts)):
-            init=locate('.'.join(parts[:i]))
-            if (root/init).is_file():
-                paths.add(init);pending.append('.'.join(parts[:i]))
-        if not path.is_file():continue
-        package=name if path.name=='__init__.py' else name.rpartition('.')[0]
-        for node in ast.walk(ast.parse(path.read_bytes())):
-            imports=[]
-            if isinstance(node,ast.Import):imports=[a.name for a in node.names]
-            elif isinstance(node,ast.ImportFrom):
-                base=node.module or ''
-                if node.level:
-                    prefix=package.split('.')[:len(package.split('.'))-node.level+1]
-                    base='.'.join(prefix+([base] if base else []))
-                imports=[base]+[base+'.'+a.name for a in node.names]
-            for target in imports:
-                if target.startswith(('modellab.','qwen_examples.','chat_tuning.','gpt2_product.','gpt2_tuning.')) and (root/locate(target)).is_file():pending.append(target)
-        require(len(seen)<=1024 and len(paths)<=2048)
+    tree=ast.parse((Path(root)/'examples/standard_tools/qwen_examples/supervision.py').read_bytes())
+    for node in tree.body:
+        if isinstance(node,ast.Assign) and len(node.targets)==1 and getattr(node.targets[0],'id',None)=='CHILD_SOURCES':
+            value=ast.literal_eval(node.value)
+            require(type(value) is tuple and 0<len(value)<=64 and all(type(v) is str for v in value))
+            return value
+    raise ValueError('invalid_qwen_custody_files')
+
+
+def source_paths(root=ROOT):
+    """The child's sources, the checked-loaded supervisor, the launch contract and data.
+
+    A test runs the real sandboxed child with an import audit hook and checks
+    every repository file it opens is listed here; another checks every module
+    the checked loader's code imports at module level is listed.
+    """
+    paths=set(DATA_SOURCES)|set(CHECKED_LOADED)|set(LAUNCH_CONTRACT)|set(child_sources(root))
+    require(len(paths)<=128)
     return tuple(sorted(paths))
 
 

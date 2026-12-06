@@ -49,14 +49,16 @@ def test_root_identity_and_exact_revision_types(tmp_path):
     finally:a.close()
 
 
-def test_source_closure_pins_custom_policy_and_actual_parent_authority():
+def test_source_closure_pins_custom_policy_child_and_checked_loader_only():
     m=api();paths=m.source_paths()
-    assert {'runtime/qwen_examples/policy.json','server/modellab/fine_tuning/qwen_custody.py',
-            'server/modellab/fine_tuning/qwen_ledger_io.py','server/modellab/fine_tuning/qwen_execution.py',
+    assert {'runtime/qwen_examples/policy.json','server/modellab/fine_tuning/qwen_launch.py',
+            'examples/standard_tools/qwen_examples/supervision.py',
             'examples/standard_tools/qwen_examples/entrypoint.py'}<=set(paths)
-    # Static closure includes unused lazy imports conservatively; it does not
-    # import or execute the fixed supervisor.
-    assert 'examples/standard_tools/chat_tuning/recipe.py' in paths # lazy backend source still pinned
+    # Review S5: lab-side modules are already imported, so hashing them binds
+    # nothing; the child cannot read the recipe (the profile denies it).
+    for name in ('server/modellab/fine_tuning/qwen_custody.py','server/modellab/fine_tuning/qwen_execution.py',
+                 'examples/standard_tools/chat_tuning/recipe.py'):
+        assert name not in paths
 
 
 def test_uncertain_pin_close_never_retries_reused_descriptor(tmp_path,monkeypatch):
@@ -83,7 +85,7 @@ def test_checked_closure_names_the_supervisor_and_admission_hook():
     # it still grants nothing: checked_execution needs acceptance and assets.
     m=api();paths=m.source_paths()
     assert [p for p in paths if not (m.ROOT/p).is_file()]==[]
-    for name in ('examples/standard_tools/qwen_examples/supervision.py','server/modellab/fine_tuning/qwen_admission.py'):
+    for name in ('examples/standard_tools/qwen_examples/supervision.py','examples/standard_tools/qwen_examples/execution.py'):
         assert name in paths
 
 

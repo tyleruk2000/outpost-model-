@@ -163,7 +163,8 @@ def harmless(tmp_path, variant):
 
 
 @contextmanager
-def admitted(service, tmp_path, monkeypatch, *, entrypoint=None, seconds_left=None, available=16 * 1024 ** 3):
+def admitted(service, tmp_path, monkeypatch, *, entrypoint=None, seconds_left=None, available=16 * 1024 ** 3,
+             tokeniser=None):
     import psutil
     # The supervisor's parent-memory floors are facts about this Mac at that
     # moment; harmless children need none of it, so tests state the reading.
@@ -202,7 +203,7 @@ def admitted(service, tmp_path, monkeypatch, *, entrypoint=None, seconds_left=No
                     object.__setattr__(clock, 'started', time.monotonic() - 600 + seconds_left)
                 composite = create_owner(binding, OwnerRegistry(), clock)
                 child = composite.begin_child('prepare-train')
-                stage(child, owned, operation_id)
+                stage(child, owned, operation_id, tokeniser)
                 files = child.prepare_files()
                 execution = execution_for(binding)
                 yield SimpleNamespace(binding=binding, composite=composite, child=child, files=files,

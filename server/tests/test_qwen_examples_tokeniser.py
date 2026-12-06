@@ -157,20 +157,25 @@ def test_real_tokeniser_preparation_parity_and_one_causal_shift(tmp_path):
                              confirm_private=True, operation_id=str(uuid4()))
         assert job.done.wait(600)
         assert job.status()['state'] == 'completed', seen.get('error', job.status())
-        path = acceptance.data_root / 'qwen-prepare-work' / job.operation_id
+        # Settled, so archived outside the guard's walk with the staged copies removed.
+        assert not (acceptance.data_root / 'qwen-prepare-work' / job.operation_id).exists()
+        path = acceptance.data_root / 'qwen-prepare-archive' / job.operation_id
         ledger = read_ledger(path, job.operation, require_admission=True)
         assert ledger['outcome'] == 'completed' and ledger['roles_settled'] == 2
         assert ledger['preparation_revision'] == seen['record']['revision']
         assert_jobs_settled(acceptance.data_root)
-        # Each child folder holds its own split only and no weights.
+        # Each child was staged with its own split only and no weights; the
+        # startup manifest keeps the digest of every staged file.
         for child in path.glob('qwen-worker-*'):
-            assert not (child / 'model' / 'model.safetensors').exists()
-            assert sorted(p.name for p in (child / 'model').iterdir()) == sorted(
+            for name in ('input', 'model', 'cache'):
+                assert list((child / name).iterdir()) == []
+            startup = json.loads((child / 'startup.json').read_bytes())
+            assert sorted(startup['files']['model']) == sorted(
                 ['LICENSE', 'README.md', 'config.json', 'generation_config.json', 'merges.txt',
                  'tokenizer.json', 'tokenizer_config.json', 'vocab.json'])
-            group = json.loads((child / 'input' / 'receipt.json').read_bytes())['group']
-            splits = {r['split'] for r in json.loads((child / 'input' / 'rows.json').read_bytes())}
-            assert splits == ({'train'} if group == 'train' else {'validation', 'final'})
+            outcomes = json.loads((child / 'output' / 'preparation.json').read_bytes())
+            splits = {o['split'] for o in outcomes}
+            assert splits == ({'train'} if startup['role'] == 'prepare-train' else {'validation', 'final'})
     finally:
         try:
             worker.shutdown(timeout=5)

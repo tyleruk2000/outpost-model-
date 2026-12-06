@@ -11,7 +11,7 @@ import types
 from .qwen_contracts import canonical,digest,ExampleRow
 from .qwen_constructor import OperationBinding
 from .qwen_custody import ChildOwner,CleanupUnconfirmed
-from .qwen_execution import CheckedExecution,ROOT
+from .qwen_execution import CheckedExecution,CHECKED_LOADED,ROOT
 from .qwen_files import PreparationFiles
 from .qwen_ledger_io import require
 from .qwen_preparation import partition_inputs,validate_prepared_row,OMISSIONS,MAX_ROW_BYTES
@@ -29,8 +29,8 @@ def _supervisor(execution):
         require(prefix not in sys.modules)
         package=types.ModuleType(prefix);package.__path__=[];sys.modules[prefix]=package;loaded.append(prefix)
         try:
-            for name in ('common','protocol','execution','supervision'):
-                relative='examples/standard_tools/qwen_examples/'+name+'.py'
+            for relative in CHECKED_LOADED:
+                name=relative.rsplit('/',1)[1][:-3]
                 raw=execution.pins.add(ROOT/relative,2*1024*1024)
                 require(hashlib.sha256(raw).hexdigest()==inventory[relative])
                 module=types.ModuleType(prefix+'.'+name);module.__package__=prefix
