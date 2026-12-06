@@ -288,12 +288,12 @@ test("keeps a notes snapshot's result within 390 px when text is wider", async (
 test("keeps the embedding grading view within 390 px when text is wider", async ({ page, request }) => {
   assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
   const corpus = await gradingCorpus(request);
-  const workspace = await (await request.get(`${gradingApi}/${corpus.bundle_id}/grading`)).json() as { passages: { id: string; family_id: string }[] };
+  const workspace = await (await request.get(`${gradingApi}/${corpus.bundle_id}/grading`)).json() as { passages: { id: string; family_id: string }[]; revision: number };
   const grades = Object.fromEntries(workspace.passages.filter(item => item.family_id !== "valves")
     .map(item => [item.id, item.family_id === "pumps" ? 3 : 0]));
   const draft = await request.put(`${gradingApi}/${corpus.bundle_id}/grading/draft`, { data: { draft: { version: 1, questions: [
     { id: "draft-wide", text: "How do I prime the brass pump housing before the first long shift of the season?", family_id: "pumps", grades },
-  ] }, revision: 0 } });
+  ] }, revision: workspace.revision } });
   expect(draft.ok(), await draft.text()).toBeTruthy();
   await widenText(page);
   await page.setViewportSize({ width: 390, height: 844 });

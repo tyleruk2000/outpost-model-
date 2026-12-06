@@ -92,4 +92,7 @@ test("a second tab cannot write over grades saved from the first", async ({ brow
   await second.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(cards(second).first().getByRole("button", { name: "3 · Direct answer", exact: true })).toHaveAttribute("aria-pressed", "true");
   await context.close();
+  // The same notes give the same corpus in later specs: leave it without a draft.
+  const { revision } = await (await request.get(`${gradingApi}/${base.bundle_id}/grading`)).json() as { revision: number };
+  expect((await request.delete(`${gradingApi}/${base.bundle_id}/grading/draft?revision=${revision}`)).ok()).toBeTruthy();
 });
