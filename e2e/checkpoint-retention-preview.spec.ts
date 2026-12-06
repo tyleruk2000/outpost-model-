@@ -30,7 +30,7 @@ async function savedRun(request: APIRequestContext) {
   return run.id;
 }
 
-test("protects verified saves from two tabs and previews their actual sizes without changing the files", async ({
+test("protects verified saves from two tabs, previews actual sizes, then removes exactly the confirmed snapshots", async ({
   page, context, request, baseURL,
 }, info) => {
   const root = assertDisposableDataDir(process.env.MODELLAB_E2E_DATA);
@@ -95,21 +95,39 @@ test("protects verified saves from two tabs and previews their actual sizes with
   await second.goto("/storage");
   const row = second.getByRole("group", { name: "GPT run", exact: true }).filter({ hasText: run });
   await row.getByRole("button", { name: "Preview saved files" }).press("Enter");
-  const preview = row.getByRole("region", { name: "Saved-file preview" });
+  const preview = row.getByRole("region", { name: "Saved files and their limit", exact: true });
   const directory = join(root, "runs", run);
   const size = (format: string, step: number) => statSync(join(directory, `${format}s`, `step_${step}.pt`)).size;
   const total = size("checkpoint", 0) + size("checkpoint", 3) + size("snapshot", 1) + size("snapshot", 2);
-  await expect(preview.getByText(`${total.toLocaleString("en-GB")} bytes measured.`)).toBeVisible();
-  await preview.getByText("Saved files (4)", { exact: true }).press("Enter");
-  await expect(preview.getByText("Protected by a browser tab", { exact: true })).toBeVisible();
+  await expect(preview.getByText(`${total.toLocaleString("en-GB")} bytes measured in 4 saved files.`)).toBeVisible();
+  await expect(preview.getByText(/Protected by a browser tab/).first()).toBeVisible();
   await preview.getByRole("textbox", { name: "Proposed limit in bytes", exact: true }).fill("1");
   await preview.getByRole("button", { name: "Preview this limit", exact: true }).press("Enter");
-  await expect(preview.getByText("Proposed for removal", { exact: true })).toBeVisible();
+  await expect(preview.getByRole("img", { name: /Snapshot at step 1, [0-9,]+ bytes, remove/ })).toBeVisible();
   await expect.poll(() => second.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await preview.screenshot({ path: info.outputPath("saved-file-preview.png") });
-  await preview.getByRole("button", { name: "Close saved-file preview" }).press("Enter");
-  await expect(row.getByRole("button", { name: "Preview saved files" })).toBeFocused();
   expect(existsSync(join(directory, "checkpoint-retention.json"))).toBe(false);
   expect(size("snapshot", 1) + size("snapshot", 2) + size("checkpoint", 0) + size("checkpoint", 3)).toBe(total);
+
+  // A finished run keeps its full checkpoints: only snapshots can go, and the screen says so.
+  await expect(preview.getByText(/This run is finished, so all of its full checkpoints are kept/)).toBeVisible();
+  await preview.getByRole("button", { name: "Review removal", exact: true }).press("Enter");
+  const question = preview.getByRole("heading", { name: /^Remove \d+ files?, [0-9,]+ bytes\?$/ });
+  await expect(question).toBeFocused();
+  const named = await preview.getByRole("group", { name: await question.textContent() ?? "" }).getByRole("listitem").allTextContents();
+  expect(named.every(text => text.startsWith("Snapshot at step"))).toBe(true);
+  await preview.screenshot({ path: info.outputPath("saved-file-confirmation.png") });
+  const snapshots = named.map(text => Number(text.match(/step (\d+)/)![1]));
+  const expectedBytes = snapshots.reduce((sum, step) => sum + size("snapshot", step), 0);
+  await preview.getByRole("button", { name: "Confirm and apply", exact: true }).press("Enter");
+  await expect(preview.getByRole("heading", { name: `Removed ${snapshots.length} ${snapshots.length === 1 ? "file" : "files"}, ${expectedBytes.toLocaleString("en-GB")} bytes` })).toBeFocused();
+  // Exactly the named files are gone; the full checkpoints are untouched.
+  for (const step of snapshots) expect(existsSync(join(directory, "snapshots", `step_${step}.pt`))).toBe(false);
+  expect(existsSync(join(directory, "checkpoints", "step_0.pt")) && existsSync(join(directory, "checkpoints", "step_3.pt"))).toBe(true);
+  expect(existsSync(join(directory, "checkpoint-retention.json"))).toBe(true);
+  await expect.poll(() => second.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await preview.screenshot({ path: info.outputPath("saved-file-result.png") });
+  await preview.getByRole("button", { name: "Close saved-file preview" }).press("Enter");
+  await expect(row.getByRole("button", { name: "Preview saved files" })).toBeFocused();
   expect(errors).toEqual([]);
 });
