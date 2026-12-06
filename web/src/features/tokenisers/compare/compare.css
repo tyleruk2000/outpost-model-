@@ -135,3 +135,4 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.tokeniser-compare__intro, .tokeniser-compare__summary { max-inline-size: var(--measure); }

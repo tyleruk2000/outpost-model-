@@ -383,3 +383,10 @@ it("keeps the vocabulary searchable while withholding sizes from a mismatched sa
   await user.click(screen.getByRole("button", { name: "Inspect vocabulary ID 256" }));
   expect(await screen.findByRole("group", { name: "How ID 256 was made" })).toBeVisible();
 });
+
+it("says how to read the new-text boxes and the saved IDs beside them", async () => {
+  mount({});
+  await chooseNew("A", /^A\s*1$/);
+  expect(screen.getByText(/Neighbouring boxes alternate colour only to show where one ends; ␣ marks a space/)).toBeVisible();
+  expect(screen.getByText(/ID 0 is kept for any character not seen in fitting\. Known characters are numbered from 1 in sorted order\./)).toBeVisible();
+});

@@ -136,6 +136,8 @@ export function CompareResults({ result, text }: { result: Comparison; text: str
       {codePoints === 0 && <p>Empty input has no per-token ratio.</p>}
       {codePoints > 0 && <>
         <pre className="tokeniser-compare__source"><VisibleWhitespace text={text} /></pre>
+        <p className="tokeniser-compare__summary"><strong>A needed {formatCount(result.a.pieces.length)} {result.a.pieces.length === 1 ? "token" : "tokens"} and B needed {formatCount(result.b.pieces.length)}</strong> for the same {formatCount(bytes)} {bytes === 1 ? "byte" : "bytes"} of text (a byte is one unit of the stored form of text, UTF-8; a plain English letter is one byte).
+          {" "}A model reads one position per token, and its context length on Train is counted in tokens, so fewer tokens lets the same context hold more text. Fewer tokens does not by itself make a model predict better.</p>
         <p>Choose a piece. The other tokeniser underlines the pieces that touch the same input bytes.</p>
       </>}
       <details className="tokeniser-compare__revision">

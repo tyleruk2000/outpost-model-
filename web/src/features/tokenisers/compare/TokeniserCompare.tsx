@@ -155,10 +155,12 @@ export function TokeniserCompare() {
     (entry.type === "char" || entry.type === "word" || entry.type === "bpe")) ?? [];
   return <Page title="Compare saved tokenisers" lede="See how two fitted vocabularies cut the same submitted text."
     actions={<Link className="button" to="/tokenisers">Back to tokenisers</Link>}>
+    <p className="tokeniser-compare__intro">Two tokenisers can cut the same sentence into different pieces, with different ID numbers and a different count of pieces. <strong>To start:</strong> choose two tokenisers, type a short sentence and press Compare. Choosing a piece on one side underlines the pieces on the other side that cover the same part of the text.</p>
     <p><Link to={guideHref("docs/compare-tokenisers.md")}>Compare from a terminal</Link></p>
     {catalogue.isPending ? <Loading label="Loading saved tokenisers" /> :
       catalogue.isError ? <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} /> :
-        ready.length === 0 ? <Empty title="No ready saved tokenisers" hint="Make a tokeniser or wait for fitting to finish." /> :
+        ready.length === 0 ? <Empty title="No ready saved tokenisers" hint="Make a tokeniser or wait for fitting to finish."
+          action={<Link className="button" to="/tokenisers">Make a tokeniser</Link>} /> :
           <ComparisonForm key={first} first={first} options={ready} />}
   </Page>;
 }

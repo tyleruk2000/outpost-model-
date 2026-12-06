@@ -226,6 +226,19 @@ describe("compare saved tokenisers", () => {
   it("shows an empty state if no ready supported tokeniser can be read", async () => {
     const fetch = renderAt(comparePath, { body: reply }, [{ ...ready[0]!, status: "training" }]);
     expect(await screen.findByRole("heading", { name: "No ready saved tokenisers" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Make a tokeniser" })).toHaveAttribute("href", "/tokenisers");
     expect(requests(fetch)).toHaveLength(0);
+  });
+
+  it("says first what the page is for, then names the token counts and what they mean for a model", async () => {
+    const user = userEvent.setup();
+    renderAt(comparePath);
+    expect(await screen.findByText(/Two tokenisers can cut the same sentence into different pieces/)).toBeVisible();
+    await selectPair(user);
+    fireEvent.change(field(), { target: { value: TEXT } });
+    await user.click(submit());
+    const summary = await screen.findByText(/A needed 3 tokens and B needed 6/);
+    expect(summary.closest("p")).toHaveTextContent(/for the same 7 bytes of text/);
+    expect(summary.closest("p")).toHaveTextContent(/context length on Train is counted in tokens/);
   });
 });
