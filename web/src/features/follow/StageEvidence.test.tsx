@@ -195,3 +195,16 @@ it("connects the captured target chance to the selected and batch losses", () =>
   expect(table.getByRole("row", { name: /Batch mean.*2 target positions.*3\.71/ })).toBeInTheDocument();
   expect(screen.getByText(/This batch was used for the update/)).toBeInTheDocument();
 });
+
+it("works out the loss for the followed position from the calculated prediction", () => {
+  render(evidence({ ...lesson, stage: 12, prompt: promptAt(0) }));
+  expect(screen.getByText("loss = −ln(chance) = −ln(0.04) = 3.219")).toBeVisible();
+  expect(screen.getByText(/Loss for this position: 3\.219/)).toBeVisible();
+  expect(screen.getByRole("img", { name: /loss curve.*chance 4\.0% and loss 3\.219 nats/ })).toBeVisible();
+  expect(screen.getByRole("link", { name: "cross-entropy" })).toHaveAttribute("href", expect.stringContaining("glossary"));
+});
+
+it("asks for a prediction before the loss stage has a number to work from", () => {
+  render(evidence({ ...lesson, stage: 12 }));
+  expect(screen.getByText(/Calculate this prediction to see the loss for this one position/)).toBeVisible();
+});

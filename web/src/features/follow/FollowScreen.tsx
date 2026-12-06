@@ -223,10 +223,11 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
   const sourceFormat = manifest?.format === "snapshot" ? " · weights-only snapshot" : "";
   const sourcePosition = row?.stream_start != null ? ` · starts at token ${formatCount(row.stream_start)}` : "";
   const sourceRow = row?.batch_row != null ? ` · batch row ${row.batch_row + 1}` : "";
-  const predictionAvailable = !!lesson && lesson.stage >= 6 && lesson.stage <= 11 && !lesson.capture;
+  const predictionAvailable = !!lesson && lesson.stage >= 6 && lesson.stage <= 12 && !lesson.capture;
   const captureAvailable = !!lesson && lesson.stage >= 6 && lesson.stage <= 16 && !captureUnavailable;
   return <Page title="Follow one example" lede="Keep the same real training example in view: where its numbers came from, what each operation does, and what learning changes.">
     {!lesson && <>
+      <p className="follow-intro">You will take one short passage the model practised on and follow it through 18 stages: text becomes token IDs, the IDs become numbers, the model scores every possible next piece, the chance it gave the right answer becomes a loss, and one training update changes the weights of a temporary copy. Every number shown is read from your saved model or calculated from its outputs.</p>
       <p>Pick a saved model. The lab checks its exact saved file and training inputs. This temporary lesson lasts 15 minutes; reload ends it without deleting your saved models.</p>
       {runs.isPending ? <Loading label="Loading saved models" /> : runs.isError ? <ErrorState error={runs.error} />
         : !runs.data?.some(value => value.kind === "gpt" && savedSteps(value).length) ? <Empty title="No saved model yet" hint="Initialise a tiny model to see its numbers before any training."
@@ -234,7 +235,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           <Explained id="follow.setup.run">{control => <label className="field"><span>Training run</span><select {...control} disabled={!!busy} value={runId} onChange={event => {
             setRunId(event.target.value); setPrivateRefusal(false); const next = runs.data!.find(value => value.id === event.target.value); setStep(next ? savedSteps(next)[0] ?? 0 : 0);
           }}><option value="">Choose a saved GPT</option>{runs.data.filter(value => value.kind === "gpt" && savedSteps(value).length).map(value =>
-            <option key={value.id} value={value.id}>{value.id.slice(0, 6)} · {value.status}</option>)}</select></label>}</Explained>
+            <option key={value.id} value={value.id}>{value.id.slice(0, 6)} · {value.status} · {formatCount(savedSteps(value).length)} {savedSteps(value).length === 1 ? "save" : "saves"} up to step {formatCount(Math.max(...savedSteps(value)))}</option>)}</select></label>}</Explained>
           <Explained id="follow.setup.step">{control => <label className="field"><span>Saved step</span><select {...control} value={step} disabled={!run || !!busy} onChange={event => setStep(Number(event.target.value))}>
             {(run ? savedSteps(run) : [0]).map(value => <option key={value} value={value}>{value === 0 ? "0 · before updates" : value}</option>)}</select></label>}</Explained>
           <div className="field follow-example-choice"><label htmlFor={`${help}-example`}>Example</label>

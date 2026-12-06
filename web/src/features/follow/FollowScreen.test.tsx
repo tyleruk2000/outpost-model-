@@ -252,3 +252,9 @@ it("explains where a chosen window starts and identifies the reproduced next bat
   expect(screen.getByRole("button", { name: "Calculate this prediction" })).toHaveAccessibleDescription(/uses the saved weights in evaluation mode/);
   expectEveryControlExplained();
 });
+
+it("names the journey before the form and labels each run with its saves", async () => {
+  setup();
+  expect(await screen.findByRole("option", { name: "abcdef · stopped · 1 save up to step 0" })).toBeInTheDocument();
+  expect(screen.getByText(/follow it through 18 stages: text becomes token IDs/)).toBeVisible();
+});

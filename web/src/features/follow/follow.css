@@ -146,3 +146,9 @@
   .follow-facts span { font-size: var(--text-sm); }
   .follow-controls label, .follow-controls select { max-width: 100%; }
 }
+.follow-loss-worked { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.follow-loss-worked p { max-inline-size: var(--measure); }
+.follow-loss-worked code { overflow-wrap: anywhere; }
+@media (max-width: 40rem) { .follow-loss-worked { grid-template-columns: minmax(0, 1fr); } }
+.follow-intro { max-inline-size: var(--measure); }
+.follow-loss-worked p { margin: 0 0 var(--space-2); }

@@ -14,6 +14,7 @@ import type { TargetRow } from "../microscope/targets/targetsApi";
 import { typeLabel } from "../tokenisers/queries";
 import { ArithmeticReadout } from "./ArithmeticReadout";
 import { ArchitectureEvidence } from "./ArchitectureEvidence";
+import { LossFromPrediction } from "./LossFromPrediction";
 import { pieceDisplay, PredictionChange, PredictionInputs, PredictionReadout } from "./PredictionReadout";
 import { selectLessonInput, type Lesson } from "./session";
 
@@ -170,6 +171,7 @@ export function StageEvidence({ lesson }: { lesson: Lesson }) {
   if (stage === 5) return <ArchitectureEvidence manifest={model} inputIds={row.inputs} technical={lesson.depth !== "beginner"} />;
   if (stage === 6 || stage === 7) return <EmbeddingReadout lesson={lesson} row={row} />;
   if (stage === 10 || stage === 11) return <PredictionReadout lesson={lesson} logits={stage === 10} />;
+  if (stage === 12) return <LossFromPrediction lesson={lesson} />;
   if (stage === 17) return <>
     <p>Generation uses the model’s saved step {model.step}. Each chosen piece becomes part of the input for the next decision.</p>
     {lesson.generation ? <><ol className="follow-generation" aria-label="Generated continuation decisions">
