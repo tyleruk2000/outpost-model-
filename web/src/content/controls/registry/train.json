@@ -1287,7 +1287,7 @@
   "train.experiments.run_both": {
    "kind": "action",
    "label": "Run both",
-   "does": "Saves an experiment record and two new runs, baseline then variant, from the Tiny preset with this experiment's change. The baseline starts if nothing is training; the variant waits behind it. The button reads \"Starting…\" while the request is sent.",
+   "does": "Saves an experiment record and two new runs, baseline then variant, from the Tiny preset with the change made by the experiment the button sits in. The baseline starts if nothing is training; the variant waits behind it. The button reads \"Starting…\" while the request is sent.",
    "undo": "Starting cannot be undone. Each run can be stopped or deleted from its page. If either run's settings are refused, neither is made.",
    "connectsOut": false,
    "source": "server/modellab/training/routes.py new_experiment; server/modellab/training/experiments.py build_configs"
