@@ -22,14 +22,21 @@ levels, leaderboards or timers. Nothing of that site's names, wording or look is
   step left undone is listed at the lesson's end. The step is in the address, so reload
   and "continue where you left off" land on it. A lesson's live views use the newest
   run with a saved step and its tokeniser; a lesson that makes a tokeniser of its own
-  (`Lesson.tokeniser`) uses that one. Saved progress that cannot be read is reported on
+  (`Lesson.tokeniser`) uses that one, and a lesson about training (`Lesson.run:
+  "scratch"`, all of "How a model learns" that reads a run) reads the newest finished run
+  trained from scratch, as the `run_finished` check does, with that run's tokeniser.
+  A step that quotes an outside document lists it (`Step.sources`: publisher, title,
+  https address, the day it was read) and shows it as links in one disclosure under its
+  text. Saved progress that cannot be read is reported on
   its course alone, kept, and deleted only from Storage.
 - **Review** (`/courses/<course>/review`): the exercises answered wrong at least once
   and not yet answered right in review, one at a time, with the same feedback.
 - **The start screen** offers **Take the guided course** (first course) as its only
-  primary action; the strip at the top of every screen follows the first course (lesson
-  n of N, Continue) instead of a separate six-step path, and the six things you make
-  on the way are listed under the lesson that makes them.
+  primary action, and the six things you make on the way are listed under the lesson
+  that makes them. The strip at the top of every screen (instead of a separate six-step
+  path) follows the course the person is in: the unfinished course whose progress
+  changed last (times kept to the millisecond), else the first unfinished one; it names
+  the course, the lesson n of N and links back to it.
 
 ## Why this shape
 
@@ -40,7 +47,7 @@ levels, leaderboards or timers. Nothing of that site's names, wording or look is
   specific confusion. A hint is one button away; retry is always allowed; nothing is
   scored.
 - **Computed answers are computed**: "how many tokens", "what is ln V for your
-  tokeniser", "where does validation loss first drop below ln V" are asked of the
+  tokeniser", "how far below ln V did your run's validation loss end" are asked of the
   lab's own code at run time (the person's tokeniser, run and searches), so they never
   go stale. Authored numbers that come from code (24 updates in the short experiment,
   temperature 0 is greedy) are listed as facts in the course manifest and a server test

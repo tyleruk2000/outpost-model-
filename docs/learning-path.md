@@ -14,6 +14,8 @@ Open the [Learning path](http://127.0.0.1:8321/learn) for diagrams and hands-on 
 
 **Try this first.** Press **Take the guided course** on the start screen and follow its first lesson to Datasets (or, in Datasets, press **Try the built-in sample**), then **Make dataset**. Open the new row and read where the text came from. You have prepared examples; you have not trained a model yet.
 
+**Short courses on the same ideas.** [Courses](http://127.0.0.1:8321/courses) teaches much of this path one small step at a time, with an exercise on most steps: "How a language model writes", "How a model learns" and "From model to assistant", each ending in a build on your own lab. Each lesson of the Learning path links to the course lessons on its ideas. "How a model learns" reads your newest finished run trained from scratch (not a fine-tune). Its middle lessons, and the first course's lesson on the context window, are still mostly reading with a quiz.
+
 **Check your understanding.** Does importing a book teach a model the contents? No: importing prepares data. Training is a later process. Searching a book for passages is another operation again.
 
 ## Follow your first saved model
