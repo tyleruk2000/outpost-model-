@@ -1,9 +1,21 @@
-"""Explicit, read-only confirmation of the currently observable saved-file inventory."""
+"""Preview, propose and apply a run's saved-file limit.
+
+Preview is read-only and works on any lab. Propose and apply work only on a data
+folder whose owner enrolled it by hand (a managed Host); elsewhere they refuse with
+`retention_not_enrolled`. Apply removes only what one short-lived proposal showed,
+and only after the person confirmed it. Responses never carry paths or raw file versions.
+"""
+from typing import Literal
+
 from fastapi import APIRouter, Request
 
+from modellab import retention_host
 from modellab.inspect.model_state_routes import ModelStateRoute
 from modellab.retention_host import run_in_threadpool
-from modellab.training import retention_preview
+from modellab.training import (retention_apply, retention_confirmation, retention_eligibility,
+                               retention_preview)
+from modellab.training.checkpoint_retention import Policy
+from modellab.training.retention_preview import Facts, Preview
 
 
 class PreviewRoute(ModelStateRoute):
@@ -16,7 +28,96 @@ class PreviewRoute(ModelStateRoute):
 router = APIRouter(route_class=PreviewRoute)
 
 
+class ProposeRequest(Facts):
+    """The policy the person chose, to show exactly what it would remove."""
+
+    policy: Policy
+
+
+class Proposal(Facts):
+    """The preview of the chosen policy, and the single-use token that confirms exactly it."""
+
+    preview: Preview
+    token: str
+    expires_in_seconds: int
+
+
+class ApplyRequest(Facts):
+    """The token of the preview the person confirmed."""
+
+    token: str
+
+
+class RemovedFile(Facts):
+    """One confirmed file that is gone, and the bytes it held."""
+
+    format: Literal["checkpoint", "snapshot"]
+    step: int
+    bytes: int
+
+
+class KeptFile(Facts):
+    """One confirmed file that this apply did not remove."""
+
+    format: Literal["checkpoint", "snapshot"]
+    step: int
+
+
+class Problem(Facts):
+    """Why the apply stopped before every confirmed file was removed."""
+
+    code: str
+    message: str
+    hint: str | None
+
+
+class Applied(Facts):
+    """What the apply did: the policy now recorded, the files removed and those not removed."""
+
+    policy: Policy
+    removed: tuple[RemovedFile, ...]
+    removed_bytes: int
+    not_removed: tuple[KeptFile, ...]
+    stopped: Problem | None
+
+
+def _enrolled(request: Request):
+    if retention_host.current(request.app.state.data_dir) is None:
+        raise retention_eligibility.refused("retention_not_enrolled")
+
+
 @router.post("/api/runs/{run_id}/retention/preview")
-async def preview(run_id: str, body: retention_preview.Request, request: Request) -> retention_preview.Preview:
+async def preview(run_id: str, body: retention_preview.Request, request: Request) -> Preview:
     """Inspect actual saved files only after an explicit preview request."""
     return await run_in_threadpool(retention_preview.preview, request.app.state.data_dir, run_id, body)
+
+
+@router.post("/api/runs/{run_id}/retention/propose")
+async def propose(run_id: str, body: ProposeRequest, request: Request) -> Proposal:
+    """Preview the chosen policy and hold its exact removals for one confirmation."""
+    _enrolled(request)
+
+    view, token = await run_in_threadpool(retention_confirmation.propose, request.app.state.data_dir, run_id,
+                                          body.policy)
+    return Proposal(preview=view, token=token, expires_in_seconds=retention_confirmation.TTL_SECONDS)
+
+
+def _applied(outcome: retention_apply.Outcome) -> Applied:
+    stopped = outcome.stopped
+    return Applied(
+        policy=outcome.policy,
+        removed=tuple(RemovedFile(format=item.source.format, step=item.source.step, bytes=item.bytes)
+                      for item in outcome.removed),
+        removed_bytes=sum(item.bytes for item in outcome.removed),
+        not_removed=tuple(KeptFile(format=source.format, step=source.step) for source in outcome.not_removed),
+        stopped=None if stopped is None else Problem(code=stopped.code, message=stopped.message, hint=stopped.hint),
+    )
+
+
+@router.post("/api/runs/{run_id}/retention/apply")
+async def apply(run_id: str, body: ApplyRequest, request: Request) -> Applied:
+    """Record the confirmed policy and remove exactly the confirmed files, stopping at the first refusal."""
+    _enrolled(request)
+    outcome = await run_in_threadpool(retention_apply.apply, request.app.state.worker, run_id, body.token)
+    return _applied(outcome)
+
