@@ -219,6 +219,17 @@ reads the byte-pair tokeniser (`tokenizer.json`) instead. `chat_export/convert_c
 replaces that one method with the same file check and no import, and refuses any
 model that does have a `tokenizer.model`. Nothing else in the converter is changed.
 
+**Moving the checkout.** The converter checks above do not depend on where the
+checkout is, but the reference reader built by `chat_export/reference.py --build`
+does: its build folder (`build-cpu`) records the checkout's full path in CMake's cache
+and in the reader's library search path. On 6 December 2026 the checkout was moved from
+a temporary folder to `tools/llama.cpp`; afterwards `toolchain.py` still found it ready,
+but `build-cpu/bin/reference_logits` stopped at start with "Library not loaded:
+@rpath/libllama.1.dylib", because it looked in the old folder. A moved checkout needs
+its `build-cpu` folder removed and `reference.py --build` run again before the
+reference check can run; that build is offline, as above. The toolchain check
+`reference` value only says the reader file is there, not that it starts.
+
 ### Step two: GGUF files and two checks
 
 `examples/standard_tools/chat_export/convert.py` converts `base-fp32` and
@@ -301,8 +312,9 @@ and says Ollama does not quantise it. Both pages were read on 6 December 2026.
   model), runs `ollama create` with a 10-minute limit and checks `ollama list` now
   names the model.
 
-An imported model is Ollama's copy, not the lab's: resetting the lab's data deletes
-the export folder but leaves the model in Ollama. `ollama rm <name>` removes it.
+An imported model is Ollama's copy, not the lab's: deleting the step's export on
+Storage (under Other saved records, Chat model exports) or resetting the lab's data
+deletes the export folder but leaves the model in Ollama. `ollama rm <name>` removes it.
 
 There is no `TEMPLATE` line. In the separate check below, Ollama 0.40.16 used the
 chat template inside the GGUF file (its log: `selected=gguf_chat_template`) even when

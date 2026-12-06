@@ -467,6 +467,60 @@ register(Kind("course-progress", "course progress", _course_listing, catalogue=_
               staging=(("courses",),)))
 
 
+# ---------------------------------------------------------------- chat lesson exports
+# chat-export/<run>/step-<n>/ (tuning/chat_export.py): the merged FP32 copies, the GGUF
+# files, their receipts and the Modelfile of one saved chat lesson step, written by the
+# merge, convert and check commands and the Import button. Nothing in the lab reads them
+# but the export section, so nothing uses them. A model already imported into Ollama is
+# Ollama's own copy and stays there: the lab never removes it (`ollama rm` does).
+
+_CHAT_EXPORT_ID = re.compile(r"([0-9a-f]{6,64})-step-(0|[1-9][0-9]*)")
+
+
+def _chat_export_listing(state, item_id: str) -> list[Item]:
+    from modellab.tuning import chat_export
+
+    found = _CHAT_EXPORT_ID.fullmatch(item_id)
+    if found is None or int(found[2]) not in chat_export.STEPS:
+        raise _unknown("chat lesson export", item_id)
+    run_id, step = found[1], int(found[2])
+    if (run_id, step) not in chat_export.saved_exports(state.data_dir):
+        raise _unknown("chat lesson export", item_id)
+    return [Item("chat lesson export", item_id, f"Export of chat lesson run {run_id}, saved step {step}",
+                 (chat_export.ROOT_NAME, run_id, f"step-{step}"))]
+
+
+def _chat_export_working(state, item_id: str) -> str | None:
+    from modellab.tuning import chat_export
+
+    return "An Ollama import is running" if chat_export.import_running() else None
+
+
+def _chat_export_lock(state, item_id: str):
+    from modellab.tuning import chat_export
+
+    return chat_export.no_import()
+
+
+def _chat_export_catalogue(state) -> list[dict]:
+    from modellab import deletion
+    from modellab.tuning import chat_export
+
+    rows = []
+    for run_id, step in chat_export.saved_exports(state.data_dir):
+        try:
+            item = deletion.measure(state.data_dir, _chat_export_listing(state, f"{run_id}-step-{step}")[0])
+        except LabError:
+            continue
+        if item is not None:
+            rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": []})
+    return rows
+
+
+register(Kind("chat-export", "chat lesson export", _chat_export_listing, working=_chat_export_working,
+              lock=_chat_export_lock, catalogue=_chat_export_catalogue, staging=(("chat-export", "*"),)))
+
+
 # ---------------------------------------------------------------- model trees
 # model_tree/<id>/ (model_tree/build.py): tree.json and the safetensors file of every model
 # in the tree. A tree holds its own copies of the base and the fine-tune, so it never reads

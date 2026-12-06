@@ -1,7 +1,7 @@
 /**
  * Saved records that have no row of their own under Stored items: knowledge practice
  * attempts, thinking runs, course progress, embedding corpora, MiniLM exports, ONNX comparisons and
- * older development reports, model trees and notes snapshots. Each group lists what is saved with the size measured now, what
+ * older development reports, chat model exports, model trees and notes snapshots. Each group lists what is saved with the size measured now, what
  * still uses it, and deletes one through the lab's shared deletion question
  * (components/ConfirmDeletion, server/modellab/deletion_kinds.py).
  */
@@ -35,6 +35,8 @@ const GROUPS = [
     what: "Files the MiniLM tools saved: inference exports, ONNX comparisons, and development reports a later rerun replaced, which no page can open any more." },
   { kind: "model-tree", title: "Model trees", where: "/model-tree", place: "Model tree",
     what: "Each tree holds its own copies of the base and the fine-tune, the adapter, the merged and averaged models and the quantised copies, as safetensors files, with their measurements. Deleting a tree leaves the fine-tune it was grown from." },
+  { kind: "chat-export", title: "Chat model exports", where: "/train/chat-tuning", place: "Train, Fine-tune a chat model",
+    what: "Each saved step's export: the two FP32 copies the merge command wrote, the GGUF files and receipts from the convert and check commands, and the Modelfile Import used. A model you imported into Ollama is Ollama's own copy: deleting the export leaves it there, and the lab never removes it. Remove it with ollama rm and its name." },
   { kind: "notes-snapshot", title: "Notes snapshots", where: "/datasets", place: "Datasets",
     what: "Each numbered snapshot of an imported notes export. Snapshots of one collection share the text of pages they hold in common, so deleting one removes only the text no other snapshot of that collection holds. A snapshot a dataset was made from cannot be deleted while that dataset exists: the dataset names it as its source. The collection keeps its numbering, so a later import never reuses a deleted snapshot's number." },
 ] as const;

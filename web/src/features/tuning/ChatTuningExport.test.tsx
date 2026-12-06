@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { renderWithApp } from '../../test/render';
 import { expectEveryControlExplained } from '../../test/explained';
+import { expectGlossaryAtFirstUseSoon } from '../../test/glossaryFirstUse';
 import { fakeFetch, type Routes } from '../../test/fakes';
 import { ChatTuningExport } from './ChatTuningExport';
 import real from './exportStatus.test.json';
@@ -37,6 +38,10 @@ it('draws the three steps with the measured sizes and checks, and runs nothing',
  expect(screen.getByRole('button', {name:'Preview import'})).toBeEnabled();
  expect(screen.queryByRole('button', {name:'Import into Ollama'})).toBeNull();
  expectEveryControlExplained();
+ await expectGlossaryAtFirstUseSoon(document.body);
+ for (const [name, anchor] of [['GGUF','gguf'],['adapters','lora-low-rank-adaptation'],['merged adapter','merged-adapter-folded-adapter'],['FP32','fp32-float32'],['F16','f16-float16-half-precision'],['Modelfile','modelfile']])
+  expect(screen.getByRole('link', {name})).toHaveAttribute('href', '/guides/glossary#'+anchor);
+ expect(screen.getByRole('link', {name:'Storage'})).toHaveAttribute('href', '/storage');
  expect(writes()).toEqual([]);
 });
 
@@ -51,8 +56,10 @@ it('previews, then imports only on the second press, with the remove command sho
  expect(within(preview).getAllByText(plan.remove).length).toBeGreaterThan(0);
  expect(writes()).toEqual([path+'/ollama-preview']);
  expectEveryControlExplained();
+ await expectGlossaryAtFirstUseSoon(document.body);
  await user.click(within(preview).getByRole('button', {name:'Import into Ollama'}));
  expect(await screen.findByText(/Imported as/)).toBeVisible();
+ expect(screen.getByText(/Neither deleting this export on Storage nor resetting the lab’s data removes it/)).toBeVisible();
  expect(writes()).toEqual([path+'/ollama-preview', path+'/ollama-import']);
  const body = JSON.parse(String(fetch.mock.calls.find(([url])=>url===path+'/ollama-import')![1]!.body));
  expect(body).toEqual({name:plan.name, sha256:plan.sha256});
@@ -74,6 +81,7 @@ it('says exactly what to run when nothing is done and the tools are missing', as
  expect(screen.getByText(real.commands.merge)).toBeVisible();
  expect(screen.getByText(/Not verified for Ollama\./)).toBeVisible();
  expect(screen.getByRole('button', {name:'Preview import'})).toBeDisabled();
+ await expectGlossaryAtFirstUseSoon(document.body);
 });
 
 it('shows a failed check as failed, not as done', async()=>{

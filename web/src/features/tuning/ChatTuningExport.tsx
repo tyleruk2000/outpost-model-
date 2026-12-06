@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { ErrorState, Loading } from '../../components/StateViews';
 import { ControlHelp, useExplained } from '../../components/ControlHelp';
+import { GlossaryTerm } from '../../components/GlossaryTerm';
 import { exportQuery, previewImport, runImport, type ExportStatus, type ImportPreview, type Imported, type StepState } from './chatTuningExportApi';
 
 const bytes = (n:number) => `${n.toLocaleString('en-GB')} bytes`;
@@ -19,7 +20,7 @@ export function ChatTuningExport({runId, step}:{runId:string;step:number}) {
  const status = useQuery(exportQuery(runId, step));
  return <section id='chat-tuning-export' tabIndex={-1} className='chat-tuning__panel chat-tuning-export' aria-labelledby='chat-tuning-export-title'>
   <h3 id='chat-tuning-export-title'>Export step {step} to Ollama</h3>
-  <p>Ollama runs one GGUF file and knows nothing about adapters, so the export takes three steps. The first two run as commands in Terminal and write into this lab’s data folder; this page reads what they wrote and changes nothing until you press Import.</p>
+  <p><GlossaryTerm term='Ollama'>Ollama</GlossaryTerm> runs one <GlossaryTerm term='GGUF'>GGUF</GlossaryTerm> file and knows nothing about <GlossaryTerm term='LoRA'>adapters</GlossaryTerm>, so the export takes three steps. The first two run as commands in Terminal and write into this lab’s data folder; this page reads what they wrote and changes nothing until you press Import.</p>
   {status.isPending?<Loading label='Reading this step’s export'/>:status.isError?<ErrorState error={status.error} retry={()=>void status.refetch()}/>:<ExportSteps status={status.data} runId={runId} step={step}/>}
  </section>;
 }
@@ -49,17 +50,17 @@ function ExportSteps({status, runId, step}:{status:ExportStatus;runId:string;ste
   <ol className='chat-tuning-export__steps' aria-label='The three export steps'>
    <li className='chat-tuning-export__step'>
     <h4>1 · Merge</h4>
-    <p>Adds the adapter into a full copy: W′ = W + scale × (B × A). Produces two FP32 copies, the untouched base and the merged model.</p>
+    <p>Adds the adapter into a full copy (a <GlossaryTerm term='Merged adapter'>merged adapter</GlossaryTerm>): W′ = W + scale × (B × A). Produces two <GlossaryTerm term='FP32'>FP32</GlossaryTerm> copies, the untouched base and the merged model.</p>
     <State state={merge.state} reason={merge.reason}/>
     {merge.state==='ready'&&merge.variants&&merge.merge_parity&&merge.tuned_versus_base?<>
-     <dl>{Object.entries(merge.variants).map(([name, v])=><div key={name}><dt>{name}</dt><dd>{bytes(v.bytes)}, {v.tensors} tensors</dd></div>)}</dl>
-     <p>Merged against the unmerged adapter on {merge.merge_parity.positions} positions: largest logit difference {num(merge.merge_parity.max_abs,3)} (limit {merge.merge_parity.tolerances.max_abs}), top token changed at {merge.merge_parity.top_id_differences}. Tuned against base: top token changed at {merge.tuned_versus_base.top_id_differences} positions.</p>
+     <dl>{Object.entries(merge.variants).map(([name, v], index)=><div key={name}><dt>{name}</dt><dd>{bytes(v.bytes)}, {v.tensors} {index===0?<GlossaryTerm term='Tensor'>tensors</GlossaryTerm>:'tensors'}</dd></div>)}</dl>
+     <p>Merged against the unmerged adapter on {merge.merge_parity.positions} positions: largest <GlossaryTerm term='Logit'>logit</GlossaryTerm> difference {num(merge.merge_parity.max_abs,3)} (limit {merge.merge_parity.tolerances.max_abs}), top <GlossaryTerm term='Token'>token</GlossaryTerm> changed at {merge.merge_parity.top_id_differences}. Tuned against base: top token changed at {merge.tuned_versus_base.top_id_differences} positions.</p>
      {coordinate&&<p className='chat-tuning__identity'>{coordinate.parameter} [{coordinate.row}, {coordinate.column}]: {num(coordinate.base,9)} + {coordinate.scale} × ({num(coordinate.b_times_a,6)}) = {num(coordinate.merged,9)}</p>}
     </>:merge.state==='absent'?<><p>Run, with <code>$bundle</code> set to the verified Qwen3-0.6B folder:</p><Command text={status.commands.merge}/><p>It needs about 5 GB of free disk for the two copies.</p></>:null}
    </li>
    <li className='chat-tuning-export__step'>
     <h4>2 · Convert</h4>
-    <p>Turns both copies into GGUF files with the same pinned converter, in F16, then reads them back two ways: by hand against the copies, and through llama.cpp itself.</p>
+    <p>Turns both copies into GGUF files with the same pinned converter, in <GlossaryTerm term='F16'>F16</GlossaryTerm>, then reads them back two ways: by hand against the copies, and through llama.cpp itself.</p>
     <State state={convert.state} reason={convert.reason}/>
     {convert.state==='ready'&&convert.files?<>
      <dl>{Object.entries(convert.files).map(([name, f])=><div key={name}><dt>{name}</dt><dd>{bytes(f.bytes)} · {f.checks.filter(c=>c.passed).length} of {f.checks.length} checks passed · {num(f.seconds,3)} s</dd></div>)}</dl>
@@ -76,13 +77,13 @@ function ExportSteps({status, runId, step}:{status:ExportStatus;runId:string;ste
    </li>
    <li className='chat-tuning-export__step'>
     <h4>3 · Import</h4>
-    <p>Adds the merged GGUF file to your Ollama as one model, built from a Modelfile. Only the Import button below does this.</p>
+    <p>Adds the merged GGUF file to your Ollama as one model, built from a <GlossaryTerm term='Modelfile'>Modelfile</GlossaryTerm>. Only the Import button below does this.</p>
     <p>Separate Ollama check: <strong>{word[check.state]}</strong>{check.state==='ready'?<> · {check.same} of {check.replies} replies identical, your store unchanged ({check.date}).</>:check.reason?<> · {check.reason}</>:null}</p>
     {check.state==='absent'&&reference.state==='ready'&&<><p>To check in a temporary Ollama that never touches yours:</p><Command text={status.commands.check}/></>}
     <ImportPanel status={status} runId={runId} step={step}/>
    </li>
   </ol>
-  <p><Link to='/guides/export-for-ollama'>Read the export guide</Link>, with what was measured and what was not.</p>
+  <p>This step’s export files can be deleted on <Link to='/storage'>Storage</Link>, under Chat model exports; that leaves any model you imported in Ollama. <Link to='/guides/export-for-ollama'>Read the export guide</Link>, with what was measured and what was not.</p>
  </>;
 }
 
@@ -100,7 +101,7 @@ function ImportPanel({status, runId, step}:{status:ExportStatus;runId:string;ste
   try{await work(c.signal);}catch(e){if(!c.signal.aborted)setError(e);}finally{if(controller.current===c)setPending('');}
  }
  if (!status.ollama.available) return <p>Ollama is not installed on this computer, so there is nothing to import into. The GGUF files stay in <code className='chat-tuning__identity'>{status.folder}</code>.</p>;
- if (imported) return <div role='status'><p><strong>Imported as {imported.name}</strong> ({bytes(imported.bytes)}, {num(imported.seconds,3)} s, into the Ollama at {imported.host}). Ask it with thinking off, as the lesson does: <code>ollama run --think=false {imported.name}</code>. Resetting the lab’s data does not remove it. To remove it from your Ollama store:</p><Command text={imported.remove}/></div>;
+ if (imported) return <div role='status'><p><strong>Imported as {imported.name}</strong> ({bytes(imported.bytes)}, {num(imported.seconds,3)} s, into the Ollama at {imported.host}). Ask it with thinking off, as the lesson does: <code>ollama run --think=false {imported.name}</code>. Neither deleting this export on Storage nor resetting the lab’s data removes it. To remove it from your Ollama store:</p><Command text={imported.remove}/></div>;
  return <>
   {!ready&&<p>Import becomes available once the reference check has passed.</p>}
   <button className='button' data-action='tuning.export.preview' aria-describedby={help.preview.help.describedId} disabled={!ready||!!pending}

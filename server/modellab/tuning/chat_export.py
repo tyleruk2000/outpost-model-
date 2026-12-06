@@ -27,6 +27,7 @@ import shutil
 import subprocess
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from modellab.config import REPO_ROOT
@@ -50,6 +51,8 @@ DEFAULT_OLLAMA_URL = 'http://127.0.0.1:11434'
 PARAMETERS = (('stop', '"<|im_end|>"'), ('stop', '"<|im_start|>"'), ('stop', '"<|endoftext|>"'),
               ('temperature', '0'), ('num_predict', '64'), ('num_ctx', '4096'))
 _import_lock = threading.Lock()
+# Set only while run_import works, so a deletion holding _import_lock is not mistaken for an import.
+_importing = threading.Event()
 
 
 def _toolchain():
@@ -182,6 +185,40 @@ def ollama_binary():
     return found if found and Path(found).is_file() else None
 
 
+def import_running() -> bool:
+    """Whether an Ollama import is running now (it holds the step's files)."""
+    return _importing.is_set()
+
+
+@contextmanager
+def no_import():
+    """Held while the shared deletion removes an export, so no import starts reading it
+    in between. Refused at once, rather than waited for, while an import runs."""
+    if not _import_lock.acquire(blocking=False):
+        raise LabError('deletion_busy', 'An Ollama import is running, so this export cannot be deleted now.',
+                       'Wait for it to finish, then preview the deletion again.', status=409)
+    try:
+        yield
+    finally:
+        _import_lock.release()
+
+
+def saved_exports(data_dir):
+    """Every export folder on disk, as (run id, step), whatever state its steps are in."""
+    root = Path(data_dir) / ROOT_NAME
+    found = []
+    if not root.is_dir() or root.is_symlink():
+        return found
+    for run in sorted(root.iterdir()):
+        if not re.fullmatch(r'[0-9a-f]{6,64}', run.name) or run.is_symlink() or not run.is_dir():
+            continue
+        for step in STEPS:
+            place = run / f'step-{step}'
+            if place.is_dir() and not place.is_symlink():
+                found.append((run.name, step))
+    return found
+
+
 def model_name(run_id, step):
     """The fixed name the import would create."""
     return f'modellab-chat-{run_id}-step{step}:{OUTTYPE}'
@@ -308,6 +345,7 @@ def run_import(data_dir, run_id, step, *, name, sha256, record=True):
     """Add the checked GGUF to the person's Ollama under the previewed name. Never overwrites."""
     if not _import_lock.acquire(blocking=False):
         raise LabError('ollama_import_busy', 'Another import is still running.', 'Wait for it to finish.', status=409)
+    _importing.set()
     try:
         plan = preview(data_dir, run_id, step)
         if name != plan['name'] or sha256 != plan['sha256']:
@@ -339,4 +377,5 @@ def run_import(data_dir, run_id, step, *, name, sha256, record=True):
             os.replace(stage, target / 'import.json')
         return result
     finally:
+        _importing.clear()
         _import_lock.release()

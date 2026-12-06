@@ -1098,7 +1098,7 @@ and portable dataset export.
 | [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app, including the exercises and their hints. |
 | [Tiny laboratory](http://127.0.0.1:8321/tiny-laboratory) and [Coding laboratory](http://127.0.0.1:8321/coding-laboratory) | Make a one-layer model and capture single updates; read and, with the separate runner enabled, step through a small PyTorch program. [Tiny guide](docs/tiny-laboratory.md) · [Coding guide](docs/coding-laboratory.md) |
 | [Downloads and tasks](http://127.0.0.1:8321/downloads) | Track transfers, pause or retry them and see background work. Plan a Hugging Face dataset split (files, sizes, SHA-256, licence, whether it fits) and start its downloads; Datasets does not yet reuse these files. |
-| [Storage](http://127.0.0.1:8321/storage) | Choose file locations, test speed and archive or restore saved weights. **Saved files and their limit** previews which saved files a limit would remove; removing them is off unless the owner enrols the data folder, and **Finish the save records** completes saves an interruption left unrecorded. **Other saved records** lists practice attempts, thinking runs, worked-steps runs, learn-or-look-up comparisons, embedding corpora, MiniLM exports and comparisons, older reports, model trees and notes snapshots, each deleted after a preview of exactly what goes; tokenisers and datasets are deleted the same way. [Saved-file limits](docs/saved-file-limits.md) |
+| [Storage](http://127.0.0.1:8321/storage) | Choose file locations, test speed and archive or restore saved weights. **Saved files and their limit** previews which saved files a limit would remove; removing them is off unless the owner enrols the data folder, and **Finish the save records** completes saves an interruption left unrecorded. **Other saved records** lists practice attempts, thinking runs, worked-steps runs, learn-or-look-up comparisons, embedding corpora, MiniLM exports and comparisons, older reports, chat model exports (a model imported into Ollama stays there: `ollama rm` removes it), model trees and notes snapshots, each deleted after a preview of exactly what goes; tokenisers and datasets are deleted the same way. [Saved-file limits](docs/saved-file-limits.md) |
 | [Map](http://127.0.0.1:8321/map) and [Resources](http://127.0.0.1:8321/resources) | See how an application fits together, distinguish text generation from embedding search, see which engineering patterns run here (**Engineering patterns** tab), and find exercises and further reading. [Model jobs](docs/screenshots/map-model-jobs-light.png). |
 | [Settings](http://127.0.0.1:8321/settings) | Enable the local chat API, see the Outpost connection steps, preview a data reset or, in network mode, sign this browser out. |
 
@@ -1298,10 +1298,13 @@ See the [reference guide](docs/resources.md#visual-learning-library).
    new text. **Fine-tune a chat model** trains a LoRA adapter on Qwen3-0.6B with fixed
    authored examples and needs the model files. Local GPT-2 fine-tuning waits for its
    acceptance to be re-run and for the owner to activate it. The code for your own
-   Qwen chat examples is in the tree but nothing in the app uses it yet. Merging a
-   tuned chat adapter into a full copy runs outside the app
-   (`examples/standard_tools/chat_export/`); conversion to GGUF and serving in Ollama
-   are not built.
+   Qwen chat examples is in the tree but nothing in the app uses it yet. Exporting a
+   tuned chat model to Ollama: merging the adapter into a full copy and converting it to
+   a GGUF file are Terminal commands (`examples/standard_tools/chat_export/`, with a
+   pinned llama.cpp checkout in the git-ignored `tools/llama.cpp`) until locked-file
+   changes add an export role; the lesson page shows each step's checks and has a
+   previewed **Import into Ollama** button, verified against a separate temporary Ollama
+   and with fakes, not yet against your own Ollama store.
 6. **Knowledge-base lab.** Compare word, scratch-encoder and verified local
    MiniLM retrieval, plus native or local Ollama answers on manually imported documents. Hybrid search,
    reranking and adaptation comparisons remain future work.

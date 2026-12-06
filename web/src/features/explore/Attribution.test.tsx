@@ -1,13 +1,21 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AblationRequest, AppliedComponent, AttributionRequest, Candidate, Contribution, GenerateRequest, InspectRequest, KindInfo, RunInfo, SwitchedOff } from "../../api/types";
 import { fakeEventSource, fakeFetch, type Routes as FakeRoutes, streamResponse } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { ExploreScreen } from "./ExploreScreen";
 import { SwitchOffControls } from "./SwitchOff";
+
+// Glossary links load the glossary on demand. Under Vitest its first load transforms and
+// evaluates the module graph in this worker, a stall of up to a few tenths of a second on a
+// busy two-core runner, charged to whichever test the worker was running when it settled.
+// Loading it once here keeps every test's wait for what the screen itself does.
+beforeAll(async () => {
+  await import("../guides/guideGlossary");
+});
 
 const NEW = "aaaaaaaaaaaa";
 const ZERO_NOTE = "Each part switched off adds zero to the residual stream: it is gone.";

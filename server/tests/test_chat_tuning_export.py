@@ -331,3 +331,51 @@ def test_import_route_needs_the_previewed_name_and_hash(tmp_path, ollama):
     reply = client.post(f'/api/chat-tuning/runs/{RUN}/steps/12/export/ollama-import',
                         json={'name': plan['name'], 'sha256': plan['sha256']})
     assert reply.status_code == 200 and fake.models() == [plan['name']]
+
+
+# --- the whole lab: cross-site rules, Storage and the shared deletion ----------------
+
+def test_another_site_cannot_make_the_lab_run_ollama(lab, ollama):
+    """Preview runs `ollama list` and Import runs `ollama create`, so both are POSTs:
+    another site's request is refused before any route runs (hosts.py). Reading the
+    export status runs nothing and contacts nothing, so it needs no page header."""
+    fake = ollama()
+    base = f'/api/chat-tuning/runs/{RUN}/steps/12/export'
+    for headers in ({'Sec-Fetch-Site': 'cross-site'}, {'Origin': 'http://evil.example'}):
+        for path, body in ((base + '/ollama-preview', None), (base + '/ollama-import', {'name': 'x', 'sha256': '0' * 64})):
+            assert lab.client.post(path, json=body, headers=headers).status_code == 403
+        assert lab.client.get(base, headers=headers).status_code == 403
+    assert lab.client.get(base).json()['error']['code'] == 'chat_export_step'
+    assert fake.calls() == []
+
+
+def test_an_export_is_counted_once_and_deleted_only_through_the_shared_preview(lab, ollama):
+    fake = ollama(models=['qwen3:0.6b'])
+    base = make_export(lab.data_dir)
+    size = sum(path.stat().st_size for path in base.rglob('*') if path.is_file())
+    storage = lab.client.get('/api/storage').json()
+    rest = [row for row in storage['rest'] if row['id'] == 'chat-export']
+    assert rest == [{'type': 'other', 'id': 'chat-export', 'name': COLLECTIONS['chat-export'], 'bytes': size, 'archived': False}]
+    item_id = f'{RUN}-step-12'
+    assert lab.client.get('/api/deletions/chat-export').json() == [
+        {'id': item_id, 'name': f'Export of chat lesson run {RUN}, saved step 12', 'bytes': size, 'used_by': []}]
+    for unknown in (f'{RUN}-step-3', f'{RUN}-step-8', 'ZZZ-step-12', f'{RUN}-step-012'):
+        assert lab.client.get(f'/api/deletions/chat-export/{unknown}').status_code == 404
+    preview = lab.client.get(f'/api/deletions/chat-export/{item_id}').json()
+    assert [item['path'] for item in preview['items']] == [f'chat-export/{RUN}/step-12']
+    # While an import runs (it holds the lock and marks itself), the preview says so and Confirm is refused.
+    assert chat_export._import_lock.acquire(blocking=False)
+    chat_export._importing.set()
+    try:
+        assert lab.client.get(f'/api/deletions/chat-export/{item_id}').json()['working'] == 'An Ollama import is running'
+        refused = lab.client.post(f'/api/deletions/chat-export/{item_id}', json={'token': preview['token']})
+        assert (refused.status_code, refused.json()['error']['code']) == (409, 'deletion_busy')
+    finally:
+        chat_export._importing.clear()
+        chat_export._import_lock.release()
+    assert base.is_dir()
+    done = lab.client.post(f'/api/deletions/chat-export/{item_id}', json={'token': preview['token']})
+    assert done.status_code == 200 and done.json()['bytes'] == size, done.json()
+    assert not base.exists() and lab.client.get('/api/deletions/chat-export').json() == []
+    # The lab never touches the person's Ollama when it deletes an export.
+    assert fake.calls() == [] and fake.models() == ['qwen3:0.6b']
