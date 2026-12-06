@@ -180,7 +180,10 @@ Outpost's patterns are JavaScript regular expressions, and judge.ts runs `says` 
 file, so case matters). Python's regular expressions differ (JavaScript's `\s` matches
 Unicode spaces while its `\d`, `\w` and `\b` are ASCII, for example), so the lab
 rewrites each pattern construct by construct and refuses, naming it, any construct it
-does not translate; such a reply is left for the person to grade. On Outpost's 58
+does not translate; such a reply is left for the person to grade. Without the `u` flag
+JavaScript also counts UTF-16 code units, not characters: an emoji is two, so `.` matches
+half of one, and the judge's 260-character refusal window is 260 units. The lab matches
+and cuts the same way. On Outpost's 58
 patterns at commit `ddee6baf25e9` and 3,000 generated texts, the rewritten patterns gave
 the same answer as Node on every one. The lab also records Outpost's git commit and
 whether its working tree was clean when it read the questions (git is asked read only,

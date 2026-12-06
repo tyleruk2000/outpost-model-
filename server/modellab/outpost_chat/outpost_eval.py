@@ -159,6 +159,10 @@ def _array_after(text: str, marker: str):
 # newline; and its "i" without u does not fold the long s or the Kelvin sign into ASCII.
 # So the lab rewrites each pattern into explicit Python, construct by construct, and refuses
 # (naming the construct) any pattern that uses something it does not translate.
+#
+# Without the u flag, JavaScript also matches UTF-16 code units, not characters: an emoji is
+# two units, so "." or "[^x]" matches half of one and a literal emoji is two atoms. The lab
+# therefore matches both the pattern and the text as strings of UTF-16 units.
 
 class Untranslatable(ValueError):
     """A pattern uses a construct the lab does not translate from JavaScript."""
@@ -166,6 +170,7 @@ class Untranslatable(ValueError):
 
 WORD = "A-Za-z0-9_"
 JS_SPACE = "\t\n\x0b\x0c\r \xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+JS_TRIM = "".join(re.findall(f"[{JS_SPACE}]", "".join(map(chr, range(0x10000)))))  # what trim() removes
 CLASS_ESCAPES = {"d": "0-9", "w": WORD, "s": JS_SPACE}
 OUTSIDE = {"d": "[0-9]", "D": "[^0-9]", "w": f"[{WORD}]", "W": f"[^{WORD}]", "s": f"[{JS_SPACE}]", "S": f"[^{JS_SPACE}]",
            "b": f"(?:(?<=[{WORD}])(?![{WORD}])|(?<![{WORD}])(?=[{WORD}]))",
@@ -173,6 +178,25 @@ OUTSIDE = {"d": "[0-9]", "D": "[^0-9]", "w": f"[{WORD}]", "W": f"[^{WORD}]", "s"
 CONTROLS = {"n": "\n", "t": "\t", "r": "\r", "f": "\x0c", "v": "\x0b"}
 SYNTAX = set("^$\\.*+?()[]{}|/-")
 QUANTIFIER = re.compile(r"\{(\d+)(,(\d*))?\}")
+
+
+def utf16_units(text: str) -> str:
+    """The text as JavaScript holds it: one string item per UTF-16 code unit."""
+    data = text.encode("utf-16-le", "surrogatepass")
+    return "".join(chr(int.from_bytes(data[k:k + 2], "little")) for k in range(0, len(data), 2))
+
+
+class JsPattern:
+    """A translated pattern that searches text as UTF-16 units, as JavaScript does without u."""
+
+    def __init__(self, compiled: re.Pattern):
+        self.compiled = compiled
+
+    def search(self, text: str):
+        return self.compiled.search(utf16_units(text))
+
+    def finditer(self, text: str):
+        return self.compiled.finditer(utf16_units(text))
 
 
 def _class_char(char: str) -> str:
@@ -252,6 +276,7 @@ def translate(source: str, flags: str) -> str:
     if set(flags) - {"i"}:
         raise Untranslatable(f"the flag {''.join(sorted(set(flags) - {'i'}))}")
     fold = "i" in flags
+    source = utf16_units(source)
     out, i = [], 0
     while i < len(source):
         char = source[i]
@@ -306,20 +331,20 @@ def translate(source: str, flags: str) -> str:
     return "".join(out)
 
 
-def js_regex(source: str, flags: str = "") -> re.Pattern:
+def js_regex(source: str, flags: str = "") -> JsPattern:
     """Compile a JavaScript pattern with its JavaScript meaning, or raise Untranslatable."""
     try:
-        return re.compile(translate(source, flags))
+        return JsPattern(re.compile(translate(source, flags)))
     except re.error as error:
         raise Untranslatable(f"a pattern Python could not compile ({error.msg})") from None
 
 
-def says_pattern(pattern: dict) -> re.Pattern:
+def says_pattern(pattern: dict) -> JsPattern:
     """A says or mustNotSay pattern as judge.ts runs it: ``new RegExp(pattern.source, "i")``."""
     return js_regex(pattern["regex"], "i")
 
 
-def holds_pattern(pattern: dict) -> re.Pattern:
+def holds_pattern(pattern: dict) -> JsPattern:
     """A holds pattern as judge.ts runs it: ``answer.holds.test(quote)``, with its own flags."""
     return js_regex(pattern["regex"], pattern.get("flags", ""))
 
@@ -425,10 +450,11 @@ def markers_in(text: str) -> list[int]:
 
 
 def is_refusal(outcome: str, text: str) -> bool:
-    """Whether a reply says the library does not answer. Only the first 260 characters count."""
+    """Whether a reply says the library does not answer. As judge.ts's ``text.trim().slice(0, 260)``,
+    only the first 260 UTF-16 units after JavaScript's trim count."""
     if outcome != "answered":
         return True
-    return REFUSAL.search(text.strip()[:260]) is not None
+    return REFUSAL.search(utf16_units(text).strip(JS_TRIM)[:260]) is not None
 
 
 def judge(question: dict, reply: dict) -> dict:
@@ -441,7 +467,7 @@ def judge(question: dict, reply: dict) -> dict:
     construct = _construct(question)
     if construct:
         raise Untranslatable(construct)
-    asked = reply["outcome"] != "nothing-found" and not (reply["failure"] and not reply["text"].strip())
+    asked = reply["outcome"] != "nothing-found" and not (reply["failure"] and not reply["text"].strip(JS_TRIM))
     answer = question["answered_by"]
     right = [p for p in reply["given"] if answer and p["document"] == answer["document"]
              and p["heading"] == answer["heading"]

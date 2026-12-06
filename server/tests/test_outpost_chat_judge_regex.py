@@ -56,6 +56,17 @@ def search(source, text, flags=""):
     ("a.b", "a b", "", True),
     ("x$", "x\n", "", False),
     ("^x", "yx", "", False),
+    # Without u, JavaScript matches UTF-16 units: an emoji is two, for ".", negated classes and literals
+    ("a.b", "a😀b", "", False),
+    ("a..b", "a😀b", "", True),
+    ("a[^x]b", "a😀b", "", False),
+    ("a[^x][^x]b", "a😀b", "", True),
+    ("a\\Sb", "a😀b", "", False),
+    ("a\\S\\Sb", "a😀b", "", True),
+    ("a\\Wb", "a😀b", "", False),
+    ("😀+", "😀😀", "", True),
+    ("^😀{2}$", "😀😀", "", False),
+    ("^😀{2}$", "😀\udE00", "", True),
 ])
 def test_patterns_mean_what_they_mean_in_javascript(source, text, flags, expected):
     assert search(source, text, flags) is expected
@@ -85,6 +96,19 @@ def test_holds_is_case_sensitive_as_in_outposts_judge():
 
 def test_a_refusal_with_unicode_spaces_is_read_as_javascript_reads_it():
     assert is_refusal("answered", "The sources do not answer this.")
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("🙂" * 125 + " does not answer", False),   # 266 UTF-16 units: the cut at 260 ends inside "not"
+    ("🙂" * 122 + " does not answer", True),    # exactly 260 units
+    ("🙂" * 121 + " does not answer", True),
+    ("é" * 244 + " does not answer", True),     # é is one unit
+    ("\ufeff" * 250 + " does not answer", True),  # trim() removes the byte order mark
+    ("\x1c" * 250 + " does not answer", False),   # but not U+001C, which Python's strip() removes
+])
+def test_a_refusal_is_read_in_the_first_260_utf16_units_after_javascripts_trim(text, expected):
+    """Each expected answer is Node's ``REFUSAL.test(text.trim().slice(0, 260))``."""
+    assert is_refusal("answered", text) is expected
 
 
 def test_a_question_with_an_untranslatable_pattern_is_not_graded_and_says_why():
