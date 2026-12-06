@@ -115,3 +115,21 @@ def names(data_dir) -> list[str]:
             return [name for name in source.names() if ID.fullmatch(name)]
     except FileNotFoundError:
         return []
+
+
+def total_bytes(data_dir) -> int:
+    """Everything kept under ``agents``: each run's record, its calls, a durable run's journal and notes."""
+    def size(source) -> int:
+        total = 0
+        for entry in source.scan():
+            if entry.is_dir(follow_symlinks=False):
+                with source.folder(entry.name) as child:
+                    total += size(child)
+            else:
+                total += entry.stat(follow_symlinks=False).st_size
+        return total
+    try:
+        with folder(data_dir) as source:
+            return size(source)
+    except FileNotFoundError:
+        return 0

@@ -68,7 +68,8 @@
     "sections": ["three-questions"],
     "votes": ["seed-cost", "plants-total", "water-needed"],
     "evaluator": ["water-needed", "plants-total", "seed-cost"],
-    "approval": ["record-water"]
+    "approval": ["record-water"],
+    "durable": ["water-needed", "plants-total", "seed-cost"]
   },
   "faults": {
     "chain": {

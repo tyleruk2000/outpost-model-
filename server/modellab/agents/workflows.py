@@ -54,6 +54,7 @@ WORKFLOWS = {
     "votes": {"title": "Parallel votes", "short": "The same call several times with different seeds, sent at the same time; the code takes the answer most of them agree on."},
     "evaluator": {"title": "Evaluator and optimiser", "short": "A generator call writes a draft, an evaluator call approves it or says what to fix, and the loop repeats for a set number of rounds."},
     "approval": {"title": "Human approval point", "short": "The workflow stops before a tool that writes a file, and goes on only when you approve the exact action."},
+    "durable": {"title": "Durable steps", "short": "The prompt chain with a journal saved after every model call, then a write to the run's notes. Interrupt it, resume it, and see which steps were replayed and that the write happened once."},
 }
 
 # What a run can end with, beyond the agents lab's own endings.
@@ -141,14 +142,24 @@ def close(run: Run, item: dict, state: str, output: str = "", detail: str = "") 
 
 
 def ask(run: Run, item: dict, role: str, system: str, user: str, **options) -> str:
-    """One model call for a stage: the call's number is kept on the stage; its text is returned."""
+    """One model call for a stage: the call's number is kept on the stage; its text is returned.
+
+    A durable run (``durable.py``) has a journal: the call goes through it, and a step the
+    journal already holds is replayed from it instead of being sent."""
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    before = len(run.record["calls"])
+
+    def send() -> str:
+        return run.call(role, messages, **options).get("content") or ""
     try:
-        message = run.call(role, [{"role": "system", "content": system}, {"role": "user", "content": user}], **options)
+        if getattr(run, "journal", None) is not None:
+            from .durable import journalled_call
+            return journalled_call(run, item, role, messages, options, send)
+        return send()
     finally:
-        number = next((c["n"] for c in reversed(run.record["calls"]) if c["role"] == role), None)
+        number = next((c["n"] for c in reversed(run.record["calls"][before:]) if c["role"] == role), None)
         if number is not None and number not in item["calls"]:
             item["calls"].append(number)
-    return message.get("content") or ""
 
 
 def facts(run: Run, steps: list[dict], role: str = "code") -> str:
@@ -536,12 +547,19 @@ FUNCTIONS = {"single": single, "chain": chain, "routing": routing, "sections": s
 
 
 def execute(run: Run, task: dict) -> None:
-    """Run one workflow on one task, then check the answer and add up the totals."""
+    """Run one workflow on one task, then check the answer and add up the totals.
+
+    A durable run may be one attempt of several: ``durable.begin`` loads its journal
+    first, and ``durable.finish`` records what this attempt replayed and ran."""
     record = run.record
+    durable = None
+    if record["pattern"] == "durable":
+        from . import durable
+        durable.begin(run)
     record["workflow"] = {"pattern": record["pattern"], "stages": []}
     answer = None
     try:
-        answer = FUNCTIONS[record["pattern"]](run, task)
+        answer = (durable.durable if durable else FUNCTIONS[record["pattern"]])(run, task)
         if record["pattern"] == "approval":
             record["totals"] = totals(record, run.clock())
             run.save()
@@ -550,14 +568,18 @@ def execute(run: Run, task: dict) -> None:
     except Ended as end:
         if end.reason == "rounds":
             answer = record["workflow"]["rounds"][-1]["draft"] if record["workflow"].get("rounds") else None
-        record.update(state="stopped" if end.reason == "stopped" else "complete", ended=end.reason, ended_detail=end.detail)
+        halted = end.reason in ("stopped", "interrupted")
+        record.update(state=end.reason if halted else "complete", ended=end.reason, ended_detail=end.detail)
         for item in record["workflow"]["stages"]:
             if item["state"] == "running":
-                item.update(state="stopped" if end.reason == "stopped" else "failed", detail=item["detail"] or end.detail,
+                item.update(state="stopped" if halted else "failed", detail=item["detail"] or end.detail,
                             ended_ms=run.clock())
     record["answer"] = answer
-    record["check"] = check_answer(record, task, answer)
+    # An interrupted run has not finished, so there is nothing to check yet.
+    record["check"] = None if record["state"] == "interrupted" else check_answer(record, task, answer)
     record["totals"] = totals(record, run.clock())
+    if durable:
+        durable.finish(run)
     run.save()
 
 

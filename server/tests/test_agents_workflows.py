@@ -46,7 +46,7 @@ def stages(record):
 def test_overview_lists_workflows_tasks_and_routes_without_contacting_ollama(agents):
     lab, fake = agents
     overview = lab.client.get("/api/agents").json()
-    assert list(overview["workflows"]) == ["single", "chain", "routing", "sections", "votes", "evaluator", "approval"]
+    assert list(overview["workflows"]) == ["single", "chain", "routing", "sections", "votes", "evaluator", "approval", "durable"]
     ids = [t["id"] for t in overview["workflow_tasks"]]
     assert "rota-trap" in ids and "record-water" in ids and "three-questions" in ids
     trap = next(t for t in overview["workflow_tasks"] if t["id"] == "rota-trap")

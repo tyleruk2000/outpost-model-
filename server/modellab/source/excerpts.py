@@ -98,6 +98,10 @@ TITLES: dict[str, str] = {
     "workflows_parallel": "Parallel sections and votes, sent together",
     "workflows_evaluator": "A generator and an evaluator in a loop, graded by code",
     "workflows_approval": "Stopping for a person's approval before a side effect",
+    "durable_journal": "A step journal saved in the run's own folder",
+    "durable_call": "A model call replayed from the journal or sent and journalled",
+    "durable_effect": "Writing a side effect once, with an idempotency key",
+    "durable_resume": "Resuming from the journal, or a copy without it",
 }
 
 REQUIRED: list[str] = list(TITLES)
