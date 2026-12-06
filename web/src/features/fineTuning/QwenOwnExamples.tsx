@@ -231,7 +231,7 @@ export function QwenOwnExamples({ navigation }: { navigation?: ReactNode } = {})
         Training then scores only the answer: every prompt token gets the label −100, which the loss ignores. This page shows each step with your rows.
       </p>
       <ol className="gpt2-flow"><li>Write or upload examples</li><li>Check every line</li><li>Save them, private by default</li><li>Prepare with the real tokeniser</li><li>Train a small adapter</li></ol>
-      <p>Nothing here trains a model or downloads anything. <Link to={GUIDE}>Read the guide to own Qwen examples</Link>.</p>
+      <p>Nothing here downloads anything. Only step 5 trains: a small adapter, never the base model’s own weights. <Link to={GUIDE}>Read the guide to own Qwen examples</Link>.</p>
       {locked ? <Empty title="Access required" hint="Unlock the lab before reading or saving examples." /> : <>
 
       <section className="qwen-stack" aria-labelledby="qwen-write">
