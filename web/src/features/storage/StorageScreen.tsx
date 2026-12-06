@@ -12,6 +12,7 @@ import { LocationsPanel } from "./LocationsPanel";
 import { ArchiveSetting } from "./ArchiveSetting";
 import { useStorage } from "./queries";
 import { StorageItemRow } from "./StorageItemRow";
+import { SavedRecords } from "./SavedRecords";
 import { SpacePicture } from "./SpacePicture";
 import { TemporaryUploads } from "../datasets/TemporaryUploads";
 import "./storage.css";
@@ -65,6 +66,7 @@ export function StorageScreen() {
             connected={data.archive?.connected === true}
             onDeleted={(name) => { setDeleted("Deleted " + name + "."); notice.current?.focus(); }} />)}</ul>}
       </section>
+      <SavedRecords />
     </>}
     <ExplainPanel topic="storage" />
   </Page>;

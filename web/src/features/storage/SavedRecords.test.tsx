@@ -1,0 +1,56 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, it, vi } from "vitest";
+import { expectEveryControlExplained } from "../../test/explained";
+import { fakeFetch } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { SavedRecords, type CatalogueRow } from "./SavedRecords";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const corpus: CatalogueRow = { id: "pair_" + "a".repeat(64), name: "Embedding corpus “Relay notes”", bytes: 52_000, used_by: ["run 0123456789ab"], draft: true };
+const report: CatalogueRow = { id: "older-development-reports", name: "2 older development reports (replaced by a later rerun)", bytes: 9_000, used_by: [] };
+const empty = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] } };
+
+it("shows each group with what it takes and what still uses it", async () => {
+  fakeFetch({ ...empty, "/api/deletions/embedding-corpus": { body: [corpus] }, "/api/deletions/minilm-file": { body: [report] } });
+  renderWithApp(<SavedRecords />);
+  const corpora = within(await screen.findByRole("region", { name: "Embedding corpora" }));
+  expect(await corpora.findByText((_, element) => element?.tagName === "P" && element.textContent === "1 saved, 52 kB measured now.")).toBeVisible();
+  expect(corpora.getByText("Used by run 0123456789ab.")).toBeVisible();
+  expect(corpora.getByText(/with an unsaved grading draft/)).toBeVisible();
+  expect(within(screen.getByRole("region", { name: "Knowledge practice attempts" })).getByText("None saved now.")).toBeVisible();
+  expectEveryControlExplained();
+});
+
+it("deletes an item after its preview and focuses the line saying what went", async () => {
+  let rows = [report];
+  fakeFetch({ ...empty, "/api/deletions/minilm-file": () => ({ body: rows }),
+    "/api/deletions/minilm-file/older-development-reports": { body: { items: [{ id: "c".repeat(64), name: "Development report cccccccccccc (replaced by a later rerun)",
+      path: `minilm-exports/retrieval-development/${"c".repeat(64)}`, files: 1, bytes: 9_000, used_by: [] }], files: 1, bytes: 9_000, used_by: [], working: null, token: "1.r" } },
+    "POST /api/deletions/minilm-file/older-development-reports": () => { rows = []; return { body: { files: 1, bytes: 9_000, deleted: [] } }; } });
+  renderWithApp(<SavedRecords />);
+  await userEvent.click(await screen.findByRole("button", { name: `Delete: ${report.name}` }));
+  const question = await screen.findByRole("region", { name: `Delete ${report.name}?` });
+  await userEvent.click(within(question).getByRole("button", { name: "Delete what is listed" }));
+  const done = await screen.findByText(`Deleted ${report.name} (9.0 kB).`);
+  await waitFor(() => expect(done).toHaveFocus());
+  expect(await within(screen.getByRole("region", { name: "MiniLM exports, ONNX comparisons and older reports" })).findByText("None saved now.")).toBeVisible();
+});
+
+it("a corpus a run uses is listed but its delete stays out of reach", async () => {
+  fakeFetch({ ...empty, "/api/deletions/embedding-corpus": { body: [corpus] },
+    [`/api/deletions/embedding-corpus/${corpus.id}`]: { body: { items: [{ id: corpus.id, name: corpus.name, files: 1, bytes: 52_000, used_by: ["run 0123456789ab"] }],
+      files: 1, bytes: 52_000, used_by: ["run 0123456789ab"], working: null, token: "1.c" } } });
+  renderWithApp(<SavedRecords />);
+  await userEvent.click(await screen.findByRole("button", { name: `Delete: ${corpus.name}` }));
+  expect(await screen.findByText(/^Still used by run 0123456789ab\./)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Delete what is listed" })).toBeDisabled();
+});
+
+it("shows loading, then each group's error with Try again", async () => {
+  fakeFetch({ ...empty, "/api/deletions/practice-attempt": { status: 500, body: { error: { code: "boom", message: "Could not list them.", hint: null } } } });
+  renderWithApp(<SavedRecords />);
+  expect(screen.getByText("Measuring knowledge practice attempts…")).toBeVisible();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not list them.");
+});
