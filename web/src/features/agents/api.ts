@@ -130,6 +130,8 @@ export interface RunRecord {
   task: Task | TeamTask | WorkflowTask | BrowserTask; model: { name: string; digest: string | null }; settings: Settings;
   calls: Call[]; steps: Step[]; answer: string | null; check: Check | null; totals?: Totals; team?: Team;
   workflow?: Workflow; approval?: Approval; durable?: Durable; browser?: BrowserFlow;
+  /** Set by the server (not saved) on a durable run saved as running that this lab is not running: a lab process stopped mid-run. */
+  left_running?: boolean;
 }
 
 /** A browser run: its approval is the click it waits on. */

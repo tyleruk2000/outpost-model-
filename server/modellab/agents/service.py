@@ -119,7 +119,19 @@ class AgentsLab:
         return found[:limit], len(found)
 
     def record(self, run_id: str) -> dict:
-        return store.load_record(self.data_dir, run_id)
+        """The saved run. A durable run saved as running that this lab is not running was left by
+        a lab process that stopped mid-run (closed or killed): it is marked ``left_running`` (not saved)."""
+        record = store.load_record(self.data_dir, run_id)
+        if self._left_running(record):
+            record["left_running"] = True
+        return record
+
+    def _left_running(self, record: dict) -> bool:
+        if record.get("pattern") != "durable" or record.get("state") != "running":
+            return False
+        with self._lock:
+            active = self._active
+            return not (active and active["state"] in ("running", "stopping") and record.get("id") in active["run_ids"])
 
     def raw(self, run_id: str, number: int, side: str) -> bytes:
         return store.load_call(self.data_dir, run_id, number, side)
@@ -288,7 +300,7 @@ class AgentsLab:
         the copy's own scratch notes, first filled with what the original's notes held."""
         local_only()
         record = store.load_record(self.data_dir, run_id)
-        if record.get("pattern") != "durable" or record.get("state") not in ("interrupted", "stopped"):
+        if record.get("pattern") != "durable" or not (record.get("state") in ("interrupted", "stopped") or self._left_running(record)):
             raise LabError("agents_not_resumable", "Only an interrupted or stopped durable steps run can be resumed.", status=409)
         if use_journal:
             durable.Journal.load(self.data_dir, run_id)  # A damaged journal is refused here, before anything runs.
@@ -300,6 +312,10 @@ class AgentsLab:
         with self._lock:
             if self._active and self._active["state"] in ("running", "stopping"):
                 raise LabError("agents_busy", "An agent run is already going.", "Wait for it or stop it.", 409)
+            # Read again under the lock: another resume may have finished this run since it was first read.
+            record = store.load_record(self.data_dir, run_id)
+            if record.get("state") not in ("interrupted", "stopped", "running"):
+                raise LabError("agents_not_resumable", "Only an interrupted or stopped durable steps run can be resumed.", status=409)
             self._stop.clear()
             if not use_journal:
                 notes = durable.read_notes(self.data_dir, run_id)[workflows.NOTE_FILE]

@@ -489,7 +489,8 @@ removes the dataset's token files on named locations and forgets its downloads).
 
 The kinds today: knowledge practice attempts, temporary uploads, embedding corpora (with
 their grading draft), MiniLM exports, ONNX comparisons and older development reports,
-thinking runs, model trees (`model_tree/<id>/`, refused while a tree grows or while
+thinking runs, worked-steps runs (`thinking-steps-run`: `knowledge_bases/thinking_steps/<id>.json`,
+refused while a worked-steps run trains), model trees (`model_tree/<id>/`, refused while a tree grows or while
 another tree or a run's settings name it), agents lab runs (`agent-run`:
 `agents/runs/<id>/` of any kind the store holds, refused while its batch is going or
 while a durable run started again from it names it in `copy_of`; the agents lab's lock
@@ -500,7 +501,7 @@ another manifest cannot be read; refused while a dataset's source names
 `highest-number` so a later import never reuses it), saved n-gram models
 (`ngram-model`, refused while work is on it), tokenisers (refused while training or
 while a run names it) and datasets (refused while built, converted or read, or while a
-tokeniser or run names it). Storage lists practice attempts, thinking runs, embedding
+tokeniser or run names it). Storage lists practice attempts, thinking runs, worked-steps runs, embedding
 corpora, MiniLM files, model trees and notes snapshots under "Other saved records"
 (temporary uploads are listed with the datasets); agents runs are deleted beside the shown run in the agents lab,
 n-gram models on the n-gram page, tokenisers in Storage and datasets on their page and in

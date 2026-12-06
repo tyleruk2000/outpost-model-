@@ -187,7 +187,7 @@ def test_storage_counts_practice_attempts_and_thinking_runs_once(lab, monkeypatc
     (evidence / "evidence.json").write_text("{\"x\": 1}", encoding="utf-8")
     storage = lab.client.get("/api/storage").json()["items"]
     knowledge = sum(item["bytes"] for item in storage if item["type"] == "knowledge")
-    catalogued = sum(row["bytes"] for kind in ("practice-attempt", "thinking-run")
+    catalogued = sum(row["bytes"] for kind in ("practice-attempt", "thinking-run", "thinking-steps-run")
                      for row in lab.client.get(f"/api/deletions/{kind}").json())
     on_disk = sum(path.stat().st_size for path in (lab.data_dir / "knowledge_bases").rglob("*") if path.is_file())
     assert knowledge + catalogued == on_disk

@@ -38,6 +38,7 @@ from modellab.embeddings import scratch_routes
 from modellab.knowledge import routes as knowledge_routes
 from modellab.thinking import routes as thinking_routes
 from modellab.thinking.runs import ThinkingRuns
+from modellab.thinking.steps_runs import StepsRuns
 from modellab.agents import routes as agents_routes
 from modellab.agents.service import AgentsLab
 from modellab.knowledge.service import KnowledgeService
@@ -353,6 +354,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     recover_attempts(app.state.knowledge.store)
     app.state.knowledge_ollama = OllamaProvider()
     app.state.thinking_runs = ThinkingRuns(data_dir, app.state.knowledge)
+    app.state.thinking_steps = StepsRuns(data_dir, app.state.knowledge)
     app.state.debugger_jobs = make_capture_jobs(data_dir)
     app.state.projection_jobs = make_projection_jobs(data_dir)
     app.state.prompt_work = PromptWork(data_dir)

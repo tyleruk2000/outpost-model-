@@ -254,6 +254,10 @@ chain:
    recorded, or after the write but before the journal knows. When the run reaches it, the
    workflow raises an exception that ends its thread, and the run's state in memory is
    dropped. This is done inside the lab's own process; it does not kill a separate process.
+   If the lab itself is closed or killed during a durable run, the run's record is left
+   saying it is running. When the lab starts again it shows that run as left running by a
+   lab that stopped, with Resume, and the resume carries on from the journal in the same way.
+   A call that had been sent but not journalled when the lab stopped is sent again.
 4. **Resume** (*replay*). A new thread reads the saved record and the journal and runs the
    same code from the top. The code's own steps (reading the fixed facts, the gates, the
    calculator) run again: they change nothing and give the same answer each time. A model
@@ -265,7 +269,14 @@ chain:
    replaying a step, the lab works out its inputs again and compares their SHA-256 with the
    journal's. If they differ (the facts or the code changed), it does **not** replay the
    step and does not run it either: the resume stops there and says why.
-6. **Resume without the journal.** On a copy of the run, the chain starts again with no
+6. **What the journal checks.** Each entry carries a SHA-256 of itself, but anyone can work
+   one out again, so the seal only finds accidental damage. The lab also checks each entry's
+   fields, that the journal names this run, and that the write's key is this run's own. A
+   journal copied from another run is refused before anything runs, unless someone also
+   rewrites its run id and seals and it holds no write; then its calls are replayed only
+   where their inputs' SHA-256 match this run's (the same model asked the same thing). Two
+   resumes of the same run cannot both start: the second is refused.
+7. **Resume without the journal.** On a copy of the run, the chain starts again with no
    journal and no key check: every call is sent again, and the write is done again. The
    copy writes to its own `scratch-notes.txt`, which starts with what the original's notes
    held, so the repeat shows there and the real run's notes are never touched. If the

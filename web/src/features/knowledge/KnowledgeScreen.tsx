@@ -5,6 +5,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { ChangedNoteLesson } from "./changedNote/ChangedNoteLesson";
 import { PracticeScreen } from "./practice/PracticeScreen";
+import { StepsLesson } from "../thinking/StepsLesson";
 import { ThinkingLesson } from "../thinking/ThinkingLesson";
 import { Answers } from "./Answers";
 import { activeJob, catalogueKey, encoderHandoff, evidenceId, evidenceQuery, knowledgePath, promptSearch, workQuery } from "./api";
@@ -26,6 +27,7 @@ export function KnowledgeScreen() {
         <Route path="changed-note" element={<ChangedNoteLesson />} />
         <Route path="practice" element={<PracticeScreen />} />
         <Route path="thinking" element={<ThinkingLesson />} />
+        <Route path="thinking/steps" element={<StepsLesson />} />
         <Route path="practice/saved/:id" element={<PracticeScreen />} />
         <Route path="snapshots/:id" element={<Saved collection="snapshots" />} />
         <Route path="searches/:id" element={<Saved collection="searches" />} />

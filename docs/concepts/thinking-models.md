@@ -120,6 +120,87 @@ the count includes the thinking. The lab's piece counts split it, but Ollama doe
 promise one piece per token, so the screen shows the pieces as pieces and shows any
 output tokens that arrived in no piece of text as a separate part it cannot name.
 
+## Can a small model learn to show its working?
+
+Qwen was trained by its makers to write its thinking first. The lab cannot repeat that,
+but it can ask the same question of a model it trains itself:
+[open the worked-steps exercise](http://127.0.0.1:8321/knowledge/thinking/steps).
+
+**The idea, from research.** Nye and others trained language models on text in which the
+working of a calculation is written out before the answer, and called that working a
+**scratchpad**: "we train Transformers to perform multi-step computations by asking them
+to emit intermediate computation steps into a 'scratchpad'". For addition they fine-tuned
+models of 2 million to 1 billion parameters on 1- to 8-digit sums, and report that
+"beyond a critical model size" the models trained with the steps could do the addition,
+while models trained without them "fail to do so even at the largest tested scale". Their
+smallest models did poorly either way. Source: Nye et al., "Show Your Work: Scratchpads
+for Intermediate Computation with Language Models", 2021, sections 2 and 3 and figure 3
+(https://arxiv.org/abs/2112.00114, read 6 December 2026). Prompting a model to write steps
+(Wei and others, above) is a different thing: nothing is trained.
+
+**The lab's toy version.** One task, adding two numbers from 10 to 99, written three ways
+for the same problems, one problem per line:
+
+| Form | 47 + 38 written as | What it tests |
+|---|---|---|
+| Answer only | `47+38: so 85` | The model must produce the sum straight after the question. |
+| Worked steps, then answer | `47+38: 7+8=15, 4+3+1=8 so 85` | Column addition, units first, then tens with the carry. |
+| Dots, then answer | `47+38: ............... so 85` | The control: as long as the steps, with no working in them. Only the number of dots varies (14 to 16: one more when the units carry, one more when the sum reaches 100). |
+
+Three fresh copies of the lab's Tiny GPT (2 layers, width 64, 105,472 parameters with a vocabulary
+of 19 characters and the unknown token) are trained, one on each text, with the Train form's Tiny
+settings and the same number of updates on batches of the same size, so each reads the
+same number of characters (the **token budget**). In that budget the answer-only model
+reads more problems, because its lines are shorter. 300 pairs of numbers are left out of
+all three texts in both orders, and each model is asked 200 of them, writing the most
+likely character each time; code reads the number after `so` and checks it, and for the
+steps model also checks every written step against the real column addition. The code is
+`server/modellab/thinking/steps.py`: the model, batches, training step and schedule are
+the same functions a Train run uses.
+
+**What happened on the lab's Mac.** Recorded on 6 December 2026 on an Apple Silicon Mac
+(macOS 15.6.1, Python 3.15.2, PyTorch 2.15.0), on the CPU with PyTorch's default of 8
+threads there, by `scripts/record_steps_training.py`: 4,000 updates per model, seeds 0, 1
+and 2. A second agent ran seed 0's three models again the same day with 8 threads and got
+exactly the same checks. The result
+is saved in `server/modellab/thinking/steps_recorded.json`, and the exercise shows it
+beside your own runs.
+
+| Form | Right of 200, seeds 0, 1, 2 | Problems read in training | Right at 2,000 updates |
+|---|---|---|---|
+| Answer only | 146, 196 and 189 | 602,162 | 45, 184 and 147 |
+| Worked steps, then answer | 200, 200 and 200 | 276,214 | 200, 200 and 200 |
+| Dots, then answer | 6, 0 and 7 | 276,214 | 6, 4 and 2 |
+
+- The steps model got every held-back sum right by 2,000 updates in all three seeds, and
+  every step it wrote was right too: it learned the working, not only how it looks.
+- The answer-only model learned the sums later and less evenly: 73% to 98% right at the
+  end, and seed 0 fell from 168 right at 3,500 updates to 146 at 4,000. It read more than
+  twice as many problems in the same budget.
+- The dots did not help: at most 7 of 200 right in any seed. So the steps helped by what
+  they say, not by making each line longer. Why the dots did so much worse than the
+  answer-only text was not measured.
+- Each model took 93 to 216 seconds to train; the spread comes from other work running on
+  the Mac at the same time, so the times are not a benchmark.
+
+A run of your own may differ: another machine, another PyTorch version, another number of
+CPU threads or fewer updates can give other numbers, and with 1,000 updates the answer-only
+model may get almost none right. The thread count matters even on the same computer: it
+changes the order in which numbers are added, and the tiny rounding differences grow during
+training. Seed 0's steps model with 1,000 updates got 169 of 200 right with one thread and
+174 with eight, on the same Mac. The lab itself uses half the computer's processors unless
+`MODELLAB_THREADS` says otherwise, so a run in the lab is not expected to repeat the recorded
+numbers exactly. The exercise shows your own result as measured, with its thread count.
+
+**What this does not show.** It is the same idea at toy scale, not a repeat of the study:
+a model of about a hundred thousand parameters trained from nothing, 2-digit sums only,
+checked on unseen 2-digit sums but not on longer numbers. And it is not what happens
+inside Qwen's thinking mode: Qwen was trained by its makers, on data and with methods the
+lab does not have. What the two share is the shape, text written before the answer that
+the model then reads. Here code can check whether the written steps are right and whether
+the answer follows from them; for Qwen's thinking text nothing can check that it is the
+real reason for the answer.
+
 ## See it
 
 **Knowledge-base lab → Thinking on and off**:
@@ -147,6 +228,8 @@ written steps and the final answer are both outputs, and nothing forces them to 
 - [`server/modellab/thinking/runs.py`](../../server/modellab/thinking/runs.py), excerpt `thinking_run`: how the lab times each streamed piece and counts thinking and answer pieces.
 - [`server/modellab/thinking/template.py`](../../server/modellab/thinking/template.py), excerpt `thinking_template`: the marks that find the template lines that switch thinking.
 - [`server/modellab/knowledge/ollama.py`](../../server/modellab/knowledge/ollama.py): `chat_payload`, where `think` is put into the request.
+- [`server/modellab/thinking/steps.py`](../../server/modellab/thinking/steps.py), excerpts `steps_text` and `steps_train`: the three forms of a training line, and training one form and checking its held-back answers.
+- [`server/modellab/thinking/steps_runs.py`](../../server/modellab/thinking/steps_runs.py), excerpt `steps_run`: training every form for every seed and saving the run.
 
 ## How it is done in real work, and how the lab differs
 

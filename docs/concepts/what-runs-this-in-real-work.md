@@ -150,12 +150,13 @@ writes these four steps as plain Python tasks and as an Airflow Dag.
 
 **Tools, in their own words.**
 
-- Apache Airflow: "Apache Airflow® is an open-source platform for developing, scheduling, and
-  monitoring workflows", "such as traditional time based or event-triggered batch-oriented
-  data pipelines, machine learning, model training". Its documentation (version 3.4.0) also
-  says: "Airflow is a platform for orchestrating batch workflows."
+- Apache Airflow: its documentation (version 3.4.0) calls it "an open-source platform for
+  developing, scheduling, and monitoring workflows", "such as traditional time based or
+  event-triggered batch-oriented data pipelines, machine learning, model training, and agentic
+  or LLM-based workloads". It also says: "Airflow is a platform for orchestrating batch
+  workflows."
 - Dagster: "Dagster is a data orchestrator built for data engineers, with integrated lineage,
-  observability, a declarative programming model, and best-in-class testability."
+  observability," and the sentence goes on to its programming model and testing.
 - Prefect: "Prefect is an open-source orchestration engine that turns your Python functions
   into production-grade data pipelines with minimal friction."
 
@@ -167,9 +168,10 @@ way round in a circle. Its scheduler "handles both triggering scheduled workflow
 submitting Tasks to the executor to run." So the tasks and their order are written before a
 run, and runs are started by a timetable or an event. An agent's loop is different: the model
 decides at run time how many times to go round, and a person usually waits for the answer.
-Airflow's documentation calls it a platform for batch workflows; it does not offer itself as
-the way to answer one person's request. Where a pipeline needs a model, a task in it can call
-one, as plain code (layer 1) would.
+Airflow's documentation calls it a platform for batch workflows, and its list of the
+workflows it runs now includes "agentic or LLM-based workloads": a task in a Dag can call a
+model or run an agent, as plain code (layer 1) would. The Dag around it is still written
+before the run and started by a timetable or an event.
 
 **What the lab does not show.** No orchestrator is installed or run here: the Airflow
 example's plain Python tasks were run, Airflow itself was not, so nothing about any
@@ -209,7 +211,8 @@ limits or behaviour is measured here.
 **The problem.** Every application that gives a model tools has to describe them, call them
 and return their results. Without a shared protocol, each tool is wired into each application
 by hand. "MCP (Model Context Protocol) is an open-source standard for connecting AI
-applications to external systems." Its specification (version 2025-06-18) says "The protocol
+applications to external systems." Its specification (version 2026-07-28, the version its
+documentation linked to on the day of reading) says "The protocol
 uses JSON-RPC 2.0 messages" between hosts ("LLM applications that initiate connections"),
 clients ("Connectors within the host application") and servers ("Services that provide
 context and capabilities").
@@ -245,7 +248,7 @@ evaluation table count passes over your runs against answers checked by code.
 - Arize Phoenix: "Phoenix helps you understand and improve AI applications by giving you a
   workflow for debugging and iteration."
 
-Also read: Braintrust ("It investigates traces and logs to find issues and opportunities, so
+Also read: Braintrust, which its page calls an observability agent ("It investigates traces and logs to find issues and opportunities, so
 you can understand and improve your agents."). OpenTelemetry's conventions for generative AI
 had moved to a separate repository on the day of reading, and were not read, so this guide
 says nothing about them.
@@ -255,9 +258,10 @@ folder and is read on its own screens. A handful of runs on a few tasks is not a
 
 ## Common misunderstandings
 
-- **"Airflow runs agents."** Airflow's documentation describes a platform for batch
-  workflows, started on a timetable or by an event. A Dag can include a task that calls a
-  model; that does not make it the loop that answers a person.
+- **"An orchestrator's Dag is an agent's loop."** Airflow's documentation lists "agentic or
+  LLM-based workloads" among the batch workflows it runs, so a Dag task can call a model or
+  run an agent. The Dag itself is fixed before the run and started by a timetable or an
+  event; the loop inside an agent is decided by the model as it runs.
 - **"You need a framework to build an agent."** The lab's agents are plain code around one
   call function, and Anthropic's article suggests starting with the API directly.
 - **"Durable means the model's answer is saved, so it is right."** Durable execution keeps
@@ -286,7 +290,9 @@ Related guides: [agentic workflows](agentic-workflows.md) and
 
 ## Sources
 
-Each page was opened on 6 December 2026. Quotations are exact.
+Each page was opened on 6 December 2026, and opened again by a second agent the same day to
+check every quotation against it. Quotations are exact; where a sentence was longer than the
+part needed, the quotation stops and the rest is described.
 
 - Anthropic Python SDK, <https://github.com/anthropics/anthropic-sdk-python>.
 - OpenAI Python library, <https://github.com/openai/openai-python>.
@@ -307,10 +313,11 @@ Each page was opened on 6 December 2026. Quotations are exact.
 - Dagster, <https://dagster.io/docs>; Prefect, <https://www.prefect.io/docs>.
 - Amazon Bedrock AgentCore, <https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html>;
   Amazon Bedrock Agents, <https://docs.aws.amazon.com/bedrock/latest/userguide/agents.html>.
-- Microsoft Foundry Agent Service, <https://learn.microsoft.com/en-us/azure/ai-foundry/agents/overview>.
+- Microsoft Foundry Agent Service, <https://learn.microsoft.com/en-us/azure/ai-foundry/agents/overview>
+  (its page now gives <https://learn.microsoft.com/en-us/azure/foundry/agents/overview> as its address).
 - Google, <https://docs.cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/overview>.
 - Model Context Protocol, <https://modelcontextprotocol.io/docs/getting-started/intro> and
-  <https://modelcontextprotocol.io/specification/2025-06-18>.
+  <https://modelcontextprotocol.io/specification/2026-07-28>.
 - LangSmith, <https://docs.langchain.com/langsmith>; Langfuse, <https://langfuse.com/docs>;
   Arize Phoenix, <https://arize.com/docs/phoenix>; Braintrust, <https://docs.braintrust.dev/>.
 - OpenTelemetry traces, <https://opentelemetry.io/docs/concepts/signals/traces/>.

@@ -153,6 +153,14 @@ function Lesson({ overview, onOlder, loadingOlder }: { overview: Overview; onOld
         prompts={[onRun.data, offRun.data]} />
     </section>
 
+    <section className="kb-panel" aria-labelledby="thinking-steps">
+      <h2 id="thinking-steps">6. Can a small model learn to show its working?</h2>
+      <p>Qwen was trained by its makers to write its thinking first. The lab’s own Tiny GPT can be trained here, in a few minutes,
+        on addition problems written with the working before the answer, without it, and with dots in its place. Then it is asked
+        problems it never saw, and the code checks both its working and its answers.</p>
+      <p><Link to="/knowledge/thinking/steps">Open the worked-steps exercise</Link></p>
+    </section>
+
     <SavedRuns runs={overview.runs} total={overview.runs_total} questions={overview.questions}
       onShow={item => setShown(old => ({ ...old, [item.think ? "on" : "off"]: item.id }))}
       onQuestion={setQuestion} onOlder={onOlder} loadingOlder={loadingOlder} />
