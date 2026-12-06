@@ -8,6 +8,7 @@ removal" action (`recover`). None of them scans for new candidates.
 import hashlib
 import logging
 import os
+import re
 import secrets
 import stat
 import uuid
@@ -29,6 +30,7 @@ from modellab.training.checkpoint_retention import LimitingPolicy, SaveIdentity,
 from modellab.training.lesson import is_training_lesson
 from modellab.training.retention_continue import ContinuationProof, _issued
 from modellab.training.retention_preview import MAX_ENTRIES, _step
+from modellab.training.retention_staging import _NAME as _STAGE_NAME
 from modellab.training.retention_staging import Stage, _checked_file, _identity, _owned_directory, _sync, _version
 
 logger = logging.getLogger(__name__)
@@ -604,6 +606,84 @@ def settle_at_startup(host) -> str:
     except Exception:
         logger.exception("An interrupted saved-file removal was kept for inspection after an unexpected error")
         return "kept"
+
+
+_RUN_ID = re.compile(r"[0-9a-f]{12}")
+_MAX_RUN_FOLDERS = 100_000
+
+
+def _remove_if_empty(local, name) -> bool:
+    """rmdir one exact, private, empty stage held open by descriptor; True if it went.
+
+    The stage is the lab's: a directory (never a link), owned by this user, mode 0700,
+    no extended ACL, on the run folder's device. It is opened without following a link,
+    checked to be the same directory, scanned empty, then removed with rmdir, which
+    cannot remove a folder that is no longer empty.
+    """
+    node = local.lstat(name)
+    if (node is None or not stat.S_ISDIR(node.st_mode) or node.st_uid != os.geteuid()
+            or stat.S_IMODE(node.st_mode) != 0o700 or node.st_dev != local.stat().st_dev):
+        return False
+    with local.folder(name) as folder:
+        if not os.path.samestat(folder.stat(), node) or not _owned_directory(folder):
+            return False
+        with folder.scan() as entries:
+            if next(entries, None) is not None:
+                return False
+        try:
+            removed = local.rmdir_opened(name, folder)
+        except OSError:
+            return False
+    _sync(local)
+    return removed
+
+
+def remove_abandoned_stages(host) -> int:
+    """At start-up, remove empty staging folders that no removal record names (owner's decision).
+
+    A removal makes its private `.retire-<32 hex>` folder in the run's folder before it
+    records its intent, so a kill in between leaves the folder behind, empty. Only such a
+    folder goes: exactly that name, directly in `runs/<run id>/` of this enrolled data
+    folder, empty, private to the lab's user, and not the one an intent names. A record that
+    cannot be read keeps every folder. Named storage locations are not scanned. Returns how
+    many were removed; no ordinary exception stops the lab from starting.
+    """
+    removed = 0
+    try:
+        with storage.transfer_lock, host.folder() as catalogue:
+            with _control(catalogue) as control:
+                found = _read_intent(control)
+            referenced = found[0].stage_name if found is not None else None
+            if catalogue.lstat("runs") is None:
+                return 0
+            with catalogue.folder("runs") as runs:
+                if not _owned_directory(runs):
+                    return 0
+                with runs.scan() as entries:
+                    names = []
+                    for entry in entries:
+                        if len(names) >= _MAX_RUN_FOLDERS:
+                            return 0
+                        if _RUN_ID.fullmatch(entry.name):
+                            names.append(entry.name)
+                for run_id in sorted(names):
+                    node = runs.lstat(run_id)
+                    if node is None or not stat.S_ISDIR(node.st_mode):
+                        continue
+                    with runs.folder(run_id) as local:
+                        if not _owned_directory(local):
+                            continue
+                        with local.scan() as entries:
+                            stages = sorted(entry.name for entry in entries if _STAGE_NAME.fullmatch(entry.name))
+                        for name in stages:
+                            if name != referenced and _remove_if_empty(local, name):
+                                removed += 1
+                                logger.info("Removed an empty saved-file staging folder in run %s", run_id)
+    except LabError as error:
+        logger.warning("Empty saved-file staging folders were kept: %s", error.code, exc_info=True)
+    except Exception:
+        logger.exception("Empty saved-file staging folders were kept after an unexpected error")
+    return removed
 
 
 def pending_format(data_dir, run_id) -> str | None:
