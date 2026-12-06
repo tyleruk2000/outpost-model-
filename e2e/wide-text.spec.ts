@@ -1,7 +1,8 @@
 /**
  * The lab uses the system's own typeface, so the same screen is measured with a
  * different font on every machine. This widens all text, whatever the font, and checks
- * that the main screens, and the screens and states added since 5 December, still have no
+ * that the main screens, and the screens and states added since 5 December (the Agents
+ * lab's Workflows tab and its durable steps lesson among them), still have no
  * page scroll at 390 px. Each state is reached with its own spec's set-up or fixtures; a
  * failure names the elements or text that reach past the edge. The Storage page's "Saved
  * files and their limit" panel needs the managed lab, so its spec widens text itself.
@@ -14,6 +15,7 @@ import { countModel } from "./classic-fixture";
 import { exportZip } from "./notes-fixture";
 import { models, seedCaptures } from "./outpost-chat-fixture";
 import { digest, fake } from "./thinking-fixture";
+import * as workflows from "./workflows-fixture";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { overflow, widenText, WIDER } from "./widen-text";
 
@@ -187,6 +189,44 @@ test("keeps the agents, patterns and thinking screens within 390 px when text is
   await expect(page.getByLabel("Without thinking: answer text", { exact: true })).toHaveText("418");
   await expect(page.getByRole("table", { name: "Saved thinking runs", exact: true })).toBeVisible();
   await check("/knowledge/thinking, both runs", false);
+  expect(wide).toEqual([]);
+});
+
+test("keeps the Workflows tab and its durable steps lesson within 390 px when text is wider", async ({ page, baseURL }) => {
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+
+  await workflows.guard(page, baseURL!);
+  await page.goto("/agents/workflows");
+  await expect(page.getByText("No workflow run chosen")).toBeVisible();
+  await check("/agents/workflows, no run chosen");
+  await page.getByRole("button", { name: "Durable steps", exact: true }).press("Enter");
+  await expect(page.getByRole("img", { name: /^Attempt 1 runs call 1 and call 2/ })).toBeVisible();
+  await check("/agents/workflows, the durable steps lesson");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+
+  await workflows.guard(page, baseURL!, true);
+  await page.goto(`/agents/workflows?run=${workflows.evidence.chain.id}`);
+  await page.getByRole("button", { name: "Call 1: list the numbers: Done. Show its details.", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Inspect the context of call 1", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "What was in the context of call 1" })).toBeVisible();
+  await check("/agents/workflows, a chain's call context");
+  await page.goto(`/agents/workflows?run=${workflows.evidence.approval.id}`);
+  await expect(page.getByRole("heading", { name: "This run is waiting for your approval" })).toBeVisible();
+  await check("/agents/workflows, waiting for approval");
+  await page.goto(`/agents/workflows?run=${workflows.evidence.sections.id}`);
+  await expect(page.getByRole("table", { name: "Each section, checked on its own" })).toBeVisible();
+  await check("/agents/workflows, parallel sections");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+
+  await workflows.serveDurable(page, baseURL!);
+  await page.goto(`/agents/workflows?run=${workflows.durable.interrupted.id}`);
+  await expect(page.getByText(/Interrupted after the write, before the journal records it\./)).toBeVisible();
+  await check("/agents/workflows, a durable run interrupted after its write");
+  await page.getByRole("button", { name: "Resume", exact: true }).press("Enter");
+  await expect(page.getByRole("list", { name: "Steps of attempt 2" })).toContainText("Replayed from the journal");
+  await check("/agents/workflows, the durable run resumed");
   expect(wide).toEqual([]);
 });
 
