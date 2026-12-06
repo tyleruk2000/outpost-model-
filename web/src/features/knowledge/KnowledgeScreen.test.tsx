@@ -104,6 +104,24 @@ it("explains the small embedding model preset in characters before preparing any
   expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
 });
 
+it("says with the real counts how much of a long RAG input the context window cut, and what to compare the replies with", async () => {
+  const cutArm = { ...preview.arms[0], passage_windows: [{ chunk_id: ids.chunk, token_start: 0, token_end: 40, first_window: "partial" }],
+    context: { ...preview.arms[0]!.context, capacity: 256, input_tokens: 300, effective_first_tokens: 256, omitted_input_tokens: 44 } };
+  mount({ [saved("comparisons", ids.comparison)]: { body: { ...comparison, preview: { ...preview, arms: [cutArm] } } } },
+    "/knowledge/comparisons/" + ids.comparison);
+  const result = await screen.findByRole("region", { name: "Answer comparison" });
+  expect(within(result).getByText(/What to notice:/).parentElement).toHaveTextContent(/compare each reply with the passage text under Search only/);
+  expect(within(result).getByText(/This model reads at most 256/)).toHaveTextContent(
+    "This model reads at most 256 tokens (numbered pieces of text) at once: that is its context window. The RAG input had 300 tokens, so its first prediction saw only the last 256 and the first 44 were cut off. A passage that starts before the cut is only partly visible.");
+  expect(await within(result).findByRole("link", { name: "context window" })).toHaveAttribute("href", expect.stringContaining("glossary"));
+});
+
+it("does not describe a cut when the whole input fits", async () => {
+  mount({ [saved("comparisons", ids.comparison)]: { body: comparison } }, "/knowledge/comparisons/" + ids.comparison);
+  const result = await screen.findByRole("region", { name: "Answer comparison" });
+  expect(within(result).queryByText(/This model reads at most/)).not.toBeInTheDocument();
+});
+
 it("follows original ranks into the saved input and opens the exact arm that produced each answer", async () => {
   const user = userEvent.setup();
   const topId = "1".repeat(32);

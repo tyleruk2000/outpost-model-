@@ -3,6 +3,7 @@ import { useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client";
 import { Explained } from "../../components/ControlHelp";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { evidenceQuery, knowledgePath } from "./api";
 import { PromptEvidence } from "./PromptEvidence";
@@ -72,7 +73,18 @@ function PassageRoute({ search, selected, arm, confirmed, snapshot }: {
     </Table>
     <p className="section__note">Search rank is where a passage was found. The reference number labels it in the prepared RAG input.
       {confirmed ? " Later predictions may lose more of the beginning if the window fills." : " This attempt did not confirm that the RAG input reached the model."}</p>
+    <WindowCut arm={arm} />
   </section>;
+}
+
+/** For the lab's own GPT, whose tokens are counted exactly: how much of a long input the first prediction could not see. */
+function WindowCut({ arm }: { arm: PromptArm }) {
+  const { capacity, input_tokens: total, omitted_input_tokens: cut, tokenisation } = arm.context;
+  if (tokenisation !== "exact_saved_tokeniser" || total == null || !cut) return null;
+  return <p className="note">This model reads at most {capacity}{" "}
+    <GlossaryTerm term="token">tokens</GlossaryTerm> (numbered pieces of text) at once: that is its{" "}
+    <GlossaryTerm term="context window" />. The RAG input had {total} tokens, so its first prediction saw only the
+    last {capacity} and the first {cut} were cut off. A passage that starts before the cut is only partly visible.</p>;
 }
 
 function Reading({ comparison, arm, input, level, onInspect, onInput }: {
@@ -216,6 +228,8 @@ export function Answers({ comparison, level, waiting, currentSearch, onInspect, 
       <p className="kb-wrap">{modelTitle(preview.model)} · Saved snapshot <code>{short(comparison.snapshot_id)}</code> · {new Date(comparison.created_at).toLocaleString("en-GB")}</p>
       <p className="section__note">{preview.mode === "with_without" ? "Both inputs use the same question, saved model and reply settings. " : "This model-only input was prepared without passages. "}The model’s weights stayed fixed.</p>
       <p>Read search results directly to check a fact. Use RAG to ask the model to summarise passages or combine details. Generating adds work and the answer can introduce errors.</p>
+      <p><strong>What to notice:</strong> each reply is the model’s own prediction, made one token at a time. Supplying passages changes
+        what the model reads, not what it has learned, so compare each reply with the passage text under Search only.</p>
       {sameOutput && <p className="note">Both requests returned exactly the same text in this attempt.</p>}
       <dl className="kb-stats">
         <div><dt>Input preview wall time</dt><dd>{wallDuration(comparison.measurements?.input_preview_wall_ms)}</dd></div>
