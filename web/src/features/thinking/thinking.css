@@ -46,6 +46,7 @@
 .thinking-verdict p { margin: 0; }
 .thinking-verdict--right { background: var(--status-ok-wash); color: var(--status-ok-ink); }
 .thinking-verdict--wrong { background: var(--status-danger-wash); color: var(--status-danger-ink); }
+.thinking-verdict--open { background: var(--status-warn-wash); color: var(--status-warn-ink); }
 
 .thinking-table { overflow-x: auto; min-inline-size: 0; }
 .thinking-table table { border-collapse: collapse; font-size: var(--text-sm); inline-size: 100%; }

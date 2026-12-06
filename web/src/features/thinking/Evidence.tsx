@@ -1,12 +1,15 @@
 /** One saved run drawn as evidence: verdict, thinking, answer, counts, times and charts. */
 import { useId } from "react";
 import { Empty } from "../../components/StateViews";
-import type { MarkName, RunRecord, Settings, TemplateLine } from "./api";
+import { includedLoading, verdictOf, type MarkName, type RunRecord, type Settings, type TemplateLine, type Verdict } from "./api";
 
 const number = (value: number | null | undefined) => value == null ? "Not reported" : value.toLocaleString("en-GB");
 const ms = (value: number | null | undefined) => value == null ? "None arrived" : `${value.toLocaleString("en-GB", { maximumFractionDigits: 0 })} ms`;
 const ns = (value: number | null | undefined) => value == null ? "Not reported" : `${(value / 1e6).toLocaleString("en-GB", { maximumFractionDigits: 0 })} ms`;
 export const armTitle = (think: boolean) => think ? "With thinking" : "Without thinking";
+export const verdictTitle: Record<Verdict, string> = {
+  right: "Right", wrong: "Wrong", unchecked: "Could not check", cut_off: "Cut off at the output limit",
+};
 
 /** Pieces that carried no text but were counted by Ollama, or null when the split cannot be drawn. */
 export function uncounted(record: RunRecord): number | null {
@@ -24,12 +27,25 @@ function StateNote({ record, settings }: { record: RunRecord; settings: Settings
 }
 
 function Verdict({ record }: { record: RunRecord }) {
-  if (!record.check) return <p className="thinking-verdict">Not checked: the run did not finish.</p>;
-  const { right, found, rule } = record.check;
-  return <div className={`thinking-verdict thinking-verdict--${right ? "right" : "wrong"}`}>
-    <p><strong>{right ? "Right" : "Wrong"}</strong> · expected {record.question.expected}, the check read {found ?? "nothing it recognised"}.</p>
-    <p className="section__note">{rule} The check reads only the answer, not the thinking.</p>
+  const verdict = verdictOf(record);
+  if (!verdict || !record.check) return <p className="thinking-verdict">Not checked: the run did not finish.</p>;
+  const { found, how, reason, rule } = record.check;
+  const tone = verdict === "right" ? "right" : verdict === "wrong" ? "wrong" : "open";
+  return <div className={`thinking-verdict thinking-verdict--${tone}`}>
+    <p><strong>{verdictTitle[verdict]}</strong> · expected {record.question.expected}{" · "}
+      {verdict === "cut_off" ? "Ollama stopped the reply at the output limit, so the answer may be unfinished and was not checked."
+        : verdict === "unchecked" ? `the check could not pick one answer: ${reason ?? "no reason was saved"}.`
+          : `the check read ${found ?? "nothing it recognised"}${how ? ` (${how})` : ""}.`}</p>
+    <p className="section__note">{rule} The answer text the check read is shown below.</p>
   </div>;
+}
+
+/** A note when Ollama's reported loading time is a large share of the lab's time for this run. */
+function LoadingNote({ record }: { record: RunRecord }) {
+  const load = record.reply.metrics?.load_duration;
+  if (!includedLoading(load, record.timing.wall_ms)) return null;
+  return <p className="note">This run included loading the model: Ollama reported {ns(load)} of loading (<code>load_duration</code>)
+    within the lab’s {ms(record.timing.wall_ms)} total. Its times are not comparable with a run where the model was already loaded.</p>;
 }
 
 /** Prompt, thinking and answer tokens inside the window the lab asked Ollama for. */
@@ -61,7 +77,7 @@ export function WindowBar({ record }: { record: RunRecord }) {
     </svg>
     <figcaption id={caption}>
       <strong>Share of the window.</strong> The full bar is the {window.toLocaleString("en-GB")}-token window the lab asked Ollama
-      to use (<code>num_ctx</code>); the model itself was trained for {number(record.model.context_length)} (from <code>/api/show</code>). {summary}
+      to use (<code>num_ctx</code>); the model’s metadata allows up to {number(record.model.context_length)} tokens (from Ollama’s <code>/api/show</code>). {summary}
       <ul className="thinking-legend">{parts.map(part => <li key={part.label}><span className={`thinking-swatch ${part.className}`} aria-hidden="true" />{part.label}</li>)}</ul>
       Ollama reports one output count for thinking and answer together. The lab splits it by counting streamed pieces, which is not a
       token count Ollama promises; the last part is output tokens that arrived in no piece of text, which the lab cannot name.
@@ -94,6 +110,7 @@ function Measurements({ record }: { record: RunRecord }) {
   const metrics = record.reply.metrics;
   const rows: [string, string, string][] = [
     ["Prompt tokens", number(metrics?.prompt_eval_count), "Reported by Ollama (prompt_eval_count)"],
+    ["Prompt tokens read from Ollama’s cache", number(metrics?.prompt_eval_cached_count), "Reported by Ollama (prompt_eval_cached_count), part of the prompt tokens"],
     ["Output tokens, thinking and answer together", number(metrics?.eval_count), "Reported by Ollama (eval_count)"],
     ["Thinking pieces", number(record.timing.thinking_pieces), "Counted by the lab: streamed pieces carrying thinking text"],
     ["Answer pieces", number(record.timing.answer_pieces), "Counted by the lab: streamed pieces carrying answer text"],
@@ -112,6 +129,9 @@ function Measurements({ record }: { record: RunRecord }) {
       <thead><tr><th scope="col">Measure</th><th scope="col">Value</th><th scope="col">Where it comes from</th></tr></thead>
       <tbody>{rows.map(([label, value, source]) => <tr key={label}><th scope="row">{label}</th><td>{value}</td><td>{source}</td></tr>)}</tbody>
     </table>
+    <p className="section__note">The lab’s times run from sending the chat request, so they include any time Ollama spent loading the
+      model and reading the prompt. A repeated prompt may be read from Ollama’s cache instead of being computed again, so
+      “Reading the prompt” times are not comparable between a first and a later run.</p>
   </div>;
 }
 
@@ -128,6 +148,7 @@ export function ArmColumn({ think, record, settings }: { think: boolean; record:
     <h3>{title}</h3>
     <p className="section__note">{record.model.model} · saved {new Date(record.created_at).toLocaleString("en-GB")} · run <code>{record.id.slice(0, 8)}</code></p>
     <StateNote record={record} settings={settings} />
+    <LoadingNote record={record} />
     <Verdict record={record} />
     <h4>Thinking: text the model wrote before its answer</h4>
     {thinkingNote ? <p className="section__note">{thinkingNote}</p> : <pre className="thinking-text thinking-text--thinking" tabIndex={0} aria-label={`${title}: thinking text`}>{record.reply.thinking}</pre>}

@@ -2,31 +2,37 @@
  * Thinking on and off: one authored question asked of a local Ollama model both ways,
  * shown as saved evidence. Nothing contacts Ollama until the person presses a button.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
 import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { connect, overviewKey, overviewQuery, readJob, runQuery, startRun, stopJob,
-  type Connection, type InstalledModel, type Job, type Overview, type RunRecord, type RunSummary } from "./api";
+import { connect, includedLoading, LISTED, overviewKey, overviewQuery, readJob, runQuery, startRun, stopJob, verdictOf,
+  type Connection, type InstalledModel, type Job, type Overview, type RunRecord, type RunSummary, type Verdict } from "./api";
 import { guideHref } from "../guides/guideSlugs";
-import { ArmColumn, armTitle, TemplateLines } from "./Evidence";
+import { ArmColumn, armTitle, TemplateLines, verdictTitle } from "./Evidence";
 import "./thinking.css";
 
 export const thinkingGuide = guideHref("docs/concepts/thinking-models.md");
 
+/** The most saved runs the server lists in one request (`MAX_LISTED` in runs.py). */
+const MAX_LISTED = 200;
+
 export function ThinkingLesson() {
-  const overview = useQuery(overviewQuery);
+  const [listed, setListed] = useState(LISTED);
+  const overview = useQuery({ ...overviewQuery(listed), placeholderData: keepPreviousData });
   if (overview.isPending) return <Loading label="Opening the thinking lesson" />;
   if (overview.isError) return <ErrorState error={overview.error} retry={() => void overview.refetch()} />;
-  return <Lesson overview={overview.data} />;
+  const older = listed < MAX_LISTED && overview.data.runs_total > overview.data.runs.length
+    ? () => setListed(Math.min(MAX_LISTED, listed + LISTED)) : undefined;
+  return <Lesson overview={overview.data} onOlder={older} loadingOlder={overview.isFetching && overview.isPlaceholderData} />;
 }
 
 const ms = (value: number | null) => value == null ? "—" : `${Math.round(value).toLocaleString("en-GB")} ms`;
 
-function Lesson({ overview }: { overview: Overview }) {
+function Lesson({ overview, onOlder, loadingOlder }: { overview: Overview; onOlder?: () => void; loadingOlder: boolean }) {
   const client = useQueryClient();
   const [questionId, setQuestion] = useState(overview.questions[0]?.id ?? "");
   const [modelKey, setModel] = useState("");
@@ -69,8 +75,9 @@ function Lesson({ overview }: { overview: Overview }) {
         local model the same question twice, once with that section switched on and once with it off, and compare what came back,
         how many tokens it took, how long it took and whether the answer was right.</p>
       <p>The thinking text is output: the model writes it token by token, like the answer, and then reads it while writing the
-        answer. It is not a record of the calculation inside the model, and it can give a reason that is not the real one
-        (Turpin and others, 2023). The screen shows what came back; it cannot show why.</p>
+        answer. It is not a record of the calculation inside the model. Studies of written-out reasoning found it can misstate
+        the real reason for an answer (Turpin and others, 2023, on chain-of-thought prompting). The screen shows what came
+        back; it cannot show why.</p>
     </section>
 
     <section className="kb-panel" aria-labelledby="thinking-connect">
@@ -146,8 +153,9 @@ function Lesson({ overview }: { overview: Overview }) {
         prompts={[onRun.data, offRun.data]} />
     </section>
 
-    <SavedRuns runs={overview.runs} questions={overview.questions} onShow={item => setShown(old => ({ ...old, [item.think ? "on" : "off"]: item.id }))}
-      onQuestion={setQuestion} />
+    <SavedRuns runs={overview.runs} total={overview.runs_total} questions={overview.questions}
+      onShow={item => setShown(old => ({ ...old, [item.think ? "on" : "off"]: item.id }))}
+      onQuestion={setQuestion} onOlder={onOlder} loadingOlder={loadingOlder} />
 
     <section className="kb-panel" aria-labelledby="thinking-code">
       <h2 id="thinking-code">The code that does it</h2>
@@ -194,14 +202,32 @@ function LiveJob({ job, onStop, stopping }: { job: Job; onStop: () => void; stop
   </div>;
 }
 
+const verdictPhrase: Record<Verdict, string> = {
+  right: "was right", wrong: "was wrong", unchecked: "could not be checked (its column says why)",
+  cut_off: "was cut off at the output limit, so it was not checked",
+};
+
 function Notice({ on, off }: { on: RunRecord | undefined; off: RunRecord | undefined }) {
   if (!on?.reply.metrics || !off?.reply.metrics || !on.check || !off.check) return <p className="section__note">
     When both columns hold finished runs, a summary of the difference appears here.</p>;
-  const extra = (on.reply.metrics.eval_count ?? 0) - (off.reply.metrics.eval_count ?? 0);
-  const verdict = on.check.right === off.check.right ? (on.check.right ? "Both answers were right" : "Both answers were wrong")
-    : on.check.right ? "Only the answer with thinking was right" : "Only the answer without thinking was right";
-  return <p className="thinking-summary"><strong>In these two saved runs:</strong> {verdict}. With thinking, Ollama counted {extra.toLocaleString("en-GB")} more
-    output tokens and the first answer piece arrived after {ms(on.timing.first_answer_ms)} instead of {ms(off.timing.first_answer_ms)}.
+  const [a, b] = [verdictOf(on), verdictOf(off)];
+  const decided = (v: Verdict | null): v is "right" | "wrong" => v === "right" || v === "wrong";
+  const verdict = decided(a) && decided(b)
+    ? a === b ? (a === "right" ? "Both answers were right" : "Both answers were wrong")
+      : a === "right" ? "Only the answer with thinking was right" : "Only the answer without thinking was right"
+    : `The answer with thinking ${a ? verdictPhrase[a] : "was not checked"}; the answer without thinking ${b ? verdictPhrase[b] : "was not checked"}`;
+  const [onCount, offCount] = [on.reply.metrics.eval_count, off.reply.metrics.eval_count];
+  const extra = onCount == null || offCount == null ? null : onCount - offCount;
+  const tokens = extra == null ? "Ollama did not report output counts for both runs"
+    : `With thinking, Ollama counted ${extra === 0 ? "the same number of" : `${Math.abs(extra).toLocaleString("en-GB")} ${extra > 0 ? "more" : "fewer"}`} output tokens`;
+  const [onFirst, offFirst] = [on.timing.first_answer_ms, off.timing.first_answer_ms];
+  const missing = [onFirst == null && "with thinking", offFirst == null && "without thinking"].filter(Boolean).join(" or ");
+  const first = missing ? `no answer piece arrived ${missing}, so there is no first-answer time to compare`
+    : `the first answer piece arrived after ${ms(onFirst)} with thinking and ${ms(offFirst)} without`;
+  const loaded = [on, off].filter(run => includedLoading(run.reply.metrics?.load_duration, run.timing.wall_ms))
+    .map(run => `${armTitle(run.think)} included loading the model (Ollama reported ${ms((run.reply.metrics!.load_duration ?? 0) / 1e6)} of loading), so its times are not a fair comparison.`);
+  return <p className="thinking-summary"><strong>In these two saved runs:</strong> {verdict}. {tokens}, and {first}.
+    The lab’s times include any time Ollama spent loading the model. {loaded.join(" ")}
     One run each way is one sample: with sampling on, the same question can come out differently next time.</p>;
 }
 
@@ -223,8 +249,10 @@ function TemplateView({ model, connected, overview, prompts }: { model: Installe
               thinking lines marked, but the text it makes is not written out.</p>}
           </>}
     <h3>The text the template made</h3>
-    {!written.length ? <p className="section__note">Run the question to see the exact text written out for each choice.</p>
-      : written.map(record => <div key={record.id}>
+    {!written.length ? <p className="section__note">Run the question to see the text the lab writes out for each choice.</p>
+      : <p className="section__note">The text the lab writes out from its copy of this template. Ollama does not return it; an
+        equal prompt token count supports it but does not prove every character.</p>}
+    {written.map(record => <div key={record.id}>
         <p><strong>{armTitle(record.think)}</strong> · Ollama read {record.reply.metrics?.prompt_eval_count?.toLocaleString("en-GB") ?? "an unreported number of"} prompt tokens
           (<code>prompt_eval_count</code>).</p>
         <pre className="thinking-text" tabIndex={0} aria-label={`${armTitle(record.think)}: rendered prompt`}>{record.rendered_prompt}</pre>
@@ -237,13 +265,23 @@ function TemplateView({ model, connected, overview, prompts }: { model: Installe
   </>;
 }
 
-function SavedRuns({ runs, questions, onShow, onQuestion }: { runs: RunSummary[]; questions: Overview["questions"];
-  onShow: (run: RunSummary) => void; onQuestion: (id: string) => void }) {
+function checkText(item: RunSummary) {
+  if (item.state !== "complete") return item.state === "stopped" ? "Stopped" : "Failed";
+  const verdict = item.done_reason === "length" ? "cut_off" : item.verdict ?? (item.right ? "right" : "wrong");
+  return verdictTitle[verdict];
+}
+
+function SavedRuns({ runs, total, questions, onShow, onQuestion, onOlder, loadingOlder }: { runs: RunSummary[]; total: number;
+  questions: Overview["questions"]; onShow: (run: RunSummary) => void; onQuestion: (id: string) => void;
+  onOlder?: () => void; loadingOlder: boolean }) {
   const text = (id: string) => questions.find(item => item.id === id)?.text ?? id;
   return <section className="kb-panel" aria-labelledby="thinking-saved">
     <h2 id="thinking-saved">Saved runs</h2>
-    {!runs.length ? <Empty title="No saved runs yet" hint="Each run you make is saved with its exact request and reply, and listed here." /> : <>
-      <p className="section__note">Every run on this computer, newest first. Output tokens are Ollama’s count; times are the lab’s clock.</p>
+    <p className="section__note">A run is saved once any text has come back, even if it then fails or you stop it. A run that
+      fails or is stopped before any text arrives is not saved.</p>
+    {!runs.length ? <Empty title="No saved runs yet" hint="Each run that gets text back is saved with its exact request and reply, and listed here." /> : <>
+      <p className="section__note">{runs.length < total ? `Showing the newest ${runs.length.toLocaleString("en-GB")} of ${total.toLocaleString("en-GB")} saved runs` : "Saved runs on this computer"}, newest
+        first. Output tokens are Ollama’s count; times are the lab’s clock and include any time spent loading the model.</p>
       <div className="thinking-table">
         <table>
           <caption>Saved thinking runs</caption>
@@ -253,17 +291,18 @@ function SavedRuns({ runs, questions, onShow, onQuestion }: { runs: RunSummary[]
             <th scope="row">{text(item.question_id)}</th>
             <td>{item.think ? "On" : "Off"}</td>
             <td>{item.model}</td>
-            <td>{item.state !== "complete" ? item.state === "stopped" ? "Stopped" : "Failed" : item.right ? "Right" : "Wrong"}
-              {item.done_reason === "length" && " (hit the output limit)"}</td>
-            <td>{item.eval_count?.toLocaleString("en-GB") ?? "—"}</td>
-            <td>{ms(item.first_answer_ms)}</td>
-            <td>{ms(item.wall_ms)}</td>
+            <td>{checkText(item)}</td>
+            <td>{item.eval_count?.toLocaleString("en-GB") ?? "Not reported"}</td>
+            <td>{item.first_answer_ms == null ? "No answer piece" : ms(item.first_answer_ms)}</td>
+            <td>{ms(item.wall_ms)}{includedLoading(item.load_duration, item.wall_ms) && " (included loading the model)"}</td>
             <td><button type="button" className="button button--small" data-no-explain="view"
               aria-label={`Show run ${item.id.slice(0, 8)} in the comparison`}
               onClick={() => { onQuestion(item.question_id); onShow(item); }}>Show</button></td>
           </tr>)}</tbody>
         </table>
       </div>
+      {onOlder && <button type="button" className="button" data-no-explain="paging" disabled={loadingOlder} onClick={onOlder}>Show older runs</button>}
+      {!onOlder && runs.length < total && <p className="section__note">Only the newest {runs.length.toLocaleString("en-GB")} runs are listed.</p>}
     </>}
   </section>;
 }

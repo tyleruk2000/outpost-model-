@@ -1,3 +1,12 @@
 {
- "web/src/features/thinking/ThinkingLesson.tsx :: SavedRuns :: button :: {`Show run ${item.id.slice(0, 8)} in the comparison`}": { "count": 1, "reason": "view", "why": "Shows that saved run in its column of the comparison. It reads the saved record only; nothing is run or sent to Ollama." }
+ "web/src/features/thinking/ThinkingLesson.tsx :: SavedRuns :: button :: {`Show run ${item.id.slice(0, 8)} in the comparison`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows that saved run in its column of the comparison. It reads the saved record only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/thinking/ThinkingLesson.tsx :: SavedRuns :: button :: Show older runs": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Lists up to 50 more of the saved runs already on this computer, up to 200. It reads saved records only; nothing is run or sent to Ollama."
+ }
 }

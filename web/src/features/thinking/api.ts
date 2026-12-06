@@ -14,6 +14,19 @@ export interface Question {
 
 export interface Settings { max_new_tokens: number; num_ctx: number; seed: number }
 
+/** What the check decided. "unchecked": its rule could not pick one answer; "cut_off": the reply hit the output limit. */
+export type Verdict = "right" | "wrong" | "unchecked" | "cut_off";
+
+export interface Check {
+  /** Missing on records saved before verdicts were kept, which have only right or wrong. */
+  verdict?: Verdict;
+  right: boolean | null;
+  found: string | null;
+  how?: string | null;
+  reason?: string | null;
+  rule: string;
+}
+
 export interface RunSummary {
   id: string;
   created_at: string;
@@ -23,8 +36,11 @@ export interface RunSummary {
   model: string;
   digest: string;
   right: boolean | null;
+  verdict: Verdict | null;
   eval_count: number | null;
   prompt_eval_count: number | null;
+  load_duration: number | null;
+  prompt_eval_cached_count: number | null;
   done_reason: string | null;
   wall_ms: number | null;
   first_answer_ms: number | null;
@@ -52,6 +68,8 @@ export interface Overview {
   questions: Question[];
   settings: Settings;
   runs: RunSummary[];
+  /** How many runs are saved; `runs` holds the newest of them. */
+  runs_total: number;
   active: Job | null;
   marks: Record<MarkName, string>;
 }
@@ -87,6 +105,8 @@ export interface Metrics {
   load_duration: number | null;
   prompt_eval_duration: number | null;
   eval_duration: number | null;
+  /** Prompt tokens Ollama read from its cache, part of prompt_eval_count. Missing on older records. */
+  prompt_eval_cached_count?: number | null;
 }
 
 export interface RunRecord {
@@ -110,13 +130,31 @@ export interface RunRecord {
     wall_ms: number | null; first_piece_ms: number | null; first_thinking_ms: number | null;
     first_answer_ms: number | null; last_piece_ms: number | null; thinking_pieces: number; answer_pieces: number;
   };
-  check: { right: boolean; found: string | null; rule: string } | null;
+  check: Check | null;
   digest: string;
 }
 
 const base = "/api/thinking";
 export const overviewKey = ["thinking", "overview"] as const;
-export const overviewQuery = { queryKey: overviewKey, queryFn: () => api.get<Overview>(base) };
+/** How many saved runs the server lists when not asked for more (`LISTED` in runs.py), and each step of "Show older runs". */
+export const LISTED = 50;
+export const overviewQuery = (listed = LISTED) => ({
+  queryKey: [...overviewKey, listed] as const,
+  queryFn: () => api.get<Overview>(listed === LISTED ? base : `${base}?runs=${listed}`),
+});
+
+/** The verdict to show for a saved run, or null when the run did not finish. A reply cut off at the
+ * output limit is never given right or wrong, including records saved before that rule. */
+export function verdictOf(record: { state: string; check: Check | null; reply: { done_reason: string | null } }): Verdict | null {
+  if (record.state !== "complete" || !record.check) return null;
+  if (record.reply.done_reason === "length") return "cut_off";
+  return record.check.verdict ?? (record.check.right ? "right" : "wrong");
+}
+
+/** A run counts as having included loading the model when Ollama's load_duration is this share or more of the lab's total time. */
+export const LOADING_SHARE = 0.25;
+export const includedLoading = (loadNs: number | null | undefined, wallMs: number | null | undefined) =>
+  loadNs != null && wallMs != null && wallMs > 0 && loadNs / 1e6 >= LOADING_SHARE * wallMs;
 export const runQuery = (id: string) => ({
   queryKey: ["thinking", "run", id] as const, queryFn: () => api.get<RunRecord>(`${base}/runs/${id}`),
   enabled: !!id, staleTime: Infinity,

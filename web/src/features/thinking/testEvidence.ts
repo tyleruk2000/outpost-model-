@@ -4,13 +4,13 @@ import type { Connection, Job, Overview, RunRecord } from "./api";
 export const digest = "d".repeat(64);
 export const question = {
   id: "multiply", kind: "arithmetic", text: "What is 17 multiplied by 24? Reply with the number only.", expected: "408",
-  check: { type: "last_number", rule: "Right when the last number in the answer is 408." }, why: "Two-digit multiplication.",
+  check: { type: "number", rule: "Right when the last number in the answer is 408." }, why: "Two-digit multiplication.",
 };
 export const overview: Overview = {
   questions: [question, { ...question, id: "capital", kind: "lookup", text: "What is the capital of France?", expected: "Paris",
     check: { type: "word", rule: "Right when the answer contains Paris." }, why: "A fact." }],
   settings: { max_new_tokens: 2048, num_ctx: 4096, seed: 1 },
-  runs: [], active: null,
+  runs: [], runs_total: 0, active: null,
   marks: { is_think_set: "Set when think was sent.", think_value: "The value of think.", think_switch: "Added when on.",
     no_think: "Added when off.", think_tag: "Opens thinking.", think_end: "Closes thinking.", earlier_thinking: "Earlier thinking." },
 };
@@ -40,7 +40,8 @@ export function record(think: boolean, id: string): RunRecord {
     pieces: all,
     timing: { wall_ms: think ? 420 : 30, first_piece_ms: all[0]![0], first_thinking_ms: think ? 50 : null,
       first_answer_ms: think ? 400 : 20, last_piece_ms: all.at(-1)![0], thinking_pieces: thinking.length, answer_pieces: answer.length },
-    check: { right: think, found: answer.join(""), rule: question.check.rule },
+    check: { verdict: think ? "right" : "wrong", right: think, found: answer.join(""), how: "the only value there, in the whole answer",
+      reason: null, rule: question.check.rule },
     digest: "f".repeat(64),
   };
 }

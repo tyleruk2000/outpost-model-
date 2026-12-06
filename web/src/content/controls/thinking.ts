@@ -36,7 +36,7 @@ export const thinkingControls = {
   "thinking.run.question": {
     kind: "setting",
     label: "Question",
-    short: "Chooses one of the lesson's five fixed questions, each with an expected answer and a written rule that checks the answer text after the run.",
+    short: "Chooses one of the lesson's five fixed questions, each with an expected answer and a rule that checks the answer text after the run; the rule shown is written by the code that applies it.",
     choices: [["A listed question", "Both runs ask exactly this text as the only user message, with no system message."]],
     defaultValue: "What is the capital of France? Reply with the city name only.",
     defaultWhy: "The code records no reason for this default. Observed, not a reason: it is the first question in server/modellab/thinking/questions.json, the one that needs no working out.",
@@ -49,7 +49,7 @@ export const thinkingControls = {
   "thinking.run.with": {
     kind: "action",
     label: "Run with thinking",
-    does: "Sends the question to the chosen model with Ollama's think field set to true, saves every streamed piece with the time it arrived, Ollama's counts and the answer check.",
+    does: "Sends the question to the chosen model with Ollama's think field set to true, and once any text has come back saves every streamed piece with the time it arrived, Ollama's counts and the answer check. A run that fails or is stopped before any text arrives is not saved.",
     undo: "The saved run stays and is listed under Saved runs. A data reset removes it with the other knowledge-base records.",
     connectsOut: false,
     source: "web/src/features/thinking/ThinkingLesson.tsx run; server/modellab/thinking/runs.py ask",
@@ -57,7 +57,7 @@ export const thinkingControls = {
   "thinking.run.without": {
     kind: "action",
     label: "Run without thinking",
-    does: "Sends the same question to the same model with Ollama's think field set to false, so the template starts the reply with an empty thinking section, and saves the run the same way.",
+    does: "Sends the same question to the same model with Ollama's think field set to false, so the template starts the reply with an empty thinking section, and saves the run the same way: only once any text has come back.",
     undo: "The saved run stays and is listed under Saved runs. A data reset removes it with the other knowledge-base records.",
     connectsOut: false,
     source: "web/src/features/thinking/ThinkingLesson.tsx run; server/modellab/thinking/runs.py ask",
@@ -65,7 +65,7 @@ export const thinkingControls = {
   "thinking.run.stop": {
     kind: "action",
     label: "Stop this run",
-    does: "Asks the lab to stop the run in progress; it closes the request to Ollama and saves the text that had arrived, marked as stopped, without Ollama's counts.",
+    does: "Asks the lab to stop the run in progress; it closes the request to Ollama and, if any text had arrived, saves it marked as stopped, without Ollama's counts; if none had, nothing is saved.",
     undo: "Cannot be resumed. Run the question again for a complete answer.",
     connectsOut: false,
     source: "web/src/features/thinking/ThinkingLesson.tsx LiveJob; server/modellab/thinking/runs.py ThinkingRuns.stop",
