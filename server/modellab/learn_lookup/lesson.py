@@ -127,6 +127,7 @@ _FACTS = {
               ("How many people work at {n}?", "How many staff does {n} have?")),
 }
 _KEYS = tuple(_FACTS)
+_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 _BEFORE = ("", "", "", "Reminder: ", "Agenda. ", "Note: ")
 _AFTER = ("\nFiled by {f}.", "\nFiled by {f}.", "\nBring the rota.", " Cables first.", "")
 _PRACTICE_ABSENT = ("How many printers does {n} have?", "Which colour is the {n} door?", "Who leads the {n} team?",
@@ -179,17 +180,24 @@ def practice_pieces(*, seed: int, items: int) -> list[str]:
         name = r.choice(TEAMS)
         roll = r.random()
         key = r.choice(_KEYS)
-        if roll < 0.15:
+        if roll < 0.04:
+            # Counting, and each digit beside its word, give every digit contexts of its
+            # own, so the model can tell the digits apart and copy the right one.
+            start = r.randint(1, 6)
+            pieces.append("Count: " + ", ".join(str(n) for n in range(start, r.randint(start + 3, 9) + 1)) + ".\n")
+        elif roll < 0.08:
+            pieces.append(" ".join(f"{n} is {_WORDS[n]}." for n in r.sample(range(1, 10), 3)) + "\n")
+        elif roll < 0.25:
             question = r.choice(_FACTS[key][1]).format(n=name)
             pieces.append(f"{INSTRUCTIONS}Q: {question}\nA: {world[name][key]}\n")
-        elif roll < 0.75:
+        elif roll < 0.8:
             made_up = _made_up_name(r) if r.random() < 0.5 else r.choice(OTHER_NAMES)
             facts = _facts(r)
             question = r.choice(_FACTS[key][1]).format(n=made_up)
             note = _note(r, made_up, facts, key, second=r.random() < 0.3)
             text, _ = assemble_text(question, [{"id": "p", "text": note}])
             pieces.append(f"{text} {facts[key]} [1]\n")
-        elif roll < 0.87:
+        elif roll < 0.9:
             question = r.choice(_PRACTICE_ABSENT).format(n=name)
             if r.random() < 0.5:
                 text, _ = assemble_text(question, [{"id": "p", "text": _note(r, name, world[name], key)}])

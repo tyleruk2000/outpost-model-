@@ -40,7 +40,7 @@ class Recipe:
     block_size: int = 256
     practice_items: int = 20000
     practice_seed: int = 0
-    base_steps: int = 1500
+    base_steps: int = 3000
     base_batch: int = 16
     base_rate: float = 3e-3
     # Start every base window at the start of a practice piece, so a window that holds an

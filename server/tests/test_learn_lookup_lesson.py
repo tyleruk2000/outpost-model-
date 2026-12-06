@@ -42,7 +42,7 @@ def test_no_question_or_falcon_fact_leaks_into_training_text():
 def test_practice_mostly_asks_about_a_passage_with_made_up_names_and_values():
     pieces = lesson.practice_pieces(seed=0, items=2000)
     with_passage = [piece for piece in pieces if "\n[1] " in piece and not piece.endswith(" unknown\n")]
-    assert 0.55 < len(with_passage) / len(pieces) < 0.65
+    assert 0.5 < len(with_passage) / len(pieces) < 0.6
     # The answer is the value the passage states, followed by its citation.
     for piece in with_passage[:200]:
         passage = piece.split("\n[1] ", 1)[1].split("\nQ: ", 1)[0]
@@ -94,3 +94,11 @@ def test_reading_check_says_what_ignoring_the_passage_would_score():
     items = lesson.reading_check(count=60)
     # 20 server counts (2 to 9), 20 floors (1 to 9), 20 days (5 weekdays).
     assert abs(lesson.reading_chance(items) - (20 / 8 + 20 / 9 + 20 / 5)) < 1e-9
+
+
+def test_practice_gives_each_digit_contexts_of_its_own():
+    pieces = lesson.practice_pieces(seed=0, items=2000)
+    counting = [piece for piece in pieces if piece.startswith("Count: ")]
+    words = [piece for piece in pieces if piece[0].isdigit() and " is " in piece]
+    assert len(counting) > 40 and len(words) > 40
+    assert all(f"{n} is {word}." in "".join(words) for n, word in enumerate(lesson._WORDS) if n)

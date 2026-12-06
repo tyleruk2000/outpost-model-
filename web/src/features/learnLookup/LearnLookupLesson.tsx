@@ -239,7 +239,8 @@ function RunExplanation({ overview, lastMs }: { overview: Overview; lastMs?: num
       <li><strong>Base model (B).</strong> A GPT with random weights trains for {formatCount(r.base_steps)} updates on practice text the lab
         writes ({formatCount(r.practice_items)} pieces in the same question layout). Most pieces put one note about a made-up or unfamiliar
         name in the input and ask about it, in several wordings, so the only way to answer is to read the passage. Others ask about twenty
-        fixed teams from memory, or ask something no note says (answered “unknown”). It never sees Falcon.</li>
+        fixed teams from memory, ask something no note says (answered “unknown”), or count and name the digits, so that the model can
+        tell one digit from another. It never sees Falcon.</li>
       <li><strong>Reading check.</strong> The base is asked {formatCount(r.reading_items)} new questions in the shape of the Falcon ones, about
         names no practice piece mentions, each with the answer in its passage. This measures whether it learned to read a passage,
         which D depends on.</li>
