@@ -37,6 +37,6 @@
   "server/modellab/training/auxiliary.py": "2c7b150d9be7bae6e296a7763cf0d1515a30b2c22ac0fce837881e63e9775d7b",
   "server/modellab/training/custody.py": "8327255a3163cf978aef0b9aec486285f038f12e488dbe6befd42bec2d46351a",
   "server/modellab/training/gpt2_ownership.py": "bff839d5b85a7194b72080a30e480a0f450daf9101b2e85d7336860f017df03f",
-  "server/modellab/training/worker.py": "92beef0a8f592e08b2e81f0edb760a59bdd333cbeea07850a3c71393f2e11cd8",
+  "server/modellab/training/worker.py": "8a772664fabb1bcffdf2dc9382b8db953f1fc928abbe2063a7c2981c9fb7c825",
   "server/modellab/tuning/chat_ownership.py": "572081503c1505b1440c02c996538daae0fb761b12175bc5abdd6657327cd76e"
 }
