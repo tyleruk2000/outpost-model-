@@ -171,6 +171,8 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
       try {
         const reply = await fetch("/api/coding-runner/status", {
           credentials: "same-origin", redirect: "error", cache: "no-store", signal: abort.signal,
+          // Only the lab's own page sends this (PAGE_HEADER in api/client.ts); the server asks for it.
+          headers: { "X-Modellab-Page": "1" },
         });
         if (!reply.ok) {
           if (!abort.signal.aborted) setAccess(reply.status === 403 ? "denied" : "offline");

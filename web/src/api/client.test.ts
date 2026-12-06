@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeFetch, streamResponse } from "../test/fakes";
-import { ApiError, api, streamPost } from "./client";
+import { ApiError, PAGE_HEADER, api, streamPost } from "./client";
 
 const conflict = {
   error: {
@@ -36,6 +36,16 @@ describe("api.get", () => {
   it("throws an ApiError when the server cannot be reached", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     await expect(api.get("/api/x")).rejects.toMatchObject({ code: "server_unreachable" });
+  });
+});
+
+describe("the lab's own page", () => {
+  it("marks every request as coming from it, which the lookups that connect out require", async () => {
+    const fetch = fakeFetch({ "/api/hub/datasets": { body: { results: [] } }, "POST /api/datasets": { body: {} } });
+    await api.get("/api/hub/datasets");
+    await api.post("/api/datasets", { name: "Guides" });
+    for (const [, init] of fetch.mock.calls) expect(new Headers(init?.headers).get(PAGE_HEADER)).toBe("1");
+    expect(PAGE_HEADER).toBe("X-Modellab-Page");
   });
 });
 

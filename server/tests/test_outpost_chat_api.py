@@ -175,14 +175,14 @@ def test_a_missing_model_or_a_stopped_ollama_is_said_plainly(chat):
     fake.running = False
     stopped = lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]})
     assert stopped.status_code == 502 and stopped.json()["error"]["code"] == "ollama_connection"
-    assert lab.client.get("/api/outpost-chat/models").status_code == 502
+    assert lab.client.get("/api/outpost-chat/models", headers={"x-modellab-page": "1"}).status_code == 502
     assert fake.chats == []
 
 
 def test_installed_models_leave_out_cloud_aliases(chat):
     lab, fake = chat
     fake.installed.append("gpt-oss:120b-cloud")
-    names = [m["name"] for m in lab.client.get("/api/outpost-chat/models").json()["models"]]
+    names = [m["name"] for m in lab.client.get("/api/outpost-chat/models", headers={"x-modellab-page": "1"}).json()["models"]]
     assert names == ["qwen3:0.6b", "qwen3:1.7b"]
 
 

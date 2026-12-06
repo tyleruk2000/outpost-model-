@@ -52,7 +52,7 @@ from modellab.tiny.routes import router as tiny_router
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
 from modellab.fine_tuning.native_routes import router as native_fine_tuning_router
-from modellab.hosts import TrustedHostMiddleware
+from modellab.hosts import SecurityHeadersMiddleware, TrustedHostMiddleware
 from modellab.inspect import (
     model_debugger_routes, model_projections_routes, model_prompt_routes, model_state_routes, model_target_routes,
     model_tensor_routes, model_token_frequency_routes, neurons,
@@ -396,6 +396,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(access.router)
     # Outermost, so it covers every route: the API, the event stream and the web app's files.
     app.add_middleware(TrustedHostMiddleware, allowed=network.hosts if allowed_hosts is None else allowed_hosts)
+    # Outside that, so its refusals carry them too: no other site may frame the lab.
+    app.add_middleware(SecurityHeadersMiddleware)
     # Background work does not survive a restart; say so instead of showing it as running.
     fail_interrupted_training(data_dir)
     # Uploads are kept only until a dataset is made from them (it keeps its own copy).

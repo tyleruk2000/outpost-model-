@@ -3,7 +3,7 @@
 from dataclasses import asdict
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from modellab.retention_host import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_validator
@@ -24,6 +24,7 @@ from modellab.datasets.store import (
 )
 from modellab.datasets.uploads import receive_upload
 from modellab.errors import LabError
+from modellab.hosts import require_page
 from modellab.text_limits import DATASET_NAME, within_bytes
 
 router = APIRouter()
@@ -286,10 +287,11 @@ def old_files(dataset_id: str, request: Request) -> dict:
 
 # ---------------------------------------------------------------- the Hugging Face Hub
 # Each of these fetches from the Hub, and only because the person searched or opened a
-# dataset; plain functions, so FastAPI runs them off the event loop.
+# dataset, so each needs the header only the lab's own page sends (`hosts.require_page`);
+# plain functions, so FastAPI runs them off the event loop.
 
 
-@router.get("/api/hub/datasets")
+@router.get("/api/hub/datasets", dependencies=[Depends(require_page)])
 def hub_search(search: str = Query("", max_length=200), limit: int = Query(20, ge=1, le=hub.SEARCH_LIMIT)) -> dict:
     """Public text datasets on the Hugging Face Hub matching `search`: {results, filtered}."""
     return hub.search(search, limit)
@@ -297,7 +299,7 @@ def hub_search(search: str = Query("", max_length=200), limit: int = Query(20, g
 
 # The id holds a slash ("owner/name"), so the rest of the path is the id; it is checked
 # against the Hub's id form before any request is made.
-@router.get("/api/hub/datasets/{dataset_id:path}")
+@router.get("/api/hub/datasets/{dataset_id:path}", dependencies=[Depends(require_page)])
 def hub_dataset(
     dataset_id: str, config: str | None = Query(None, max_length=200), split: str | None = Query(None, max_length=200)
 ) -> dict:

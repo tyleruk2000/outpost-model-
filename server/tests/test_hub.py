@@ -26,11 +26,14 @@ from modellab.app import create_app
 from modellab.datasets import builds, hub, hub_rows
 from modellab.datasets import fetch as fetching
 from modellab.datasets.store import create_dataset, load_split, read_dataset
+from modellab.hosts import PAGE_HEADER
 from test_dataset_builds import Recorder, leftovers
 from test_datasets import wait_built
 from shared_deletion import delete_item
 
 STRING = {"dtype": "string", "_type": "Value"}
+# The lookups connect to the Hub, so only the lab's own page may ask (hosts.require_page).
+PAGE = {PAGE_HEADER: "1"}
 
 
 def parquet(table: dict) -> bytes:
@@ -320,7 +323,7 @@ def text_of(lab, dataset_id: str) -> str:
 
 
 def test_search_lists_public_text_datasets_with_what_the_hub_reports(lab, site):
-    r = lab.client.get("/api/hub/datasets", params={"search": "lab/", "limit": 20})
+    r = lab.client.get("/api/hub/datasets", params={"search": "lab/", "limit": 20}, headers=PAGE)
     assert r.status_code == 200
     found = {entry["id"]: entry for entry in r.json()["results"]}
     assert "lab/pictures" not in found and r.json()["filtered"] == 2  # images only, and one not a record
@@ -335,15 +338,15 @@ def test_search_lists_public_text_datasets_with_what_the_hub_reports(lab, site):
 
 
 def test_a_search_is_encoded_and_its_limit_bounded(lab, site):
-    lab.client.get("/api/hub/datasets", params={"search": "a&limit=1 b"})
+    lab.client.get("/api/hub/datasets", params={"search": "a&limit=1 b"}, headers=PAGE)
     assert parse_qs(urlsplit(site.requests[0]).query) == {"search": ["a&limit=1 b"], "limit": ["20"]}
-    assert lab.client.get("/api/hub/datasets", params={"limit": 101}).status_code == 422
-    assert lab.client.get("/api/hub/datasets", params={"search": "x" * 201}).status_code == 422
+    assert lab.client.get("/api/hub/datasets", params={"limit": 101}, headers=PAGE).status_code == 422
+    assert lab.client.get("/api/hub/datasets", params={"search": "x" * 201}, headers=PAGE).status_code == 422
     assert len(site.requests) == 1
 
 
 def test_a_dataset_shows_its_configurations_columns_licence_and_card(lab, site):
-    r = lab.client.get("/api/hub/datasets/lab/stories")
+    r = lab.client.get("/api/hub/datasets/lab/stories", headers=PAGE)
     assert r.status_code == 200
     detail = r.json()
     assert (detail["id"], detail["licence"], detail["licence_note"], detail["revision"]) == ("lab/stories", "mit", None, "0123abcd" * 5)
@@ -366,21 +369,21 @@ def test_a_dataset_shows_its_configurations_columns_licence_and_card(lab, site):
 
 
 def test_a_preview_of_a_chosen_split_and_of_a_conversation(lab, site):
-    preview = lab.client.get("/api/hub/datasets/lab/stories", params={"config": "default", "split": "validation"}).json()["preview"]
+    preview = lab.client.get("/api/hub/datasets/lab/stories", params={"config": "default", "split": "validation"}, headers=PAGE).json()["preview"]
     assert preview["split"] == "validation" and preview["rows"][0] == {"text": "Valid 0.", "title": "V0"}
-    detail = lab.client.get("/api/hub/datasets/lab/chat").json()
+    detail = lab.client.get("/api/hub/datasets/lab/chat", headers=PAGE).json()
     assert detail["licence"] is None and detail["licence_note"] == "The dataset's card states no licence."
     kinds = {column["name"]: (column["rule"], column["type"]) for column in detail["configs"][0]["columns"]}
     assert kinds["messages"][0] == "chat" and kinds["tags"][0] == "strings"
     assert kinds["picture"] == (None, "not text (an image)")
     assert detail["preview"]["rows"][0] == {"messages": "user: Hi 0\nassistant: Hello 0", "tags": "a\nb"}
-    r = lab.client.get("/api/hub/datasets/lab/stories", params={"split": "nope"})
+    r = lab.client.get("/api/hub/datasets/lab/stories", params={"split": "nope"}, headers=PAGE)
     assert r.status_code == 404 and r.json()["error"]["code"] == "hub_split_not_found"
 
 
 @pytest.mark.parametrize("path", ["../etc/passwd", "lab/stories/extra", "a%20b/c", "lab/%2E%2E", "x" * 97])
 def test_a_name_that_is_not_a_hub_id_is_refused_before_any_request(lab, site, path):
-    r = lab.client.get(f"/api/hub/datasets/{path}")
+    r = lab.client.get(f"/api/hub/datasets/{path}", headers=PAGE)
     assert r.status_code in (404, 422), r.text
     if r.status_code == 422:
         assert r.json()["error"]["code"] == "hub_bad_name"
@@ -388,49 +391,49 @@ def test_a_name_that_is_not_a_hub_id_is_refused_before_any_request(lab, site, pa
 
 
 def test_a_bad_configuration_name_is_refused_before_any_request(lab, site):
-    r = lab.client.get("/api/hub/datasets/lab/stories", params={"config": "a/b"})
+    r = lab.client.get("/api/hub/datasets/lab/stories", params={"config": "a/b"}, headers=PAGE)
     assert r.status_code == 422 and r.json()["error"]["code"] == "hub_bad_name" and site.requests == []
 
 
 def test_an_unknown_dataset_is_not_found(lab, site):
-    r = lab.client.get("/api/hub/datasets/lab/nothing")
+    r = lab.client.get("/api/hub/datasets/lab/nothing", headers=PAGE)
     assert r.status_code == 404 and r.json()["error"]["code"] == "hub_not_found"
 
 
 def test_a_gated_dataset_is_reported_with_a_link_and_not_looked_into(lab, site):
-    detail = lab.client.get("/api/hub/datasets/lab/gated").json()
+    detail = lab.client.get("/api/hub/datasets/lab/gated", headers=PAGE).json()
     assert detail["gated"] is True and detail["usable"] is False and "gated" in detail["reason"]
     assert detail["url"] == f"{site.base}/datasets/lab/gated" and detail["configs"] == [] and detail["preview"] is None
     assert site.requests == ["/api/datasets/lab/gated"]
 
 
 def test_a_dataset_with_only_a_loading_script_is_refused_with_the_reason(lab, site):
-    detail = lab.client.get("/api/hub/datasets/lab/script").json()
+    detail = lab.client.get("/api/hub/datasets/lab/script", headers=PAGE).json()
     assert detail["usable"] is False and detail["loading_script"] is True
     assert "loading script" in detail["reason"] and "never runs a dataset's code" in detail["reason"]
 
 
 def test_a_split_with_files_over_50_mb_says_what_it_would_download(lab, site):
-    train = lab.client.get("/api/hub/datasets/lab/huge").json()["configs"][0]["splits"][0]
+    train = lab.client.get("/api/hub/datasets/lab/huge", headers=PAGE).json()["configs"][0]["splits"][0]
     assert train["fetchable"] is True and train["needs_download"] is True and train["reason"] is None
     assert train["needs_confirmation"] is True and train["download_bytes_at_most"] == train["parquet_bytes"]
     assert train["first_file_bytes"] == train["largest_file_bytes"] == 60_000_000
-    mixed = lab.client.get("/api/hub/datasets/lab/mixed").json()["configs"][0]["splits"][0]
+    mixed = lab.client.get("/api/hub/datasets/lab/mixed", headers=PAGE).json()["configs"][0]["splits"][0]
     assert 0 < mixed["first_file_bytes"] < mixed["largest_file_bytes"]
     assert mixed["needs_download"] is True and mixed["download_bytes_at_most"] == mixed["parquet_bytes"] > 60_000_000
-    small = lab.client.get("/api/hub/datasets/lab/stories").json()["configs"][0]["splits"][0]
+    small = lab.client.get("/api/hub/datasets/lab/stories", headers=PAGE).json()["configs"][0]["splits"][0]
     assert small["needs_download"] is False and small["needs_confirmation"] is False
 
 
 def test_a_split_whose_first_file_is_larger_than_a_dataset_may_take_says_so(lab, site, monkeypatch):
     monkeypatch.setenv("MODELLAB_MAX_DATASET_BYTES", "50000000")
-    train = lab.client.get("/api/hub/datasets/lab/huge").json()["configs"][0]["splits"][0]
+    train = lab.client.get("/api/hub/datasets/lab/huge", headers=PAGE).json()["configs"][0]["splits"][0]
     assert train["cap_bytes"] == 50_000_000
     assert train["fetchable"] is False and "first Parquet file is 60 MB" in train["reason"] and "a dataset may take" in train["reason"]
 
 
 def test_a_busy_or_limiting_viewer_is_reported_as_busy_not_unusable(lab, site):
-    r = lab.client.get("/api/hub/datasets/lab/busy")
+    r = lab.client.get("/api/hub/datasets/lab/busy", headers=PAGE)
     error = r.json()["error"]
     assert r.status_code == 503 and error["code"] == "hub_busy" and "answered 429" in error["message"]
     assert "Too many requests." in error["message"] and "30 seconds" in error["hint"]
@@ -438,43 +441,43 @@ def test_a_busy_or_limiting_viewer_is_reported_as_busy_not_unusable(lab, site):
 
 def test_an_unknown_configuration_or_split_is_caught_by_name(lab, site):
     # The viewer answers 503 for these (as the live one does); the lab never asks it.
-    r = lab.client.get("/api/hub/datasets/lab/stories", params={"config": "nope"})
+    r = lab.client.get("/api/hub/datasets/lab/stories", params={"config": "nope"}, headers=PAGE)
     assert r.status_code == 404 and r.json()["error"]["code"] == "hub_config_not_found"
     assert "default" in r.json()["error"]["hint"]
-    r = lab.client.get("/api/hub/datasets/lab/stories", params={"split": "nope"})
+    r = lab.client.get("/api/hub/datasets/lab/stories", params={"split": "nope"}, headers=PAGE)
     assert r.status_code == 404 and r.json()["error"]["code"] == "hub_split_not_found"
     assert "validation" in r.json()["error"]["hint"]
     assert [path for path in site.requests if "nope" in path] == []
 
 
 def test_a_dataset_the_viewer_has_not_converted_says_so_with_its_words(lab, site):
-    detail = lab.client.get("/api/hub/datasets/lab/unconverted").json()
+    detail = lab.client.get("/api/hub/datasets/lab/unconverted", headers=PAGE).json()
     assert detail["usable"] is False and "has not converted lab/unconverted" in detail["reason"]
     assert "Not found." in detail["reason"] and detail["loading_script"] is False
 
 
 def test_a_renamed_dataset_is_asked_about_by_its_current_name(lab, site):
-    detail = lab.client.get("/api/hub/datasets/lab/old-name").json()
+    detail = lab.client.get("/api/hub/datasets/lab/old-name", headers=PAGE).json()
     assert (detail["id"], detail["renamed_from"], detail["usable"]) == ("lab/stories", "lab/old-name", True)
     assert not [path for path in site.requests if "old-name" in path and not path.startswith("/api/datasets/")]
 
 
 @pytest.mark.parametrize("dataset_id", ["lab/liar-api", "lab/liar-splits", "lab/liar-info", "lab/liar-features", "lab/liar-parquet"])
 def test_an_answer_of_the_wrong_shape_is_unexpected_not_a_crash(lab, site, dataset_id):
-    r = lab.client.get(f"/api/hub/datasets/{dataset_id}")
+    r = lab.client.get(f"/api/hub/datasets/{dataset_id}", headers=PAGE)
     assert r.status_code == 502 and r.json()["error"]["code"] == "hub_unexpected", r.text
     info = wait_built(lab, make(lab, id=dataset_id, split="train", column="text")["id"])
     assert info.status == "failed" and info.error["code"] == "hub_unexpected"
 
 
 def test_a_search_answer_of_the_wrong_shape_is_unexpected(lab, site):
-    r = lab.client.get("/api/hub/datasets", params={"search": "liar"})
+    r = lab.client.get("/api/hub/datasets", params={"search": "liar"}, headers=PAGE)
     assert r.status_code == 502 and r.json()["error"]["code"] == "hub_unexpected"
 
 
 def test_an_answer_larger_than_the_api_limit_is_refused(lab, site, monkeypatch):
     monkeypatch.setattr(hub, "API_MAX_BYTES", 100)
-    r = lab.client.get("/api/hub/datasets/lab/stories")
+    r = lab.client.get("/api/hub/datasets/lab/stories", headers=PAGE)
     assert r.json()["error"]["code"] == "fetch_failed" and "larger than the limit of 0.0001 MB" in r.json()["error"]["message"]
 
 
@@ -761,7 +764,7 @@ def test_retry_after_as_a_date_counts_down_to_it():
 
 
 def test_a_conversation_column_of_records_that_are_not_lists_is_not_text(lab, site):
-    detail = lab.client.get("/api/hub/datasets/lab/odd-chat").json()
+    detail = lab.client.get("/api/hub/datasets/lab/odd-chat", headers=PAGE).json()
     assert detail["preview"]["rows"][0] == {"messages": ""}
     info = wait_built(lab, make(lab, id="lab/odd-chat", split="train", column="messages")["id"])
     assert info.status == "failed" and info.error["code"] == "hub_no_text", info.error
@@ -771,10 +774,10 @@ def test_a_conversation_column_of_records_that_are_not_lists_is_not_text(lab, si
 
 def test_the_default_configuration_is_the_same_for_checking_and_previewing(lab, site):
     # /splits lists b (split test) first; /info lists a (split train) first.
-    r = lab.client.get("/api/hub/datasets/lab/two-configs", params={"split": "test"})
+    r = lab.client.get("/api/hub/datasets/lab/two-configs", params={"split": "test"}, headers=PAGE)
     assert r.status_code == 200, r.text
     assert (r.json()["preview"]["config"], r.json()["preview"]["split"]) == ("b", "test")
-    preview = lab.client.get("/api/hub/datasets/lab/two-configs").json()["preview"]
+    preview = lab.client.get("/api/hub/datasets/lab/two-configs", headers=PAGE).json()["preview"]
     assert (preview["config"], preview["split"]) == ("b", "test")
 
 
