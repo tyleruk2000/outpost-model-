@@ -6,6 +6,7 @@ import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { ArchiveSetting } from "./ArchiveSetting";
 import { StorageScreen } from "./StorageScreen";
+import { explanationFor } from "../../content/controls";
 
 const run = { type: "run", id: "r", name: "A run", bytes: 1_100_000, archived: false, archived_bytes: 0 };
 const storage = { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [run],
@@ -282,4 +283,12 @@ it("links a stored run to its timing section and names external weights in the d
   expect(row.getByRole("link", {name:"Where the time goes"})).toHaveAttribute("href", "/runs/r#where-the-time-goes");
   await user.click(row.getByRole("button", {name:"Delete"}));
   expect(row.getByRole("group", {name:"Delete A run?"})).toHaveTextContent("Shared drive");
+});
+
+it("keeps the Archive line under each run short and moves the privacy detail into its help panel", () => {
+  const entry = explanationFor("storage.item.archive");
+  if (entry?.kind !== "action") throw new Error("storage.item.archive must be an action");
+  expect(entry.does).not.toMatch(/private/);
+  expect(entry.does.split(". ").length).toBeLessThanOrEqual(2);
+  expect(entry.technical).toMatch(/should not be a synced or shared drive/);
 });

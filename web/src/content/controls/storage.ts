@@ -101,7 +101,8 @@ export const storageControls = {
   "storage.item.archive": {
     kind: "action",
     label: "Archive",
-    does: "Moves a stopped run's checkpoints and snapshots to the archive folder in the background, copying and checking them before the local copy is removed. The run's charts and settings stay local. It asks no question for a private run: a scratch encoder's or MiniLM's saved steps contain a copy of its private text, and a GPT run's weights may repeat parts of its private training text, so the archive folder should not be a synced or shared drive. The row says so for each private run.",
+    does: "Moves a stopped run's checkpoints and snapshots (its saved weights) to the archive folder, checking the copy before the local one is removed. Its charts and settings stay here.",
+    technical: "The move runs in the background. It asks no question for a private run: a scratch encoder's or MiniLM's saved steps contain a copy of its private text, and a GPT run's weights may repeat parts of its private training text, so the archive folder should not be a synced or shared drive. The row says so for each private run.",
     undo: "Restore brings the saved steps back to the lab's data folder.",
     connectsOut: "Only if the archive folder is on a mounted network share.",
     source: "server/modellab/storage_routes.py archive_run, saved_steps_privacy; server/modellab/storage.py",
