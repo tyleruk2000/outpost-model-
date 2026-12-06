@@ -14,6 +14,6 @@ it("gives every operand of a word-search score, including how IDF is worked out"
   expect(within(table).getByRole("rowheader", { name: "servers" })).toBeInTheDocument();
   await userEvent.click(screen.getByText("Word score formula"));
   const formula = screen.getByText(/multiply IDF by/).closest("details")!;
-  expect(formula).toHaveTextContent("IDF = ln(1 + (N − n + 0.5) ÷ (n + 0.5))");
+  expect(formula).toHaveTextContent("IDF is ln(1 + (N − n + 0.5) ÷ (n + 0.5))");
   expect(formula).toHaveTextContent("N is the number of indexed passages and n is the number of those passages that contain the word");
 });
