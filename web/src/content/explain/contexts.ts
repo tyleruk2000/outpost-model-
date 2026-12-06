@@ -465,6 +465,16 @@ export const excerptContexts = {
     next: "The screen shows the saved run's share right, curve and answers.",
     example: "Two seeds train six models: answer only, worked steps and dots for seed 0, then the same for seed 1.",
   },
+  learn_lookup_arms: {
+    title: "Train on the notes, or look them up",
+    trigger: "You press Run the comparison in Learn or look up.",
+    location: "Learn-or-look-up lesson on the Python server, on the CPU",
+    input: "The lab's practice text, the five notes of snapshots 1 and 2, and the seven fixed questions.",
+    operation: "Python trains a base GPT on the practice text, a GPT from random weights and a copy of the base on snapshot 1, then asks every question of each, and of the unchanged base with the best BM25 note in its input; then retrains a copy on snapshot 2 and asks again.",
+    output: "Every answer with its exact input, search ranking and check, and each model's weight digest, size and training time.",
+    next: "The record is saved and the screen draws the tables of answers and costs from it.",
+    example: "For “How many servers does Falcon have?”, arm D's input holds `[1] Falcon has 3 servers.` before the question; arm C's input holds only the question.",
+  },
   outpost_byte_table: {
     title: "Give every byte a printable stand-in",
     trigger: "You open What was in the context for a recorded Outpost request.",

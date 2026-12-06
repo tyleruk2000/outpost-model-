@@ -2990,3 +2990,12 @@ numbers. The rows (windows) of a training batch are numbered from 0 too, as the
 requests name them (`batch_row`). A count of things in order (step 3 of 10, lesson 2,
 reply 1, the second token a reply generated) still starts at 1.
 See DESIGN.md, "Numbering the parts of a model".
+### Continued pretraining (continued next-token training)
+
+Training an existing model further with the same next-token objective it was first
+trained with, on plain text such as a team's notes, rather than on question-and-answer
+pairs. It changes the weights so the new text becomes more likely; whether the model can
+then answer questions about that text is a separate thing to test. Ovadia and others
+(2023) call this unsupervised fine-tuning when comparing it with retrieval
+([arXiv 2312.05934](https://arxiv.org/abs/2312.05934), read 6 December 2026). See
+[learn or look up](concepts/learn-or-look-up.md).

@@ -59,7 +59,7 @@ export const layers: StackLayer[] = [
     lab: "A saved snapshot keeps prepared passages and their source positions in local files. A saved search connects the question and its scores to those same passages.",
     next: "Open Knowledge-base lab to choose a dataset, prepare a snapshot and inspect the source text behind a search result.",
     links: [{ label: "Search passages in the Knowledge-base lab", href: "/knowledge" }, { label: "Training data in Datasets", href: "/datasets" },
-      { label: "One format for every source", href: "/datasets/one-format" }],
+      { label: "One format for every source", href: "/datasets/one-format" }, { label: "Learn the notes or look them up", href: "/knowledge/learn-or-look-up" }],
   },
   {
     name: "Embeddings and retrieval libraries",

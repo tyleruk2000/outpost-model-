@@ -82,9 +82,9 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
 - **Delete one thing at a time.** A shared preview-then-confirm deletion
   (`server/modellab/deletion.py`, `components/ConfirmDeletion.tsx`) lists exactly what
   goes, with sizes and what still uses it, and refuses while work runs or a saved record
-  depends on it. Knowledge practice attempts, thinking runs, worked-steps runs, temporary
-  uploads, embedding corpora, MiniLM exports, ONNX comparisons, older development
-  reports, model trees and notes snapshots use it, and Storage lists them under **Other
+  depends on it. Knowledge practice attempts, thinking runs, worked-steps runs,
+  learn-or-look-up comparisons, temporary uploads, embedding corpora, MiniLM exports,
+  ONNX comparisons, older development reports, model trees and notes snapshots use it, and Storage lists them under **Other
   saved records**; so do one agents lab run (beside the run), saved n-gram models,
   tokenisers and datasets. Datasets, tokenisers, n-gram models and temporary uploads have
   no other way to be deleted: their older direct `DELETE` routes, which skipped the
@@ -159,6 +159,9 @@ the owner's Mac, not benchmarks.
   difference from the unmerged adapter 1.86e-4, the top token unchanged at all 338
   positions, about 23 to 32 seconds and up to 5.3 GB
   ([export for Ollama](export-for-ollama.md#step-one-a-merged-copy-of-the-tuned-chat-model)).
+- Learn or look up: comparisons of four arms on seven questions with the lab's own small
+  GPTs, 6 December 2026, six seeds with six CPU threads and two each with one and four,
+  under load ([learn or look up](concepts/learn-or-look-up.md#runs-on-this-mac)).
 - The guided experiments' recorded results ([experiments](experiments.md)).
 - Every chat reply's speed is measured live from the server's step times; nothing about
   it is recorded in advance.
@@ -226,6 +229,12 @@ the code and its tests, not seen.
   `tokeniser_in_use` refusal) is called by nothing since the direct tokeniser route went; the
   file is locked, so it stays until that file's next acceptance.
   Downloads, including Hub ones, are removed from Downloads.
+- **Learn or look up on Qwen3-0.6B.** The comparison runs on the lab's own small GPTs.
+  The arms on the float Qwen3-0.6B bundle (base alone, continued pretraining on the
+  notes, with retrieval) are not built: they need the chat-tuning worker, a locked file.
+  The lesson uses its authored notes only, not a person's own notes snapshots. Trained
+  further on the notes, C and the retrained copy mostly write fragments of them, so
+  neither wrote the changed fact in ten measured runs; the guide says why.
 - **Private corpora.** The passage list of a private embedding corpus still shows each
   passage's first 200 characters without the agreement; the grading view and a whole
   passage need it. Whether the list should need it too is the owner's decision.

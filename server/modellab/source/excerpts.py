@@ -85,6 +85,7 @@ TITLES: dict[str, str] = {
     "steps_text": "The three ways a training line is written",
     "steps_train": "Training one form and checking held-back answers",
     "steps_run": "Training every form for every seed, then saving the run",
+    "learn_lookup_arms": "Training on the notes against looking them up, on the same questions",
     "outpost_byte_table": "Giving every byte a printable stand-in",
     "outpost_bpe": "Encoding text with the model's own merges",
     "outpost_template": "Writing out the Qwen3 chat template, part by part",

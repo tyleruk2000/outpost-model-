@@ -25,6 +25,8 @@ const GROUPS = [
     what: "Each run of a question with thinking on or off saves the exact request, the streamed reply and its timings." },
   { kind: "thinking-steps-run", title: "Worked-steps training runs", where: "/knowledge/thinking/steps", place: "Knowledge, Can a small model learn to show its working?",
     what: "Each finished run of the worked-steps exercise saves every model's held-back checks and what it wrote; the trained models themselves are not kept." },
+  { kind: "learn-lookup-run", title: "Learn-or-look-up comparisons", where: "/knowledge/learn-or-look-up", place: "Knowledge, Learn or look up",
+    what: "Each comparison saves every answer with its exact input, search ranking and check, and the trained models' sizes and digests. The models themselves were never saved." },
   { kind: "embedding-corpus", title: "Embedding corpora", where: "/embeddings", place: "Embeddings",
     what: "Passages, questions and grades saved for training and testing an encoder, with any unsaved grading draft. A corpus a run trained on cannot be deleted while that run exists: the run's record points at it." },
   { kind: "minilm-file", title: "MiniLM exports, ONNX comparisons and older reports", where: "/embeddings", place: "Embeddings",

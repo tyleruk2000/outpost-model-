@@ -39,6 +39,8 @@ from modellab.knowledge import routes as knowledge_routes
 from modellab.thinking import routes as thinking_routes
 from modellab.thinking.runs import ThinkingRuns
 from modellab.thinking.steps_runs import StepsRuns
+from modellab.learn_lookup import routes as learn_lookup_routes
+from modellab.learn_lookup.runs import LearnLookupRuns
 from modellab.agents import routes as agents_routes
 from modellab.agents.service import AgentsLab
 from modellab.knowledge.service import KnowledgeService
@@ -355,6 +357,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.knowledge_ollama = OllamaProvider()
     app.state.thinking_runs = ThinkingRuns(data_dir, app.state.knowledge)
     app.state.thinking_steps = StepsRuns(data_dir, app.state.knowledge)
+    app.state.learn_lookup_runs = LearnLookupRuns(data_dir, app.state.knowledge)
     app.state.debugger_jobs = make_capture_jobs(data_dir)
     app.state.projection_jobs = make_projection_jobs(data_dir)
     app.state.prompt_work = PromptWork(data_dir)
@@ -441,6 +444,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(scratch_routes.router)
     app.include_router(knowledge_routes.router)
     app.include_router(thinking_routes.router)
+    app.include_router(learn_lookup_routes.router)
     app.include_router(tiny_router)
     app.include_router(events.router)
     app.include_router(datasets_routes.router)

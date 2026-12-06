@@ -1,0 +1,7 @@
+{
+ "web/src/features/learnLookup/LearnLookupLesson.tsx :: Matrix :: button :: {`${overview.arms[arm].title}, ${item.text}: ${verdict.word}, read “${row.check.read}”`}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Shows that saved answer's input, search ranking and check below the tables. It reads the saved record only; nothing is trained or asked."
+ }
+}

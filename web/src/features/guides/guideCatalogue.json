@@ -41,6 +41,7 @@
       "docs/concepts/sampling.md",
       "docs/concepts/kv-cache.md",
       "docs/concepts/thinking-models.md",
+      "docs/concepts/learn-or-look-up.md",
       "docs/concepts/agents.md",
       "docs/concepts/agentic-workflows.md",
       "docs/concepts/browser-agents.md",

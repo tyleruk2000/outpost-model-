@@ -562,6 +562,8 @@ def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
     (lab.data_dir / "runs" / run.id / "checkpoints" / "step_1.pt").write_bytes(b"w" * 1000)
     for place, size in ((("embedding_corpora", "bundles", "pair_" + "a" * 64 + ".jsonl"), 2000),
                         (("knowledge_bases", "practice", "b" * 32 + ".json"), 300),
+                        (("knowledge_bases", "thinking_steps", "f" * 32 + ".json"), 310),
+                        (("knowledge_bases", "learn_lookup", "a" * 32 + ".json"), 320),
                         (("agents", "runs", "c" * 12, "record.json"), 400),
                         (("notes", "d" * 12, "collection.json"), 50),
                         (("model_tree", "e" * 32, "tree.json"), 70),
@@ -581,3 +583,6 @@ def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
     assert names["embedding_corpora"] == "Embedding corpora, copied source text, questions and grades"
     assert names["runs"] == "Other files in the runs folder"
     assert not {row["id"] for row in rest} & {"datasets", "tokenisers", "uploads", "agents"}
+    # A learn-or-look-up comparison is listed once more only as a deletable row, at its own size.
+    comparisons = lab.client.get("/api/deletions/learn-lookup-run").json()
+    assert [(row["id"], row["bytes"]) for row in comparisons] == [("a" * 32, 320)]

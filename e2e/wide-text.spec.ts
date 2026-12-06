@@ -16,6 +16,7 @@ import { exportZip } from "./notes-fixture";
 import { models, seedCaptures } from "./outpost-chat-fixture";
 import { digest, fake } from "./thinking-fixture";
 import { fakeSteps } from "./steps-fixture";
+import { runningComparison, savedComparison } from "./learn-lookup-fixture";
 import * as workflows from "./workflows-fixture";
 import * as browser from "./browser-fixture";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
@@ -595,5 +596,28 @@ test("keeps the worked-steps exercise, its progress and a finished run within 39
   await check("/knowledge/thinking/steps, training");
   await expect(page.getByRole("table", { name: "What each model wrote", exact: true })).toBeVisible({ timeout: 10_000 });
   await check("/knowledge/thinking/steps, a finished run");
+  expect(wide).toEqual([]);
+});
+
+test("keeps Learn or look up within 390 px when text is wider, before a run, while one runs and with a saved comparison", async ({ page }) => {
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.goto("/knowledge/learn-or-look-up");
+  await expect(page.getByText("No comparison yet")).toBeVisible();
+  await check("/knowledge/learn-or-look-up, no comparison yet");
+  await runningComparison(page);
+  await page.goto("/knowledge/learn-or-look-up");
+  await expect(page.getByRole("button", { name: "Stop the comparison", exact: true })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Updates in this step" })).toBeVisible();
+  await check("/knowledge/learn-or-look-up, a comparison training its base model");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await savedComparison(page);
+  await page.goto("/knowledge/learn-or-look-up");
+  await expect(page.getByRole("table", { name: "Answers against snapshot 2", exact: true })).toBeVisible();
+  await expect(page.getByRole("table", { name: /^Saved comparisons/ })).toBeVisible();
+  await page.getByText("Every setting the run uses").click();
+  await page.getByText("Training loss of each model").click();
+  await check("/knowledge/learn-or-look-up, a saved comparison with its details open");
   expect(wide).toEqual([]);
 });

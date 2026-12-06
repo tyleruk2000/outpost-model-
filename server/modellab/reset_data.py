@@ -48,7 +48,7 @@ COLLECTIONS = {
     "qwen-prepare-archive": "Finished own-example Qwen preparation records, including token IDs made from your private examples",
     "minilm-work": "Interrupted MiniLM working files",
     "minilm-exports": "Local MiniLM inference exports",
-    "knowledge_bases": "Knowledge-base snapshots, source text, questions and saved answers, and saved thinking runs and worked-steps runs",
+    "knowledge_bases": "Knowledge-base snapshots, source text, questions and saved answers, saved thinking runs, worked-steps runs and learn-or-look-up comparisons",
     "uploads": "Uploaded copies",
     "notes": "Notes collections: numbered snapshots of imported note exports and their page text",
     "downloads": "Downloads, partial files, history and download settings",

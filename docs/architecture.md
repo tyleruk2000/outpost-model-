@@ -171,6 +171,7 @@ data/
 │   ├── searches/<id>/       the question, ranked candidates and score calculations
 │   └── comparisons/<id>/   exact model input, original output and terminal state
 │   └── thinking/<id>.json   one thinking run: exact Ollama request, timed pieces, counts, answer check
+│   └── learn_lookup/<id>.json  one learn-or-look-up comparison: every answer, input, search and check; weight digests and costs
 ├── agents/runs/<id>/     record.json (trajectory, verdicts, answer, check) and calls/NNN-request.json, NNN-response.json, the exact bytes
 ├── ngram/<id>.json       a saved count model, frozen tokeniser and both split fingerprints
 ├── experiments/
@@ -292,6 +293,15 @@ the knowledge-base work lease, streams into a job the screen polls (`GET` or `DE
 lab's arrival time, Ollama's counts and the answer check under
 `knowledge_bases/thinking/`. Stop keeps the text that arrived. Opening the screen
 contacts nothing. [Thinking models](concepts/thinking-models.md)
+
+**Learn or look up** (`/api/learn-lookup`) trains three small GPTs in the server
+process on the CPU (a base on practice text, one from scratch and a copy of the base on
+the lesson's notes), asks seven fixed questions of four arms (scratch, base alone, base
+trained on the notes, base with BM25 retrieval), then asks again after a note changes
+with a retrained copy. It holds the knowledge-base work lease, reports its stage to a
+job the screen polls (`GET` or `DELETE /api/learn-lookup/jobs/{id}`) and saves one record
+under `knowledge_bases/learn_lookup/`; no model files are kept. Stop saves nothing.
+[Learn or look up](concepts/learn-or-look-up.md)
 
 ### Embedding corpus preparation
 

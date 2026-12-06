@@ -117,9 +117,10 @@ def _inventory(state) -> list[dict]:
             except (LabError, FileNotFoundError):
                 # A damaged or just-deleted item does not hide its neighbours.
                 continue
-    # Snapshots, searches and answer comparisons only. Practice attempts and thinking runs
-    # (also under knowledge_bases/) are counted once, in their own catalogues under Other
-    # saved records (deletion_kinds.py), where each can be deleted.
+    # Snapshots, searches and answer comparisons only. Practice attempts, thinking runs,
+    # worked-steps runs and learn-or-look-up comparisons (also under knowledge_bases/) are
+    # counted once, in their own catalogues under Other saved records (deletion_kinds.py),
+    # where each can be deleted.
     knowledge_bytes = state.knowledge.store.disk_bytes()
     if knowledge_bytes != 0:
         items.append({"type": "knowledge", "id": "knowledge_bases", "name": "Knowledge-base evidence",
