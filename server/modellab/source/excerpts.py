@@ -72,6 +72,15 @@ TITLES: dict[str, str] = {
     "outpost_context_count": "Crediting each token to the part it came from",
     "outpost_judge": "Judging a reply by Outpost's own rules",
     "outpost_replay": "Replaying a saved request with only the model changed",
+    "agents_calculator": "A calculator that reads arithmetic without eval",
+    "agents_host_check": "The host checking a tool request before running it",
+    "agents_check": "Checking an agent's answer with code",
+    "agents_chat_call": "Sending a chat request that carries tools, and keeping both sides",
+    "agents_run_call": "One model call inside a budget, saved as evidence",
+    "agents_tool_loop": "The tool-use loop",
+    "agents_react": "Reading a reason-act-observe reply",
+    "agents_team": "A planner, parallel workers, a judge and a single agent",
+    "agents_context": "What was in the context of a saved agent call",
 }
 
 REQUIRED: list[str] = list(TITLES)

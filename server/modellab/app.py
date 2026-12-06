@@ -36,6 +36,8 @@ from modellab.embeddings import scratch_routes
 from modellab.knowledge import routes as knowledge_routes
 from modellab.thinking import routes as thinking_routes
 from modellab.thinking.runs import ThinkingRuns
+from modellab.agents import routes as agents_routes
+from modellab.agents.service import AgentsLab
 from modellab.knowledge.service import KnowledgeService
 from modellab.knowledge.ollama import OllamaProvider
 from modellab.knowledge.recovery import recover_attempts
@@ -340,6 +342,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.token_frequency_jobs = make_frequency_jobs(data_dir)
     app.state.recorder = RecorderService(data_dir, app.state.bus)
     app.state.outpost_chat = OutpostChat(data_dir, app.state.recorder)
+    app.state.agents = AgentsLab(data_dir, app.state.recorder)
     roots = network.roots if network.enabled else None
     if not network.enabled and allowed_storage_folders is not None:
         roots = tuple(Path(path).resolve() for path in allowed_storage_folders)
@@ -434,6 +437,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(tasks.router)
     app.include_router(recorder_routes.router)
     app.include_router(outpost_chat_routes.router)
+    app.include_router(agents_routes.router)
     app.include_router(coding_runner_router)
     # The OpenAI-compatible API, before the web app, so no /v1 path is ever given its page.
     app.include_router(openai_routes.router)

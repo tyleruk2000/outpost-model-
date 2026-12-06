@@ -1,0 +1,195 @@
+"""Start, watch and stop batches of agent runs; read saved runs and what was in each call's context.
+
+One batch at a time, in a background thread named ``agents-run`` (the data reset waits
+for it). A batch is one pattern (or the team) on one task with one model, repeated
+1 to MAX_REPEATS times; repeat k sends seed k, so every repeat can be told apart and
+repeated. Each repeat is saved as its own run, with the batch's id as ``group``.
+"""
+
+import json
+import threading
+from pathlib import Path
+from uuid import uuid4
+
+from modellab.errors import LabError
+from modellab.outpost_chat.context import describe
+
+from . import store, tasks
+from .ollama_tools import AgentOllama, local_only
+from .runner import NUM_PREDICT, PATTERNS, Run, execute
+from .team import finish_team, run_team
+
+MAX_REPEATS = 5
+CONTEXT_CHOICES = (1024, 2048, 4096, 8192)
+LISTED = 100
+
+
+def _error(error: Exception) -> dict:
+    if isinstance(error, LabError):
+        return {"code": error.code, "message": error.message, "hint": error.hint}
+    return {"code": "agents_failed", "message": "The agent run could not finish.", "hint": "Try again."}
+
+
+def summary(record: dict) -> dict:
+    """The fields the saved-runs table and the evaluation table use."""
+    keep = ("id", "group", "repeat", "of", "kind", "pattern", "created_at", "state", "ended", "settings", "totals")
+    out = {k: record.get(k) for k in keep}
+    out.update(task_id=record["task"]["id"], model=record["model"]["name"],
+               passed=(record.get("check") or {}).get("passed"))
+    if record.get("kind") == "team":
+        team = record.get("team") or {}
+        agreement = (team.get("judge") or {}).get("agreement") or []
+        single = team.get("single") or {}
+        out.update(judge_model=(team.get("judge") or {}).get("model"),
+                   judge_agreed=sum(1 for a in agreement if a["agree"]), judge_compared=sum(1 for a in agreement if a["agree"] is not None),
+                   single_passed=bool(single.get("checks")) and all(c["passed"] for c in single["checks"]))
+    return out
+
+
+class AgentsLab:
+    """The agents lab's background work and saved evidence."""
+
+    def __init__(self, data_dir, recorder=None, client=None):
+        self.data_dir = Path(data_dir)
+        self.recorder = recorder
+        self.client = client or AgentOllama()
+        self._lock = threading.Lock()
+        self._active: dict | None = None
+        self._stop = threading.Event()
+
+    @property
+    def model_root(self) -> Path:
+        runtime = getattr(self.recorder, "runtime", None)
+        return Path(runtime.model_root) if runtime is not None else Path.home() / ".ollama/models"
+
+    # ---- saved runs ----
+
+    def runs(self, limit: int = LISTED) -> tuple[list[dict], int]:
+        found = []
+        for name in store.names(self.data_dir):
+            try:
+                found.append(summary(store.load_record(self.data_dir, name)))
+            except LabError:
+                continue
+        found.sort(key=lambda r: r["created_at"], reverse=True)
+        return found[:limit], len(found)
+
+    def record(self, run_id: str) -> dict:
+        return store.load_record(self.data_dir, run_id)
+
+    def raw(self, run_id: str, number: int, side: str) -> bytes:
+        return store.load_call(self.data_dir, run_id, number, side)
+
+    # [excerpt: agents_context]
+    def context(self, run_id: str, number: int) -> dict:
+        """What was in the context of one saved call, read from its saved request bytes.
+
+        The Outpost chat context view's code does the work: it labels each part of the
+        request (instructions, the question, tool definitions, tool requests, tool
+        results), renders the checked Qwen3 chat template, counts tokens with the
+        model's own tokeniser read from the local Ollama files, and compares the total
+        with the count Ollama reported for this very call. Nothing is sent to a model."""
+        record = store.load_record(self.data_dir, run_id)
+        call = next((c for c in record["calls"] if c["n"] == number), None)
+        if call is None:
+            raise store.missing("call")
+        raw = store.load_call(self.data_dir, run_id, number, "request")
+        body = json.loads(raw)
+        view = describe(body, "", self.model_root, call.get("usage"), record["model"].get("digest"))
+        reported = (call.get("usage") or {}).get("prompt_eval_count")
+        counted = view.get("lab_outside_tools")
+        # Ollama reports fewer tokens than the request holds when it cut the start off.
+        view.update(call=call, request_bytes=len(raw), messages=len(body.get("messages") or []),
+                    truncate=body.get("truncate"), dropped=reported is not None and counted is not None and reported < counted)
+        return view
+    # [/excerpt: agents_context]
+
+    # ---- batches ----
+
+    def active(self) -> dict | None:
+        with self._lock:
+            return dict(self._active) if self._active else None
+
+    def start(self, *, kind: str, task_id: str, pattern: str | None, model: str, digest: str, repeats: int,
+              num_ctx: int, budget: int, overflow: str, judge_model: str | None = None) -> dict:
+        """Check everything, then start the batch in the background. Contacts Ollama to confirm the model."""
+        local_only()
+        task = tasks.team_task() if kind == "team" else tasks.task(task_id)
+        if kind == "pattern" and pattern not in PATTERNS:
+            raise LabError("agents_pattern", "Choose one of the lab's patterns.", status=422)
+        if not 1 <= repeats <= MAX_REPEATS or num_ctx not in CONTEXT_CHOICES or not 1 <= budget <= 12 \
+                or overflow not in ("refuse", "cut"):
+            raise LabError("agents_settings", "These run settings are outside what the lab allows.", status=422)
+        installed = {m["name"]: m for m in self.client.models()["models"]}
+        for name, want in ((model, digest), (judge_model, None)):
+            if name is None:
+                continue
+            if name not in installed:
+                raise LabError("ollama_model_missing", f"Ollama does not have {name} installed.",
+                               f"Install it yourself with: ollama pull {name}. The lab does not download models.", 422)
+            if want is not None and installed[name]["digest"] != want:
+                raise LabError("ollama_model_changed", f"{name} changed in Ollama since you connected.",
+                               "Connect again and choose the model.", 409)
+        group = uuid4().hex
+        with self._lock:
+            if self._active and self._active["state"] in ("running", "stopping"):
+                raise LabError("agents_busy", "An agent run is already going.", "Wait for it or stop it.", 409)
+            self._stop.clear()
+            self._active = {"group": group, "kind": kind, "task_id": task["id"], "pattern": pattern, "model": model,
+                            "state": "running", "done": 0, "total": repeats, "run_ids": [], "error": None,
+                            "current": None}
+        settings = {"num_ctx": num_ctx, "budget": budget, "overflow": overflow, "num_predict": NUM_PREDICT, "think": False}
+        args = (task, kind, pattern, {"name": model, "digest": digest}, judge_model or model, settings, group, repeats)
+        threading.Thread(target=self._batch, args=args, name="agents-run", daemon=True).start()
+        return self.active()
+
+    def _batch(self, task, kind, pattern, model, judge_model, settings, group, repeats):
+        try:
+            for k in range(1, repeats + 1):
+                if self._stop.is_set():
+                    break
+                record = {"version": 1, "id": uuid4().hex, "group": group, "repeat": k, "of": repeats, "kind": kind,
+                          "pattern": pattern if kind == "pattern" else "team", "created_at": store.now(),
+                          "state": "running", "ended": None, "ended_detail": None, "task": task, "model": model,
+                          "settings": {**settings, "seed": k}, "calls": [], "steps": [], "answer": None, "check": None}
+                with self._lock:
+                    self._active["run_ids"].append(record["id"])
+                    self._active["current"] = record["id"]
+                run = Run(self.data_dir, self.client, record, self._stop)
+                run.save()
+                try:
+                    if kind == "team":
+                        run_team(run, judge_model)
+                        finish_team(run)
+                    else:
+                        execute(run, task)
+                except Exception as error:  # Saved with everything that happened before it.
+                    record.update(state="failed", error=_error(error))
+                    run.save()
+                with self._lock:
+                    self._active["done"] = k
+            state = "stopped" if self._stop.is_set() else "complete"
+        except Exception as error:
+            state = "failed"
+            with self._lock:
+                self._active["error"] = _error(error)
+        with self._lock:
+            self._active.update(state=state, current=None)
+
+    def stop(self) -> dict | None:
+        with self._lock:
+            if self._active and self._active["state"] == "running":
+                self._active["state"] = "stopping"
+                self._stop.set()
+        return self.active()
+
+    def progress(self) -> dict | None:
+        """The active batch with the current run's calls and steps so far, for the live view."""
+        active = self.active()
+        if active and active.get("current"):
+            try:
+                current = store.load_record(self.data_dir, active["current"])
+                active["live"] = {"calls": len(current["calls"]), "steps": current["steps"][-6:]}
+            except LabError:
+                active["live"] = None
+        return active

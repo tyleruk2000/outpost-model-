@@ -1,0 +1,3 @@
+Seed order for spring
+Packets of lettuce seed: 12
+Price per packet: 3.25 pounds
