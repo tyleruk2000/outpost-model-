@@ -591,7 +591,7 @@ One language model call given what it needs to answer: retrieved text, tool resu
 
 A workflow in which "one LLM call generates a response while another provides evaluation and feedback in a loop", for a bounded number of rounds. The evaluator is another model call and can approve a wrong answer; the lab grades it against known answers. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
 
-### Evaluation
+### Evaluation (loss check)
 
 A pause in training to measure without learning: the loss averaged over 20 batches of
 each split, a 200-token sample, and every parameter's size and spread. See
@@ -1604,6 +1604,13 @@ Reading a particular earlier table version. It requires that version’s necessa
 A run's saved steps (checkpoints and snapshots, up to 60) opened in turn and played in
 order: one attention head, the vocabulary map and a passage's surprise at each step,
 to watch the model learn. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Tiny GPT
+
+The lab's own GPT, the transformer written by hand in `server/modellab/model/gpt.py`,
+in the shape of its Tiny [preset](#preset): 2 layers, 2 attention heads, width 64 and a
+context of 64 tokens. Train's short lesson run uses exactly this shape; a lesson that
+trains a narrower or otherwise changed copy says so.
 
 ### Token
 

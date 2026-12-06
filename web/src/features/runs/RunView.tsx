@@ -132,9 +132,11 @@ export function RunView() {
   const kinds = useQuery(kindsQuery);
 
   const title = `Run ${shortId(id)}`;
+  // Opened by Start short training run, whose button is gone with the lesson page.
+  const arrived = (location.state as { focusTitle?: boolean } | null)?.focusTitle === true;
   if (run.isPending) {
     return (
-      <Page title={title}>
+      <Page title={title} focusTitle={arrived}>
         <Loading label="Loading the run" />
       </Page>
     );
@@ -278,7 +280,7 @@ export function RunView() {
   const initialSaveState = savesStartingWeights && info.step === 0 ? (isActive(info) ? "waiting" : "ended") : undefined;
 
   return (
-    <Page title={title} lede={lede}>
+    <Page title={title} lede={lede} focusTitle={arrived}>
       {!encoder && metrics.data !== undefined && <RunSummary run={info} kindName={kinds.data?.find((kind) => kind.id === info.kind)?.name ?? null}
         steps={metrics.data.steps} evals={metrics.data.evals} vocabSize={tokeniser.data?.vocab_size ?? null} vocabLoading={tokeniser.isLoading} />}
       <RunHeader key={`header-${info.id}`} run={info} latest={metrics.data?.steps[metrics.data.steps.length - 1]} />

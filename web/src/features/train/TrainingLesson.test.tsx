@@ -126,9 +126,12 @@ it("preselects the newest ready dataset and tokeniser and carries the learner's 
   expect(start).toBeEnabled();
   fireEvent.change(screen.getByRole("textbox", { name: "Your phrase (optional)" }), { target: { value: "The red hen" } });
   expectEveryControlExplained();
+  start.focus();
   fireEvent.click(start);
   expect(await within(await screen.findByRole("region", { name: "From saved starting weights to trained weights" }))
     .findByRole("textbox", { name: "Text to continue" })).toHaveValue("The red hen");
+  // The pressed button is gone with the lesson page, so focus moves to the run's heading, not the page body.
+  expect(screen.getByRole("heading", { level: 1, name: `Run ${RUN.slice(0, 6)}` })).toHaveFocus();
 });
 
 it("shows loading, empty and unready inputs without inventing a lesson tokeniser", async () => {

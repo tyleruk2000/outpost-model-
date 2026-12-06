@@ -1295,7 +1295,10 @@
   "train.lesson.dataset": {
    "kind": "setting",
    "label": "Saved dataset",
-   "short": "The text the short lesson run practises on: its 24 updates read windows from the training split, and its loss checks at steps 0, 12 and 24 measure 20 batches from each of the training and validation splits.",
+   "short": "The text the short lesson run practises on: its 24 updates read windows from the training split, and a loss check at steps 0, 12 and 24 measures 20 batches from each of the training and validation splits.",
+   "linkTerms": [
+    "loss check"
+   ],
    "choices": [
     [
      "The built-in sample",
@@ -1354,7 +1357,11 @@
   "train.lesson.start": {
    "kind": "action",
    "label": "Start short training run",
-   "does": "Saves and starts a fixed Tiny GPT run on the CPU: 4 windows of 64 tokens per update, 24 updates, warm-up 4, loss checks and full saves at steps 0, 12 and 24. Queues it if another run is training. Then opens it.",
+   "does": "Saves and starts a fixed Tiny GPT run on the CPU: 4 windows of 64 tokens per update, 24 updates, warm-up 4, a loss check and a full save at steps 0, 12 and 24. Queues it if another run is training. Then opens it.",
+   "linkTerms": [
+    "Tiny GPT",
+    "loss check"
+   ],
    "undo": "Starting cannot be undone. On the run's page you can stop it, which keeps what it saved, or delete it with its files.",
    "connectsOut": false,
    "source": "server/modellab/training/routes.py start_training_lesson"

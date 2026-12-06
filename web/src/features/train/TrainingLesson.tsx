@@ -77,7 +77,7 @@ function LessonInputs({ datasets, tokenisers, initial }: {
       client.setQueryData(runQuery(admitted.id).queryKey, admitted);
       keepLessonPhrase(admitted.id, phrase);
       void client.invalidateQueries({ queryKey: ["runs"], exact: true });
-      void navigate(`/runs/${encodeURIComponent(admitted.id)}`);
+      void navigate(`/runs/${encodeURIComponent(admitted.id)}`, { state: { focusTitle: true } });
     } catch (error) {
       if (control.signal.aborted) return;
       if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.code !== "server_error") {
@@ -202,7 +202,7 @@ export function TrainingLesson() {
     <div className="training-lesson__card">
       <h3>Fixed settings for this experiment</h3>
       <dl className="training-lesson__facts">
-        <div><dt>Model</dt><dd>Tiny GPT · <GlossaryTerm term="CPU">CPU</GlossaryTerm></dd></div>
+        <div><dt>Model</dt><dd><GlossaryTerm term="Tiny GPT">Tiny GPT</GlossaryTerm> · <GlossaryTerm term="CPU">CPU</GlossaryTerm></dd></div>
         <div><dt>Shape</dt><dd>2 layers · 2 <GlossaryTerm term="Attention heads">heads</GlossaryTerm> · <GlossaryTerm term="Width">width</GlossaryTerm> 64</dd></div>
         <div><dt>Practice</dt><dd>4 text windows per update · 64 input tokens per window</dd></div>
         <div><dt>Saved steps</dt><dd>0, 12 and 24</dd></div>
