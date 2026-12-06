@@ -48,8 +48,10 @@ or text preparation, rebuild the index with that same new calculation.
 3. In **Evaluate**, compare update 0 with update 24. Choose **Final · held back**,
    then **How do I mark arrivals when the deck was wet?**. Compare the same
    passage across both saves and open its original text.
-4. Follow **Open Knowledge to try document search**. Prepare a separate document
-   snapshot, select **Saved scratch encoder**, pin the later step you compared,
+4. Follow **Open Knowledge with this encoder chosen**. Knowledge opens with
+   **Saved scratch encoder**, the run and the later step you compared already
+   chosen under Find passages. Prepare a separate document snapshot from a
+   ready dataset (the field-station corpus is not a dataset), pin the encoder
    and ask a question. Read the returned passages, or choose **Build model input**
    with a separate saved GPT to inspect the exact evidence supplied to it.
 
