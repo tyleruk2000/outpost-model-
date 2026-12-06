@@ -21,17 +21,25 @@ def sleeping_decode(manifest, out, progress):
 
 
 def measure_large_build(folder: str, size: int, queue, *, read_whole: bool) -> None:
-    """Build a deterministic large text in a fresh child and report peak growth in bytes.
+    """Build a deterministic large text in a fresh child and report its peak memory in bytes.
+
+    What is measured is the most memory the build held at once: the peak of Python's
+    allocations (`tracemalloc`) plus the peak of pyarrow's pool, from just before the
+    build. Not the process's resident memory: the allocator keeps freed pages resident,
+    and how many depends on how the process was scheduled. A streamed build whose own
+    allocations peaked at 3.3 MB was measured at 23 to 29 MB resident on an idle Mac
+    and 29 to 37 MB with a dozen copies running, past the 32 MB ceiling, while reading
+    the whole text peaked at 70 MB of allocations.
 
     The streamed case includes encoding its training split in the same memory window.
     The whole-read control gets its own warmed process so earlier peaks cannot mask it.
     Scale the piece size, row groups and streaming threshold down for the 16 MB fixture.
     """
     import random
-    import resource
-    import sys
+    import tracemalloc
     from pathlib import Path
 
+    import pyarrow
     import pyarrow.parquet  # noqa: F401 - loaded before the baseline, as every build loads it
 
     from modellab.datasets import build_process, encoded, records, store
@@ -40,31 +48,13 @@ def measure_large_build(folder: str, size: int, queue, *, read_whole: bool) -> N
 
     build_process.PIECE_BYTES, build_process.CLEAN_CHARS, records.ROW_GROUP_CHARS = 256 * 1024, 128_000, 64_000
     build_process.STREAM_ABOVE_BYTES = 10**12 if read_whole else 1024**2
-    unit = 1 if sys.platform == "darwin" else 1024  # ru_maxrss is bytes on macOS, kilobytes on Linux
-
-    def status(field: str) -> int | None:
-        try:
-            with open("/proc/self/status", encoding="ascii") as file:
-                for line in file:
-                    if line.startswith(field + ":"):
-                        return int(line.split()[1]) * 1024
-        except OSError:
-            return None
-        return None
-
-    def stage_start() -> int:
-        """Start measuring a stage: Linux's peak (VmHWM) is reset to now, since
-        `ru_maxrss` outlives `exec` and so would start from the parent's peak (pytest's,
-        with PyTorch loaded); returns the memory in use now."""
-        try:
-            with open("/proc/self/clear_refs", "w", encoding="ascii") as file:
-                file.write("5")
-            return status("VmRSS")
-        except OSError:
-            return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * unit
+    pool = pyarrow.default_memory_pool()
 
     def peak() -> int:
-        return status("VmHWM") or resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * unit
+        """The most held at once since `tracemalloc.start()`. Pyarrow's peak cannot be
+        reset; its pool's peak since the process began (the warm-up's included) is
+        counted whole, so the sum can only overstate."""
+        return tracemalloc.get_traced_memory()[1] + pool.max_memory()
 
     folder = Path(folder)
     folder.mkdir()
@@ -83,10 +73,10 @@ def measure_large_build(folder: str, size: int, queue, *, read_whole: bool) -> N
         return build_process.read_files([{"source": 0, "path": path.name, "file": str(path), "kind": "text", "encoding": "utf-8"}], out)
 
     build(tiny, folder / "warm")  # every module and pool in use, before the baseline
-    base = stage_start()
+    tracemalloc.start()
     dataset_dir = folder / "dataset"
     result = build(text_path, dataset_dir)
-    measured = {"built": peak() - base, "fingerprint": result["fingerprint"]}
+    measured = {"built": peak(), "fingerprint": result["fingerprint"]}
     if read_whole:
         queue.put(measured)
         return
@@ -101,7 +91,7 @@ def measure_large_build(folder: str, size: int, queue, *, read_whole: bool) -> N
     for end, piece in encoded._slices(store.iter_source(source, 128_000), 128_000, 0):
         writer.add(end, tokeniser.encode(piece))
     writer.close()
-    measured["encoded"] = peak() - base
+    measured["encoded"] = peak()
     queue.put(measured)
 
 
