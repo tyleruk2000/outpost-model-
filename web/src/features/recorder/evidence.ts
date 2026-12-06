@@ -53,7 +53,8 @@ export function requestFields(text: string | null) {
   try { return object(JSON.parse(text)); } catch { return; }
 }
 
-interface ReplyChoice { index: number; text: string; tools: unknown[] }
+/** `thinking` holds Ollama's separate native `message.thinking` text, when any arrived. */
+interface ReplyChoice { index: number; text: string; thinking?: string; tools: unknown[] }
 function* replyEvents(text: string, truncated: boolean): Generator<unknown> {
   if (!truncated) {
     try { yield JSON.parse(text); return; } catch { /* A stream has multiple events. */ }
@@ -91,6 +92,7 @@ export function readReply(text: string, protocol: Exchange["protocol"], truncate
     if (!msg) return;
     const choice = choices.get(index) ?? { index, text: "", tools: [] };
     if (typeof msg.content === "string") choice.text += msg.content;
+    if (protocol === "native" && typeof msg.thinking === "string" && msg.thinking) choice.thinking = (choice.thinking ?? "") + msg.thinking;
     if (msg.tool_calls !== undefined) choice.tools.push(msg.tool_calls);
     choices.set(index, choice);
   }

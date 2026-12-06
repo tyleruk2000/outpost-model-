@@ -109,7 +109,11 @@ export function ExchangeEvidence({ sid, x, stage, sourceRevision }: { sid: strin
     {(stage === "answer" || stage === "rounds") && <>
       <h4>Visible model reply in this exchange</h4>
       {reply?.choices.length ? reply.choices.map(choice => <div key={choice.index}>
-        {reply.choices.length > 1 && <p>Choice {choice.index}</p>}<DataText value={choice.text} label="Model reply text" />
+        {reply.choices.length > 1 && <p>Choice {choice.index}</p>}
+        {choice.thinking && <><h4>Thinking text Ollama returned separately</h4>
+          <p>Ollama sent this in <code>message.thinking</code>, apart from the reply. The model wrote it before the reply; it is output, not a record of the calculation inside the model.</p>
+          <DataText value={choice.thinking} label="Model thinking text" /></>}
+        <DataText value={choice.text} label="Model reply text" />
         {choice.tools.length > 0 && <><h4>Model tool-call fields in order</h4><DataText value={choice.tools} /></>}
       </div>) : <p>No readable model reply in the available preview.</p>}
       {response.data?.truncated ? <p>The byte preview is truncated. Only complete events in this preview can contribute text. Download the exact response bytes to inspect the rest.</p>

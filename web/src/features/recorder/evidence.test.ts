@@ -25,9 +25,11 @@ it("separates compatibility choices, respects SSE event boundaries and reports m
   expect(readReply(wire.replace("A", 'A"'), "compatibility")).toEqual({ choices: [], incomplete: true });
   expect(readReply('data: {"choices":[{"index":0,"delta":{"content":"undispatched"}}]}\n', "compatibility")).toEqual({ choices: [], incomplete: true });
 });
-it("preserves native visible text and separate tool payloads across streamed messages", () => {
-  const wire = '{"message":{"content":"a","thinking":"unshown"}}\n{"message":{"content":"b","tool_calls":[{"function":{"name":"fixture"}}]},"done":true}\n';
-  expect(readReply(wire, "native")).toEqual({ choices: [{ index: 0, text: "ab", tools: [[{ function: { name: "fixture" } }]] }], incomplete: false });
+it("preserves native visible text, separate thinking text and tool payloads across streamed messages", () => {
+  const wire = '{"message":{"content":"a","thinking":"Synthetic"}}\n{"message":{"content":"","thinking":" thinking"}}\n{"message":{"content":"b","tool_calls":[{"function":{"name":"fixture"}}]},"done":true}\n';
+  expect(readReply(wire, "native")).toEqual({ choices: [{ index: 0, text: "ab", thinking: "Synthetic thinking", tools: [[{ function: { name: "fixture" } }]] }], incomplete: false });
+  // A reply without thinking text has no thinking field.
+  expect(readReply('{"message":{"content":"a"},"done":true}\n', "native").choices[0]).toEqual({ index: 0, text: "a", tools: [] });
 });
 it.each([
   ["native", '{"message":{"content":"Synthetic prefix."}}\n{"message":{"content":"cut'],
