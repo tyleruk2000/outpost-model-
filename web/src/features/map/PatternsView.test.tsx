@@ -3,6 +3,7 @@ import { useLocation } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
+import { guideHref } from "../guides/guideSlugs";
 import { MapScreen } from "./MapScreen";
 import { patterns } from "./patterns";
 
@@ -46,6 +47,13 @@ describe("Map, Patterns tab", () => {
     expect((await screen.findAllByText("1.905")).length).toBeGreaterThan(0);
     // No setting or acting button here: the row and filter buttons are exempted in content/controls/exempt/map.json.
     expect(document.querySelectorAll("[data-explain], [data-action]")).toHaveLength(0);
+  });
+
+  it("gives each view its own learning guide", () => {
+    show();
+    expect(screen.getByRole("heading", { name: "The ideas AI systems are built from" })).toBeVisible();
+    expect(screen.queryByText("Select a layer to see what it does.")).toBeNull();
+    expect(screen.getByRole("link", { name: "Read the engineering patterns guide" })).toHaveAttribute("href", guideHref("docs/engineering-patterns.md"));
   });
 
   it("filters by status, so the gaps can be read on their own", () => {

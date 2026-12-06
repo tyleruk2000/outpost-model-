@@ -45,6 +45,11 @@ export const learningFlows = {
     step("layers", "Application", "Code prepares a model request", "The model needs input in the format its server accepts."),
     step("text", "Response", "The screen shows the reply", "The person needs to see the result to check and use it."),
   ],
+  patterns: [
+    step("inspect", "Choose a pattern", "Pick a row in the table", "Each row is one idea that real systems are built from."),
+    step("record", "Read its card", "Idea, steps, cost and status", "The status says whether you can watch it here or only read about it."),
+    step("compare", "Open its screen", "Watch it and read the numbers", "Seeing it work on your own data shows what it really costs."),
+  ],
   downloads: [
     step("text", "Source", "Choose what to fetch", "An explicit source choice controls what the lab downloads."),
     step("record", "Transfer", "Follow its progress", "Progress and failures show whether the files are ready to use."),
@@ -85,6 +90,7 @@ export const firstActions = {
   explore: "Choose a saved step and run a short prompt.",
   chat: "Choose a saved model and send it a short message.",
   map: "Select a layer to see what it does.",
+  patterns: "Choose a row in the table to open its card.",
   downloads: "If a transfer is listed below, open it to see its progress. If you have not started a transfer, choose a source in Datasets. If this list cannot load, use Try again to check existing work first.",
   storage: "Check Local disk to see how much space is free.",
   settings: "Read Local chat API to see how another program can request a reply.",
