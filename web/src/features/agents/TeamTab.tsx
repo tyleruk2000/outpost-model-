@@ -49,9 +49,10 @@ function Timeline({ record, onInspect }: { record: RunRecord; onInspect: (n: num
   return <figure className="ag-figure">
     <figcaption><strong>Timeline of every model call.</strong> One row per role; each bar is one call, from the moment the lab sent it to the moment the
       reply arrived, on the lab’s clock. Choose a bar to inspect its context.</figcaption>
+    <div className="ag-timeline-scroll" role="region" aria-label="Timeline, scrolls sideways on a narrow screen">
     <svg className="ag-timeline" viewBox={`0 0 ${width} ${roles.length * row + 30}`} role="group" aria-label="Timeline of model calls">
-      {ticks.map(t => <g key={t}><line className="ag-timeline__grid" x1={x(t)} x2={x(t)} y1={0} y2={roles.length * row} />
-        <text className="ag-timeline__tick" x={x(t)} y={roles.length * row + 18} textAnchor={t === end ? "end" : "middle"}>{ms(t)}</text></g>)}
+      {ticks.map((t, i) => <g key={t}><line className="ag-timeline__grid" x1={x(t)} x2={x(t)} y1={0} y2={roles.length * row} />
+        <text className="ag-timeline__tick" x={x(t)} y={roles.length * row + 18} textAnchor={i === ticks.length - 1 ? "end" : i === 0 ? "start" : "middle"}>{ms(t)}</text></g>)}
       {roles.map((role, i) => <g key={role}>
         <text className="ag-timeline__label" x={0} y={i * row + 18}>{role}</text>
         {calls.filter(c => c.role === role).map(c => <rect key={c.n} className={`ag-timeline__bar${c.error ? " ag-timeline__bar--failed" : ""}`}
@@ -60,6 +61,7 @@ function Timeline({ record, onInspect }: { record: RunRecord; onInspect: (n: num
           onClick={() => onInspect(c.n)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onInspect(c.n); } }} />)}
       </g>)}
     </svg>
+    </div>
     {overlap && <p className="ag-note">Measured here: the workers’ {overlap.calls} calls took {ms(overlap.busy)} added together on the lab’s clock,
       and the worker stage lasted {ms(overlap.span)} from the first worker call sent to the last reply. A call’s time on the lab’s clock includes
       any wait in Ollama’s queue, so that sum is longer than the stage whenever calls are sent together, even if Ollama works on them one by one.

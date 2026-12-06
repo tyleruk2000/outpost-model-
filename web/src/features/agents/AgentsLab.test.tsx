@@ -89,8 +89,20 @@ it("shows a saved run step by step and what was in a call's context", async () =
   const changed = screen.getByRole("heading", { name: "What this call added" }).closest("section")!;
   expect(within(changed).getByText(/Compared with the previous call by/)).toBeVisible();
   expect(within(changed).getByText("Tool results", { exact: false })).toBeVisible();
+  // In this call the earlier reply had no text, so the template wrote its tool call (17 tokens): no note about a dropped call.
+  expect(screen.queryByText(/A tool call counted as 0 tokens/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "The task" }));
   expect(await screen.findByRole("heading", { name: "The task" })).toHaveFocus();
+});
+
+it("explains a tool call the chat template left out because the same reply had text", async () => {
+  // Ollama's Qwen3 template writes an assistant message's text, or else its tool calls; a call beside text counts 0 tokens.
+  const dropped = { ...context, parts: context.parts.map(p => p.kind === "tool_call" ? { ...p, tokens: 0, token_ids: [] } : p) };
+  fakeFetch({ [base]: { body: { ...overview, runs: [summary(record, true)], runs_total: 1 } },
+    [`${base}/runs/${record.id}`]: { body: record },
+    [`${base}/runs/${record.id}/calls/2/context`]: { body: dropped } });
+  draw(`/agents?task=seed-cost&run=${record.id}&call=2`);
+  expect(await screen.findByText(/A tool call counted as 0 tokens is not a mistake in the count/)).toBeVisible();
 });
 
 it("groups runs by task, model, pattern and settings for the evaluation table", () => {

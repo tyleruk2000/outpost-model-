@@ -106,7 +106,9 @@
 .ag-dot--pass { fill: var(--status-ok); }
 .ag-dot--fail { fill: var(--surface-panel); stroke: var(--status-danger); stroke-width: 2; }
 
-.ag-timeline { inline-size: 100%; block-size: auto; overflow: visible; }
+/* On a phone the drawing keeps a readable size and scrolls inside its own box, never the page. */
+.ag-timeline-scroll { overflow-x: auto; min-inline-size: 0; }
+.ag-timeline { inline-size: 100%; min-inline-size: 48rem; block-size: auto; overflow: visible; }
 .ag-timeline__grid { stroke: var(--chart-grid); stroke-width: 1; }
 .ag-timeline__tick { fill: var(--ink-2); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .ag-timeline__label { fill: var(--ink-2); font-size: var(--text-sm); }

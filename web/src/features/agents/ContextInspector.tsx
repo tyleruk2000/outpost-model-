@@ -187,6 +187,10 @@ export function ContextInspector({ record, n }: { record: RunRecord; n: number }
         </tr>)}</tbody>
       </table>
     </TableScroll>
+    {view.parts.some(p => p.kind === "tool_call" && p.tokens === 0) && <p className="ag-note">A tool call counted as 0 tokens is not a mistake in
+      the count. The model’s chat template, which Ollama uses to turn the messages into text, writes an earlier reply’s text <em>or</em> its tool
+      calls, not both: when that reply also had text, the tool call is left out, so the model does not read its own earlier tool request on this
+      call, only the text and the result.</p>}
     {part && <PartDetail key={part.id} part={part} />}
     <section className="ag-block" aria-labelledby="ag-kinds-of-memory">
       <h4 id="ag-kinds-of-memory">Four different things that get called memory</h4>
