@@ -114,8 +114,10 @@ def _default_vocab_size():
 
 
 def _tiny_context():
+    # The step says "The Tiny preset and the short training run both use 64".
     from modellab.model.gpt import PRESETS
 
+    assert _training_lesson_setting("block_size") == PRESETS["tiny"]["block_size"]
     return PRESETS["tiny"]["block_size"]
 
 
