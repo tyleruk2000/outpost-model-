@@ -103,6 +103,7 @@ function NewModel({opened}: {opened: (id: string) => void}) {
         </select></label>}</Explained>}
         <Explained id="tiny.new.horizon">{control => <label>Planned updates <input {...control} type="number" value={horizon} min={1} max={128} step={1} required onChange={e => setHorizon(e.target.value)} disabled={action.pending}/></label>}</Explained>
       </div>
+      <ShortSchedule horizon={Number(horizon)} />
       {dataset?.private && <Explained id="tiny.new.private">{control => <label><input {...control} type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/> Use this private dataset</label>}</Explained>}
       {datasetId && !match.length && <p>No ready matching tokeniser. <Link to="/tokenisers">Open Tokenisers</Link></p>}
       {selected && selected.vocab_size > 128 && <p>This vocabulary exceeds the 128-entry lesson limit. <Link to="/train">Use ordinary Train</Link>.</p>}
@@ -318,6 +319,21 @@ function SavedRun({id, depth, exit, focusStartingWeights, desired, setDesired}: 
       <p>Result revision <code>{selected.revision}</code>. The run folder holds <code>checkpoints/step_{selected.step}.pt</code>, operation journals and any recorded trace in <code>tiny/</code>.</p>
     </details>}
   </section>;
+}
+
+/**
+ * Said under Planned updates for a run of 4 or fewer: the server sets warm-up to min(4, N)
+ * (server/modellab/tiny/service.py initialise), and update n of the warm-up uses
+ * 0.003 × n ÷ warm-up (server/modellab/training/schedule.py lr_at), so the rate reaches
+ * 0.003 only at the last update and the cosine decay never starts.
+ */
+function ShortSchedule({ horizon }: { horizon: number }) {
+  if (!Number.isInteger(horizon) || horizon < 1 || horizon > 4) return null;
+  const rates = Array.from({ length: horizon }, (_, index) => String(Number((0.003 * (index + 1) / horizon).toPrecision(3))));
+  return <p>{horizon === 1
+    ? "With 1 update the warm-up covers it: the learning rate is 0.003 at that update and never decays."
+    : `With ${horizon} updates the warm-up covers every one: the learning rate is ${rates.slice(0, -1).join(", ")}, then 0.003 at the last update, and never decays.`}
+    {" "}Choose 5 or more to see it fall.</p>;
 }
 
 export default function TinyLaboratory() {

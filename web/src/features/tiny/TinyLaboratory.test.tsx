@@ -277,3 +277,16 @@ it("keeps the chosen saved step in the address with the run, so a reload returns
   fireEvent.click(screen.getByRole("button", {name:"Choose another run"}));
   await waitFor(() => expect(screen.getByTestId("address")).toBeEmptyDOMElement());
 });
+
+it("says under Planned updates when a run is so short that the learning rate never decays", async () => {
+  fakeFetch({ "/api/tiny-laboratory/runs": { body: { runs: [], total_bytes: 0 } }, "/api/datasets": { body: [] }, "/api/tokenisers": { body: [] } });
+  renderWithApp(<TinyLaboratory />);
+  const box = await screen.findByLabelText("Planned updates");
+  expect(screen.queryByText(/never decays/)).toBeNull();
+  fireEvent.change(box, { target: { value: "3" } });
+  expect(screen.getByText("With 3 updates the warm-up covers every one: the learning rate is 0.001, 0.002, then 0.003 at the last update, and never decays. Choose 5 or more to see it fall.")).toBeVisible();
+  fireEvent.change(box, { target: { value: "1" } });
+  expect(screen.getByText("With 1 update the warm-up covers it: the learning rate is 0.003 at that update and never decays. Choose 5 or more to see it fall.")).toBeVisible();
+  fireEvent.change(box, { target: { value: "5" } });
+  expect(screen.queryByText(/never decays/)).toBeNull();
+});
