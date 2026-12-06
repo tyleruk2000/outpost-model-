@@ -249,6 +249,17 @@ it("offers Resume on a durable run a stopped lab left running, and says that thi
   await waitFor(() => expect(posted).toEqual([{ journal: true }]));
 });
 
+it("lists a durable run a stopped lab left running as left running, not as running", async () => {
+  const { interrupted } = durableRuns;
+  const runs = durableRuns.runs.map(r => r.id === interrupted.id ? { ...r, state: "running" as const, ended: null, left_running: true } : r);
+  fakeFetch({ [base]: { body: { ...durableOverview, runs } } });
+  draw("/agents/workflows");
+  const table = await screen.findByRole("table", { name: "Newest first" });
+  const row = within(table).getByRole("button", { name: `Show workflow run ${interrupted.id.slice(0, 8)}` }).closest("tr")!;
+  expect(row).toHaveTextContent("Left running when the lab stopped: Resume on its page");
+  expect(within(row).queryByText("running")).not.toBeInTheDocument();
+});
+
 it("draws which steps a resume replayed from the journal, what that saved, and the write made once", async () => {
   const { resumed } = durableRuns;
   durableOpen(resumed, durableRuns.notes);

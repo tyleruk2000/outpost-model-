@@ -112,9 +112,13 @@ class AgentsLab:
         found = []
         for name in store.names(self.data_dir):
             try:
-                found.append(summary(store.load_record(self.data_dir, name)))
+                record = store.load_record(self.data_dir, name)
             except LabError:
                 continue
+            row = summary(record)
+            if self._left_running(record):
+                row["left_running"] = True  # saved as running, but this lab is not running it: the list says so, as the run's page does
+            found.append(row)
         found.sort(key=lambda r: r["created_at"], reverse=True)
         return found[:limit], len(found)
 

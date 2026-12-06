@@ -273,6 +273,10 @@ def test_a_run_left_running_by_a_lab_that_was_stopped_can_be_resumed_from_its_jo
     path.write_text(json.dumps(saved))
     shown = lab.client.get(f"/api/agents/runs/{record['id']}").json()
     assert shown["state"] == "running" and shown["left_running"] is True
+    [listed] = [r for r in lab.client.get("/api/agents").json()["runs"] if r["id"] == record["id"]]
+    assert listed["state"] == "running" and listed["left_running"] is True  # the list says what the run's page says
+    # Nothing is working on it, so it could be deleted after a preview; Resume is tried here instead.
+    assert lab.client.get(f"/api/deletions/agent-run/{record['id']}").json()["blocked"] is False
     done = resume(lab, record["id"])
     assert done["state"] == "complete" and done["answer"] == SENTENCE and len(fake.chats) == 3
     assert "left_running" not in done
@@ -300,6 +304,12 @@ def test_the_run_this_lab_is_running_now_is_not_shown_as_left_running_and_cannot
     try:
         shown = lab.client.get(f"/api/agents/runs/{run_id}").json()
         assert shown["state"] == "running" and "left_running" not in shown
+        [listed] = [r for r in lab.client.get("/api/agents").json()["runs"] if r["id"] == run_id]
+        assert listed["state"] == "running" and "left_running" not in listed
+        preview = lab.client.get(f"/api/deletions/agent-run/{run_id}").json()
+        assert preview["blocked"] is True and preview["working"] == "The batch this run belongs to is still going"
+        refused = lab.client.post(f"/api/deletions/agent-run/{run_id}", json={"token": preview["token"]})
+        assert refused.status_code == 409 and refused.json()["error"]["code"] == "deletion_busy"
         response = lab.client.post(f"/api/agents/runs/{run_id}/resume", json={"journal": True})
         assert response.status_code == 409
     finally:

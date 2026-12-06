@@ -46,6 +46,8 @@ export interface RunSummary {
   judge_model?: string | null; judge_agreed?: number; judge_compared?: number; single_passed?: boolean;
   route_right?: boolean | null; false_approvals?: number | null; approval?: "waiting" | "approved" | "rejected" | null; fault?: boolean;
   durable?: { mode: "journal" | "no_journal"; attempts: number; copy_of: string | null; replayed: number };
+  /** Set by the server on a durable run saved as running that this lab is not running (a lab process stopped mid-run). */
+  left_running?: boolean;
 }
 
 export interface Call {

@@ -595,7 +595,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
             <tbody>{saved.map(r => <tr key={r.id} aria-selected={r.id === runId}><td>{new Date(r.created_at).toLocaleString("en-GB")}</td>
               <th scope="row">{overview.workflows[r.pattern as WorkflowId]?.title ?? r.pattern}{r.fault ? " (broken on purpose)" : ""}</th>
               <td>{overview.workflow_tasks.find(t => t.id === r.task_id)?.title ?? r.task_id}</td><td>{r.model}</td>
-              <td>{r.state === "waiting" ? "Waiting for you" : r.ended ? endWord[r.ended] : r.state}</td>
+              <td>{r.state === "waiting" ? "Waiting for you" : r.left_running ? "Left running when the lab stopped: Resume on its page" : r.ended ? endWord[r.ended] : r.state}</td>
               <td>{r.passed == null ? "—" : r.passed ? "Passed" : "Failed"}</td><td className="data-table__num">{r.totals?.model_calls ?? "—"}</td>
               <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show workflow run ${r.id.slice(0, 8)}`}
                 onClick={() => show(r.id)}>Show</button></td></tr>)}</tbody>
