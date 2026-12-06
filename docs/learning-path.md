@@ -135,6 +135,8 @@ After making a tokeniser, open [N-gram lab](http://127.0.0.1:8321/ngram) and fit
 
 **Read the chart.** The horizontal axis is training step: how many updates have happened. The vertical axis is loss. Training loss checks practice material; validation loss checks the held-back part. A falling training line alongside a rising validation line can suggest overfitting: fitting the practice examples without improving the held-back check. One noisy measurement cannot establish the cause.
 
+**Compare with a guess.** Under a GPT run's loss chart, **What this loss measures** gives ln V: the loss of giving each of the `V` tokens in the vocabulary the same chance. A model starting from small random weights spreads its first chances almost evenly, so its first loss is expected to be close to ln V. **Turn the loss back into a chance** undoes the log on the run's latest validation loss, so you can read it as a probability.
+
 **Try it.** Open a run and compare early and late chart points with Samples from similar steps. Do patterns in the text change as the error changes? Keep your observation separate from your explanation: ‘more spaces appeared’ is observable; ‘the model understands grammar’ requires much stronger evidence.
 
 **Build it yourself.** Save evaluation settings and data identity with each measurement. Compare like with like. Different tokenisers change the prediction task and the units behind token-level loss, so their raw losses are not automatically comparable. A useful assistant also needs checks for factual accuracy, source use, task success and failure behaviour.
@@ -148,6 +150,8 @@ After making a tokeniser, open [N-gram lab](http://127.0.0.1:8321/ngram) and fit
 **Follow one update.** A positive gradient means that increasing the weight slightly on its own would locally raise this batch's loss. The optimiser moves weights using the gradients. AdamW, the lab's optimiser, also uses running summaries of gradients and a separate weight decay term. Read the actual old and new weight before attributing a change to the current gradient alone.
 
 **A batch is a group of examples used for one update.** A step is that update. The learning rate sets the update scale. Too large a rate can make learning unstable; too small can make progress slow. A checkpoint saves weights and information needed to continue training later.
+
+**See the schedule first.** On [Train](http://127.0.0.1:8321/train), **Learning-rate schedule, calculated from these settings** draws the rate every step will use before you press Start. Change **Warm-up steps** or **Training steps** and watch it redraw.
 
 **Try it.** In [Runs](http://127.0.0.1:8321/runs), open a GPT with a full local checkpoint. In Checkpoints choose One step and follow a batch through its predictions, loss and gradients. Select a weight and compare its before and after values. Step again to use another batch. The experiment works on a private copy. Read [One training step](concepts/one-training-step.md) for what can differ from the original run.
 
