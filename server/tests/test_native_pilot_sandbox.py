@@ -255,3 +255,36 @@ def test_device_probe_launch_carries_the_profile_inline(injected_lifecycle, tmp_
         d.check_training_device(receipt, 'cpu', 'a' * 64, job_parent=tmp_path / 'jobs')
     (argv, recorded), = seen
     assert argv[:2] == ['/usr/bin/sandbox-exec', '-p'] and argv[2].encode() == recorded
+
+
+@pytest.mark.parametrize('name', ('gpt2_product', *PILOTS))
+def test_replies_are_read_when_pipe_descriptors_exceed_fd_setsize(tmp_path, name):
+    """select() refuses descriptors at or above 1024; the lab process can hold
+    more (an own-Qwen checked execution alone holds about 2,000)."""
+    import resource
+    from test_gpt2_product_sandbox import idle_worker as product_worker, supervisor
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if soft < 1200:
+        if hard != resource.RLIM_INFINITY and hard < 1200:
+            pytest.skip('descriptor limit below 1200')
+        resource.setrlimit(resource.RLIMIT_NOFILE, (1200, hard))
+    filler = []
+    try:
+        while len(filler) < 1100:
+            filler.append(os.open('/dev/null', os.O_RDONLY))
+        if name == 'gpt2_product':
+            w = product_worker(supervisor(), tmp_path, 'group', watchdog=False)
+        else:
+            w = idle_worker(pilot(name), tmp_path, 'group')
+        try:
+            assert w.process.stdout.fileno() >= 1024
+            pid = w.command('probe', {})['grandchild']
+            created = psutil.Process(pid).create_time()
+            assert w.close() == {}
+            assert wait_dead(pid, created)
+        finally:
+            w.abort()
+    finally:
+        for fd in filler:
+            os.close(fd)
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))

@@ -407,9 +407,14 @@ class NativeWorker:
                         self._raise_failure()
                         reply=self._take_reply(command,self.sequence)
                         if reply is None:
-                            ready,_,_=select.select([self.process.stdout,self.process.stderr],[],[],.125)
-                            for stream in ready:
-                                block=os.read(stream.fileno(),65536)
+                            # poll, not select: the lab process can hold more
+                            # than FD_SETSIZE (1024) descriptors.
+                            streams={s.fileno():s for s in (self.process.stdout,self.process.stderr)}
+                            poller=select.poll()
+                            for fd in streams:poller.register(fd,select.POLLIN)
+                            for fd,_ in poller.poll(125):
+                                stream=streams[fd]
+                                block=os.read(fd,65536)
                                 if stream is self.process.stdout:
                                     self.buffer+=block
                                     if len(self.buffer)>MAX_FRAME:raise ValueError('native reply bound')
