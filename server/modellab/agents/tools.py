@@ -17,6 +17,7 @@ to the step that went wrong.
 
 import ast
 import json
+import math
 import operator
 from functools import cache
 from pathlib import Path
@@ -106,8 +107,12 @@ def calculate(expression: str) -> float | int:
         raise ToolError("Only numbers, + - * / and brackets are allowed.")
 
     value = walk(tree.body)
+    if not math.isfinite(value):
+        # 1e308 * 10 overflows to infinity; JSON has no way to write it, and it is no answer.
+        raise ToolError("The result is too large for the calculator.")
     # 12 * 3.25 is exactly 39.0; show it as 39 so the model is not shown a needless ".0".
-    return int(value) if float(value).is_integer() else round(value, 10)
+    # Other results keep 15 significant digits, so 0.1 + 0.2 shows as 0.3 and 1e-20 stays 1e-20.
+    return int(value) if float(value).is_integer() else float(f"{value:.15g}")
 # [/excerpt: agents_calculator]
 
 

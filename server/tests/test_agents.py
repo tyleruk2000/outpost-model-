@@ -86,6 +86,12 @@ def test_calculator_reads_arithmetic_and_refuses_everything_else():
     assert tools.calculate("(48 + 36) * 0.5") == 42
     assert tools.calculate("12 * 3.25") == 39
     assert tools.calculate("7 / 2") == 3.5
+    assert tools.calculate("0.1 + 0.2") == 0.3
+    assert tools.calculate("1e-20") == 1e-20
+    # A result JSON cannot write would make the saved run unreadable; it is a tool error instead.
+    for overflow in ("1e308 * 10", "1e308 * 10 - 1e308 * 10"):
+        with pytest.raises(tools.ToolError):
+            tools.calculate(overflow)
     for bad in ("__import__('os')", "2 ** 8", "abs(-1)", "x + 1", "1 +"):
         with pytest.raises(tools.ToolError):
             tools.calculate(bad)
