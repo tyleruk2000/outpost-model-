@@ -65,6 +65,7 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   const ranked = within(await screen.findByRole("region", { name: "Search only" }));
   expect(ranked.getByText("Falcon 🪶 uses three servers.")).toBeVisible();
   expect(ranked.getByText("The search matched “servers” in this passage.")).toBeVisible();
+  expect(ranked.getByText(/^Score = /)).toHaveTextContent("Score = “servers” 0.5 = 0.5, one part per matched word, each rounded to 4 decimal places.");
   expectEveryControlExplained();
   await user.click(button(/Prepare documents stage/));
   expect(within(snapshotEvidence).getByText("Preparation wall time").parentElement).toHaveTextContent("1.25 s");

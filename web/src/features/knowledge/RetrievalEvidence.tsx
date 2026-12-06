@@ -118,9 +118,20 @@ function Dense({ search, candidate, text }: { search: SearchReceipt; candidate: 
   </div>;
 }
 
+const four = (value: number) => value.toLocaleString("en-GB", { maximumFractionDigits: 4 });
+
 function RankReading({ search, candidate }: { search: SearchReceipt; candidate: Candidate }) {
   const matches = candidate.bm25?.term_counts.flatMap(([index]) => search.query_terms[index]?.term ?? []);
-  if (matches?.length) return <p className="section__note">The search matched {matches.map(term => `“${term}”`).join(", ")} in this passage.</p>;
+  if (matches?.length && candidate.bm25) {
+    const parts = candidate.bm25.term_counts.map(([index], row) =>
+      `“${search.query_terms[index]?.term ?? ""}” ${four(candidate.bm25?.term_scores[row] ?? 0)}`);
+    return <>
+      <p className="section__note">The search matched {matches.map(term => `“${term}”`).join(", ")} in this passage.</p>
+      {candidate.score !== null && <p className="num">
+        Score = {parts.join(" + ")} = {four(candidate.score)}, one part per matched word, each rounded to 4 decimal places.
+        A word found in fewer passages adds more, other things being equal. Technical shows each step.</p>}
+    </>;
+  }
   const encoding = candidate.dense?.encoding;
   if (encoding) return <div className="kb-stack">
     <p className="section__note">The search model read {encoding.original_count - encoding.omitted_count} of {encoding.original_count} passage characters.
@@ -172,7 +183,8 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
     <div className="kb-head"><h2 id={heading}>Search only</h2><span>{retrievalTitle[search.retrieval.kind]}</span></div>
     <p className="kb-wrap"><strong>Question</strong> {search.question}</p>
     <p>{search.candidate_count} candidates · {ranked.length} ranked · {chosen.length} selected · {search.elapsed_ms.toLocaleString("en-GB", {maximumFractionDigits: 3})} ms to search</p>
-    <p className="section__note">Read a ranked passage, then tick the passages you want to put into the answer model’s input. A score orders passages for this question.</p>
+    <p className="section__note">Read a ranked passage, then tick the passages you want to put into the answer model’s input. A score orders passages for this question.
+      {level === "Beginner" && " Scores are rounded to 4 decimal places here; Technical shows them in full."}</p>
     {search.no_match_reason && <Empty title="No ranked passages" hint={`${noMatches[search.no_match_reason]} You can still ask a model without passages.`} />}
     {candidate && level !== "Beginner" && <Explained id="knowledge.search.show_unranked">
       {control => <label className="kb-check">
@@ -192,7 +204,7 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
             onClick={() => onInspect(item.chunk_id)}>Inspect {item.rank !== null ? `rank ${item.rank}` : short(item.chunk_id)}</button>
             <small>{itemRecord?.document}</small>
             <small>{itemChunk && `${splitTitle[itemChunk.split]} · characters ${itemChunk.start}–${itemChunk.end}`}</small></td>
-          <td>{item.score !== null && <SignedBar value={item.score} scale={scale} />}{number(item.score)}
+          <td>{item.score !== null && <SignedBar value={item.score} scale={scale} />}{level === "Beginner" && item.score !== null ? four(item.score) : number(item.score)}
             {item.score !== null && (ties.get(item.score) ?? 0) > 1 && <small>Exact tie · passage ID order</small>}
             {item.reason && <small>{reasonLabel[item.reason]}</small>}</td>
           <td>{onChoose && item.rank !== null ? <input type="checkbox" checked={selected} disabled={disabled || !selected && chosen.length >= 10}
