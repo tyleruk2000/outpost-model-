@@ -19,6 +19,7 @@ import * as workflows from "./workflows-fixture";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { overflow, widenText, WIDER } from "./widen-text";
 import { gradingApi, gradingCorpus } from "./grading-fixture";
+import { fineTune } from "./model-tree-fixture";
 
 async function train(request: APIRequestContext) {
   const text = Array.from({ length: 20 }, (_, index) => `Harbour note ${index}. Grey gulls circle the quay.`).join("\n");
@@ -98,6 +99,30 @@ test("keeps the classic models screens within 390 px when text is wider", async 
   // Alone this lab has too few runs to fit; after the whole suite it has enough, and draws the fit.
   await expect(main.getByText(/runs needed|^Fitted: time ≈/)).toBeVisible();
   await check("/classic/timings");
+  expect(wide).toEqual([]);
+});
+
+test("keeps the model tree's empty, grown and node states within 390 px when text is wider", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const main = page.getByRole("main");
+  const { wide, check } = checker(page);
+  await page.goto("/model-tree");
+  await expect(main.getByRole("heading", { name: "Saved trees" })).toBeVisible();
+  await check("/model-tree before any tree");
+  const child = await fineTune(request);
+  await page.goto("/model-tree");
+  await main.getByRole("combobox", { name: "Fine-tune to grow from", exact: true }).selectOption(child.id);
+  await main.getByRole("button", { name: "Grow the tree", exact: true }).press("Enter");
+  await expect(main.getByRole("heading", { name: "Your tree" })).toBeVisible({ timeout: 60_000 });
+  await check("/model-tree with a grown tree");
+  for (const node of ["fine_tune", "adapter", "merged", "average", "int8"]) {
+    await page.goto(`/model-tree?node=${node}`);
+    await expect(main.getByRole("heading", { name: /: how it was made$/ })).toBeVisible();
+    await check(`/model-tree?node=${node}`);
+  }
   expect(wide).toEqual([]);
 });
 
