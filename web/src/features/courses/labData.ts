@@ -12,7 +12,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { runsQuery } from "../../api/queries";
-import type { EncodeResult, InspectResult, RunInfo, TokeniserInfo } from "../../api/types";
+import type { EncodeResult, InspectResult, Neighbour, OneStepResult, RunInfo, RunMetrics, TokeniserInfo } from "../../api/types";
 import type { Lesson } from "../../content/courses/types";
 import { newest } from "../../components/newest";
 import { tokenisersQuery } from "../tokenisers/queries";
@@ -86,3 +86,32 @@ export function allTokens(run: RunInfo, text: string, signal?: AbortSignal) {
 }
 
 export const contextLength = (run: RunInfo) => Number(run.config.block_size);
+
+/** The run's next-token chances for a prompt given as token IDs (used as they are), from its latest saved step. */
+export function oddsOfIds(run: RunInfo, ids: readonly number[], signal?: AbortSignal) {
+  return api.post<InspectResult>("/api/inspect", { run_id: run.id, ids, parts: ["odds"] }, { signal });
+}
+
+/** The rows of the run's embedding table for these token IDs, from its latest saved step (`embeddings.token`). */
+export function embeddingRows(run: RunInfo, ids: readonly number[], signal?: AbortSignal) {
+  return api.post<InspectResult>("/api/inspect", { run_id: run.id, ids, parts: ["embeddings"] }, { signal });
+}
+
+/** The tokens whose embedding rows point most nearly the same way as `id`'s, at the run's latest saved step. */
+export function nearest(run: RunInfo, id: number, k: number, signal?: AbortSignal) {
+  return api.post<Neighbour[]>(`/api/runs/${encodeURIComponent(run.id)}/neighbours`, { token_id: id, k }, { signal });
+}
+
+/** Every update the run recorded: its loss and learning rate among them. */
+export function runMetrics(run: RunInfo, signal?: AbortSignal) {
+  return api.get<RunMetrics>(`/api/runs/${encodeURIComponent(run.id)}/metrics`, { signal });
+}
+
+/** The latest full checkpoint (with the optimiser's state), which One step can start from; null when there is none yet. */
+export const latestFullCheckpoint = (run: RunInfo) => run.checkpoints.at(-1) ?? null;
+
+/** One real update of the run, taken in memory on the server from its latest full checkpoint: nothing is written to the run. */
+export function oneUpdate(run: RunInfo, signal?: AbortSignal) {
+  return api.post<OneStepResult>(`/api/runs/${encodeURIComponent(run.id)}/one-step`,
+    { step: latestFullCheckpoint(run), seed: null, steps: 1, weight: "largest" }, { signal });
+}

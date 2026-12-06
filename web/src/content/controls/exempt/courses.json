@@ -19,9 +19,24 @@
   "reason": "selection",
   "why": "Marks this option as your prediction, in the page. Nothing is run or saved until Run it and compare."
  },
+ "web/src/features/courses/widgets/Embedding.tsx :: EmbeddingWidget :: button :: {shownToken(piece.text)} {piece.id}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Chooses which of the text's tokens has its row shown. It reads that row from your model on this computer and saves nothing."
+ },
  "web/src/features/courses/widgets/Odds.tsx :: OddsWidget :: button :: {value}": {
   "count": 1,
   "reason": "view",
   "why": "Shows your model's chances at this temperature: it reads them from your newest run on this computer and saves nothing."
+ },
+ "web/src/features/courses/widgets/OneUpdate.tsx :: OneUpdateWidget :: button :: Next part": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows the next part of the update already taken. Nothing is sent or saved."
+ },
+ "web/src/features/courses/widgets/OneUpdate.tsx :: OneUpdateWidget :: button :: Previous part": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows the previous part of the update already taken. Nothing is sent or saved."
  }
 }

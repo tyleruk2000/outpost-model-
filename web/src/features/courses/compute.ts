@@ -4,28 +4,42 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import type { Compute } from "../../content/courses/types";
-import { contextLength, encode, TOKENISER_TYPES, type CourseLab } from "./labData";
+import { allTokens, contextLength, encode, runMetrics, TOKENISER_TYPES, type CourseLab } from "./labData";
+import { lowestValidation } from "./overfitRecording";
+import { schedulePoints } from "./widgets/Schedule";
 import { lossAnswer, trainingRun } from "./runLosses";
 import { agentElement } from "./assistantReveals";
 
 /** Computations read from the newest run rather than the tokeniser. */
-const RUN_KINDS = new Set<Compute["kind"]>(["context-length", "ln-v-minus-val", "val-train-gap", "chance-from-val"]);
+const RUN_KINDS = new Set<Compute["kind"]>(["context-length", "ln-v-minus-val", "val-train-gap", "chance-from-val", "out-of-window", "embedding-width", "lr-peak-step"]);
 
 export type Need = "tokeniser" | "run";
 
 /** What of the person's own lab a computation reads; null for one read from the lab's own authored material. */
 export function needOf(compute: Compute): Need | null {
-  if (compute.kind === "agent-element") return null;
+  if (compute.kind === "agent-element" || compute.kind === "recorded-lowest-val") return null;
   return RUN_KINDS.has(compute.kind) ? "run" : "tokeniser";
 }
 
 export async function computeAnswer(compute: Compute, lab: CourseLab, signal?: AbortSignal): Promise<{ value: number; source: string }> {
   const { tokeniser, run } = lab;
   if (compute.kind === "agent-element") return agentElement(compute.page, compute.text, signal);
+  if (compute.kind === "recorded-lowest-val") return { value: lowestValidation(), source: "the recorded overfitting run" };
   if (needOf(compute) === "run") {
     if (!run) throw new Error("missing run");
     const source = `your newest run (${run.step.toLocaleString("en-GB")} updates)`;
     if (compute.kind === "context-length") return { value: contextLength(run), source };
+    if (compute.kind === "embedding-width") return { value: Number(run.config.n_embd), source };
+    if (compute.kind === "out-of-window") {
+      const total = (await allTokens(run, compute.text, signal)).tokens.length;
+      return { value: Math.max(0, total - contextLength(run)), source: `${source}: the text is ${total.toLocaleString("en-GB")} tokens and its context ${contextLength(run).toLocaleString("en-GB")}` };
+    }
+    if (compute.kind === "lr-peak-step") {
+      const trained = trainingRun(lab)!;
+      const { peak } = schedulePoints((await runMetrics(trained, signal)).steps);
+      if (!peak) throw new Error("Your run has recorded no update yet.");
+      return { value: peak.step, source: `your newest run trained from scratch: its learning rate was highest, ${Number(peak.lr.toPrecision(3))}, at update ${peak.step.toLocaleString("en-GB")}` };
+    }
     return lossAnswer(compute, lab, trainingRun(lab)!, signal);
   }
   if (!tokeniser) throw new Error("missing tokeniser");
@@ -33,6 +47,7 @@ export async function computeAnswer(compute: Compute, lab: CourseLab, signal?: A
   switch (compute.kind) {
     case "ln-v": return { value: Math.log(tokeniser.vocab_size), source };
     case "uniform": return { value: 1 / tokeniser.vocab_size, source };
+    case "largest-id": return { value: tokeniser.vocab_size - 1, source };
     case "token-count": return { value: (await encode(tokeniser, compute.text, signal)).tokens.length, source };
     case "token-id": {
       const tokens = (await encode(tokeniser, compute.text, signal)).tokens;

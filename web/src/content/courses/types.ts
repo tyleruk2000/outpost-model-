@@ -44,7 +44,17 @@ export type Compute =
   /** e to the minus the newest run's latest validation loss: the loss turned back into a chance. */
   | { kind: "chance-from-val" }
   /** The number the Agents lab's browser gives the element with this text on this page of its shop (`GET /api/agents`). */
-  | { kind: "agent-element"; page: string; text: string };
+  | { kind: "agent-element"; page: string; text: string }
+  /** How many tokens can be dropped from the start of `text` (cut by the newest run's tokeniser) before the run reads a different prompt: its tokens minus its context length, at least 0. */
+  | { kind: "out-of-window"; text: string }
+  /** The largest ID the person's tokeniser has: V − 1. */
+  | { kind: "largest-id" }
+  /** How many numbers each row of the newest run's embedding table holds: its width. */
+  | { kind: "embedding-width" }
+  /** The update at which the newest run trained from scratch recorded its highest learning rate (the first, if several tie). */
+  | { kind: "lr-peak-step" }
+  /** The update with the lowest validation loss in the recorded overfitting run (`features/courses/overfitRecording.ts`). */
+  | { kind: "recorded-lowest-val" };
 
 export type Answer =
   | { kind: "number"; value: number; tolerance: number; unit?: string; fact?: FactId }
@@ -72,7 +82,11 @@ export type Reveal =
   /** The exact script the lab's chat gives the newest run for these messages (the first event of `POST /api/chat`). */
   | { kind: "chat-script"; messages: readonly { role: "you" | "model"; text: string }[] }
   /** The words of a saved BM25 search for `question`, with how much each counts (its IDF); the person types a word. */
-  | { kind: "rarest-term"; question: string };
+  | { kind: "rarest-term"; question: string }
+  /** The newest run's chances after the whole `prompt`, after only its first context-length tokens and after only its last; the person chooses. */
+  | { kind: "window-ends"; prompt: string }
+  /** One real update of the newest run trained from scratch (One step, from its latest full checkpoint): the batch's loss before and after; the person chooses. */
+  | { kind: "update-after" };
 
 export type Exercise =
   | { kind: "choose"; prompt: string; options: readonly Option[]; hint: string }
@@ -126,7 +140,19 @@ export type Widget =
   /** The newest run of a browser-agent task, and its outcome checked on the shop. */
   | { kind: "agent-run"; task: string }
   /** Look for Ollama on this computer: what a model run needs, or the fixed script instead. */
-  | { kind: "ollama" };
+  | { kind: "ollama" }
+  /** `text` cut by the newest run's tokeniser, with a slider that drops tokens from its start: which tokens the run reads, and its chances after them. */
+  | { kind: "window"; text: string }
+  /** Look up a token ID in the person's tokeniser: its piece and, for a byte-pair join, the two pieces it joined. */
+  | { kind: "vocab"; start: number }
+  /** A token's row of the newest run's embedding table, as numbers and colours, with its nearest rows. */
+  | { kind: "embedding"; text: string }
+  /** One real update of the newest run trained from scratch, part by part, taken on a press (One step). */
+  | { kind: "one-update" }
+  /** The learning rate the newest run trained from scratch recorded at each update; `peak` writes its peak and last value out. */
+  | { kind: "schedule"; peak: boolean }
+  /** The recorded overfitting run's two losses, with a marker to read them at each evaluation. */
+  | { kind: "overfit" };
 
 /** An outside document a step quotes or relies on, linked from the step. */
 export interface Source {

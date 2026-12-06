@@ -20,6 +20,12 @@ import { trainingRun } from "../runLosses";
 import { PasteText } from "./PasteText";
 import { RunLink } from "./RunLink";
 import { Tree } from "./Tree";
+import { WindowWidget } from "./Window";
+import { VocabWidget } from "./Vocab";
+import { EmbeddingWidget } from "./Embedding";
+import { OneUpdateWidget } from "./OneUpdate";
+import { Schedule } from "./Schedule";
+import { Overfit } from "./Overfit";
 
 export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: {
   widget: Widget; lab: CourseLab | undefined; labState: { pending: boolean; error: unknown; retry: () => void };
@@ -37,6 +43,7 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "search-result": return <SearchResult question={widget.question} passageOpen={widget.passageOpen === true} />;
     case "agent-run": return <AgentRun task={widget.task} />;
     case "ollama": return <OllamaCheck />;
+    case "overfit": return <Overfit />;
     default: break;
   }
   if (labState.error) return <ErrorState error={labState.error} retry={labState.retry} />;
@@ -48,5 +55,10 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "continue": return lab.run ? <Continue run={lab.run} starter={widget.starter} temperatures={widget.temperatures} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "loss": return trainingRun(lab) ? <Loss lab={lab} run={trainingRun(lab)!} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "run-link": return trainingRun(lab) ? <RunLink run={trainingRun(lab)!} view={widget.view} label={widget.label} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "window": return lab.run ? <WindowWidget run={lab.run} text={widget.text} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "vocab": return lab.tokeniser ? <VocabWidget tokeniser={lab.tokeniser} start={widget.start} notRuns={lab.tokeniserIsRuns === false} /> : <Missing need="tokeniser" makeHref={makeHref.tokeniser} />;
+    case "embedding": return lab.run ? <EmbeddingWidget run={lab.run} text={widget.text} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "one-update": return trainingRun(lab) ? <OneUpdateWidget run={trainingRun(lab)!} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "schedule": return trainingRun(lab) ? <Schedule run={trainingRun(lab)!} peak={widget.peak} /> : <Missing need="run" makeHref={makeHref.run} />;
   }
 }
