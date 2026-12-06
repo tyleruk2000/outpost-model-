@@ -49,6 +49,19 @@ function renderCorpus(routes: FakeRoutes, path = `/embeddings/${id}`) {
 }
 
 describe("embedding corpus preparation", () => {
+  it("shows the idea first with a real example pair, linked terms and the next steps, keeping focus on Prepare", async () => {
+    renderCorpus({}, "/embeddings");
+    const idea = await screen.findByRole("region", { name: "What embedding search does" });
+    expect(within(idea).getByText("How do I fill and prime the brine pump before powering it?")).toBeVisible();
+    expect(within(idea).getAllByText("a list of 32 numbers")).toHaveLength(2);
+    expect(await within(idea).findByRole("link", { name: "cosine similarity" })).toHaveAttribute("href", expect.stringContaining("glossary"));
+    const next = within(idea).getByRole("list", { name: "Where to go next" });
+    expect(within(next).getByRole("link", { name: "Train" })).toHaveAttribute("href", "/train?kind=embedding");
+    expect(within(next).getByRole("link", { name: "Evaluate" })).toHaveAttribute("href", "/embeddings/evaluate");
+    expect(screen.getByRole("heading", { name: "Prepare a corpus" })).toHaveFocus();
+    expect(idea.compareDocumentPosition(screen.getByRole("region", { name: "Prepare a corpus" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("shows both training routes and opens the own-data choices by keyboard without sending a write", async () => {
     const user = userEvent.setup();
     const fetch = renderCorpus({}, "/embeddings");

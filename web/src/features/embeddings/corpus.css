@@ -282,3 +282,35 @@
   .corpus-data { grid-template-columns: minmax(0, 1fr); }
   .corpus-data dd + dt { margin-block-start: var(--space-2); }
 }
+
+/* The idea before the controls: a question and a passage each become one list of numbers. */
+.corpus-idea { border-block-start: var(--focus-width) solid var(--section-accent); }
+.corpus-idea__figure { display: grid; gap: var(--space-3); margin: 0; }
+.corpus-idea__rows { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.corpus-idea__row {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto minmax(0, 14rem);
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  background: var(--section-wash);
+}
+.corpus-idea__kind { color: var(--section-accent); font-weight: var(--weight-bold); }
+.corpus-idea__text { font-size: var(--text-sm); }
+.corpus-idea__step { color: var(--section-accent); font-size: var(--text-sm); white-space: nowrap; }
+.corpus-idea__vector { display: grid; gap: var(--space-1); }
+.corpus-idea__cells { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; }
+.corpus-idea__cells > span {
+  aspect-ratio: 1;
+  border: var(--line-width) solid var(--section-accent);
+  border-radius: 2px;
+  background: var(--surface-panel);
+}
+.corpus-idea__figure figcaption { font-size: var(--text-sm); max-inline-size: var(--measure); }
+.corpus-idea__next { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: var(--space-5); }
+@media (max-width: 640px) {
+  .corpus-idea__row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .corpus-idea__step { display: none; }
+}

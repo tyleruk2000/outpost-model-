@@ -9,6 +9,7 @@ import { guideHref } from "../guides/guideSlugs";
 import { catalogueKey, corpusApi, IMPORT_MAX_BYTES, type ChunkBytes, type Preview, type Selection, type Summary, volatileReads } from "./api";
 import { BundleHeading } from "./Bundle";
 import { prepareEvidencePath, type LabelImportBase } from "./evidenceLinks";
+import { SearchIdea } from "./SearchIdea";
 import { ExclusionRows, HeadingLabels, PassageCard, PassageInspector, sourceNames, SplitChart, splitNames } from "./Passages";
 import { useCorpusAction } from "./useCorpusAction";
 
@@ -79,8 +80,9 @@ export function Catalogue() {
   }
   const authored = publish("authored");
   return <div className="corpus-stack">
+    <SearchIdea />
     <section className="corpus-panel corpus-start" aria-label="Prepare a corpus">
-      <BundleHeading>Prepare a corpus</BundleHeading>
+      <BundleHeading keepScroll>Prepare a corpus</BundleHeading>
       <div className="corpus-actions">
         <Explained action="embeddings.prepare.authored">{control => <button {...control} type="button" className="button button--primary" disabled={publication.pending}
           onClick={() => authored.run(corpusApi.authored)}>
