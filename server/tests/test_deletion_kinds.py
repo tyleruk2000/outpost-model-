@@ -130,3 +130,16 @@ def test_practice_attempts_have_a_catalogue_for_storage(lab):
     rows = lab.client.get("/api/deletions/practice-attempt").json()
     assert [row["id"] for row in rows] == [saved["id"]] and rows[0]["bytes"] > 0
     assert rows[0]["name"].startswith("Practice search for “")
+
+
+def test_no_report_is_offered_as_older_while_the_latest_receipt_cannot_be_read(lab):
+    reports = lab.data_dir / "minilm-exports" / "retrieval-development"
+    for digest in ("c" * 64, "d" * 64):
+        (reports / digest).mkdir(parents=True)
+        (reports / digest / "development-report.json").write_text("{}")
+    for receipt in ("not json", '"' + "e" * 64 + '"', "{}"):
+        (reports / "latest.json").write_text(receipt)
+        assert lab.client.get("/api/deletions/minilm-file/older-development-reports").status_code == 404
+        assert lab.client.get("/api/deletions/minilm-file").json() == []
+    (reports / "latest.json").unlink()
+    assert lab.client.get("/api/deletions/minilm-file/older-development-reports").status_code == 404

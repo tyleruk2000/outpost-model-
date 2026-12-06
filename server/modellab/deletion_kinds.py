@@ -211,6 +211,11 @@ def _older_reports(data_dir) -> list[str]:
         latest = json.loads((root / "latest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         latest = None
+    # Only a readable receipt naming a report that is there says which reports a rerun
+    # replaced. Without one, nothing is offered as "older": the newest report may be
+    # among them, and the development page (development_routes._saved) would lose it.
+    if type(latest) is not str or not re.fullmatch(r"[0-9a-f]{64}", latest) or not (root / latest).is_dir():
+        return []
     return sorted(path.name for path in root.iterdir()
                   if re.fullmatch(r"[0-9a-f]{64}", path.name) and path.name != latest)
 
