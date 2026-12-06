@@ -63,3 +63,33 @@ test("grades a private corpus by keyboard, keeps the draft, and saves a new vers
   }
   expect(errors).toEqual([]);
 });
+
+test("a second tab cannot write over grades saved from the first", async ({ browser, request, baseURL }) => {
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  const base = await gradingCorpus(request);
+  const workspace = await (await request.get(`${gradingApi}/${base.bundle_id}/grading`)).json() as { passages: { id: string; family_id: string }[] };
+  const prime = workspace.passages.find(item => item.family_id === "pumps")!.id;
+  const seeded = await request.put(`${gradingApi}/${base.bundle_id}/grading/draft`, { data: { revision: 0, draft: { version: 1, questions: [
+    { id: "draft-tabs", text: "How do I prime the pump?", family_id: "pumps", grades: {} }] } } });
+  expect(seeded.ok(), await seeded.text()).toBeTruthy();
+  const context = await browser.newContext({ baseURL });
+  const [first, second] = [await context.newPage(), await context.newPage()];
+  for (const page of [first, second]) {
+    await page.goto(`/embeddings/${base.bundle_id}?view=grade`);
+    await page.getByRole("checkbox", { name: "Show my private passages in full on this screen.", exact: true }).click();
+    await expect(page.getByRole("list", { name: "Passages to grade" }).getByRole("listitem")).toHaveCount(3);
+  }
+  const cards = (page: typeof first) => page.getByRole("list", { name: "Passages to grade" }).getByRole("listitem");
+  await cards(first).first().focus();
+  await first.keyboard.press("3");
+  await expect(first.getByText(/^Draft saved on this computer/)).toBeVisible();
+  await cards(second).nth(1).focus();
+  await second.keyboard.press("0");
+  await expect(second.getByText("This draft was changed in another tab or window after this one opened it.")).toBeVisible();
+  await expect(second.getByText("Your last change is not saved yet.")).toBeVisible();
+  const kept = await (await request.get(`${gradingApi}/${base.bundle_id}/grading`)).json() as { draft: { questions: { grades: Record<string, number> }[] } };
+  expect(kept.draft.questions[0]!.grades).toEqual({ [prime]: 3 });
+  await second.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(cards(second).first().getByRole("button", { name: "3 · Direct answer", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await context.close();
+});

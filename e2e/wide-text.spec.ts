@@ -290,7 +290,7 @@ test("keeps the embedding grading view within 390 px when text is wider", async 
     .map(item => [item.id, item.family_id === "pumps" ? 3 : 0]));
   const draft = await request.put(`${gradingApi}/${corpus.bundle_id}/grading/draft`, { data: { draft: { version: 1, questions: [
     { id: "draft-wide", text: "How do I prime the brass pump housing before the first long shift of the season?", family_id: "pumps", grades },
-  ] } } });
+  ] }, revision: 0 } });
   expect(draft.ok(), await draft.text()).toBeTruthy();
   await widenText(page);
   await page.setViewportSize({ width: 390, height: 844 });
