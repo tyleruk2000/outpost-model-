@@ -9,6 +9,7 @@ import { stepTitle } from "../microscope/stepLabels";
 import { knowledge } from "./api";
 import { short } from "./Teaching";
 import type { PinnedEncoder, PinnedNative } from "./types";
+import { ApiError } from "../../api/client";
 
 const steps = (run: RunInfo) => [...new Set(run.steps_available ?? [...run.checkpoints, ...(run.snapshots ?? [])])].sort((a, b) => a - b);
 const title = (run: RunInfo) => typeof run.config.name === "string" && run.config.name.trim() ? run.config.name : short(run.id);
@@ -86,7 +87,7 @@ export function ModelPicker(props: Props) {
         </Explained>
       </>}
     </fieldset>
-    {((run?.config.trained_on as { dataset_private?: boolean } | null)?.dataset_private === true || pin.error && !consent) && <Explained id="knowledge.model.consent">
+    {((run?.config.trained_on as { dataset_private?: boolean } | null)?.dataset_private === true || privacyRefusal(pin.error) && !consent) && <Explained id="knowledge.model.consent">
       {control => <label className="kb-check">
         <input {...control} type="checkbox" disabled={disabled || pin.isPending} checked={consent} onChange={event => setConsent(event.target.checked)} />
         I agree to use this saved model if it contains private training material.
@@ -95,4 +96,10 @@ export function ModelPicker(props: Props) {
     {pin.isPending && <Loading label={`Checking the saved ${label.toLowerCase()}`} />}
     {pin.isError && <ErrorState error={pin.error} />}
   </div>;
+}
+
+/** Only a refusal for private training material asks for the agreement (lab-12e); any
+ * other failed pin is shown as it is, with no box that would not change it. */
+function privacyRefusal(error: unknown): boolean {
+  return error instanceof ApiError && (error.code === "private_training_data" || error.code === "embedding_private_confirmation");
 }

@@ -672,3 +672,19 @@ it("reads MiniLM masks and multiplies saved coordinates for the chosen passage",
   await user.selectOptions(select, within(select).getByRole("option", { name: /^2$/ }));
   expect(screen.getByText(/Coordinate 2 multiplies/)).toHaveTextContent("0 × 0.8 = 0");
 });
+
+it.each([
+  ["a privacy refusal", 403, "private_training_data", true],
+  ["the encoder's privacy refusal", 409, "embedding_private_confirmation", true],
+  ["an unrelated failure", 409, "checkpoint_changed", false],
+])("after %s the agreement box is offered only for privacy (lab-12e, status %s, %s)", async (_, status, code, offered) => {
+  const user = userEvent.setup();
+  mount({ ["POST " + base + "/models/pin"]: { status, body: { error: { code, message: "Refused: " + code, hint: null } } } },
+    "/knowledge/searches/" + ids.search);
+  await user.selectOptions(await screen.findByLabelText("Search method"), "scratch_encoder");
+  await user.selectOptions(await screen.findByLabelText("Search encoder run"), "b".repeat(12));
+  await user.click(button("Pin search encoder"));
+  expect(await screen.findByText("Refused: " + code)).toBeVisible();
+  const box = screen.queryByRole("checkbox", { name: "I agree to use this saved model if it contains private training material." });
+  expect(box !== null).toBe(offered);
+});
