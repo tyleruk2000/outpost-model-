@@ -9,6 +9,16 @@ orders the ideas.
 
 After `scripts/start.sh`, on the CPU, with the built-in sample text:
 
+- **A first step for an empty lab.** While the lab holds no dataset and no run, `/`
+  opens **Start here** (`/start`), whose one button opens Datasets with the built-in
+  sample chosen. Once `/start` has been opened, a strip at the top of each screen says
+  "Step n of 6" and links the next action (dataset, tokeniser, the short training run,
+  the run, Explore, Chat) until it is hidden; it is kept in this browser only. The menu
+  is grouped (Start, Make a model, Look closer, Build with models, Practise and
+  reference, Lab) and folds behind a Menu button at 390 px; Train's tabs are in learner
+  order. The short lesson run, Fine-tune a saved model and the Microscope choose the
+  newest suitable dataset, tokeniser or run themselves. Screens that need Ollama's
+  local-only setting say why and give the steps (`components/OllamaLocalOnly`).
 - **Make a model.** Datasets (files and ZIPs, including CSV, JSON lines, JSON and
   Parquet tables read by one chosen column; numbered snapshots of a Notion export, with
   what changed between two; **One format for every source**, a lesson that lines up
@@ -33,6 +43,15 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   kind of model file: [which tool runs which model](which-tool-runs-which-model.md).
 - **Search.** Embeddings (a scratch encoder trained from nothing) and the Knowledge-base
   lab with word search, the scratch encoder and the lab's own GPT as the answer model.
+- **Learn the notes or look them up.** Knowledge-base lab → **Learn or look up**
+  (`/knowledge/learn-or-look-up`) trains a base GPT on practice text the lab writes, then
+  asks seven fixed questions about five authored notes of four arms: a GPT trained on the
+  notes from scratch (A), the base alone (B), the base trained further on the notes (C)
+  and the unchanged base with the best BM25 note in its input (D). One note then changes
+  and C, D and a retrained copy are asked again. One record is saved per run, with every
+  answer's exact input and costs, and no model files; Storage lists and deletes it under
+  Other saved records. A run takes several minutes on the CPU
+  ([learn or look up](concepts/learn-or-look-up.md)).
 - **Worked steps.** Knowledge-base lab → Thinking → **Can a small model learn to show
   its working?** (`/knowledge/thinking/steps`) trains the Tiny GPT on the CPU from the
   same sums written three ways (answer only, worked steps, and dots of the same length as
@@ -221,8 +240,10 @@ the code and its tests, not seen.
   notes snapshot (with only the page text no other snapshot keeps; kept while a dataset
   names it), n-gram models, tokenisers and datasets (each with its earlier refusals, now
   as `deletion_busy` or `deletion_in_use`; their direct `DELETE` routes were removed on
-  6 December), and temporary uploads. Still on their own routes: runs and their
-  snapshots, recorder sessions and knowledge evidence. Delete lab data and retention
+  6 December), temporary uploads and learn-or-look-up comparisons. Still on their own
+  routes: runs, their saved snapshots and recorder sessions are each deleted in one
+  request with no server preview (`DELETE /api/runs/{id}`, `/api/runs/{id}/snapshots`,
+  `/api/recorder/sessions/{sid}`), and knowledge evidence keeps its own preview. Delete lab data and retention
   keep their own protocols on purpose. Qwen example sets and preparations and the GPT-2
   and Qwen model copies cannot be deleted one at a time (they need locked files).
   `TrainingWorker.delete_tokeniser` in `server/modellab/training/worker.py` (with its
@@ -235,6 +256,14 @@ the code and its tests, not seen.
   The lesson uses its authored notes only, not a person's own notes snapshots. Trained
   further on the notes, C and the retrained copy mostly write fragments of them, so
   neither wrote the changed fact in ten measured runs; the guide says why.
+- **The beginner path, partly done.** "Show less by default" is done only on Train →
+  A run of your own (settings, the memory breakdown and code one action away); Agents,
+  One step and Storage still show everything. The glossary-at-first-use check
+  (`content/firstUseTerms.ts`) covers a list of words on the screens whose tests call it,
+  not every glossary term, and skips pictures and tables. There is no bundled second
+  text for fine-tuning; the screen says how to make one. Following the step strip's link
+  leaves focus on the page body when the strip changes step, and the finished strip
+  stays on every screen until it is hidden.
 - **Private corpora.** The passage list of a private embedding corpus still shows each
   passage's first 200 characters without the agreement; the grading view and a whole
   passage need it. Whether the list should need it too is the owner's decision.
@@ -249,8 +278,8 @@ the code and its tests, not seen.
 - **The container image** (`lab-9bu`) and sandbox file writes (`lab-hk`).
 - **The next projects**, in the owner's order: Outpost chat through the lab, notes
   against retrieval and Hub models. Notes against retrieval (learn the notes or look them
-  up) is on its own branch and not merged: its review found that its result depends on
-  the thread count, and its Qwen arms are not built. The browser agent is built as a simulated browser over
+  up) is merged on the lab's own small GPTs; its Qwen arms are not built (above). The
+  browser agent is built as a simulated browser over
   authored pages; a real browser (Playwright, a new download) and any public-internet task
   are not built. Built and merged on 6 December:
   more data sources (Parquet and JSON tables, Notion export snapshots, the One format
@@ -258,8 +287,7 @@ the code and its tests, not seen.
   missing from data sources: a count of the bytes actually read from the drive (macOS
   gives no per-process disk counters; see [storage and timing](storage-and-timing.md)),
   and any live link to a notes service (an export is a snapshot, not a sync).
-- **From the beginner review**, proposed and not yet done: a collapsible menu at 390 px;
-  names instead of hex ids in run and tokeniser pickers; defining nats and perplexity
+- **From the beginner review**, proposed and not yet done: names instead of hex ids in run and tokeniser pickers; defining nats and perplexity
   where they first appear; plain decimals for learning rates; glossary links for the Tiny
   form's terms; the Evaluate table at 390 px. Numbering: layers, blocks, heads, neurons, token
   positions and batch rows count from 0 on every screen through one helper
