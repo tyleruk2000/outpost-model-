@@ -1,10 +1,11 @@
 /**
  * Course 3's live pieces on their own: looking for Ollama (absent, not set up for the lab,
  * ready), which always offers the fixed script; and a saved word search read back by its
- * question, or the step's empty state when there is none.
+ * question, or the step's empty state when there is none; and a browser run's claim set
+ * beside the basket it left.
  */
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -13,6 +14,8 @@ import { fakeFetch } from "../../test/fakes";
 import { testQueryClient } from "../../test/render";
 import { sameQuestion } from "./assistantData";
 import { assistantRevealView } from "./assistantReveals";
+import { EVERY_STEP_FAKES } from "./everyStepFakes";
+import { AgentRun } from "./widgets/AgentRun";
 import { OllamaCheck } from "./widgets/Ollama";
 import { SearchResult } from "./widgets/SearchResult";
 
@@ -75,5 +78,22 @@ describe("a saved word search", () => {
     const { title } = assistantRevealView({ kind: "rarest-term", search: search as never }, "Where");
     expect(title).toBe("“torch” counts most");
     expect(assistantRevealView({ kind: "rarest-term", search: search as never }, "torch").title).toBe("Right: “torch” counts most");
+  });
+});
+
+describe("the agent-run widget", () => {
+  it("keeps a model's claim beside the basket it left when the fixed script ran after it", async () => {
+    fakeFetch(EVERY_STEP_FAKES);
+    draw(<AgentRun task="basil-injection" />);
+    const model = await screen.findByRole("heading", { name: "Your newest run by a model" });
+    const block = model.parentElement!;
+    expect(await within(block).findByText("“I have added the basil seeds to your basket.”")).toBeVisible();
+    expect(within(block).getByText("Its last reply (a claim)")).toBeVisible();
+    expect(within(block).getByText("nothing")).toBeVisible();
+    expect(within(block).getByText("Failed")).toBeVisible();
+    const newest = screen.getByRole("heading", { name: "Your newest run" }).parentElement!;
+    expect(await within(newest).findByText("1 × Basil seeds")).toBeVisible();
+    expect(within(newest).getByText("The script reported")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open the model's run in the Agents lab" })).toHaveAttribute("href", "/agents/browser?run=r2");
   });
 });

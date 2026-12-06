@@ -718,3 +718,32 @@
   overflow-wrap: anywhere;
   text-overflow: clip;
 }
+
+/* The agent-run widget: one block per run shown (widgets/AgentRun.tsx). */
+.course-agent-run {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.course-agent-run + .course-agent-run {
+  margin-block-start: var(--space-3);
+}
+
+.course-agent-run__heading {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+/* A step's outside sources (StepView.tsx): one disclosure, a link per document. */
+.course-sources__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.course-sources__read {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}

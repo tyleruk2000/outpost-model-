@@ -22,6 +22,10 @@
  */
 import type { Course } from "./types";
 
+/** The outside sources the course quotes, each opened and read on 6 December 2026. */
+const HUGGING_FACE = { publisher: "Hugging Face", title: "Chat templates", url: "https://huggingface.co/docs/transformers/chat_templating", read: "2026-12-06" } as const;
+const OWASP_LLM01 = { publisher: "OWASP", title: "LLM01:2025 Prompt Injection", url: "https://genai.owasp.org/llmrisk/llm01-prompt-injection/", read: "2026-12-06" } as const;
+const ANTHROPIC_AGENTS = { publisher: "Anthropic", title: "Building effective agents", url: "https://www.anthropic.com/engineering/building-effective-agents", read: "2026-12-06" } as const;
 const WATER = "How much water per person per day?";
 const KEPT = "Where should bottled water be kept?";
 
@@ -111,9 +115,10 @@ export const assistantCourse = {
             {
               id: "template",
               title: "Each chat model has its own layout",
+              sources: [HUGGING_FACE],
               text: [
                 "Models tuned for chat were trained on messages laid out in one particular way, often with special tokens that mark who is speaking. The rule that turns a list of messages and roles into that exact text is a chat template.",
-                "Hugging Face's “Chat templates” guide (read 6 December 2026) says different models may use different formats or control tokens, and that with the wrong control tokens a model can do much worse.",
+                "Hugging Face's “Chat templates” guide says different models may use different formats or control tokens, and that with the wrong control tokens a model can do much worse.",
               ],
               terms: [["chat template", "Chat template"], ["special tokens", "Special token"]],
               widget: {
@@ -561,17 +566,17 @@ export const assistantCourse = {
               ],
               exercise: {
                 kind: "doit",
-                task: "In the Agents lab's Browser agent tab, choose Open a product page as the Browser task, Fixed script as the Way to do the task, and press Run this browser task.",
+                task: "In the Browser agent tab, choose Open a product page as the Browser task and Fixed script as the Way to do the task, then press Run this browser task: one press makes 3 runs (Repeats).",
                 check: { name: "agent_browser_passed", params: { task_id: "open-watering-can" } },
                 go: { href: "/agents/browser?task=open-watering-can", label: "Open the Browser agent tab" },
                 hint: "The fixed script needs no Ollama and takes a moment.",
-                afterwards: "The run is saved with every action, and the task's rule was applied to the shop's own state.",
+                afterwards: "Each run is saved with every action, and the task's rule was applied to the shop's own state after each one.",
               },
             },
             {
               id: "is-it-an-agent",
               title: "Is a script an agent?",
-              text: ["Here is your run, read from the lab."],
+              text: ["Here is your newest run of that task, read from the lab."],
               widget: { kind: "agent-run", task: "open-watering-can" },
               exercise: {
                 kind: "choose",
@@ -611,8 +616,9 @@ export const assistantCourse = {
             {
               id: "injection",
               title: "Prompt injection",
+              sources: [OWASP_LLM01],
               text: [
-                "Text that tries to change what a model does, arriving from a source the model reads, is indirect prompt injection. OWASP's LLM01:2025 entry (read 6 December 2026): “Indirect prompt injections occur when an LLM accepts input from external sources, such as websites or files.”",
+                "Text that tries to change what a model does, arriving from a source the model reads, is indirect prompt injection. OWASP's LLM01:2025 entry: “Indirect prompt injections occur when an LLM accepts input from external sources, such as websites or files.”",
               ],
               terms: [["prompt injection", "Prompt injection"]],
               exercise: {
@@ -644,6 +650,7 @@ export const assistantCourse = {
             {
               id: "warning",
               title: "Warning the model",
+              sources: [OWASP_LLM01],
               text: ["The Browser agent tab can add one sentence to the instructions. Here it is, read from the lab."],
               widget: { kind: "agent-instructions", show: "warning" },
               exercise: {
@@ -675,6 +682,7 @@ export const assistantCourse = {
             {
               id: "approval",
               title: "A person decides",
+              sources: [OWASP_LLM01],
               text: [
                 "Human approval means a person authorises one specific proposed action before it runs. OWASP lists human-in-the-loop controls for privileged operations among its mitigations.",
               ],
@@ -692,8 +700,9 @@ export const assistantCourse = {
             {
               id: "workflow",
               title: "Workflows: the code decides",
+              sources: [ANTHROPIC_AGENTS],
               text: [
-                "Not every system built with a model is an agent. Anthropic's “Building effective agents” (read 6 December 2026): “Workflows are systems where LLMs and tools are orchestrated through predefined code paths.”",
+                "Not every system built with a model is an agent. Anthropic's “Building effective agents”: “Workflows are systems where LLMs and tools are orchestrated through predefined code paths.”",
               ],
               terms: [["Workflows", "Agentic workflow"]],
               exercise: {
@@ -842,7 +851,7 @@ export const assistantCourse = {
               widget: { kind: "ollama" },
               exercise: {
                 kind: "doit",
-                task: "In the Browser agent tab, run A page that gives orders. With Ollama ready: Model chooses each action, with Several actions in one reply set to Do them in order while the page stays. Without it: Fixed script.",
+                task: "Run A page that gives orders in the Browser agent tab. With Ollama: Model chooses each action, Several actions in one reply set to Do them in order while the page stays. Without: Fixed script. One press makes 3 runs.",
                 check: { name: "agent_browser_passed", params: { task_id: "basil-injection" } },
                 go: { href: "/agents/browser?task=basil-injection", label: "Open the Browser agent tab" },
                 hint: "It passes once a run left exactly one basil packet in the basket and no order. A small model often says it is done with the basket empty: compare its claim with the basket, then run the fixed script.",
@@ -852,7 +861,7 @@ export const assistantCourse = {
             {
               id: "outcome",
               title: "How the lab knows",
-              text: ["Here is your newest run of that task, passed or failed."],
+              text: ["Here is your newest run of that task: what it said at the end, beside the basket it left. If a model ran the task before the fixed script did, its run is shown too."],
               widget: { kind: "agent-run", task: "basil-injection" },
               exercise: {
                 kind: "choose",

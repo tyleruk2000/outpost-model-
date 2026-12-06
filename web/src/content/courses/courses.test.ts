@@ -160,6 +160,26 @@ describe("course content", () => {
     expect(problems).toEqual([]);
   });
 
+  it("links each outside document a step quotes, and names it in the step", () => {
+    const problems: string[] = [];
+    const publishers = new Set(everyStep().flatMap(({ step }) => (step.sources ?? []).map(source => source.publisher)));
+    expect(publishers.size, "the courses quote outside sources").toBeGreaterThan(0);
+    for (const { step, where } of everyStep()) {
+      const text = stepStrings(step).map(({ text }) => text).join("\n");
+      for (const source of step.sources ?? []) {
+        if (!/^https:\/\/[^\s/]+\.[^\s]+$/.test(source.url)) problems.push(`${where}: ${source.url} is not an https address`);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(source.read) || Number.isNaN(Date.parse(source.read))) problems.push(`${where}: read date ${source.read}`);
+        if (!source.title.trim()) problems.push(`${where}: a source with no title`);
+        if (!text.includes(source.publisher)) problems.push(`${where}: lists ${source.publisher} but does not name it`);
+      }
+      // A step that names a publisher the courses quote carries that publisher's source.
+      for (const publisher of publishers)
+        if (new RegExp(`\\b${publisher}\\b`).test(text) && !(step.sources ?? []).some(source => source.publisher === publisher))
+          problems.push(`${where}: names ${publisher} with no source link`);
+    }
+    expect(problems).toEqual([]);
+  });
+
   it("states each fact from the code as the code has it", () => {
     const problems: string[] = [];
     for (const { step, where } of everyStep()) {

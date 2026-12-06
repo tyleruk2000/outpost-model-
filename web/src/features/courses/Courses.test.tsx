@@ -444,3 +444,21 @@ describe("progress", () => {
     expect(reviewSteps(FIRST_COURSE, empty())).toEqual([]);
   });
 });
+
+describe("sources", () => {
+  it("links the outside document a step quotes, one disclosure away, opening outside the lab", async () => {
+    const user = userEvent.setup();
+    lab({ "/api/courses/progress": { body: { courses: {} } }, "POST /api/courses/from-model-to-assistant/steps": { body: empty() } });
+    open("/courses/from-model-to-assistant/injection-and-workflows?step=2");
+    expect(await screen.findByRole("heading", { name: "Prompt injection", level: 2 })).toBeVisible();
+    const link = screen.getByRole("link", { name: "OWASP, “LLM01:2025 Prompt Injection”", hidden: true });
+    expect(link).not.toBeVisible();
+    await user.click(screen.getByText("Source"));
+    expect(link).toBeVisible();
+    expect(link).toHaveAttribute("href", "https://genai.owasp.org/llmrisk/llm01-prompt-injection/");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noreferrer");
+    expect(link).toHaveAccessibleDescription("Opens in a new tab outside the lab.");
+    expect(screen.getByText("6 December 2026")).toHaveAttribute("dateTime", "2026-12-06");
+  });
+});

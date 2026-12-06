@@ -69,7 +69,8 @@ def knowledge_search_done(state, params: SearchParams) -> dict:
             continue
         if same_question(question, params.question):
             return {"passed": True, "says": f"Found your {asked} for “{question}”.", "found": {"kind": "search", "id": item["id"]}}
-    return {"passed": False, "says": f"You have saved {len(method)} {asked} searches, none for “{params.question}”."}
+    count = f"one saved {asked}" if len(method) == 1 else f"{len(method):,} saved searches by {asked}"
+    return {"passed": False, "says": f"No saved {asked} for “{params.question}” yet; you have {count}, for other questions."}
 
 
 class BrowserParams(BaseModel):
@@ -88,6 +89,8 @@ def agent_browser_passed(state, params: BrowserParams) -> dict:
         how = "the fixed script" if run.get("pattern") == "script" else f"the model {run.get('model')}"
         return {"passed": True, "says": f"Found a run by {how} that the shop's own state passed.",
                 "found": {"kind": "agents-run", "id": run["id"], "pattern": run.get("pattern")}}
+    what = "of this browser task" if params.task_id else "by the browser agent"
     if browser:
-        return {"passed": False, "says": f"You have {len(browser)} run(s) of this task, but the shop's state passed none of them."}
-    return {"passed": False, "says": "The agents lab holds no run of this browser task yet."}
+        runs = "one run" if len(browser) == 1 else f"{len(browser):,} runs"
+        return {"passed": False, "says": f"You have {runs} {what}, but the shop's state passed none of them."}
+    return {"passed": False, "says": f"The agents lab holds no run {what} yet."}

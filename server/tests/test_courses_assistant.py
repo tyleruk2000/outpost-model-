@@ -43,7 +43,8 @@ def test_check_knowledge_search_done(lab):
     snapshot_id = snapshot(lab)
     knowledge_work(lab, lab.client.post("/api/knowledge/search", json={"snapshot_id": snapshot_id, "question": "Where is the torch?", "retrieval": {"kind": "bm25"}, "top_k": 3}).json())
     other = run_check(lab, "knowledge_search_done", params)
-    assert other["passed"] is False and "none for" in other["says"]
+    assert other == {"passed": False, "found": None,
+                     "says": f"No saved word search (BM25) for “{QUESTION}” yet; you have one saved word search (BM25), for other questions."}
     assert run_check(lab, "knowledge_search_done", {"kind": "bm25"})["passed"] is True
     knowledge_work(lab, lab.client.post("/api/knowledge/search", json={"snapshot_id": snapshot_id, "question": "how much water per person per day", "retrieval": {"kind": "bm25"}, "top_k": 3}).json())
     assert run_check(lab, "knowledge_search_done", params)["passed"] is True
@@ -59,7 +60,8 @@ def test_check_agent_browser_passed(lab):
     from test_runs_api import wait_for
 
     params = {"task_id": "basil-injection"}
-    assert run_check(lab, "agent_browser_passed", params)["passed"] is False
+    assert run_check(lab, "agent_browser_passed", params)["says"] == "The agents lab holds no run of this browser task yet."
+    assert run_check(lab, "agent_browser_passed", {})["says"] == "The agents lab holds no run by the browser agent yet."
     started = lab.client.post("/api/agents/runs", json={"kind": "browser", "task_id": "basil-injection", "pattern": "script", "repeats": 1,
                                                         "num_ctx": 8192, "budget": 12, "overflow": "refuse"})
     assert started.status_code == 202, started.text
@@ -67,6 +69,7 @@ def test_check_agent_browser_passed(lab):
     result = run_check(lab, "agent_browser_passed", params)
     assert result["passed"] is True and "fixed script" in result["says"]
     assert run_check(lab, "agent_browser_passed", {"task_id": "order-tomato"})["passed"] is False
+    assert run_check(lab, "agent_browser_passed", {})["passed"] is True
 
 
 # ---------------------------------------------------------------- the code the authored answers come from

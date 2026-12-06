@@ -5,9 +5,9 @@
  * where you left off" here, reading a step with no exercise completes it, and each
  * checked answer is saved as right or wrong.
  */
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GlossedText } from "../../components/GlossedText";
-import { stepKind, type Course, type Lesson, type Step } from "../../content/courses/types";
+import { stepKind, type Course, type Lesson, type Source, type Step } from "../../content/courses/types";
 import { stepStrings, termsByString } from "../../content/courses/strings";
 import { stepKey, useRecordStep, type CourseProgress, type StepResult } from "./api";
 import { Choice } from "./exercises/Choice";
@@ -77,6 +77,7 @@ export function StepView({ course, lesson, step, progress, lab, makeHref, review
     <p className="course-step__position">{position}{done ? <span className="course-step__done"> · done</span> : null}</p>
     <h2 id={`step-${step.id}`} ref={heading} tabIndex={-1} className="course-step__title">{step.title}</h2>
     <div className="course-step__text">{step.text.map((_, index) => <p key={index}>{gloss(`text.${index}`)}</p>)}</div>
+    {step.sources && <StepSources sources={step.sources} />}
     {step.widget && <CourseWidget widget={step.widget} lab={lab.lab} labState={lab} where={where} makeHref={makeHref} onRan={onRan} />}
     {exercise && (() => {
       switch (exercise.kind) {
@@ -96,3 +97,20 @@ export function StepView({ course, lesson, step, progress, lab, makeHref, review
     <nav className="course-step__footer" aria-label="Steps">{footer}</nav>
   </article>;
 }
+
+/** The outside documents a step quotes: one disclosure away, each opening in a new tab. */
+function StepSources({ sources }: { sources: readonly Source[] }) {
+  const notice = useId();
+  return <details className="course-details course-sources">
+    <summary>{sources.length === 1 ? "Source" : `Sources (${sources.length})`}</summary>
+    <span id={notice} className="visually-hidden">Opens in a new tab outside the lab.</span>
+    <ul className="course-sources__list">
+      {sources.map(source => <li key={source.url}>
+        <a href={source.url} target="_blank" rel="noreferrer" aria-describedby={notice}>{source.publisher}, “{source.title}”</a>{" "}
+        <span className="course-sources__read">read <time dateTime={source.read}>{readDate(source.read)}</time></span>
+      </li>)}
+    </ul>
+  </details>;
+}
+
+const readDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });

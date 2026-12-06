@@ -120,6 +120,18 @@ export type Widget =
   /** Look for Ollama on this computer: what a model run needs, or the fixed script instead. */
   | { kind: "ollama" };
 
+/** An outside document a step quotes or relies on, linked from the step. */
+export interface Source {
+  /** Who published it, as the step's text names them ("OWASP"). */
+  publisher: string;
+  /** The document's own title. */
+  title: string;
+  /** Its address: https only. */
+  url: string;
+  /** The day it was opened and read for the course, YYYY-MM-DD. */
+  read: string;
+}
+
 export interface Step {
   id: string;
   title: string;
@@ -130,6 +142,8 @@ export interface Step {
   exercise?: Exercise;
   /** Numbers from the code that this step's text states (`facts.ts`). */
   facts?: readonly FactId[];
+  /** Outside documents the step quotes, shown as links under its text. */
+  sources?: readonly Source[];
 }
 
 export interface Lesson {
