@@ -38,7 +38,7 @@ export function SpacePicture({ items, runs, rest = [] }: { items: StorageItem[];
           {archived > 0 && <rect className="space-part__archive" x={start + drawn - archived} y={0} width={archived} height={32} />}
         </g>)}
       </svg>
-      <figcaption className="visually-hidden">Each block is one run, or all the items of one other kind, as wide as its share of the recorded total.</figcaption>
+      <figcaption className="visually-hidden">Each block is one run, all the items of one other kind, or the other files of one folder in the data folder, as wide as its share of the recorded total.</figcaption>
       <ul className="space-legend">
         {blocks.map(({ part, tone }) => <li key={part.key}>
           <span aria-hidden="true" className={`space-swatch space-part--${part.kind} space-part--${tone}`} />
