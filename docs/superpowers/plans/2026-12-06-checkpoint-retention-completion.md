@@ -188,3 +188,56 @@ then close lab-g3c.11 and lab-g3c.
   The preview reports `interrupted_removal`. Tests: `test_retention_startup.py` (a crash simulated by raising a
   `BaseException` at each boundary, not by SIGKILL; step 12 should add the SIGKILL child-process version).
 
+
+## Review of steps 2 to 6 (commits a343d5e..d7a9ca9), and the fixes
+
+An independent review judged the path safe to leave reachable while a data folder is unenrolled. Its findings and
+what was done (6 December 2026, not yet independently reviewed):
+
+- **A damaged record stopped an enrolled lab from starting (must fix).** After an apply interrupted once its intent
+  was written, a damaged `config.json` made `_target` raise `JSONDecodeError`, `KeyError` or `TypeError`, which
+  `settle_at_startup` did not catch. Fixed: `_target` turns a record that is not JSON, lacks its fields or is not an
+  object into the `retention_changed` refusal, and `settle_at_startup` catches every ordinary exception, logs it with
+  its traceback, keeps the bytes and the record and returns "kept". Tests in `test_retention_startup.py`: the lab
+  starts after each of three kinds of damage with the snapshot and the record kept; an unexpected exception is logged
+  and kept.
+- **D5 judged by today's machine, not the run's (must fix).** `retention_check._device` and
+  `retention_continue._require_native_cpu` used `resolve_device` on the current machine, so an "auto" run of 1M to 2M
+  parameters that trained on MPS counted as a CPU run in a process with only the CPU. Fixed:
+  `retention_eligibility.recorded_device_refusal` / `trained_device_refusal` also require the run's own records to
+  name only the CPU: the hardware summary's device (latest session), the device recorded at the latest launch
+  (`status.json` `hardware_device`, written each time a session starts) and every machine sample in
+  `hardware.jsonl` (each session's samples name the MPS or CUDA device they measured). At least one record must name
+  the CPU; none may name anything else; a record that cannot be read refuses. Used by the check route and by the
+  proof (on issue and at every recheck). The summary and launch device are overwritten by each session, so an earlier
+  session on another device is seen only through its samples (taken every two seconds; a session shorter than that
+  may leave none). A full save's own `training_rng.device` is still checked by the CPU worker for the keeper. Runs
+  trained before the lab recorded hardware are refused. Tests in `test_retention_check.py`.
+- **A crash between the move and the receipt left a snapshot stuck (should fix).** Recovery now puts the file back
+  when the stage holds exactly the moved file and no receipt, nothing is at the original name, and the staged file's
+  device, inode, length and modification time still match the intent (no content hash is recorded). The rename is
+  exclusive; the record is cleared after the file is back, then the empty stage is removed. It runs at start-up for
+  either format (it removes nothing, so D4 holds) and from `POST .../retention/settle`, which now returns
+  `{settled, restored}`. For a named location the placed-weights record keeps the file's new change time, as its own
+  publication does, so the lab can still open it. Tests: the `after_move` boundary now restores; local and named
+  restore then a later apply works; a reappeared file and changed staged bytes keep everything; the settle route
+  restores; a full checkpoint is restored at start-up.
+- **Deleting a run with a pending intent blocked retention everywhere (should fix).** `RunStore.delete` and
+  `RunStore.delete_snapshots` (in `training/runs.py`, under the transfer lock they already hold) now refuse with
+  `retention_retirement_pending` while an intent names the run. `training/worker.py` was not changed. Test: both
+  deletes are refused and change nothing; after settling, the run deletes.
+- **`claim` used up a token sent for another run.** It now compares the run first and removes the token only on a
+  match. Test in `test_retention_apply.py`.
+- **Start-up order.** `access.check_data_directory` now runs in `create_app` before the start-up settlement, inside
+  the same `constructing` block; it was the only caller, so this is a pure reordering.
+
+What remains from this review:
+
+- A local run's restored file keeps its old ownership receipt (which names the old change time), so it counts as
+  unregistered and retention keeps it for good. Re-registering it would infer authorship from the file, which
+  `retention_publication` deliberately never does; it needs its own decision.
+- A crash inside the restore, after the file is back but before the record is cleared, leaves a record that no longer
+  matches the file's change time: it is kept for inspection and blocks later removals until cleared by hand. Nothing
+  is lost. A safe way out (clear a record whose file is back with only its change time different) is not built.
+- A damaged intent record refuses every run deletion in the lab, because it cannot say which run it names.
+- The SIGKILL child-process version of the crash tests (step 12).
