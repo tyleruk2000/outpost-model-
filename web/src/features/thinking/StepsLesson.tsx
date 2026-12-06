@@ -93,7 +93,9 @@ function Lesson({ overview }: { overview: StepsOverview }) {
       </li>)}</ol>
       <p className="section__note">Writing the working before the answer is called a <GlossaryTerm term="Scratchpad">scratchpad</GlossaryTerm>.
         Every model gets the same <GlossaryTerm term="Token budget">token budget</GlossaryTerm>: the same number of training updates on
-        batches of the same size, so each reads the same number of characters. A longer line means fewer problems in that budget.</p>
+        batches of the same size, so each reads the same number of characters. A longer line means fewer problems in that budget.
+        An update is one small change to the model’s numbers (its weights) after it reads one batch: 32 windows of 64 characters
+        cut from its training text.</p>
     </section>
 
     <section className="kb-panel" aria-labelledby="steps-result">
@@ -175,7 +177,9 @@ function Result({ record, recorded }: { record: StepsRecord; recorded: boolean }
       ? `Recorded on ${record.recorded_at} on ${record.machine}, Python ${record.python}, PyTorch ${record.torch}, on the CPU, by scripts/record_steps_training.py: not on this computer unless it is that one.`
       : `Trained on this computer’s CPU${record.created_at ? ` on ${formatDate(record.created_at)}` : ""}, PyTorch ${record.torch}.`}
       {" "}Each model: {formatCount(record.steps)} updates of {formatCount(record.settings.batch_size)} windows of{" "}
-      {formatCount(record.settings.block_size)} characters, learning rate {formatLearningRate(record.settings.learning_rate)}, the Train form’s Tiny settings.</p>
+      {formatCount(record.settings.block_size)} characters, learning rate {formatLearningRate(record.settings.learning_rate)}, the Train form’s Tiny settings.
+      {" "}Training took {formatCount(Math.min(...record.arms.map(arm => Math.round(arm.train_seconds))))} to{" "}
+      {formatCount(Math.max(...record.arms.map(arm => Math.round(arm.train_seconds))))} seconds per model{recorded ? " there" : " here"}, on the lab’s clock.</p>
     <SummaryStrip label="Share right on problems never trained on" items={FORMS.map(form => ({
       label: FORM_TITLE[form], value: pct(summary[form].mean),
       detail: `of ${formatCount(checked)} held-back sums right (${range(form)}); it read ${formatCount(seen(form)?.problems_seen ?? 0)} problems in training`,
@@ -195,7 +199,8 @@ function Curve({ record }: { record: StepsRecord }) {
       points: steps.map((step, k) => ({ x: step, y: 100 * arms.reduce((sum, arm) => sum + (arm.curve[k]?.right ?? 0) / (arm.curve[k]?.checked || 1), 0) / arms.length })) };
   });
   return <figure className="steps-figure">
-    <figcaption><strong>Share right as training went on.</strong> Checked every {formatCount(record.arms[0]?.curve[1]?.step ?? 0)} updates on the same
+    <figcaption><strong>Share right as training went on.</strong> One line per way of writing the text; higher is better, and 0% means
+      no sums right. Checked every {formatCount(record.arms[0]?.curve[1]?.step ?? 0)} updates on the same
       held-back problems{record.seeds.length > 1 ? `, the mean over ${formatCount(record.seeds.length)} seeds` : ""}. Measured, not drawn by hand.</figcaption>
     <LineChart series={series} xLabel="Training updates" yLabel="Share right (%)" height={220} />
   </figure>;
