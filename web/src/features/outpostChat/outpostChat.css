@@ -51,7 +51,7 @@
 .oc-reply { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; max-block-size: 10rem; overflow: auto; font-size: var(--text-sm); }
 .oc-figures { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--text-sm); color: var(--ink-2); margin: 0; }
 .oc-figures div { display: flex; gap: var(--space-2); } .oc-figures dd { margin: 0; color: var(--ink-1); font-variant-numeric: tabular-nums; }
-.oc-times { display: block; inline-size: 100%; block-size: auto; }
+.oc-window .oc-times { display: block; inline-size: 100%; max-inline-size: 48rem; block-size: auto; }
 .oc-times text { fill: var(--ink-2); font-size: var(--text-xs); }
 .oc-gap { padding: var(--space-4); border-radius: var(--radius-lg); background: var(--status-warn-wash); display: grid; gap: var(--space-3); }
 @media (max-width: 45rem) { .oc-pair { grid-template-columns: minmax(0, 1fr); } .oc-cell { min-inline-size: 12rem; } }

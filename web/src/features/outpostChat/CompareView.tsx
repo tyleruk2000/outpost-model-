@@ -234,8 +234,8 @@ function TimeChart({ run, set }: { run: Run; set: CaseSet }) {
       </g>)}
     </svg>
     <p className="oc-small">The solid part of each bar is the wait for the first token (reply or thinking text); the pale part is the rest of the reply.
-      Times are the lab’s clock on this Mac for {set.cases.length} cases. Run once each: a second run can be faster or slower, and the first request to a model
-      includes loading it (the Loading figure, which Ollama reports).</p>
+      Times are the lab’s clock on this Mac for {set.cases.length} cases. Each case ran once: another run can be faster or slower. Each total includes any time Ollama spent
+      loading the model for that request, which it reports as the Loading figure.</p>
   </figure>;
 }
 
