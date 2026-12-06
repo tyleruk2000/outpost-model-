@@ -14,6 +14,7 @@ import { formatCount, formatLearningRate } from "../../components/format";
 import { LineChart, type ChartMarker } from "../../components/LineChart";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { TableScroll } from "../../components/TableScroll";
+import { guideHref } from "../guides/guideSlugs";
 import { microscopeSearch, type MicroscopeRoute } from "../microscope/paths";
 import { formatLoss } from "./queries";
 
@@ -180,7 +181,7 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
       </div>
       <dl className="run-chart__reading-key" aria-label="How to read loss">
         <div><dt>Across → training steps</dt><dd>One step updates the model’s numbers once.</dd></div>
-        <div><dt>Lower ↓ smaller prediction penalty</dt><dd>Loss measures the penalty for next-token guesses in nats per token. Read separate tests to judge factual accuracy.</dd></div>
+        <div><dt>Lower ↓ smaller prediction penalty</dt><dd>Loss measures the penalty for next-token guesses in <Link to={guideHref("docs/glossary.md", "nat-nats")}>nats</Link> per token: a next token the model gave a chance p costs −ln p nats, so a sure guess costs 0. Read separate tests to judge factual accuracy.</dd></div>
         <div><dt>Compare the readings</dt><dd>The faint line is the practice-batch loss before its update. Dots measure sampled practice and held-back text after the updates so far, with dropout off.</dd></div>
       </dl>
       <LineChart series={series} xLabel="Step" yLabel={selectedMarkers ? "Loss (nats per token)" : "Loss"} logY={logY}
