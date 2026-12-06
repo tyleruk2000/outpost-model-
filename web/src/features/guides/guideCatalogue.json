@@ -3,6 +3,7 @@
     "title": "Start here",
     "paths": [
       "README.md",
+      "docs/CURRENT-STATE.md",
       "docs/learning-path.md",
       "docs/walkthrough.md",
       "docs/run-a-training-lesson.md",

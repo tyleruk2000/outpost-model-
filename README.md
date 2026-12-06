@@ -26,8 +26,8 @@ for a task.
 | Way | When to choose it |
 | --- | --- |
 | **Directly on your machine** | Recommended on Apple Silicon macOS or Linux. Use `scripts/start.sh`. On a Mac, direct installation gives the lab access to the Apple GPU. [Install and first run](#install-and-first-run) |
-| **In Docker** | Choose a container if you already use Docker and want its own environment and data volume. The lab uses the CPU on a Mac. An NVIDIA GPU is an option on Linux with the GPU override. [Docker guide](docs/docker.md) |
-| **On another machine, used from this one** | Connect to a lab already running on the other machine through an SSH tunnel. On a trusted home network you can also start it in network mode and sign in with its token. [Remote use guide](docs/running-on-another-machine.md) |
+| **In Docker** | Choose a container if you already use Docker and want its own environment and data volume. The lab uses the CPU on a Mac. An NVIDIA GPU is an option on Linux with the GPU override. The image does not yet hold every file chat tuning, the embedding examples and the standard-tools example read, so those may not work in a container (ticket `lab-9bu`). [Docker guide](docs/docker.md) |
+| **On another machine, used from this one** | Connect to a lab already running on the other machine through an SSH tunnel. On a trusted home network you can also start it in network mode and sign in with its token; **Settings → Sign out of this browser** signs that browser out. A proxy that serves the lab over `https://` and forwards plain `http://` is refused. [Remote use guide](docs/running-on-another-machine.md) |
 
 ## Contents
 
@@ -152,7 +152,9 @@ explanations; replaying does not repeat the update. Token-labelled attention tab
 contributes to whom. Feed-forward nodes expose their recorded values; projection
 tables show input × pre-update weight, products, bias and the saved result.
 Choose **Set up starting weights**, then **Initialise**. The saved result comes
-into view. Use **Begin with starting weights** before training to see an actual
+into view. Up to three models saved earlier are linked under **Continue a saved
+model** (**Lesson run** lists them all), and the open model stays in the page
+address, so a reload keeps it. Use **Begin with starting weights** before training to see an actual
 saved weight and open its numerical table.
 Every checkpoint opens in **Learn** and keeps all twenty lessons available.
 **Run one update and capture** opens its matching recording when it finishes,
@@ -308,13 +310,18 @@ Downloaded GPT-2 and custom Qwen browser workflows remain in development.
    common subword pieces and follow the merge replay.
 3. Open **Train**. Choose the dataset and tokeniser, select **Tiny** and
    **Start training**. The preset uses 500 updates. The time depends on the
-   computer, tokeniser and settings.
-4. In **Runs**, watch the loss on training batches and held-out text. Compare
+   computer, tokeniser and settings. Before you start, **Learning-rate
+   schedule, calculated from these settings** draws the rate each step will use.
+4. In **Runs**, watch the loss on training batches and held-out text. Under
+   the loss chart, **What this loss measures** puts the run's first losses
+   beside ln V, the loss of an even guess over its vocabulary. Compare
    samples from two steps. Open a saved step in **Explore**, enter a prompt
    and choose a token.
 5. Use **Walkthrough** to follow the calculation or **Step through** to
-   generate a continuation. In **Chat**, send a short message and inspect
-   the candidates as the reply appears.
+   generate a continuation. In **Chat**, turn on **Inspect reply tokens**,
+   send a short message and read the candidates as the reply appears. Open
+   **Generation speed** under the reply for the times the server recorded
+   while writing it.
 
 One Tiny run with character tokens on the sample generated this continuation:
 
@@ -452,7 +459,7 @@ The second programme recalculates softmax and checks causal rows from exported
 numbers after the server stops.
 
 To follow an existing Chat answer, select a piece under **Explain this reply**
-and choose **Explain this piece in Explore**. Its original message, exact formatted
+and choose **Open this piece in Explore**. Its original message, exact formatted
 prompt and complete reply stay visible. A deliberate calculation uses the saved
 revision and retained input IDs; it does not generate a replacement answer.
 Continue writing through a separately labelled action, or open deeper microscope
@@ -461,7 +468,8 @@ views. Return to the same historical conversation without generating again.
 The bounded receipt stays in this tab for 15 minutes. **Save reply as JSON** keeps
 an explicit portable copy; **Open a saved reply file** reads it locally. Imported
 claims are labelled, and a new model calculation requires current access and the
-matching saved model. **Measure this reply** optionally records CPU phase timings,
+matching saved model. **Measure native inference for new replies**, turned on before
+sending, records CPU phase timings,
 cache status and sampled server-process memory. These process measurements can
 include concurrent work; they are not exclusive per-answer CPU or GPU readings.
 [Follow an actual Chat decision, including a Terminal exercise](docs/follow-a-chat-decision.md).
@@ -1073,18 +1081,25 @@ and portable dataset export.
 | [Datasets](http://127.0.0.1:8321/datasets) | Add text, browse the saved training and validation text, inspect its source and open the pipeline. |
 | [Tokenisers](http://127.0.0.1:8321/tokenisers) | Fit a character, whole-word or byte-pair vocabulary, try your own text and view a page of the dataset as tokens. |
 | [N-gram lab](http://127.0.0.1:8321/ngram) | Count which tokens follow a short history, generate from a saved table and compare it with a GPT on the same held-back targets. [Worked lesson](docs/concepts/ngram-baseline.md) |
-| [Train](http://127.0.0.1:8321/train) | Choose a preset or change settings, then start one run or a paired experiment. |
-| [Runs](http://127.0.0.1:8321/runs) | Read live measurements and samples, compare runs and follow one training step. |
-| [Explore](http://127.0.0.1:8321/explore) | Follow one checkpoint's calculation, switch a component off, score surprise, inspect neurons and step through generation. |
-| [Chat](http://127.0.0.1:8321/chat) | Send a message, inspect an actual token decision and follow its retained input through a saved model. |
+| [Train](http://127.0.0.1:8321/train) | Choose a preset or change settings, see the learning-rate schedule they give before Start, then start one run or a paired experiment. |
+| [Runs](http://127.0.0.1:8321/runs) | Read live measurements and samples, compare the loss with ln V, compare runs and follow one training step. With **Record gradients by layer** on (it is off by default), a run also draws each layer's gradient size at every step. |
+| [Explore](http://127.0.0.1:8321/explore) | Follow one checkpoint's calculation, turn scores into chances by hand, switch a component off, score surprise, inspect neurons and step through generation. |
+| [Model microscope](http://127.0.0.1:8321/microscope) | Open one saved step of a run: its stages, architecture (with each block's feed-forward layer drawn to scale), saved tensors, training data and targets, token frequencies, embedding maps, a prompt and the training debugger. |
+| [Chat](http://127.0.0.1:8321/chat) | Send a message, inspect an actual token decision, read the reply's generation speed and follow its retained input through a saved model. |
 | [Embeddings](http://127.0.0.1:8321/embeddings) | Prepare a searchable corpus, train a scratch encoder, inspect real attention and pooling, replay an update, and compare saved passage rankings. [Corpus lesson](docs/embedding-lab.md) · [Encoder lesson](docs/embedding-training.md) |
-| [Knowledge-base lab](http://127.0.0.1:8321/knowledge) | Inspect word or vector search, compare answers with and without passages, and reopen the exact saved evidence. [Falcon exercise](docs/knowledge-base-lab.md) |
+| [Knowledge-base lab](http://127.0.0.1:8321/knowledge) | Inspect word or vector search, compare answers with and without passages, and reopen the exact saved evidence. [Falcon exercise](docs/knowledge-base-lab.md). **Thinking on and off** asks an installed local Ollama model one fixed question with thinking on and then off, and saves both runs; it needs Ollama. [Thinking models](docs/concepts/thinking-models.md) |
 | [Outpost recorder](http://127.0.0.1:8321/recorder) | Ask a separate offline Outpost a question, inspect the messages sent to local Ollama and compare the reply with Outpost’s citations. [Setup and experiments](docs/outpost-recorder.md) |
-| [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app. |
+| [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app, including the exercises and their hints. |
+| [Tiny laboratory](http://127.0.0.1:8321/tiny-laboratory) and [Coding laboratory](http://127.0.0.1:8321/coding-laboratory) | Make a one-layer model and capture single updates; read and, with the separate runner enabled, step through a small PyTorch program. [Tiny guide](docs/tiny-laboratory.md) · [Coding guide](docs/coding-laboratory.md) |
 | [Downloads and tasks](http://127.0.0.1:8321/downloads) | Track transfers, pause or retry them and see background work. |
 | [Storage](http://127.0.0.1:8321/storage) | Choose file locations, test speed and archive or restore saved weights. |
 | [Map](http://127.0.0.1:8321/map) and [Resources](http://127.0.0.1:8321/resources) | See how an application fits together, distinguish text generation from embedding search, and find exercises and further reading. [Model jobs](docs/screenshots/map-model-jobs-light.png). |
-| [Settings](http://127.0.0.1:8321/settings) | Enable the local chat API, see the Outpost connection steps or preview a data reset. |
+| [Settings](http://127.0.0.1:8321/settings) | Enable the local chat API, see the Outpost connection steps, preview a data reset or, in network mode, sign this browser out. |
+
+Every setting and every button that acts shows a short line saying what it does,
+with a help button that opens the detail. Buttons that only open a view, choose,
+page or move elsewhere are exempt, each with a recorded reason. The list, and how
+it was checked, is in the [settings inventory](docs/settings-inventory.md).
 
 | | |
 | --- | --- |
@@ -1207,6 +1222,9 @@ weights, and tracking-copy timestamps from actual training time.
 
 ## Documentation
 
+- [Current state](docs/CURRENT-STATE.md): one page on what works, what is measured,
+  what needs model files, Ollama or Docker, and what is left.
+- [Learning path](docs/learning-path.md) orders the ideas for someone new to them.
 - [Walkthrough](docs/walkthrough.md) follows a first model and shows the app.
 - [Run the lesson in Terminal](docs/run-a-training-lesson.md) explains the two
   Terminal windows, makes a separate practice dataset and model, and maps its
@@ -1227,6 +1245,8 @@ weights, and tracking-copy timestamps from actual training time.
 - [Clear the lab](docs/data-reset.md) explains the preview and reset scope.
 - [Ollama export experiment](docs/export-for-ollama.md) records what the tested
   runtime did with exported checkpoints.
+- [Settings inventory](docs/settings-inventory.md) lists every control, the help it
+  shows, and what the browser walk of 5 December 2026 reached.
 - [Glossary](docs/glossary.md), [architecture](docs/architecture.md),
   [contributing](CONTRIBUTING.md) and [adding a model kind](docs/adding-a-model-kind.md)
   explain terms and interfaces.
@@ -1246,8 +1266,9 @@ See the [reference guide](docs/resources.md#visual-learning-library).
 
 1. **Deeper look and scratch GPT.** Built in this lab, with tokenisers,
    hand-written training, inspection and text generation.
-2. **Other models and comparison.** Planned. Load or connect to other model
-   runtimes and compare their outputs, supported inspections and costs.
+2. **Other models and comparison.** Partly built. The Knowledge-base lab, its
+   **Thinking on and off** screen and the Outpost recorder talk to a local Ollama.
+   Comparing other runtimes' outputs, inspections and costs is planned.
 3. **A fleet of machines.** Planned. Run jobs on several lab machines and compare
    training and resource measurements.
 4. **Embedding model lab.** Corpus preparation, exact lookup, scratch encoder
@@ -1256,13 +1277,23 @@ See the [reference guide](docs/resources.md#visual-learning-library).
    unchanged offline Outpost worker. Recorded development comparisons expose
    actual encoder and hybrid retrieval results, including their failures and
    judgement coverage. No live Outpost model is replaced.
-5. **Tuning lab.** Planned. Compare full fine-tuning, low-rank adaptation, merges,
-   quantisation and export for serving.
+5. **Tuning lab.** Partly built. **Fine-tune a saved model** continues a lab GPT on
+   new text. **Fine-tune a chat model** trains a LoRA adapter on Qwen3-0.6B with fixed
+   authored examples and needs the model files. Local GPT-2 fine-tuning waits for its
+   acceptance to be re-run and for the owner to activate it. The code for your own
+   Qwen chat examples is in the tree but nothing in the app uses it yet. Merges,
+   quantisation and export for serving are planned.
 6. **Knowledge-base lab.** Compare word, scratch-encoder and verified local
    MiniLM retrieval, plus native or local Ollama answers on manually imported documents. Hybrid search,
    reranking and adaptation comparisons remain future work.
 7. **Agents lab.** Planned. Inspect operations a model can request, how tools
    respond and how a complete task is evaluated.
+
+The next projects, in the order the owner chose on 6 December 2026: thinking models
+(its first screen, **Thinking on and off**, is built), Outpost chat through the lab,
+more data sources in one format, an engineering patterns tab, the agents lab, models
+that are not neural networks, notes against retrieval, Hub models and the model tree,
+and a browser agent last. Everything stays local: no hosted model API is planned.
 
 The [model-kind interface](docs/adding-a-model-kind.md) supports future adapter
 work. The optional [standard-tools example](docs/standard-tools.md) trains
@@ -1291,6 +1322,17 @@ on MPS. This was one short run per device, CPU first, including preparation,
 evaluation and saving; it is not a general benchmark or a measured crossover
 point. A small model can be faster on CPU because accelerator setup and dispatch
 have a cost. Compare your own workload in the hardware and timing panels.
+
+**The Hardware panel shows no GPU busy figure on a Mac.** PyTorch's `torch.mps` gives
+memory counters but no utilisation or temperature, so on Apple's GPU those two are
+shown as not measured. On NVIDIA the lab reads them through `nvidia-smi` when it is
+available.
+
+**Network mode refuses the browser behind an `https://` proxy.** The lab accepts a
+browser request only from a page at the same scheme, name and port the request was
+sent to. A proxy such as Tailscale Serve that receives `https://` and forwards plain
+`http://` fails that check and is not supported. Open the lab's own address and port.
+[Remote use guide](docs/running-on-another-machine.md)
 
 **A run fails on the Mac's GPU (`mps`).** Apple's GPU backend does not implement
 every PyTorch operation. The Tiny check does not cover every model or setting.

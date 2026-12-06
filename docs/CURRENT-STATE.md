@@ -1,0 +1,111 @@
+# Current state of the lab
+
+Where Model lab stands on 6 December 2026: what works, what has been measured, what
+needs files or programs the lab does not ship with, and what is left. The
+[README](../README.md) describes each screen; the [learning path](learning-path.md)
+orders the ideas.
+
+## What works with nothing extra installed
+
+After `scripts/start.sh`, on the CPU, with the built-in sample text:
+
+- **Make a model.** Datasets, Tokenisers (character, whole-word, byte-pair), Train
+  (Tiny, Small and Medium GPT presets, guided experiments, a short training lesson,
+  fine-tuning a saved lab GPT), Runs (live loss, samples, comparison, one step,
+  timeline).
+- **Look inside it.** Explore, the Model microscope, Chat, Follow one example, the
+  Learning path, the Tiny laboratory and the N-gram lab.
+- **Search.** Embeddings (a scratch encoder trained from nothing) and the Knowledge-base
+  lab with word search, the scratch encoder and the lab's own GPT as the answer model.
+- **Read.** Guides holds every reader document in the repository, including the
+  exercises and their hints, and a test fails when one is missing.
+- **Every control explains itself.** Each setting and each button that acts shows a
+  short line and a help button with the detail, from one shared component
+  (`web/src/components/ControlHelp.tsx`). Tests fail when a control has neither an
+  entry nor a recorded exemption. See the [settings inventory](settings-inventory.md).
+
+## What needs something more
+
+| Needs | For |
+| --- | --- |
+| A local [Ollama](https://ollama.com) with a model installed | Knowledge-base lab answers from an Ollama model; **Thinking on and off**; the Outpost recorder |
+| Docker | The Outpost recorder (with Ollama); running Python in the Coding laboratory (also `MODELLAB_CODING_RUNNER=1`) |
+| The MiniLM model files, imported by hand | Adapting a pretrained encoder and MiniLM search ([how](knowledge-base-lab.md)) |
+| The Qwen3-0.6B model files, downloaded from the screen when you ask | **Fine-tune a chat model** past its setup step |
+| GPT-2 sources configured by the operator | Local GPT-2 fine-tuning, which also waits for acceptance (below) |
+| `examples/standard_tools/.venv` | The [standard-tools](standard-tools.md) GPT-2 example outside the app |
+| An Apple or NVIDIA GPU | Training on `mps` or `cuda`; Explore and Chat always run on the CPU |
+
+In a Docker container, chat tuning, the embedding examples and the standard-tools
+example read files the image does not yet include (ticket `lab-9bu`).
+
+## Measured on this machine
+
+Each figure is in the guide named, with its conditions. They are single measurements on
+the owner's Mac, not benchmarks.
+
+- A 100-step Tiny GPT: 1.51 seconds on the CPU, 5.27 seconds on MPS, 30 November 2026
+  ([README](../README.md#troubleshooting)).
+- Recording gradients by layer: the norms alone took about 1.4 per cent of a Tiny step
+  and 1.8 per cent of a Small one on the CPU, 5 December 2026; on a GPU it was not
+  measured ([read the training measurements](read-training-measurements.md#gradients-by-layer-live)).
+- Thinking on and off with `qwen3:0.6b` in Ollama 0.40.16, 6 December 2026
+  ([thinking models](concepts/thinking-models.md)).
+- The guided experiments' recorded results ([experiments](experiments.md)).
+- Every chat reply's speed is measured live from the server's step times; nothing about
+  it is recorded in advance.
+
+## Teaching coverage
+
+Built from the code and from the coverage table of 5 December, updated for this week.
+**Browser** says whether the screen was looked at in a browser this week: the browser
+walk of 5 December ([settings inventory](settings-inventory.md#browser-walk-5-december-2026),
+which checked controls, help and layout, not the truth of the wording) or the beginner
+review of 6 December (eight areas, screenshots at 1440 and 390 px, each followed by an
+independent check of the new text against the code). "Code only" means it was read in
+the code and its tests, not seen.
+
+| Topic | Where it is taught (screen) | What is measured live | What is missing | Browser |
+| --- | --- | --- | --- | --- |
+| Tokenisation | Tokenisers (try it, merge replay, compare); Learning path tokeniser lesson | Your text encoded with a fitted vocabulary; token counts in Compare | Statistics on a dataset are not yet tied to a tokeniser's vocabulary | Yes, beginner review |
+| Embeddings | Explore embeddings panel; Microscope embedding maps; Embeddings lab | Rows read from a saved checkpoint; movement between saves | Map dot labels only on maps of 40 points or fewer | Yes, beginner review |
+| Neural networks | Tiny laboratory; Explore neurons; Microscope Architecture, each block's feed-forward layer drawn to scale; checkpoint lesson's GELU | Tiny activations captured; GPT neuron firing indexed on request; layer shapes and parameter counts from the saved tensors | The Learn-mode stage panels read the same for every run | Tiny, Explore, Architecture view: yes. The feed-forward drawing itself is not named in the review reports |
+| Attention | Explore attention; Microscope prompt inspector | Weights from a checkpoint on your prompt | — | Yes, beginner review |
+| Backpropagation | Runs, One step; gradient norm chart; gradients by layer (off by default, **Record gradients by layer**) | Gradient norm per step; one replayed step; with the switch on, each layer's gradient norm at every step | Raw parameter names on One step have no plain gloss | One step: yes. Live gradients by layer: code only, no live run was watched |
+| Loss functions | Runs, **What this loss measures** and the loss turned back into a chance; Follow stage 13; Microscope prompt and debugger; Tiny by-hand loss; Embeddings training | Cross-entropy per step and per target; the contrastive loss of the embedding lab | Only these two losses. "Nats" is used on the run page before it is defined | Yes, beginner review |
+| GPU infrastructure | Train device choice and memory estimate; Runs, where the time goes; [GPU infrastructure](concepts/gpu-infrastructure.md) | Devices found; training phase times when switched on; the memory estimate is calculated, not measured | Multi-device training is described, not run | Code only this week |
+| GPU use and memory | Header meter; run Hardware panel | Memory on MPS (`torch.mps` counters) and CUDA; utilisation and temperature on NVIDIA through `nvidia-smi` | GPU busy and temperature are never measured on a Mac; the screen says so | Code only this week |
+| Inference | Explore Step through and the cache race; Chat, Explain this reply and playback | Live generation; cache reuse counted and timed | — | Yes, beginner review |
+| Live training and validation loss | Runs, loss chart | Both, while the run trains | Losses compare only between runs on the same data and tokeniser; context length also changes what is measured | Finished run: yes. A run while training: not watched this week |
+| The architecture | Microscope Architecture; Train layer diagram (a character tokeniser's real IDs) | Built from the checkpoint's tensors | — | Yes, beginner review |
+| Attention heatmaps | Explore attention; Microscope saved tensors | From a checkpoint | Tensor heatmap rows are not labelled with their pieces | Yes, beginner review |
+| Token predictions | Explore odds with scores to chances by hand; Chat candidates; Microscope prompt | From a checkpoint | Chat shows a reply's odds only with **Inspect reply tokens** on | Yes, beginner review |
+| Tokens per second | Runs (training, per step); Chat **Generation speed** (per reply) | Training throughput; generation from the server's step times, and on the wall clock when **Measure native inference for new replies** is on | — | Training: yes. Chat replies were seen; the speed panel is not named in the review report |
+| Learning rate and batch size | Train fields with their help; **Learning-rate schedule, calculated from these settings** before Start; guided experiments; Runs learning-rate chart | The learning rate recorded at every step; the preview is calculated by the same `lr_at` the run uses | No guided experiment changes the batch size alone | Yes, beginner review (schedule chart) |
+| Generated text as the model learns | Runs, samples at each evaluation | One sample per evaluation from a fixed seed | — | Finished run page: yes; samples not named in the review report |
+
+## What is left
+
+- **Checkpoint retention.** The code is in the tree with its tests. The Storage page
+  offers only a read-only preview. The check, propose, apply and settle routes refuse a
+  data folder that has not been enrolled by hand, and no agent enrols the owner's. The
+  remaining steps, including the buttons, are in the retention completion plan
+  (`docs/superpowers/plans/2026-12-06-checkpoint-retention-completion.md`).
+- **Your own Qwen chat examples.** The modules are in the tree, tested and not
+  connected: the app registers none of their routes.
+- **Local GPT-2 fine-tuning.** Its source identity changed this week, so its acceptance
+  must be re-run on disposable data and reviewed; the owner then activates it.
+- **The container image** (`lab-9bu`) and sandbox file writes (`lab-hk`).
+- **The next projects**, in the owner's order: thinking models (the first screen is
+  built), Outpost chat through the lab, more data sources, an engineering patterns tab,
+  the agents lab, models that are not neural networks, notes against retrieval, Hub
+  models, and a browser agent.
+- **From the beginner review**, proposed and not yet done: a collapsible menu at 390 px;
+  names instead of hex ids in run and tokeniser pickers; one way of numbering positions
+  (Follow and Targets count from 1, the prompt inspector from 0); defining nats and
+  perplexity where they first appear; plain decimals for learning rates; glossary links
+  for the Tiny form's terms; the Evaluate table at 390 px; a "you are here" index for
+  Explore's long page.
+- **Not seen in a browser by anyone this week:** loading states (too quick to catch),
+  the access page in network mode, anything needing Ollama, Docker, MiniLM, Qwen or
+  GPT-2 files, and a download in progress.
