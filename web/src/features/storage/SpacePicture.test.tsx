@@ -51,3 +51,14 @@ describe("where the space goes", () => {
     expect(screen.queryByRole("figure", { name: /Where the space goes/ })).not.toBeInTheDocument();
   });
 });
+
+describe("stored run rows", () => {
+  beforeEach(fakeEventSource);
+  it("say which text each run trained on, so two runs can be told apart", async () => {
+    fakeFetch({ "/api/storage": { body: { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [items[0]], archive: null, transfers: [] } },
+      "/api/runs": { body: runs } });
+    renderWithApp(<StorageScreen />);
+    const row = await screen.findByRole("group", { name: "GPT run" });
+    expect(await within(row).findByText(/trained on Hen story/)).toBeVisible();
+  });
+});
