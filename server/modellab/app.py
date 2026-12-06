@@ -225,6 +225,9 @@ def create_app(
     data_dir.mkdir(parents=True, exist_ok=True)
     host = retention_host.elect(data_dir)
     with retention_host.constructing(host):
+        if network.enabled and not network.require_access_token:
+            # Checked before an interrupted removal is settled in this folder.
+            access.check_data_directory(data_dir)
         if host is not None:
             # Finish an interrupted snapshot removal; a full checkpoint's waits for the person (D4).
             retention_retire.settle_at_startup(host)
@@ -316,8 +319,6 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         app.add_middleware(retention_host.HostMiddleware, host=host)
         app.state.close_unstarted = lambda: host.close(unstarted=True)
     app.state.network = network
-    if network.enabled and not network.require_access_token:
-        access.check_data_directory(data_dir)
     app.state.access = access.Access(data_dir) if network.enabled and network.require_access_token else None
     app.state.data_dir = data_dir
     app.state.embedding_corpus_lock = Lock()
