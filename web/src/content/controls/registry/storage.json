@@ -134,10 +134,10 @@
   "storage.item.delete": {
    "kind": "action",
    "label": "Confirm deletion",
-   "does": "Permanently deletes the item. For a run: its folder, metrics and saved steps, including those in the archive or on a named location; refused while it trains or waits. For a dataset: its lab-owned files, token files and downloaded payloads, but not original source documents; refused while something uses it. For a tokeniser: its folder; refused while it is training or while any run uses it. For an upload: the uploaded copy; refused while a dataset being made uses it (a finished dataset has its own copy).",
+   "does": "Permanently deletes the run or upload. For a run: its folder, metrics and saved steps, including those in the archive or on a named location; refused while it trains or waits. For an upload: the uploaded copy; refused while a dataset being made uses it (a finished dataset has its own copy). Datasets and tokenisers have their own Delete button with the shared preview instead.",
    "undo": "It cannot be undone.",
    "connectsOut": false,
-   "source": "server/modellab/training/routes.py delete_run; server/modellab/datasets/routes.py remove_dataset; server/modellab/storage_routes.py delete_tokeniser, delete_upload"
+   "source": "web/src/features/storage/StorageItemRow.tsx StoredItem; server/modellab/training/routes.py delete_run; server/modellab/storage_routes.py delete_upload"
   },
   "storage.retention.limit": {
    "kind": "setting",
