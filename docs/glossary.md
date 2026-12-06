@@ -714,6 +714,10 @@ The threads a processor can run at once. Many processors run two on each physica
 core, so they have twice as many hardware threads as cores. The run page's processor
 use counts 100% as every hardware thread busy.
 
+### Held-back problems
+
+Problems a model is checked on that were left out of its training text, so a right answer cannot be a remembered one. In the worked-steps exercise (Knowledge → Thinking on and off → Can a small model learn to show its working?), 300 pairs of numbers, in both orders, are never in any training text, and each model answers 200 of them (`server/modellab/thinking/steps.py`, `split`). See [thinking models](concepts/thinking-models.md#can-a-small-model-learn-to-show-its-working).
+
 ### Held-out documents
 
 Whole documents kept out of the training set for evaluation. The same document, including identical copies under different names, must not appear on both sides of that split. The standard-tools example removes exact duplicates before splitting; the lab's ordinary dataset split instead holds back the end of each file. See [standard tools](standard-tools.md).
@@ -1319,6 +1323,10 @@ The checkpoint lets you inspect those actual starting values and continue traini
 from them. It takes additional disk space. Older runs without a saved step 0 do
 not acquire one retrospectively. See [one training step](concepts/one-training-step.md).
 
+### Scratchpad (worked steps)
+
+Intermediate steps a model writes before its final answer, such as the digits and carries of a column addition. Nye and others trained language models on text that included such steps and called it a scratchpad: "we train Transformers to perform multi-step computations by asking them to emit intermediate computation steps into a 'scratchpad'" ("Show Your Work: Scratchpads for Intermediate Computation with Language Models", 2021, <https://arxiv.org/abs/2112.00114>, read 6 December 2026). The lab's worked-steps exercise trains its Tiny GPT on addition written with and without the steps; see [thinking models](concepts/thinking-models.md#can-a-small-model-learn-to-show-its-working). Related: [chain-of-thought prompting](#chain-of-thought-prompting-chain-of-thought), which asks for steps in the prompt instead of training on them.
+
 ### Schema
 
 The fixed list of columns a table has, with the type of each, such as text or whole number. Every dataset the lab saves has the same schema: `text`, `source`, `doc`, `doc_index`, `position` and `chars` (`server/modellab/datasets/records.py`), so one reader serves every source. See [one training format](concepts/one-training-format.md).
@@ -1559,6 +1567,10 @@ to watch the model learn. See [loss and gradients](concepts/loss-and-gradients.m
 
 One piece of text as the model sees it: a character, a byte, or a run of bytes that
 often go together. See [tokens](concepts/tokens.md).
+
+### Token budget
+
+The number of tokens a model reads in training, kept equal when two ways of training are compared, so a difference is not just more reading. In the lab's worked-steps exercise every model takes the same number of updates on batches of the same size (32 windows of 64 characters), so each reads the same number of characters; a form with longer lines fits fewer problems into that budget (`server/modellab/thinking/steps.py`, `train_arm`).
 
 ### Token embedding (`tok_emb`)
 

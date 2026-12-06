@@ -8,5 +8,20 @@
   "count": 1,
   "reason": "paging",
   "why": "Lists up to 50 more of the saved runs already on this computer, up to 200. It reads saved records only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/thinking/StepsLesson.tsx :: Lesson :: button :: Recorded on the lab’s Mac": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows the fixed result recorded on the lab's Mac, which the server reads from its own file. Nothing is trained."
+ },
+ "web/src/features/thinking/StepsLesson.tsx :: Lesson :: button :: Your runs": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows the person's own saved runs instead of the recorded one. It reads saved records only; nothing is trained."
+ },
+ "web/src/features/thinking/StepsLesson.tsx :: RunChooser :: button :: {formatDate(row.created_at)} , {formatCount(row.seeds.length)} seed {row.seeds.length === 1 ? \"\" : \"s\"} , {formatCount(r": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Chooses which saved run to show. It reads that saved record only; nothing is trained."
  }
 }
