@@ -167,7 +167,8 @@ function Result({ record, recorded }: { record: StepsRecord; recorded: boolean }
   const summary = finals(record);
   const checked = record.arms[0]?.final.checked ?? 0;
   const seeds = record.seeds.length;
-  const range = (form: Form) => seeds > 1 ? `${pct(summary[form].low)} to ${pct(summary[form].high)} over ${formatCount(seeds)} seeds` : "one seed";
+  const range = (form: Form) => seeds <= 1 ? "one seed" : pct(summary[form].low) === pct(summary[form].high)
+    ? `the same in all ${formatCount(seeds)} seeds` : `${pct(summary[form].low)} to ${pct(summary[form].high)} over ${formatCount(seeds)} seeds`;
   const seen = (form: Form) => record.arms.find(arm => arm.form === form);
   return <div className="kb-stack">
     <p className="section__note">{recorded

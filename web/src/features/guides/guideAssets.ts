@@ -31,7 +31,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/knowledge/{dense,lexical,projection,prompts,routes,source,retrieval,native,service,ollama,workflow}.py",
   "../../../../server/modellab/datasets/{build_report,builds,store}.py",
   "../../../../server/modellab/datasets/{extract,formats,one_format,notes_snapshots}.py",
-  "../../../../server/modellab/thinking/{runs,template}.py",
+  "../../../../server/modellab/thinking/{runs,template,steps,steps_runs}.py",
   "../../../../server/modellab/agents/{runner,tools,tasks,team,service,ollama_tools,workflows,durable}.py",
   "../../../../server/modellab/classic/{table,logistic,tree,boosting,scoring,kmeans,linear}.py",
   "../../../../examples/classic_models/{compare.py,test_agreement.py,pyproject.toml}",

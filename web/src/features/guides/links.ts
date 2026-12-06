@@ -14,7 +14,7 @@ const READER_PATHS = new Set(guideGroups.flatMap(group => group.paths));
 const READER_SLUGS = new Set([...READER_PATHS].map(guideSlug));
 const SCREEN_PATHS = [
   "/", ...navItems.map(item => item.path),
-  "/knowledge/changed-note", "/knowledge/thinking", "/agents/team", "/agents/workflows", "/learn/follow",
+  "/knowledge/changed-note", "/knowledge/thinking", "/knowledge/thinking/steps", "/agents/team", "/agents/workflows", "/learn/follow",
   "/ngram", "/ngram/:modelId", "/classic", "/classic/:view",
   "/embeddings/inspect", "/embeddings/evaluate", "/embeddings/:bundleId",
   "/datasets/:id", "/tokenisers/:id", "/train/lesson", "/train/experiments", "/train/fine-tune", "/train/chat-tuning",
