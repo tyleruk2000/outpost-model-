@@ -40,7 +40,8 @@ def _practice_working(state, item_id: str) -> str | None:
     return "The knowledge-base lab is working (a practice search or answer may be reading it)" if state.knowledge.busy() else None
 
 
-register(Kind("practice-attempt", "practice attempt", _practice_listing, working=_practice_working))
+register(Kind("practice-attempt", "practice attempt", _practice_listing, working=_practice_working,
+              staging=(("knowledge_bases", "practice"),)))
 
 
 # ---------------------------------------------------------------- temporary uploads
@@ -97,7 +98,7 @@ def _upload_lock(state, upload_id: str):
 
 
 register(Kind("upload", "temporary upload", _upload_listing, working=_upload_in_use, lock=_upload_lock,
-              catalogue=_upload_catalogue))
+              catalogue=_upload_catalogue, staging=(("uploads",),)))
 
 
 # ---------------------------------------------------------------- shared provenance reading
@@ -187,7 +188,8 @@ def _corpus_catalogue(state) -> list[dict]:
             return rows
 
 
-register(Kind("embedding-corpus", "embedding corpus", _corpus_listing, lock=_corpus_lock, catalogue=_corpus_catalogue))
+register(Kind("embedding-corpus", "embedding corpus", _corpus_listing, lock=_corpus_lock, catalogue=_corpus_catalogue,
+              staging=(("embedding_corpora", "drafts"), ("embedding_corpora", "bundles"))))
 
 
 # ---------------------------------------------------------------- MiniLM exports, ONNX comparisons and reports
@@ -262,7 +264,7 @@ def _minilm_catalogue(state) -> list[dict]:
 
 
 register(Kind("minilm-file", "MiniLM file", _minilm_listing, working=_minilm_working, lock=_transfer_lock,
-              catalogue=_minilm_catalogue))
+              catalogue=_minilm_catalogue, staging=(("minilm-exports",), ("minilm-exports", "retrieval-development"))))
 
 
 def _practice_catalogue(state) -> list[dict]:
@@ -317,7 +319,8 @@ def _thinking_catalogue(state) -> list[dict]:
     return rows
 
 
-register(Kind("thinking-run", "thinking run", _thinking_listing, working=_thinking_working, catalogue=_thinking_catalogue))
+register(Kind("thinking-run", "thinking run", _thinking_listing, working=_thinking_working, catalogue=_thinking_catalogue,
+              staging=(("knowledge_bases", "thinking"),)))
 
 
 # ---------------------------------------------------------------- model trees
@@ -397,4 +400,5 @@ def _tree_catalogue(state) -> list[dict]:
     return rows
 
 
-register(Kind("model-tree", "model tree", _tree_listing, working=_tree_working, catalogue=_tree_catalogue))
+register(Kind("model-tree", "model tree", _tree_listing, working=_tree_working, catalogue=_tree_catalogue,
+              staging=(("model_tree",),)))

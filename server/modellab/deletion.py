@@ -16,9 +16,19 @@ One protocol for the lab's records (ticket lab-hhq.4), in two requests:
    is then renamed to a hidden name in its own folder, so a removal cut short never
    leaves a half-deleted record listed, and removed without following links.
 
+A removal cut short (the lab stopped between the rename and the emptying) leaves a
+`.deleting-confirmed-<32 hex>` entry. Only `remove` makes that name, and only after the
+checks above passed, so the next preview or confirmation, under the same lock as every
+removal, empties exactly those names in the folders the registered kinds remove from
+(`Kind.staging`), following no link (`sweep`). It is the one deletion nobody previews
+again, so it is held to what a confirmed deletion had already renamed for removal.
+
 The same token functions (`issue`, `check`) also serve the routes that keep their own
-listings (Outpost chat case sets and comparisons). Retention's removal of saved steps
-(`training/retention_*`) keeps its own stricter, reviewed protocol and does not use this.
+listings (Outpost chat case sets and comparisons). Two removals keep their own stricter
+protocols and do not use this module: "Delete lab data" (`reset_data.py`: a preview whose
+token expires, a typed confirmation, the whole data folder's known contents) and
+retention's removal of saved steps (`training/retention_*`: enrolment, preview, check,
+proposal, apply and settle, reviewed under lab-g3c.11).
 """
 
 from __future__ import annotations
@@ -27,6 +37,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import stat
 import threading
@@ -51,6 +62,8 @@ _SECRET = secrets.token_bytes(32)
 # One lock for every confirmation made through this module, so two confirmations never
 # remove from the lab's folders at once. A kind may add its own feature lock as well.
 _LOCK = threading.RLock()
+# The name `remove` gives a record before emptying it; `sweep` empties only this name.
+STAGED = re.compile(r"\.deleting-confirmed-[0-9a-f]{32}")
 
 
 # ---------------------------------------------------------------- the token
@@ -180,18 +193,46 @@ def _listing(items: list[Item]) -> list:
 
 
 def remove(data_dir: Path, items: list[Item]) -> None:
-    """Remove each item, in order. Each is first renamed to `.deleting-<random>` in its
+    """Remove each item, in order. Each is first renamed to `.deleting-confirmed-<random>` in its
     own folder (refusing to replace anything there), then removed without following a
     link: a link inside an item is removed as a link, its target is left alone."""
     with Folder.at(data_dir) as root:
         for item in items:
             parent = _open_parent(root, item)
             with parent if parent is not None else nullcontext(root) as holder:
-                staged = f".deleting-{uuid.uuid4().hex}"
+                staged = f".deleting-confirmed-{uuid.uuid4().hex}"
                 holder.rename_exclusive(item.path[-1], holder, staged)
                 holder.fsync(strict=True)
                 holder.remove_folder(staged)
                 holder.fsync(strict=True)
+
+
+def sweep(data_dir: Path) -> list[str]:
+    """Empty the entries a confirmed removal renamed and was cut short before emptying:
+    names matching `STAGED` exactly, in the folders the registered kinds remove from,
+    each a plain file or folder (a link is left alone). Returns their places. Called
+    under `_LOCK`, so a removal in progress is never swept from under itself."""
+    finished = []
+    places = sorted({place for kind in KINDS.values() for place in kind.staging})
+    try:
+        root = Folder.at(data_dir)
+    except (FileNotFoundError, UnsafeFile):
+        return finished
+    with root:
+        for place in places:
+            try:
+                # The same walk as an item's parent: one plain name at a time, no link.
+                holder = _open_parent(root, Item("staging", "", "", (*place, "-")))
+            except (FileNotFoundError, NotADirectoryError, UnsafeFile, LabError):
+                continue
+            with holder:
+                for name in holder.names():
+                    found = STAGED.fullmatch(name) and holder.lstat(name)
+                    if found and (stat.S_ISDIR(found.st_mode) or stat.S_ISREG(found.st_mode)):
+                        holder.remove_folder(name)
+                        finished.append("/".join((*place, name)))
+                holder.fsync()
+    return finished
 
 
 # ---------------------------------------------------------------- kinds of record
@@ -215,6 +256,8 @@ class Kind:
     - `catalogue(state)` optionally lists the records of this kind, for pages that have
       no list of their own.
     - `removed(state, items)` optionally runs after the files are gone (to tell the page).
+    - `staging` names every folder (under the data folder) its items are removed from,
+      so `sweep` can finish a removal there that was cut short.
     """
     name: str
     noun: str
@@ -223,6 +266,7 @@ class Kind:
     lock: Callable[[Any, str], AbstractContextManager] | None = None
     catalogue: Callable[[Any], list[dict]] | None = None
     removed: Callable[[Any, list[Item]], None] | None = None
+    staging: tuple[tuple[str, ...], ...] = ()
 
 
 KINDS: dict[str, Kind] = {}
@@ -258,13 +302,16 @@ def _measured(state: Any, kind: Kind, item_id: str) -> list[Item]:
 def preview(state: Any, name: str, item_id: str) -> dict:
     """List what deleting `item_id` would remove, with sizes and users, and a token."""
     kind = _kind(name)
+    with _LOCK:
+        finished = sweep(state.data_dir)
     items = _measured(state, kind, item_id)
     working = kind.working(state, item_id)
     users = sorted({user for item in items for user in item.used_by})
     return {"kind": name, "id": item_id, "noun": kind.noun, "items": [item.public() for item in items],
             "files": sum(item.files for item in items), "bytes": sum(item.bytes for item in items),
             "used_by": users, "working": working, "blocked": bool(users or working),
-            "token": issue(f"{name}/{item_id}", _listing(items)), "expires_in": TOKEN_SECONDS}
+            "token": issue(f"{name}/{item_id}", _listing(items)), "expires_in": TOKEN_SECONDS,
+            "finished": finished}
 
 
 def _stale(kind: Kind) -> LabError:
@@ -276,6 +323,7 @@ def confirm(state: Any, name: str, item_id: str, token: str) -> dict:
     """Delete exactly what the preview with this token listed, or nothing."""
     kind = _kind(name)
     with _LOCK, (kind.lock(state, item_id) if kind.lock else nullcontext()):
+        sweep(state.data_dir)
         working = kind.working(state, item_id)
         if working:
             raise LabError("deletion_busy", f"{working}, so this {kind.noun} cannot be deleted now.",

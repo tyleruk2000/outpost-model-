@@ -24,7 +24,7 @@ def notes(tmp_path):
                               used_by=tuple(state.users.get(item_id, ())))]
 
     deletion.register(deletion.Kind("test-notes", "note", listing,
-                                    working=lambda state, item_id: state.working))
+                                    working=lambda state, item_id: state.working, staging=(("notes",),)))
     yield state, data, outside
     deletion.KINDS.pop("test-notes")
 
@@ -164,3 +164,38 @@ def test_the_routes_preview_and_confirm(lab, notes):
     done = lab.client.post("/api/deletions/test-notes/a1", json={"token": shown["token"]})
     assert done.status_code == 200 and done.json()["bytes"] == 5
     assert not (lab.data_dir / "notes" / "a1").exists()
+
+
+def test_a_removal_cut_short_is_finished_at_the_next_preview_and_nothing_else_is_touched(notes, monkeypatch, tmp_path):
+    """A confirmed deletion renames the record to `.deleting-confirmed-<32 hex>` before
+    emptying it. If the lab stops between the two, the next preview, under the same lock
+    as every removal, empties exactly such names in the folders the kinds remove from:
+    nothing anyone else named, nothing elsewhere, no link followed."""
+    state, data, outside = notes
+    token = deletion.preview(state, "test-notes", "a1")["token"]
+    real = deletion.Folder.remove_folder
+
+    def cut_short(folder, name):
+        if name.startswith(".deleting-confirmed-"):
+            raise KeyboardInterrupt  # the lab stopped after the rename
+        return real(folder, name)
+
+    monkeypatch.setattr(deletion.Folder, "remove_folder", cut_short)
+    with pytest.raises(KeyboardInterrupt):
+        deletion.confirm(state, "test-notes", "a1", token)
+    monkeypatch.setattr(deletion.Folder, "remove_folder", real)
+    staged = [name for name in os.listdir(data / "notes") if name.startswith(".")]
+    assert len(staged) == 1 and deletion.STAGED.fullmatch(staged[0])
+    # Look-alikes the helper did not make, a link with the helper's name, and the same
+    # name in a folder no kind removes from all stay.
+    (data / "notes" / (".deleting-" + "c" * 32)).mkdir()  # the knowledge store's pattern
+    (data / "notes" / (".deleting-confirmed-" + "d" * 31)).mkdir()  # not exactly 32 hex
+    os.symlink(outside, data / "notes" / (".deleting-confirmed-" + "e" * 32))
+    (data / "elsewhere" / (".deleting-confirmed-" + "f" * 32)).mkdir(parents=True)
+    shown = deletion.preview(state, "test-notes", "b2")
+    assert shown["finished"] == [f"notes/{staged[0]}"]
+    assert sorted(os.listdir(data / "notes")) == sorted([
+        "b2", ".deleting-" + "c" * 32, ".deleting-confirmed-" + "d" * 31, ".deleting-confirmed-" + "e" * 32])
+    assert outside.read_text() == "the owner's file"
+    assert (data / "elsewhere" / (".deleting-confirmed-" + "f" * 32)).is_dir()
+    assert deletion.preview(state, "test-notes", "b2")["finished"] == []

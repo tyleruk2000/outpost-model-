@@ -120,3 +120,10 @@ it("talks to the shared deletion routes with the preview's token", async () => {
   await route.confirm(shown);
   await waitFor(() => expect(sent).toEqual([{ token: "1.abc" }]));
 });
+
+it("says when the preview finished an earlier removal that had been cut short", async () => {
+  draw({ load: async () => ({ ...preview, finished: ["knowledge_bases/practice/.deleting-confirmed-" + "a".repeat(32)] }) });
+  await userEvent.click(screen.getByRole("button", { name: "Delete this attempt" }));
+  const region = await screen.findByRole("region", { name: "Delete this practice attempt?" });
+  expect(region).toHaveTextContent("Before this preview, the lab finished 1 earlier deletion that had been confirmed and then cut short.");
+});

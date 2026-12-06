@@ -469,9 +469,14 @@ without following any link and returns a token: an HMAC-SHA256, keyed with a sec
 chosen when the process started, of the listing and the time it was issued. The
 confirmation lists again under one lock (and the kind's own lock), and deletes only when
 nothing is working on it, the token is under ten minutes old and matches the new listing
-exactly, and nothing uses any item. Each item is renamed to `.deleting-<random>` in its
-own folder, then removed; a link inside is removed as a link. A removal cut short by a
-crash leaves that hidden folder behind, which nothing lists or reads.
+exactly, and nothing uses any item. Each item is renamed to `.deleting-confirmed-<32 hex>`
+in its own folder, then removed; a link inside is removed as a link. A removal cut short
+by a crash leaves that hidden entry behind. The next preview or confirmation of any kind,
+under the same lock as every removal, empties exactly that name in the folders the kinds
+declare (`Kind.staging`), and the preview says how many it finished (`finished`). Only a
+confirmed removal makes the name (the knowledge store's own `.deleting-<32 hex>` and
+anything else are left alone), a link with the name is never followed or removed, and
+nothing outside those folders is looked at.
 
 The kinds today: knowledge practice attempts, temporary uploads, embedding corpora (with
 their grading draft), MiniLM exports, ONNX comparisons and older development reports,
@@ -484,10 +489,11 @@ copies (locked custody), agents and workflow runs, and notes snapshots.
 Outpost chat's case set and comparison deletions use the same token functions with their
 own listings. Not on it yet: runs and their snapshots, datasets, tokenisers and uploads
 from Storage, n-gram models, recorder sessions and knowledge-base evidence keep their own
-routes; Delete lab data keeps its expiring preview and typed phrase; the lab's folder on
-a storage location keeps its totals check (its page uses the shared component).
-Retention's removal of saved steps keeps its own stricter protocol and is deliberately not
-moved.
+routes; the lab's folder on a storage location keeps its totals check (its page uses the
+shared component). Two removals stay on their own stricter protocols on purpose, as the
+helper's docstring says: Delete lab data (`reset_data.py`: an expiring preview of the
+whole data folder and a typed phrase) and retention's removal of saved steps
+(`training/retention_*`: enrolment, preview, check, proposal, apply and settle).
 
 ## Model kinds and adapters
 
