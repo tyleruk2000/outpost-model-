@@ -464,6 +464,24 @@ describe("Chat", () => {
     expect(last?.role === "model" && last.reply.promptIds).toHaveLength(3001);
   });
 
+  it("refuses a reply length beyond the server's limit instead of clamping it, and waits to send", async () => {
+    const requests: ChatRequest[] = [];
+    fakeFetch(routes({ "POST /api/chat": cannedChat(requests) }));
+    renderAt(`/chat?run=${NEW}&step=100`);
+    await userEvent.click(await screen.findByText("Reply settings (optional)"));
+    const length = screen.getByRole("spinbutton", { name: "Maximum new tokens" });
+    expect(length).toHaveValue(100); // the server's default, read from GET /api/limits
+    fireEvent.change(length, { target: { value: "501" } });
+    expect(length).toHaveValue(501);
+    expect(screen.getByRole("alert")).toHaveTextContent("The number of new tokens must be from 1 to 500; the server refuses 501.");
+    fireEvent.change(screen.getByRole("textbox", { name: "Your message" }), { target: { value: "hi" } });
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(screen.getByText("Correct the reply settings above to send.")).toBeInTheDocument();
+    fireEvent.change(length, { target: { value: "500" } });
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    expect(requests).toEqual([]);
+  });
+
   it("posts the whole conversation each time, with the settings and a seed per reply", async () => {
     const requests: ChatRequest[] = [];
     fakeFetch(routes({ "POST /api/chat": cannedChat(requests) }));
@@ -475,7 +493,7 @@ describe("Chat", () => {
     await say("hi");
     await waitFor(() => expect(replyTokens(1)).toEqual(["␣ok", "↵"]));
     expect(liveRegion()).toHaveTextContent("Model: ok");
-    expect(requests[0]).toMatchObject({ run_id: NEW, step: 100, messages: [{ role: "you", text: "hi" }], max_new_tokens: 500, temperature: 1, top_k: null, seed: 5 });
+    expect(requests[0]).toMatchObject({ run_id: NEW, step: 100, messages: [{ role: "you", text: "hi" }], max_new_tokens: 100, temperature: 1, top_k: null, seed: 5 });
 
     await openTeachingTools();
     await say("and you?");
@@ -1227,7 +1245,7 @@ it("keeps the first arm's failure and compares its real first step with the seco
   expect(experimentCard(1).getByRole("button", { name: "Explain this reply" })).toBeEnabled();
 
   await say("Normal chat");
-  expect(requests.at(-1)).toMatchObject({ max_new_tokens: 500, temperature: 1, messages: [{ role: "you", text: "Normal chat" }] });
+  expect(requests.at(-1)).toMatchObject({ max_new_tokens: 100, temperature: 1, messages: [{ role: "you", text: "Normal chat" }] });
   expect(await within(screen.getByRole("region", { name: "Conversation" })).findByRole("button", { name: "Explain this reply" })).toBeVisible();
 });
 

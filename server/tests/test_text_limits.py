@@ -43,6 +43,10 @@ def test_the_gpt2_comparison_prompt_limit_agrees_with_its_pinned_contract():
     assert _compare(KANA * (limit // 3) + "a" * (limit % 3)).prompt
     with pytest.raises(ValidationError):
         _compare(KANA * (limit // 3) + "a" * (limit % 3 + 1))
+    # It counts characters too.
+    assert text_limits.GPT2_COMPARE_PROMPT.characters == limit
+    with pytest.raises(ValidationError):
+        _compare("a" * (limit + 1))
 
 
 @pytest.mark.parametrize("text", ["a" * 4096, KANA * 1365 + "a"])

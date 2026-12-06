@@ -8,12 +8,14 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
 export interface ComposerProps {
   blocked: boolean;
+  /** Why Send must wait (settings out of range, limits not yet read); null: it need not. */
+  held?: string | null;
   streaming: boolean;
   onSend: (text: string) => void;
   onStop: () => void;
 }
 
-export function Composer({ blocked, streaming, onSend, onStop }: ComposerProps) {
+export function Composer({ blocked, held = null, streaming, onSend, onStop }: ComposerProps) {
   const [draft, setDraft] = useState("");
   const helpId = useId();
   const input = useRef<HTMLInputElement | null>(null);
@@ -26,7 +28,7 @@ export function Composer({ blocked, streaming, onSend, onStop }: ComposerProps) 
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (blocked || streaming || draft.trim() === "") return;
+    if (blocked || held || streaming || draft.trim() === "") return;
     onSend(draft);
     setDraft("");
   };
@@ -58,13 +60,13 @@ export function Composer({ blocked, streaming, onSend, onStop }: ComposerProps) 
           </Explained>
         ) : (
           <Explained action="chat.composer.send">
-            {control => <button type="submit" className="button button--primary" {...control} disabled={blocked || draft.trim() === ""}>
+            {control => <button type="submit" className="button button--primary" {...control} disabled={blocked || held !== null || draft.trim() === ""}>
               Send
             </button>}
           </Explained>
         )}
         <span className="field__help" id={helpId}>
-          {streaming ? "The model is writing its reply…" : "Each message is one line of the script, and the whole conversation is sent with every message."}
+          {streaming ? "The model is writing its reply…" : held ?? "Each message is one line of the script, and the whole conversation is sent with every message."}
         </span>
       </div>
     </form>

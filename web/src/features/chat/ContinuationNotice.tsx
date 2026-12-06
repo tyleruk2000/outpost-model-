@@ -30,7 +30,7 @@ export function ContinuationNotice({ datasetName }: { datasetName: string | null
         <li>A new line, the reply limit or Stop ends the reply.</li>
       </ol>
       <p className="chat-notice__text">Using saved weights is called inference. Training changes those weights; chatting here does not teach the model. Select a reply token to inspect the alternatives it could have picked.</p>
-      <p className="chat-notice__text">Replies can write up to 500 tokens by default. This work limit prevents endless generation; it is separate from the context window (how much text the model can read at once). A character token is about one character, not one word. If the limit ends a reply, continue the text in Explore. The retained token ids travel in this tab’s memory. An older reply that lacks ids is identified before its text is cut into tokens again.</p>
+      <p className="chat-notice__text">Replies can write up to the maximum new tokens in the reply settings, 100 unless you change it. This work limit prevents endless generation; it is separate from the context window (how much text the model can read at once). A character token is about one character, not one word. If the limit ends a reply, continue the text in Explore. The retained token ids travel in this tab’s memory. An older reply that lacks ids is identified before its text is cut into tokens again.</p>
       <details className="chat-notice__more">
         <summary>Why it answers like this</summary>
         <ExplainPanel topic="chat_is_continuation" />

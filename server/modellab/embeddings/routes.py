@@ -12,6 +12,7 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import Response
 
 from modellab.errors import LabError
+from modellab.text_limits import EMBEDDINGS_LOOKUP
 from . import store, views
 from .authored import authored_bundle
 from .corpus import (
@@ -91,7 +92,7 @@ Preparation = Annotated[LocalPrepare | PinnedPrepare, Field(discriminator="kind"
 
 
 class ExactInput(Frozen):
-    text: Annotated[str, AfterValidator(lambda text: _utf8_text(text, 128))]
+    text: Annotated[str, AfterValidator(lambda text: _utf8_text(text, EMBEDDINGS_LOOKUP.bytes))]
     split: Split | None = None
 
 

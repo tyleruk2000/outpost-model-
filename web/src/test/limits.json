@@ -1,0 +1,177 @@
+{
+ "generation": {
+  "gpt": {
+   "temperature": {
+    "minimum": 0,
+    "maximum": 100.0,
+    "default": 1.0,
+    "whole": false
+   },
+   "top_k": {
+    "minimum": 0,
+    "maximum": null,
+    "default": null,
+    "whole": true
+   },
+   "seed": {
+    "minimum": 0,
+    "maximum": "9223372036854775807",
+    "default": 0,
+    "whole": true
+   },
+   "max_new_tokens": {
+    "minimum": 1,
+    "maximum": 500,
+    "default": 100,
+    "whole": true
+   },
+   "greedy_below": 0.0001,
+   "top_k_beyond_vocabulary": true
+  },
+  "microscope_sample": {
+   "temperature": {
+    "minimum": 0.0001,
+    "maximum": 100.0,
+    "default": null,
+    "whole": false
+   },
+   "top_k": {
+    "minimum": 1,
+    "maximum": 2048,
+    "default": null,
+    "whole": true
+   },
+   "seed": {
+    "minimum": 0,
+    "maximum": "9223372036854775807",
+    "default": null,
+    "whole": true
+   },
+   "max_new_tokens": {
+    "minimum": 1,
+    "maximum": 8,
+    "default": null,
+    "whole": true
+   },
+   "greedy_below": 0.0001,
+   "top_k_beyond_vocabulary": false
+  },
+  "ngram": {
+   "temperature": {
+    "minimum": 0,
+    "maximum": 100.0,
+    "default": 1.0,
+    "whole": false
+   },
+   "top_k": {
+    "minimum": 0,
+    "maximum": 8192,
+    "default": null,
+    "whole": true
+   },
+   "seed": {
+    "minimum": "-9223372036854775808",
+    "maximum": "18446744073709551615",
+    "default": 0,
+    "whole": true
+   },
+   "max_new_tokens": {
+    "minimum": 1,
+    "maximum": 4096,
+    "default": 256,
+    "whole": true
+   },
+   "greedy_below": 0.0001,
+   "top_k_beyond_vocabulary": true
+  },
+  "ollama": {
+   "temperature": {
+    "minimum": 0,
+    "maximum": 2,
+    "default": null,
+    "whole": false
+   },
+   "top_k": {
+    "minimum": 0,
+    "maximum": 2048,
+    "default": null,
+    "whole": true
+   },
+   "seed": {
+    "minimum": 0,
+    "maximum": 2147483647,
+    "default": null,
+    "whole": true
+   },
+   "max_new_tokens": {
+    "minimum": 1,
+    "maximum": 2048,
+    "default": 256,
+    "whole": true
+   },
+   "greedy_below": null,
+   "top_k_beyond_vocabulary": false
+  },
+  "knowledge": {
+   "temperature": {
+    "minimum": 0,
+    "maximum": 2,
+    "default": 0.0,
+    "whole": false
+   },
+   "top_k": {
+    "minimum": 1,
+    "maximum": 2048,
+    "default": null,
+    "whole": true
+   },
+   "seed": {
+    "minimum": 0,
+    "maximum": 2147483647,
+    "default": 0,
+    "whole": true
+   },
+   "max_new_tokens": {
+    "minimum": 1,
+    "maximum": 2048,
+    "default": null,
+    "whole": true
+   },
+   "greedy_below": null,
+   "top_k_beyond_vocabulary": false,
+   "native_max_new_tokens": 500,
+   "num_ctx": {
+    "minimum": 256,
+    "maximum": 32768,
+    "default": 4096,
+    "whole": true
+   }
+  }
+ },
+ "text": {
+  "prompt": {
+   "bytes": 4096,
+   "characters": null
+  },
+  "ngram_prompt": {
+   "bytes": 4096,
+   "characters": null
+  },
+  "knowledge_question": {
+   "bytes": 8192,
+   "characters": 2048
+  },
+  "gpt2_compare_prompt": {
+   "bytes": 256,
+   "characters": 256
+  },
+  "encoder_text": {
+   "bytes": 1024,
+   "characters": null
+  },
+  "embeddings_lookup": {
+   "bytes": 128,
+   "characters": null
+  }
+ }
+}

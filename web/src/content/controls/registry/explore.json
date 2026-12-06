@@ -112,7 +112,7 @@
    "down": "Below 1 widens the gaps, so the favourite takes more. Below 0.0001 it counts as 0: all the probability goes to the highest score (greedy).",
    "defaultValue": "1, the model's own odds",
    "defaultWhy": "Dividing by 1 leaves the scores unchanged, so the odds are the model's own (server/modellab/model/sampling.py adjust).",
-   "range": "0 to 2 on the slider, in steps of 0.05. The code says the slider \"stops at 2, where most of the change has happened\"; the box beside it goes to 100 (web/src/features/explore/OddsPanel.tsx SLIDER_MAX). A value set in the box above 2 shows the slider at its end.",
+   "range": "0 to 2 on the slider, in steps of 0.05. The code says the slider \"stops at 2, where most of the change has happened\"; the box beside it takes the server's whole range, 0 to 100 (web/src/features/explore/OddsPanel.tsx SLIDER_MAX). A value set in the box above 2 shows the slider at its end.",
    "term": "Temperature",
    "notMeasured": "No repository experiment measures this. The panel shows its effect on this prompt as you change it, calculated on this computer.",
    "source": "web/src/features/explore/OddsPanel.tsx; server/modellab/model/sampling.py adjust (GREEDY_BELOW)"
@@ -125,10 +125,10 @@
    "down": "Concentrates it. 0 (or anything below 0.0001) is greedy: the top token gets 100%.",
    "defaultValue": "1",
    "defaultWhy": "Dividing by 1 leaves the scores unchanged, so the odds are the model's own (server/modellab/model/sampling.py adjust).",
-   "range": "0 to 100, the server's limit (server/modellab/inspect/routes.py InspectRequest). A value outside it, or not a number, is not sent and the odds stay at the last valid one.",
+   "range": "0 to 100, the server's limit (server/modellab/generation_limits.py GPT_LIMITS, read from GET /api/limits). A value outside it, or not a number, stays in the box with a message saying what the server takes; it is not sent, and the odds stay at the last valid one.",
    "term": "Temperature",
    "notMeasured": "No repository experiment measures this. The panel shows its effect on this prompt as you change it, calculated on this computer.",
-   "source": "web/src/features/explore/OddsPanel.tsx setFromNumber; server/modellab/model/sampling.py adjust (MAX_TEMPERATURE)"
+   "source": "web/src/features/explore/OddsPanel.tsx OddsControls; server/modellab/model/sampling.py adjust (MAX_TEMPERATURE); server/modellab/generation_limits.py GPT_LIMITS"
   },
   "explore.odds.top_k": {
    "kind": "setting",
@@ -138,7 +138,7 @@
    "down": "Fewer tokens can be picked. The code says this cuts off the long tail, where one absurd pick can derail what follows. At 1 the pick is always the top token.",
    "defaultValue": "0: every token kept",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: at 0 the odds are the model's own.",
-   "range": "Whole numbers from 0 to the vocabulary size; a fraction is rounded down and a larger number is held at the vocabulary size.",
+   "range": "Whole numbers from 0, with no upper limit (server/modellab/generation_limits.py GPT_LIMITS): any number from the vocabulary size up keeps every token, as the line under the field says. An empty field means 0. A fraction or a negative number stays in the field with a message; it is not sent, and the odds stay at the last valid one.",
    "term": "Top-k",
    "notMeasured": "No repository experiment measures this. The panel shows its effect on this prompt as you change it, calculated on this computer.",
    "source": "web/src/features/explore/OddsPanel.tsx; server/modellab/model/sampling.py adjust (top_k)"
@@ -515,7 +515,7 @@
    "down": "A shorter race, quicker to run.",
    "defaultValue": "20",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "1 to 500, the server's limit for one request (server/modellab/chat/routes.py MAX_NEW_TOKENS). Values outside are held at the nearest end.",
+   "range": "1 to 500, the server's limit for one request (server/modellab/generation_limits.py GPT_LIMITS, read from GET /api/limits). A value outside, or an empty field, stays in the field with a message, and the race waits until it is corrected.",
    "term": "Reply budget",
    "notMeasured": "A length, not a measurement. The race measures each step's time on this computer.",
    "source": "web/src/features/explore/InferenceView.tsx Race"

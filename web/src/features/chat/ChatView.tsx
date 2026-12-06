@@ -11,6 +11,9 @@ import type { RunInfo } from "../../api/types";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { formatCount } from "../../components/format";
 import { GenerationSettings } from "../../components/GenerationSettings";
+import { type GenerationLimits, useLimits } from "../../api/limits";
+import { formatLimit } from "../../components/limits";
+import { WithLimits } from "../../components/WithLimits";
 import { datasetQuery } from "../datasets/queries";
 import { CheckpointPicker } from "../explore/CheckpointPicker";
 import { writeParams } from "../explore/state";
@@ -29,9 +32,16 @@ import { type ChatSettings, useConversation } from "./useConversation";
 import { useOpenChatReceipt } from "./useOpenChatReceipt";
 
 /** Room to count a million replies up from the seed exactly (the server takes up to 2^63 − 1). */
-const MAX_SEED = Number.MAX_SAFE_INTEGER - 1_000_000;
+const SEED_CEILING = {
+  value: Number.MAX_SAFE_INTEGER - 1_000_000,
+  reason: "reply n uses seed + n − 1, and the page must count a million replies on from it exactly.",
+};
 
-const DEFAULTS: ChatSettings = { temperature: 1, topK: 0, seed: 0, maxNewTokens: 500 };
+/** The server's defaults (`GET /api/limits`): Chat asks for what the route itself would choose. */
+function defaults(gpt: GenerationLimits): ChatSettings {
+  return { temperature: Number(gpt.temperature.default), topK: Number(gpt.top_k.default ?? 0), seed: Number(gpt.seed.default),
+    maxNewTokens: Number(gpt.max_new_tokens.default) };
+}
 
 /** `chosen` if it still names a token, else the latest token of the latest reply that has one. */
 function resolve(turns: Turn[], chosen: TokenRef | null): TokenRef | null {
@@ -55,7 +65,11 @@ export interface ChatViewProps {
 
 export function ChatView({ run, runs, step }: ChatViewProps) {
   const [search, setSearch] = useSearchParams();
-  const [settings, setSettings] = useState<ChatSettings>(DEFAULTS);
+  const limits = useLimits();
+  const gpt = limits.data?.generation.gpt;
+  const [chosenSettings, setSettings] = useState<Partial<ChatSettings>>({});
+  const [settingsValid, setSettingsValid] = useState(true);
+  const settings: ChatSettings | null = gpt ? { ...defaults(gpt), ...chosenSettings } : null;
   const [plain, setPlain] = useState(true);
   const consent = usePrivateModelConsent(run.id, runPrivacyWarning(run));
   const conversation = useConversation(run.id, step, consent);
@@ -124,12 +138,17 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
     setChosen(null);
     setHandoffIssue(undefined);
   };
+  // Nothing is sent until the server's limits are known and every setting is within them.
+  const held = !settings ? "Waiting for the server's limits on the reply settings." :
+    !settingsValid ? "Correct the reply settings above to send." : null;
   const send = (text: string) => {
+    if (!settings || held) return;
     setChosen(null);
     setHandoffIssue(undefined);
     conversation.send(text, settings);
   };
   const retry = () => {
+    if (!settings || held) return;
     setChosen(null);
     conversation.retry(settings);
   };
@@ -141,7 +160,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
     : turns.findLastIndex(turn => turn.role === "model");
 
   const replies = replyCount(turns);
-  const seedHelp = `Reply n is drawn with seed + n − 1 (now ${formatCount(settings.seed + replies)} for reply ${formatCount(replies + 1)}), so the same conversation gives the same replies.`;
+  const seedHelp = settings && `Reply n is drawn with seed + n − 1 (now ${formatCount(settings.seed + replies)} for reply ${formatCount(replies + 1)}), so the same conversation gives the same replies.`;
 
   return (
     <div className="chat">
@@ -152,17 +171,21 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
         <details className="chat-notice__more">
           <summary>Reply settings (optional)</summary>
           <p className="field__help">Temperature changes how varied the choices are (0 picks the highest score). Top-k keeps only that many leading choices; 0 keeps all. Seed makes random choices repeatable. Maximum new tokens limits work per reply, not what the model can know.</p>
+          <WithLimits>{({ generation }) => <>
           <div className="chat-controls__settings">
           <GenerationSettings
-            values={settings}
+            values={settings ?? defaults(generation.gpt)}
+            limits={generation.gpt}
             onChange={(changes) => setSettings((current) => ({ ...current, ...changes }))}
-            maxSeed={MAX_SEED}
+            seedCeiling={SEED_CEILING}
             seedHelp={seedHelp}
+            onValidityChange={setSettingsValid}
           />
           </div>
-          <p className="field__help">Up to 500 tokens per reply keeps a model that never writes a new line from running endlessly. With a character tokeniser, 500 tokens are about 500 characters, not 500 words; byte-pair tokens can hold shorter or longer pieces. Stop ends a reply sooner.</p>
+          <p className="field__help">A reply stops after the maximum new tokens ({formatLimit(generation.gpt.max_new_tokens.default ?? 0)} unless you change it; the server takes up to {formatLimit(generation.gpt.max_new_tokens.maximum ?? 0)}), which keeps a model that never writes a new line from running endlessly. With a character tokeniser, a token is one character, not a word; byte-pair tokens can hold shorter or longer pieces. Stop ends a reply sooner.</p>
+          </>}</WithLimits>
           <Explained id="chat.view.measure">
-            {control => <label className="choice"><input {...control} type="checkbox" checked={settings.measureInference ?? false}
+            {control => <label className="choice"><input {...control} type="checkbox" checked={chosenSettings.measureInference ?? false}
               onChange={event => setSettings(current => ({ ...current, measureInference: event.target.checked }))} />
               Measure native inference for new replies
             </label>}
@@ -176,7 +199,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
         </Explained>
       </div>
 
-      <p className="note">This tiny model continues text; it is not a reliable assistant, and chatting does not train it. Replies stop at a new line or after at most 500 tokens (text pieces, not words); you can stop sooner.
+      <p className="note">This tiny model continues text; it is not a reliable assistant, and chatting does not train it. Replies stop at a new line or after the maximum new tokens in the reply settings (text pieces, not words); you can stop sooner.
         {" "}It writes what tended to follow text like yours in its training text, so after a short run a reply can read as scrambled letters, not an answer: "You:" and "Model:" are just more text to it.</p>
 
       {consent.notice}
@@ -208,10 +231,10 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
               explainFocus.current = document.activeElement;
               setExplainRequest(count => count + 1);
             }}
-            onRetry={conversation.streaming || consent.blocked ? null : retry}
+            onRetry={conversation.streaming || consent.blocked || held ? null : retry}
             onContinue={token => openDecision(token, "continue")}
           />
-          <Composer blocked={consent.blocked} streaming={conversation.streaming} onSend={send} onStop={conversation.stop} />
+          <Composer blocked={consent.blocked} held={held} streaming={conversation.streaming} onSend={send} onStop={conversation.stop} />
         </section>
         {!plain ? <CandidatesPanel turns={turns} selection={selection} onOpen={token => openDecision(token, "explore")} /> : null}
       </div>

@@ -47,17 +47,24 @@ PROMPT = TextLimit(4096)
 NGRAM_PROMPT = TextLimit(4096)
 # A Knowledge question (`knowledge/retrieval_types.py Question`).
 KNOWLEDGE_QUESTION = TextLimit(8 * 1024, 2048)
-# The written prompt of a GPT-2 tuning comparison. The route checks it in
+# The written prompt of a GPT-2 tuning comparison: 256 bytes and 256 characters. The route checks it in
 # `fine_tuning/gpt2_contracts.py CompareRequest` and `gpt2_comparison.py`, files pinned
 # by acceptance evidence: they keep their own 256 until they adopt this one, and
 # `tests/test_text_limits.py` checks that the two agree.
-GPT2_COMPARE_PROMPT = TextLimit(256)
+GPT2_COMPARE_PROMPT = TextLimit(256, 256)
+
+# Text read by a scratch encoder (`embeddings/scratch_inspect.py TextInput`).
+ENCODER_TEXT = TextLimit(1024)
+# An exact lookup in a passage bundle (`embeddings/routes.py`).
+EMBEDDINGS_LOOKUP = TextLimit(128)
 
 FIELDS: dict[str, TextLimit] = {
     "prompt": PROMPT,
     "ngram_prompt": NGRAM_PROMPT,
     "knowledge_question": KNOWLEDGE_QUESTION,
     "gpt2_compare_prompt": GPT2_COMPARE_PROMPT,
+    "encoder_text": ENCODER_TEXT,
+    "embeddings_lookup": EMBEDDINGS_LOOKUP,
 }
 
 

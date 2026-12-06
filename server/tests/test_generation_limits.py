@@ -6,6 +6,9 @@ tests check that every route of a kind refuses the same values and accepts the s
 boundaries, so a screen, its explanation and the server cannot disagree.
 """
 
+import json
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -149,3 +152,12 @@ def test_the_ngram_catalogue_advertises_the_same_limits(lab):
 def test_a_temperature_beyond_the_ngram_limit_is_refused_over_http(lab):
     response = lab.client.post(f"/api/ngram/models/{RUN}/continue", json={"text": "a", "temperature": 101})
     assert response.status_code == 422 and response.json()["error"]["code"] == "invalid_request"
+
+
+def test_the_web_tests_copy_of_the_limits_is_the_servers(lab):
+    # `web/src/test/fakes.ts` answers `GET /api/limits` with this copy in every web test.
+    # Regenerate it with: PYTHONPATH=server python -c "import json; from modellab import
+    # generation_limits as g, text_limits as t; print(json.dumps({'generation':
+    # g.advertised(), 'text': t.advertised()}, indent=1))" > web/src/test/limits.json
+    copy = Path(__file__).resolve().parents[2] / "web/src/test/limits.json"
+    assert json.loads(copy.read_text(encoding="utf-8")) == lab.client.get("/api/limits").json()
