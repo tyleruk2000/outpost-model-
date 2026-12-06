@@ -195,11 +195,11 @@ flows:
   how much it looks at each earlier token. Open a head to see its whole pattern. See
   [attention](concepts/attention.md).
 
-  ![Explore's attention panel, with layer 2, head 1 opened](screenshots/explore-attention.png)
+  ![Explore's attention panel, with the second layer's first head opened (shown as layer 2, head 1 when the picture was taken; the screen now counts from 0: layer 1, head 0)](screenshots/explore-attention.png)
 
 - **Layers**: the residual stream's size after each block, and the logit lens: what
   the model would guess if it stopped after each block. In the picture, after `d` the
-  model's answer is a space, and it is already the top guess after block 1. See
+  model's answer is a space, and it is already the top guess after the first block (block 0). See
   [the residual stream](concepts/residual-stream.md).
 
   ![Explore's layers panel: the residual stream and the logit lens](screenshots/explore-layers.png)

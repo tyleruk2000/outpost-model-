@@ -1390,12 +1390,12 @@ Reached: `RunsScreen.tsx:23` `Timeline` → `TimelineBody` → `Scrubber` (`Time
 | Step | range·view (Scrubber) | `features/runs/Scrubber.tsx:141` | client only: which covered step every view shows | first/last covered (`Timeline.tsx:268`) | covered steps, at most 60 (`server/modellab/inspect/timeline.py:44`) | Y | – | – | P | N·g✓ | – | n19 |
 | Prompt | text | `features/runs/Timeline.tsx:172` | `text` for `POST /api/runs/{id}/timeline/attention` (`timelineHelpers.ts:265`) → `server/modellab/inspect/routes.py:284` → `timeline.py:219` | `defaultPrompt(run, preview)` (`Timeline.tsx:264`) | non-empty (`Timeline.tsx:173`); context limit server side | P | – | N | N | N·g✗ | – | n20 |
 | Layer | select | `features/runs/Timeline.tsx:182` | `layer` for the attention row, `timeline.py:265`; checked `timeline.py:200-216` | 0 (`Timeline.tsx:266`) | 0 to n_layer − 1 (shown from 0 since 7 December 2026) | P | N | N | Y | N·g✓ | – | n20 |
-| Head | select | `features/runs/Timeline.tsx:194` | `head`, `timeline.py:265` | 1 (index 0) | 1 to n_head | P | N | N | Y | N·g✓ | – | n20 |
+| Head | select | `features/runs/Timeline.tsx:194` | `head`, `timeline.py:265` | 0 | 0 to n_head − 1 (shown from 0 since 7 December 2026) | P | N | N | Y | N·g✓ | – | n20 |
 | Passage | textarea | `features/runs/TimelineViews.tsx:217` | `text` for `POST …/timeline/surprise` (`timelineHelpers.ts:325`) → `routes.py:306` → `timeline.py:432` | training text's opening, else the default prompt (`Timeline.tsx:267`) | up to 512 tokens (`timeline.py:49,:449-458`), stated (`TimelineViews.tsx:236`) | P | Y | P | Y | N·g✗ | – | n21 |
 
 Notes:
 - n19: Scrubber help is the keyboard handling (`Scrubber.tsx:100-110`); the 60-step thinning is explained in the changed-steps note (`Timeline.tsx:410`) only when the list changes.
-- n20: section lede (`Timeline.tsx:442`) "One head's attention from one token of a prompt, step by step". Nothing beside the fields says which token is followed or that the layers and heads are numbered from 1 here and 0 on the server.
+- n20: section lede (`Timeline.tsx:442`) "One head's attention from one token of a prompt, step by step". Nothing beside the fields says which token is followed. (Since 7 December 2026 the layers and heads are shown from 0, as the server counts them.)
 - n21: H3 `TimelineViews.tsx:236` "Up to 512 tokens: every step reads the whole passage" (cost and limit). "Surprise" has a glossary entry; "passage" and "prompt" do not.
 
 ### Buttons that act

@@ -82,6 +82,11 @@ saved as a file and run in a new Python process. Its output was compared with
 the numbers the panel received from the server, and for the starred rows also
 with the text drawn on the page.
 
+These were recorded when Explore counted token positions, layers, heads and blocks from 1.
+Since 7 December 2026 it counts them from 0, as the code does, so each of those numbers
+is now one less on screen (token 7 is token 6, layer 1 head 1 is layer 0 head 0, block 1
+is block 0); neuron numbers already counted from 0.
+
 | Panel | Program | Worked example: what the screen and the program both gave |
 | --- | --- | --- |
 | Tokens \* | `tokens` | 17 of 64 tokens; chosen token 7 has ID 11, "d" |
