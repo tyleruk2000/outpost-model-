@@ -11,16 +11,18 @@
 import { execFileSync } from "node:child_process";
 import { defineConfig, devices } from "@playwright/test";
 import { initialiseDisposableDataDir } from "./disposable-data.mjs";
+import { e2ePort } from "./e2e-port.mjs";
 
 // Workers reload the config and share the runner's fresh data folder and port.
 const dataDir = initialiseDisposableDataDir();
-process.env.MODELLAB_E2E_PORT ??= execFileSync(process.execPath, [
+// Unset or empty: a spare port. Never 8321 or 8399, never one it cannot read (e2e-port.mjs).
+process.env.MODELLAB_E2E_PORT = e2ePort(process.env.MODELLAB_E2E_PORT, () => execFileSync(process.execPath, [
   "-e",
   // Ask the system for a free port, then let it go for the server to take.
   "const s = require('node:net').createServer(); s.listen(0, '127.0.0.1', () => { console.log(s.address().port); s.close(); });",
 ])
   .toString()
-  .trim();
+  .trim());
 
 const port = process.env.MODELLAB_E2E_PORT;
 const baseURL = `http://127.0.0.1:${port}`;

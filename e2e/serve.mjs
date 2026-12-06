@@ -10,8 +10,11 @@
 import { execFileSync, spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { e2ePort } from "./e2e-port.mjs";
 
 const dataDir = assertDisposableDataDir(process.env.MODELLAB_DATA);
+// The lab's server would fall back to the owner's port 8321 if PORT were empty: refuse first.
+e2ePort(process.env.PORT, () => { throw new Error("PORT is empty: the suite's server needs the spare port playwright.config.ts chose."); }, "PORT");
 if (process.env.MODELLAB_E2E_RETENTION === "1") {
   execFileSync("../server/.venv/bin/python", ["-c",
     "from pathlib import Path; from modellab.retention_admission import enrol; import sys; enrol(Path(sys.argv[1]))",
