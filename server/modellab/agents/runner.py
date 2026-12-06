@@ -62,9 +62,10 @@ class Run:
             self.record["steps"].append(step)
         return step
 
-    def body(self, messages, tool_list=None, *, model=None, stop=None, format=None) -> dict:
-        """The exact chat request: messages, tools and the run's fixed settings."""
-        options = {"num_ctx": self.settings["num_ctx"], "num_predict": NUM_PREDICT, "seed": self.settings["seed"]}
+    def body(self, messages, tool_list=None, *, model=None, stop=None, format=None, seed=None) -> dict:
+        """The exact chat request: messages, tools and the run's fixed settings (a vote sends its own seed)."""
+        options = {"num_ctx": self.settings["num_ctx"], "num_predict": NUM_PREDICT,
+                   "seed": self.settings["seed"] if seed is None else seed}
         if stop:
             options["stop"] = stop
         body = {"model": model or self.record["model"]["name"], "messages": messages, "stream": False,
@@ -79,7 +80,7 @@ class Run:
         return body
 
     # [excerpt: agents_run_call]
-    def call(self, role: str, messages: list[dict], tool_list=None, *, model=None, stop=None, format=None) -> dict:
+    def call(self, role: str, messages: list[dict], tool_list=None, *, model=None, stop=None, format=None, seed=None) -> dict:
         """Send one model call within the budget, save both sides, and return Ollama's message.
 
         ``role`` names who is calling (agent, planner, worker 2, judge...). Each role
@@ -88,7 +89,7 @@ class Run:
         repeated tool requests is stopped."""
         if self.stop.is_set():
             raise Ended("stopped", END_REASONS["stopped"])
-        body = self.body(messages, tool_list, model=model, stop=stop, format=format)
+        body = self.body(messages, tool_list, model=model, stop=stop, format=format, seed=seed)
         with self.lock:
             used = sum(1 for c in self.record["calls"] if c["role"] == role)
             if used >= self.settings["budget"] or len(self.record["calls"]) >= MAX_CALLS:

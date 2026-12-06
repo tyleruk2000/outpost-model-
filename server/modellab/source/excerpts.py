@@ -93,6 +93,11 @@ TITLES: dict[str, str] = {
     "agents_react": "Reading a reason-act-observe reply",
     "agents_team": "A planner, parallel workers, a judge and a single agent",
     "agents_context": "What was in the context of a saved agent call",
+    "workflows_chain": "Prompt chaining with a gate after each call",
+    "workflows_route": "Routing a question to one specialised prompt",
+    "workflows_parallel": "Parallel sections and votes, sent together",
+    "workflows_evaluator": "A generator and an evaluator in a loop, graded by code",
+    "workflows_approval": "Stopping for a person's approval before a side effect",
 }
 
 REQUIRED: list[str] = list(TITLES)

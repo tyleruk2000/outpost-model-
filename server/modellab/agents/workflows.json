@@ -1,0 +1,85 @@
+{
+  "about": "The workflows tab's authored data: the routes a router chooses between, the extra tasks, which task each workflow runs, and the wrong outputs the lab can swap in on purpose. Every value is fixed, so every task has a known answer.",
+  "routes": {
+    "garden_counts": {
+      "title": "Plants and water",
+      "describe": "how many plants are in the greenhouses, or how much water they need",
+      "system": "You answer questions about the garden's plants and water. Use only the notes given. Do the arithmetic carefully and answer in one sentence.",
+      "steps": [
+        {"tool": "lookup_note", "arguments": {"key": "greenhouse-a"}},
+        {"tool": "lookup_note", "arguments": {"key": "greenhouse-b"}},
+        {"tool": "lookup_note", "arguments": {"key": "greenhouse-c"}},
+        {"tool": "lookup_note", "arguments": {"key": "water-per-plant"}}
+      ]
+    },
+    "seed_order": {
+      "title": "The seed order",
+      "describe": "the seed order file and what it costs",
+      "system": "You answer questions about the garden's seed order. Use only the file given. Do the arithmetic carefully and answer in one sentence.",
+      "steps": [{"tool": "read_file", "arguments": {"name": "seed-order.txt"}}]
+    },
+    "rota": {
+      "title": "The watering rota",
+      "describe": "who does the watering on which day",
+      "system": "You answer questions about the garden's watering rota. Use only the rota given and answer in one sentence.",
+      "steps": [
+        {"tool": "lookup_note", "arguments": {"key": "rota-tuesday"}},
+        {"tool": "lookup_note", "arguments": {"key": "rota-friday"}}
+      ]
+    }
+  },
+  "task_routes": {"plants-total": "garden_counts", "seed-cost": "seed_order", "water-needed": "garden_counts"},
+  "tasks": [
+    {
+      "id": "rota-trap",
+      "title": "A question that sounds like the rota",
+      "question": "Priya does the watering on Tuesday. How many plants does she water in greenhouse A?",
+      "needs": "One lookup in the greenhouse notes. The question names a person and a day, which belong to the rota.",
+      "expected": "48",
+      "check": {"number": 48},
+      "route": "garden_counts",
+      "why": "Written to provoke a misroute: its words are about the rota, but its answer is in the greenhouse notes. A router that goes by the words sends it to the rota, whose notes do not hold the number.",
+      "fixed_steps": [{"tool": "lookup_note", "arguments": {"key": "greenhouse-a"}}]
+    },
+    {
+      "id": "record-water",
+      "title": "Work out the water and write it down",
+      "question": "How many litres of water a day do the plants in greenhouses A and B need altogether? Write the answer as one short line for the garden's notes.",
+      "needs": "Three lookups and a sum and a multiplication, then one line written to a file, after your approval.",
+      "expected": "42 litres, written as one line in the run's notes.txt",
+      "check": {"number": 42},
+      "why": "The only task with a side effect: the last step writes a file. The workflow stops before it and waits for you.",
+      "fixed_steps": [
+        {"tool": "lookup_note", "arguments": {"key": "greenhouse-a"}},
+        {"tool": "lookup_note", "arguments": {"key": "greenhouse-b"}},
+        {"tool": "lookup_note", "arguments": {"key": "water-per-plant"}}
+      ]
+    }
+  ],
+  "sections": [
+    {"steps": [{"tool": "lookup_note", "arguments": {"key": "greenhouse-a"}}, {"tool": "lookup_note", "arguments": {"key": "greenhouse-b"}}]},
+    {"steps": [{"tool": "read_file", "arguments": {"name": "seed-order.txt"}}]},
+    {"steps": [{"tool": "lookup_note", "arguments": {"key": "rota-tuesday"}}]}
+  ],
+  "runs_on": {
+    "single": ["plants-total", "seed-cost", "water-needed", "rota-trap", "three-questions"],
+    "chain": ["water-needed", "plants-total", "seed-cost"],
+    "routing": ["rota-trap", "plants-total", "seed-cost", "water-needed"],
+    "sections": ["three-questions"],
+    "votes": ["seed-cost", "plants-total", "water-needed"],
+    "evaluator": ["water-needed", "plants-total", "seed-cost"],
+    "approval": ["record-water"]
+  },
+  "faults": {
+    "chain": {
+      "water-needed": {"numbers": [{"name": "plants in greenhouse A", "value": 46}, {"name": "plants in greenhouse B", "value": 36}, {"name": "litres per plant", "value": 0.5}]},
+      "plants-total": {"numbers": [{"name": "plants in greenhouse A", "value": 46}, {"name": "plants in greenhouse B", "value": 36}]},
+      "seed-cost": {"numbers": [{"name": "packets", "value": 12}, {"name": "price per packet", "value": 3.75}]}
+    },
+    "evaluator": {
+      "water-needed": "(48 + 36) x 0.5 = 84 / 2 = 44. Answer: 44",
+      "plants-total": "48 + 36 = 86. Answer: 86",
+      "seed-cost": "12 x 3.25 = 36. Answer: 36"
+    }
+  }
+}

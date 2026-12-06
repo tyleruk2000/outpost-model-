@@ -1688,7 +1688,12 @@ export type ExcerptName =
   | "agents_tool_loop"
   | "agents_react"
   | "agents_team"
-  | "agents_context";
+  | "agents_context"
+  | "workflows_chain"
+  | "workflows_route"
+  | "workflows_parallel"
+  | "workflows_evaluator"
+  | "workflows_approval";
 
 /** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
 export interface TraceRequest {

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import tasks, tools
+from . import tasks, tools, workflows
 from .runner import END_REASONS, MAX_CALLS, NUM_PREDICT, PATTERNS, react_prompt
 from .service import CONTEXT_CHOICES, LISTED, MAX_REPEATS, AgentsLab
 from .team import JUDGE_RUBRIC, MAX_WORKERS
@@ -21,9 +21,10 @@ router = APIRouter(prefix="/api/agents")
 class StartRequest(BaseModel):
     """One batch: a pattern (or the team) on a task, with one installed model, repeated."""
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["pattern", "team"]
+    kind: Literal["pattern", "team", "workflow"]
     task_id: str = Field(default="three-questions", min_length=1, max_length=40, pattern="^[a-z-]+$")
-    pattern: Literal["fixed", "tool_loop", "react", "plan_execute"] | None = None
+    pattern: Literal["fixed", "tool_loop", "react", "plan_execute",
+                     "single", "chain", "routing", "sections", "votes", "evaluator", "approval"] | None = None
     model: str = Field(min_length=3, max_length=256)
     digest: str = Field(pattern=r"^(?:sha256:)?[a-f0-9]{64}$")
     judge_model: str | None = Field(default=None, min_length=3, max_length=256)
@@ -31,6 +32,15 @@ class StartRequest(BaseModel):
     num_ctx: int
     budget: int = Field(ge=1, le=12)
     overflow: Literal["refuse", "cut"]
+    votes: int = 3
+    rounds: int = Field(default=3, ge=1, le=workflows.MAX_ROUNDS)
+    fault: bool = False
+
+
+class Decision(BaseModel):
+    """The person's answer at an approval point."""
+    model_config = ConfigDict(extra="forbid")
+    approve: bool
 
 
 def _lab(request: Request) -> AgentsLab:
@@ -46,7 +56,11 @@ def overview(request: Request, runs: Annotated[int, Query(ge=1, le=500)] = LISTE
         "team_task": tasks.team_task(), "tools": tools.definitions(), "verdicts": tools.VERDICTS,
         "patterns": PATTERNS, "end_reasons": END_REASONS, "react_prompt": react_prompt(), "judge_rubric": JUDGE_RUBRIC,
         "limits": {"repeats": MAX_REPEATS, "context_choices": list(CONTEXT_CHOICES), "num_predict": NUM_PREDICT,
-                   "max_calls": MAX_CALLS, "max_workers": MAX_WORKERS},
+                   "max_calls": MAX_CALLS, "max_workers": MAX_WORKERS, "max_parallel": workflows.MAX_PARALLEL,
+                   "vote_choices": list(workflows.VOTE_CHOICES), "max_rounds": workflows.MAX_ROUNDS,
+                   "note_chars": workflows.MAX_NOTE_CHARS},
+        "workflows": workflows.WORKFLOWS, "workflow_tasks": workflows.all_tasks(), "routes": workflows.routes(),
+        "router_prompt": workflows.router_prompt(),
         "notes": tools.notes()["notes"], "private_keys": sorted(tools.notes()["private"]), "files": list(tools.files()),
         "runs": listed, "runs_total": total, "active": _lab(request).progress(),
     }
@@ -79,6 +93,18 @@ def stop(request: Request):
 def record(run_id: str, request: Request):
     """One saved run, exactly as recorded: calls, steps, answer and check."""
     return _lab(request).record(run_id)
+
+
+@router.post("/runs/{run_id}/approval")
+def approval(run_id: str, body: Decision, request: Request):
+    """Approve or reject the action a workflow run is waiting on. Never runs it twice."""
+    return _lab(request).decide(run_id, body.approve)
+
+
+@router.get("/runs/{run_id}/note")
+def note(run_id: str, request: Request):
+    """The line an approved run wrote to its own notes file, read back from the file."""
+    return {"text": _lab(request).note(run_id)}
 
 
 @router.get("/runs/{run_id}/calls/{number}/context")
