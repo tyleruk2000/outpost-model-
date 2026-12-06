@@ -298,6 +298,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         await stop_owned(neurons.stop_building, data_dir, bus=app.state.bus)
         # A dataset still downloading stops at its next chunk and is marked interrupted.
         await stop_owned(store.stop_building, data_dir)
+        await stop_owned(app.state.qwen_preparation.close)
         await stop_owned(gpt2_services.close_services, app.state.gpt2_assets, app.state.gpt2_jobs)
         await stop_owned(_close_chat_assets, app.state.chat_assets)
         # A download stops where it is and carries on from its partial file next time.
@@ -371,6 +372,14 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.gpt2_assets, app.state.gpt2_jobs = gpt2_services.open_services(
         data_dir, app.state.worker, app.state.bus, host=host, acceptance=acceptance)
     app.state.gpt2_runs = app.state.worker.gpt2_runs
+    # Own Qwen chat examples: checking, saving and the template view work everywhere;
+    # preparation starts sandboxed tokeniser processes, so it exists only behind the
+    # owner's switch in a disposable practice lab (modellab/fine_tuning/qwen_activation.py).
+    from modellab.fine_tuning import qwen_activation
+    from modellab.fine_tuning.qwen_data import ExamplesService
+    app.state.qwen_examples = ExamplesService(app.state.worker)
+    app.state.qwen_preparation = qwen_activation.open_service(
+        data_dir, app.state.worker, app.state.qwen_examples, network=network, host=host)
     if acceptance is not None:
         from modellab.fine_tuning.gpt2_activation import AcceptanceLoopbackMiddleware
         app.add_middleware(AcceptanceLoopbackMiddleware, authority=acceptance)
@@ -406,6 +415,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     store.fail_interrupted_builds(data_dir, app.state.downloads)
     # The tasks list keeps up with the progress events of the lab's background work.
     app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker, app.state.recorder, app.state.knowledge, app.state.gpt2_jobs)
+    app.state.tasks.qwen_preparation = app.state.qwen_preparation
     app.state.bus.listen(app.state.tasks.listen)
     registry.register_builtin()
     # Read the code excerpts now, so a broken region fails here, not on a request.
@@ -432,6 +442,9 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(runs_routes.router)
     app.include_router(gpt2_routes.router)
     app.include_router(gpt2_run_routes.router)
+    from modellab.fine_tuning import qwen_prepare_routes, qwen_routes
+    app.include_router(qwen_routes.router)
+    app.include_router(qwen_prepare_routes.router)
     app.include_router(native_fine_tuning_router)
     app.include_router(chat_assets_routes.router)
     app.include_router(chat_run_routes.router)

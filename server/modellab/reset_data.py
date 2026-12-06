@@ -41,6 +41,10 @@ COLLECTIONS = {
     "gpt2-work": "GPT-2 product job and worker records",
     "gpt2-assets": "Owned GPT-2 model copies and admission evidence",
     "gpt2-preparations": "Owned GPT-2 prepared lesson inputs",
+    "qwen-examples": "Your own Qwen chat examples: the uploaded file, its checked rows and their permission records",
+    "qwen-examples-work": "Interrupted uploads of own Qwen chat examples",
+    "qwen-prepare-work": "Own-example Qwen preparation jobs under way or not yet archived, with their custody records",
+    "qwen-preparations": "Prepared own Qwen chat examples: token IDs, pieces and labels made from your private examples",
     "qwen-prepare-archive": "Finished own-example Qwen preparation records, including token IDs made from your private examples",
     "minilm-work": "Interrupted MiniLM working files",
     "minilm-exports": "Local MiniLM inference exports",
@@ -171,6 +175,9 @@ def _assert_idle(state):
 
     assert_jobs_settled(state.data_dir)
 
+    preparation = getattr(state, "qwen_preparation", None)
+    if preparation is not None and preparation.active():
+        raise busy()
     if (state.worker.work_status()[2] or (getattr(state, "gpt2_jobs", None) is not None and state.gpt2_jobs.active()) or state.chat_assets.busy() or state.chat_runs.busy
             or active_session_count(state.data_dir) or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
             or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied):
@@ -280,6 +287,9 @@ def reset(body: ResetRequest, request: Request):
                 deletion_started = True
                 from modellab.fine_tuning import gpt2_services
                 gpt2_services.close_services(state.gpt2_assets, state.gpt2_jobs)
+                # Releases the preparation folder lock; reopened below on the empty folder.
+                if getattr(state, "qwen_preparation", None) is not None:
+                    state.qwen_preparation.close()
                 for entry in entries:
                     path = root / entry["path"]
                     if path.is_symlink() or not path.is_dir():
@@ -307,6 +317,13 @@ def reset(body: ResetRequest, request: Request):
                 acceptance=state.gpt2_assets.executor.acceptance)
             state.gpt2_runs = state.worker.gpt2_runs
             state.tasks.gpt2_jobs = state.gpt2_jobs
+            if getattr(state, "qwen_preparation", None) is not None:
+                from modellab.fine_tuning import qwen_activation
+                from modellab.fine_tuning.qwen_data import ExamplesService
+                state.qwen_examples = ExamplesService(state.worker)
+                state.qwen_preparation = qwen_activation.open_service(
+                    state.data_dir, state.worker, state.qwen_examples, network=state.network, host=host)
+                state.tasks.qwen_preparation = state.qwen_preparation
         state.downloads.start_scheduler()
         state.bus.publish({"type": "lab.reset"})
     except Exception as error:

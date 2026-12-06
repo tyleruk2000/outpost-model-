@@ -445,3 +445,35 @@ test("keeps the shared deletion question, Storage's other saved records and the 
   await check("temporary upload deletion question");
   expect(wide).toEqual([]);
 });
+
+test("keeps own Qwen chat examples, their refusals, template text and saved rows within 390 px when text is wider", async ({ page, request }) => {
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  const row = (id: string, family: string, split: string, extra: Record<string, unknown> = {}) => JSON.stringify({
+    id, family, split, system: "Answer only from the harbour passage, in one short sentence.",
+    passages: [{ marker: "1", text: "The northern breakwater lighthouse flashes green every four seconds through the night." }],
+    question: `How often does the ${id} light flash?`, reference: "Every four seconds.", ...extra });
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.goto("/train/fine-tune?origin=qwen");
+  await expect(page.getByRole("heading", { name: "Prepare your own chat examples for Qwen", exact: true })).toBeVisible();
+  await check("own Qwen examples, empty, with preparation unavailable");
+  const box = page.getByLabel("Examples (JSON Lines)", { exact: true });
+  await box.fill([row("north-light", "north", "train"), row("again-light", "north", "final"),
+    row("marker-light", "marker", "train", { system: "Use <|im_start|> here." }), row("east-light", "east", "validation"), row("west-light", "west", "final")].join("\n"));
+  await page.getByRole("button", { name: "Check examples", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "2 problems to fix", exact: true })).toBeFocused();
+  await check("own Qwen examples with refused lines and template text");
+  await box.fill([row("north-light", "north", "train"), row("east-light", "east", "validation"), row("west-light", "west", "final")].join("\n"));
+  await page.getByRole("button", { name: "Check examples", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "All 3 rows can be saved", exact: true })).toBeFocused();
+  await page.getByLabel("I have reviewed every reference answer", { exact: true }).check();
+  await page.getByLabel("Allow private files for this save", { exact: true }).check();
+  await page.getByRole("button", { name: "Save examples", exact: true }).press("Enter");
+  await expect(page.getByText(/^Saved 3 rows/)).toBeVisible();
+  await page.getByLabel("Allow private files for this reading", { exact: true }).check();
+  await page.getByRole("button", { name: "Show saved rows", exact: true }).press("Enter");
+  await expect(page.getByLabel("Template text for west-light (final)", { exact: true })).toBeVisible();
+  await check("own Qwen examples saved, with their template text");
+  expect(wide).toEqual([]);
+});

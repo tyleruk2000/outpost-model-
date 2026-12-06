@@ -189,6 +189,41 @@ def issue_acceptance(parent,identity,*,root_opt_in=False):
         raise
 
 
+RECORD_KEYS=frozenset(('version','kind','session','root','data','identity','device','roles','protocol','production_ready'))
+
+
+def open_acceptance(data_dir,identity):
+    """Reopen an issued intent for an app started in its own ``data`` folder.
+
+    The same narrow intent as ``issue_acceptance``: a separate disposable lab,
+    never production approval. The folder must be exactly what the issuer made
+    (``acceptance.json`` and ``data``, the same directory identities), and the
+    recorded identity must equal ``identity`` (computed now from the current
+    sources and runtime), so a changed checkout refuses rather than reusing an
+    intent made for other code.
+    """
+    identity=_identity(identity);path=Path(os.path.abspath(data_dir))
+    require(path.name=='data' and re.fullmatch('qwen-prepare-acceptance-[A-Za-z0-9_]{1,64}',path.parent.name) is not None)
+    a=QwenPreparationAcceptance.__new__(QwenPreparationAcceptance)
+    a.closed=False;a.failed=False;a.pins=Pins();a.folder=None
+    a.path=path.parent;a._context_parts=a.path.parts
+    try:
+        a.folder=RetainedDirectory.__new__(RetainedDirectory)
+        RetainedDirectory.__init__(a.folder,a.path)
+        a._raw=a.pins.add(a.path/'acceptance.json',8192)
+        record=decode(a._raw)
+        require(set(record)==RECORD_KEYS and record['version']==1 and record['kind']=='qwen_preparation_acceptance_intent'
+                and record['production_ready'] is False and record['device']=='cpu'
+                and record['roles']==list(ROLES) and record['protocol']=='qwen-examples-v1'
+                and record['identity']==identity)
+        a.recheck();return a
+    except BaseException:
+        try:a.close()
+        except BaseException as error:
+            error.owner=a;raise
+        raise
+
+
 @dataclass(frozen=True)
 class RuntimeInventory:
     """Root-frozen exact local interpreter/environment files; no version probe."""

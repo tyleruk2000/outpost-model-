@@ -90,6 +90,7 @@ class TaskBoard:
 
     def __init__(self, data_dir: Path, worker, recorder=None, knowledge=None, gpt2_jobs=None) -> None:
         self.gpt2_jobs = gpt2_jobs
+        self.qwen_preparation = None  # set by the app; own-example Qwen preparation jobs
         self.recorder = recorder
         self.knowledge = knowledge
         self.data_dir = Path(data_dir)
@@ -181,6 +182,11 @@ class TaskBoard:
             found.extend(self._task("gpt2", info.job_id, "Local GPT-2 " + info.kind,
                                     info.status, {"job_id": info.job_id})
                          for info in self.gpt2_jobs.active())
+        if self.qwen_preparation is not None:
+            found.extend(self._task("qwen_prepare", info["operation_id"], "Preparing own Qwen chat examples",
+                                    "running" if info["state"] in ("running", "retained") else "queued",
+                                    {"operation_id": info["operation_id"]})
+                         for info in self.qwen_preparation.active())
         order = {"running": 0, "waiting": 1, "queued": 2}
         return sorted(found, key=lambda task: (order.get(task["state"], 3), task["started_at"] or ""))
 
@@ -191,7 +197,8 @@ class TaskBoard:
                 + len(self._encode_jobs()) + int(self._neuron_job() is not None) + training
                 + int(self.recorder is not None and self.recorder.task_running)
                 + int(self.knowledge is not None and self.knowledge.busy())
-                + (len(self.gpt2_jobs.active()) if self.gpt2_jobs is not None else 0))
+                + (len(self.gpt2_jobs.active()) if self.gpt2_jobs is not None else 0)
+                + (len(self.qwen_preparation.active()) if self.qwen_preparation is not None else 0))
 
     def _dataset_name(self, dataset_id: str) -> str:
         from modellab.datasets.store import read_dataset

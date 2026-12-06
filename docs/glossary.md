@@ -2906,3 +2906,22 @@ A PyTorch library for running and training large language models in 8 or 4 bits:
 ### Transformers (Hugging Face library)
 
 A Python library that loads many published models, their configuration and tokenisers from safetensors files and runs them on PyTorch. The lab's own GPT does not use it; the standard-tools examples do. See [which tool runs which model](which-tool-runs-which-model.md) and [standard tools](standard-tools.md). Source: [Transformers documentation](https://huggingface.co/docs/transformers/index), read 6 December 2026.
+
+### Answer-only labels (loss mask)
+
+Training labels that score only the answer in a chat example. Every prompt token
+gets the label −100 and each answer token, with the end marker, gets its own token
+ID; the loss then skips every −100. In PyTorch's cross-entropy loss, −100 is the
+default `ignore_index`: an ignored target adds nothing to the loss or to the
+gradient. See [own chat examples for Qwen](own-qwen-examples.md#answer-only-labels-and-the-one-shift).
+Source: [PyTorch 2.15, torch.nn.CrossEntropyLoss](https://docs.pytorch.org/docs/2.15/generated/torch.nn.CrossEntropyLoss.html) (read 6 December 2026).
+
+### Sandbox (sandbox-exec)
+
+A set of rules the operating system enforces on a process: which files it may read
+or write and what else it may do. The lab starts its Qwen tokeniser processes under
+macOS's `sandbox-exec` with a profile that refuses running other programs,
+signalling other processes and writing outside the job's own folders. Its manual
+page marks `sandbox-exec` as deprecated. See
+[own chat examples for Qwen](own-qwen-examples.md#what-the-sandbox-does-not-stop).
+Source: the `sandbox-exec(1)` manual page on macOS 15.6.1 (read 6 December 2026).
