@@ -1,0 +1,96 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { renderWithApp } from '../../test/render';
+import { expectEveryControlExplained } from '../../test/explained';
+import { fakeFetch, type Routes } from '../../test/fakes';
+import { ChatTuningExport } from './ChatTuningExport';
+import real from './exportStatus.test.json';
+
+// The status the server returned for the real export of run 477ead963295, step 12, on
+// 6 December 2026 (paths shortened). Nothing here runs Ollama or reads a model.
+const id = '477ead963295';
+const path = `/api/chat-tuning/runs/${id}/steps/12/export`;
+const plan = {name:real.ollama.name, exists:false, host:'127.0.0.1:11434', gguf:'/x/merged-f16.gguf', bytes:1198182240,
+ sha256:real.convert.files['merged-f16.gguf'].sha256, remove:'ollama rm '+real.ollama.name, modelfile:'FROM ../gguf/merged-f16.gguf\n'};
+const absent = {...real, verified:false, merge:{state:'absent'}, convert:{state:'absent'}, reference:{state:'absent'}, ollama_check:{state:'absent'},
+ tools:{...real.tools, state:'missing', reason:'No llama.cpp checkout in this folder.', reference:false}};
+
+function show(routes:Routes) {
+ const fetch = fakeFetch(routes);
+ renderWithApp(<ChatTuningExport runId={id} step={12}/>);
+ return {fetch, writes:()=>fetch.mock.calls.filter(([,init])=>init?.method==='POST').map(([url])=>url)};
+}
+beforeEach(()=>{vi.restoreAllMocks();});
+
+it('draws the three steps with the measured sizes and checks, and runs nothing', async()=>{
+ const {writes} = show({[path]:{body:real}});
+ expect(await screen.findByText(/Verified for Ollama\./)).toBeVisible();
+ const steps = screen.getByRole('list', {name:'The three export steps'});
+ expect(within(steps).getAllByRole('listitem').filter(li=>li.parentElement===steps)).toHaveLength(3);
+ expect(screen.getByText('merged-fp32')).toBeVisible();
+ expect(screen.getAllByText(/2,384,234,968 bytes/)).toHaveLength(2);
+ expect(screen.getAllByText(/1,198,182,240 bytes · 16 of 16 checks passed/)).toHaveLength(2);
+ expect(screen.getByText(/0\.021484375 \+ 2 × \(-0\.000254835\) = 0\.020974705/)).toBeVisible();
+ expect(screen.getByText(/12 of 12 replies identical/)).toBeVisible();
+ expect(screen.getByText(/45 positions in PyTorch and 45 in llama.cpp, 45 of them the same positions/)).toBeVisible();
+ expect(screen.getByRole('button', {name:'Preview import'})).toBeEnabled();
+ expect(screen.queryByRole('button', {name:'Import into Ollama'})).toBeNull();
+ expectEveryControlExplained();
+ expect(writes()).toEqual([]);
+});
+
+it('previews, then imports only on the second press, with the remove command shown', async()=>{
+ const user = userEvent.setup();
+ const {fetch, writes} = show({[path]:{body:real}, ['POST '+path+'/ollama-preview']:{body:plan},
+  ['POST '+path+'/ollama-import']:{body:{name:plan.name, sha256:plan.sha256, bytes:plan.bytes, seconds:2.4, host:plan.host, imported_at:'2026-12-06T19:15:20Z', remove:plan.remove}}});
+ await user.click(await screen.findByRole('button', {name:'Preview import'}));
+ const preview = await screen.findByRole('region', {name:'Import preview'});
+ expect(within(preview).getByText(plan.name)).toBeVisible();
+ expect(within(preview).getByText(/1,198,182,240 bytes \(copied into your Ollama store\)/)).toBeVisible();
+ expect(within(preview).getAllByText(plan.remove).length).toBeGreaterThan(0);
+ expect(writes()).toEqual([path+'/ollama-preview']);
+ expectEveryControlExplained();
+ await user.click(within(preview).getByRole('button', {name:'Import into Ollama'}));
+ expect(await screen.findByText(/Imported as/)).toBeVisible();
+ expect(writes()).toEqual([path+'/ollama-preview', path+'/ollama-import']);
+ const body = JSON.parse(String(fetch.mock.calls.find(([url])=>url===path+'/ollama-import')![1]!.body));
+ expect(body).toEqual({name:plan.name, sha256:plan.sha256});
+});
+
+it('refuses to import over an existing model', async()=>{
+ const user = userEvent.setup();
+ const {writes} = show({[path]:{body:real}, ['POST '+path+'/ollama-preview']:{body:{...plan, exists:true}}});
+ await user.click(await screen.findByRole('button', {name:'Preview import'}));
+ expect(await screen.findByRole('alert')).toHaveTextContent('The lab never replaces a model');
+ expect(screen.getByRole('button', {name:'Import into Ollama'})).toBeDisabled();
+ expect(writes()).toEqual([path+'/ollama-preview']);
+});
+
+it('says exactly what to run when nothing is done and the tools are missing', async()=>{
+ show({[path]:{body:absent}});
+ expect(await screen.findByText('The converter is not on this computer.')).toBeVisible();
+ expect(screen.getByText(real.commands.tools)).toBeVisible();
+ expect(screen.getByText(real.commands.merge)).toBeVisible();
+ expect(screen.getByText(/Not verified for Ollama\./)).toBeVisible();
+ expect(screen.getByRole('button', {name:'Preview import'})).toBeDisabled();
+});
+
+it('shows a failed check as failed, not as done', async()=>{
+ show({[path]:{body:{...real, verified:false, reference:{state:'invalid', reason:'The reference check failed or was made on other files.'}}}});
+ expect(await screen.findByText('The reference check failed or was made on other files.', {exact:false})).toBeVisible();
+ expect(screen.getAllByText('Failed its check').length).toBeGreaterThan(0);
+ expect(screen.getByRole('button', {name:'Preview import'})).toBeDisabled();
+});
+
+it('shows a read error with a retry and Ollama missing plainly', async()=>{
+ show({[path]:{status:500, body:{error:{code:'x', message:'Could not read the export.', hint:null}}}});
+ expect(await screen.findByText('Could not read the export.')).toBeVisible();
+ expect(screen.getByRole('button', {name:'Try again'})).toBeVisible();
+});
+
+it('says when Ollama is not installed instead of offering import', async()=>{
+ show({[path]:{body:{...real, ollama:{...real.ollama, available:false}}}});
+ expect(await screen.findByText(/Ollama is not installed on this computer/)).toBeVisible();
+ expect(screen.queryByRole('button', {name:'Preview import'})).toBeNull();
+});

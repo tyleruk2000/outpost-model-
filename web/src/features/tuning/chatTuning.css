@@ -31,3 +31,14 @@
 .chat-tuning__labels li em { font-style: normal; font-size: var(--text-sm); }
 .chat-tuning__labels .chat-tuning__label--scored { border-style: solid; border-color: var(--status-ok); background: var(--status-ok-wash); color: var(--status-ok-ink); }
 .chat-tuning__labels figcaption { margin-top: var(--space-3); color: var(--ink-2); font-size: var(--text-sm); max-width: var(--measure); }
+.chat-tuning-export__steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.chat-tuning-export__step { min-width: 0; padding: var(--space-4); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-sunken); }
+.chat-tuning-export__step h4, .chat-tuning-export__step h5 { font-weight: var(--weight-bold); margin-block: var(--space-3); }
+.chat-tuning-export__step dl > div { min-width: 0; }
+.chat-tuning-export__command { white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-tuning-export__state--ready strong { color: var(--status-ok-ink); }
+.chat-tuning-export__state--invalid strong { color: var(--status-danger-ink); }
+.chat-tuning-export__verdict { padding: var(--space-3); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); }
+.chat-tuning-export__verdict--ok { border-color: var(--status-ok); background: var(--status-ok-wash); color: var(--status-ok-ink); }
+.chat-tuning-export__tools { padding: var(--space-3); border: var(--line-width) dashed var(--line-2); border-radius: var(--radius-md); }
+.chat-tuning-export__preview { display: grid; gap: var(--space-3); margin-block: var(--space-4); padding: var(--space-4); border: var(--line-width) solid var(--line-control); border-radius: var(--radius-md); background: var(--surface-panel); }

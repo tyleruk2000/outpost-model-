@@ -10,6 +10,7 @@
   "/api/chat-tuning/runs/{run_id}",
   "/api/chat-tuning/runs/{run_id}/comparison",
   "/api/chat-tuning/runs/{run_id}/steps/{step}",
+  "/api/chat-tuning/runs/{run_id}/steps/{step}/export",
   "/api/chat-tuning/setup",
   "/api/classic/jobs/{job_id}",
   "/api/classic/limits",

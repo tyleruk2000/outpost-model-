@@ -197,6 +197,26 @@
    "noTermReason": "A choice of which prepared position to read; it has no wider name.",
    "notMeasured": "A position, not an amount.",
    "source": "web/src/features/tuning/ChatTuningEvidence.tsx Tokens; web/src/features/tuning/chatTuningPaths.ts lessonSearch"
+  },
+  "tuning.export.preview": {
+   "kind": "action",
+   "label": "Preview import",
+   "does": "Runs ollama list against the Ollama on this computer to see whether the name is taken, and shows the model name, size, Modelfile and remove command. It adds nothing to Ollama.",
+   "undo": "Nothing to undo; it changes nothing.",
+   "connectsOut": false,
+   "source": "server/modellab/tuning/chat_export.py preview; server/modellab/tuning/chat_export_routes.py ollama_preview"
+  },
+  "tuning.export.import": {
+   "kind": "action",
+   "label": "Import into Ollama",
+   "does": "Checks the merged GGUF file's SHA-256 again, then runs ollama create with the previewed name and Modelfile, adding one model to your Ollama store. It refuses a name that already exists and never replaces a model.",
+   "undo": "Remove the model with the ollama rm command shown after the import. The lab's own files stay.",
+   "connectsOut": false,
+   "source": "server/modellab/tuning/chat_export.py run_import; server/modellab/tuning/chat_export_routes.py ollama_import",
+   "linkTerms": [
+    "GGUF",
+    "Modelfile"
+   ]
   }
  }
 }
