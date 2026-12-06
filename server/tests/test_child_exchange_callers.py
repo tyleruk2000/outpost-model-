@@ -68,7 +68,8 @@ def test_debugger_sends_framed_packet_and_archive(substitute):
     assert program == [sys.executable, "-B", "-P", "-m", "modellab.inspect.model_debugger_worker"]
     assert options["start_new_session"] and options["close_fds"] and options["stderr"] == subprocess.DEVNULL
     assert options["env"]["PYTHONPATH"] == os.path.dirname(os.path.dirname(__import__("modellab").__file__))
-    assert THREADS.items() <= options["env"].items()
+    # Changed on purpose when the copies were shared: the debugger now also limits Accelerate's threads.
+    assert options["env"] == {"PYTHONPATH": options["env"]["PYTHONPATH"], **THREADS, "VECLIB_MAXIMUM_THREADS": "1"}
     assert_reaped(launched)
 
 

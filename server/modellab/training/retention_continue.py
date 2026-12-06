@@ -11,10 +11,10 @@ from weakref import WeakKeyDictionary, WeakSet
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from modellab import retention_host, retention_runtime, storage
+from modellab import child_exchange, retention_host, retention_runtime, storage
 from modellab.errors import LabError
 from modellab.inspect import checkpoint
-from modellab.inspect.model_debugger_process import _exchange
+from modellab.inspect.model_debugger_protocol import LENGTHS, exchange_failure
 from modellab.inspect.model_targets import BatchRequest, _next_plan, _next_starts, open_verified_input
 from modellab.training.checkpoint_retention import SaveIdentity
 from modellab.training import retention_eligibility, retention_sources
@@ -174,6 +174,16 @@ def _make_batch(inputs, reader, scheduled):
     starts, _ = _next_starts(inputs.batch, len(reader), next_batch, generator)
     x, y = get_batch(reader, inputs.batch.batch_size, inputs.batch.block_size, generator, starts)
     return Batch(inputs=tuple(map(tuple, x.tolist())), targets=tuple(map(tuple, y.tolist())))
+
+
+def _exchange(packet: bytes, archive: bytes, check_stop: Callable[[], None], timeout: float, *,
+              worker: str = _WORKER, max_output: int = MAX_RESPONSE_BYTES) -> bytes:
+    """Run the proof worker with the debugger's framing and error codes, as before the copies were shared."""
+    return child_exchange.exchange(
+        child_exchange.module_program(worker), (LENGTHS.pack(len(packet), len(archive)), packet, archive),
+        check_stop=check_stop, timeout=timeout, max_input=LENGTHS.size + MAX_PACKET_BYTES + MAX_ARCHIVE_BYTES,
+        max_output=max_output, errors=exchange_failure, env=child_exchange.lab_environment(),
+    )
 
 
 def _observe(data_dir, source, host, confirm_private, check_stop):
