@@ -18,6 +18,7 @@ import { digest, fake } from "./thinking-fixture";
 import * as workflows from "./workflows-fixture";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { overflow, widenText, WIDER } from "./widen-text";
+import { gradingApi, gradingCorpus } from "./grading-fixture";
 
 async function train(request: APIRequestContext) {
   const text = Array.from({ length: 20 }, (_, index) => `Harbour note ${index}. Grey gulls circle the quay.`).join("\n");
@@ -278,5 +279,28 @@ test("keeps a notes snapshot's result within 390 px when text is wider", async (
   await expect(second.getByRole("list", { name: "Changes by kind" })).toContainText("1 changed");
   await second.getByText("Show the 2 lines that differ").click();
   await check("notes snapshot result with its changes");
+  expect(wide).toEqual([]);
+});
+
+test("keeps the embedding grading view within 390 px when text is wider", async ({ page, request }) => {
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  const corpus = await gradingCorpus(request);
+  const workspace = await (await request.get(`${gradingApi}/${corpus.bundle_id}/grading`)).json() as { passages: { id: string; family_id: string }[] };
+  const grades = Object.fromEntries(workspace.passages.filter(item => item.family_id !== "valves")
+    .map(item => [item.id, item.family_id === "pumps" ? 3 : 0]));
+  const draft = await request.put(`${gradingApi}/${corpus.bundle_id}/grading/draft`, { data: { draft: { version: 1, questions: [
+    { id: "draft-wide", text: "How do I prime the brass pump housing before the first long shift of the season?", family_id: "pumps", grades },
+  ] } } });
+  expect(draft.ok(), await draft.text()).toBeTruthy();
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.goto(`/embeddings/${corpus.bundle_id}?view=grade`);
+  await check("grading consent");
+  await page.getByRole("checkbox", { name: "Show my private passages in full on this screen.", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Passages to grade" })).toBeVisible();
+  await page.getByText("Add a question", { exact: true }).click();
+  await page.getByText("Which grades count", { exact: true }).click();
+  await check("grading view with a draft, the add form and the grade rule open");
   expect(wide).toEqual([]);
 });
