@@ -684,3 +684,16 @@ it("reads MiniLM masks and multiplies saved coordinates for the chosen passage",
   await user.selectOptions(select, within(select).getByRole("option", { name: /^2$/ }));
   expect(screen.getByText(/Coordinate 2 multiplies/)).toHaveTextContent("0 × 0.8 = 0");
 });
+
+it("says beside Seed that at temperature 0 the lab GPT ignores it", async () => {
+  const user = userEvent.setup();
+  mount({}, "/knowledge/searches/" + ids.search);
+  await user.click(await screen.findByRole("button", { name: /Build model input stage/ }));
+  await user.click(await screen.findByText("Sampling settings"));
+  const note = "At temperature 0 (or anything below 0.0001) the lab GPT always takes the likeliest token, so the seed changes nothing. Raise the temperature to see different seeds give different answers.";
+  expect(screen.getByText(note)).toBeVisible();
+  const temperature = screen.getByLabelText("Temperature", { exact: true });
+  await user.clear(temperature);
+  await user.type(temperature, "0.7");
+  expect(screen.queryByText(note)).toBeNull();
+});
