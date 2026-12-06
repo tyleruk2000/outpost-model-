@@ -189,8 +189,9 @@ def train_arm(form: str, seed: int, steps: int, *, progress: Callable[[int, list
     for step in range(1, steps + 1):
         check_stop()
         # The same calls as a Train run's step: cut a batch, one update at the scheduled rate.
+        # Update `step` uses lr_at(step), as Train does, so the first update already moves a little.
         inputs, targets = get_batch(ids, settings["batch_size"], model.config.block_size, generator)  # (B, T) each
-        lr = lr_at(step - 1, base_lr=settings["learning_rate"], warmup_steps=settings["warmup_steps"], total_steps=steps)
+        lr = lr_at(step, base_lr=settings["learning_rate"], warmup_steps=settings["warmup_steps"], total_steps=steps)
         loss, _ = training_step(model, optimiser, inputs, targets, lr, settings["grad_clip"])
         if step % max(1, steps // CHECKS) == 0 or step == steps:
             rows = check(step, round(loss, 4))

@@ -42,7 +42,7 @@
     },
     {
      "step": 500,
-     "loss": 1.0487,
+     "loss": 1.0564,
      "checked": 200,
      "right": 1,
      "followed": 200,
@@ -52,9 +52,9 @@
     },
     {
      "step": 1000,
-     "loss": 1.0294,
+     "loss": 1.032,
      "checked": 200,
-     "right": 3,
+     "right": 1,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -62,9 +62,9 @@
     },
     {
      "step": 1500,
-     "loss": 0.9208,
+     "loss": 0.979,
      "checked": 200,
-     "right": 4,
+     "right": 1,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -72,9 +72,9 @@
     },
     {
      "step": 2000,
-     "loss": 0.8249,
+     "loss": 0.93,
      "checked": 200,
-     "right": 45,
+     "right": 15,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -82,9 +82,9 @@
     },
     {
      "step": 2500,
-     "loss": 0.7611,
+     "loss": 0.8776,
      "checked": 200,
-     "right": 35,
+     "right": 11,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -92,9 +92,9 @@
     },
     {
      "step": 3000,
-     "loss": 0.7713,
+     "loss": 0.7978,
      "checked": 200,
-     "right": 93,
+     "right": 101,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -102,9 +102,9 @@
     },
     {
      "step": 3500,
-     "loss": 0.7431,
+     "loss": 0.7614,
      "checked": 200,
-     "right": 168,
+     "right": 139,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -112,7 +112,7 @@
     },
     {
      "step": 4000,
-     "loss": 0.7541,
+     "loss": 0.768,
      "checked": 200,
      "right": 146,
      "followed": 200,
@@ -123,7 +123,7 @@
    ],
    "final": {
     "step": 4000,
-    "loss": 0.7541,
+    "loss": 0.768,
     "checked": 200,
     "right": 146,
     "followed": 200,
@@ -135,24 +135,24 @@
     {
      "a": 24,
      "b": 72,
-     "text": "so 86",
-     "answer": 86,
-     "right": false,
+     "text": "so 96",
+     "answer": 96,
+     "right": true,
      "followed": true
     },
     {
      "a": 75,
      "b": 75,
-     "text": "so 140",
-     "answer": 140,
-     "right": false,
+     "text": "so 150",
+     "answer": 150,
+     "right": true,
      "followed": true
     },
     {
      "a": 16,
      "b": 54,
-     "text": "so 60",
-     "answer": 60,
+     "text": "so 79",
+     "answer": 79,
      "right": false,
      "followed": true
     },
@@ -167,32 +167,32 @@
     {
      "a": 72,
      "b": 73,
-     "text": "so 135",
-     "answer": 135,
-     "right": false,
+     "text": "so 145",
+     "answer": 145,
+     "right": true,
      "followed": true
     },
     {
      "a": 68,
      "b": 63,
-     "text": "so 121",
-     "answer": 121,
+     "text": "so 130",
+     "answer": 130,
      "right": false,
      "followed": true
     },
     {
      "a": 32,
      "b": 20,
-     "text": "so 52",
-     "answer": 52,
-     "right": true,
+     "text": "so 51",
+     "answer": 51,
+     "right": false,
      "followed": true
     },
     {
      "a": 19,
      "b": 99,
-     "text": "so 128",
-     "answer": 128,
+     "text": "so 117",
+     "answer": 117,
      "right": false,
      "followed": true
     }
@@ -200,7 +200,7 @@
    "tokens_seen": 8192000,
    "characters_per_problem": 13.6,
    "problems_seen": 602162,
-   "train_seconds": 93.4,
+   "train_seconds": 66.0,
    "parameters": 105472,
    "example": "24+72: so 96\n"
   },
@@ -221,37 +221,47 @@
     },
     {
      "step": 500,
-     "loss": 0.8402,
+     "loss": 0.8693,
      "checked": 200,
      "right": 2,
-     "followed": 199,
+     "followed": 200,
      "wrote_steps": 200,
      "steps_right": 0,
-     "agrees": 100
+     "agrees": 177
     },
     {
      "step": 1000,
-     "loss": 0.4604,
+     "loss": 0.4553,
      "checked": 200,
-     "right": 25,
+     "right": 71,
      "followed": 200,
      "wrote_steps": 200,
-     "steps_right": 23,
-     "agrees": 198
+     "steps_right": 73,
+     "agrees": 191
     },
     {
      "step": 1500,
-     "loss": 0.4198,
+     "loss": 0.441,
      "checked": 200,
-     "right": 192,
+     "right": 166,
      "followed": 200,
      "wrote_steps": 200,
-     "steps_right": 192,
-     "agrees": 200
+     "steps_right": 166,
+     "agrees": 194
     },
     {
      "step": 2000,
-     "loss": 0.4125,
+     "loss": 0.4119,
+     "checked": 200,
+     "right": 199,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 199,
+     "agrees": 200
+    },
+    {
+     "step": 2500,
+     "loss": 0.4087,
      "checked": 200,
      "right": 200,
      "followed": 200,
@@ -260,18 +270,8 @@
      "agrees": 200
     },
     {
-     "step": 2500,
-     "loss": 0.4139,
-     "checked": 200,
-     "right": 191,
-     "followed": 200,
-     "wrote_steps": 200,
-     "steps_right": 191,
-     "agrees": 200
-    },
-    {
      "step": 3000,
-     "loss": 0.4033,
+     "loss": 0.4023,
      "checked": 200,
      "right": 200,
      "followed": 200,
@@ -281,7 +281,7 @@
     },
     {
      "step": 3500,
-     "loss": 0.4029,
+     "loss": 0.3998,
      "checked": 200,
      "right": 200,
      "followed": 200,
@@ -291,7 +291,7 @@
     },
     {
      "step": 4000,
-     "loss": 0.4082,
+     "loss": 0.4083,
      "checked": 200,
      "right": 200,
      "followed": 200,
@@ -302,7 +302,7 @@
    ],
    "final": {
     "step": 4000,
-    "loss": 0.4082,
+    "loss": 0.4083,
     "checked": 200,
     "right": 200,
     "followed": 200,
@@ -403,7 +403,7 @@
    "tokens_seen": 8192000,
    "characters_per_problem": 29.66,
    "problems_seen": 276214,
-   "train_seconds": 103.7,
+   "train_seconds": 68.7,
    "parameters": 105472,
    "example": "24+72: 4+2=6, 2+7+0=9 so 96\n"
   },
@@ -424,7 +424,7 @@
     },
     {
      "step": 500,
-     "loss": 0.5462,
+     "loss": 0.5328,
      "checked": 200,
      "right": 1,
      "followed": 200,
@@ -434,9 +434,9 @@
     },
     {
      "step": 1000,
-     "loss": 0.5136,
+     "loss": 0.5092,
      "checked": 200,
-     "right": 5,
+     "right": 4,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -444,7 +444,7 @@
     },
     {
      "step": 1500,
-     "loss": 0.4996,
+     "loss": 0.4958,
      "checked": 200,
      "right": 2,
      "followed": 200,
@@ -454,9 +454,9 @@
     },
     {
      "step": 2000,
-     "loss": 0.5051,
+     "loss": 0.5104,
      "checked": 200,
-     "right": 6,
+     "right": 1,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -464,9 +464,9 @@
     },
     {
      "step": 2500,
-     "loss": 0.4876,
+     "loss": 0.4954,
      "checked": 200,
-     "right": 5,
+     "right": 4,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -474,7 +474,17 @@
     },
     {
      "step": 3000,
-     "loss": 0.4799,
+     "loss": 0.4897,
+     "checked": 200,
+     "right": 8,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 3500,
+     "loss": 0.4871,
      "checked": 200,
      "right": 5,
      "followed": 200,
@@ -483,20 +493,10 @@
      "agrees": 0
     },
     {
-     "step": 3500,
-     "loss": 0.479,
-     "checked": 200,
-     "right": 6,
-     "followed": 200,
-     "wrote_steps": 0,
-     "steps_right": 0,
-     "agrees": 0
-    },
-    {
      "step": 4000,
-     "loss": 0.4621,
+     "loss": 0.4785,
      "checked": 200,
-     "right": 6,
+     "right": 3,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -505,9 +505,9 @@
    ],
    "final": {
     "step": 4000,
-    "loss": 0.4621,
+    "loss": 0.4785,
     "checked": 200,
-    "right": 6,
+    "right": 3,
     "followed": 200,
     "wrote_steps": 0,
     "steps_right": 0,
@@ -517,24 +517,24 @@
     {
      "a": 24,
      "b": 72,
-     "text": "............... so 104",
-     "answer": 104,
+     "text": ".............. so 95",
+     "answer": 95,
      "right": false,
      "followed": true
     },
     {
      "a": 75,
      "b": 75,
-     "text": "................ so 122",
-     "answer": 122,
+     "text": "............... so 149",
+     "answer": 149,
      "right": false,
      "followed": true
     },
     {
      "a": 16,
      "b": 54,
-     "text": "............... so 105",
-     "answer": 105,
+     "text": ".............. so 96",
+     "answer": 96,
      "right": false,
      "followed": true
     },
@@ -549,32 +549,32 @@
     {
      "a": 72,
      "b": 73,
-     "text": "............... so 126",
-     "answer": 126,
+     "text": "............... so 107",
+     "answer": 107,
      "right": false,
      "followed": true
     },
     {
      "a": 68,
      "b": 63,
-     "text": "............... so 148",
-     "answer": 148,
+     "text": "............... so 139",
+     "answer": 139,
      "right": false,
      "followed": true
     },
     {
      "a": 32,
      "b": 20,
-     "text": ".............. so 42",
-     "answer": 42,
+     "text": ".............. so 41",
+     "answer": 41,
      "right": false,
      "followed": true
     },
     {
      "a": 19,
      "b": 99,
-     "text": "................ so 163",
-     "answer": 163,
+     "text": "................ so 164",
+     "answer": 164,
      "right": false,
      "followed": true
     }
@@ -582,7 +582,7 @@
    "tokens_seen": 8192000,
    "characters_per_problem": 29.66,
    "problems_seen": 276214,
-   "train_seconds": 110.1,
+   "train_seconds": 80.7,
    "parameters": 105472,
    "example": "24+72: .............. so 96\n"
   },
@@ -603,7 +603,7 @@
     },
     {
      "step": 500,
-     "loss": 1.0471,
+     "loss": 1.0554,
      "checked": 200,
      "right": 1,
      "followed": 200,
@@ -613,9 +613,9 @@
     },
     {
      "step": 1000,
-     "loss": 0.9407,
+     "loss": 1.0211,
      "checked": 200,
-     "right": 21,
+     "right": 2,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -623,9 +623,9 @@
     },
     {
      "step": 1500,
-     "loss": 0.7745,
+     "loss": 0.8282,
      "checked": 200,
-     "right": 151,
+     "right": 71,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -633,9 +633,9 @@
     },
     {
      "step": 2000,
-     "loss": 0.741,
+     "loss": 0.7512,
      "checked": 200,
-     "right": 184,
+     "right": 156,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -643,9 +643,9 @@
     },
     {
      "step": 2500,
-     "loss": 0.7404,
+     "loss": 0.7448,
      "checked": 200,
-     "right": 191,
+     "right": 180,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -653,9 +653,9 @@
     },
     {
      "step": 3000,
-     "loss": 0.726,
+     "loss": 0.7295,
      "checked": 200,
-     "right": 194,
+     "right": 192,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -663,9 +663,9 @@
     },
     {
      "step": 3500,
-     "loss": 0.7272,
+     "loss": 0.7326,
      "checked": 200,
-     "right": 194,
+     "right": 192,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -673,7 +673,7 @@
     },
     {
      "step": 4000,
-     "loss": 0.7248,
+     "loss": 0.729,
      "checked": 200,
      "right": 196,
      "followed": 200,
@@ -684,7 +684,7 @@
    ],
    "final": {
     "step": 4000,
-    "loss": 0.7248,
+    "loss": 0.729,
     "checked": 200,
     "right": 196,
     "followed": 200,
@@ -761,7 +761,7 @@
    "tokens_seen": 8192000,
    "characters_per_problem": 13.6,
    "problems_seen": 602162,
-   "train_seconds": 113.0,
+   "train_seconds": 70.4,
    "parameters": 105472,
    "example": "24+72: so 96\n"
   },
@@ -782,47 +782,47 @@
     },
     {
      "step": 500,
-     "loss": 0.7495,
+     "loss": 0.9204,
      "checked": 200,
-     "right": 5,
+     "right": 0,
      "followed": 200,
      "wrote_steps": 200,
      "steps_right": 0,
-     "agrees": 120
+     "agrees": 0
     },
     {
      "step": 1000,
-     "loss": 0.4536,
+     "loss": 0.4855,
      "checked": 200,
-     "right": 65,
+     "right": 14,
      "followed": 200,
      "wrote_steps": 200,
-     "steps_right": 64,
-     "agrees": 192
+     "steps_right": 9,
+     "agrees": 189
     },
     {
      "step": 1500,
-     "loss": 0.4441,
+     "loss": 0.4336,
      "checked": 200,
-     "right": 158,
+     "right": 27,
      "followed": 200,
      "wrote_steps": 200,
-     "steps_right": 158,
-     "agrees": 200
+     "steps_right": 25,
+     "agrees": 199
     },
     {
      "step": 2000,
-     "loss": 0.4203,
+     "loss": 0.4248,
      "checked": 200,
-     "right": 200,
+     "right": 40,
      "followed": 200,
      "wrote_steps": 200,
-     "steps_right": 200,
+     "steps_right": 40,
      "agrees": 200
     },
     {
      "step": 2500,
-     "loss": 0.4104,
+     "loss": 0.4105,
      "checked": 200,
      "right": 200,
      "followed": 200,
@@ -832,7 +832,7 @@
     },
     {
      "step": 3000,
-     "loss": 0.415,
+     "loss": 0.4142,
      "checked": 200,
      "right": 200,
      "followed": 200,
@@ -842,7 +842,7 @@
     },
     {
      "step": 3500,
-     "loss": 0.409,
+     "loss": 0.4076,
      "checked": 200,
      "right": 200,
      "followed": 200,
@@ -852,7 +852,7 @@
     },
     {
      "step": 4000,
-     "loss": 0.4075,
+     "loss": 0.4065,
      "checked": 200,
      "right": 200,
      "followed": 200,
@@ -863,7 +863,7 @@
    ],
    "final": {
     "step": 4000,
-    "loss": 0.4075,
+    "loss": 0.4065,
     "checked": 200,
     "right": 200,
     "followed": 200,
@@ -964,7 +964,7 @@
    "tokens_seen": 8192000,
    "characters_per_problem": 29.66,
    "problems_seen": 276214,
-   "train_seconds": 130.0,
+   "train_seconds": 69.7,
    "parameters": 105472,
    "example": "24+72: 4+2=6, 2+7+0=9 so 96\n"
   },
@@ -985,37 +985,7 @@
     },
     {
      "step": 500,
-     "loss": 0.5366,
-     "checked": 200,
-     "right": 1,
-     "followed": 200,
-     "wrote_steps": 0,
-     "steps_right": 0,
-     "agrees": 0
-    },
-    {
-     "step": 1000,
-     "loss": 0.5043,
-     "checked": 200,
-     "right": 3,
-     "followed": 200,
-     "wrote_steps": 0,
-     "steps_right": 0,
-     "agrees": 0
-    },
-    {
-     "step": 1500,
-     "loss": 0.5265,
-     "checked": 200,
-     "right": 1,
-     "followed": 200,
-     "wrote_steps": 0,
-     "steps_right": 0,
-     "agrees": 0
-    },
-    {
-     "step": 2000,
-     "loss": 0.5085,
+     "loss": 0.5406,
      "checked": 200,
      "right": 4,
      "followed": 200,
@@ -1024,10 +994,40 @@
      "agrees": 0
     },
     {
-     "step": 2500,
-     "loss": 0.5337,
+     "step": 1000,
+     "loss": 0.5149,
      "checked": 200,
      "right": 2,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 1500,
+     "loss": 0.5333,
+     "checked": 200,
+     "right": 2,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2000,
+     "loss": 0.5112,
+     "checked": 200,
+     "right": 5,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2500,
+     "loss": 0.4973,
+     "checked": 200,
+     "right": 5,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1035,9 +1035,9 @@
     },
     {
      "step": 3000,
-     "loss": 0.4951,
+     "loss": 0.4999,
      "checked": 200,
-     "right": 2,
+     "right": 3,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1045,9 +1045,9 @@
     },
     {
      "step": 3500,
-     "loss": 0.4878,
+     "loss": 0.4932,
      "checked": 200,
-     "right": 7,
+     "right": 1,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1055,9 +1055,9 @@
     },
     {
      "step": 4000,
-     "loss": 0.4944,
+     "loss": 0.5006,
      "checked": 200,
-     "right": 0,
+     "right": 4,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1066,9 +1066,9 @@
    ],
    "final": {
     "step": 4000,
-    "loss": 0.4944,
+    "loss": 0.5006,
     "checked": 200,
-    "right": 0,
+    "right": 4,
     "followed": 200,
     "wrote_steps": 0,
     "steps_right": 0,
@@ -1078,8 +1078,8 @@
     {
      "a": 24,
      "b": 72,
-     "text": ".............. so 86",
-     "answer": 86,
+     "text": "............... so 114",
+     "answer": 114,
      "right": false,
      "followed": true
     },
@@ -1094,48 +1094,48 @@
     {
      "a": 16,
      "b": 54,
-     "text": "............... so 105",
-     "answer": 105,
+     "text": "............... so 115",
+     "answer": 115,
      "right": false,
      "followed": true
     },
     {
      "a": 89,
      "b": 56,
-     "text": "................ so 114",
-     "answer": 114,
+     "text": "................ so 134",
+     "answer": 134,
      "right": false,
      "followed": true
     },
     {
      "a": 72,
      "b": 73,
-     "text": "............... so 107",
-     "answer": 107,
+     "text": "............... so 126",
+     "answer": 126,
      "right": false,
      "followed": true
     },
     {
      "a": 68,
      "b": 63,
-     "text": "................ so 111",
-     "answer": 111,
+     "text": "............... so 168",
+     "answer": 168,
      "right": false,
      "followed": true
     },
     {
      "a": 32,
      "b": 20,
-     "text": ".............. so 42",
-     "answer": 42,
+     "text": ".............. so 51",
+     "answer": 51,
      "right": false,
      "followed": true
     },
     {
      "a": 19,
      "b": 99,
-     "text": "................ so 143",
-     "answer": 143,
+     "text": "................ so 164",
+     "answer": 164,
      "right": false,
      "followed": true
     }
@@ -1143,7 +1143,7 @@
    "tokens_seen": 8192000,
    "characters_per_problem": 29.66,
    "problems_seen": 276214,
-   "train_seconds": 114.1,
+   "train_seconds": 75.9,
    "parameters": 105472,
    "example": "24+72: .............. so 96\n"
   },
@@ -1164,9 +1164,9 @@
     },
     {
      "step": 500,
-     "loss": 1.0683,
+     "loss": 1.0553,
      "checked": 200,
-     "right": 1,
+     "right": 2,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1174,9 +1174,9 @@
     },
     {
      "step": 1000,
-     "loss": 1.0051,
+     "loss": 0.9695,
      "checked": 200,
-     "right": 1,
+     "right": 9,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1184,19 +1184,19 @@
     },
     {
      "step": 1500,
-     "loss": 0.8628,
+     "loss": 0.8368,
      "checked": 200,
-     "right": 39,
+     "right": 78,
      "followed": 200,
-     "wrote_steps": 1,
+     "wrote_steps": 0,
      "steps_right": 0,
      "agrees": 0
     },
     {
      "step": 2000,
-     "loss": 0.7751,
+     "loss": 0.7589,
      "checked": 200,
-     "right": 147,
+     "right": 175,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1204,9 +1204,9 @@
     },
     {
      "step": 2500,
-     "loss": 0.7417,
+     "loss": 0.7337,
      "checked": 200,
-     "right": 167,
+     "right": 191,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1214,9 +1214,9 @@
     },
     {
      "step": 3000,
-     "loss": 0.7379,
+     "loss": 0.7316,
      "checked": 200,
-     "right": 181,
+     "right": 188,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1224,9 +1224,9 @@
     },
     {
      "step": 3500,
-     "loss": 0.7571,
+     "loss": 0.752,
      "checked": 200,
-     "right": 185,
+     "right": 193,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1234,9 +1234,9 @@
     },
     {
      "step": 4000,
-     "loss": 0.7399,
+     "loss": 0.7365,
      "checked": 200,
-     "right": 189,
+     "right": 194,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1245,9 +1245,9 @@
    ],
    "final": {
     "step": 4000,
-    "loss": 0.7399,
+    "loss": 0.7365,
     "checked": 200,
-    "right": 189,
+    "right": 194,
     "followed": 200,
     "wrote_steps": 0,
     "steps_right": 0,
@@ -1322,7 +1322,7 @@
    "tokens_seen": 8192000,
    "characters_per_problem": 13.6,
    "problems_seen": 602162,
-   "train_seconds": 177.4,
+   "train_seconds": 71.5,
    "parameters": 105472,
    "example": "24+72: so 96\n"
   },
@@ -1343,47 +1343,47 @@
     },
     {
      "step": 500,
-     "loss": 0.7566,
+     "loss": 0.8705,
      "checked": 200,
-     "right": 1,
+     "right": 0,
      "followed": 200,
      "wrote_steps": 200,
      "steps_right": 0,
-     "agrees": 119
+     "agrees": 6
     },
     {
      "step": 1000,
-     "loss": 0.4467,
+     "loss": 0.4683,
      "checked": 200,
-     "right": 128,
+     "right": 132,
      "followed": 200,
      "wrote_steps": 200,
      "steps_right": 128,
-     "agrees": 198
+     "agrees": 199
     },
     {
      "step": 1500,
-     "loss": 0.4219,
+     "loss": 0.4393,
      "checked": 200,
-     "right": 198,
+     "right": 181,
      "followed": 200,
      "wrote_steps": 200,
-     "steps_right": 198,
-     "agrees": 200
+     "steps_right": 185,
+     "agrees": 196
     },
     {
      "step": 2000,
-     "loss": 0.419,
+     "loss": 0.4238,
      "checked": 200,
-     "right": 200,
+     "right": 176,
      "followed": 200,
      "wrote_steps": 200,
-     "steps_right": 200,
-     "agrees": 200
+     "steps_right": 181,
+     "agrees": 193
     },
     {
      "step": 2500,
-     "loss": 0.4164,
+     "loss": 0.4163,
      "checked": 200,
      "right": 200,
      "followed": 200,
@@ -1393,7 +1393,7 @@
     },
     {
      "step": 3000,
-     "loss": 0.41,
+     "loss": 0.4094,
      "checked": 200,
      "right": 200,
      "followed": 200,
@@ -1403,7 +1403,7 @@
     },
     {
      "step": 3500,
-     "loss": 0.4003,
+     "loss": 0.4006,
      "checked": 200,
      "right": 200,
      "followed": 200,
@@ -1413,7 +1413,7 @@
     },
     {
      "step": 4000,
-     "loss": 0.4105,
+     "loss": 0.4086,
      "checked": 200,
      "right": 200,
      "followed": 200,
@@ -1424,7 +1424,7 @@
    ],
    "final": {
     "step": 4000,
-    "loss": 0.4105,
+    "loss": 0.4086,
     "checked": 200,
     "right": 200,
     "followed": 200,
@@ -1525,7 +1525,7 @@
    "tokens_seen": 8192000,
    "characters_per_problem": 29.66,
    "problems_seen": 276214,
-   "train_seconds": 216.3,
+   "train_seconds": 71.4,
    "parameters": 105472,
    "example": "24+72: 4+2=6, 2+7+0=9 so 96\n"
   },
@@ -1546,9 +1546,9 @@
     },
     {
      "step": 500,
-     "loss": 0.5424,
+     "loss": 0.5342,
      "checked": 200,
-     "right": 2,
+     "right": 0,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1566,9 +1566,9 @@
     },
     {
      "step": 1500,
-     "loss": 0.5072,
+     "loss": 0.5098,
      "checked": 200,
-     "right": 2,
+     "right": 1,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1576,7 +1576,7 @@
     },
     {
      "step": 2000,
-     "loss": 0.5246,
+     "loss": 0.5031,
      "checked": 200,
      "right": 2,
      "followed": 200,
@@ -1586,9 +1586,9 @@
     },
     {
      "step": 2500,
-     "loss": 0.5124,
+     "loss": 0.4958,
      "checked": 200,
-     "right": 6,
+     "right": 1,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1596,9 +1596,9 @@
     },
     {
      "step": 3000,
-     "loss": 0.4954,
+     "loss": 0.4964,
      "checked": 200,
-     "right": 3,
+     "right": 4,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1606,9 +1606,9 @@
     },
     {
      "step": 3500,
-     "loss": 0.4797,
+     "loss": 0.4811,
      "checked": 200,
-     "right": 2,
+     "right": 5,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1616,9 +1616,9 @@
     },
     {
      "step": 4000,
-     "loss": 0.4842,
+     "loss": 0.4845,
      "checked": 200,
-     "right": 7,
+     "right": 4,
      "followed": 200,
      "wrote_steps": 0,
      "steps_right": 0,
@@ -1627,9 +1627,9 @@
    ],
    "final": {
     "step": 4000,
-    "loss": 0.4842,
+    "loss": 0.4845,
     "checked": 200,
-    "right": 7,
+    "right": 4,
     "followed": 200,
     "wrote_steps": 0,
     "steps_right": 0,
@@ -1639,64 +1639,64 @@
     {
      "a": 24,
      "b": 72,
-     "text": "............... so 114",
-     "answer": 114,
-     "right": false,
+     "text": ".............. so 96",
+     "answer": 96,
+     "right": true,
      "followed": true
     },
     {
      "a": 75,
      "b": 75,
-     "text": "................ so 113",
-     "answer": 113,
-     "right": false,
-     "followed": true
-    },
-    {
-     "a": 16,
-     "b": 54,
-     "text": "............... so 116",
-     "answer": 116,
-     "right": false,
-     "followed": true
-    },
-    {
-     "a": 89,
-     "b": 56,
-     "text": "................ so 144",
-     "answer": 144,
-     "right": false,
-     "followed": true
-    },
-    {
-     "a": 72,
-     "b": 73,
-     "text": "............... so 118",
-     "answer": 118,
-     "right": false,
-     "followed": true
-    },
-    {
-     "a": 68,
-     "b": 63,
      "text": "................ so 112",
      "answer": 112,
      "right": false,
      "followed": true
     },
     {
+     "a": 16,
+     "b": 54,
+     "text": "............... so 105",
+     "answer": 105,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 89,
+     "b": 56,
+     "text": "................ so 143",
+     "answer": 143,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 72,
+     "b": 73,
+     "text": "............... so 107",
+     "answer": 107,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 68,
+     "b": 63,
+     "text": "............... so 139",
+     "answer": 139,
+     "right": false,
+     "followed": true
+    },
+    {
      "a": 32,
      "b": 20,
-     "text": ".............. so 44",
-     "answer": 44,
+     "text": ".............. so 42",
+     "answer": 42,
      "right": false,
      "followed": true
     },
     {
      "a": 19,
      "b": 99,
-     "text": "................ so 144",
-     "answer": 144,
+     "text": "................ so 153",
+     "answer": 153,
      "right": false,
      "followed": true
     }
@@ -1704,7 +1704,7 @@
    "tokens_seen": 8192000,
    "characters_per_problem": 29.66,
    "problems_seen": 276214,
-   "train_seconds": 202.9,
+   "train_seconds": 74.9,
    "parameters": 105472,
    "example": "24+72: .............. so 96\n"
   }

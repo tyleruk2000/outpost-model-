@@ -38,7 +38,8 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   same sums written three ways (answer only, worked steps, and dots of the same length as
   a control) with the same token budget, and checks each on 200 held-back problems. The
   recorded result (4,000 updates, seeds 0 to 2, 8 threads) is 200 of 200 for worked
-  steps, 146, 196 and 189 for answer only, and 6, 0 and 7 for dots; a run in the lab
+  steps, 146, 196 and 194 for answer only, and 3, 4 and 4 for dots (recorded again after the
+  first update's learning rate of 0 was fixed); a run in the lab
   uses its own thread count, which changes the numbers, and the screen says so
   ([thinking models](concepts/thinking-models.md)). The header's "No run training" does
   not count this exercise's training.

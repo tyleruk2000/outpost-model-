@@ -8,6 +8,7 @@ import type { StepsJob, StepsOverview, StepsRecord } from "./stepsApi";
 import fixture from "./stepsTestRecord.json";
 
 // A record made by the server's own training code with 20 updates (stepsTestRecord.json): real output, not a result.
+// It was made before the first update's learning rate was fixed (6 December 2026); it is only drawn here, not quoted.
 const record = fixture.record as unknown as StepsRecord;
 const base = "/api/thinking/steps";
 const overview: StepsOverview = {
