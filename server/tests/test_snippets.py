@@ -702,6 +702,8 @@ def test_loss_chart_needs_an_evaluation_at_that_step(trained_lab, runs):
     ("surprise", "bare", {"text": "Hi"}, "up to ten scored tokens"),
     ("timeline_map", "bare", {}, "saved step 5, aligned to step 15"),
     ("attribution", "full", {"measure": "logit_minus_mean"}, "minus its average push"),
+    # The chart's faint update-batch line is not printed; it says where that number can be recomputed.
+    ("loss_curve", "full", {}, "one step from that checkpoint with the run's own batch"),
 ])
 def test_description_matches_executed_selection(name, run, options, description, executed):
     case = next(c for c in CASES if c[:2] == (name, run) and all(c[2].get(k) == v for k, v in options.items()))
