@@ -166,11 +166,12 @@ function MeasuredEncoder({ result, chooseCoordinate }: { result: InspectReceipt;
           source={<>Run <code>{result.run_id}</code>, saved step {result.step}, selected head {(input.trace.head_indices[0] ?? 0) + 1}. The retained trace uses the displayed input pieces and mask.</>}
           limits="Attention is one mixing operation, not a full explanation of the final similarity or an indication of human-like understanding. Inspect the hidden rows, average and final vector to follow the rest."
         />
-        <p>These weights show how much this head draws from each visible position. Later positions can contribute too.</p>
+        <p>These weights show how much this head draws from each visible position. Later positions can contribute too.
+          {input.mask[position] && attention.length > 0 && ` The ${input.kept_count} weights add up to 1, so an even spread would give each about ${numberReading(1 / input.kept_count)}.`}</p>
         {input.mask[position] && attention.length ? <>
-          <Heatmap label="Measured weights from the selected piece" values={[attention]} domain={[0, 1]} rowHeight={22} maxCell={25}
+          <Heatmap label="Measured weights from the selected piece" values={[attention]} domain={[0, 1]} curve="sqrt" rowHeight={22} maxCell={25}
             colLabels={labels} drawLabels={false} isNone={(_row, index) => !input.mask[index]} noneLabel="Padding" strongest={0}
-            formatValue={numberReading} legendCaption="weight on a scale from 0 to 1" />
+            formatValue={numberReading} legendCaption="weight from 0 to 1" />
           <dl className="scratch-facts" aria-label="Two measured attention weights">
             {shownWeights.map(index => <div key={index}>
               <dt>{index === position ? "This piece" : "A later piece"} · {index} <code>{visibleText(tokens[index]?.text ?? "")}</code></dt>

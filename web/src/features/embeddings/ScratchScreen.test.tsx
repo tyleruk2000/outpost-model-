@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as Fixtures } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
+import inspected from "./inspectFixture.json";
 import { EncoderEvaluate, EncoderInspect } from "./ScratchScreen";
 
 const runId = "encoder-test";
@@ -71,6 +72,18 @@ describe("scratch checkpoint evidence", () => {
     expect(signal?.aborted).toBe(true);
     await act(async () => complete());
     expect(screen.queryByText("Obsolete result")).not.toBeInTheDocument();
+  });
+
+  it("draws small attention shares visibly and says what an even spread would be, from a measured trace", async () => {
+    const user = userEvent.setup();
+    show(`/embeddings/inspect?run=${runId}&step=24`, { [`POST ${base}/inspect`]: { body: inspected } });
+    await user.click(await screen.findByRole("checkbox", { name: "Use this private model" }));
+    await user.selectOptions(screen.getByLabelText("Primary input kind"), "text");
+    await user.type(screen.getByLabelText("Text to inspect"), "pump");
+    await user.click(screen.getByRole("button", { name: "Inspect saved weights" }));
+    const attention = await screen.findByRole("region", { name: "Measured attention" });
+    expect(within(attention).getByText(/The 4 weights add up to 1, so an even spread would give each about 0\.25\./)).toBeVisible();
+    expect(within(attention).getByRole("img", { name: /^Colour scale, stretched to show small values/ })).toBeVisible();
   });
 
   it("keeps an explicitly unsaved step unavailable instead of using another checkpoint", async () => {
