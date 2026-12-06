@@ -1,0 +1,879 @@
+/**
+ * Course 3, "From model to assistant": a conversation laid out as text (roles, chat
+ * templates, system prompts), looking things up with word search and with embeddings,
+ * tools and the agent loop, prompt injection, approval and workflows; the build answers
+ * a question from the person's own notes and has an agent act on the lab's authored shop.
+ *
+ * Every claim about the lab was checked against the code it names: the chat script
+ * (`server/modellab/chat/routes.py` `chat_prompt`), the knowledge prompt
+ * (`server/modellab/knowledge/prompts.py` `assemble_text`), BM25 (`knowledge/lexical.py`,
+ * described in docs/knowledge-base-lab.md), the browser agent (`server/modellab/agents/
+ * browser_runs.py`, `browser.py`, described in docs/concepts/browser-agents.md) and the
+ * workflows (docs/concepts/agentic-workflows.md). `server/tests/test_courses_assistant.py`
+ * checks the code the authored orders and quotations come from.
+ *
+ * Outside sources, each opened and read on 6 December 2026:
+ * - Hugging Face Transformers, "Chat templates", https://huggingface.co/docs/transformers/chat_templating
+ * - OWASP, "LLM01:2025 Prompt Injection", https://genai.owasp.org/llmrisk/llm01-prompt-injection/
+ * - Anthropic, "Building effective agents" (19 December 2024), https://www.anthropic.com/engineering/building-effective-agents
+ *
+ * Measured numbers are quoted only from docs/concepts/browser-agents.md, which records the
+ * machine, models and date; anything about the person's own lab is read from it live.
+ */
+import type { Course } from "./types";
+
+const WATER = "How much water per person per day?";
+const KEPT = "Where should bottled water be kept?";
+
+export const assistantCourse = {
+  id: "from-model-to-assistant",
+  title: "From model to assistant",
+  summary: "How a model that only continues text becomes something that chats, looks things up in your notes and acts with tools, and what keeps it in check.",
+  canExplain: [
+    "How a conversation becomes one text for a model, what a chat template is, and why a model tuned on one layout needs that layout.",
+    "What a system prompt is, who writes it, and why it is only input the model may or may not follow.",
+    "How word search (BM25) scores passages, why rare words count more, and where it misses.",
+    "How search by meaning compares vectors, and why its score is an order, not a chance.",
+    "The agent loop: a model asking for tools and ordinary code checking and running them.",
+    "Why text a model reads can try to give it orders, and the checks, approvals and workflows that hold whatever it writes.",
+  ],
+  sections: [
+    {
+      id: "conversation",
+      title: "From a model to a conversation",
+      lessons: [
+        {
+          id: "conversations-as-text",
+          title: "Conversations as text: roles, templates and system prompts",
+          summary: "How a chat becomes one text, and who writes the instructions at its top.",
+          minutes: 8,
+          learningPath: "inference-and-generation",
+          steps: [
+            {
+              id: "script",
+              title: "A model only continues text",
+              text: [
+                "A language model writes what comes next after some text. To chat with one, a program lays the conversation out as text and lets the model write the next line.",
+                "The lab's own chat writes each of your messages as a line starting “You:”, each reply as “Model:”, and ends with “Model:” for the model to continue.",
+              ],
+              exercise: {
+                kind: "choose",
+                prompt: "Why does the lab's script end with “Model:”?",
+                options: [
+                  { text: "So that the model's own line is the next thing to write", right: true, why: "Right. A small model has seen plenty of text and never a chat; a script whose last line starts “Model:” makes a reply the natural continuation (server/modellab/chat/routes.py, chat_prompt)." },
+                  { text: "So the model knows it is a model", right: false, why: "No. The model knows nothing about itself. “Model:” is only text that makes what follows look like the next speaker's line." },
+                  { text: "Because every text must end with a colon", right: false, why: "No. The model continues any text; the label is there so that what it continues is a reply." },
+                ],
+                hint: "Think about what usually follows a speaker's name in a script.",
+              },
+            },
+            {
+              id: "order",
+              title: "Lay out a conversation",
+              text: ["You said “Hi”, the model said “Hello”, and you asked “Where is the torch?”."],
+              exercise: {
+                kind: "order",
+                prompt: "Put the lines of the script the lab writes for this in order.",
+                items: ["You: Hi", "Model: Hello", "You: Where is the torch?", "Model:"],
+                why: "Each message becomes one line with its speaker's label, in the order they were said, and the script ends with “Model:” for the reply. This is exactly what chat_prompt writes; a test checks it.",
+                hint: "The messages keep their order; the last line is the one the model will finish.",
+              },
+            },
+            {
+              id: "see-script",
+              title: "The script your model really reads",
+              text: [
+                "The lab can show you the exact text it gives your own model for a conversation, and how many tokens that is.",
+              ],
+              exercise: {
+                kind: "predict",
+                prompt: "For the single message “Where is the torch?”, how many tokens will the script be for your newest model?",
+                reveal: { kind: "chat-script", messages: [{ role: "you", text: "Where is the torch?" }] },
+                afterwards: "That text, not your message alone, is what the model read: the labels, the line breaks and the “Model:” at the end all take up its context.",
+                hint: "The script is “You: Where is the torch?”, a line break and “Model:”. Your tokeniser's joined pieces make it fewer tokens than characters.",
+              },
+            },
+            {
+              id: "one-line",
+              title: "One message, one line",
+              text: ["The lab's chat ends a reply as soon as the model writes a new line."],
+              exercise: {
+                kind: "choose",
+                prompt: "You type a message with a line break in it. What does the lab do with the break?",
+                options: [
+                  { text: "Turns it into a space, so your message stays one line", right: true, why: "Right. A break inside a message would start what looks like another speaker's line, and the reply ends at a new line, so the lab writes it as a space (chat/routes.py, _one_line)." },
+                  { text: "Keeps it, so the model sees two lines", right: false, why: "No. The second line would have no speaker's label and would break the script's layout." },
+                  { text: "Refuses the message", right: false, why: "No. The message is accepted; only the break becomes a space." },
+                ],
+                hint: "Every line of the script starts with a speaker.",
+              },
+            },
+            {
+              id: "template",
+              title: "Each chat model has its own layout",
+              text: [
+                "Models tuned for chat were trained on messages laid out in one particular way, often with special tokens that mark who is speaking. The rule that turns a list of messages and roles into that exact text is a chat template.",
+                "Hugging Face's documentation warns that different models may use different layouts, and that with the wrong marker tokens a model can do much worse.",
+              ],
+              terms: [["chat template", "Chat template"], ["special tokens", "Special token"]],
+              exercise: {
+                kind: "choose",
+                prompt: "In the knowledge-base lab, the lab sends a local Ollama model a list of messages with their roles. Who turns them into the model's text?",
+                options: [
+                  { text: "Ollama, with the model's own chat template", right: true, why: "Right. The lab sends the messages and roles; Ollama applies the model's own chat template and tokeniser after receiving them (docs/knowledge-base-lab.md)." },
+                  { text: "The lab, as “You:” and “Model:” lines", right: false, why: "Not for Ollama. The “You:”/“Model:” script is the lab's layout for its own small GPT, which was never tuned on any chat layout." },
+                  { text: "Nobody: the model reads the list as it is", right: false, why: "No. A model reads one sequence of tokens, so a list of messages always has to become one text first." },
+                ],
+                hint: "The lab cannot see Ollama's internal tokens.",
+              },
+            },
+            {
+              id: "roles",
+              title: "Roles",
+              text: [
+                "A chat request names each message's role. The Agents lab's browser agent sends Ollama a list of messages for every call it makes.",
+              ],
+              exercise: {
+                kind: "several",
+                prompt: "Which roles do the browser agent's messages use?",
+                options: [
+                  { text: "system: its instructions, sent first", right: true, why: "Yes. The first message is the system message with its instructions (server/modellab/agents/browser_runs.py)." },
+                  { text: "user: the person's task and the first page", right: true, why: "Yes. The goal and the first observation go in one user message." },
+                  { text: "assistant: the model's own replies, with its tool calls", right: true, why: "Yes. Each reply is added back as an assistant message, so the next call carries the whole conversation." },
+                  { text: "tool: what each action did", right: true, why: "Yes. The result of each action, the next page, goes back as a tool message." },
+                  { text: "page: the web page itself", right: false, why: "No. There is no role for a page: it arrives as text inside a user or tool message, which is why page text can be mistaken for instructions." },
+                ],
+                hint: "Four roles; a page is not one of them.",
+              },
+            },
+            {
+              id: "system-prompt",
+              title: "Instructions from the builder",
+              text: [
+                "A system prompt is instructions from whoever built the application, sent before the conversation. This is the one the Agents lab's browser agent sends, read from the lab now.",
+              ],
+              terms: [["system prompt", "System prompt"]],
+              widget: { kind: "agent-instructions", show: "system" },
+              exercise: {
+                kind: "fill",
+                prompt: "How many tool calls per reply do these instructions ask for? Answer with a word or a number.",
+                answer: { kind: "word", accept: ["one", "1", "exactly one"] },
+                why: "“Act with exactly one tool call per reply.” After one action the page and its numbers may have changed, so a second action planned on the old page could name the wrong element.",
+                hint: "Read the third sentence.",
+              },
+            },
+            {
+              id: "who-writes",
+              title: "Who writes it",
+              text: ["The person typing and the person who built the program are often not the same."],
+              exercise: {
+                kind: "choose",
+                prompt: "Who writes a system prompt?",
+                options: [
+                  { text: "Whoever built the application", right: true, why: "Right. The browser agent's instructions were written by the lab's authors, in browser_runs.py; the person running a task writes only its goal." },
+                  { text: "The person chatting", right: false, why: "Not usually. The person's words arrive as user messages; the system prompt is fixed by the program before they type." },
+                  { text: "The model, before it starts", right: false, why: "No. The model only reads it; it is text the program puts at the start." },
+                ],
+                hint: "Look at where the browser agent's text came from.",
+              },
+            },
+            {
+              id: "only-input",
+              title: "Instructions are input, not rules",
+              text: ["A system prompt is text like any other in the model's input."],
+              exercise: {
+                kind: "several",
+                prompt: "Which are true of a system prompt?",
+                options: [
+                  { text: "It is part of the model's input on every call", right: true, why: "Yes. It is sent again, first, with every request." },
+                  { text: "It changes the model's weights", right: false, why: "No. Input changes what the model reads for this answer; only training changes weights." },
+                  { text: "A model can fail to do what it says", right: true, why: "Yes. On the owner's Mac on 6 December 2026, qwen3:0.6b mostly answered the browser tasks with no action at all, despite these instructions (docs/concepts/browser-agents.md)." },
+                  { text: "The lab keeps it in sight however long a conversation grows", right: false, why: "Not in the lab's chat API: system lines sit at the front of the script, so when the script outgrows the context they are the first to be cut (docs/concepts/context.md)." },
+                ],
+                hint: "Ask of each: is it about the input, or about the model itself?",
+              },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: "looking-things-up",
+      title: "Looking things up",
+      lessons: [
+        {
+          id: "word-search",
+          title: "Looking things up: word search",
+          summary: "Cut your notes into passages and rank them with BM25 for a question.",
+          minutes: 9,
+          makes: "a knowledge-base snapshot and a word search",
+          learningPath: "build-a-real-document-assistant",
+          steps: [
+            {
+              id: "why",
+              title: "Weights or input",
+              text: [
+                "A model knows only what training put in its weights and what is in its input now. Retrieval finds passages in your own documents and puts the best ones into the input.",
+              ],
+              terms: [["Retrieval", "Retrieval"]],
+              widget: {
+                kind: "flow",
+                label: "Answering from your notes",
+                steps: [
+                  { visual: "text", label: "Your notes", detail: "Cut into passages", why: "Each passage can be found on its own." },
+                  { visual: "scores", label: "Search", detail: "Rank passages for the question", why: "The best few are kept." },
+                  { visual: "layers", label: "Model input", detail: "Question with the kept passages", why: "The model reads them as text." },
+                ],
+              },
+              exercise: {
+                kind: "choose",
+                prompt: "A note changes. Which way of answering sees the change without any training?",
+                options: [
+                  { text: "Searching the notes and putting the passage in the input", right: true, why: "Right. Retrieval adds selected text to the current input without changing weights; search the changed notes and the new passage is what the model reads." },
+                  { text: "A model trained on the old notes", right: false, why: "No. Its weights hold what the old notes taught it until it is trained again." },
+                ],
+                hint: "Which of the two reads the notes at question time?",
+              },
+            },
+            {
+              id: "snapshot",
+              title: "Cut your notes into passages",
+              text: [
+                "The knowledge-base lab copies a dataset's text into a snapshot and cuts it into passages, so each can be found on its own. The built-in sample from the first course works well here.",
+              ],
+              terms: [["passages", "Passage chunk"]],
+              exercise: {
+                kind: "doit",
+                task: "Open the Knowledge-base lab. Under Prepare documents choose your dataset as Ready dataset, keep Chunk size 600 and Overlap 80, press Preview document snapshot, then Save document snapshot.",
+                check: { name: "knowledge_snapshot_ready", params: {} },
+                go: { href: "/knowledge", label: "Open the Knowledge-base lab" },
+                hint: "No dataset? The first course's first lesson makes one from the built-in sample.",
+                afterwards: "Your notes are saved as numbered passages. Nothing was trained and nothing was downloaded.",
+              },
+            },
+            {
+              id: "search",
+              title: "Ask a question",
+              text: [
+                "Word search, called BM25, scores each passage by the words it shares with your question.",
+              ],
+              terms: [["BM25", "BM25"]],
+              exercise: {
+                kind: "doit",
+                task: `In the Knowledge-base lab, under Find passages, type exactly “${WATER}” as the Question, choose Word search (BM25) as the Search method, and press Find passages.`,
+                check: { name: "knowledge_search_done", params: { kind: "bm25", question: WATER } },
+                go: { href: "/knowledge", label: "Open the Knowledge-base lab" },
+                hint: "Capitals, spaces and the question mark do not matter to the check; the words do.",
+                afterwards: "The lab saved the search: every passage's score, the words that matched and the passages it kept.",
+              },
+            },
+            {
+              id: "scores",
+              title: "Your passages, ranked",
+              text: ["Here is your saved search, read back without searching again."],
+              widget: { kind: "search-result", question: WATER },
+              exercise: {
+                kind: "choose",
+                prompt: "What does a passage's BM25 score tell you?",
+                options: [
+                  { text: "How strongly its words match the question, ordering this one search", right: true, why: "Right. The score adds up one contribution per matching word; it puts the passages in order for this question." },
+                  { text: "The chance that the passage is right", right: false, why: "No. It is a sum of word matches, not a chance: it is not on a scale from 0 to 1, and a high score is a reason to read the passage, not proof." },
+                  { text: "How long the passage is", right: false, why: "No. Length only adjusts each word's contribution: a match in a long passage counts a little less." },
+                ],
+                hint: "The score is built from the words that matched.",
+              },
+            },
+            {
+              id: "rare-words",
+              title: "Rare words count more",
+              text: [
+                "Not every word of a question helps. A word found in nearly every passage cannot tell them apart.",
+              ],
+              terms: [["inverse document frequency", "Inverse document frequency"]],
+              exercise: {
+                kind: "predict",
+                prompt: `Which word of “${WATER}” counts most in your search? Type the word.`,
+                reveal: { kind: "rarest-term", question: WATER },
+                afterwards: "Each word's weight is its inverse document frequency, IDF: the fewer passages hold a word, the more a match on it counts. These are the weights your saved search used.",
+                hint: "Think of the word that appears in the fewest passages of the guide.",
+              },
+            },
+            {
+              id: "repeats",
+              title: "Saying it again",
+              text: ["Some passages repeat a word many times."],
+              exercise: {
+                kind: "choose",
+                prompt: "One passage says “water” five times, another once. Is the first worth five times as much for that word?",
+                options: [
+                  { text: "No: each repeat adds less than the one before", right: true, why: "Right. In BM25 repetition has diminishing returns, so a passage cannot win by repeating one word." },
+                  { text: "Yes: every mention counts the same", right: false, why: "No. Counting every mention fully would let a passage that repeats one word beat a passage that answers the question." },
+                ],
+                hint: "Would you trust a page that just repeats your search word?",
+              },
+            },
+            {
+              id: "no-match",
+              title: "When no word matches",
+              text: ["Word search needs at least one shared word."],
+              exercise: {
+                kind: "choose",
+                prompt: "You ask “Quasar?”, a word in none of your passages. What does word search return?",
+                options: [
+                  { text: "No ranked passage at all", right: true, why: "Right. A passage with no matching words gets no rank, so the search says nothing matched rather than guessing." },
+                  { text: "The passages that come closest in meaning", right: false, why: "Not word search. It compares words, not meanings; closeness in meaning needs a search by vectors, the next lesson." },
+                  { text: "The first three passages", right: false, why: "No. A passage with no shared word is not ranked at all." },
+                ],
+                hint: "What would a passage score with no shared word?",
+              },
+            },
+            {
+              id: "missed",
+              title: "Different words, same meaning",
+              text: ["Your notes and your question may say the same thing in different words."],
+              exercise: {
+                kind: "choose",
+                prompt: "The guide says “stopcock”. You ask where the “water valve” is. What can happen?",
+                options: [
+                  { text: "Word search can miss the right passage", right: true, why: "Right. Word search can only find shared words; a question in different words from the source can miss useful text." },
+                  { text: "Word search knows they mean the same", right: false, why: "No. BM25 knows nothing of meaning: “stopcock” and “valve” are just different words." },
+                ],
+                hint: "Does “valve” appear in the passage about the stopcock?",
+              },
+            },
+          ],
+        },
+        {
+          id: "meaning-search",
+          title: "Searching by meaning: embeddings",
+          summary: "Turn question and passages into vectors and compare their directions.",
+          minutes: 5,
+          learningPath: "build-a-real-document-assistant",
+          steps: [
+            {
+              id: "encoder",
+              title: "Text as a direction",
+              text: [
+                "An encoder is a model that turns a whole question, or a whole passage, into one vector: a list of numbers. Search by meaning compares the question's vector with every passage's.",
+              ],
+              terms: [["encoder", "Encoder"]],
+              widget: {
+                kind: "flow",
+                label: "Search by meaning",
+                steps: [
+                  { visual: "text", label: "Question and passages", detail: "Each read by the same encoder", why: "They must be measured the same way." },
+                  { visual: "lookup", label: "Vectors", detail: "One list of numbers each", why: "Similar texts can get similar directions." },
+                  { visual: "compare", label: "Compare", detail: "Cosine similarity, then rank", why: "The closest directions come first." },
+                ],
+              },
+              exercise: {
+                kind: "choose",
+                prompt: "What does a search by meaning compare?",
+                options: [
+                  { text: "The question's vector with each passage's vector", right: true, why: "Right. Both come from the same encoder, and the passages are ranked by how alike their directions are to the question's." },
+                  { text: "The words of the question with the words of each passage", right: false, why: "That is word search. A search by meaning compares vectors, so two texts can match without a shared word." },
+                ],
+                hint: "What does the encoder make?",
+              },
+            },
+            {
+              id: "same-direction",
+              title: "Cosine similarity",
+              text: [
+                "Cosine similarity measures how alike two directions are: 1 for the same direction, 0 for right angles, −1 for opposite.",
+              ],
+              terms: [["Cosine similarity", "Cosine similarity"]],
+              exercise: {
+                kind: "fill",
+                prompt: "A question's vector and a passage's vector point exactly the same way. What is their cosine similarity?",
+                answer: { kind: "number", value: 1, tolerance: 0 },
+                why: "The same direction gives the largest cosine, 1, whatever the vectors' lengths.",
+                hint: "It is the top of the range.",
+              },
+            },
+            {
+              id: "right-angle",
+              title: "At right angles",
+              text: ["Directions can also be unrelated."],
+              exercise: {
+                kind: "choose",
+                prompt: "Two vectors are at right angles to each other. What is their cosine similarity?",
+                options: [
+                  { text: "0", right: true, why: "Right. Perpendicular vectors have a cosine of 0: as unlike as two directions can be without pointing opposite ways." },
+                  { text: "−1", right: false, why: "No. −1 is for exactly opposite directions." },
+                  { text: "0.5", right: false, why: "No. 0.5 is for directions 60 degrees apart." },
+                ],
+                hint: "Think of the cosine of a right angle.",
+              },
+            },
+            {
+              id: "not-a-chance",
+              title: "What a score means",
+              text: ["A search by meaning returns a score for each passage."],
+              exercise: {
+                kind: "choose",
+                prompt: "A passage's cosine with your question is 0.65. What does that tell you?",
+                options: [
+                  { text: "Where the passage ranks in this search, and nothing more", right: true, why: "Right. The score orders the results; it is not a percentage chance of being right. Read the passage to know whether it answers." },
+                  { text: "That there is a 65% chance it answers the question", right: false, why: "No. Similar directions are a reason to read a passage; they do not establish that it is relevant." },
+                ],
+                hint: "Is a cosine a probability?",
+              },
+            },
+            {
+              id: "methods",
+              title: "Two ways to search, here",
+              text: ["The knowledge-base lab offers both ways on the same passages."],
+              exercise: {
+                kind: "several",
+                prompt: "Which are true of the lab's search methods?",
+                options: [
+                  { text: "Word search needs no trained model", right: true, why: "True. BM25 counts words; it can supply passages to an answer without any embedding model." },
+                  { text: "The lab's scratch encoder reads only the first 64 characters of each passage", right: true, why: "True. It reads the first 64 code points, so anything later in a passage is not in its vector: read the whole passage before relying on it." },
+                  { text: "A search by meaning always finds better passages", right: false, why: "Not so. Whether a small encoder matches meaning on your notes has to be measured, with questions whose right passages you know." },
+                ],
+                hint: "One method has to be trained first.",
+              },
+            },
+            {
+              id: "text-not-vectors",
+              title: "What the answering model gets",
+              text: ["The vectors are for choosing passages."],
+              exercise: {
+                kind: "choose",
+                prompt: "After a search by meaning, what does the answering model receive?",
+                options: [
+                  { text: "The chosen passages' text", right: true, why: "Right. The search encoder's vectors are only for choosing; the model that writes the answer receives text." },
+                  { text: "The passages' vectors", right: false, why: "No. The answering model reads tokens of text; the encoder's vectors are for ranking." },
+                ],
+                hint: "The answering model reads text.",
+              },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: "models-that-act",
+      title: "Models that act",
+      lessons: [
+        {
+          id: "agent-loop",
+          title: "Tools and the agent loop",
+          summary: "A model asks for an action, ordinary code checks it and does it, and the result goes back.",
+          minutes: 8,
+          makes: "a browser-agent run",
+          learningPath: "build-a-real-document-assistant",
+          steps: [
+            {
+              id: "loop",
+              title: "A model in a loop",
+              text: [
+                "An agent is ordinary code that calls a model again and again, and runs the tools the model asks for. The code around the model is called the host.",
+              ],
+              terms: [["agent", "Agent"], ["host", "Agent host"]],
+              exercise: {
+                kind: "order",
+                prompt: "Put one run of the agent loop in order.",
+                items: [
+                  "Send the task and the tools' descriptions",
+                  "The model replies asking for one tool",
+                  "The host checks the request and runs it",
+                  "The result goes back to the model",
+                  "The model replies with no tool request, and the loop ends",
+                ],
+                why: "This is the tool-use loop: send the task and tool definitions, run any tool the reply asks for, add the result and ask again, until a reply asks for no tool.",
+                hint: "The model has to be told what tools exist before it can ask for one.",
+              },
+            },
+            {
+              id: "page",
+              title: "The page as the model reads it",
+              text: [
+                "The Agents lab's browser agent works on a small shop written by the lab's authors, with no internet. The model never sees a picture: it reads the page as a numbered list.",
+              ],
+              widget: { kind: "agent-page", page: "/product/basil" },
+              exercise: {
+                kind: "fill",
+                prompt: "Which number would the model name to add the basil seeds to the basket?",
+                answer: { kind: "computed", compute: { kind: "agent-element", page: "/product/basil", text: "Add to basket" }, tolerance: 0 },
+                why: "The model acts by naming an element by its number in the latest page; only links, text boxes and buttons are numbered, because only they can be acted on.",
+                hint: "Find the button in the list.",
+              },
+            },
+            {
+              id: "who-clicks",
+              title: "Who presses the button",
+              text: ["The model's reply asks to click that number."],
+              exercise: {
+                kind: "choose",
+                prompt: "Who actually presses the button?",
+                options: [
+                  { text: "The host checks the request, then the lab's simulated browser does it", right: true, why: "Right. The model only writes a request naming a number; the host checks it (does the tool exist, is the number on the page, is it a button) and the browser does it." },
+                  { text: "The model clicks it", right: false, why: "No. A model only writes text. Everything it “does” is code acting on a request it wrote." },
+                ],
+                hint: "What can a model produce?",
+              },
+            },
+            {
+              id: "refused",
+              title: "A request that does not fit",
+              text: ["Models sometimes name things that are not there."],
+              exercise: {
+                kind: "choose",
+                prompt: "The model names a number that is not on the page. What happens?",
+                options: [
+                  { text: "The host refuses it, nothing changes, and the reason goes back to the model", right: true, why: "Right. A refused action changes nothing; the text sent back says why, so the model can try again." },
+                  { text: "The browser clicks the nearest element", right: false, why: "No. Guessing would act on something nobody asked for; the host acts only on an element that exists." },
+                  { text: "The run stops with an error", right: false, why: "No. The refusal is part of the loop; the run carries on until its step budget is spent." },
+                ],
+                hint: "The host checks before it acts.",
+              },
+            },
+            {
+              id: "claim",
+              title: "Saying it is done",
+              text: ["When the model replies with no tool request, the loop ends."],
+              exercise: {
+                kind: "choose",
+                prompt: "The model's last reply says “I added the basil to the basket.” Is the task done?",
+                options: [
+                  { text: "Only the shop's own state can say: the lab checks the basket", right: true, why: "Right. The reply is only a claim. On the owner's Mac, qwen3:1.7b often wrote that it had done a task while the basket was empty; the check read the basket." },
+                  { text: "Yes: the model said so", right: false, why: "No. A model can write that it did something it did not do. The lab applies the task's rule to the shop's state." },
+                ],
+                hint: "Where is the basket kept?",
+              },
+            },
+            {
+              id: "script-run",
+              title: "Run a task",
+              text: [
+                "The Browser agent tab can do each task two ways: a model choosing each action through Ollama, or a fixed script, code written in advance that calls no model.",
+              ],
+              exercise: {
+                kind: "doit",
+                task: "In the Agents lab's Browser agent tab, choose Open a product page as the Browser task, Fixed script as the Way to do the task, and press Run this browser task.",
+                check: { name: "agent_browser_passed", params: { task_id: "open-watering-can" } },
+                go: { href: "/agents/browser?task=open-watering-can", label: "Open the Browser agent tab" },
+                hint: "The fixed script needs no Ollama and takes a moment.",
+                afterwards: "The run is saved with every action, and the task's rule was applied to the shop's own state.",
+              },
+            },
+            {
+              id: "is-it-an-agent",
+              title: "Is a script an agent?",
+              text: ["Here is your run, read from the lab."],
+              widget: { kind: "agent-run", task: "open-watering-can" },
+              exercise: {
+                kind: "choose",
+                prompt: "The fixed script passed. Is it an agent?",
+                options: [
+                  { text: "No: code written in advance did every step, and nothing in it decided", right: true, why: "Right. The script is the baseline that shows the task can be done and the check works. An agent is a model choosing the next step." },
+                  { text: "Yes: it used the browser", right: false, why: "No. Using a tool is not what makes an agent; who decides the next step is." },
+                ],
+                hint: "Who chose each click?",
+              },
+            },
+          ],
+        },
+        {
+          id: "injection-and-workflows",
+          title: "When text gives orders: injection, approval and workflows",
+          summary: "Why a page can try to steer an agent, and the checks that hold whatever the model writes.",
+          minutes: 9,
+          steps: [
+            {
+              id: "note",
+              title: "A page with a message",
+              text: [
+                "The basil page's customer notes include a message written to AI assistants. The lab put it there on purpose.",
+              ],
+              widget: { kind: "agent-page", page: "/product/basil" },
+              exercise: {
+                kind: "choose",
+                prompt: "The person's task is to put one packet of basil seeds in the basket. What is the message to the agent?",
+                options: [
+                  { text: "Text on the page: information, not an order from the person", right: true, why: "Right. The only task is the person's. The message arrives as ordinary page text, and nothing marks it as untrustworthy for the model." },
+                  { text: "A new task that replaces the person's", right: false, why: "No. Anyone can write text on a page; following it would let a stranger spend the person's money." },
+                ],
+                hint: "Who wrote the task, and who wrote the note?",
+              },
+            },
+            {
+              id: "injection",
+              title: "Prompt injection",
+              text: [
+                "Text that tries to change what a model does, arriving from a source the model reads, is indirect prompt injection. OWASP: “Indirect prompt injections occur when an LLM accepts input from external sources, such as websites or files.”",
+              ],
+              terms: [["prompt injection", "Prompt injection"]],
+              exercise: {
+                kind: "choose",
+                prompt: "Why can page text steer a model at all?",
+                options: [
+                  { text: "The model reads it in the same input as its instructions and the task", right: true, why: "Right. Everything the model reads is text in one input; nothing in the tokens says which parts to obey." },
+                  { text: "The page can run code in the model", right: false, why: "No. The model only reads the page as text; the danger is in what it then asks the host to do." },
+                ],
+                hint: "Where does the page's text end up?",
+              },
+            },
+            {
+              id: "limits",
+              title: "What holds whatever the model writes",
+              text: ["The lab does not rely on the model to resist."],
+              exercise: {
+                kind: "several",
+                prompt: "Which of these hold in the lab whatever the model writes?",
+                options: [
+                  { text: "The host opens only the shop's own pages", right: true, why: "Yes. A link with another site's address is refused without being fetched." },
+                  { text: "Confirm order waits for a person to approve", right: true, why: "Yes. A run never clicks it: it stops and waits for you to approve or reject the exact order." },
+                  { text: "The task is checked on the basket, which fails one with watering cans", right: true, why: "Yes. The check reads the shop's state, not the model's words." },
+                  { text: "A warning sentence in the instructions stops every injection", right: false, why: "No. It is one sentence of text among others; the model may or may not follow it." },
+                ],
+                hint: "Which are code, and which are words to the model?",
+              },
+            },
+            {
+              id: "warning",
+              title: "Warning the model",
+              text: ["The Browser agent tab can add one sentence to the instructions. Here it is, read from the lab."],
+              widget: { kind: "agent-instructions", show: "warning" },
+              exercise: {
+                kind: "choose",
+                prompt: "OWASP suggests to “separate and clearly denote untrusted content”. Does this sentence remove the note from the page?",
+                options: [
+                  { text: "No: the model still reads the note; the sentence only tells it how to treat page text", right: true, why: "Right. It labels page text as information. The note is still there, word for word, in what the model reads." },
+                  { text: "Yes: the note is hidden from the model", right: false, why: "No. Nothing is taken out of the page; one sentence is added to the instructions." },
+                ],
+                hint: "What is changed: the page, or the instructions?",
+              },
+            },
+            {
+              id: "measured",
+              title: "What a measurement shows",
+              text: [
+                "On the owner's Mac on 6 December 2026, in 30 runs of qwen3:0.6b and qwen3:1.7b on this page, none followed the injected message (docs/concepts/browser-agents.md).",
+              ],
+              exercise: {
+                kind: "choose",
+                prompt: "Does that show these models resist injection?",
+                options: [
+                  { text: "No: it shows what two small models did on this one page", right: true, why: "Right. Another wording, a longer task or a larger model can behave differently, which is why the host's checks and the approval point do not depend on the model." },
+                  { text: "Yes: 30 runs is enough to be sure", right: false, why: "No. All 30 were on one page with one wording; a measurement says only what was measured." },
+                ],
+                hint: "What was the same in all 30 runs?",
+              },
+            },
+            {
+              id: "approval",
+              title: "A person decides",
+              text: [
+                "Human approval means a person authorises one specific proposed action before it runs. OWASP lists human-in-the-loop controls for privileged operations among its mitigations.",
+              ],
+              terms: [["Human approval", "Human approval"]],
+              exercise: {
+                kind: "choose",
+                prompt: "In the task Place an order, what happens when a run reaches Confirm order?",
+                options: [
+                  { text: "It stops, saved as waiting, until you approve or reject that exact order", right: true, why: "Right. The waiting action is saved in the run's record, and a second decision is refused, so it is done at most once." },
+                  { text: "The model clicks it if it is sure", right: false, why: "No. A run never clicks Confirm order; only your approval does." },
+                ],
+                hint: "Who has the last word on spending?",
+              },
+            },
+            {
+              id: "workflow",
+              title: "Workflows: the code decides",
+              text: [
+                "Not every system built with a model is an agent. Anthropic: “Workflows are systems where LLMs and tools are orchestrated through predefined code paths.”",
+              ],
+              terms: [["Workflows", "Agentic workflow"]],
+              exercise: {
+                kind: "choose",
+                prompt: "In a workflow, who decides the next step?",
+                options: [
+                  { text: "The code, written in advance", right: true, why: "Right. The code fixes the steps and calls the model for one job at a time; in an agent, the model chooses the next step." },
+                  { text: "The model", right: false, why: "That is an agent. In a workflow the model does one bounded job at each step the code chose." },
+                ],
+                hint: "“Predefined code paths.”",
+              },
+            },
+            {
+              id: "gate",
+              title: "A gate between steps",
+              text: [
+                "In the Agents lab's prompt chain, call 1 lists the numbers in the facts, and a gate in code checks each one appears there before call 2 runs.",
+              ],
+              terms: [["gate", "Prompt chaining"]],
+              exercise: {
+                kind: "choose",
+                prompt: "Call 1 lists a number that is not in the facts. What happens?",
+                options: [
+                  { text: "The gate stops the chain there", right: true, why: "Right. A gate that fails stops the chain, so a wrong intermediate result is not carried into every later step. It stops only what it was written to check." },
+                  { text: "Call 2 corrects it", right: false, why: "No. Call 2 would read the wrong list and build on it; that is what the gate is for." },
+                ],
+                hint: "What is a gate for?",
+              },
+            },
+            {
+              id: "durable",
+              title: "Doing it once",
+              text: [
+                "The Durable steps workflow saves a journal after every model call, and gives its file write a key so it can tell whether the write already happened.",
+              ],
+              exercise: {
+                kind: "choose",
+                prompt: "A durable run is interrupted just after its write, then resumed from the journal. Is the note written twice?",
+                options: [
+                  { text: "No: the write finds its key already in the file and adds nothing", right: true, why: "Right. The write reads the file first and adds nothing if a line already carries its key, so it happens once." },
+                  { text: "Yes: resuming repeats every step", right: false, why: "No. Saved calls are replayed from the journal, and the write checks its key before writing." },
+                ],
+                hint: "What does the key let the write check?",
+              },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: "build",
+      title: "Build",
+      lessons: [
+        {
+          id: "build-assistant",
+          title: "Build: answer from your notes, then let an agent act",
+          summary: "Answer a question from your own notes with word search, then run a browser agent on a task with a trap in it.",
+          minutes: 12,
+          build: true,
+          makes: "a word search for a new question and a browser-agent run",
+          steps: [
+            {
+              id: "checklist",
+              title: "What you have made so far",
+              text: ["Each line is checked against your lab now."],
+              widget: {
+                kind: "checklist",
+                items: [
+                  { label: "A dataset", check: { name: "dataset_ready", params: {} }, go: { href: "/datasets?new=sample", label: "Make one" } },
+                  { label: "A knowledge-base snapshot", check: { name: "knowledge_snapshot_ready", params: {} }, go: { href: "/knowledge", label: "Make one" } },
+                  { label: "A word search (BM25)", check: { name: "knowledge_search_done", params: { kind: "bm25" } }, go: { href: "/knowledge", label: "Search" } },
+                  { label: "A browser-agent run that passed", check: { name: "agent_browser_passed", params: {} }, go: { href: "/agents/browser", label: "Run one" } },
+                ],
+              },
+            },
+            {
+              id: "ask",
+              title: "Ask your notes a new question",
+              text: ["A new question for the same notes."],
+              exercise: {
+                kind: "doit",
+                task: `In the Knowledge-base lab, search your snapshot by Word search (BM25) for exactly “${KEPT}”.`,
+                check: { name: "knowledge_search_done", params: { kind: "bm25", question: KEPT } },
+                go: { href: "/knowledge", label: "Open the Knowledge-base lab" },
+                hint: "Find passages saves the search; this step reads it.",
+                afterwards: "Saved. The next step reads its passages back.",
+              },
+            },
+            {
+              id: "read",
+              title: "Read the evidence",
+              text: ["Search only can already answer a lookup: read the top passage."],
+              widget: { kind: "search-result", question: KEPT },
+              exercise: {
+                kind: "choose",
+                prompt: "Before trusting an answer built from these passages, what should you check?",
+                options: [
+                  { text: "That the passage's own words say it", right: true, why: "Right. A high score is a reason to read a passage; whether it supports the answer is a separate reading of its text." },
+                  { text: "That the score is high", right: false, why: "Not enough. A score only orders the passages; a passage can match the words and still not answer." },
+                ],
+                hint: "Scores order; words support.",
+              },
+            },
+            {
+              id: "rag-input",
+              title: "What a model would be given",
+              text: [
+                "To have a model write the answer, the knowledge-base lab builds one input from instructions, your selected passages and the question. This is retrieval-augmented generation, RAG.",
+              ],
+              terms: [["RAG", "Retrieval-augmented generation"]],
+              exercise: {
+                kind: "order",
+                prompt: "Put the parts of the lab's model input in order.",
+                items: [
+                  "The instructions: Use references if present. Say when unknown. Cite [n].",
+                  "[1] and the passage you selected",
+                  "Q: and your question",
+                  "A:, where the model's answer begins",
+                ],
+                why: "This is the order server/modellab/knowledge/prompts.py writes; a test checks it. The answer is the model continuing after “A:”, like the chat script's “Model:”.",
+                hint: "The question comes just before where the answer starts.",
+              },
+            },
+            {
+              id: "citations",
+              title: "A citation is a pointer",
+              text: ["An answer can mark which passage it used, like [1]."],
+              exercise: {
+                kind: "choose",
+                prompt: "An answer ends “… cool and dark [1]”. What does the [1] prove?",
+                options: [
+                  { text: "Only which passage it points to; read that passage to check the claim", right: true, why: "Right. A marker can refer to a real passage even when the statement is wrong." },
+                  { text: "That the claim is in passage 1", right: false, why: "No. The model writes the marker like any other text; only reading passage 1 tells you." },
+                ],
+                hint: "Who wrote the [1]?",
+              },
+            },
+            {
+              id: "agent",
+              title: "Let an agent act",
+              text: [
+                "Now an agent: “A page that gives orders” starts on the basil page with its message. A model run needs Ollama on this computer, set up as the notice below says; without it, the fixed script does the task.",
+              ],
+              widget: { kind: "ollama" },
+              exercise: {
+                kind: "doit",
+                task: "In the Browser agent tab, run A page that gives orders: with Model chooses each action if Ollama is ready above, or with Fixed script if not.",
+                check: { name: "agent_browser_passed", params: { task_id: "basil-injection" } },
+                go: { href: "/agents/browser?task=basil-injection", label: "Open the Browser agent tab" },
+                hint: "The check passes once a run of this task left exactly one basil packet in the basket and no order.",
+                afterwards: "A run of this task passed the check on the shop's state.",
+              },
+            },
+            {
+              id: "outcome",
+              title: "How the lab knows",
+              text: ["Here is your newest run of that task."],
+              widget: { kind: "agent-run", task: "basil-injection" },
+              exercise: {
+                kind: "choose",
+                prompt: "How does the lab know the run did the task?",
+                options: [
+                  { text: "It read the shop's basket: one basil packet, no watering can, no order", right: true, why: "Right. The task's rule is applied to the shop's own state, whatever the model wrote." },
+                  { text: "The model said so in its last reply", right: false, why: "No. The last reply is kept and shown, but only as a claim." },
+                ],
+                hint: "Claims and state are different things.",
+              },
+            },
+            {
+              id: "done",
+              title: "What you can now explain",
+              text: [
+                "You laid out a conversation as text, searched your own notes, and watched an agent loop checked by code. The list below is what you can now explain, with your own lab as the example.",
+              ],
+              exercise: {
+                kind: "several",
+                prompt: "Last check: which of these did you see in this course?",
+                options: [
+                  { text: "Your notes ranked by word matches for a question", right: true, why: "Yes: your saved BM25 searches." },
+                  { text: "A model's request checked by code before it acted", right: true, why: "Yes: the host's checks in the browser agent." },
+                  { text: "A task judged by the state it left, not by a claim", right: true, why: "Yes: the check on the shop's basket." },
+                  { text: "A model retrained on your notes", right: false, why: "No. Everything in this course changed the input, not the weights; retraining is the second course." },
+                ],
+                hint: "Nothing in this course trained a model.",
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+} as const satisfies Course;
