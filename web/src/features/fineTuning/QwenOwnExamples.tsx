@@ -1,4 +1,4 @@
-import { type ChangeEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
@@ -129,6 +129,7 @@ export function QwenOwnExamples({ navigation }: { navigation?: ReactNode } = {})
   const [prepared, setPrepared] = useState<PreparedPage>(), [preparedRow, setPreparedRow] = useState(0);
   const checkHeading = useRef<HTMLHeadingElement>(null), preparedHeading = useRef<HTMLHeadingElement>(null);
   const active = useRef(false);
+  const textId = useId();
   const selected = saved.data?.find(e => e.examples_id === selectedId);
   const needsPrivate = !!selected?.effective_private;
 
@@ -233,7 +234,8 @@ export function QwenOwnExamples({ navigation }: { navigation?: ReactNode } = {})
       <section className="qwen-stack" aria-labelledby="qwen-write">
         <h2 id="qwen-write">1. Write or upload examples</h2>
         <p>One JSON object per line ({glossary('json-lines-jsonl', 'JSON Lines')}), with <code>id</code>, <code>family</code>, <code>split</code>, <code>system</code>, <code>passages</code> (one or two, marked 1 and 2), <code>question</code> and <code>reference</code>. Rows that come from the same source share a family; a family stays in one split (a {glossary('source-family', 'source family')}).</p>
-        <Explained id="fineTuning.qwen.text">{control => <label className="field"><span className="field__label">Examples (JSON Lines)</span><textarea className="field__input" {...control} rows={8} spellCheck={false} value={text} onChange={e => { setText(e.target.value); setChecked(undefined); }} /></label>}</Explained>
+        {/* Labelled by its own element, not by wrapping: a wrapping label would add the typed text to the box's name. */}
+        <Explained id="fineTuning.qwen.text">{control => <div className="field"><label className="field__label" htmlFor={textId}>Examples (JSON Lines)</label><textarea id={textId} className="field__input" {...control} rows={8} spellCheck={false} value={text} onChange={e => { setText(e.target.value); setChecked(undefined); }} /></div>}</Explained>
         <Explained id="fineTuning.qwen.file">{control => <label className="field"><span className="field__label">Examples file</span><input className="field__input" {...control} type="file" accept=".jsonl,.ndjson,application/x-ndjson,text/plain" onChange={e => void readFile(e)} /></label>}</Explained>
         <div className="qwen-actions">
           <button type="button" className="button" {...help.example.control} data-action="fineTuning.qwen.worked_example" disabled={!!busy} onClick={() => { setText(WORKED_EXAMPLE); setChecked(undefined); }}>Use the worked example</button>
@@ -251,6 +253,7 @@ export function QwenOwnExamples({ navigation }: { navigation?: ReactNode } = {})
           </table></div>}
           {checked.warnings.includes('training_rows_exceed_recipe') && <p role="status">More than 12 training rows: this can be saved, but the fixed recipe trains on at most 12, so preparation refuses it.</p>}
           {checked.rows.length > 0 && <>
+            {!checked.ok && <p>The picture below counts only the lines that passed.</p>}
             <SplitPicture rows={checked.rows} />
             <Explained id="fineTuning.qwen.check_row">{control => <label className="field"><span className="field__label">Row to show</span><select className="field__input" {...control} value={checkRow} onChange={e => setCheckRow(Number(e.target.value))}>{checked.rows.map((r, i) => <option key={r.id} value={i}>{`Line ${r.line}: ${r.id} (${r.split})`}</option>)}</select></label>}</Explained>
             {checkedRow && <TemplateText row={checkedRow} label={`Template text for ${checkedRow.id}`} />}
