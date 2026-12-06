@@ -41,7 +41,7 @@ export function DatasetList() {
     content = draft ? null : (
       <Empty
         title="No datasets yet"
-        hint="A dataset is the text a model learns from. Press Try the built-in sample above: it prepares a short plain-English guide that is already on this machine, so nothing is downloaded. You can also bring your own files or pasted text with New dataset."
+        hint="A dataset is the text a model learns from. Press Try the built-in sample above, then Make dataset: it makes one from a short plain-English guide that is already on this machine, so nothing is downloaded. You can also bring your own files or pasted text with New dataset."
       />
     );
   else

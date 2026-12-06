@@ -55,7 +55,7 @@ describe("Datasets list", () => {
     expect(await screen.findByRole("heading", { name: "No datasets yet" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New dataset" })).toBeInTheDocument();
     expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
-    expect(screen.getByText(/A dataset is the text a model learns from\. Press Try the built-in sample above/)).toBeVisible();
+    expect(screen.getByText(/A dataset is the text a model learns from\. Press Try the built-in sample above, then Make dataset: it makes one from a short plain-English guide/)).toBeVisible();
     expect(screen.queryByText(/Outpost guides/)).toBeNull();
   });
 
