@@ -159,7 +159,8 @@ the code and its tests, not seen.
   unavailable even when it is switched on (the field is in a locked file); the page reads
   the true state from its own preparation status. The page writes the 80-character name
   limit and the 1 MiB file limit itself rather than reading them from the server.
-- **Deletion, not done yet.** Runs and their snapshots, datasets, tokenisers, n-gram
+- **Deletion, not done yet.** A confirmed removal cut short is now finished at the next
+  preview (`deletion.sweep`). Runs and their snapshots, datasets, tokenisers, n-gram
   models, recorder sessions, knowledge evidence and Delete lab data keep their own
   routes. Agents and workflow runs, notes snapshots, Qwen example sets and preparations,
   and the GPT-2 and Qwen model copies cannot be deleted one at a time (the last three
@@ -169,9 +170,11 @@ the code and its tests, not seen.
 - **Private corpora.** The passage list of a private embedding corpus still shows each
   passage's first 200 characters without the agreement; the grading view and a whole
   passage need it. Whether the list should need it too is the owner's decision.
-- **Long pages, left.** The Microscope's playback controls and saved-state card still
-  come before its views; Explore's odds bars start about 1,100 px down at 1440 px; on a
-  phone the run page's summary strip pushes the loss curve below the first screen.
+- **Long pages.** Fixed 7 December: the Microscope folds playback and the save's file
+  details behind one button when opened from the menu, and explains Learn, Explore and
+  Inspect beside their buttons; Explore's odds bars start at about 816 px at 1440 x 900;
+  on a phone the run page's loss chart starts at about 778 px of 844
+  (`e2e/first-screen.spec.ts`).
 - **Local GPT-2 fine-tuning.** Its source identity changed this week, so its acceptance
   must be re-run on disposable data and reviewed; the owner then activates it.
 - **The container image** (`lab-9bu`) and sandbox file writes (`lab-hk`).
