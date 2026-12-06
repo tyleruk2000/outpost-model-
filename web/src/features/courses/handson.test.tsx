@@ -108,6 +108,29 @@ describe("the context window, on the learner's own text and model", () => {
   });
 });
 
+describe("top-k, on the learner's own model", () => {
+  it("asks for the chances picking would use with top-k, and draws every token past the k likeliest at 0", async () => {
+    const user = userEvent.setup();
+    const asked: (number | undefined)[] = [];
+    const raw = [{ id: 1, text: " be", logit: 2, prob: 0.3 }, { id: 2, text: " go", logit: 1, prob: 0.1 }];
+    lab({ "POST /api/inspect": init => {
+      const topK = JSON.parse(String(init!.body)).top_k as number | undefined;
+      asked.push(topK);
+      const adjusted = topK === 1 ? [{ ...raw[0]!, prob: 1 }, { ...raw[1]!, prob: 0 }] : raw;
+      return { body: { tokens: [], arch: { vocab_size: 300, block_size: 64 }, truncated: false, unknown: [], position: 0, odds: { raw, adjusted } } };
+    } });
+    open(`${WRITES}/sampling?step=5`);
+    expect(await screen.findByRole("list", { name: "Next-token chances at temperature 1" })).toHaveTextContent("30.0%");
+    await user.click(screen.getByRole("button", { name: "Top-k 1" }));
+    const bars = await screen.findByRole("list", { name: "Next-token chances with top-k 1" });
+    expect(bars).toHaveTextContent("100.0%");
+    expect(bars).toHaveTextContent("0.0%");
+    expect(screen.getByText("Scale: the longest bar is a chance of 1. The number beside each bar is its true chance.")).toBeVisible();
+    expect(asked).toEqual([undefined, 1]);
+    expectEveryControlExplained();
+  });
+});
+
 describe("IDs and rows, in the learner's own tokeniser and model", () => {
   it("looks up an ID: a byte, a learned join, and an ID past the end", async () => {
     const user = userEvent.setup();

@@ -24,6 +24,11 @@
   "reason": "selection",
   "why": "Chooses which of the text's tokens has its row shown. It reads that row from your model on this computer and saves nothing."
  },
+ "web/src/features/courses/widgets/Odds.tsx :: OddsWidget :: button :: {value === null ? \"Off: every token\" : `Top-k ${value}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows the chances your model's picking would use with this top-k: it reads them from your newest run on this computer and saves nothing."
+ },
  "web/src/features/courses/widgets/Odds.tsx :: OddsWidget :: button :: {value}": {
   "count": 1,
   "reason": "view",

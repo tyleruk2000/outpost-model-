@@ -115,8 +115,8 @@ export type Widget =
   | { kind: "characters"; text: string }
   /** The tokeniser's own encode box, with starting text. */
   | { kind: "encode"; text: string }
-  /** The newest run's next-token chances after `prompt`, with temperature buttons when `temperatures` is given, and each token's score (logit) when `scores`. */
-  | { kind: "odds"; prompt: string; temperatures?: readonly number[]; scores?: true }
+  /** The newest run's next-token chances after `prompt`, with temperature buttons when `temperatures` is given, top-k buttons when `topKs` is, and each token's score (logit) when `scores`. */
+  | { kind: "odds"; prompt: string; temperatures?: readonly number[]; topKs?: readonly number[]; scores?: true }
   /** The person's tokeniser and run, in a line each (type, V, context, updates). */
   | { kind: "lab-facts" }
   /** The newest run continues the person's phrase. */

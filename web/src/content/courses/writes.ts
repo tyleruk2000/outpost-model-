@@ -464,9 +464,10 @@ export const writesCourse = {
               id: "top-k",
               title: "Cutting off the long tail",
               text: [
-                "Top-k keeps only the k most likely tokens and gives every other token a chance of exactly 0 before picking.",
+                "Top-k keeps only the k most likely tokens and gives every other token a chance of exactly 0 before picking. Try it on your own model's chances.",
               ],
               terms: [["Top-k", "Top-k"]],
+              widget: { kind: "odds", prompt: "Three days is long enough for most interruptions to", topKs: [1, 3] },
               exercise: {
                 kind: "choose",
                 prompt: "With top-k set to 1, what does picking do?",
@@ -474,7 +475,7 @@ export const writesCourse = {
                   { text: "Always takes the top token, like greedy", right: true, why: "Right. With one token kept, it has all the chance, so every draw lands on it." },
                   { text: "Picks one token at random from all of them", right: false, why: "No. Top-k 1 rules out every token except the most likely one." },
                 ],
-                hint: "How many tokens are left to choose from?",
+                hint: "Choose Top-k 1 above and look at the bars.",
               },
             },
             {

@@ -21,10 +21,10 @@ export function savedAt(run: RunInfo): string {
   return saved === undefined ? "" : `From your newest run, as saved after update ${saved.toLocaleString("en-GB")}.`;
 }
 
-export function oddsQuery(run: RunInfo, prompt: string, temperature: number) {
+export function oddsQuery(run: RunInfo, prompt: string, temperature: number, topK: number | null = null) {
   return {
-    queryKey: ["courses", "odds", run.id, run.step, prompt, temperature] as const,
-    queryFn: ({ signal }: { signal: AbortSignal }) => odds(run, prompt, temperature, signal),
+    queryKey: ["courses", "odds", run.id, run.step, prompt, temperature, topK] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => odds(run, prompt, temperature, signal, topK),
     staleTime: Infinity,
     retry: false,
   };
@@ -49,22 +49,33 @@ export function OddsBars({ candidates, count = 10, label, scores = false }: { ca
     <BarList label={label} format={percent}
       items={shown.map(candidate => ({ key: candidate.id, value: candidate.prob,
         label: <><span className="course-token">{shownToken(candidate.text)}</span>{scores ? <span className="course-odds__score num">score {score(candidate.logit)}</span> : null}</> }))} />
-    {shown.length > 0 && <p className="course-odds__scale">Scale: the longest bar is the largest chance shown, {percent(largest)}, not a chance of 1. The number beside each bar is its true chance.</p>}
+    {shown.length > 0 && <p className="course-odds__scale">{largest >= 0.9995
+      ? "Scale: the longest bar is a chance of 1. The number beside each bar is its true chance."
+      : `Scale: the longest bar is the largest chance shown, ${percent(largest)}, not a chance of 1. The number beside each bar is its true chance.`}</p>}
   </div>;
 }
 
-export function OddsWidget({ run, prompt, temperatures, scores = false }: { run: RunInfo; prompt: string; temperatures?: readonly number[]; scores?: boolean }) {
+export function OddsWidget({ run, prompt, temperatures, topKs, scores = false }: {
+  run: RunInfo; prompt: string; temperatures?: readonly number[]; topKs?: readonly number[]; scores?: boolean;
+}) {
   const [temperature, setTemperature] = useState(temperatures?.includes(1) ? 1 : temperatures?.[0] ?? 1);
-  const result = useQuery(oddsQuery(run, prompt, temperature));
+  const [topK, setTopK] = useState<number | null>(null);
+  const result = useQuery(oddsQuery(run, prompt, temperature, topK));
+  // With top-k, the chances the lab would pick from: every token past the k likeliest at exactly 0.
+  const shown = (data: Parameters<typeof chancesAt>[0]) => topK === null ? chancesAt(data, temperature) : data.odds?.adjusted ?? [];
   return <figure className="course-widget course-odds">
-    <figcaption>Your model's ten likeliest next tokens after {shownToken(prompt)}{temperatures ? `, at temperature ${temperature}` : ""}.
+    <figcaption>Your model's ten likeliest next tokens after {shownToken(prompt)}{temperatures ? `, at temperature ${temperature}` : ""}{topK !== null ? `, with top-k ${topK}: the chances the lab would pick from` : ""}.
       {" "}{savedAt(run)}</figcaption>
     {temperatures && <div className="course-odds__temperatures" role="group" aria-label="Temperature">
       {temperatures.map(value => <button key={value} type="button" className="button button--small" data-no-explain="view"
         aria-pressed={value === temperature} onClick={() => setTemperature(value)}>{value}</button>)}
     </div>}
+    {topKs && <div className="course-odds__temperatures" role="group" aria-label="Top-k">
+      {[null, ...topKs].map(value => <button key={value ?? "all"} type="button" className="button button--small" data-no-explain="view"
+        aria-pressed={value === topK} onClick={() => setTopK(value)}>{value === null ? "Off: every token" : `Top-k ${value}`}</button>)}
+    </div>}
     {result.isPending ? <Loading label="Asking your model" /> : result.isError ? <ErrorState error={result.error} retry={() => void result.refetch()} />
-      : <OddsBars candidates={chancesAt(result.data, temperature)} scores={scores} label={`Next-token chances at temperature ${temperature}`} />}
+      : <OddsBars candidates={shown(result.data)} scores={scores} label={topK === null ? `Next-token chances at temperature ${temperature}` : `Next-token chances with top-k ${topK}`} />}
     {result.data && <p className="course-widget__note">These are 10 of {result.data.arch.vocab_size.toLocaleString("en-GB")} chances; all of them add up to 1.
       {scores ? " Each score is the model's raw output for that token. A score can be any number, even below 0; softmax turns every score into a chance above 0, and a higher score always into a higher chance." : ""}</p>}
   </figure>;

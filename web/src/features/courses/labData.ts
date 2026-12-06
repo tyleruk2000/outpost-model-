@@ -70,9 +70,9 @@ export function encode(tokeniser: TokeniserInfo, text: string, signal?: AbortSig
   return api.post<EncodeResult>(`/api/tokenisers/${encodeURIComponent(tokeniser.id)}/encode`, { text }, { signal });
 }
 
-/** The run's next-token chances after `prompt`, at `temperature`, from its latest saved step. */
-export function odds(run: RunInfo, prompt: string, temperature = 1, signal?: AbortSignal) {
-  return api.post<InspectResult>("/api/inspect", { run_id: run.id, text: prompt, parts: ["odds"], temperature }, { signal });
+/** The run's next-token chances after `prompt`, at `temperature` (and keeping the `topK` likeliest, if given), from its latest saved step. */
+export function odds(run: RunInfo, prompt: string, temperature = 1, signal?: AbortSignal, topK: number | null = null) {
+  return api.post<InspectResult>("/api/inspect", { run_id: run.id, text: prompt, parts: ["odds"], temperature, ...(topK === null ? {} : { top_k: topK }) }, { signal });
 }
 
 /** The prompt as the run reads it: the tokens kept (cut to its context) and whether it was cut. */
