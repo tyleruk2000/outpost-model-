@@ -32,7 +32,7 @@
   display: grid;
   align-content: start;
   gap: var(--space-3);
-  border-inline-start: var(--space-1) solid var(--accent);
+  border: var(--line-width) solid var(--section-line); background: var(--section-surface); border-radius: var(--radius-md);
 }
 
 .training-measurements__save div + div,

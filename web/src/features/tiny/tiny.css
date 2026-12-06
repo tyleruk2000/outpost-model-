@@ -273,7 +273,7 @@
 .tiny-cell-facts {
   min-inline-size:0;
   padding:var(--space-3);
-  border-inline-start:var(--focus-width) solid var(--accent);
+  border: var(--line-width) solid var(--section-line);
   border-radius:var(--radius-sm);
   background:var(--accent-wash);
 }

@@ -52,7 +52,7 @@
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
-  border-inline-start: var(--focus-width) solid var(--status-info);
+  border: var(--line-width) solid var(--status-info);
   background: var(--status-info-wash);
   border-radius: var(--radius-sm);
 }

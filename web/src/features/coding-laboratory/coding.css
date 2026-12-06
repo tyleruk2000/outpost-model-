@@ -22,7 +22,7 @@
 .coding-locals dd { margin: 0; overflow-wrap: anywhere; }
 .coding-lab pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .coding-output, .coding-error { background: var(--surface-sunken); padding: var(--space-4); }
-.coding-error { border-inline-start: var(--focus-width) solid var(--status-warn-ink); }
+.coding-error { border: var(--line-width) solid var(--status-warn); border-radius: var(--radius-md); }
 .coding-standalone { padding: var(--space-5); height: 100dvh; overflow: auto; }
 /* Each control carries its explanation below it; let the row wrap into columns. */
 .coding-controls { align-items: start; }

@@ -9,7 +9,7 @@
 
 .walk__removed {
   padding: var(--space-3) var(--space-4);
-  border-inline-start: var(--space-1) solid var(--status-warn);
+  border: var(--line-width) solid var(--status-warn); border-radius: var(--radius-md);
   background: var(--status-warn-wash);
   color: var(--status-warn-ink);
   font-size: var(--text-sm);

@@ -218,7 +218,7 @@
 
 .targets-expected {
   padding: var(--space-3);
-  border-inline-start: var(--focus-width) solid var(--status-ok-ink);
+  border: var(--line-width) solid var(--status-ok);
   background: var(--status-ok-wash);
   border-radius: var(--radius-sm);
 }

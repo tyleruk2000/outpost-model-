@@ -95,7 +95,7 @@
 
 .thinking-live { display: grid; gap: var(--space-3); }
 .thinking-raw summary { cursor: pointer; }
-.thinking-summary { margin: 0; padding: var(--space-3); border-inline-start: var(--space-1) solid var(--accent); background: var(--surface-sunken); }
+.thinking-summary { margin: 0; padding: var(--space-3); border: var(--line-width) solid var(--section-line); border-radius: var(--radius-md); background: var(--surface-sunken); }
 
 @media (max-width: 40rem) {
   .thinking-question div, .thinking-marks div { grid-template-columns: minmax(0, 1fr); gap: 0; }

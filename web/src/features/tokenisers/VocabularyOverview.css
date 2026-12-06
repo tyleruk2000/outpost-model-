@@ -149,7 +149,7 @@
 }
 
 .vocabulary-overview__reset { justify-self: start; }
-.vocabulary-overview__construction { border-inline-start: var(--focus-width) solid var(--accent); }
+.vocabulary-overview__construction { border: var(--line-width) solid var(--section-line); background: var(--section-surface); border-radius: var(--radius-md); }
 
 .vocabulary-overview__expression li {
   align-content: space-between;

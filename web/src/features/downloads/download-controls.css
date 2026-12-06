@@ -19,7 +19,7 @@
 .download-controls__confirm {
   max-inline-size: var(--measure);
   padding: var(--space-3) var(--space-4);
-  border-inline-start: var(--focus-width) solid var(--status-danger);
+  border: var(--line-width) solid var(--status-danger);
   border-radius: var(--radius-sm);
   background: var(--status-danger-wash);
 }

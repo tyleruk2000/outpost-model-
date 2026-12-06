@@ -135,7 +135,7 @@
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
-  border-inline-start: var(--focus-width) solid var(--status-danger);
+  border: var(--line-width) solid var(--status-danger);
   background: var(--status-danger-wash);
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
@@ -254,7 +254,7 @@
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
-  border-inline-start: var(--focus-width) solid var(--status-danger);
+  border: var(--line-width) solid var(--status-danger);
   background: var(--status-danger-wash);
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
