@@ -27,7 +27,8 @@ import { HeatLegend, stepOf } from "../../components/Heatmap";
 import { LineChart } from "../../components/LineChart";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { exactText, type TokenMark, type TokenShade, TokenStrip } from "../../components/TokenStrip";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
+import { exactText, spokenText, type TokenMark, type TokenShade, TokenStrip } from "../../components/TokenStrip";
 import { ApiError } from "../../api/client";
 import { CheckpointPicker } from "./CheckpointPicker";
 import { Panel } from "./Panel";
@@ -502,6 +503,7 @@ function SurpriseResultView({ result, vocabSize, blockSize, chosen, onChoose, pa
   if (comparing && result.second_mean_loss !== null) references.push({ y: result.second_mean_loss, label: `2nd mean ${formatNats(result.second_mean_loss)}` });
 
   const hard = hardest(tokens);
+  const example = hard[0];
 
   return (
     <div className="surprise__result">
@@ -623,7 +625,10 @@ function SurpriseResultView({ result, vocabSize, blockSize, chosen, onChoose, pa
       />
 
       {chosen !== null && tokens[chosen] ? <Chosen index={chosen} token={tokens[chosen]} other={second?.[chosen] ?? null} otherName={secondName} direction={direction} /> : (
-        <p className="explore-panel__note">Choose a token to see the probability the model gave it, its rank and what it expected instead.</p>
+        <p className="explore-panel__note">
+          Choose a token to see the probability the model gave it, its rank and what it expected instead.
+          {example !== undefined && tokens[example] ? <> <SurpriseByHand token={tokens[example]!} index={example} /></> : null}
+        </p>
       )}
 
       <div className="surprise__views">
@@ -639,7 +644,7 @@ function SurpriseResultView({ result, vocabSize, blockSize, chosen, onChoose, pa
               key: index,
               label: (
                 <>
-                  <code>{exactText(tokens[index]?.token.text ?? "")}</code> <span className="surprise__at">token {formatCount(index + 1)}</span>
+                  <code>{spokenText(tokens[index]?.token.text ?? "")}</code> <span className="surprise__at">token {formatCount(index + 1)}</span>
                 </>
               ),
               value: tokens[index]?.loss ?? null,
@@ -693,6 +698,9 @@ function Chosen({ index, token, other, otherName, direction }: ChosenProps) {
         )}{" "}
         It saw {formatCount(token.context)} {token.context === 1 ? "token" : "tokens"} before it.
       </p>
+      <p className="surprise__worked">
+        <SurpriseByHand token={token} />
+      </p>
       {other && other.loss !== null && other.prob !== null ? (
         <p>
           At {otherName ?? "the second checkpoint"}: <span className="num">{formatChance(other.prob)}</span>, a surprise of{" "}
@@ -707,6 +715,30 @@ function Chosen({ index, token, other, otherName, direction }: ChosenProps) {
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** A probability written plainly to four significant figures, for a sum done by hand: 0.05234. */
+export function plainProbability(prob: number): string {
+  return String(Number(prob.toPrecision(4)));
+}
+
+/**
+ * The worked sum behind one token's surprise. `inspect/surprise.py` sends the loss
+ * −log p and the probability as exp(−loss), so the two always agree.
+ * With `index`, it is introduced as an example (the most surprising token).
+ */
+export function SurpriseByHand({ token, index }: { token: SurpriseToken; index?: number }) {
+  if (token.loss === null || token.prob === null) return null;
+  const sum = <><span className="num">−ln {plainProbability(token.prob)} = {formatNats(token.loss)}</span> <GlossaryTerm term="nat">nats</GlossaryTerm></>;
+  if (index === undefined) {
+    return <>Surprise is minus the natural log of the probability: {sum}. A certain guess (100%) would score 0.</>;
+  }
+  return (
+    <>
+      For example, the most surprising, token {formatCount(index + 1)} <code>{spokenText(token.token.text)}</code>: the model gave it{" "}
+      <span className="num">{formatChance(token.prob)}</span>, and minus the natural log of that is {sum}.
+    </>
   );
 }
 

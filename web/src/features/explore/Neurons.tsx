@@ -145,7 +145,7 @@ export function Neurons(props: NeuronsProps) {
     content = (
       <div className="neurons__start">
         <p className="explore-panel__text">
-          This checkpoint needs a current neuron index. Build it here if an earlier version of the lab wrote the index. Building one reads up to 2,000 passages of the run's training text through the model and keeps, for every neuron,
+          This saved step has no neuron index yet (an index written by an earlier version of the lab is not used, so it needs building again). Building one reads up to 2,000 passages of the run's training text through the model and keeps, for every neuron,
           the passages that make it fire most. The scan runs in the background, and the lab keeps the result for this saved step.
         </p>
         {status.data.error ? (

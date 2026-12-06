@@ -218,6 +218,15 @@ describe("Surprise", () => {
     expect(await panel()).toHaveTextContent("The run's dataset is not in the lab any more");
   });
 
+  it("works the most surprising token's sum by hand before any token is chosen", async () => {
+    fakeFetch(routes([]));
+    renderAt(`/explore?run=${NEW}`);
+    await strip();
+    const view = await panel();
+    expect(view).toHaveTextContent("Choose a token to see the probability the model gave it");
+    expect(view).toHaveTextContent('For example, the most surprising, token 13 "t": the model gave it 1 in 162,755, and minus the natural log of that is −ln 0.000006144 = 12.00 nats.');
+  });
+
   it("tells a chosen token's probability, rank and what was expected", async () => {
     fakeFetch(routes([]));
     renderAt(`/explore?run=${NEW}`);
@@ -225,6 +234,8 @@ describe("Surprise", () => {
     await userEvent.click(tokens[3] as HTMLElement);
     const view = await panel();
     expect(view).toHaveTextContent('Token 4, "b": the model gave it 5.0%, a surprise of 3.00 nats (4.33 bits). It came 3rd among its guesses; it expected "e".');
+    // The sum behind it, to check by hand: surprise is −ln p.
+    expect(view).toHaveTextContent("Surprise is minus the natural log of the probability: −ln 0.04979 = 3.00 nats.");
     // The hardest list chooses too.
     const list = within(view).getByRole("list", { name: "The most surprising tokens, most surprising first, in nats" });
     expect(list).toHaveTextContent(/token 13.*12\.00/);
