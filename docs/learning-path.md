@@ -203,6 +203,8 @@ Then open [Classic models](http://127.0.0.1:8321/classic) and choose that count 
 
 **Try it.** In [Runs](http://127.0.0.1:8321/runs), open a saved GPT and choose **Fine-tune from step N** beside a checkpoint. Use **Preview new text** and read the unknown-piece count before you start. Afterwards, compare step 0 with a later step on the same held-back targets. Read [Fine-tune a saved lab model](fine-tune-your-model.md) and [Follow a chat model through a small update](chat-model-fine-tuning.md).
 
+**Then grow its model tree.** On [Model tree](http://127.0.0.1:8321/model-tree), a finished fine-tune becomes the root of four more models made from the same base: an adapter (LoRA) trained on the same batches, that adapter merged into the base, an average of two fine-tunes, and 8-bit and 4-bit copies. Each is saved as a file and measured on the same held-back text, so you can see what each kind costs to store and what it does to the loss. Read [the model tree](concepts/model-tree.md) and [which tool runs which model](which-tool-runs-which-model.md).
+
 **Check your understanding.** Does fine-tuning on your notes mean the model can now answer questions about them? No. This recipe measures next-token loss on held-back prose, and in one recorded CPU acceptance run four updates raised it slightly, from 2.0832 to 2.0862 nats per target. A lower loss alone does not show correct answers or instruction following.
 
 ## Build a real document assistant
