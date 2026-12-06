@@ -43,8 +43,8 @@ function RecordedOutput() {
     .format(new Date(recorded.recorded_on + "T00:00:00Z"));
   return <section className="coding-recorded" aria-labelledby={title}>
     <h3 id={title}>What the bundled program printed</h3>
-    <p>Recorded on {date} on this computer ({recorded.platform}, CPU, Python {recorded.python}, PyTorch {recorded.torch}), outside the runner, by
-      {" "}<code>{recorded.command}</code>. The program fixes its random seed, so the same versions print the same numbers.</p>
+    <p>Recorded on {date} on one computer ({recorded.platform}, CPU, Python {recorded.python}, PyTorch {recorded.torch}), outside the runner, by
+      {" "}<code>{recorded.command}</code>. The program fixes its random seed and uses one thread, so a rerun with these versions on that computer printed the same numbers.</p>
     <pre className="coding-output">{recorded.stdout}</pre>
     {chances && <>
       <BarList label="Chances for the character after the final space, after the update" max={1} format={percent}

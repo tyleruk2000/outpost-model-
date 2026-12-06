@@ -209,7 +209,7 @@ it("shows what the bundled program printed when it was last run on this machine,
   render(<CodingLaboratory />);
   const output = within(await screen.findByRole("region", { name: "What the bundled program printed" }));
   expect(output.getByText(/Loss before the update: 1\.3975082635879517/)).toBeVisible();
-  expect(output.getByText(/Recorded on 6 December 2026 on this computer \(Darwin arm64, CPU, Python 3\.15\.2, PyTorch 2\.15\.0\)/)).toBeVisible();
+  expect(output.getByText(/Recorded on 6 December 2026 on one computer \(Darwin arm64, CPU, Python 3\.15\.2, PyTorch 2\.15\.0\)/)).toBeVisible();
   expect(output.getByText("cd server && uv run python ../scripts/record_coding_example.py")).toBeVisible();
   const bars = output.getByRole("list", { name: "Chances for the character after the final space, after the update" });
   expect(within(bars).getAllByRole("listitem").map(item => item.textContent)).toEqual(["a24.7%", "c24.8%", "t24.9%", "space25.6%"]);
