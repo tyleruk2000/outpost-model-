@@ -267,9 +267,6 @@ the code and its tests, not seen.
   `/api/recorder/sessions/{sid}`), and knowledge evidence keeps its own preview. Delete lab data and retention
   keep their own protocols on purpose. Qwen example sets and preparations and the GPT-2
   and Qwen model copies cannot be deleted one at a time (they need locked files).
-  `TrainingWorker.delete_tokeniser` in `server/modellab/training/worker.py` (with its
-  `tokeniser_in_use` refusal) is called by nothing since the direct tokeniser route went; the
-  file is locked, so it stays until that file's next acceptance.
   Downloads, including Hub ones, are removed from Downloads.
 - **Learn or look up on Qwen3-0.6B.** The comparison runs on the lab's own small GPTs.
   The arms on the float Qwen3-0.6B bundle (base alone, continued pretraining on the

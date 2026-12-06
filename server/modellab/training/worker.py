@@ -750,18 +750,6 @@ class TrainingWorker:
             self.check_can_delete(run_id, action="move")
             return start()
 
-    def delete_tokeniser[T](self, tokeniser_id: str, remove: Callable[[], T]) -> T:
-        """Move a tokeniser aside for deletion only while no stored run refers to it."""
-        with self._changed:
-            users = self.store.runs_using_tokeniser(tokeniser_id)
-            if users:
-                raise LabError(
-                    "tokeniser_in_use",
-                    f"Run {users[0]} uses this tokeniser.",
-                    "Delete the runs that use this tokeniser first.", status=409,
-                )
-            return remove()
-
     def delete(self, run_id: str) -> None:
         """Delete the run's folder and forget any model loaded from it; refused while it
         trains. Raises `run_not_found` or `run_in_progress`. A run whose files cannot be
