@@ -70,6 +70,21 @@ it("draws the measured tree, and choosing a model focuses its evidence", async (
   expectEveryControlExplained();
 });
 
+it("names the change matrix's rows and columns by their index in the saved weight, from 0", async () => {
+  const user = userEvent.setup();
+  mount();
+  const drawing = await screen.findByRole("list", { name: /The model tree/ });
+  await user.click(within(drawing).getAllByRole("button")[1]!);
+  // The largest change in the fixture's full fine-tune, by size: its row and column as the tensor indexes them.
+  let best = { row: 0, col: 0, size: -1 };
+  tree.layer.full_change.forEach((line, row) => line.forEach((value, col) => {
+    if (Math.abs(value) > best.size) best = { row, col, size: Math.abs(value) };
+  }));
+  const strongest = document.querySelector(".tree-change .heatmap__strongest")!;
+  expect(strongest.textContent).toContain(`Row ${best.row} → Column ${best.col} `);
+  expect(strongest.textContent).not.toMatch(/\brow \d/);
+});
+
 it("grows a tree with the chosen rank and the fine-tune's learning rate, then opens it", async () => {
   const user = userEvent.setup();
   let posted: unknown;
