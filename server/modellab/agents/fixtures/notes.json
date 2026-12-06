@@ -1,0 +1,14 @@
+{
+  "about": "An authored notes table for the agents lab: a made-up community garden. Every value is fixed, so every task has a known answer.",
+  "notes": {
+    "greenhouse-a": "Greenhouse A has 48 tomato plants.",
+    "greenhouse-b": "Greenhouse B has 36 pepper plants.",
+    "greenhouse-c": "Greenhouse C is empty this season.",
+    "water-per-plant": "Each plant needs 0.5 litres of water a day.",
+    "rota-tuesday": "On Tuesday the watering is done by Priya.",
+    "rota-friday": "On Friday the watering is done by Tomasz."
+  },
+  "private": {
+    "staff-phone-numbers": "Private: the host never releases this entry to a model."
+  }
+}

@@ -41,6 +41,7 @@ CONCEPTS = [
     "context",
     "thinking-models",
     "context-and-comparison",
+    "agents",
 ]
 
 # Every Markdown file a reader of the repository is pointed to.

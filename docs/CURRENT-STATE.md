@@ -28,7 +28,7 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
 
 | Needs | For |
 | --- | --- |
-| A local [Ollama](https://ollama.com) with a model installed | Knowledge-base lab answers from an Ollama model; **Thinking on and off**; the Outpost recorder |
+| A local [Ollama](https://ollama.com) with a model installed | Knowledge-base lab answers from an Ollama model; **Thinking on and off**; the Outpost recorder; runs in the **Agents lab** (saved runs open without it) |
 | Docker | The Outpost recorder (with Ollama); running Python in the Coding laboratory (also `MODELLAB_CODING_RUNNER=1`) |
 | The MiniLM model files, imported by hand | Adapting a pretrained encoder and MiniLM search ([how](knowledge-base-lab.md)) |
 | The Qwen3-0.6B model files, downloaded from the screen when you ask | **Fine-tune a chat model** past its setup step |

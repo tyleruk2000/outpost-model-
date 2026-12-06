@@ -1,0 +1,140 @@
+/** The agents lab screen, against evidence saved from a real run on the owner's Mac (testEvidence.json). */
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { Route, Routes } from "react-router";
+import { expect, it } from "vitest";
+import { fakeFetch } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
+import { renderWithApp } from "../../test/render";
+import { AgentsLab } from "./AgentsLab";
+import type { AgentContext, Overview, RunRecord, RunSummary } from "./api";
+import { groupRuns } from "./Evaluation";
+import { workerOverlap } from "./TeamTab";
+import evidence from "./testEvidence.json";
+
+const base = "/api/agents";
+const overview = evidence.overview as unknown as Overview;
+const record = evidence.record as unknown as RunRecord;
+const context = evidence.context as unknown as AgentContext;
+const team = evidence.team as unknown as RunRecord;
+const connection = { address: "http://127.0.0.1:11434", version: "0.40.16", local_only_attested: true,
+  models: [{ name: "qwen3:1.7b", digest: record.model.digest, size: 1, parameter_size: "2.0B", quantization: "Q4_K_M",
+    capabilities: ["completion", "tools"], tools: true }] };
+const summary = (r: RunRecord, passed: boolean): RunSummary => ({ id: r.id, group: r.group, repeat: r.repeat, of: r.of, kind: r.kind,
+  pattern: r.pattern, created_at: r.created_at, state: r.state, ended: r.ended, settings: r.settings, totals: r.totals!,
+  task_id: r.task.id, model: r.model.name, passed });
+
+const draw = (path = "/agents") => renderWithApp(<Routes><Route path="/agents/*" element={<AgentsLab />} /></Routes>, { path });
+
+it("shows a loading state while the lab opens", () => {
+  fakeFetch({ [base]: () => new Promise(() => {}) });
+  draw();
+  expect(screen.getByText("Opening the agents lab…")).toBeInTheDocument();
+});
+
+it("shows the server's error when the lab cannot open", async () => {
+  fakeFetch({ [base]: { status: 500, body: { error: { code: "boom", message: "The agents lab could not be read.", hint: "Try again." } } } });
+  draw();
+  expect(await screen.findByText("The agents lab could not be read.")).toBeVisible();
+});
+
+it("opens with nothing sent to Ollama and empty states, every control explained", async () => {
+  const calls = fakeFetch({ [base]: { body: overview } });
+  draw();
+  expect(await screen.findByRole("heading", { name: "What this is for" })).toBeVisible();
+  expect(await screen.findByText("No run chosen")).toBeVisible();
+  expect(screen.getByText("No call chosen")).toBeVisible();
+  expect(screen.getByText("No finished runs for this task yet")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Run this pattern" })).toBeDisabled();
+  expect(calls.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  expectEveryControlExplained();
+});
+
+it("says so when Ollama is not running", async () => {
+  fakeFetch({ [base]: { body: overview }, [`POST ${base}/connect`]: { status: 502, body: { error: { code: "ollama_connection",
+    message: "Ollama is not answering at http://127.0.0.1:11434.", hint: "Start Ollama on this computer, then try again." } } } });
+  draw();
+  fireEvent.click(await screen.findByRole("button", { name: "Connect to local Ollama" }));
+  expect(await screen.findByText("Ollama is not answering at http://127.0.0.1:11434.")).toBeVisible();
+});
+
+it("starts a batch with the chosen pattern and settings", async () => {
+  const sent: unknown[] = [];
+  fakeFetch({ [base]: { body: overview }, [`POST ${base}/connect`]: { body: connection },
+    [`POST ${base}/runs`]: init => { sent.push(JSON.parse(String(init?.body))); return { status: 202, body: { group: "g", kind: "pattern", task_id: "plants-total",
+      pattern: "react", model: "qwen3:1.7b", state: "running", done: 0, total: 3, run_ids: [], error: null, current: null } }; } });
+  draw();
+  fireEvent.click(await screen.findByRole("button", { name: "Connect to local Ollama" }));
+  fireEvent.change(await screen.findByRole("combobox", { name: "Model" }), { target: { value: `qwen3:1.7b@${record.model.digest}` } });
+  fireEvent.click(screen.getByRole("button", { name: "Reason, act, observe (ReAct)" }));
+  expect(screen.getByRole("button", { name: "Reason, act, observe (ReAct)" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Run this pattern" }));
+  await waitFor(() => expect(sent).toEqual([{ kind: "pattern", task_id: "plants-total", pattern: "react", model: "qwen3:1.7b",
+    digest: record.model.digest, repeats: 3, num_ctx: 4096, budget: 6, overflow: "refuse" }]));
+});
+
+it("shows a saved run step by step and what was in a call's context", async () => {
+  fakeFetch({ [base]: { body: { ...overview, runs: [summary(record, true)], runs_total: 1 } },
+    [`${base}/runs/${record.id}`]: { body: record },
+    [`${base}/runs/${record.id}/calls/2/context`]: { body: context } });
+  draw(`/agents?task=seed-cost&run=${record.id}`);
+  const tool = await screen.findByText("read_file({\"name\":\"seed-order.txt\"})");
+  expect(within(tool.closest("li")!).getByText("Ran")).toBeVisible();
+  expect(screen.getByText("Passed the check")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Inspect the context of call 2" }));
+  expect(await screen.findByText("This request inside its 4,096-token context window")).toBeVisible();
+  // The real call: Ollama read 460 prompt tokens; the lab counted 152 outside the tools, so the tool share is 308.
+  expect(screen.getByText("460")).toBeVisible();
+  expect(screen.getByText("152")).toBeVisible();
+  expect(screen.getByText(/the tool share \(308 tokens\)/)).toBeVisible();
+  const changed = screen.getByRole("heading", { name: "What this call added" }).closest("section")!;
+  expect(within(changed).getByText(/Compared with the previous call by/)).toBeVisible();
+  expect(within(changed).getByText("Tool results", { exact: false })).toBeVisible();
+  // In this call the earlier reply had no text, so the template wrote its tool call (17 tokens): no note about a dropped call.
+  expect(screen.queryByText(/A tool call counted as 0 tokens/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "The task" }));
+  expect(await screen.findByRole("heading", { name: "The task" })).toHaveFocus();
+});
+
+it("explains a tool call the chat template left out because the same reply had text", async () => {
+  // Ollama's Qwen3 template writes an assistant message's text, or else its tool calls; a call beside text counts 0 tokens.
+  const dropped = { ...context, parts: context.parts.map(p => p.kind === "tool_call" ? { ...p, tokens: 0, token_ids: [] } : p) };
+  fakeFetch({ [base]: { body: { ...overview, runs: [summary(record, true)], runs_total: 1 } },
+    [`${base}/runs/${record.id}`]: { body: record },
+    [`${base}/runs/${record.id}/calls/2/context`]: { body: dropped } });
+  draw(`/agents?task=seed-cost&run=${record.id}&call=2`);
+  expect(await screen.findByText(/A tool call counted as 0 tokens is not a mistake in the count/)).toBeVisible();
+});
+
+it("groups runs by task, model, pattern and settings for the evaluation table", () => {
+  const passed = summary(record, true), failed = { ...summary(record, false), id: "x".repeat(32) };
+  const other = { ...summary(record, true), id: "y".repeat(32), settings: { ...record.settings, num_ctx: 1024 } };
+  const groups = groupRuns([passed, failed, other]);
+  expect(groups.map(g => [g.setting, g.passed, g.runs.length])).toEqual([
+    ["1,024-token window, 6 calls per role", 1, 1], ["4,096-token window, 6 calls per role", 1, 2]]);
+});
+
+it("shows a saved team run: plan, timeline, judge against the code, and the single agent", async () => {
+  fakeFetch({ [base]: { body: overview }, [`${base}/runs/${team.id}`]: { body: team } });
+  draw(`/agents/team?run=${team.id}`);
+  expect(await screen.findByRole("heading", { name: "The plan" })).toBeVisible();
+  expect(screen.getByRole("group", { name: "Timeline of model calls" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "The judge, checked against the code" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "One agent alone, same task" })).toBeVisible();
+  const overlap = workerOverlap(team.calls)!;
+  expect(overlap.calls).toBe(team.calls.filter(c => c.role.startsWith("worker")).length);
+  // In this real run the lab sent three workers together, but Ollama's own working time (prompt_eval_duration +
+  // eval_duration) adds up to about the stage's length: it computed them one by one while the others queued.
+  expect(overlap.busy).toBeGreaterThan(overlap.span * 1.5);
+  expect(overlap.working!).toBeLessThan(overlap.span * 1.1);
+  expect(screen.getByText(/these numbers do not show Ollama working on calls at the same time/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Planner, workers and judge" })).toHaveAttribute("aria-current", "page");
+});
+
+it("keeps the run named in the address when an earlier batch had already finished", async () => {
+  const finished = { group: "g", kind: "pattern", task_id: "seed-cost", pattern: "tool_loop", model: "qwen3:1.7b", state: "complete",
+    done: 1, total: 1, run_ids: ["f".repeat(32)], error: null, current: null };
+  const calls = fakeFetch({ [base]: { body: { ...overview, active: finished } }, [`${base}/runs/${record.id}`]: { body: record } });
+  draw(`/agents?task=seed-cost&run=${record.id}`);
+  expect(await screen.findByText("Passed the check")).toBeVisible();
+  expect(calls.mock.calls.some(([url]) => String(url).includes("f".repeat(32)))).toBe(false);
+});

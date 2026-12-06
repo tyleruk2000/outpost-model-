@@ -1,0 +1,184 @@
+{
+ "controls": {
+  "agents.ollama.connect": {
+   "kind": "action",
+   "label": "Connect to local Ollama",
+   "does": "Asks the Ollama service on this computer for its version, its installed models (up to 32) and each model's capabilities, so the list can say which ones offer tool calling. It sends no task.",
+   "undo": "Nothing to undo: it only reads the list.",
+   "connectsOut": false,
+   "source": "web/src/features/agents/shared.tsx ConnectPanel; server/modellab/agents/routes.py connect; server/modellab/agents/ollama_tools.py AgentOllama.models"
+  },
+  "agents.run.model": {
+   "kind": "setting",
+   "label": "Model",
+   "short": "Chooses which installed local Ollama model answers every call of the run, by tag and digest; starting checks again that Ollama still lists that exact digest.",
+   "choices": [
+    [
+     "An installed model",
+     "Every call of every repeat goes to it (except the judge, when a different judge is chosen). A model that does not list tool calling can still be chosen, and its failures are recorded."
+    ]
+   ],
+   "defaultValue": "Choose an installed model",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The installed local models Ollama lists, without cloud fields (server/modellab/agents/ollama_tools.py models). A tag that is not installed, or whose digest changed, is refused before any call. Runs also need the operator's MODELLAB_OLLAMA_LOCAL_ONLY=1.",
+   "term": "Model tag",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "web/src/features/agents/shared.tsx ConnectPanel; server/modellab/agents/service.py AgentsLab.start"
+  },
+  "agents.run.task": {
+   "kind": "setting",
+   "label": "Task",
+   "short": "Chooses one of the lab's fixed tasks; its question is the first user message, and its known answer is checked by code when the run ends.",
+   "choices": [
+    [
+     "A listed task",
+     "Every pattern you run gets exactly this question, so their results can be compared."
+    ]
+   ],
+   "defaultValue": "Add two notes together",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is the first task in server/modellab/agents/tasks.json, the shortest one that needs more than one tool call.",
+   "range": "Only the ids in server/modellab/agents/tasks.json; another id is refused with agents_task_missing before Ollama is contacted.",
+   "term": null,
+   "noTermReason": "The lab's own set of tasks, not a named setting elsewhere.",
+   "notMeasured": "A choice of task, not an amount.",
+   "source": "web/src/features/agents/PatternsTab.tsx; server/modellab/agents/tasks.py task"
+  },
+  "agents.run.pattern": {
+   "kind": "setting",
+   "label": "Pattern",
+   "short": "Chooses the shape of the code around the model: whether code or the model picks each tool call, and how tool results are sent back to it.",
+   "choices": [
+    [
+     "Fixed workflow",
+     "The code calls the task's tools in an authored order, then one model call (offered no tools) writes the answer."
+    ],
+    [
+     "Tool-use loop",
+     "The tools go in Ollama's tools field; each tool request is checked, run and sent back as a tool message until a reply has no request."
+    ],
+    [
+     "Reason, act, observe (ReAct)",
+     "No tools field: the model writes Thought, Action and Action Input as text, the host reads them and sends back “Observation: …”."
+    ],
+    [
+     "Plan, then execute",
+     "A planner call writes JSON steps, each step gets its own short tool loop, and a writer call answers from the step results."
+    ]
+   ],
+   "defaultValue": "Tool-use loop",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Only these four; any other value is refused by the server's request model (server/modellab/agents/routes.py StartRequest).",
+   "term": "Agent",
+   "notMeasured": "A choice of method; the evaluation table measures each one on your runs.",
+   "source": "web/src/features/agents/PatternsTab.tsx; server/modellab/agents/runner.py execute"
+  },
+  "agents.run.repeats": {
+   "kind": "setting",
+   "label": "Repeats",
+   "short": "How many times the same pattern runs on the same task one after another; repeat k sends seed k, so each run samples differently and can be repeated.",
+   "up": "More runs show how often the pattern works and how much its cost varies; the batch takes that many times as long.",
+   "down": "Fewer runs finish sooner; a single run says little, because the next one can come out differently.",
+   "defaultValue": "3 (1 for the team)",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 5 (MAX_REPEATS in server/modellab/agents/service.py); the field keeps its value inside that range and the server refuses anything else.",
+   "term": "Seed",
+   "linkTerms": [
+    "seed"
+   ],
+   "notMeasured": "Each person's runs are the measurement; none is recorded in advance.",
+   "source": "web/src/features/agents/shared.tsx SettingsFields; server/modellab/agents/service.py AgentsLab._batch"
+  },
+  "agents.run.budget": {
+   "kind": "setting",
+   "label": "Model calls allowed per role",
+   "short": "The most model calls each role (the agent, a planner, each plan step, each worker, the judge) may make in one run; a role that reaches it ends without an answer.",
+   "up": "More room for long tasks, and for a looping model to spend tokens and time before it is stopped.",
+   "down": "Loops are cut off sooner; a task that needs more steps than this cannot be finished.",
+   "defaultValue": "6",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 12, and at most 60 calls in the whole run (MAX_CALLS in server/modellab/agents/runner.py). The call that would go over is not sent; the run ends with “Ran out of model calls”.",
+   "term": "Call budget",
+   "notMeasured": "A limit, not a measurement; the trajectory shows how many calls each run used.",
+   "source": "web/src/features/agents/shared.tsx SettingsFields; server/modellab/agents/runner.py Run.call"
+  },
+  "agents.run.num_ctx": {
+   "kind": "setting",
+   "label": "Context window (tokens)",
+   "short": "Sent as Ollama's num_ctx on every call: the most tokens of request and reply together that Ollama holds for one call.",
+   "up": "Longer runs fit, and Ollama sets aside more memory for the model.",
+   "down": "Less memory; a long run's growing request stops fitting sooner, which the next setting decides how to handle.",
+   "defaultValue": "4,096",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1,024, 2,048, 4,096 or 8,192 (CONTEXT_CHOICES in server/modellab/agents/service.py); any other value is refused.",
+   "term": "Context length",
+   "notMeasured": "Each call's context view shows how much of the window that request used, from Ollama's count.",
+   "source": "web/src/features/agents/shared.tsx SettingsFields; server/modellab/agents/runner.py Run.body"
+  },
+  "agents.run.overflow": {
+   "kind": "setting",
+   "label": "When a request is too long",
+   "short": "Whether a request longer than the window is refused by Ollama (sent with truncate and shift set to false) or cut by Ollama from the start.",
+   "choices": [
+    [
+     "Refuse it",
+     "Ollama answers HTTP 400 with the token count; the run ends with “Context too long” and the error is saved."
+    ],
+    [
+     "Let Ollama cut the start",
+     "The fields are left out, so Ollama drops part of the request to make it fit, without an error; the model never reads what was dropped. The context view says when Ollama read fewer tokens than the request holds."
+    ]
+   ],
+   "defaultValue": "Refuse it",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the knowledge-base lab's client also sends truncate and shift as false for the Ollama version it checked (server/modellab/knowledge/ollama.py _chat_payload).",
+   "range": "Only these two values (server/modellab/agents/routes.py StartRequest).",
+   "term": "Truncation",
+   "notMeasured": "Which way a request goes is shown in each run's saved request and Ollama's reply.",
+   "source": "web/src/features/agents/shared.tsx SettingsFields; server/modellab/agents/runner.py Run.body"
+  },
+  "agents.run.start": {
+   "kind": "action",
+   "label": "Run this pattern",
+   "does": "Checks the model with Ollama, then runs the chosen pattern on the task as many times as Repeats says, one after another. Every request and reply is saved byte for byte with each tool request, verdict and result, and the answer is checked by code.",
+   "undo": "The runs stay saved and listed. A data reset removes them with the rest of the agents lab's data.",
+   "connectsOut": false,
+   "source": "web/src/features/agents/PatternsTab.tsx; server/modellab/agents/service.py AgentsLab.start"
+  },
+  "agents.run.stop": {
+   "kind": "action",
+   "label": "Stop the runs",
+   "does": "Asks the batch to stop. A model call already sent finishes (its reply is saved); nothing new is sent, and the run is saved as stopped. Later repeats do not start.",
+   "undo": "Cannot be resumed. Start the runs again.",
+   "connectsOut": false,
+   "source": "web/src/features/agents/shared.tsx LiveProgress; server/modellab/agents/service.py AgentsLab.stop"
+  },
+  "agents.team.judge": {
+   "kind": "setting",
+   "label": "Judge model",
+   "short": "Chooses the installed model that grades the workers' answers; the code's check then grades the judge.",
+   "choices": [
+    [
+     "The same model as the workers",
+     "The judge is the workers' model: it may find its own kind of mistake convincing."
+    ],
+    [
+     "An installed model",
+     "A different model judges, for example a larger one."
+    ]
+   ],
+   "defaultValue": "The same model as the workers",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "An installed local model; one that is not installed is refused before any call.",
+   "term": "LLM-as-a-judge",
+   "notMeasured": "The screen shows how often the judge agreed with the code on your runs.",
+   "source": "web/src/features/agents/TeamTab.tsx; server/modellab/agents/team.py run_team"
+  },
+  "agents.team.start": {
+   "kind": "action",
+   "label": "Run the team",
+   "does": "Runs the planner, up to three workers sent at the same time, the code that gathers their answers, the judge and then one agent alone on the same task, as many times as Repeats says. Every call is saved byte for byte.",
+   "undo": "The runs stay saved and listed. A data reset removes them with the rest of the agents lab's data.",
+   "connectsOut": false,
+   "source": "web/src/features/agents/TeamTab.tsx; server/modellab/agents/team.py run_team"
+  }
+ }
+}

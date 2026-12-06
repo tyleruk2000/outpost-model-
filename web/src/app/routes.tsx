@@ -28,6 +28,11 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading the tiny laboratory" />,
           },
           {
+            path: "agents/*",
+            lazy: async () => ({ Component: (await import("../features/agents/AgentsLab")).AgentsLab }),
+            HydrateFallback: () => <Loading label="Loading the agents lab" />,
+          },
+          {
             path: "coding-laboratory",
             lazy: async () => ({ Component: (await import("../features/coding-laboratory/CodingLaboratory")).CodingLaboratory }),
             HydrateFallback: () => <Loading label="Loading the coding laboratory" />,

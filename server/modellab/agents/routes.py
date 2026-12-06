@@ -1,0 +1,93 @@
+"""`/api/agents`: the fixed tasks, tools and patterns; runs the person starts; saved evidence.
+
+Nothing here contacts Ollama except Connect and Start, each pressed by the person.
+Reading a saved run, its raw calls or its context view reads only local files.
+"""
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Query, Request
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from . import tasks, tools
+from .runner import END_REASONS, MAX_CALLS, NUM_PREDICT, PATTERNS, react_prompt
+from .service import CONTEXT_CHOICES, LISTED, MAX_REPEATS, AgentsLab
+from .team import JUDGE_RUBRIC, MAX_WORKERS
+
+router = APIRouter(prefix="/api/agents")
+
+
+class StartRequest(BaseModel):
+    """One batch: a pattern (or the team) on a task, with one installed model, repeated."""
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["pattern", "team"]
+    task_id: str = Field(default="three-questions", min_length=1, max_length=40, pattern="^[a-z-]+$")
+    pattern: Literal["fixed", "tool_loop", "react", "plan_execute"] | None = None
+    model: str = Field(min_length=3, max_length=256)
+    digest: str = Field(pattern=r"^(?:sha256:)?[a-f0-9]{64}$")
+    judge_model: str | None = Field(default=None, min_length=3, max_length=256)
+    repeats: int = Field(ge=1, le=MAX_REPEATS)
+    num_ctx: int
+    budget: int = Field(ge=1, le=12)
+    overflow: Literal["refuse", "cut"]
+
+
+def _lab(request: Request) -> AgentsLab:
+    return request.app.state.agents
+
+
+@router.get("")
+def overview(request: Request, runs: Annotated[int, Query(ge=1, le=500)] = LISTED):
+    """Tasks, tools, patterns, limits and saved runs. Reads local files only; no model call."""
+    listed, total = _lab(request).runs(runs)
+    return {
+        "tasks": [{**t, "rule": tasks.describe_rule(t["check"])} for t in tasks.tasks()],
+        "team_task": tasks.team_task(), "tools": tools.definitions(), "verdicts": tools.VERDICTS,
+        "patterns": PATTERNS, "end_reasons": END_REASONS, "react_prompt": react_prompt(), "judge_rubric": JUDGE_RUBRIC,
+        "limits": {"repeats": MAX_REPEATS, "context_choices": list(CONTEXT_CHOICES), "num_predict": NUM_PREDICT,
+                   "max_calls": MAX_CALLS, "max_workers": MAX_WORKERS},
+        "notes": tools.notes()["notes"], "private_keys": sorted(tools.notes()["private"]), "files": list(tools.files()),
+        "runs": listed, "runs_total": total, "active": _lab(request).progress(),
+    }
+
+
+@router.post("/connect")
+def connect(request: Request):
+    """Ask the local Ollama for its installed models and whether each lists tool calling."""
+    return _lab(request).client.models()
+
+
+@router.post("/runs")
+def start(body: StartRequest, request: Request):
+    """Start a batch in the background. Returns at once with its progress."""
+    return JSONResponse(_lab(request).start(**body.model_dump()), status_code=202)
+
+
+@router.get("/active")
+def active(request: Request):
+    return {"active": _lab(request).progress()}
+
+
+@router.delete("/active")
+def stop(request: Request):
+    """Ask the batch to stop. A call already sent finishes; nothing new is sent."""
+    return {"active": _lab(request).stop()}
+
+
+@router.get("/runs/{run_id}")
+def record(run_id: str, request: Request):
+    """One saved run, exactly as recorded: calls, steps, answer and check."""
+    return _lab(request).record(run_id)
+
+
+@router.get("/runs/{run_id}/calls/{number}/context")
+def context(run_id: str, number: int, request: Request):
+    """What was in the context of one saved call, from its saved request bytes."""
+    return _lab(request).context(run_id, number)
+
+
+@router.get("/runs/{run_id}/calls/{number}/{side}")
+def raw(run_id: str, number: int, side: Literal["request", "response"], request: Request):
+    """The exact bytes sent to Ollama, or received from it, for one call."""
+    return Response(_lab(request).raw(run_id, number, side), media_type="application/json")
