@@ -170,3 +170,30 @@ def test_a_character_tokeniser_of_a_large_split_is_trained_in_the_background(lab
         assert time.monotonic() < deadline
         time.sleep(0.02)
     assert found["status"] == "ready" and found["vocab_size"] == small["vocab_size"]
+
+
+def test_the_memory_each_kept_passage_costs_is_not_underestimated():
+    """The guard above is only as good as its per-passage figures, so they are measured
+    here, on whichever machine runs the tests, and must not be below what is used.
+    On 6 Dec 2026 (Apple arm64, Python 3.15.2) 20,000 random 40-word passages measured
+    7,309 bytes each for the near-duplicate step and 200,000 measured 91 for the exact step."""
+    import random
+    import tracemalloc
+
+    from modellab.datasets import cleaning
+
+    rng = random.Random(0)
+    words = [f"w{i}" for i in range(50_000)]
+    passages = [" ".join(rng.choice(words) for _ in range(40)) for _ in range(3_000)]
+    near = cleaning._NearDuplicates(0.8)
+    near.is_duplicate("a warm-up passage, so one-off allocations are not counted per passage")
+    tracemalloc.start()
+    try:
+        before = tracemalloc.get_traced_memory()[0]
+        for passage in passages:
+            near.is_duplicate(passage)
+        used = (tracemalloc.get_traced_memory()[0] - before) / (len(near.kept) - 1)
+    finally:
+        tracemalloc.stop()
+    assert len(near.kept) - 1 == len(passages)
+    assert used <= cleaning._REMEMBERED_EACH["near_duplicates"], used
