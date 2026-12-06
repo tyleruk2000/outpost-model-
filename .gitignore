@@ -13,3 +13,6 @@ __pycache__/
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# The pinned llama.cpp source the chat export uses (runtime/chat_export/toolchain.json)
+/tools/llama.cpp/

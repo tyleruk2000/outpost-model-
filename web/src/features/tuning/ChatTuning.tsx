@@ -11,6 +11,7 @@ import { isActive, RESUMABLE, runAction, runQuery, type RunAction } from '../run
 import { checkDevice, comparisonQuery, deviceReady, digest, download, evidenceQuery, prepare, setupQuery, start, stepQuery, useLocal, type Device, type Preparation, type Setup } from './chatTuningApi';
 import { chatTuningPath, lessonSearch, lessonSelection } from './chatTuningPaths';
 import { ModelInventory, Replies, StepReadout, Tokens } from './ChatTuningEvidence';
+import { ChatTuningExport } from './ChatTuningExport';
 import { AnswerOnlyLabels, ChatTuningIntro } from './ChatTuningIntro';
 import './chatTuning.css';
 import { MacOnly, useNotMac } from '../../components/MacOnly';
@@ -159,6 +160,7 @@ function SavedRun({id,selection,select}:{id:string;selection:ReturnType<typeof l
  {comparison.isPending?<Loading label='Reading saved comparison status'/>:comparison.isError?<ErrorState error={comparison.error} retry={()=>void comparison.refetch()}/>:changedComparison?<p role='status'>Saved comparison changed. <button className='button' data-no-explain='view' onClick={()=>setReceipt(comparisonRevision!)}>Reopen current comparison</button></p>:comparison.data.result?<Replies comparison={comparison.data.result} selectedCase={selection.selectedCase} mode={selection.mode} onCase={value=>select({case:value})}/>:<p role='status'>Comparison {comparison.data.status}: {comparison.data.reason}</p>}
  </>}
  </>}
+ {exists&&!stale&&step!==null&&<ChatTuningExport runId={id} step={step}/>}
  <p><Link to={chatTuningPath(id)}>Return to this run’s saved step selection</Link> · <Link to='/train/chat-tuning'>Open setup without a run</Link></p>
  </section>;
 }

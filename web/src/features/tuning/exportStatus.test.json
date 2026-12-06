@@ -1,0 +1,286 @@
+{
+ "run_id": "477ead963295",
+ "step": 12,
+ "folder": "/Users/you/model-lab/data/chat-export/477ead963295/step-12",
+ "tools": {
+  "state": "ready",
+  "reason": null,
+  "folder": "/Users/you/model-lab/tools/llama.cpp",
+  "tag": "v1.1.1",
+  "commit": "1579b02545274244eb159d204218d8dfab37baf0",
+  "licence": "MIT",
+  "reference": true
+ },
+ "merge": {
+  "state": "ready",
+  "step": 12,
+  "adapter_sha256": "0b7968192b26b7aac621ba52cd1923fda1d0e6c6f216ac2f10b657e45d4aba70",
+  "variants": {
+   "base-fp32": {
+    "bytes": 2384234968,
+    "sha256": "0013beb29261fb78ef2f1932eece31c07e1376794000cb11119d923330bcef1a",
+    "tensors": 310
+   },
+   "merged-fp32": {
+    "bytes": 2384234968,
+    "sha256": "cd199ae332933b531101b76cf5c84c51af7f2c8178ff19171a9b7975fd678354",
+    "tensors": 310
+   }
+  },
+  "merge_parity": {
+   "max_abs": 0.0001857280731201172,
+   "mean_abs": 1.2616250792607683e-05,
+   "positions": 338,
+   "top_id_differences": 0,
+   "tolerances": {
+    "max_abs": 0.001,
+    "mean_abs": 0.0001,
+    "tie_margin": 0.002
+   },
+   "passed": true
+  },
+  "tuned_versus_base": {
+   "max_abs": 7.509555339813232,
+   "mean_abs": 0.3665978148459323,
+   "positions": 338,
+   "top_id_differences": 45
+  },
+  "coordinate": {
+   "parameter": "model.layers.0.self_attn.q_proj.weight",
+   "row": 1351,
+   "column": 9,
+   "scale": 2.0,
+   "b_times_a": -0.00025483474018983543,
+   "base": 0.021484375,
+   "merged": 0.02097470499575138
+  },
+  "reason": null
+ },
+ "convert": {
+  "state": "ready",
+  "outtype": "f16",
+  "files": {
+   "base-f16.gguf": {
+    "bytes": 1198182240,
+    "sha256": "73dca7f588a9cc4dc711658bc6a5b987078766877c000b5806fd207f84f0e9d7",
+    "seconds": 15.23,
+    "present": true,
+    "checks": [
+     {
+      "check": "every model weight has a GGUF name",
+      "passed": true
+     },
+     {
+      "check": "same tensor names",
+      "passed": true
+     },
+     {
+      "check": "same shapes (GGUF lists them smallest first)",
+      "passed": true
+     },
+     {
+      "check": "2-D weights stored as F16, 1-D norms as F32",
+      "passed": true
+     },
+     {
+      "check": "first 256 values of every tensor equal the FP32 value rounded to F16",
+      "passed": true
+     },
+     {
+      "check": "the recorded coordinate",
+      "passed": true
+     },
+     {
+      "check": "architecture is qwen3",
+      "passed": true
+     },
+     {
+      "check": "file type",
+      "passed": true
+     },
+     {
+      "check": "model settings match config.json",
+      "passed": true
+     },
+     {
+      "check": "tokeniser model is byte-pair (gpt2) with the qwen2 pre-tokeniser",
+      "passed": true
+     },
+     {
+      "check": "every token text matches tokenizer.json (padding entries named [PADn])",
+      "passed": true
+     },
+     {
+      "check": "every token type matches (normal, control, user-defined, unused)",
+      "passed": true
+     },
+     {
+      "check": "merge list identical",
+      "passed": true
+     },
+     {
+      "check": "end-of-turn and padding IDs",
+      "passed": true
+     },
+     {
+      "check": "no beginning-of-text token is added",
+      "passed": true
+     },
+     {
+      "check": "chat template identical, byte for byte",
+      "passed": true
+     }
+    ],
+    "passed": true
+   },
+   "merged-f16.gguf": {
+    "bytes": 1198182240,
+    "sha256": "a10af67f49a840595b4547ff0854be25df624932dd1cff5f05f5631b07174739",
+    "seconds": 12.88,
+    "present": true,
+    "checks": [
+     {
+      "check": "every model weight has a GGUF name",
+      "passed": true
+     },
+     {
+      "check": "same tensor names",
+      "passed": true
+     },
+     {
+      "check": "same shapes (GGUF lists them smallest first)",
+      "passed": true
+     },
+     {
+      "check": "2-D weights stored as F16, 1-D norms as F32",
+      "passed": true
+     },
+     {
+      "check": "first 256 values of every tensor equal the FP32 value rounded to F16",
+      "passed": true
+     },
+     {
+      "check": "the recorded coordinate",
+      "passed": true
+     },
+     {
+      "check": "architecture is qwen3",
+      "passed": true
+     },
+     {
+      "check": "file type",
+      "passed": true
+     },
+     {
+      "check": "model settings match config.json",
+      "passed": true
+     },
+     {
+      "check": "tokeniser model is byte-pair (gpt2) with the qwen2 pre-tokeniser",
+      "passed": true
+     },
+     {
+      "check": "every token text matches tokenizer.json (padding entries named [PADn])",
+      "passed": true
+     },
+     {
+      "check": "every token type matches (normal, control, user-defined, unused)",
+      "passed": true
+     },
+     {
+      "check": "merge list identical",
+      "passed": true
+     },
+     {
+      "check": "end-of-turn and padding IDs",
+      "passed": true
+     },
+     {
+      "check": "no beginning-of-text token is added",
+      "passed": true
+     },
+     {
+      "check": "chat template identical, byte for byte",
+      "passed": true
+     }
+    ],
+    "passed": true
+   }
+  },
+  "coordinate": {
+   "column": 9,
+   "fp32": 0.02097470499575138,
+   "gguf": 0.0209808349609375,
+   "row": 1351,
+   "tensor": "blk.0.attn_q.weight"
+  },
+  "toolchain": {
+   "commit": "1579b02545274244eb159d204218d8dfab37baf0",
+   "converter_digest": "d1c0d4f9161903c5a97a2f723045ea9ba87b2028d03863797b80304bef06f201",
+   "licence": "MIT",
+   "tag": "v1.1.1",
+   "url": "https://github.com/ggml-org/llama.cpp"
+  },
+  "sandboxed": true,
+  "reason": null
+ },
+ "reference": {
+  "state": "ready",
+  "tolerances": {
+   "max_abs": 0.5,
+   "mean_abs": 0.02,
+   "tie_margin": 1.0
+  },
+  "models": {
+   "base": {
+    "passed": true,
+    "prompt_ids_identical": true,
+    "pieces_rebuild_prompt": true,
+    "template_identical": true,
+    "max_abs": 0.03892850875854492,
+    "mean_abs": 0.002173692033491057,
+    "positions": 338,
+    "top_id_differences": 0
+   },
+   "merged": {
+    "passed": true,
+    "prompt_ids_identical": true,
+    "pieces_rebuild_prompt": true,
+    "template_identical": true,
+    "max_abs": 0.03560531139373779,
+    "mean_abs": 0.002289727171306761,
+    "positions": 338,
+    "top_id_differences": 0
+   }
+  },
+  "update": {
+   "fp32_top_changes": 45,
+   "gguf_top_changes": 45,
+   "same_positions": 45
+  },
+  "reason": null
+ },
+ "ollama_check": {
+  "state": "ready",
+  "ollama_version": "0.40.16",
+  "date": "2026-12-06",
+  "replies": 12,
+  "same": 12,
+  "your_store_unchanged": true,
+  "template": "gguf_chat_template",
+  "reason": null
+ },
+ "verified": true,
+ "ollama": {
+  "available": true,
+  "name": "modellab-chat-477ead963295-step12:f16",
+  "imported": null
+ },
+ "commands": {
+  "merge": "examples/standard_tools/.venv/bin/python -I examples/standard_tools/chat_export/merge.py --base \"$bundle\" --adapter \"/Users/you/model-lab/data/runs/477ead963295/checkpoints/step_12.pt\" --out \"/Users/you/model-lab/data/chat-export/477ead963295/step-12/variants\" --inputs server/modellab/tuning/authored_chat_inputs.json --policy runtime/chat_tuning/policy.json --cases alder-crates hazel-colour rowan-lamps aspen-paraphrase spruce-absent larch-citation",
+  "convert": "examples/standard_tools/.venv/bin/python -I examples/standard_tools/chat_export/convert.py --variants \"/Users/you/model-lab/data/chat-export/477ead963295/step-12/variants\" --out \"/Users/you/model-lab/data/chat-export/477ead963295/step-12/gguf\"",
+  "reference": "examples/standard_tools/.venv/bin/python -I examples/standard_tools/chat_export/reference.py --build --variants \"/Users/you/model-lab/data/chat-export/477ead963295/step-12/variants\" --gguf \"/Users/you/model-lab/data/chat-export/477ead963295/step-12/gguf\" --inputs server/modellab/tuning/authored_chat_inputs.json --cases alder-crates hazel-colour rowan-lamps aspen-paraphrase spruce-absent larch-citation",
+  "check": "cd server && uv run python -m modellab.tuning.chat_export_check --data \"/Users/you/model-lab/data\" --run 477ead963295 --step 12",
+  "tools": "git clone --depth 1 --branch v1.1.1 https://github.com/ggml-org/llama.cpp tools/llama.cpp"
+ }
+}

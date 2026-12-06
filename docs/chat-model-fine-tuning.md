@@ -23,10 +23,15 @@ Checked on 6 December 2026 by reading the code named in each item.
   ([how](own-qwen-examples.md#turn-preparation-on)).
 - **Training on your own examples, and comparing held-back replies before and
   after:** not built. The next section says why.
-- **Merging a saved adapter into a full copy of the model:** a command-line step, not
-  in the app ([Export for Ollama](export-for-ollama.md#step-one-a-merged-copy-of-the-tuned-chat-model)).
-- **Converting to GGUF and chatting with the result in Ollama:** not built; the tools
-  are missing ([what is needed](export-for-ollama.md#what-the-rest-of-the-export-needs)).
+- **Merging a saved adapter into a full copy, and converting both copies to GGUF:**
+  commands you run in Terminal, not buttons. The converter is llama.cpp's, at one
+  pinned release, kept in `tools/llama.cpp` (an approved download). The export screen
+  under a saved step shows each step's results and the exact commands
+  ([Export for Ollama](export-for-ollama.md#use-a-tuned-chat-model-in-ollama)).
+- **Importing into Ollama:** the **Import into Ollama** button, after a preview. It
+  was tested with a fake Ollama and ran for real only in a separate, temporary Ollama,
+  where 12 of 12 replies matched the lab's own; nobody has pressed it on a real store
+  ([what was checked](export-for-ollama.md#the-separate-ollama-check)).
 
 ### Why your own examples cannot be trained yet
 
@@ -143,9 +148,12 @@ retained partial evidence. That is not a successful full MPS inference proof.
 The tuned arm's completion does not repair the missing part of the base arm.
 
 Export to Ollama has a separate verification gate. This lesson's saved adapter
-and native comparison do not themselves establish a verified Ollama export. The
-first step, a merged full copy of the tuned model, has been measured; the rest is
-not built ([Export for Ollama](export-for-ollama.md#use-a-tuned-chat-model-in-ollama)).
+and native comparison do not themselves establish a verified Ollama export. Under a
+selected saved step, **Export step n to Ollama** draws the three export steps (merge,
+convert, import) with what each produced. It says **Verified for Ollama** only after
+the GGUF files passed a reference check through llama.cpp and a separate Ollama gave
+the same replies as the lab. On 6 December 2026 that held for step 12 of one real run
+([Export for Ollama](export-for-ollama.md#use-a-tuned-chat-model-in-ollama)).
 
 ## Repeat the lesson in Terminal
 
