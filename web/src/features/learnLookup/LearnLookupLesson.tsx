@@ -18,10 +18,12 @@ import { SummaryStrip } from "../../components/SummaryStrip";
 import { TableScroll } from "../../components/TableScroll";
 import { guideHref } from "../guides/guideSlugs";
 import { overviewKey, overviewQuery, readJob, runQuery, startRun, stopJob,
-  type ArmId, type Job, type Kind, type Overview, type Question, type Row, type RunRecord, type Verdict } from "./api";
+  type ArmId, type Job, type Kind, type Overview, type Question, type Row, type RunRecord, type Summary, type Verdict } from "./api";
 import "./learnLookup.css";
 
 export const learnLookupGuide = guideHref("docs/concepts/learn-or-look-up.md");
+// The largest seed the server accepts (server/modellab/learn_lookup/runs.py MAX_SEED).
+const MAX_SEED = 999;
 
 export const KIND_TITLES: Record<Kind, string> = {
   once: "Stated once", many: "Stated three times", reworded: "Asked in other words",
@@ -32,6 +34,7 @@ const VERDICT: Record<Verdict, { mark: string; word: string }> = {
 };
 const STAGE_TITLES: Record<string, string> = {
   checking: "Checking that no question is in any training text", base: "Training the base model on practice text",
+  reading: "Checking whether the base reads a passage",
   scratch: "Training model A from scratch on snapshot 1", trained: "Training a copy of the base on snapshot 1 (model C)",
   asking: "Asking every question of the four arms", retrained: "Retraining a fresh copy of the base on snapshot 2",
   asking_after: "Asking again after the note changed", saving: "Saving the record",
@@ -54,7 +57,7 @@ function Lesson({ overview }: { overview: Overview }) {
   const client = useQueryClient();
   const [jobId, setJob] = useState(overview.active?.id ?? "");
   const [chosen, setChosen] = useState("");
-  const start = useMutation({ mutationFn: startRun, onSuccess: job => { setJob(job.id); client.setQueryData(["learnLookup", "job", job.id], job); } });
+  const start = useMutation({ mutationFn: (seed: number) => startRun(seed), onSuccess: job => { setJob(job.id); client.setQueryData(["learnLookup", "job", job.id], job); } });
   const job = useQuery({
     queryKey: ["learnLookup", "job", jobId], queryFn: () => readJob(jobId), enabled: !!jobId,
     refetchInterval: query => query.state.data && !["running", "stopping"].includes(query.state.data.state) ? false : 500,
@@ -71,6 +74,7 @@ function Lesson({ overview }: { overview: Overview }) {
   const shownId = chosen && overview.runs.some(run => run.id === chosen) ? chosen : overview.runs[0]?.id ?? "";
   const record = useQuery(runQuery(shownId));
   const latest = overview.runs[0];
+  const nextSeed = overview.runs.length ? Math.min(MAX_SEED, Math.max(...overview.runs.map(run => run.seed)) + 1) : 0;
 
   return <div className="kb-stack learn-lookup">
     <section className="kb-panel" aria-labelledby="ll-title">
@@ -101,9 +105,16 @@ function Lesson({ overview }: { overview: Overview }) {
       <div className="kb-actions">
         <Explained action="learnLookup.run.start">
           {control => <button {...control} type="button" className="button button--primary" disabled={running || start.isPending}
-            onClick={() => start.mutate()}>Run the comparison</button>}
+            onClick={() => start.mutate(0)}>Run the comparison</button>}
         </Explained>
+        {overview.runs.length > 0 && <Explained action="learnLookup.run.repeat">
+          {control => <button {...control} type="button" className="button" disabled={running || start.isPending}
+            onClick={() => start.mutate(nextSeed)}>Repeat with another seed</button>}
+        </Explained>}
       </div>
+      <p className="section__note">Run the comparison uses seed 0{overview.runs.length > 0 ? `; Repeat with another seed uses seed ${nextSeed}` : ""}. The seed draws each model’s first random weights and which stretches of
+        text each training update reads; the practice text, notes and questions stay the same. Repeating with other seeds shows how much
+        the answers depend on chance.</p>
       {start.isError && <ErrorState error={start.error} />}
       {job.isError && <ErrorState error={job.error} retry={() => void job.refetch()} />}
       {job.data && <LiveJob job={job.data} overview={overview} onStop={() => stop.mutate(job.data!.id)} stopping={stop.isPending} />}
@@ -116,6 +127,7 @@ function Lesson({ overview }: { overview: Overview }) {
         : record.isPending ? <Loading label="Opening the saved comparison" />
           : record.isError ? <ErrorState error={record.error} retry={() => void record.refetch()} />
             : <Results record={record.data} overview={overview} />}
+      {overview.runs.length > 0 && <Spread overview={overview} />}
       {overview.runs.length > 1 && <Explained id="learnLookup.saved.choose">
         {control => <label className="kb-single-field">Saved comparison<select {...control} value={shownId}
           onChange={event => setChosen(event.target.value)}>
@@ -225,8 +237,12 @@ function RunExplanation({ overview, lastMs }: { overview: Overview; lastMs?: num
     <p>One press does all of this on this computer’s processor, in order:</p>
     <ol className="ll-steps">
       <li><strong>Base model (B).</strong> A GPT with random weights trains for {formatCount(r.base_steps)} updates on practice text the lab
-        writes: notes about twenty other teams and questions in the same layout. Some practice questions come with a note in the input
-        and some without, so the base practises both answering from memory and reading a passage. It never sees Falcon.</li>
+        writes ({formatCount(r.practice_items)} pieces in the same question layout). Most pieces put one note about a made-up or unfamiliar
+        name in the input and ask about it, in several wordings, so the only way to answer is to read the passage. Others ask about twenty
+        fixed teams from memory, or ask something no note says (answered “unknown”). It never sees Falcon.</li>
+      <li><strong>Reading check.</strong> The base is asked {formatCount(r.reading_items)} new questions in the shape of the Falcon ones, about
+        names no practice piece mentions, each with the answer in its passage. This measures whether it learned to read a passage,
+        which D depends on.</li>
       <li><strong>From scratch (A).</strong> Another GPT with random weights trains for {formatCount(r.notes_steps)} updates on snapshot 1’s
         notes alone.</li>
       <li><strong>Base trained on the notes (C).</strong> A copy of B trains for the same {formatCount(r.notes_steps)} updates on the same
@@ -242,7 +258,9 @@ function RunExplanation({ overview, lastMs }: { overview: Overview; lastMs?: num
       <dl className="ll-recipe">
         <div><dt>Model shape</dt><dd>{r.n_layer} layers, {r.n_head} heads, width {r.n_embd}, context {formatCount(r.block_size)} tokens</dd></div>
         <div><dt>Tokeniser</dt><dd>One token per character, built from the training texts</dd></div>
-        <div><dt>Base training</dt><dd>{formatCount(r.base_steps)} updates of {r.base_batch} windows of {formatCount(r.block_size)} characters, learning rate {formatLearningRate(r.base_rate)}, {formatCount(r.practice_items)} practice pieces (seed {r.practice_seed})</dd></div>
+        <div><dt>Base training</dt><dd>{formatCount(r.base_steps)} updates of {r.base_batch} windows of {formatCount(r.block_size)} characters{r.windows_at_pieces ? ", each starting at the start of a practice piece" : ""};
+          learning rate rising to {formatLearningRate(r.base_rate)} over {formatCount(r.base_warmup)} updates, then falling along a cosine to a tenth of that;
+          {" "}{formatCount(r.practice_items)} practice pieces (practice seed {r.practice_seed})</dd></div>
         <div><dt>Notes training</dt><dd>{formatCount(r.notes_steps)} updates of {r.notes_batch} windows of {formatCount(r.notes_window)} characters; learning rate {formatLearningRate(r.notes_rate)} from the base, {formatLearningRate(r.scratch_rate)} from scratch</dd></div>
         <div><dt>Retrieval</dt><dd>BM25 over whole notes, the top {r.passages} placed in the input</dd></div>
         <div><dt>Answers</dt><dd>Greedy (the most likely character each time), up to {r.max_new_tokens} characters or a line break</dd></div>
@@ -289,10 +307,10 @@ function Results({ record, overview }: { record: RunRecord; overview: Overview }
   const changedAfter = (arm: ArmId) => record.after.find(item => item.arm === arm && item.kind === "changed");
   return <>
     <p className="section__note">Saved {formatDate(record.created_at)} · {record.machine.system} {record.machine.machine}, {record.machine.device},
-      PyTorch {record.machine.torch}, {record.machine.torch_threads} {record.machine.torch_threads === 1 ? "thread" : "threads"} · {ms(record.timing.wall_ms)} in all. Times were measured
-      while anything else on this computer was also running. With the same settings the answers come out the same again only with
-      the same number of threads: another thread count rounds the sums differently and can change which answers are right
-      (the guide shows three).</p>
+      PyTorch {record.machine.torch}, {record.machine.torch_threads} {record.machine.torch_threads === 1 ? "thread" : "threads"}, seed {record.recipe.seed} · {ms(record.timing.wall_ms)} in all. Times were measured
+      while anything else on this computer was also running. The same settings, seed and thread count give the same answers again.
+      Another seed, or another thread count (which rounds the sums differently), can change which answers are right: “Your
+      comparisons side by side” below shows by how much.</p>
     <SummaryStrip label="Right answers by arm, snapshot 1" items={overview.before.map(arm => {
       const { right, total } = tally(record.before, arm);
       return { label: overview.arms[arm].title, value: `${right} of ${total}`, detail: `right; ${overview.arms[arm].notes_in === "weights" ? "notes in the weights" : overview.arms[arm].notes_in === "input" ? "notes in the input" : "no notes"}` };
@@ -320,6 +338,43 @@ function Results({ record, overview }: { record: RunRecord; overview: Overview }
   </>;
 }
 
+const BEFORE_IDS: ArmId[] = ["scratch", "base", "trained", "retrieval"];
+const ARM_LETTERS: Partial<Record<ArmId, string>> = { scratch: "A", base: "B", trained: "C", retrieval: "D" };
+
+/** Every saved comparison in one table, so the person sees how much the answers move between seeds and thread counts. */
+function Spread({ overview }: { overview: Overview }) {
+  const runs = overview.runs;
+  const right = (run: Summary, arm: ArmId) => run.right[arm]?.right ?? 0;
+  const total = (run: Summary, arm: ArmId) => { const c = run.right[arm]; return c ? c.right + c.wrong + c.unchecked : 0; };
+  const followed = runs.filter(run => run.retrieval_after_changed === "right").length;
+  const changed = overview.questions.find(item => item.kind === "changed");
+  return <>
+    <h3>Your comparisons side by side</h3>
+    <p className="section__note">{runs.length === 1 ? "One saved comparison so far. Repeat with another seed to see how much the answers move."
+      : `${formatCount(runs.length)} saved comparisons. ${BEFORE_IDS.map(arm => {
+        const values = runs.map(run => right(run, arm));
+        const low = Math.min(...values), high = Math.max(...values);
+        return `${ARM_LETTERS[arm]} got ${low === high ? low : `${low} to ${high}`} right`;
+      }).join(", ")} (of ${total(runs[0]!, "retrieval")}, snapshot 1). After the note changed, D wrote the new answer (${changed?.expected["2"] ?? ""}) in ${formatCount(followed)} of ${formatCount(runs.length)}.`}</p>
+    <TableScroll label="Saved comparisons">
+      <table className="data-table">
+        <caption>Saved comparisons: right answers of {total(runs[0]!, "retrieval")} against snapshot 1</caption>
+        <thead><tr><th scope="col">Saved</th><th scope="col" className="data-table__num">Seed</th><th scope="col" className="data-table__num">Threads</th>
+          <th scope="col" className="data-table__num">Reading check</th>
+          {BEFORE_IDS.map(arm => <th key={arm} scope="col" className="data-table__num">{ARM_LETTERS[arm]}</th>)}
+          <th scope="col">D after the change</th></tr></thead>
+        <tbody>{runs.map(run => <tr key={run.id}>
+          <th scope="row">{formatDate(run.created_at)}</th>
+          <td className="data-table__num">{run.seed}</td><td className="data-table__num">{run.threads}</td>
+          <td className="data-table__num">{run.reading ? `${run.reading.right} of ${run.reading.asked}` : "—"}</td>
+          {BEFORE_IDS.map(arm => <td key={arm} className="data-table__num">{right(run, arm)}</td>)}
+          <td>{run.retrieval_after_changed ? `${VERDICT[run.retrieval_after_changed].mark} ${VERDICT[run.retrieval_after_changed].word}` : "—"}</td>
+        </tr>)}</tbody>
+      </table>
+    </TableScroll>
+  </>;
+}
+
 /** Plain sentences computed from the record: what the person's own run shows. */
 function Notice({ record, overview }: { record: RunRecord; overview: Overview }) {
   const answerable = overview.questions.filter(item => item.kind !== "absent").map(item => item.id);
@@ -330,9 +385,13 @@ function Notice({ record, overview }: { record: RunRecord; overview: Overview })
   const used = held.filter(row => row.check.verdict === "right");
   const changed = record.after.filter(row => row.kind === "changed");
   const said = (arm: ArmId) => changed.find(row => row.arm === arm)?.check.read ?? "—";
+  const reading = record.reading_check;
   return <div className="ll-notice">
     <h3>What your run shows</h3>
     <ul>
+      <li><strong>Reading check</strong>: given {reading.asked} new passages that each held the answer, the base wrote that answer
+        for {reading.right} of them. A model that ignored the passage would get about {Math.round(reading.by_chance)} right by luck. D
+        can use its passage only as well as the base reads one.</li>
       {overview.before.map(arm => <li key={arm}><strong>{overview.arms[arm].title}</strong>: {count(arm, answerable)} of {answerable.length} questions
         the notes answer, and {count(arm, absent)} of {absent.length} they do not.</li>)}
       <li>In {held.length} of {looked.length} answerable questions the note the search put into D’s input held the right answer; the model
@@ -473,7 +532,8 @@ function QwenPanel({ overview }: { overview: Overview }) {
   const q = overview.qwen;
   return <section className="kb-panel" aria-labelledby="ll-qwen">
     <h2 id="ll-qwen">The same comparison on Qwen3-0.6B</h2>
-    <p>The fair version uses one real pretrained model, the float Qwen3-0.6B bundle, for B, C and D. Those arms are not built yet.</p>
+    <p>The fair version uses one real pretrained model, the float Qwen3-0.6B bundle, for B, C and D. Those arms are not built: this page
+      runs only the small models above, whether or not the bundle is in this lab.</p>
     <dl className="ll-recipe">
       <div><dt>Bundle in this lab</dt><dd>{q.bundle_present ? "Present (copied in by the chat-tuning lesson; its files are checked when that lesson uses them)." : "Not present."}</dd></div>
       <div><dt>Can run here</dt><dd>No. Answering knowledge-base questions with Qwen in float, and continued pretraining of Qwen on notes, need code

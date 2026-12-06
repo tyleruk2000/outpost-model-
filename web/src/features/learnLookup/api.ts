@@ -10,13 +10,15 @@ export interface Question { id: string; kind: Kind; text: string; expected: Reco
   check: { type: string } }
 export interface Recipe {
   n_layer: number; n_head: number; n_embd: number; block_size: number; practice_items: number; practice_seed: number;
-  base_steps: number; base_batch: number; base_rate: number; notes_steps: number; notes_batch: number; notes_rate: number; notes_window: number;
+  windows_at_pieces: boolean; base_warmup: number; reading_items: number; base_steps: number; base_batch: number; base_rate: number; notes_steps: number; notes_batch: number; notes_rate: number; notes_window: number;
   scratch_rate: number; weight_decay: number; grad_clip: number; seed: number; passages: number; max_new_tokens: number;
 }
 export interface Arm { title: string; weights: string; notes_in: "weights" | "input" | "nowhere" }
-export interface Summary { id: string; created_at: string; wall_ms: number; right: Partial<Record<ArmId, Record<Verdict, number>>> }
+export interface Summary { id: string; created_at: string; wall_ms: number; seed: number; threads: number;
+  right: Partial<Record<ArmId, Record<Verdict, number>>>; right_after: Partial<Record<ArmId, Record<Verdict, number>>>;
+  retrieval_after_changed: Verdict | null; reading: { right: number; asked: number } }
 export interface Job { id: string; state: "running" | "stopping" | "complete" | "stopped" | "failed"; stage: string;
-  done: number | null; total: number | null; started_at: string; run_id: string | null;
+  done: number | null; total: number | null; started_at: string; run_id: string | null; seed?: number;
   error: { code: string; message: string; hint?: string } | null }
 export interface Qwen { bundle_present: boolean; revision: string; runnable: boolean }
 
@@ -60,6 +62,8 @@ export interface RunRecord {
   tokeniser: { type: string; vocab_size: number; chars: string[] };
   models: Record<"base" | "scratch" | "trained" | "retrained", ModelRecord>;
   base_unchanged: boolean;
+  reading_check: { asked: number; right: number; by_chance: number;
+    answers: { prompt: string; expected: string; output: string; check: Check }[] };
   reindex_ms: number;
   before: Row[];
   after: Row[];
@@ -73,6 +77,6 @@ export const runQuery = (id: string) => ({
   queryKey: ["learnLookup", "run", id] as const, queryFn: () => api.get<RunRecord>(`${base}/runs/${id}`),
   enabled: !!id, staleTime: Infinity,
 });
-export const startRun = () => api.post<Job>(`${base}/runs`, {});
+export const startRun = (seed: number) => api.post<Job>(`${base}/runs`, { seed });
 export const readJob = (id: string) => api.get<Job>(`${base}/jobs/${id}`);
 export const stopJob = (id: string) => api.delete<Job>(`${base}/jobs/${id}`);

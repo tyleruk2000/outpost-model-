@@ -11,7 +11,8 @@ import recordJson from "./testRecord.json";
 const base = "/api/learn-lookup";
 const overview = overviewJson as unknown as Overview;
 const record = recordJson as unknown as RunRecord;
-const summary = { id: record.id, created_at: record.created_at, wall_ms: 61_000, right: {} };
+const summary = { id: record.id, created_at: record.created_at, wall_ms: 61_000, seed: 0, threads: 6, right: {}, right_after: {},
+  retrieval_after_changed: "wrong" as const, reading: { right: 21, asked: 60 } };
 const saved = { ...overview, runs: [summary], runs_total: 1 };
 
 it("shows a loading state while the lesson opens", () => {
@@ -61,6 +62,10 @@ it("shows a saved comparison: every answer, the change, costs, and the chosen an
   await waitFor(() => expect(chosen).toHaveFocus());
   expect(within(chosen).getByLabelText("The exact input text").textContent).toBe(row.prompt + row.answer.output);
   expect(screen.getByRole("table", { name: "Cost of each arm, measured in this run" })).toBeVisible();
+  // The base's reading check, from the record, beside what ignoring the passage would score.
+  const reading = record.reading_check;
+  expect(screen.getByText(`for ${reading.right} of them.`, { exact: false })).toHaveTextContent(
+    `given ${reading.asked} new passages that each held the answer, the base wrote that answer for ${reading.right} of them. A model that ignored the passage would get about ${Math.round(reading.by_chance)} right by luck.`);
   // The notice is computed from the record: the passage held the answer for every answerable question here.
   const looked = record.before.filter(item => item.arm === "retrieval" && item.kind !== "absent");
   const held = looked.filter(item => item.search?.chosen[0]?.text.includes(item.check.expected));
@@ -82,11 +87,36 @@ it("runs, shows the stage and saves; Stop is offered while it runs", async () =>
   });
   renderWithApp(<LearnLookupLesson />);
   fireEvent.click(await screen.findByRole("button", { name: "Run the comparison" }));
-  expect(await screen.findByText(/step 2 of 8: Training the base model on practice text \(3 of 1,500 updates\)/)).toBeVisible();
+  expect(await screen.findByText(/step 2 of 9: Training the base model on practice text \(3 of 1,500 updates\)/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Stop the comparison" })).toBeVisible();
   expect(await screen.findByText("Finished and saved", {}, { timeout: 3000 })).toBeVisible();
   expect(await screen.findByRole("table", { name: "Answers against snapshot 1" })).toBeVisible();
-  expect(calls.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+  const posts = calls.mock.calls.filter(([, init]) => init?.method === "POST");
+  expect(posts).toHaveLength(1);
+  expect(JSON.parse(String(posts[0]![1]!.body))).toEqual({ seed: 0 });
+});
+
+it("repeats with the next seed and lays every saved comparison side by side", async () => {
+  const counts = (right: number) => ({ right, wrong: 7 - right, unchecked: 0 });
+  const runs = [
+    { ...summary, id: "b".repeat(32), seed: 2, threads: 6, right: { scratch: counts(0), base: counts(1), trained: counts(3), retrieval: counts(5) },
+      retrieval_after_changed: "right" as const },
+    { ...summary, seed: 0, threads: 1, right: { scratch: counts(0), base: counts(2), trained: counts(5), retrieval: counts(4) },
+      retrieval_after_changed: "wrong" as const },
+  ];
+  const calls = fakeFetch({ [base]: { body: { ...overview, runs, runs_total: 2 } }, [`${base}/runs/${runs[0]!.id}`]: { body: record },
+    [`POST ${base}/runs`]: { status: 202, body: { id: "j2", state: "running", stage: "checking", done: null, total: null, started_at: "x", run_id: null, error: null } },
+    [`${base}/jobs/j2`]: () => new Promise(() => {}) });
+  renderWithApp(<LearnLookupLesson />);
+  const table = await screen.findByRole("table", { name: /Saved comparisons/ });
+  expect(within(table).getAllByRole("row")).toHaveLength(3);
+  expect(screen.getByText(/A got 0 right, B got 1 to 2 right, C got 3 to 5 right, D got 4 to 5 right \(of 7, snapshot 1\)\. After the note changed, D wrote the new answer \(5\) in 1 of 2\./)).toBeVisible();
+  expect(screen.getByText(/Repeat with another seed uses seed 3/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Repeat with another seed" }));
+  await waitFor(() => expect(calls.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1));
+  const post = calls.mock.calls.find(([, init]) => init?.method === "POST")!;
+  expect(JSON.parse(String(post[1]!.body))).toEqual({ seed: 3 });
+  expectEveryControlExplained();
 });
 
 it("shows a refused run's reason", async () => {
