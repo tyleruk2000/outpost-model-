@@ -4,7 +4,7 @@ import os
 import re
 import stat
 from contextlib import ExitStack, contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import partial
 from pathlib import Path
 from typing import Literal, get_args
@@ -44,6 +44,9 @@ class Request(Facts):
     """An explicit check of the recorded policy or a proposed byte limit."""
 
     policy: Policy | None = None
+    # The id from "Check continued training", to let a verified latest full checkpoint
+    # make older full checkpoints removable. Without it every full checkpoint is kept.
+    check: str | None = None
 
 
 class Entry(Facts):
@@ -89,7 +92,9 @@ class Preview(Facts):
     recorded_policy: Policy | None
     preview_policy: Policy
     plan_state: Literal["keep_all", "within_limit", "protected_excess", "measurement_unavailable"]
-    continuation: Literal["unverified"] = "unverified"
+    continuation: Literal["unverified", "verified"] = "unverified"
+    # An interrupted removal of one of this run's files that is still recorded.
+    interrupted_removal: Literal["snapshot", "checkpoint"] | None = None
     entries: tuple[Entry, ...]
     totals: dict[str, Totals]
     protected_excess_bytes: int | None
@@ -249,6 +254,17 @@ def _physical_saves(local, owner, scan_limit, held, checks, *, named=None, archi
     return tuple(rows), mismatched
 
 
+def newest_save(saves) -> SaveIdentity | None:
+    """The run's latest save, a full checkpoint before a snapshot at the same step, which is never removed.
+
+    Retirement requires that no save is newer than its exact publication, so the
+    plan protects this one. None when it has no measured version: then the
+    inventory is not exact and every save is protected anyway.
+    """
+    newest = max(saves, key=lambda save: (save.source.step, save.source.format == "checkpoint"), default=None)
+    return newest.source if newest is not None and newest.source.version is not None else None
+
+
 def _bound_destination(owner, reopen):
     try:
         with reopen() as current:
@@ -311,16 +327,18 @@ def _archived(local, record, registry, scan_limit, held, checks):
 
 
 def _policy(local):
+    """The policy's status, its value (None when suspended) and the SHA-256 of its bytes (None when absent)."""
     try:
         raw = retention_runtime.read_bytes(local, _POLICY, 4096)
     except FileNotFoundError:
-        return "keep_all_default", read_policy(None)
+        return "keep_all_default", read_policy(None), None
     except (OSError, ValueError):
-        return "suspended", None
+        return "suspended", None, None
+    digest = hashlib.sha256(raw).hexdigest()
     try:
-        return "recorded", read_policy(raw)
+        return "recorded", read_policy(raw), digest
     except ValueError:
-        return "suspended", None
+        return "suspended", None, digest
 
 
 def _estimate(catalogue, config):
@@ -367,7 +385,8 @@ def _as_preview(inventory, stored, policy_status, supports, proposed, estimate):
     return Preview(run_id=inventory.run_id, placement=inventory.placement, policy_status=policy_status,
                    supports_policy=supports, recorded_policy=stored, preview_policy=plan.policy,
                    plan_state=plan.state, entries=entries, totals=totals,
-                   protected_excess_bytes=plan.protected_excess_bytes, estimate=estimate)
+                   protected_excess_bytes=plan.protected_excess_bytes, estimate=estimate,
+                   continuation="unverified" if inventory.usable_full is None else "verified")
 
 
 @dataclass(frozen=True)
@@ -385,15 +404,32 @@ class ObservedInventory:
     payload_folders: tuple
     operation_generation: int
     browser_generation: int
+    policy_sha256: str | None = None
 
     def view(self, proposed: Policy | None) -> Preview:
         """Explain a proposal without exposing physical file versions."""
         return _as_preview(self.inventory, self.recorded_policy, self.policy_status, self.supported, proposed, self.estimate)
 
+    def with_keeper(self, keeper: SaveIdentity | None) -> "ObservedInventory":
+        """The same observations with a verified latest full checkpoint, which must be the one observed."""
+        if keeper is None:
+            return self
+        if keeper not in {save.source for save in self.inventory.saves}:
+            raise _changed()
+        try:
+            inventory = Inventory.model_validate({**self.inventory.model_dump(), "usable_full": keeper.model_dump()})
+        except ValueError as error:
+            raise _changed() from error
+        return replace(self, inventory=inventory)
 
-def preview(data_dir, run_id: str, request: Request) -> Preview:
-    """Measure one selected run and project retention without authorising changes."""
-    return observe(data_dir, run_id).view(request.policy)
+
+def preview(data_dir, run_id: str, request: Request, keeper: SaveIdentity | None = None) -> Preview:
+    """Measure one selected run and project retention without authorising changes.
+
+    `keeper` is the latest full checkpoint that a held continued-training check
+    proved, resolved by the caller from `request.check`; this function runs no model.
+    """
+    return observe(data_dir, run_id).with_keeper(keeper).view(request.policy)
 
 
 def observe(data_dir, run_id: str) -> ObservedInventory:
@@ -434,7 +470,7 @@ def _observe_run(data_dir, catalogue, local, reopen, managed, held):
         raise _changed()
     ordinary = stored["kind"] == "gpt" and not is_training_lesson(config) and "tiny_laboratory" not in config
     destination = config.get("checkpoint_location_id", "local")
-    policy_status, policy = _policy(local)
+    policy_status, policy, policy_sha256 = _policy(local)
     registry = read_settings(data_dir, opened=catalogue)
     try:
         archive = storage._state(local, limit=_MAX_JOURNAL)
@@ -474,11 +510,11 @@ def _observe_run(data_dir, catalogue, local, reopen, managed, held):
         if verify_destination is not None:
             verify_destination()
     inventory = Inventory(run_id=run_id, saves=saves, placement=placement, finished_step=finished,
-                          operations=tuple(operations), browser_selections=tuple(browser))
+                          published=newest_save(saves), operations=tuple(operations), browser_selections=tuple(browser))
     records = tuple((name, stamp) for name, stamp in stamps.items() if name != "status.json")
     folders = tuple((name, _node_version(folder.stat())[:2], version) for folder, name, version in checks
                     if name in ("checkpoints", "snapshots"))
     supports = managed and ordinary and placement == "settled"
     return ObservedInventory(inventory, policy, policy_status, supports, estimate, _node_version(catalogue.stat())[:2],
                              local_stamp[:2], (*records, (SETTINGS_FILE, settings_stamp)), folders,
-                             operation_generation, browser_generation)
+                             operation_generation, browser_generation, policy_sha256)
