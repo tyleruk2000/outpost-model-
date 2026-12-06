@@ -1,14 +1,25 @@
 /**
  * Wider text for the no-page-scroll checks. The lab uses the system's own typeface, so
- * the same screen is measured with a different font on every machine (Linux's DejaVu
- * Sans is wider than a Mac's San Francisco or Inter). Letter spacing widens all text,
- * whatever the font, so a screen that fits with it fits with any likely system font.
+ * the same screen is measured with a different font on every machine: GitHub's Linux
+ * runner draws it in DejaVu Sans, which is wider than a Mac's San Francisco. Widening
+ * the local font by letter spacing alone was not enough: the runner, widened the same
+ * way, still came out wider, and found an overflow the Mac had passed.
+ *
+ * So the checks draw every piece of text in one font that has the same widths on both
+ * machines, Courier New (Liberation Mono on Linux is built to its exact metrics: every
+ * character 0.6 em wide), with 0.1 em letter spacing: 0.7 em a character. Measured on
+ * the label "Unique parameters" at 12 px, DejaVu Sans is 0.57 em a character, the old
+ * widened runner 0.65 em and San Francisco 0.53 em, so this is about 1.23 times the
+ * runner's font and 1.08 times what the runner measured before. A screen that fits
+ * with it here fits on the runner, and both machines see the same widths.
  */
 
 import type { Page } from "@playwright/test";
 
-// About as much wider as DejaVu Sans is than Inter, on top of whatever font is here.
-export const WIDER = "*, *::before, *::after { letter-spacing: 0.08em !important; }";
+export const WIDER = `*, *::before, *::after {
+  font-family: "Courier New", "Liberation Mono", "Cousine", monospace !important;
+  letter-spacing: 0.1em !important;
+}`;
 
 /** Widens text on every page this tab opens from now on, including after `goto`. */
 export async function widenText(page: Page) {
