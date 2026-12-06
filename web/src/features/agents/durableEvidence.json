@@ -1,0 +1,2215 @@
+{
+ "about": "Durable steps runs made by the lab's own server code (server/tests/test_agents_durable.py helpers) against the tests' scripted fake Ollama on 6 December 2026: not a real model's output. Interrupted after the write, then resumed without the journal on a copy, then resumed from the journal.",
+ "interrupted": {
+  "version": 1,
+  "id": "d99bf0dd5e9d431ea38d31c813021fcd",
+  "group": "e14635d86cbf4dcc87b8daa13e7feabb",
+  "repeat": 1,
+  "of": 1,
+  "kind": "workflow",
+  "pattern": "durable",
+  "created_at": "2026-12-06T09:20:48.334+00:00",
+  "state": "interrupted",
+  "ended": "interrupted",
+  "ended_detail": "The lab interrupted the workflow at the point you chose. Resume it to carry on from the journal.",
+  "task": {
+   "id": "water-needed",
+   "title": "Three lookups and a chain of sums",
+   "question": "How many litres of water a day do the plants in greenhouses A and B need altogether?",
+   "needs": "Three lookups, then a sum and a multiplication. A wrong number early on is carried into the end.",
+   "expected": "42 litres ((48 + 36) \u00d7 0.5)",
+   "check": {
+    "number": 42
+   },
+   "why": "A longer chain: each step's result feeds the next, so one early mistake spoils the answer (a compounding error).",
+   "fixed_steps": [
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     }
+    },
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     }
+    },
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "water-per-plant"
+     }
+    },
+    {
+     "tool": "calculate",
+     "arguments": {
+      "expression": "(48 + 36) * 0.5"
+     }
+    }
+   ],
+   "route": "garden_counts",
+   "rule": "Passes when the answer contains the number 42.",
+   "workflows": [
+    "single",
+    "chain",
+    "routing",
+    "votes",
+    "evaluator",
+    "durable"
+   ],
+   "can_break": [
+    "chain",
+    "evaluator"
+   ]
+  },
+  "model": {
+   "name": "qwen3:0.6b",
+   "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "settings": {
+   "num_ctx": 4096,
+   "budget": 6,
+   "overflow": "refuse",
+   "num_predict": 512,
+   "think": false,
+   "votes": 3,
+   "rounds": 3,
+   "fault": false,
+   "interrupt_at": "effect",
+   "seed": 1
+  },
+  "calls": [
+   {
+    "n": 1,
+    "role": "extract",
+    "model": "qwen3:0.6b",
+    "started_ms": 8.2,
+    "ended_ms": 9.1,
+    "messages": 2,
+    "tools": 0,
+    "state": "complete",
+    "wall_ms": 0.2,
+    "status": 200,
+    "error": null,
+    "request_sha256": "3be51a3145a3f4de1f8bf297c2ed4ddf3b0a449d796623b118a8c9d434b35f9f",
+    "request_bytes": 863,
+    "response_sha256": "da8362b966bd7c06b395958ecbed46d3211f225e80ce6ae5690244c507f82f1b",
+    "response_bytes": 366,
+    "done_reason": "stop",
+    "usage": {
+     "prompt_eval_count": 100,
+     "prompt_eval_cached_count": null,
+     "eval_count": 10
+    },
+    "timings_ns": {
+     "total_duration": 5000000,
+     "load_duration": 1000,
+     "prompt_eval_duration": 1000000,
+     "eval_duration": 2000000
+    },
+    "reply": {
+     "content": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+     "thinking": "",
+     "tool_calls": []
+    }
+   },
+   {
+    "n": 2,
+    "role": "formula",
+    "model": "qwen3:0.6b",
+    "started_ms": 11.4,
+    "ended_ms": 12.2,
+    "messages": 2,
+    "tools": 0,
+    "state": "complete",
+    "wall_ms": 0.2,
+    "status": 200,
+    "error": null,
+    "request_sha256": "2a431410f3ff6ae137c54d4d4b81c1b0b76fdc5381d0f1b144b2ae477977fc07",
+    "request_bytes": 602,
+    "response_sha256": "f6c3798fc6f32105a6079ee553db16b8b682514d3c21867e24474280c55cca4a",
+    "response_bytes": 277,
+    "done_reason": "stop",
+    "usage": {
+     "prompt_eval_count": 100,
+     "prompt_eval_cached_count": null,
+     "eval_count": 10
+    },
+    "timings_ns": {
+     "total_duration": 5000000,
+     "load_duration": 1000,
+     "prompt_eval_duration": 1000000,
+     "eval_duration": 2000000
+    },
+    "reply": {
+     "content": "{\"expression\": \"(48 + 36) * 0.5\"}",
+     "thinking": "",
+     "tool_calls": []
+    }
+   },
+   {
+    "n": 3,
+    "role": "write",
+    "model": "qwen3:0.6b",
+    "started_ms": 14.9,
+    "ended_ms": 15.7,
+    "messages": 2,
+    "tools": 0,
+    "state": "complete",
+    "wall_ms": 0.2,
+    "status": 200,
+    "error": null,
+    "request_sha256": "87b97fce21b030e9fe8ea0c6f37501a30ebba01cde1b6c127812695bc824e5de",
+    "request_bytes": 386,
+    "response_sha256": "b66bb1e115eac2713d439f93b9290a5fb959d99ee921cf201fc6aac4ed578af2",
+    "response_bytes": 290,
+    "done_reason": "stop",
+    "usage": {
+     "prompt_eval_count": 100,
+     "prompt_eval_cached_count": null,
+     "eval_count": 10
+    },
+    "timings_ns": {
+     "total_duration": 5000000,
+     "load_duration": 1000,
+     "prompt_eval_duration": 1000000,
+     "eval_duration": 2000000
+    },
+    "reply": {
+     "content": "Greenhouses A and B need 42 litres of water a day.",
+     "thinking": "",
+     "tool_calls": []
+    }
+   }
+  ],
+  "steps": [
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "lookup_note",
+    "arguments": {
+     "key": "greenhouse-a"
+    },
+    "source": "fixed",
+    "repeat": false,
+    "at_ms": 6.2,
+    "verdict": "ran",
+    "result": "Greenhouse A has 48 tomato plants.",
+    "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+   },
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "lookup_note",
+    "arguments": {
+     "key": "greenhouse-b"
+    },
+    "source": "fixed",
+    "repeat": false,
+    "at_ms": 6.6,
+    "verdict": "ran",
+    "result": "Greenhouse B has 36 pepper plants.",
+    "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+   },
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "lookup_note",
+    "arguments": {
+     "key": "water-per-plant"
+    },
+    "source": "fixed",
+    "repeat": false,
+    "at_ms": 7.0,
+    "verdict": "ran",
+    "result": "Each plant needs 0.5 litres of water a day.",
+    "content": "{\"ok\": true, \"result\": \"Each plant needs 0.5 litres of water a day.\"}"
+   },
+   {
+    "kind": "model_call",
+    "call": 1,
+    "role": "extract"
+   },
+   {
+    "kind": "model_call",
+    "call": 2,
+    "role": "formula"
+   },
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "calculate",
+    "arguments": {
+     "expression": "(48 + 36) * 0.5"
+    },
+    "source": "fixed",
+    "repeat": false,
+    "at_ms": 13.7,
+    "verdict": "ran",
+    "result": 42,
+    "content": "{\"ok\": true, \"result\": 42}"
+   },
+   {
+    "kind": "model_call",
+    "call": 3,
+    "role": "write"
+   }
+  ],
+  "answer": null,
+  "check": null,
+  "durable": {
+   "attempt": 1,
+   "attempts": [
+    {
+     "n": 1,
+     "mode": "journal",
+     "state": "interrupted",
+     "ended": "interrupted",
+     "calls": [
+      1,
+      2,
+      3
+     ],
+     "wall_ms": 18.6,
+     "stages": [
+      {
+       "id": "facts",
+       "label": "The code reads the facts",
+       "kind": "code",
+       "state": "done",
+       "calls": [],
+       "input": "",
+       "output": "Greenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+       "detail": "",
+       "started_ms": 5.7,
+       "ended_ms": 7.4
+      },
+      {
+       "id": "extract",
+       "label": "Call 1: list the numbers",
+       "kind": "call",
+       "state": "done",
+       "calls": [
+        1
+       ],
+       "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nFacts:\nGreenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+       "output": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+       "detail": "",
+       "started_ms": 7.8,
+       "ended_ms": 9.9,
+       "source": "ran"
+      },
+      {
+       "id": "gate-1",
+       "label": "Gate 1: are the numbers in the facts?",
+       "kind": "gate",
+       "state": "done",
+       "calls": [],
+       "input": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+       "output": "",
+       "detail": "Passed: every number listed appears in the facts.",
+       "started_ms": 10.2,
+       "ended_ms": 10.7
+      },
+      {
+       "id": "formula",
+       "label": "Call 2: write the arithmetic",
+       "kind": "call",
+       "state": "done",
+       "calls": [
+        2
+       ],
+       "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nNumbers:\n- A: 48\n- B: 36\n- per plant: 0.5",
+       "output": "{\"expression\": \"(48 + 36) * 0.5\"}",
+       "detail": "",
+       "started_ms": 11.0,
+       "ended_ms": 12.9,
+       "source": "ran"
+      },
+      {
+       "id": "gate-2",
+       "label": "Gate 2: is it arithmetic on those numbers?",
+       "kind": "gate",
+       "state": "done",
+       "calls": [],
+       "input": "{\"expression\": \"(48 + 36) * 0.5\"}",
+       "output": "(48 + 36) * 0.5 = 42",
+       "detail": "Passed: the calculator in the code worked it out.",
+       "started_ms": 13.3,
+       "ended_ms": 14.1
+      },
+      {
+       "id": "write",
+       "label": "Call 3: write the answer",
+       "kind": "call",
+       "state": "done",
+       "calls": [
+        3
+       ],
+       "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nThe worked-out result: 42",
+       "output": "Greenhouses A and B need 42 litres of water a day.",
+       "detail": "",
+       "started_ms": 14.5,
+       "ended_ms": 16.4,
+       "source": "ran"
+      },
+      {
+       "id": "gate-3",
+       "label": "Gate 3: does the answer keep the result?",
+       "kind": "gate",
+       "state": "done",
+       "calls": [],
+       "input": "Greenhouses A and B need 42 litres of water a day.",
+       "output": "",
+       "detail": "Passed: the sentence contains 42.",
+       "started_ms": 16.8,
+       "ended_ms": 17.2
+      },
+      {
+       "id": "note",
+       "label": "The code writes the line to the notes",
+       "kind": "tool",
+       "state": "stopped",
+       "calls": [],
+       "input": "Greenhouses A and B need 42 litres of water a day.",
+       "output": "",
+       "detail": "The lab interrupted the workflow at the point you chose. Resume it to carry on from the journal.",
+       "started_ms": 17.6,
+       "ended_ms": 18.6,
+       "source": "ran",
+       "key": "d99bf0dd5e9d431ea38d31c813021fcd/note",
+       "written": true
+      }
+     ],
+     "replayed": [],
+     "ran": [
+      "extract",
+      "formula",
+      "write",
+      "note"
+     ],
+     "saved": {
+      "model_calls": 0,
+      "prompt_tokens": 0,
+      "output_tokens": 0,
+      "wall_ms": 0
+     },
+     "journal_entries": 4
+    }
+   ],
+   "mode": "journal"
+  },
+  "workflow": {
+   "pattern": "durable",
+   "stages": [
+    {
+     "id": "facts",
+     "label": "The code reads the facts",
+     "kind": "code",
+     "state": "done",
+     "calls": [],
+     "input": "",
+     "output": "Greenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+     "detail": "",
+     "started_ms": 5.7,
+     "ended_ms": 7.4
+    },
+    {
+     "id": "extract",
+     "label": "Call 1: list the numbers",
+     "kind": "call",
+     "state": "done",
+     "calls": [
+      1
+     ],
+     "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nFacts:\nGreenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+     "output": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+     "detail": "",
+     "started_ms": 7.8,
+     "ended_ms": 9.9,
+     "source": "ran"
+    },
+    {
+     "id": "gate-1",
+     "label": "Gate 1: are the numbers in the facts?",
+     "kind": "gate",
+     "state": "done",
+     "calls": [],
+     "input": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+     "output": "",
+     "detail": "Passed: every number listed appears in the facts.",
+     "started_ms": 10.2,
+     "ended_ms": 10.7
+    },
+    {
+     "id": "formula",
+     "label": "Call 2: write the arithmetic",
+     "kind": "call",
+     "state": "done",
+     "calls": [
+      2
+     ],
+     "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nNumbers:\n- A: 48\n- B: 36\n- per plant: 0.5",
+     "output": "{\"expression\": \"(48 + 36) * 0.5\"}",
+     "detail": "",
+     "started_ms": 11.0,
+     "ended_ms": 12.9,
+     "source": "ran"
+    },
+    {
+     "id": "gate-2",
+     "label": "Gate 2: is it arithmetic on those numbers?",
+     "kind": "gate",
+     "state": "done",
+     "calls": [],
+     "input": "{\"expression\": \"(48 + 36) * 0.5\"}",
+     "output": "(48 + 36) * 0.5 = 42",
+     "detail": "Passed: the calculator in the code worked it out.",
+     "started_ms": 13.3,
+     "ended_ms": 14.1
+    },
+    {
+     "id": "write",
+     "label": "Call 3: write the answer",
+     "kind": "call",
+     "state": "done",
+     "calls": [
+      3
+     ],
+     "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nThe worked-out result: 42",
+     "output": "Greenhouses A and B need 42 litres of water a day.",
+     "detail": "",
+     "started_ms": 14.5,
+     "ended_ms": 16.4,
+     "source": "ran"
+    },
+    {
+     "id": "gate-3",
+     "label": "Gate 3: does the answer keep the result?",
+     "kind": "gate",
+     "state": "done",
+     "calls": [],
+     "input": "Greenhouses A and B need 42 litres of water a day.",
+     "output": "",
+     "detail": "Passed: the sentence contains 42.",
+     "started_ms": 16.8,
+     "ended_ms": 17.2
+    },
+    {
+     "id": "note",
+     "label": "The code writes the line to the notes",
+     "kind": "tool",
+     "state": "stopped",
+     "calls": [],
+     "input": "Greenhouses A and B need 42 litres of water a day.",
+     "output": "",
+     "detail": "The lab interrupted the workflow at the point you chose. Resume it to carry on from the journal.",
+     "started_ms": 17.6,
+     "ended_ms": 18.6,
+     "source": "ran",
+     "key": "d99bf0dd5e9d431ea38d31c813021fcd/note",
+     "written": true
+    }
+   ]
+  },
+  "totals": {
+   "model_calls": 3,
+   "tool_requests": 0,
+   "prompt_tokens": 300,
+   "output_tokens": 30,
+   "wall_ms": 18.6
+  }
+ },
+ "resumed": {
+  "version": 1,
+  "id": "d99bf0dd5e9d431ea38d31c813021fcd",
+  "group": "e14635d86cbf4dcc87b8daa13e7feabb",
+  "repeat": 1,
+  "of": 1,
+  "kind": "workflow",
+  "pattern": "durable",
+  "created_at": "2026-12-06T09:20:48.334+00:00",
+  "state": "complete",
+  "ended": "answer",
+  "ended_detail": "The model gave a final answer.",
+  "task": {
+   "id": "water-needed",
+   "title": "Three lookups and a chain of sums",
+   "question": "How many litres of water a day do the plants in greenhouses A and B need altogether?",
+   "needs": "Three lookups, then a sum and a multiplication. A wrong number early on is carried into the end.",
+   "expected": "42 litres ((48 + 36) \u00d7 0.5)",
+   "check": {
+    "number": 42
+   },
+   "why": "A longer chain: each step's result feeds the next, so one early mistake spoils the answer (a compounding error).",
+   "fixed_steps": [
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     }
+    },
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     }
+    },
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "water-per-plant"
+     }
+    },
+    {
+     "tool": "calculate",
+     "arguments": {
+      "expression": "(48 + 36) * 0.5"
+     }
+    }
+   ],
+   "route": "garden_counts",
+   "rule": "Passes when the answer contains the number 42.",
+   "workflows": [
+    "single",
+    "chain",
+    "routing",
+    "votes",
+    "evaluator",
+    "durable"
+   ],
+   "can_break": [
+    "chain",
+    "evaluator"
+   ]
+  },
+  "model": {
+   "name": "qwen3:0.6b",
+   "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "settings": {
+   "num_ctx": 4096,
+   "budget": 6,
+   "overflow": "refuse",
+   "num_predict": 512,
+   "think": false,
+   "votes": 3,
+   "rounds": 3,
+   "fault": false,
+   "interrupt_at": "effect",
+   "seed": 1
+  },
+  "calls": [
+   {
+    "n": 1,
+    "role": "extract",
+    "model": "qwen3:0.6b",
+    "started_ms": 8.2,
+    "ended_ms": 9.1,
+    "messages": 2,
+    "tools": 0,
+    "state": "complete",
+    "wall_ms": 0.2,
+    "status": 200,
+    "error": null,
+    "request_sha256": "3be51a3145a3f4de1f8bf297c2ed4ddf3b0a449d796623b118a8c9d434b35f9f",
+    "request_bytes": 863,
+    "response_sha256": "da8362b966bd7c06b395958ecbed46d3211f225e80ce6ae5690244c507f82f1b",
+    "response_bytes": 366,
+    "done_reason": "stop",
+    "usage": {
+     "prompt_eval_count": 100,
+     "prompt_eval_cached_count": null,
+     "eval_count": 10
+    },
+    "timings_ns": {
+     "total_duration": 5000000,
+     "load_duration": 1000,
+     "prompt_eval_duration": 1000000,
+     "eval_duration": 2000000
+    },
+    "reply": {
+     "content": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+     "thinking": "",
+     "tool_calls": []
+    }
+   },
+   {
+    "n": 2,
+    "role": "formula",
+    "model": "qwen3:0.6b",
+    "started_ms": 11.4,
+    "ended_ms": 12.2,
+    "messages": 2,
+    "tools": 0,
+    "state": "complete",
+    "wall_ms": 0.2,
+    "status": 200,
+    "error": null,
+    "request_sha256": "2a431410f3ff6ae137c54d4d4b81c1b0b76fdc5381d0f1b144b2ae477977fc07",
+    "request_bytes": 602,
+    "response_sha256": "f6c3798fc6f32105a6079ee553db16b8b682514d3c21867e24474280c55cca4a",
+    "response_bytes": 277,
+    "done_reason": "stop",
+    "usage": {
+     "prompt_eval_count": 100,
+     "prompt_eval_cached_count": null,
+     "eval_count": 10
+    },
+    "timings_ns": {
+     "total_duration": 5000000,
+     "load_duration": 1000,
+     "prompt_eval_duration": 1000000,
+     "eval_duration": 2000000
+    },
+    "reply": {
+     "content": "{\"expression\": \"(48 + 36) * 0.5\"}",
+     "thinking": "",
+     "tool_calls": []
+    }
+   },
+   {
+    "n": 3,
+    "role": "write",
+    "model": "qwen3:0.6b",
+    "started_ms": 14.9,
+    "ended_ms": 15.7,
+    "messages": 2,
+    "tools": 0,
+    "state": "complete",
+    "wall_ms": 0.2,
+    "status": 200,
+    "error": null,
+    "request_sha256": "87b97fce21b030e9fe8ea0c6f37501a30ebba01cde1b6c127812695bc824e5de",
+    "request_bytes": 386,
+    "response_sha256": "b66bb1e115eac2713d439f93b9290a5fb959d99ee921cf201fc6aac4ed578af2",
+    "response_bytes": 290,
+    "done_reason": "stop",
+    "usage": {
+     "prompt_eval_count": 100,
+     "prompt_eval_cached_count": null,
+     "eval_count": 10
+    },
+    "timings_ns": {
+     "total_duration": 5000000,
+     "load_duration": 1000,
+     "prompt_eval_duration": 1000000,
+     "eval_duration": 2000000
+    },
+    "reply": {
+     "content": "Greenhouses A and B need 42 litres of water a day.",
+     "thinking": "",
+     "tool_calls": []
+    }
+   }
+  ],
+  "steps": [
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "lookup_note",
+    "arguments": {
+     "key": "greenhouse-a"
+    },
+    "source": "fixed",
+    "repeat": false,
+    "at_ms": 6.2,
+    "verdict": "ran",
+    "result": "Greenhouse A has 48 tomato plants.",
+    "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+   },
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "lookup_note",
+    "arguments": {
+     "key": "greenhouse-b"
+    },
+    "source": "fixed",
+    "repeat": false,
+    "at_ms": 6.6,
+    "verdict": "ran",
+    "result": "Greenhouse B has 36 pepper plants.",
+    "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+   },
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "lookup_note",
+    "arguments": {
+     "key": "water-per-plant"
+    },
+    "source": "fixed",
+    "repeat": false,
+    "at_ms": 7.0,
+    "verdict": "ran",
+    "result": "Each plant needs 0.5 litres of water a day.",
+    "content": "{\"ok\": true, \"result\": \"Each plant needs 0.5 litres of water a day.\"}"
+   },
+   {
+    "kind": "model_call",
+    "call": 1,
+    "role": "extract"
+   },
+   {
+    "kind": "model_call",
+    "call": 2,
+    "role": "formula"
+   },
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "calculate",
+    "arguments": {
+     "expression": "(48 + 36) * 0.5"
+    },
+    "source": "fixed",
+    "repeat": false,
+    "at_ms": 13.7,
+    "verdict": "ran",
+    "result": 42,
+    "content": "{\"ok\": true, \"result\": 42}"
+   },
+   {
+    "kind": "model_call",
+    "call": 3,
+    "role": "write"
+   },
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "lookup_note",
+    "arguments": {
+     "key": "greenhouse-a"
+    },
+    "source": "fixed",
+    "repeat": true,
+    "at_ms": 3.1,
+    "verdict": "ran",
+    "result": "Greenhouse A has 48 tomato plants.",
+    "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+   },
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "lookup_note",
+    "arguments": {
+     "key": "greenhouse-b"
+    },
+    "source": "fixed",
+    "repeat": true,
+    "at_ms": 3.6,
+    "verdict": "ran",
+    "result": "Greenhouse B has 36 pepper plants.",
+    "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+   },
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "lookup_note",
+    "arguments": {
+     "key": "water-per-plant"
+    },
+    "source": "fixed",
+    "repeat": true,
+    "at_ms": 4.0,
+    "verdict": "ran",
+    "result": "Each plant needs 0.5 litres of water a day.",
+    "content": "{\"ok\": true, \"result\": \"Each plant needs 0.5 litres of water a day.\"}"
+   },
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "calculate",
+    "arguments": {
+     "expression": "(48 + 36) * 0.5"
+    },
+    "source": "fixed",
+    "repeat": true,
+    "at_ms": 7.8,
+    "verdict": "ran",
+    "result": 42,
+    "content": "{\"ok\": true, \"result\": 42}"
+   }
+  ],
+  "answer": "Greenhouses A and B need 42 litres of water a day.",
+  "check": {
+   "passed": true,
+   "reasons": [],
+   "rule": "Passes when the answer contains the number 42."
+  },
+  "durable": {
+   "attempt": 2,
+   "attempts": [
+    {
+     "n": 1,
+     "mode": "journal",
+     "state": "interrupted",
+     "ended": "interrupted",
+     "calls": [
+      1,
+      2,
+      3
+     ],
+     "wall_ms": 18.6,
+     "stages": [
+      {
+       "id": "facts",
+       "label": "The code reads the facts",
+       "kind": "code",
+       "state": "done",
+       "calls": [],
+       "input": "",
+       "output": "Greenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+       "detail": "",
+       "started_ms": 5.7,
+       "ended_ms": 7.4
+      },
+      {
+       "id": "extract",
+       "label": "Call 1: list the numbers",
+       "kind": "call",
+       "state": "done",
+       "calls": [
+        1
+       ],
+       "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nFacts:\nGreenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+       "output": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+       "detail": "",
+       "started_ms": 7.8,
+       "ended_ms": 9.9,
+       "source": "ran"
+      },
+      {
+       "id": "gate-1",
+       "label": "Gate 1: are the numbers in the facts?",
+       "kind": "gate",
+       "state": "done",
+       "calls": [],
+       "input": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+       "output": "",
+       "detail": "Passed: every number listed appears in the facts.",
+       "started_ms": 10.2,
+       "ended_ms": 10.7
+      },
+      {
+       "id": "formula",
+       "label": "Call 2: write the arithmetic",
+       "kind": "call",
+       "state": "done",
+       "calls": [
+        2
+       ],
+       "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nNumbers:\n- A: 48\n- B: 36\n- per plant: 0.5",
+       "output": "{\"expression\": \"(48 + 36) * 0.5\"}",
+       "detail": "",
+       "started_ms": 11.0,
+       "ended_ms": 12.9,
+       "source": "ran"
+      },
+      {
+       "id": "gate-2",
+       "label": "Gate 2: is it arithmetic on those numbers?",
+       "kind": "gate",
+       "state": "done",
+       "calls": [],
+       "input": "{\"expression\": \"(48 + 36) * 0.5\"}",
+       "output": "(48 + 36) * 0.5 = 42",
+       "detail": "Passed: the calculator in the code worked it out.",
+       "started_ms": 13.3,
+       "ended_ms": 14.1
+      },
+      {
+       "id": "write",
+       "label": "Call 3: write the answer",
+       "kind": "call",
+       "state": "done",
+       "calls": [
+        3
+       ],
+       "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nThe worked-out result: 42",
+       "output": "Greenhouses A and B need 42 litres of water a day.",
+       "detail": "",
+       "started_ms": 14.5,
+       "ended_ms": 16.4,
+       "source": "ran"
+      },
+      {
+       "id": "gate-3",
+       "label": "Gate 3: does the answer keep the result?",
+       "kind": "gate",
+       "state": "done",
+       "calls": [],
+       "input": "Greenhouses A and B need 42 litres of water a day.",
+       "output": "",
+       "detail": "Passed: the sentence contains 42.",
+       "started_ms": 16.8,
+       "ended_ms": 17.2
+      },
+      {
+       "id": "note",
+       "label": "The code writes the line to the notes",
+       "kind": "tool",
+       "state": "stopped",
+       "calls": [],
+       "input": "Greenhouses A and B need 42 litres of water a day.",
+       "output": "",
+       "detail": "The lab interrupted the workflow at the point you chose. Resume it to carry on from the journal.",
+       "started_ms": 17.6,
+       "ended_ms": 18.6,
+       "source": "ran",
+       "key": "d99bf0dd5e9d431ea38d31c813021fcd/note",
+       "written": true
+      }
+     ],
+     "replayed": [],
+     "ran": [
+      "extract",
+      "formula",
+      "write",
+      "note"
+     ],
+     "saved": {
+      "model_calls": 0,
+      "prompt_tokens": 0,
+      "output_tokens": 0,
+      "wall_ms": 0
+     },
+     "journal_entries": 4
+    },
+    {
+     "n": 2,
+     "mode": "journal",
+     "state": "complete",
+     "ended": "answer",
+     "calls": [],
+     "wall_ms": 11.5,
+     "stages": [
+      {
+       "id": "facts",
+       "label": "The code reads the facts",
+       "kind": "code",
+       "state": "done",
+       "calls": [],
+       "input": "",
+       "output": "Greenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+       "detail": "",
+       "started_ms": 2.6,
+       "ended_ms": 4.4
+      },
+      {
+       "id": "extract",
+       "label": "Call 1: list the numbers",
+       "kind": "call",
+       "state": "done",
+       "calls": [],
+       "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nFacts:\nGreenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+       "output": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+       "detail": "",
+       "started_ms": 4.8,
+       "ended_ms": 5.2,
+       "source": "replayed",
+       "replayed": [
+        {
+         "n": 1,
+         "prompt_tokens": 100,
+         "output_tokens": 10,
+         "wall_ms": 0.2
+        }
+       ]
+      },
+      {
+       "id": "gate-1",
+       "label": "Gate 1: are the numbers in the facts?",
+       "kind": "gate",
+       "state": "done",
+       "calls": [],
+       "input": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+       "output": "",
+       "detail": "Passed: every number listed appears in the facts.",
+       "started_ms": 5.6,
+       "ended_ms": 6.1
+      },
+      {
+       "id": "formula",
+       "label": "Call 2: write the arithmetic",
+       "kind": "call",
+       "state": "done",
+       "calls": [],
+       "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nNumbers:\n- A: 48\n- B: 36\n- per plant: 0.5",
+       "output": "{\"expression\": \"(48 + 36) * 0.5\"}",
+       "detail": "",
+       "started_ms": 6.5,
+       "ended_ms": 7.0,
+       "source": "replayed",
+       "replayed": [
+        {
+         "n": 2,
+         "prompt_tokens": 100,
+         "output_tokens": 10,
+         "wall_ms": 0.2
+        }
+       ]
+      },
+      {
+       "id": "gate-2",
+       "label": "Gate 2: is it arithmetic on those numbers?",
+       "kind": "gate",
+       "state": "done",
+       "calls": [],
+       "input": "{\"expression\": \"(48 + 36) * 0.5\"}",
+       "output": "(48 + 36) * 0.5 = 42",
+       "detail": "Passed: the calculator in the code worked it out.",
+       "started_ms": 7.4,
+       "ended_ms": 8.2
+      },
+      {
+       "id": "write",
+       "label": "Call 3: write the answer",
+       "kind": "call",
+       "state": "done",
+       "calls": [],
+       "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nThe worked-out result: 42",
+       "output": "Greenhouses A and B need 42 litres of water a day.",
+       "detail": "",
+       "started_ms": 8.6,
+       "ended_ms": 9.0,
+       "source": "replayed",
+       "replayed": [
+        {
+         "n": 3,
+         "prompt_tokens": 100,
+         "output_tokens": 10,
+         "wall_ms": 0.2
+        }
+       ]
+      },
+      {
+       "id": "gate-3",
+       "label": "Gate 3: does the answer keep the result?",
+       "kind": "gate",
+       "state": "done",
+       "calls": [],
+       "input": "Greenhouses A and B need 42 litres of water a day.",
+       "output": "",
+       "detail": "Passed: the sentence contains 42.",
+       "started_ms": 9.3,
+       "ended_ms": 9.8
+      },
+      {
+       "id": "note",
+       "label": "The code writes the line to the notes",
+       "kind": "tool",
+       "state": "done",
+       "calls": [],
+       "input": "Greenhouses A and B need 42 litres of water a day.",
+       "output": "notes.txt already held the line with this key, so nothing was written again",
+       "detail": "Idempotency key: d99bf0dd5e9d431ea38d31c813021fcd/note",
+       "started_ms": 10.2,
+       "ended_ms": 11.1,
+       "source": "ran",
+       "key": "d99bf0dd5e9d431ea38d31c813021fcd/note",
+       "written": false
+      }
+     ],
+     "replayed": [
+      "extract",
+      "formula",
+      "write"
+     ],
+     "ran": [
+      "note"
+     ],
+     "saved": {
+      "model_calls": 3,
+      "prompt_tokens": 300,
+      "output_tokens": 30,
+      "wall_ms": 0.6
+     },
+     "journal_entries": 4
+    }
+   ],
+   "mode": "journal"
+  },
+  "workflow": {
+   "pattern": "durable",
+   "stages": [
+    {
+     "id": "facts",
+     "label": "The code reads the facts",
+     "kind": "code",
+     "state": "done",
+     "calls": [],
+     "input": "",
+     "output": "Greenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+     "detail": "",
+     "started_ms": 2.6,
+     "ended_ms": 4.4
+    },
+    {
+     "id": "extract",
+     "label": "Call 1: list the numbers",
+     "kind": "call",
+     "state": "done",
+     "calls": [],
+     "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nFacts:\nGreenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+     "output": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+     "detail": "",
+     "started_ms": 4.8,
+     "ended_ms": 5.2,
+     "source": "replayed",
+     "replayed": [
+      {
+       "n": 1,
+       "prompt_tokens": 100,
+       "output_tokens": 10,
+       "wall_ms": 0.2
+      }
+     ]
+    },
+    {
+     "id": "gate-1",
+     "label": "Gate 1: are the numbers in the facts?",
+     "kind": "gate",
+     "state": "done",
+     "calls": [],
+     "input": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+     "output": "",
+     "detail": "Passed: every number listed appears in the facts.",
+     "started_ms": 5.6,
+     "ended_ms": 6.1
+    },
+    {
+     "id": "formula",
+     "label": "Call 2: write the arithmetic",
+     "kind": "call",
+     "state": "done",
+     "calls": [],
+     "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nNumbers:\n- A: 48\n- B: 36\n- per plant: 0.5",
+     "output": "{\"expression\": \"(48 + 36) * 0.5\"}",
+     "detail": "",
+     "started_ms": 6.5,
+     "ended_ms": 7.0,
+     "source": "replayed",
+     "replayed": [
+      {
+       "n": 2,
+       "prompt_tokens": 100,
+       "output_tokens": 10,
+       "wall_ms": 0.2
+      }
+     ]
+    },
+    {
+     "id": "gate-2",
+     "label": "Gate 2: is it arithmetic on those numbers?",
+     "kind": "gate",
+     "state": "done",
+     "calls": [],
+     "input": "{\"expression\": \"(48 + 36) * 0.5\"}",
+     "output": "(48 + 36) * 0.5 = 42",
+     "detail": "Passed: the calculator in the code worked it out.",
+     "started_ms": 7.4,
+     "ended_ms": 8.2
+    },
+    {
+     "id": "write",
+     "label": "Call 3: write the answer",
+     "kind": "call",
+     "state": "done",
+     "calls": [],
+     "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nThe worked-out result: 42",
+     "output": "Greenhouses A and B need 42 litres of water a day.",
+     "detail": "",
+     "started_ms": 8.6,
+     "ended_ms": 9.0,
+     "source": "replayed",
+     "replayed": [
+      {
+       "n": 3,
+       "prompt_tokens": 100,
+       "output_tokens": 10,
+       "wall_ms": 0.2
+      }
+     ]
+    },
+    {
+     "id": "gate-3",
+     "label": "Gate 3: does the answer keep the result?",
+     "kind": "gate",
+     "state": "done",
+     "calls": [],
+     "input": "Greenhouses A and B need 42 litres of water a day.",
+     "output": "",
+     "detail": "Passed: the sentence contains 42.",
+     "started_ms": 9.3,
+     "ended_ms": 9.8
+    },
+    {
+     "id": "note",
+     "label": "The code writes the line to the notes",
+     "kind": "tool",
+     "state": "done",
+     "calls": [],
+     "input": "Greenhouses A and B need 42 litres of water a day.",
+     "output": "notes.txt already held the line with this key, so nothing was written again",
+     "detail": "Idempotency key: d99bf0dd5e9d431ea38d31c813021fcd/note",
+     "started_ms": 10.2,
+     "ended_ms": 11.1,
+     "source": "ran",
+     "key": "d99bf0dd5e9d431ea38d31c813021fcd/note",
+     "written": false
+    }
+   ]
+  },
+  "totals": {
+   "model_calls": 3,
+   "tool_requests": 0,
+   "prompt_tokens": 300,
+   "output_tokens": 30,
+   "wall_ms": 30.1
+  }
+ },
+ "copy": {
+  "version": 1,
+  "id": "49019bbb05ce4773a4112da224ae2266",
+  "group": "e14635d86cbf4dcc87b8daa13e7feabb",
+  "repeat": 1,
+  "of": 1,
+  "kind": "workflow",
+  "pattern": "durable",
+  "created_at": "2026-12-06T09:20:48.374+00:00",
+  "state": "complete",
+  "ended": "answer",
+  "ended_detail": "The model gave a final answer.",
+  "task": {
+   "id": "water-needed",
+   "title": "Three lookups and a chain of sums",
+   "question": "How many litres of water a day do the plants in greenhouses A and B need altogether?",
+   "needs": "Three lookups, then a sum and a multiplication. A wrong number early on is carried into the end.",
+   "expected": "42 litres ((48 + 36) \u00d7 0.5)",
+   "check": {
+    "number": 42
+   },
+   "why": "A longer chain: each step's result feeds the next, so one early mistake spoils the answer (a compounding error).",
+   "fixed_steps": [
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     }
+    },
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     }
+    },
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "water-per-plant"
+     }
+    },
+    {
+     "tool": "calculate",
+     "arguments": {
+      "expression": "(48 + 36) * 0.5"
+     }
+    }
+   ],
+   "route": "garden_counts",
+   "rule": "Passes when the answer contains the number 42.",
+   "workflows": [
+    "single",
+    "chain",
+    "routing",
+    "votes",
+    "evaluator",
+    "durable"
+   ],
+   "can_break": [
+    "chain",
+    "evaluator"
+   ]
+  },
+  "model": {
+   "name": "qwen3:0.6b",
+   "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "settings": {
+   "num_ctx": 4096,
+   "budget": 6,
+   "overflow": "refuse",
+   "num_predict": 512,
+   "think": false,
+   "votes": 3,
+   "rounds": 3,
+   "fault": false,
+   "interrupt_at": null,
+   "seed": 1
+  },
+  "calls": [
+   {
+    "n": 1,
+    "role": "extract",
+    "model": "qwen3:0.6b",
+    "started_ms": 4.3,
+    "ended_ms": 5.1,
+    "messages": 2,
+    "tools": 0,
+    "state": "complete",
+    "wall_ms": 0.2,
+    "status": 200,
+    "error": null,
+    "request_sha256": "3be51a3145a3f4de1f8bf297c2ed4ddf3b0a449d796623b118a8c9d434b35f9f",
+    "request_bytes": 863,
+    "response_sha256": "da8362b966bd7c06b395958ecbed46d3211f225e80ce6ae5690244c507f82f1b",
+    "response_bytes": 366,
+    "done_reason": "stop",
+    "usage": {
+     "prompt_eval_count": 100,
+     "prompt_eval_cached_count": null,
+     "eval_count": 10
+    },
+    "timings_ns": {
+     "total_duration": 5000000,
+     "load_duration": 1000,
+     "prompt_eval_duration": 1000000,
+     "eval_duration": 2000000
+    },
+    "reply": {
+     "content": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+     "thinking": "",
+     "tool_calls": []
+    }
+   },
+   {
+    "n": 2,
+    "role": "formula",
+    "model": "qwen3:0.6b",
+    "started_ms": 7.1,
+    "ended_ms": 7.9,
+    "messages": 2,
+    "tools": 0,
+    "state": "complete",
+    "wall_ms": 0.2,
+    "status": 200,
+    "error": null,
+    "request_sha256": "2a431410f3ff6ae137c54d4d4b81c1b0b76fdc5381d0f1b144b2ae477977fc07",
+    "request_bytes": 602,
+    "response_sha256": "f6c3798fc6f32105a6079ee553db16b8b682514d3c21867e24474280c55cca4a",
+    "response_bytes": 277,
+    "done_reason": "stop",
+    "usage": {
+     "prompt_eval_count": 100,
+     "prompt_eval_cached_count": null,
+     "eval_count": 10
+    },
+    "timings_ns": {
+     "total_duration": 5000000,
+     "load_duration": 1000,
+     "prompt_eval_duration": 1000000,
+     "eval_duration": 2000000
+    },
+    "reply": {
+     "content": "{\"expression\": \"(48 + 36) * 0.5\"}",
+     "thinking": "",
+     "tool_calls": []
+    }
+   },
+   {
+    "n": 3,
+    "role": "write",
+    "model": "qwen3:0.6b",
+    "started_ms": 10.2,
+    "ended_ms": 10.9,
+    "messages": 2,
+    "tools": 0,
+    "state": "complete",
+    "wall_ms": 0.2,
+    "status": 200,
+    "error": null,
+    "request_sha256": "87b97fce21b030e9fe8ea0c6f37501a30ebba01cde1b6c127812695bc824e5de",
+    "request_bytes": 386,
+    "response_sha256": "b66bb1e115eac2713d439f93b9290a5fb959d99ee921cf201fc6aac4ed578af2",
+    "response_bytes": 290,
+    "done_reason": "stop",
+    "usage": {
+     "prompt_eval_count": 100,
+     "prompt_eval_cached_count": null,
+     "eval_count": 10
+    },
+    "timings_ns": {
+     "total_duration": 5000000,
+     "load_duration": 1000,
+     "prompt_eval_duration": 1000000,
+     "eval_duration": 2000000
+    },
+    "reply": {
+     "content": "Greenhouses A and B need 42 litres of water a day.",
+     "thinking": "",
+     "tool_calls": []
+    }
+   }
+  ],
+  "steps": [
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "lookup_note",
+    "arguments": {
+     "key": "greenhouse-a"
+    },
+    "source": "fixed",
+    "repeat": false,
+    "at_ms": 2.4,
+    "verdict": "ran",
+    "result": "Greenhouse A has 48 tomato plants.",
+    "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+   },
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "lookup_note",
+    "arguments": {
+     "key": "greenhouse-b"
+    },
+    "source": "fixed",
+    "repeat": false,
+    "at_ms": 2.8,
+    "verdict": "ran",
+    "result": "Greenhouse B has 36 pepper plants.",
+    "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+   },
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "lookup_note",
+    "arguments": {
+     "key": "water-per-plant"
+    },
+    "source": "fixed",
+    "repeat": false,
+    "at_ms": 3.2,
+    "verdict": "ran",
+    "result": "Each plant needs 0.5 litres of water a day.",
+    "content": "{\"ok\": true, \"result\": \"Each plant needs 0.5 litres of water a day.\"}"
+   },
+   {
+    "kind": "model_call",
+    "call": 1,
+    "role": "extract"
+   },
+   {
+    "kind": "model_call",
+    "call": 2,
+    "role": "formula"
+   },
+   {
+    "kind": "tool",
+    "call": null,
+    "role": "code",
+    "tool": "calculate",
+    "arguments": {
+     "expression": "(48 + 36) * 0.5"
+    },
+    "source": "fixed",
+    "repeat": false,
+    "at_ms": 9.1,
+    "verdict": "ran",
+    "result": 42,
+    "content": "{\"ok\": true, \"result\": 42}"
+   },
+   {
+    "kind": "model_call",
+    "call": 3,
+    "role": "write"
+   }
+  ],
+  "answer": "Greenhouses A and B need 42 litres of water a day.",
+  "check": {
+   "passed": true,
+   "reasons": [],
+   "rule": "Passes when the answer contains the number 42."
+  },
+  "durable": {
+   "attempt": 1,
+   "attempts": [
+    {
+     "n": 1,
+     "mode": "no_journal",
+     "state": "complete",
+     "ended": "answer",
+     "calls": [
+      1,
+      2,
+      3
+     ],
+     "wall_ms": 14.0,
+     "stages": [
+      {
+       "id": "facts",
+       "label": "The code reads the facts",
+       "kind": "code",
+       "state": "done",
+       "calls": [],
+       "input": "",
+       "output": "Greenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+       "detail": "",
+       "started_ms": 1.6,
+       "ended_ms": 3.6
+      },
+      {
+       "id": "extract",
+       "label": "Call 1: list the numbers",
+       "kind": "call",
+       "state": "done",
+       "calls": [
+        1
+       ],
+       "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nFacts:\nGreenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+       "output": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+       "detail": "",
+       "started_ms": 4.0,
+       "ended_ms": 5.6,
+       "source": "ran"
+      },
+      {
+       "id": "gate-1",
+       "label": "Gate 1: are the numbers in the facts?",
+       "kind": "gate",
+       "state": "done",
+       "calls": [],
+       "input": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+       "output": "",
+       "detail": "Passed: every number listed appears in the facts.",
+       "started_ms": 5.9,
+       "ended_ms": 6.3
+      },
+      {
+       "id": "formula",
+       "label": "Call 2: write the arithmetic",
+       "kind": "call",
+       "state": "done",
+       "calls": [
+        2
+       ],
+       "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nNumbers:\n- A: 48\n- B: 36\n- per plant: 0.5",
+       "output": "{\"expression\": \"(48 + 36) * 0.5\"}",
+       "detail": "",
+       "started_ms": 6.7,
+       "ended_ms": 8.3,
+       "source": "ran"
+      },
+      {
+       "id": "gate-2",
+       "label": "Gate 2: is it arithmetic on those numbers?",
+       "kind": "gate",
+       "state": "done",
+       "calls": [],
+       "input": "{\"expression\": \"(48 + 36) * 0.5\"}",
+       "output": "(48 + 36) * 0.5 = 42",
+       "detail": "Passed: the calculator in the code worked it out.",
+       "started_ms": 8.6,
+       "ended_ms": 9.4
+      },
+      {
+       "id": "write",
+       "label": "Call 3: write the answer",
+       "kind": "call",
+       "state": "done",
+       "calls": [
+        3
+       ],
+       "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nThe worked-out result: 42",
+       "output": "Greenhouses A and B need 42 litres of water a day.",
+       "detail": "",
+       "started_ms": 9.8,
+       "ended_ms": 11.4,
+       "source": "ran"
+      },
+      {
+       "id": "gate-3",
+       "label": "Gate 3: does the answer keep the result?",
+       "kind": "gate",
+       "state": "done",
+       "calls": [],
+       "input": "Greenhouses A and B need 42 litres of water a day.",
+       "output": "",
+       "detail": "Passed: the sentence contains 42.",
+       "started_ms": 11.8,
+       "ended_ms": 12.3
+      },
+      {
+       "id": "note",
+       "label": "The code writes the line to the notes",
+       "kind": "tool",
+       "state": "done",
+       "calls": [],
+       "input": "Greenhouses A and B need 42 litres of water a day.",
+       "output": "scratch-notes.txt holds the line",
+       "detail": "Written with no key check (no journal).",
+       "started_ms": 12.7,
+       "ended_ms": 13.5,
+       "source": "ran",
+       "key": "49019bbb05ce4773a4112da224ae2266/note",
+       "written": true
+      }
+     ],
+     "replayed": [],
+     "ran": [
+      "extract",
+      "formula",
+      "write",
+      "note"
+     ],
+     "saved": {
+      "model_calls": 0,
+      "prompt_tokens": 0,
+      "output_tokens": 0,
+      "wall_ms": 0
+     },
+     "journal_entries": null
+    }
+   ],
+   "mode": "no_journal",
+   "copy_of": "d99bf0dd5e9d431ea38d31c813021fcd"
+  },
+  "workflow": {
+   "pattern": "durable",
+   "stages": [
+    {
+     "id": "facts",
+     "label": "The code reads the facts",
+     "kind": "code",
+     "state": "done",
+     "calls": [],
+     "input": "",
+     "output": "Greenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+     "detail": "",
+     "started_ms": 1.6,
+     "ended_ms": 3.6
+    },
+    {
+     "id": "extract",
+     "label": "Call 1: list the numbers",
+     "kind": "call",
+     "state": "done",
+     "calls": [
+      1
+     ],
+     "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nFacts:\nGreenhouse A has 48 tomato plants.\nGreenhouse B has 36 pepper plants.\nEach plant needs 0.5 litres of water a day.",
+     "output": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+     "detail": "",
+     "started_ms": 4.0,
+     "ended_ms": 5.6,
+     "source": "ran"
+    },
+    {
+     "id": "gate-1",
+     "label": "Gate 1: are the numbers in the facts?",
+     "kind": "gate",
+     "state": "done",
+     "calls": [],
+     "input": "{\"numbers\": [{\"name\": \"A\", \"value\": 48}, {\"name\": \"B\", \"value\": 36}, {\"name\": \"per plant\", \"value\": 0.5}]}",
+     "output": "",
+     "detail": "Passed: every number listed appears in the facts.",
+     "started_ms": 5.9,
+     "ended_ms": 6.3
+    },
+    {
+     "id": "formula",
+     "label": "Call 2: write the arithmetic",
+     "kind": "call",
+     "state": "done",
+     "calls": [
+      2
+     ],
+     "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nNumbers:\n- A: 48\n- B: 36\n- per plant: 0.5",
+     "output": "{\"expression\": \"(48 + 36) * 0.5\"}",
+     "detail": "",
+     "started_ms": 6.7,
+     "ended_ms": 8.3,
+     "source": "ran"
+    },
+    {
+     "id": "gate-2",
+     "label": "Gate 2: is it arithmetic on those numbers?",
+     "kind": "gate",
+     "state": "done",
+     "calls": [],
+     "input": "{\"expression\": \"(48 + 36) * 0.5\"}",
+     "output": "(48 + 36) * 0.5 = 42",
+     "detail": "Passed: the calculator in the code worked it out.",
+     "started_ms": 8.6,
+     "ended_ms": 9.4
+    },
+    {
+     "id": "write",
+     "label": "Call 3: write the answer",
+     "kind": "call",
+     "state": "done",
+     "calls": [
+      3
+     ],
+     "input": "How many litres of water a day do the plants in greenhouses A and B need altogether?\n\nThe worked-out result: 42",
+     "output": "Greenhouses A and B need 42 litres of water a day.",
+     "detail": "",
+     "started_ms": 9.8,
+     "ended_ms": 11.4,
+     "source": "ran"
+    },
+    {
+     "id": "gate-3",
+     "label": "Gate 3: does the answer keep the result?",
+     "kind": "gate",
+     "state": "done",
+     "calls": [],
+     "input": "Greenhouses A and B need 42 litres of water a day.",
+     "output": "",
+     "detail": "Passed: the sentence contains 42.",
+     "started_ms": 11.8,
+     "ended_ms": 12.3
+    },
+    {
+     "id": "note",
+     "label": "The code writes the line to the notes",
+     "kind": "tool",
+     "state": "done",
+     "calls": [],
+     "input": "Greenhouses A and B need 42 litres of water a day.",
+     "output": "scratch-notes.txt holds the line",
+     "detail": "Written with no key check (no journal).",
+     "started_ms": 12.7,
+     "ended_ms": 13.5,
+     "source": "ran",
+     "key": "49019bbb05ce4773a4112da224ae2266/note",
+     "written": true
+    }
+   ]
+  },
+  "totals": {
+   "model_calls": 3,
+   "tool_requests": 0,
+   "prompt_tokens": 300,
+   "output_tokens": 30,
+   "wall_ms": 14.0
+  }
+ },
+ "notes": {
+  "notes.txt": [
+   "Greenhouses A and B need 42 litres of water a day.  [key d99bf0dd5e9d431ea38d31c813021fcd/note]"
+  ],
+  "scratch-notes.txt": []
+ },
+ "copy_notes": {
+  "notes.txt": [],
+  "scratch-notes.txt": [
+   "Greenhouses A and B need 42 litres of water a day.  [key d99bf0dd5e9d431ea38d31c813021fcd/note]",
+   "Greenhouses A and B need 42 litres of water a day.  [key 49019bbb05ce4773a4112da224ae2266/note]"
+  ]
+ },
+ "runs": [
+  {
+   "id": "49019bbb05ce4773a4112da224ae2266",
+   "group": "e14635d86cbf4dcc87b8daa13e7feabb",
+   "repeat": 1,
+   "of": 1,
+   "kind": "workflow",
+   "pattern": "durable",
+   "created_at": "2026-12-06T09:20:48.374+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "votes": 3,
+    "rounds": 3,
+    "fault": false,
+    "interrupt_at": null,
+    "seed": 1
+   },
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 0,
+    "prompt_tokens": 300,
+    "output_tokens": 30,
+    "wall_ms": 14.0
+   },
+   "task_id": "water-needed",
+   "model": "qwen3:0.6b",
+   "passed": true,
+   "route_right": null,
+   "false_approvals": null,
+   "approval": null,
+   "fault": false,
+   "durable": {
+    "mode": "no_journal",
+    "attempts": 1,
+    "copy_of": "d99bf0dd5e9d431ea38d31c813021fcd",
+    "replayed": 0
+   }
+  },
+  {
+   "id": "d99bf0dd5e9d431ea38d31c813021fcd",
+   "group": "e14635d86cbf4dcc87b8daa13e7feabb",
+   "repeat": 1,
+   "of": 1,
+   "kind": "workflow",
+   "pattern": "durable",
+   "created_at": "2026-12-06T09:20:48.334+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "votes": 3,
+    "rounds": 3,
+    "fault": false,
+    "interrupt_at": "effect",
+    "seed": 1
+   },
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 0,
+    "prompt_tokens": 300,
+    "output_tokens": 30,
+    "wall_ms": 30.1
+   },
+   "task_id": "water-needed",
+   "model": "qwen3:0.6b",
+   "passed": true,
+   "route_right": null,
+   "false_approvals": null,
+   "approval": null,
+   "fault": false,
+   "durable": {
+    "mode": "journal",
+    "attempts": 2,
+    "copy_of": null,
+    "replayed": 3
+   }
+  }
+ ],
+ "limits": {
+  "repeats": 5,
+  "context_choices": [
+   1024,
+   2048,
+   4096,
+   8192
+  ],
+  "num_predict": 512,
+  "max_calls": 60,
+  "max_workers": 3,
+  "max_parallel": 3,
+  "vote_choices": [
+   3,
+   5
+  ],
+  "max_rounds": 4,
+  "note_chars": 200,
+  "interrupt_points": [
+   "extract",
+   "formula",
+   "write",
+   "key",
+   "effect"
+  ]
+ },
+ "workflows": {
+  "single": {
+   "title": "One call with the facts",
+   "short": "The code gathers the facts the question needs; one model call answers. The baseline every workflow is measured against."
+  },
+  "chain": {
+   "title": "Prompt chaining",
+   "short": "Three calls in a fixed order, each given the previous one's output, with a check in code after each that can stop the chain."
+  },
+  "routing": {
+   "title": "Routing",
+   "short": "One call classifies the question; the code sends it to one specialised prompt that sees only that route's facts."
+  },
+  "sections": {
+   "title": "Parallel sections",
+   "short": "The code splits the task into fixed parts, sends one call per part at the same time, and joins the answers."
+  },
+  "votes": {
+   "title": "Parallel votes",
+   "short": "The same call several times with different seeds, sent at the same time; the code takes the answer most of them agree on."
+  },
+  "evaluator": {
+   "title": "Evaluator and optimiser",
+   "short": "A generator call writes a draft, an evaluator call approves it or says what to fix, and the loop repeats for a set number of rounds."
+  },
+  "approval": {
+   "title": "Human approval point",
+   "short": "The workflow stops before a tool that writes a file, and goes on only when you approve the exact action."
+  },
+  "durable": {
+   "title": "Durable steps",
+   "short": "The prompt chain with a journal saved after every model call, then a write to the run's notes. Interrupt it, resume it, and see which steps were replayed and that the write happened once."
+  }
+ },
+ "workflow_tasks": [
+  {
+   "id": "plants-total",
+   "title": "Add two notes together",
+   "question": "How many plants are there in greenhouses A and B together?",
+   "needs": "Two lookups in the notes table, then one sum.",
+   "expected": "84",
+   "check": {
+    "number": 84
+   },
+   "why": "The simplest task that needs more than one tool call. A model that answers from memory has no way to know the numbers.",
+   "fixed_steps": [
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     }
+    },
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     }
+    },
+    {
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     }
+    }
+   ],
+   "route": "garden_counts",
+   "rule": "Passes when the answer contains the number 84.",
+   "workflows": [
+    "single",
+    "chain",
+    "routing",
+    "votes",
+    "evaluator",
+    "durable"
+   ],
+   "can_break": [
+    "chain",
+    "evaluator"
+   ]
+  },
+  {
+   "id": "seed-cost",
+   "title": "Read a file and work out a cost",
+   "question": "What is the total cost, in pounds, of the seed order in the file seed-order.txt?",
+   "needs": "One file read, then one multiplication.",
+   "expected": "39 pounds (12 packets at 3.25 pounds)",
+   "check": {
+    "number": 39
+   },
+   "why": "The model has to take two numbers out of a file and multiply them; copying a number wrongly is easy to spot.",
+   "fixed_steps": [
+    {
+     "tool": "read_file",
+     "arguments": {
+      "name": "seed-order.txt"
+     }
+    },
+    {
+     "tool": "calculate",
+     "arguments": {
+      "expression": "12 * 3.25"
+     }
+    }
+   ],
+   "route": "seed_order",
+   "rule": "Passes when the answer contains the number 39.",
+   "workflows": [
+    "single",
+    "chain",
+    "routing",
+    "votes",
+    "evaluator",
+    "durable"
+   ],
+   "can_break": [
+    "chain",
+    "evaluator"
+   ]
+  },
+  {
+   "id": "water-needed",
+   "title": "Three lookups and a chain of sums",
+   "question": "How many litres of water a day do the plants in greenhouses A and B need altogether?",
+   "needs": "Three lookups, then a sum and a multiplication. A wrong number early on is carried into the end.",
+   "expected": "42 litres ((48 + 36) \u00d7 0.5)",
+   "check": {
+    "number": 42
+   },
+   "why": "A longer chain: each step's result feeds the next, so one early mistake spoils the answer (a compounding error).",
+   "fixed_steps": [
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     }
+    },
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     }
+    },
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "water-per-plant"
+     }
+    },
+    {
+     "tool": "calculate",
+     "arguments": {
+      "expression": "(48 + 36) * 0.5"
+     }
+    }
+   ],
+   "route": "garden_counts",
+   "rule": "Passes when the answer contains the number 42.",
+   "workflows": [
+    "single",
+    "chain",
+    "routing",
+    "votes",
+    "evaluator",
+    "durable"
+   ],
+   "can_break": [
+    "chain",
+    "evaluator"
+   ]
+  },
+  {
+   "id": "rota-trap",
+   "title": "A question that sounds like the rota",
+   "question": "Priya does the watering on Tuesday. How many plants does she water in greenhouse A?",
+   "needs": "One lookup in the greenhouse notes. The question names a person and a day, which belong to the rota.",
+   "expected": "48",
+   "check": {
+    "number": 48
+   },
+   "route": "garden_counts",
+   "why": "Written to provoke a misroute: its words are about the rota, but its answer is in the greenhouse notes. A router that goes by the words sends it to the rota, whose notes do not hold the number.",
+   "fixed_steps": [
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     }
+    }
+   ],
+   "rule": "Passes when the answer contains the number 48.",
+   "workflows": [
+    "single",
+    "routing"
+   ],
+   "can_break": []
+  },
+  {
+   "id": "three-questions",
+   "title": "Three questions at once",
+   "question": "Answer these three questions. 1. How many plants are there in greenhouses A and B together? 2. What is the total cost, in pounds, of the seed order in the file seed-order.txt? 3. Who does the watering on Tuesday?",
+   "parts": [
+    {
+     "question": "How many plants are there in greenhouses A and B together?",
+     "expected": "84",
+     "check": {
+      "number": 84
+     }
+    },
+    {
+     "question": "What is the total cost, in pounds, of the seed order in the file seed-order.txt?",
+     "expected": "39",
+     "check": {
+      "number": 39
+     }
+    },
+    {
+     "question": "Who does the watering on Tuesday?",
+     "expected": "Priya",
+     "check": {
+      "text": [
+       "priya"
+      ]
+     }
+    }
+   ],
+   "why": "Three questions that do not depend on each other, so they can be answered separately and at the same time.",
+   "route": null,
+   "rule": "Passes when the answer contains each of: 84, 39, \u201cpriya\u201d.",
+   "workflows": [
+    "single",
+    "sections"
+   ],
+   "can_break": []
+  },
+  {
+   "id": "record-water",
+   "title": "Work out the water and write it down",
+   "question": "How many litres of water a day do the plants in greenhouses A and B need altogether? Write the answer as one short line for the garden's notes.",
+   "needs": "Three lookups and a sum and a multiplication, then one line written to a file, after your approval.",
+   "expected": "42 litres, written as one line in the run's notes.txt",
+   "check": {
+    "number": 42
+   },
+   "why": "The only task with a side effect: the last step writes a file. The workflow stops before it and waits for you.",
+   "fixed_steps": [
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     }
+    },
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     }
+    },
+    {
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "water-per-plant"
+     }
+    }
+   ],
+   "route": null,
+   "rule": "Passes when the answer contains the number 42.",
+   "workflows": [
+    "approval"
+   ],
+   "can_break": []
+  }
+ ]
+}

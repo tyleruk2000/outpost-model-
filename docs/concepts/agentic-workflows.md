@@ -230,6 +230,76 @@ The pending action is saved in the run's record, so it survives a reload or a re
 model is never offered the writing tool; only the approval route writes, and a second
 decision is refused, so the line is written at most once.
 
+## Durable steps: a journal and resume
+
+A workflow can be stopped part-way: the server restarts, a machine fails, a person takes a
+day to approve. Starting again from the top sends every model call again and, worse, can do
+an action twice. Real systems use **durable execution**. Temporal's documentation (read
+6 December 2026, <https://docs.temporal.io/temporal>): "Durable Execution preserves the state
+and progress of a Workflow Execution as it runs, so that after a failure the Workflow
+Execution resumes where it left off."
+
+The lab's **Durable steps** workflow is a small illustration built by hand on the prompt
+chain:
+
+1. **The journal** (a *workflow history*). After each model call finishes, the code adds one
+   entry to `journal.json` in the run's own folder: the step's name (`extract`, `formula`,
+   `write`), a SHA-256 of its exact inputs, its output, and the tokens and time it cost. The
+   whole file is written to a new name and renamed into place, so it is never half written.
+2. **The write, once.** The last step writes the answer to the run's `notes.txt`. Before
+   writing, the code records an **idempotency key** for it (the run's id and the step's
+   name) in the journal. The write reads the file first and adds nothing if a line already
+   carries that key. Then the journal records the write as done.
+3. **Interrupt here.** You choose a point: after any of the three calls, after the key is
+   recorded, or after the write but before the journal knows. When the run reaches it, the
+   workflow raises an exception that ends its thread, and the run's state in memory is
+   dropped. This is done inside the lab's own process; it does not kill a separate process.
+4. **Resume** (*replay*). A new thread reads the saved record and the journal and runs the
+   same code from the top. The code's own steps (reading the fixed facts, the gates, the
+   calculator) run again: they change nothing and give the same answer each time. A model
+   call already in the journal is **not sent**: its saved output is used. The drawing marks
+   each step "Replayed from the journal" or "Ran", and the screen adds up what the replayed
+   calls cost when they first ran.
+5. **Determinism.** Replay is safe only if the code asks for the same steps with the same
+   inputs. Temporal: "A Workflow Definition must be deterministic to support replay." Before
+   replaying a step, the lab works out its inputs again and compares their SHA-256 with the
+   journal's. If they differ (the facts or the code changed), it does **not** replay the
+   step and does not run it either: the resume stops there and says why.
+6. **Resume without the journal.** On a copy of the run, the chain starts again with no
+   journal and no key check: every call is sent again, and the write is done again. The
+   copy writes to its own `scratch-notes.txt`, which starts with what the original's notes
+   held, so the repeat shows there and the real run's notes are never touched. If the
+   interruption came before the write, the copy writes the line once; only the calls repeat.
+
+```mermaid
+flowchart LR
+  accTitle: An interrupted durable run, resumed from its journal
+  accDescr: On the first attempt, call 1 and call 2 run and each is saved in the journal, then the run is interrupted. On resume the code starts from the top: calls 1 and 2 are replayed from the journal without being sent; call 3 runs; the key is recorded; the write checks the notes file for the key and writes the line once.
+  subgraph A1["Attempt 1"]
+    C1[Call 1, journalled] --> C2[Call 2, journalled] --> X[Interrupted]
+  end
+  subgraph A2["Attempt 2: resume"]
+    R1[Call 1 replayed] --> R2[Call 2 replayed] --> C3[Call 3 runs] --> K[Key recorded] --> W[Write once]
+  end
+  X -. journal on disk .-> R1
+```
+
+**At least once against exactly once.** A step that may be tried again after a failure runs at
+least once: twice if the failure came after it did its work. Temporal recommends such steps
+be idempotent, "so retries can be processed without duplicate side effects"
+(<https://docs.temporal.io/activities>). AWS Step Functions describes its two kinds in these
+terms: "Standard workflows have exactly-once workflow execution", while "Express workflows
+have at-least-once workflow execution"
+(<https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html>). The lab's write is
+tried again on resume and made once by its key.
+
+**What a real engine adds.** The lab's journal is a small file for one run on one computer.
+From Temporal's documentation: timers that survive a restart ("Timers in Temporal are
+persisted"), retries with back-off ("The default Retry Policy uses exponential backoff"),
+versioning for changing workflow code while runs are under way, and workers on many
+machines. None of these is in the lab. Which engines do this is in
+[what runs this in real work](what-runs-this-in-real-work.md#3-durable-execution).
+
 ## What is measured
 
 - **Passed or failed**: the task's rule in code. For votes and the evaluator's drafts the lab
@@ -251,6 +321,9 @@ decision is refused, so the line is written at most once.
 4. **The run, step by step**: the drawing with this run's outcome in each box. Choose a box
    for its exact input and output, its tokens and time, and **Inspect context** for any call.
 5. **Compare on this task**: one call, workflows, agent patterns and the team, from your runs.
+6. **Durable steps**: choose **Interrupt here**, run it, then press **Resume**, and read which
+   steps were replayed, what that saved, and the line in `notes.txt` read back with its key.
+   Then try **Resume without the journal, on a copy** on a run interrupted after the write.
 
 ## Read it
 
@@ -259,6 +332,10 @@ decision is refused, so the line is written at most once.
 - [`server/modellab/agents/workflows.py`](../../server/modellab/agents/workflows.py), excerpt `workflows_parallel`: sections and votes, sent together.
 - [`server/modellab/agents/workflows.py`](../../server/modellab/agents/workflows.py), excerpt `workflows_evaluator`: a generator and an evaluator in a loop, graded by code.
 - [`server/modellab/agents/workflows.py`](../../server/modellab/agents/workflows.py), excerpt `workflows_approval`: stopping for a person before a side effect.
+- [`server/modellab/agents/durable.py`](../../server/modellab/agents/durable.py), excerpt `durable_call`: a model call replayed from the journal, or sent and journalled.
+- [`server/modellab/agents/durable.py`](../../server/modellab/agents/durable.py), excerpt `durable_effect`: the write made once with an idempotency key.
+- [`server/modellab/agents/durable.py`](../../server/modellab/agents/durable.py), excerpt `durable_journal`: the journal in the run's own folder.
+- [`server/modellab/agents/service.py`](../../server/modellab/agents/service.py), excerpt `durable_resume`: resume from the journal, or a copy without it.
 - [`server/modellab/agents/team.py`](../../server/modellab/agents/team.py), excerpt `agents_team`: orchestrator-workers as a planner, workers and a judge.
 
 ## How it is done in real work, and how the lab differs

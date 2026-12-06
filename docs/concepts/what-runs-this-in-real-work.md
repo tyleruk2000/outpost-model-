@@ -101,10 +101,13 @@ each step so that it carries on from where it stopped. Temporal's documentation:
 Execution preserves the state and progress of a Workflow Execution as it runs, so that after
 a failure the Workflow Execution resumes where it left off."
 
-**Where the lab shows it.** The approval workflow on the
-[Workflows](http://127.0.0.1:8321/agents/workflows?workflow=approval) tab saves its waiting
-action in the run's record, so the wait survives a reload or a restart, and a second decision
-is refused, so the line is written at most once.
+**Where the lab shows it.** The **Durable steps** workflow on the
+[Workflows](http://127.0.0.1:8321/agents/workflows?workflow=durable) tab builds the idea by
+hand: a journal in the run's folder after every model call, an interruption at a point you
+choose, a resume that replays journalled calls instead of sending them, and a write made once
+by an idempotency key ([how it works](agentic-workflows.md#durable-steps-a-journal-and-resume)).
+The approval workflow also saves its waiting action in the run's record, so the wait survives
+a reload or a restart.
 
 **Tools, in their own words.**
 
@@ -263,8 +266,8 @@ folder and is read on its own screens. A handful of runs on a few tasks is not a
 ## See it
 
 - **Agents lab → Patterns and context**: the agent loop written by hand (layers 1 and 2).
-- **Agents lab → Workflows**: fixed code paths, the approval point that survives a reload
-  (layer 3), and the comparison table (layer 7).
+- **Agents lab → Workflows**: fixed code paths, durable steps interrupted and resumed from a
+  journal (layer 3), and the comparison table (layer 7).
 - **Agents lab → Planner, workers and judge**: several agents and a judge graded by code.
 - **Datasets, Tokenisers, Train, Runs**: the batch pipeline, run by hand (layer 4).
 
@@ -273,7 +276,8 @@ folder and is read on its own screens. A handful of runs on a few tasks is not a
 - [`server/modellab/agents/runner.py`](../../server/modellab/agents/runner.py), excerpt `agents_run_call`: one model call inside a budget, saved as evidence (layers 1 and 7).
 - [`server/modellab/agents/runner.py`](../../server/modellab/agents/runner.py), excerpt `agents_tool_loop`: the loop an agent framework would write for you (layer 2).
 - [`server/modellab/agents/tools.py`](../../server/modellab/agents/tools.py), excerpt `agents_host_check`: the host's checks before a tool runs (layer 6).
-- [`server/modellab/agents/workflows.py`](../../server/modellab/agents/workflows.py), excerpt `workflows_approval`: a wait saved in the run's record (layer 3).
+- [`server/modellab/agents/durable.py`](../../server/modellab/agents/durable.py), excerpt `durable_call`: a step replayed from the journal (layer 3).
+- [`server/modellab/agents/durable.py`](../../server/modellab/agents/durable.py), excerpt `durable_effect`: a write made once with an idempotency key (layer 3).
 
 Related guides: [agentic workflows](agentic-workflows.md) and
 [designing an agentic workload](designing-an-agentic-workload.md).
@@ -290,7 +294,8 @@ Each page was opened on 6 December 2026. Quotations are exact.
 - Claude Agent SDK overview, <https://code.claude.com/docs/en/agent-sdk/overview>.
 - LlamaIndex Workflows, <https://developers.llamaindex.ai/python/framework/module_guides/workflow/>.
 - Pydantic AI, <https://pydantic.dev/docs/ai/overview/>; CrewAI, <https://docs.crewai.com/>.
-- Temporal: <https://docs.temporal.io/temporal>, <https://docs.temporal.io/workflow-execution/timers-delays>,
+- Temporal: <https://docs.temporal.io/temporal>, <https://docs.temporal.io/workflow-execution>,
+  <https://docs.temporal.io/workflow-definition>, <https://docs.temporal.io/activities>, <https://docs.temporal.io/workflow-execution/timers-delays>,
   <https://docs.temporal.io/encyclopedia/retry-policies>, <https://docs.temporal.io/workers>.
 - AWS Step Functions, <https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html>.
 - Restate, <https://docs.restate.dev/>; Inngest, <https://www.inngest.com/docs>.

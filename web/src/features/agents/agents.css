@@ -135,6 +135,15 @@
 .ag-node--running .ag-node__box, .ag-node--waiting .ag-node__box { fill: var(--status-warn-wash); stroke: var(--status-warn); stroke-width: 2.5; }
 .ag-node--stopped .ag-node__box { fill: var(--surface-sunken); stroke: var(--status-danger); }
 .ag-node--skipped .ag-node__box { fill: var(--surface-panel); stroke-dasharray: 5 4; }
+/* Durable steps: a step replayed from the journal (no call sent), told apart by colour and a dotted edge. */
+.ag-node--replayed .ag-node__box { fill: var(--status-info-wash); stroke: var(--status-info); stroke-width: 2; stroke-dasharray: 2 2; }
+.ag-attempts { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.ag-attempt { border: 1px solid var(--line-1); border-radius: var(--radius-md); padding: var(--space-3); background: var(--surface-raised); min-inline-size: 0; }
+.ag-attempt ol { margin: 0; padding-inline-start: var(--space-4); }
+.ag-tag { display: inline-block; font-size: var(--text-xs); font-weight: var(--weight-medium); padding: 0 var(--space-1); border-radius: var(--radius-sm); }
+.ag-tag--ran { background: var(--status-ok-wash); color: var(--status-ok-ink); }
+.ag-tag--replayed { background: var(--status-info-wash); color: var(--status-info-ink); }
+.ag-tag--refused { background: var(--status-danger-wash); color: var(--status-danger-ink); }
 .ag-node--gate .ag-node__label { font-weight: var(--weight-bold); }
 .ag-node[role="button"] { cursor: pointer; }
 .ag-node[role="button"]:focus-visible { outline: none; }

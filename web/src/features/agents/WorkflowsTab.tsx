@@ -15,16 +15,53 @@ import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
 import { formatCount } from "../../components/format";
 import { guideHref } from "../guides/guideSlugs";
-import { type Call, type Connection, decide, type Overview, overviewKey, type RunRecord, type RunSummary, type Stage,
-  startRuns, stopRuns, useNote, useRun, type WorkflowId } from "./api";
+import { type Call, type Connection, decide, type InterruptPoint, type Overview, overviewKey, resumeRun, type RunRecord, type RunSummary,
+  type Stage, startRuns, stopRuns, useNote, useNotes, useRun, type WorkflowId } from "./api";
 import { ContextInspector } from "./ContextInspector";
 import { count, endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
 import { WorkflowDiagram, diagramFor, nodeState, STATE_WORD } from "./WorkflowDiagram";
-import { ANTHROPIC, ORCHESTRATOR_QUOTE, WORKFLOW_ORDER, WORKFLOW_TEXT } from "./workflowText";
+import { ANTHROPIC, ORCHESTRATOR_QUOTE, TEMPORAL, WORKFLOW_ORDER, WORKFLOW_TEXT } from "./workflowText";
 
 export const workflowsGuide = guideHref("docs/concepts/agentic-workflows.md");
 
 /** Workflow against agent, drawn side by side: who decides the next step. A drawing of the lab's code, not data. */
+/** The idea behind durable execution, drawn as the journal between two attempts, with the real-world names. */
+function DurableIdea() {
+  return <div className="ag-block ag-stack">
+    <figure className="ag-figure">
+      <figcaption><strong>Interrupted, then resumed.</strong> A drawing of what the lab’s code does, not measured data.</figcaption>
+      <svg viewBox="0 0 440 150" role="img" aria-label="Attempt 1 runs call 1 and call 2 and journals each, then is interrupted. Attempt 2 starts from the top: calls 1 and 2 are replayed from the journal without being sent, call 3 and the write run for real.">
+        {[["Attempt 1", 10], ["Attempt 2", 84]].map(([t, y]) => <text key={t} className="ag-node__label" x={4} y={(y as number) + 22}>{t}</text>)}
+        {["Call 1", "Call 2", "Call 3", "Write"].map((t, i) => {
+          const first = i < 2, x = 84 + i * 88;
+          return <g key={t}>
+            <rect className={`ag-node__box`} x={x} y={10} width={76} height={34} rx={4} opacity={first ? 1 : 0.35} />
+            <text className="ag-node__label" x={x + 8} y={31}>{first ? t : "not reached"}</text>
+            <g className={first ? "ag-node--replayed" : "ag-node--done"}><rect className="ag-node__box" x={x} y={84} width={76} height={34} rx={4} /></g>
+            <text className="ag-node__label" x={x + 8} y={105}>{t}</text>
+            <text className="ag-diagram__note" x={x + 4} y={136}>{first ? "replayed" : "ran"}</text>
+          </g>;
+        })}
+        <line className="ag-diagram__edge ag-diagram__edge--loop" x1={268} y1={6} x2={268} y2={124} />
+        <text className="ag-diagram__note" x={272} y={66}>interrupted here</text>
+      </svg>
+    </figure>
+    <p>Real systems that must survive a crash part-way through use <GlossaryTerm term="Durable execution">durable execution</GlossaryTerm>: the engine
+      keeps a <GlossaryTerm term="Workflow history">history</GlossaryTerm> of every finished step (the lab’s is a small file it calls the journal), and to carry
+      on it runs the workflow’s code again from the top, using the recorded result of each finished step instead of doing it again. That is called
+      {" "}<GlossaryTerm term="Workflow replay">replay</GlossaryTerm>. It only works if the code asks for the same steps with the same inputs every time
+      (<GlossaryTerm term="Deterministic replay">deterministic</GlossaryTerm>): Temporal says “A Workflow Definition must be deterministic to support replay.”</p>
+    <p>An action that changes something can still be cut off between doing it and recording it. A step that may run again on a retry is run
+      {" "}<GlossaryTerm term="At-least-once execution">at least once</GlossaryTerm>; to make its effect happen exactly once, the action carries an
+      {" "}<GlossaryTerm term="Idempotency key">idempotency key</GlossaryTerm>, and whatever receives it ignores a key it has seen. Temporal recommends
+      that such steps be idempotent, “so retries can be processed without duplicate side effects”.</p>
+    <p className="ag-note">The lab’s journal is a small illustration. A real engine also keeps timers that survive a restart, retries failed steps with
+      growing waits (back-off), lets workflow code change while runs are under way (versioning), and spreads work over many worker machines
+      (<a href={TEMPORAL.href}>{TEMPORAL.label}</a>). None of that is here. How the lab interrupts: at the point you choose, the workflow raises an
+      exception that ends its thread, and the run’s in-memory state is dropped. It is the lab’s own process, not a separate process being killed.</p>
+  </div>;
+}
+
 function WorkflowOrAgent() {
   return <figure className="ag-figure">
     <figcaption><strong>Who decides the next step?</strong> A drawing of the two shapes of code in this lab, not measured data.</figcaption>
@@ -147,6 +184,76 @@ function ApprovalPanel({ record }: { record: RunRecord }) {
   </section>;
 }
 
+/** Where a durable run can be interrupted, in the order the run reaches them. */
+export const INTERRUPT_WORDS: Record<InterruptPoint, string> = {
+  extract: "After call 1 is journalled", formula: "After call 2 is journalled", write: "After call 3 is journalled",
+  key: "After the key is recorded, before the write", effect: "After the write, before the journal records it",
+};
+const SOURCE_WORD = { ran: "Ran for real", replayed: "Replayed from the journal", refused: "Refused: inputs changed" };
+const STEP_WORD: Record<string, string> = { extract: "Call 1", formula: "Call 2", write: "Call 3", note: "The write" };
+
+/** A durable run: each attempt's replayed and real steps, what replay saved, the write read back, and Resume. */
+function DurablePanel({ record }: { record: RunRecord }) {
+  const client = useQueryClient();
+  const info = record.durable;
+  const copy = info?.mode === "no_journal";
+  const notes = useNotes(record.id, !!info);
+  const resume = useMutation({ mutationFn: resumeRun, onSuccess: () => {
+    void client.invalidateQueries({ queryKey: overviewKey });
+    void client.invalidateQueries({ queryKey: ["agents", "run", record.id] });
+    void client.invalidateQueries({ queryKey: ["agents", "notes", record.id] });
+  } });
+  useEffect(() => { if (record.state !== "running") void client.invalidateQueries({ queryKey: ["agents", "notes", record.id] }); },
+    [record.state, record.durable?.attempts.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!info) return null;
+  const key = `${record.id}/note`;
+  const file = copy ? "scratch-notes.txt" : "notes.txt";
+  const lines = notes.data?.[file] ?? [];
+  const keyed = lines.filter(l => l.endsWith(`[key ${key}]`)).length;
+  const last = info.attempts.at(-1);
+  const canResume = record.state === "interrupted" || record.state === "stopped";
+  return <section className="ag-block ag-stack" aria-labelledby="ag-durable">
+    <h4 id="ag-durable">{copy ? "A copy resumed without the journal" : "Attempts, the journal and the write"}</h4>
+    {copy && info.copy_of && <p className="note">This run is a copy of run {info.copy_of.slice(0, 8)}, started again from the top with no journal and no key check.
+      Every call was sent again, and its write went to this copy’s own <code>scratch-notes.txt</code>, which began with what the original’s notes held.</p>}
+    {!info.attempts.length ? <Empty title="No attempt has finished yet" hint="The first attempt is still running." />
+      : <div className="ag-attempts">{info.attempts.map(a => <div key={a.n} className="ag-attempt">
+        <h5 className="ag-sub">Attempt {a.n}{a.mode === "no_journal" ? ", no journal" : ""}: {a.ended ? endWord[a.ended] : a.state}</h5>
+        <ol aria-label={`Steps of attempt ${a.n}`}>{a.stages.filter(st => st.source).map(st => <li key={st.id}>{STEP_WORD[st.id] ?? st.label}:{" "}
+          <span className={`ag-tag ag-tag--${st.source}`}>{SOURCE_WORD[st.source!]}</span></li>)}</ol>
+        <p className="ag-note">{formatCount(a.calls.length)} model call{a.calls.length === 1 ? "" : "s"} sent{a.calls.length ? ` (call ${a.calls.join(", ")})` : ""}, {ms(a.wall_ms)} on the lab’s clock.</p>
+        {a.saved.model_calls > 0 && <p className="ag-note"><strong>Not sent again:</strong> {formatCount(a.saved.model_calls)} model call{a.saved.model_calls === 1 ? "" : "s"},
+          {" "}{formatCount(a.saved.prompt_tokens)} tokens read and {formatCount(a.saved.output_tokens)} written, {ms(a.saved.wall_ms)}: what those calls cost when they first ran
+          (Ollama’s counts, the lab’s clock). What they would have cost again is not measured.</p>}
+      </div>)}</div>}
+    <h5 className="ag-sub">The write, read back from <code>{file}</code></h5>
+    {notes.isPending ? <Loading label="Reading the notes file" /> : notes.isError ? <ErrorState error={notes.error} retry={() => void notes.refetch()} />
+      : !lines.length ? <Empty title="Nothing written yet" hint={record.state === "interrupted" ? "The run was interrupted before the write." : "The run has not reached the write."} />
+        : <><pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`The lines in ${file}`}>{lines.join("\n")}</pre>
+          <p className={`ag-verdict ag-verdict--${copy ? (lines.length > 1 ? "danger" : "ok") : keyed === 1 ? "ok" : "danger"}`}>{copy
+            ? `${lines.length} line${lines.length === 1 ? "" : "s"}: ${lines.length > 1 ? "the write was done again, because nothing checked for it" : "written once"}`
+            : `${keyed} line${keyed === 1 ? "" : "s"} with this run’s key: ${keyed === 1 ? "written exactly once" : keyed ? "written more than once" : "not written"}`}</p></>}
+    {canResume && <div className="ag-stack">
+      <p className="ag-note">{record.state === "interrupted" ? `Interrupted ${INTERRUPT_WORDS[record.settings.interrupt_at!]?.toLowerCase() ?? "at the chosen point"}.` : "Stopped."}
+        {" "}The run’s thread has ended and nothing of it is kept in memory; what is saved on disk is the record{copy ? "" : " and the journal"}.</p>
+      <div className="ag-choices">
+        <Explained action="agents.workflow.resume">
+          {control => <button {...control} type="button" className="button button--primary" disabled={resume.isPending}
+            onClick={() => resume.mutate({ id: record.id, journal: true })}>Resume</button>}
+        </Explained>
+        {!copy && <Explained action="agents.workflow.resume_copy">
+          {control => <button {...control} type="button" className="button" disabled={resume.isPending}
+            onClick={() => resume.mutate({ id: record.id, journal: false })}>Resume without the journal, on a copy</button>}
+        </Explained>}
+      </div>
+      {last && last.state === "interrupted" && last.n === 1 && !lines.length && !copy && <p className="ag-note">This interruption came before the write, so even
+        without the journal the line would be written once; only the calls would be sent again. Interrupt after the write to see it written twice.</p>}
+    </div>}
+    {resume.isPending && <Loading label="Checking the model with Ollama" />}
+    {resume.isError && <ErrorState error={resume.error} />}
+  </section>;
+}
+
 function Findings({ record, overview }: { record: RunRecord; overview: Overview }) {
   const flow = record.workflow!;
   const routes = flow.route;
@@ -209,10 +316,11 @@ function WorkflowRun({ record, overview, onInspect, callN }: { record: RunRecord
       </div>
     </div>
     {pattern === "approval" && <ApprovalPanel record={record} />}
+    {pattern === "durable" && <DurablePanel record={record} />}
     <Findings record={record} overview={overview} />
     {times && <ParallelBars times={times} />}
     <section className="ag-step ag-step--end" aria-labelledby="ag-wf-end">
-      <h4 id="ag-wf-end">{record.state === "waiting" ? "Waiting" : record.ended ? endWord[record.ended] : record.state}</h4>
+      <h4 id="ag-wf-end">{record.state === "waiting" ? "Waiting" : record.state === "running" ? "Running" : record.ended ? endWord[record.ended] : record.state}</h4>
       {record.ended_detail && record.ended !== "answer" && <p className="ag-step__body">{record.ended_detail}</p>}
       {record.answer != null && <p className="ag-step__body"><strong>{record.state === "waiting" ? "The line waiting for your decision:" : "Final answer:"}</strong> {record.answer || "(empty)"}</p>}
       {record.check && <p className={`ag-verdict ag-verdict--${record.check.passed ? "ok" : "danger"}`}>{record.check.passed ? "Passed the check" : "Failed the check"}</p>}
@@ -241,8 +349,8 @@ export function compareRuns(overview: Overview, taskId: string): Row[] {
     : r.kind === "team" ? "Planner, workers and judge" : overview.patterns[r.pattern as keyof Overview["patterns"]]?.title ?? r.pattern;
   const rows = new Map<string, Row>();
   for (const r of overview.runs) {
-    if (r.task_id !== taskId || !r.totals || r.state === "running" || r.state === "waiting") continue;
-    const extra = r.kind === "workflow" ? `${r.fault ? " (a step broken on purpose)" : ""}${r.pattern === "votes" ? `, ${r.settings.votes} votes` : ""}${r.pattern === "evaluator" ? `, up to ${r.settings.rounds} rounds` : ""}` : "";
+    if (r.task_id !== taskId || !r.totals || ["running", "waiting", "interrupted"].includes(r.state)) continue;
+    const extra = r.kind === "workflow" ? `${r.fault ? " (a step broken on purpose)" : ""}${r.pattern === "votes" ? `, ${r.settings.votes} votes` : ""}${r.pattern === "evaluator" ? `, up to ${r.settings.rounds} rounds` : ""}${r.durable ? (r.durable.mode === "no_journal" ? " (a copy resumed without the journal)" : r.durable.attempts > 1 ? " (resumed from the journal)" : "") : ""}` : "";
     const setup = setupOf(r);
     const key = `${r.kind}|${r.pattern}|${r.model}|${extra}|${setup}`;
     const row = rows.get(key) ?? { key, kind: r.kind, title: title(r) + extra, model: r.model, setup, runs: [], passed: 0, calls: 0, tokens: 0, time: 0 };
@@ -299,10 +407,11 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
   const tasksFor = (w: WorkflowId) => overview.workflow_tasks.filter(t => t.workflows.includes(w));
   const [taskId, setTask] = useState(params.get("task") ?? tasksFor(pattern)[0]?.id ?? "");
   // An approval run waits for a person, so it runs once at a time (the server refuses more).
-  const [settings, setSettings] = useState<RunSettings>({ repeats: pattern === "approval" ? 1 : 3, num_ctx: 4096, budget: 6, overflow: "refuse" });
+  const [settings, setSettings] = useState<RunSettings>({ repeats: pattern === "approval" || pattern === "durable" ? 1 : 3, num_ctx: 4096, budget: 6, overflow: "refuse" });
   const [votes, setVotes] = useState(overview.limits.vote_choices[0] ?? 3);
   const [rounds, setRounds] = useState(3);
   const [fault, setFault] = useState(false);
+  const [interrupt, setInterrupt] = useState<InterruptPoint | "">("write");
   const runId = params.get("run") ?? undefined;
   const callN = Number(params.get("call")) || undefined;
   const run = useRun(runId);
@@ -315,7 +424,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
   const choosePattern = (id: WorkflowId) => {
     setPattern(id);
     if (!tasksFor(id).some(t => t.id === taskId)) setTask(tasksFor(id)[0]?.id ?? "");
-    if (id === "approval") setSettings(s => ({ ...s, repeats: 1 }));
+    if (id === "approval" || id === "durable") setSettings(s => ({ ...s, repeats: 1 }));
   };
   const show = (id: string, call?: number) => setParams(old => {
     const next = new URLSearchParams(old); next.set("run", id);
@@ -340,9 +449,10 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
   const blocked = !connection ? "Connect to the local Ollama first." : !model ? "Choose an installed model first."
     : !connection.local_only_attested ? "Runs are refused until Model lab is started with MODELLAB_OLLAMA_LOCAL_ONLY=1."
       : running ? "Runs are going. Wait for them or stop them."
-        : pattern === "approval" && settings.repeats !== 1 ? "An approval run waits for you, so set Repeats to 1." : null;
+        : pattern === "approval" && settings.repeats !== 1 ? "An approval run waits for you, so set Repeats to 1."
+          : pattern === "durable" && settings.repeats !== 1 ? "A durable run is interrupted and resumed by you, so set Repeats to 1." : null;
   const go = () => model && task && start.mutate({ kind: "workflow", task_id: task.id, pattern, model: model.name, digest: model.digest, ...settings,
-    votes, rounds, fault: canBreak && fault });
+    votes, rounds, fault: canBreak && fault, ...(pattern === "durable" ? { interrupt_at: interrupt || null } : {}) });
   const waiting = overview.runs.filter(r => r.kind === "workflow" && r.state === "waiting");
   const saved = overview.runs.filter(r => r.kind === "workflow");
   const text = WORKFLOW_TEXT[pattern];
@@ -365,7 +475,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
       <h2 id="ag-wf-choose">3. Choose a workflow</h2>
       <Explained id="agents.workflow.pattern">
         {control => <div className="ag-choices" role="group" aria-label="Workflow">
-          {WORKFLOW_ORDER.map(id => <button key={id} type="button" className="button" {...control} aria-pressed={pattern === id} disabled={running}
+          {WORKFLOW_ORDER.filter(id => overview.workflows[id]).map(id => <button key={id} type="button" className="button" {...control} aria-pressed={pattern === id} disabled={running}
             onClick={() => choosePattern(id)}>{overview.workflows[id].title}</button>)}
         </div>}
       </Explained>
@@ -378,7 +488,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
           <WorkflowDiagram pattern={pattern} votes={votes} routes={Object.entries(overview.routes).map(([k, r]) => [k, r.title])} />
         </div>
         <dl className="ag-defs">
-          <div><dt>The source says</dt><dd>{text.quote} (<a href={ANTHROPIC.href}>Anthropic</a>)</dd></div>
+          <div><dt>The source says</dt><dd>{text.quote} (<a href={(text.source ?? ANTHROPIC).href}>{text.source ? "Temporal" : "Anthropic"}</a>)</dd></div>
           <div><dt>What the lab’s code does</dt><dd>{text.here}</dd></div>
           <div><dt>Use it</dt><dd>{text.use}</dd></div>
           <div><dt>Avoid it</dt><dd>{text.avoid}</dd></div>
@@ -387,6 +497,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
           <div><dt>How to evaluate it</dt><dd>{text.evaluate}</dd></div>
         </dl>
       </div>
+      {pattern === "durable" && <DurableIdea />}
       {pattern === "routing" && <details className="ag-block"><summary>The router’s instructions and the three routes</summary>
         <pre className="ag-pre" tabIndex={0} aria-label="Router instructions">{overview.router_prompt}</pre>
         <ul className="ag-list">{Object.entries(overview.routes).map(([k, r]) => <li key={k}><strong>{r.title}</strong> (<code>{k}</code>): reads{" "}
@@ -421,6 +532,13 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
           {control => <label className="field"><span className="field__label">Rounds at most</span>
             <input {...control} type="number" min={1} max={overview.limits.max_rounds} value={rounds} disabled={running}
               onChange={event => setRounds(Math.max(1, Math.min(overview.limits.max_rounds, Number(event.target.value) || 1)))} /></label>}
+        </Explained>}
+        {pattern === "durable" && <Explained id="agents.workflow.interrupt">
+          {control => <label className="field"><span className="field__label">Interrupt here</span>
+            <select {...control} value={interrupt} disabled={running} onChange={event => setInterrupt(event.target.value as InterruptPoint | "")}>
+              <option value="">Do not interrupt</option>
+              {(overview.limits.interrupt_points ?? []).map(p => <option key={p} value={p}>{INTERRUPT_WORDS[p]}</option>)}
+            </select></label>}
         </Explained>}
         {canBreak && <Explained id="agents.workflow.fault">
           {control => <label className="field field--check"><input {...control} type="checkbox" checked={fault} disabled={running}
@@ -482,6 +600,8 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
       {(pattern === "sections" || pattern === "votes") && <CodeExcerpt name="workflows_parallel" />}
       {pattern === "evaluator" && <CodeExcerpt name="workflows_evaluator" />}
       {pattern === "approval" && <CodeExcerpt name="workflows_approval" />}
+      {pattern === "durable" && <><CodeExcerpt name="durable_call" /><CodeExcerpt name="durable_effect" /><CodeExcerpt name="durable_journal" />
+        <CodeExcerpt name="durable_resume" /></>}
       {pattern === "single" && <p className="ag-note">One call is the function <code>single</code> in <code>server/modellab/agents/workflows.py</code>:
         the code reads the facts, then one call answers. Choose another workflow to read its code here.</p>}
     </section>

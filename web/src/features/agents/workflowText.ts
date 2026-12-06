@@ -11,9 +11,16 @@ export const ANTHROPIC = {
   href: "https://www.anthropic.com/engineering/building-effective-agents",
 };
 
+export const TEMPORAL = {
+  label: "Temporal documentation (read 6 December 2026)",
+  href: "https://docs.temporal.io/temporal",
+};
+
 export interface WorkflowText {
   /** The source's own definition or advice, quoted exactly. */
   quote: string;
+  /** Where the quotation is from, when it is not Anthropic's article. */
+  source?: { label: string; href: string };
   /** What the lab's code does, step by step. */
   here: string;
   use: string;
@@ -24,7 +31,7 @@ export interface WorkflowText {
   evaluate: string;
 }
 
-export const WORKFLOW_ORDER: WorkflowId[] = ["single", "chain", "routing", "sections", "votes", "evaluator", "approval"];
+export const WORKFLOW_ORDER: WorkflowId[] = ["single", "chain", "routing", "sections", "votes", "evaluator", "approval", "durable"];
 
 export const WORKFLOW_TEXT: Record<WorkflowId, WorkflowText> = {
   single: {
@@ -89,6 +96,16 @@ export const WORKFLOW_TEXT: Record<WorkflowId, WorkflowText> = {
     fails: "A person approves without reading. The screen shows the exact action and its argument, not a summary.",
     cost: "One model call, and however long the person takes. The wait is not counted in the run's time.",
     evaluate: "Whether the written line is right (code check) and whether anything was written without approval (the file is only written by the approval route).",
+  },
+  durable: {
+    quote: "“Durable Execution preserves the state and progress of a Workflow Execution as it runs, so that after a failure the Workflow Execution resumes where it left off.”",
+    source: TEMPORAL,
+    here: "The prompt chain (three calls, each checked by a gate), then the code writes the answer to the run’s notes.txt. After each call the code adds an entry to the run’s journal: the step’s name, a fingerprint (SHA-256) of its exact inputs, its output and what it cost. Before the write it records an idempotency key: a label that lets the write recognise a repeat of itself. Choose where to interrupt the run; Resume runs the code again from the top, but a step already in the journal is replayed: its saved output is used and no call is sent.",
+    use: "When a workflow is long, costly, or waits for people, so that starting again after a crash would repeat model calls, or repeat an action that changes something.",
+    avoid: "For one short call: there is little to save, and the journal costs a file write after every step.",
+    fails: "Replay is only safe when the code makes the same requests from the same inputs. If a step’s inputs changed (the facts or the code), the lab refuses to replay it and the resume stops there. A write with no key is done again on a retry: try Resume without the journal on a run interrupted after the write.",
+    cost: "The chain’s three calls, once in all: a resume sends only the steps not yet in the journal. One small file write per step.",
+    evaluate: "After a resume: calls sent across both attempts (three), lines in notes.txt carrying the key (one), and the same final answer as an uninterrupted run.",
   },
 };
 

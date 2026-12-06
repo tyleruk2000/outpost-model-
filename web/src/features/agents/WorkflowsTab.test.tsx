@@ -10,6 +10,7 @@ import type { AgentContext, Overview, RunRecord } from "./api";
 import { diagramFor } from "./WorkflowDiagram";
 import { compareRuns, parallelTimes } from "./WorkflowsTab";
 import evidence from "./workflowEvidence.json";
+import durableEvidence from "./durableEvidence.json";
 
 const base = "/api/agents";
 const overview = evidence.overview as unknown as Overview;
@@ -206,4 +207,78 @@ it("explains the call budget as it applies to a workflow's named calls", async (
   const field = await screen.findByRole("spinbutton", { name: "Model calls allowed per role" });
   expect(field).toHaveAttribute("data-explain", "agents.workflow.budget");
   expect(document.querySelector('[data-help-for="agents.workflow.budget"]')).toHaveTextContent(/each vote, the generator, the evaluator/);
+});
+
+// Durable steps: runs made by the server's own code against the tests' scripted fake Ollama (durableEvidence.json).
+const durableRuns = durableEvidence as unknown as { interrupted: RunRecord; resumed: RunRecord; copy: RunRecord;
+  notes: Record<string, string[]>; copy_notes: Record<string, string[]>; runs: Overview["runs"]; limits: Overview["limits"];
+  workflows: Overview["workflows"]; workflow_tasks: Overview["workflow_tasks"] };
+const durableOverview = { ...overview, runs: durableRuns.runs, limits: durableRuns.limits, workflows: durableRuns.workflows,
+  workflow_tasks: durableRuns.workflow_tasks };
+const durableOpen = (r: RunRecord, lines: Record<string, string[]>, extra = {}) => fakeFetch({ [base]: { body: durableOverview },
+  [`${base}/runs/${r.id}`]: { body: r }, [`${base}/runs/${r.id}/notes`]: { body: lines }, ...extra });
+
+it("offers Resume on an interrupted durable run, says what is on disk, and resumes from the journal", async () => {
+  const { interrupted } = durableRuns;
+  const posted: unknown[] = [];
+  durableOpen(interrupted, { "notes.txt": durableRuns.notes["notes.txt"]!, "scratch-notes.txt": [] }, {
+    [`POST ${base}/runs/${interrupted.id}/resume`]: (init: RequestInit | undefined) => { posted.push(JSON.parse(String(init?.body)));
+      return { status: 202, body: { ...durableOverview.runs[0], state: "running" } }; } });
+  draw(`/agents/workflows?run=${interrupted.id}`);
+  expect(await screen.findByText(/Interrupted after the write, before the journal records it\./)).toBeVisible();
+  expect(screen.getByText(/nothing of it is kept in memory; what is saved on disk is the record and the journal/)).toBeVisible();
+  expect(await screen.findByText("1 line with this run’s key: written exactly once")).toBeVisible();
+  // The choosers follow the run: the durable workflow, with its interruption point explained.
+  await waitFor(() => expect(screen.getByRole("button", { name: "Durable steps" })).toHaveAttribute("aria-pressed", "true"));
+  expect(screen.getByRole("combobox", { name: "Interrupt here" })).toBeVisible();
+  expectEveryControlExplained();
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  await waitFor(() => expect(posted).toEqual([{ journal: true }]));
+});
+
+it("draws which steps a resume replayed from the journal, what that saved, and the write made once", async () => {
+  const { resumed } = durableRuns;
+  durableOpen(resumed, durableRuns.notes);
+  draw(`/agents/workflows?run=${resumed.id}`);
+  expect(await screen.findByRole("button", { name: "Call 1: list the numbers: Replayed from the journal. Show its details." })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Call 3: write the answer: Replayed from the journal. Show its details." })).toBeInTheDocument();
+  const second = screen.getByRole("list", { name: "Steps of attempt 2" });
+  expect(within(second).getAllByText("Replayed from the journal")).toHaveLength(3);
+  expect(within(second).getByText("Ran for real")).toBeVisible();
+  expect(screen.getByText((_, el) => el?.tagName === "P" && !!el.textContent?.startsWith("Not sent again: 3 model calls, 300 tokens read and 30 written"))).toBeVisible();
+  expect(await screen.findByText("1 line with this run’s key: written exactly once")).toBeVisible();
+  // A finished run offers no resume.
+  expect(screen.queryByRole("button", { name: "Resume" })).not.toBeInTheDocument();
+});
+
+it("shows a copy resumed without the journal sending every call again and writing the line twice to its scratch notes", async () => {
+  const { copy } = durableRuns;
+  durableOpen(copy, durableRuns.copy_notes);
+  draw(`/agents/workflows?run=${copy.id}`);
+  expect(await screen.findByRole("heading", { name: "A copy resumed without the journal" })).toBeVisible();
+  expect(await screen.findByText("2 lines: the write was done again, because nothing checked for it")).toBeVisible();
+  expect(screen.getByRole("list", { name: "Steps of attempt 1" })).not.toHaveTextContent("Replayed");
+});
+
+it("shows the error when a durable run's notes cannot be read", async () => {
+  const { resumed } = durableRuns;
+  fakeFetch({ [base]: { body: durableOverview }, [`${base}/runs/${resumed.id}`]: { body: resumed },
+    [`${base}/runs/${resumed.id}/notes`]: { status: 409, body: { error: { code: "agents_notes_large", message: "This run's notes file is larger than the lab keeps.", hint: null } } } });
+  draw(`/agents/workflows?run=${resumed.id}`);
+  expect(await screen.findByText("This run's notes file is larger than the lab keeps.")).toBeVisible();
+});
+
+it("starts a durable run once, interrupted at the chosen point", async () => {
+  const sent: unknown[] = [];
+  fakeFetch({ [base]: { body: { ...durableOverview, runs: [] } }, [`POST ${base}/connect`]: { body: connection },
+    [`POST ${base}/runs`]: init => { sent.push(JSON.parse(String(init?.body))); return { status: 202, body: { group: "g", kind: "workflow",
+      task_id: "water-needed", pattern: "durable", model: "qwen3:1.7b", state: "running", done: 0, total: 1, run_ids: [], error: null, current: null } }; } });
+  draw("/agents/workflows?workflow=durable");
+  fireEvent.click(await screen.findByRole("button", { name: "Connect to local Ollama" }));
+  fireEvent.change(await screen.findByRole("combobox", { name: "Model" }), { target: { value: `qwen3:1.7b@${chain.model.digest}` } });
+  expect(screen.getByRole("spinbutton", { name: "Repeats" })).toHaveValue(1);
+  fireEvent.change(screen.getByRole("combobox", { name: "Interrupt here" }), { target: { value: "key" } });
+  fireEvent.click(screen.getByRole("button", { name: "Run this workflow" }));
+  await waitFor(() => expect(sent).toMatchObject([{ pattern: "durable", repeats: 1, interrupt_at: "key", fault: false }]));
+  expect(screen.getByRole("heading", { name: "The code that does it: Durable steps" })).toBeVisible();
 });

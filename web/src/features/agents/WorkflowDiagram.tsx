@@ -53,6 +53,14 @@ export function diagramFor(pattern: WorkflowId, votes = 3, routes: [string, stri
         node("draft", "Generator writes a draft", 0, 1, "call", s => s.startsWith("draft-")),
         node("review", "Evaluator approves or gives feedback", 0, 2, "call", s => s.startsWith("review-")), check(3)],
         edges: [["facts", "draft"], ["draft", "review"], ["review", "check"]], loop: ["review", "draft", "not approved"] };
+    case "durable": {
+      const ids: [string, string, DiagramNode["kind"]][] = [["facts", "The code reads the facts", "code"], ["extract", "Call 1: list the numbers", "call"],
+        ["gate-1", "Gate 1: numbers in the facts?", "gate"], ["formula", "Call 2: write the arithmetic", "call"],
+        ["gate-2", "Gate 2: arithmetic on them? Calculator works it out", "gate"], ["write", "Call 3: write the answer", "call"],
+        ["gate-3", "Gate 3: answer keeps the result?", "gate"], ["note", "The code writes notes.txt, once", "tool"]];
+      const nodes = [...ids.map(([id, label, kind], i) => node(id, label, 0, i, kind)), check(ids.length)];
+      return { cols: 1, rows: nodes.length, nodes, edges: nodes.slice(1).map((n, i) => [nodes[i]!.id, n.id]) };
+    }
     case "approval": {
       const ids: [string, string, DiagramNode["kind"]][] = [["facts", "The code reads the facts", "code"], ["line", "Call 1: write the line", "call"],
         ["gate", "Gate: one short line?", "gate"], ["approve", "You approve or reject", "approval"], ["write", "The code writes notes.txt", "tool"]];
@@ -62,11 +70,11 @@ export function diagramFor(pattern: WorkflowId, votes = 3, routes: [string, stri
   }
 }
 
-export type NodeState = "idle" | "done" | "failed" | "stopped" | "running" | "waiting" | "skipped" | "passed" | "check_failed";
+export type NodeState = "idle" | "done" | "failed" | "stopped" | "running" | "waiting" | "skipped" | "passed" | "check_failed" | "replayed";
 
 export const STATE_WORD: Record<NodeState, string> = {
   idle: "Not run yet", done: "Done", failed: "Stopped here", stopped: "Stopped", running: "Running", waiting: "Waiting for you",
-  skipped: "Not reached", passed: "Passed the check", check_failed: "Failed the check",
+  skipped: "Not reached", passed: "Passed the check", check_failed: "Failed the check", replayed: "Replayed from the journal",
 };
 
 /** What happened at one box in this run. */
@@ -78,6 +86,7 @@ export function nodeState(n: DiagramNode, record: RunRecord | undefined): { stat
   if (!stages.length) return { state: "skipped", stages };
   const last = stages.at(-1)!;
   if (last.state === "running") return { state: n.kind === "approval" && record.state === "waiting" ? "waiting" : "running", stages };
+  if (last.state === "done" && last.source === "replayed") return { state: "replayed", stages };
   return { state: last.state, stages };
 }
 

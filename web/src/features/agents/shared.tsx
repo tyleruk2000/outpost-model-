@@ -21,7 +21,8 @@ export const endWord: Record<EndReason, string> = {
   answer: "Gave an answer", call_budget: "Ran out of model calls", context: "Context too long",
   invalid_output: "Unreadable reply", ollama_error: "Ollama error", stopped: "Stopped",
   gate: "Stopped by a gate", no_majority: "No majority", rounds: "Rounds used up", rejected: "You rejected it",
-  approved: "You approved it; the line was written",
+  approved: "You approved it; the line was written", interrupted: "Interrupted: can be resumed",
+  journal_changed: "Refused: a step’s inputs changed",
 };
 
 /** Each kind of part in an agent's request: plain name, colour token and where it came from. */

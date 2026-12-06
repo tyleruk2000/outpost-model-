@@ -77,6 +77,10 @@ A file deliberately saved with an experiment, such as a chart, report or model. 
 
 A broad name for systems that perform tasks such as recognition, prediction or generation. Machine learning is one approach to building such systems. This lab focuses on a small text-generating model. See [the learning path](learning-path.md).
 
+### At-least-once execution (at-least-once, exactly-once, exactly-once effect)
+
+A step that may be tried again after a failure runs *at least once*: perhaps twice, if the failure came after the step had done its work. An *exactly-once* effect is one that happens once however many times the step is tried, usually because the action carries an idempotency key. AWS Step Functions' documentation (<https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html>, read 6 December 2026) uses both terms: "Standard workflows have exactly-once workflow execution", while "Express workflows have at-least-once workflow execution". In the Agents lab's durable steps workflow, the write is retried on resume and made once by its key; see [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
+
 ### Attention
 
 The step in each block where every token gathers information from itself and the tokens
@@ -445,6 +449,10 @@ Source: Lee and others, "Deduplicating Training Data Makes Language Models Bette
 ### Delta Lake
 
 An open-source table format and tools that use a transaction log to identify committed table states. Older versions can be read while the required history and files remain available. See [data platforms](real-world/data-platforms.md).
+
+### Deterministic replay (determinism of replay)
+
+Replay is safe only if the workflow's code, run again with the same inputs, asks for the same steps in the same order, so each recorded result is given back to the step it belongs to. Temporal: "A Workflow Definition must be deterministic to support replay" (<https://docs.temporal.io/workflow-definition>, read 6 December 2026). The lab's durable steps keep a SHA-256 of each step's inputs and refuse to replay a step whose inputs changed; see [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
 
 ### Device (`device`)
 
@@ -1778,6 +1786,14 @@ A tokeniser that assigns one ID to each word in its vocabulary. A word outside t
 
 A method that splits a word from left to right by taking the longest matching vocabulary piece at each position. If the pieces cannot cover the whole word, the word can receive a single unknown ID. [Hugging Face’s WordPiece guide](https://huggingface.co/learn/llm-course/en/chapter6/6)
 
+### Workflow history (journal, event history, step journal)
+
+The saved record of every finished step of one workflow run, kept so that the run can carry on after a crash. Temporal calls its version the Event History, "An append-only log of Events for your application" (<https://docs.temporal.io/workflow-execution/event>, read 6 December 2026). The lab's durable steps keep a small one, `journal.json`, in the run's own folder; see [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
+
+### Workflow replay (durable replay)
+
+How a durable workflow carries on: its code runs again from the top, and each step already in the history is given its recorded result instead of being done again. Temporal: "A Replay is the method by which a Workflow Execution resumes making progress" (<https://docs.temporal.io/workflow-execution>, read 6 December 2026). Not the same as the lab's [request replay](#request-replay-replay), which sends a saved request again on purpose. See [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
+
 ### ZIM archive
 
 A file that packages a collection of articles for offline reading. The lab uses the separate zimdump program to read the articles you select.
@@ -1988,7 +2004,7 @@ keywords and vectors. See [embeddings and search](real-world/search.md).
 
 An identifier used by an application to recognise retries of the same
 operation and return its recorded outcome without applying the change
-again. See [tool use and agents](real-world/agents.md).
+again. See [tool use and agents](real-world/agents.md). Stripe's documentation (<https://docs.stripe.com/api/idempotent_requests>, read 6 December 2026): "A client generates an idempotency key, which is a unique key that the server uses to recognize subsequent retries of the same request." The Agents lab's durable steps workflow writes its note with one; see [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
 
 ### Index revision
 

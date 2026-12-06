@@ -287,7 +287,14 @@
     5
    ],
    "max_rounds": 4,
-   "note_chars": 200
+   "note_chars": 200,
+   "interrupt_points": [
+    "extract",
+    "formula",
+    "write",
+    "key",
+    "effect"
+   ]
   },
   "workflows": {
    "single": {
@@ -317,6 +324,10 @@
    "approval": {
     "title": "Human approval point",
     "short": "The workflow stops before a tool that writes a file, and goes on only when you approve the exact action."
+   },
+   "durable": {
+    "title": "Durable steps",
+    "short": "The prompt chain with a journal saved after every model call, then a write to the run's notes. Interrupt it, resume it, and see which steps were replayed and that the write happened once."
    }
   },
   "workflow_tasks": [
@@ -357,7 +368,8 @@
      "chain",
      "routing",
      "votes",
-     "evaluator"
+     "evaluator",
+     "durable"
     ],
     "can_break": [
      "chain",
@@ -395,7 +407,8 @@
      "chain",
      "routing",
      "votes",
-     "evaluator"
+     "evaluator",
+     "durable"
     ],
     "can_break": [
      "chain",
@@ -445,7 +458,8 @@
      "chain",
      "routing",
      "votes",
-     "evaluator"
+     "evaluator",
+     "durable"
     ],
     "can_break": [
      "chain",
