@@ -195,9 +195,7 @@ from test_chat_tuning_custody import injected_lifecycle
 from prerequisites import needs_measured_mac, needs_optional_runtime
 
 
-# The constructor checks the machine's real available memory (8 GiB) before it
-# starts the child; keep the other workers' children out of that measurement.
-@pytest.mark.serial
+# injected_lifecycle states the available memory the constructors check.
 @pytest.mark.parametrize('kind',[pytest.param('evaluation',marks=needs_optional_runtime),
                                   pytest.param('device',marks=[needs_measured_mac,needs_optional_runtime])])
 def test_service_retains_actual_failed_constructor_until_reap(final_run,injected_lifecycle,kind,tmp_path):
