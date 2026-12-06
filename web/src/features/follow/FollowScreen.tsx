@@ -10,6 +10,8 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { LearningFlow } from "../../components/LearningFlow";
 import { formatCount } from "../../components/format";
+import { runOptionLabel, useRecordNames } from "../../components/recordNames";
+import { RUN_STATUS_LABELS } from "../runs/queries";
 import { datasetQuery } from "../datasets/queries";
 import { savedSteps } from "../explore/state";
 import { observeStep } from "../microscope/modelState";
@@ -90,6 +92,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
     clear: useExplained("follow.lesson.clear", "action"), pin: useExplained("follow.lesson.pin", "action"), unpin: useExplained("follow.lesson.unpin", "action"),
     calculate: useExplained("follow.lesson.calculate", "action"), capture: useExplained("follow.lesson.capture", "action"), generate: useExplained("follow.lesson.generate", "action"),
   };
+  const names = useRecordNames();
   const [busy, setBusy] = useState(""); const [error, setError] = useState<unknown>();
   const pending = useRef<AbortController | null>(null);
   const [privateRefusal, setPrivateRefusal] = useState(false);
@@ -235,7 +238,8 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           <Explained id="follow.setup.run">{control => <label className="field"><span>Training run</span><select {...control} disabled={!!busy} value={runId} onChange={event => {
             setRunId(event.target.value); setPrivateRefusal(false); const next = runs.data!.find(value => value.id === event.target.value); setStep(next ? savedSteps(next)[0] ?? 0 : 0);
           }}><option value="">Choose a saved GPT</option>{runs.data.filter(value => value.kind === "gpt" && savedSteps(value).length).map(value =>
-            <option key={value.id} value={value.id}>{value.id.slice(0, 6)} · {value.status} · {formatCount(savedSteps(value).length)} {savedSteps(value).length === 1 ? "save" : "saves"} up to step {formatCount(Math.max(...savedSteps(value)))}</option>)}</select></label>}</Explained>
+            <option key={value.id} value={value.id}>{runOptionLabel(value, names, [RUN_STATUS_LABELS[value.status] ?? value.status,
+              `${formatCount(savedSteps(value).length)} ${savedSteps(value).length === 1 ? "save" : "saves"} up to step ${formatCount(Math.max(...savedSteps(value)))}`])}</option>)}</select></label>}</Explained>
           <Explained id="follow.setup.step">{control => <label className="field"><span>Saved step</span><select {...control} value={step} disabled={!run || !!busy} onChange={event => setStep(Number(event.target.value))}>
             {(run ? savedSteps(run) : [0]).map(value => <option key={value} value={value}>{value === 0 ? "0 · before updates" : value}</option>)}</select></label>}</Explained>
           <div className="field follow-example-choice"><label htmlFor={`${help}-example`}>Example</label>
@@ -303,7 +307,8 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           {lesson.capture && <p><strong>Displayed recording:</strong> layer {lesson.capture.record.probe.layer + 1}, head {lesson.capture.record.probe.head + 1}, position {lesson.capture.record.probe.position + 1} (stored index {lesson.capture.record.probe.position}), weight <code>{lesson.capture.record.probe.name}</code>, row {lesson.capture.record.probe.row}, column {lesson.capture.record.probe.column}. Draft controls below affect only the next capture.</p>}
           {readingMode === "Explore" && lesson.stage !== 5 && <ArchitectureEvidence manifest={lesson.observation.manifest} inputIds={row!.inputs} technical={false} />}
           {lesson.stage===0 && readingMode==="Learn" && <button className="button" type="button" data-no-explain="navigation" onClick={()=>visit(6)}>Follow this piece into its embedding</button>}
-          <StageEvidence lesson={readingMode === "Inspect" ? {...lesson, depth:"technical"} : lesson} />
+          <StageEvidence lesson={readingMode === "Inspect" ? {...lesson, depth:"technical"} : lesson}
+            datasetName={dataset.data?.id === lesson.targets.dataset?.id ? dataset.data?.name : undefined} />
           {readingMode === "Learn" && <button className="button" type="button" data-no-explain="view" onClick={() => changeLesson({readingMode:"Inspect"})}>How was this calculated?</button>}
           {lesson.stage >= 6 && lesson.stage <= 16 && <>{captureUnavailable ? <p>{captureUnavailable} You can still inspect saved predictions. <Link to="/tiny-laboratory">Initialise a Tiny model for a captured update</Link>.</p> :
             <ProbeControls lesson={lesson} busy={!!busy} load={() => void loadWeights(lesson)} />}</>}

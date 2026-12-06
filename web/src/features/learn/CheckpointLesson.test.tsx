@@ -54,6 +54,16 @@ it("shows only the calculation for the current selection, with all inputs and th
   ]);
 });
 
+it("names each run by its dataset and tokeniser, and leaves out runs this lesson cannot read", async () => {
+  const named = { ...run, status: "finished", config: { dataset_id: "d1", tokeniser_id: "t1", trained_on: { dataset_name: "Hen story" } } };
+  const encoder = { ...run, id: "0123456789ab", kind: "embedding" };
+  fakeFetch({ "/api/runs": { body: [encoder, named] }, "/api/tokenisers": { body: [{ id: "t1", type: "char", dataset_id: "d1", vocab_size: 30 }] } });
+  renderWithApp(<CheckpointLesson />);
+  const picker = await screen.findByRole("combobox", { name: "Run" });
+  expect(await within(picker).findByRole("option", { name: "Hen story · character tokeniser · Finished · abcdef" })).toBeInTheDocument();
+  expect(within(picker).getAllByRole("option")).toHaveLength(1);
+});
+
 it.each([
   [{ ...run, checkpoint_location_connected: false }, /Disconnected/],
   [{ ...run, config: { use_mlp: false } }, /attention only/i],
@@ -112,7 +122,7 @@ it("keeps the first selected run when another run saves its first weights", asyn
   await userEvent.click(screen.getByRole("button", { name: "Calculate" }));
   await screen.findByRole("region", { name: "Measured neuron calculation" });
   await act(async () => { client.setQueryData(["runs"], [newest, newer, run]); });
-  await screen.findByRole("option", { name: new RegExp(newest.id) });
+  await screen.findByRole("option", { name: new RegExp(newest.id.slice(0, 6)) });
   expect(screen.getByRole("combobox", { name: "Run" })).toHaveValue(run.id);
   expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveValue("keep these words");
   expect(screen.getByRole("region", { name: "Measured neuron calculation" })).toBeVisible();

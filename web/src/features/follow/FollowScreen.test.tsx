@@ -253,8 +253,12 @@ it("explains where a chosen window starts and identifies the reproduced next bat
   expectEveryControlExplained();
 });
 
-it("names the journey before the form and labels each run with its saves", async () => {
-  setup();
-  expect(await screen.findByRole("option", { name: "abcdef · stopped · 1 save up to step 0" })).toBeInTheDocument();
+it("names the journey before the form and labels each run with its dataset, tokeniser and saves", async () => {
+  fakeFetch({ "/api/runs?read_only=true": { body: [{ ...run, config: { ...run.config, tokeniser_id: "t1" } }] },
+    "/api/datasets": { body: [{ id: "123456789abc", name: "Practice" }] },
+    "/api/tokenisers": { body: [{ id: "t1", type: "bpe", dataset_id: "123456789abc", vocab_size: 300 }] } });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter><FollowScreen /></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByRole("option", { name: "Practice · byte-pair tokeniser · Stopped · 1 save up to step 0 · abcdef" })).toBeInTheDocument();
   expect(screen.getByText(/follow it through 18 stages: text becomes token IDs/)).toBeVisible();
 });
