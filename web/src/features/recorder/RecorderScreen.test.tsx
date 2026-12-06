@@ -376,3 +376,17 @@ it("says what Outpost is in the first view and defines Docker where setup first 
   expect(screen.getByRole("link", { name: "Docker" })).toHaveAttribute("href", "/guides/glossary#docker");
   expect(screen.getByText(/a tool that runs programs in sealed containers/)).toBeVisible();
 });
+it("keeps the setup help lines short and leaves the network detail in their panels", async () => {
+  open({ [root]: { body: { ...status, setup: { ...setup, model_assets: { model: "qwen3:0.6b", model_root: "/models", verified: null, local_manifest: "missing" } } } } });
+  const words = (text: string) => text.trim().split(/\s+/).length;
+  for (const name of ["Download Qwen3 0.6B and Ollama", "Prepare", "Start", "Check"]) {
+    const button = await screen.findByRole("button", { name });
+    const line = document.getElementById(button.getAttribute("aria-describedby")!.split(" ")[0]!)!.textContent!;
+    expect(words(line), name + ": " + line).toBeLessThanOrEqual(32);
+    expect(line).not.toMatch(/1\.1\.1\.1|registry\.ollama\.ai|node:26/);
+  }
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Help with Check" }));
+  expect(screen.getByRole("region", { name: "About Check" })).toHaveTextContent(/1\.1\.1\.1/);
+  expect(screen.getByText(/Prepare builds the programs once/)).toBeVisible();
+});
