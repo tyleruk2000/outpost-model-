@@ -72,12 +72,17 @@ it("shows a saved comparison: every answer, the change, costs, and the chosen an
   const used = held.filter(item => item.check.verdict === "right");
   expect(screen.getByText(`In ${held.length} of ${looked.length} answerable questions`, { exact: false }))
     .toHaveTextContent(`the model wrote that answer in ${used.length} of them.`);
+  // Why C writes pieces of the notes, computed from its training record: how often it read the notes, at what rate.
+  const tuned = record.models.trained.training!;
+  expect(screen.getByText(/^Why C often writes pieces of the notes/).parentElement).toHaveTextContent(
+    `C’s ${tuned.steps} updates read ${tuned.tokens_seen} characters of the ${tuned.text_tokens}-character notes, about ${Math.round(tuned.tokens_seen / tuned.text_tokens)} times over, at a constant learning rate of 0.001.`);
   expectEveryControlExplained();
 });
 
 it("runs, shows the stage and saves; Stop is offered while it runs", async () => {
   let polled = 0;
-  const running = { id: "j1", state: "running", stage: "base", done: 3, total: 1500, started_at: "x", run_id: null, error: null };
+  const started = new Date(Date.now() - 95_000).toISOString();
+  const running = { id: "j1", state: "running", stage: "base", done: 3, total: 3000, started_at: started, run_id: null, error: null };
   let runs = overview;
   const calls = fakeFetch({
     [base]: () => ({ body: runs }),
@@ -87,7 +92,9 @@ it("runs, shows the stage and saves; Stop is offered while it runs", async () =>
   });
   renderWithApp(<LearnLookupLesson />);
   fireEvent.click(await screen.findByRole("button", { name: "Run the comparison" }));
-  expect(await screen.findByText(/step 2 of 9: Training the base model on practice text \(3 of 1,500 updates\)/)).toBeVisible();
+  expect(await screen.findByText(/step 2 of 9: Training the base model on practice text \(3 of 3,000 updates\)/)).toBeVisible();
+  // How long it has run so far, from the job's start, so the person can judge the wait.
+  expect(screen.getByText(/^9\d s so far\./)).toBeVisible();
   expect(screen.getByRole("button", { name: "Stop the comparison" })).toBeVisible();
   expect(await screen.findByText("Finished and saved", {}, { timeout: 3000 })).toBeVisible();
   expect(await screen.findByRole("table", { name: "Answers against snapshot 1" })).toBeVisible();

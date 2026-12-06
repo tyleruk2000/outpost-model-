@@ -91,13 +91,13 @@ function Lesson({ overview }: { overview: Overview }) {
         how each approach works and what it costs on this computer. They do not show how well a large model would do.</p>
     </section>
 
-    <NotesAndQuestions overview={overview} />
-
     <section className="kb-panel" aria-labelledby="ll-paths">
       <h2 id="ll-paths">Two ways to give a model the notes</h2>
       <p className="section__note">{record.data ? "Numbers from the comparison shown below." : "Run the comparison to fill these in with your own numbers."}</p>
       <Paths record={record.data} overview={overview} />
     </section>
+
+    <NotesAndQuestions overview={overview} />
 
     <section className="kb-panel" aria-labelledby="ll-run">
       <h2 id="ll-run">Run the comparison</h2>
@@ -117,7 +117,7 @@ function Lesson({ overview }: { overview: Overview }) {
         the answers depend on chance.</p>
       {start.isError && <ErrorState error={start.error} />}
       {job.isError && <ErrorState error={job.error} retry={() => void job.refetch()} />}
-      {job.data && <LiveJob job={job.data} overview={overview} onStop={() => stop.mutate(job.data!.id)} stopping={stop.isPending} />}
+      {job.data && <LiveJob job={job.data} overview={overview} lastMs={latest?.wall_ms} onStop={() => stop.mutate(job.data!.id)} stopping={stop.isPending} />}
       {stop.isError && <ErrorState error={stop.error} />}
     </section>
 
@@ -270,15 +270,19 @@ function RunExplanation({ overview, lastMs }: { overview: Overview; lastMs?: num
   </>;
 }
 
-function LiveJob({ job, overview, onStop, stopping }: { job: Job; overview: Overview; onStop: () => void; stopping: boolean }) {
+function LiveJob({ job, overview, lastMs, onStop, stopping }: { job: Job; overview: Overview; lastMs?: number; onStop: () => void; stopping: boolean }) {
   const running = job.state === "running" || job.state === "stopping";
   const index = overview.stages.indexOf(job.stage);
+  // The job is read again every half second while it runs, so this stays current.
+  const elapsed = Date.now() - Date.parse(job.started_at);
   return <div className="ll-live" role="status" aria-live="polite">
     <p><strong>{job.state === "running" ? "Running" : job.state === "stopping" ? "Stopping" : job.state === "complete" ? "Finished and saved"
       : job.state === "stopped" ? "Stopped: nothing was saved" : "Failed"}</strong>
       {running && <> · step {index + 1} of {overview.stages.length}: {STAGE_TITLES[job.stage] ?? job.stage}
         {job.total ? ` (${formatCount(job.done ?? 0)} of ${formatCount(job.total)} updates)` : ""}</>}</p>
     {running && job.total ? <progress max={job.total} value={job.done ?? 0} aria-label="Updates in this step" /> : null}
+    {running && Number.isFinite(elapsed) && elapsed >= 0 && <p className="section__note">{ms(elapsed)} so far.
+      {lastMs != null ? ` Your last comparison took ${ms(lastMs)} in all; training the base is most of it.` : " Training the base is most of the time."}</p>}
     {job.error && <ErrorState error={new ApiError({ status: 0, code: job.error.code, message: job.error.message, hint: job.error.hint })} />}
     {running && <Explained action="learnLookup.run.stop">
       {control => <button {...control} type="button" className="button" disabled={stopping || job.state === "stopping"} onClick={onStop}>Stop the comparison</button>}
@@ -358,7 +362,7 @@ function Spread({ overview }: { overview: Overview }) {
         return `${ARM_LETTERS[arm]} got ${low === high ? low : `${low} to ${high}`} right`;
       }).join(", ")} (of ${total(runs[0]!, "retrieval")}, snapshot 1). After the note changed, D wrote the new answer (${changed?.expected["2"] ?? ""}) in ${formatCount(followed)} of ${formatCount(runs.length)}.`}</p>
     <TableScroll label="Saved comparisons">
-      <table className="data-table">
+      <table className="data-table ll-spread">
         <caption>Saved comparisons: right answers of {total(runs[0]!, "retrieval")} against snapshot 1</caption>
         <thead><tr><th scope="col">Saved</th><th scope="col" className="data-table__num">Seed</th><th scope="col" className="data-table__num">Threads</th>
           <th scope="col" className="data-table__num">Reading check</th>
@@ -387,6 +391,7 @@ function Notice({ record, overview }: { record: RunRecord; overview: Overview })
   const changed = record.after.filter(row => row.kind === "changed");
   const said = (arm: ArmId) => changed.find(row => row.arm === arm)?.check.read ?? "—";
   const reading = record.reading_check;
+  const tuned = record.models.trained.training;
   return <div className="ll-notice">
     <h3>What your run shows</h3>
     <ul>
@@ -399,6 +404,12 @@ function Notice({ record, overview }: { record: RunRecord; overview: Overview })
         wrote that answer in {used.length} of them. A passage helps only if the model reads it.</li>
       <li>After the note changed to 5 servers: C (trained on the old note) wrote “{said("trained")}”, D (searching the new note) wrote
         “{said("retrieval")}”, and the base retrained on the new note wrote “{said("retrained")}”.</li>
+      {tuned && <li><strong>Why C often writes pieces of the notes</strong>: C’s {formatCount(tuned.steps)} updates read {formatCount(tuned.tokens_seen)} characters
+        of the {formatCount(tuned.text_tokens)}-character notes, about {formatCount(Math.round(tuned.tokens_seen / tuned.text_tokens))} times over,
+        at a constant learning rate of {formatLearningRate(tuned.rate)}. The notes hold no question with its answer, so this training makes the
+        notes’ own text more likely after any input, and C can continue a question with a stretch of a note instead of an answer.
+        The servers and the floor are each written once in the notes, the meeting day three times. The guide lists the gentler
+        training settings that were also tried, and what they gave.</li>}
     </ul>
   </div>;
 }
@@ -485,7 +496,7 @@ function Costs({ record, overview }: { record: RunRecord; overview: Overview }) 
   return <>
     <h3>What each arm cost</h3>
     <TableScroll label="Cost of each arm">
-      <table className="data-table">
+      <table className="data-table ll-costs">
         <caption>Cost of each arm, measured in this run</caption>
         <thead><tr><th scope="col">Arm</th><th scope="col">Where the notes went</th><th scope="col" className="data-table__num">Training updates</th>
           <th scope="col" className="data-table__num">Training time</th><th scope="col" className="data-table__num">Weights</th>
