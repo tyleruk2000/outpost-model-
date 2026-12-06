@@ -201,6 +201,8 @@ Then open [Classic models](http://127.0.0.1:8321/classic) and choose that count 
 
 **Prose and replies are different goals.** This recipe practises predicting the next piece of your new prose. It does not teach a question-and-answer format. [Train → Fine-tune a chat model](http://127.0.0.1:8321/train/chat-tuning) is a separate lesson in which only the answer positions are scored and small LoRA adapter matrices are trained while the original weights stay fixed. It needs the Qwen3-0.6B training files, downloaded only when you ask.
 
+**Your own chat examples.** [Train → Fine-tune → Own chat examples for Qwen](http://127.0.0.1:8321/train/fine-tune?origin=qwen) checks question-and-answer rows you write, shows each as the exact chat-template text with the prompt and the answer marked, and, where the owner has turned preparation on, the token IDs and the −100 labels that keep the prompt out of the loss. Read [Your own chat examples for Qwen](own-qwen-examples.md).
+
 **Try it.** In [Runs](http://127.0.0.1:8321/runs), open a saved GPT and choose **Fine-tune from step N** beside a checkpoint. Use **Preview new text** and read the unknown-piece count before you start. Afterwards, compare step 0 with a later step on the same held-back targets. Read [Fine-tune a saved lab model](fine-tune-your-model.md) and [Follow a chat model through a small update](chat-model-fine-tuning.md).
 
 **Check your understanding.** Does fine-tuning on your notes mean the model can now answer questions about them? No. This recipe measures next-token loss on held-back prose, and in one recorded CPU acceptance run four updates raised it slightly, from 2.0832 to 2.0862 nats per target. A lower loss alone does not show correct answers or instruction following.
