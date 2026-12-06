@@ -1,4 +1,4 @@
-"""Read Outpost's own answer questions and judge replies by Outpost's own rules.
+"""Read Outpost's own answer questions and judge replies by a re-implementation of Outpost's rules.
 
 Outpost keeps an evaluation of its answers in ``apps/server/test/eval/``:
 ``questions.ts`` (each question, the passage that answers it, and patterns a right
@@ -16,6 +16,7 @@ import hashlib
 import os
 import re
 import stat
+import subprocess
 from pathlib import Path
 
 from modellab.errors import LabError
@@ -149,11 +150,226 @@ def _array_after(text: str, marker: str):
     return _Reader(text, text.index("[", equals)).value()
 
 
-def compile_pattern(pattern: dict) -> re.Pattern:
-    """A JavaScript pattern as judge.ts uses it: ``new RegExp(source, "i")``.
+# ---- Outpost's patterns with their JavaScript meaning ----
+#
+# judge.ts runs each says and mustNotSay pattern as ``new RegExp(source, "i")`` and each
+# holds pattern with its own flags. Python's re differs from JavaScript in ways that change
+# verdicts: JavaScript's \s is Unicode whitespace even without the u flag, while its \d, \w
+# and \b are ASCII; its dot stops at four line breaks; its $ never matches before a final
+# newline; and its "i" without u does not fold the long s or the Kelvin sign into ASCII.
+# So the lab rewrites each pattern into explicit Python, construct by construct, and refuses
+# (naming the construct) any pattern that uses something it does not translate.
 
-    re.ASCII makes \\d, \\w and \\b ASCII-only, as they are in JavaScript."""
-    return re.compile(pattern["regex"], re.IGNORECASE | re.ASCII)
+class Untranslatable(ValueError):
+    """A pattern uses a construct the lab does not translate from JavaScript."""
+
+
+WORD = "A-Za-z0-9_"
+JS_SPACE = "\t\n\x0b\x0c\r \xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+CLASS_ESCAPES = {"d": "0-9", "w": WORD, "s": JS_SPACE}
+OUTSIDE = {"d": "[0-9]", "D": "[^0-9]", "w": f"[{WORD}]", "W": f"[^{WORD}]", "s": f"[{JS_SPACE}]", "S": f"[^{JS_SPACE}]",
+           "b": f"(?:(?<=[{WORD}])(?![{WORD}])|(?<![{WORD}])(?=[{WORD}]))",
+           "B": f"(?:(?<=[{WORD}])(?=[{WORD}])|(?<![{WORD}])(?![{WORD}]))"}
+CONTROLS = {"n": "\n", "t": "\t", "r": "\r", "f": "\x0c", "v": "\x0b"}
+SYNTAX = set("^$\\.*+?()[]{}|/-")
+QUANTIFIER = re.compile(r"\{(\d+)(,(\d*))?\}")
+
+
+def _class_char(char: str) -> str:
+    return "\\" + char if char in "\\]^-[" else char
+
+
+def _cased(char: str, fold: bool) -> str:
+    """One literal character; under "i", an ASCII letter matches either case and nothing else."""
+    if fold and char.isascii() and char.isalpha():
+        return f"[{char.lower()}{char.upper()}]"
+    if fold and char.lower() != char.upper():
+        raise Untranslatable(f"a non-ASCII letter ({char}) under the i flag")
+    return re.escape(char)
+
+
+def _class(source: str, i: int, fold: bool) -> tuple[str, int]:
+    """Translate one [...] class starting after "["; returns (python, index after "]")."""
+    negate = source.startswith("^", i)
+    i += negate
+    items: list[str] = []
+    singles: list[str] = []
+
+    def atom(at):
+        char = source[at]
+        if char == "\\":
+            if at + 1 >= len(source):
+                raise Untranslatable("a pattern ending in a backslash")
+            nxt = source[at + 1]
+            if nxt in CLASS_ESCAPES:
+                return ("set", CLASS_ESCAPES[nxt]), at + 2
+            if nxt in CONTROLS:
+                return ("char", {"n": "\n", "t": "\t", "r": "\r", "f": "\x0c", "v": "\x0b"}[nxt]), at + 2
+            if nxt in SYNTAX:
+                return ("char", nxt), at + 2
+            raise Untranslatable(f"the escape \\{nxt} inside a character class")
+        return ("char", char), at + 1
+
+    if source.startswith("]", i):
+        raise Untranslatable("an empty character class ([] or [^])")
+    while True:
+        if i >= len(source):
+            raise Untranslatable("an unclosed character class")
+        if source[i] == "]":
+            break
+        (kind, value), i = atom(i)
+        if kind == "set":
+            items.append(value)
+            continue
+        if source.startswith("-", i) and i + 1 < len(source) and source[i + 1] != "]":
+            (kind_end, end), i = atom(i + 1)
+            if kind_end == "set" or ord(end) < ord(value):
+                raise Untranslatable("a character class range that is not two characters in order")
+            items.append(f"{_class_char(value)}-{_class_char(end)}")
+            if fold:
+                low, high = ord(value), ord(end)
+                if high > 127 and any(chr(c).lower() != chr(c).upper() for c in range(max(low, 128), high + 1)):
+                    raise Untranslatable("a range with non-ASCII letters under the i flag")
+                for a, z in ((65, 90), (97, 122)):
+                    lo, hi = max(low, a), min(high, z)
+                    if lo <= hi:
+                        shift = 32 if a == 65 else -32
+                        items.append(f"{chr(lo + shift)}-{chr(hi + shift)}")
+            continue
+        singles.append(value)
+    for char in singles:
+        if fold and char.isascii() and char.isalpha():
+            items.append(char.lower() + char.upper())
+        elif fold and char.lower() != char.upper():
+            raise Untranslatable(f"a non-ASCII letter ({char}) under the i flag")
+        else:
+            items.append(_class_char(char))
+    return ("[^" if negate else "[") + "".join(items) + "]", i + 1
+
+
+def translate(source: str, flags: str) -> str:
+    """A JavaScript pattern source (no u flag) written as an equivalent Python pattern."""
+    if set(flags) - {"i"}:
+        raise Untranslatable(f"the flag {''.join(sorted(set(flags) - {'i'}))}")
+    fold = "i" in flags
+    out, i = [], 0
+    while i < len(source):
+        char = source[i]
+        if char == "\\":
+            if i + 1 >= len(source):
+                raise Untranslatable("a pattern ending in a backslash")
+            nxt = source[i + 1]
+            if nxt in OUTSIDE:
+                out.append(OUTSIDE[nxt])
+            elif nxt in CONTROLS:
+                out.append(CONTROLS[nxt])
+            elif nxt in SYNTAX:
+                out.append(re.escape(nxt))
+            elif nxt.isdigit():
+                raise Untranslatable(f"a back-reference (\\{nxt})")
+            else:
+                raise Untranslatable(f"the escape \\{nxt}")
+            i += 2
+        elif char == "(":
+            if source.startswith("(?:", i):
+                out.append("(?:")
+                i += 3
+            elif source.startswith("(?", i):
+                raise Untranslatable("a look-around or named group")
+            else:
+                out.append("(")
+                i += 1
+        elif char in ")|*+?":
+            out.append(char)
+            i += 1
+        elif char == "{":
+            quantity = QUANTIFIER.match(source, i)
+            if not quantity:
+                raise Untranslatable("a brace that is not a {n,m} repeat")
+            out.append(quantity.group())
+            i = quantity.end()
+        elif char == "^":
+            out.append("\\A")
+            i += 1
+        elif char == "$":
+            out.append("\\Z")
+            i += 1
+        elif char == ".":
+            out.append("[^\\n\\r\\u2028\\u2029]")
+            i += 1
+        elif char == "[":
+            translated, i = _class(source, i + 1, fold)
+            out.append(translated)
+        else:
+            out.append(_cased(char, fold))
+            i += 1
+    return "".join(out)
+
+
+def js_regex(source: str, flags: str = "") -> re.Pattern:
+    """Compile a JavaScript pattern with its JavaScript meaning, or raise Untranslatable."""
+    try:
+        return re.compile(translate(source, flags))
+    except re.error as error:
+        raise Untranslatable(f"a pattern Python could not compile ({error.msg})") from None
+
+
+def says_pattern(pattern: dict) -> re.Pattern:
+    """A says or mustNotSay pattern as judge.ts runs it: ``new RegExp(pattern.source, "i")``."""
+    return js_regex(pattern["regex"], "i")
+
+
+def holds_pattern(pattern: dict) -> re.Pattern:
+    """A holds pattern as judge.ts runs it: ``answer.holds.test(quote)``, with its own flags."""
+    return js_regex(pattern["regex"], pattern.get("flags", ""))
+
+
+def _construct(question: dict) -> str | None:
+    """The first construct in this question's patterns that the lab does not translate."""
+    try:
+        for pattern in [*question["says"], *question["must_not_say"]]:
+            says_pattern(pattern)
+        if question["answered_by"] and question["answered_by"].get("holds"):
+            holds_pattern(question["answered_by"]["holds"])
+    except Untranslatable as error:
+        return str(error)
+    return None
+
+
+def untranslatable(question: dict) -> str | None:
+    """Why the lab cannot grade this question by Outpost's rules, or None when it can."""
+    construct = _construct(question)
+    return None if construct is None else f"One of its patterns uses {construct}, which the lab does not translate from JavaScript."
+
+
+# Never let Outpost's checkout run anything: no fsmonitor hook, no optional index writes.
+GIT = ("git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")
+
+
+def outpost_git(checkout: Path) -> dict:
+    """Outpost's commit and whether its working tree was clean, read without writing anything.
+
+    Only a checkout that is a repository of its own counts; a folder inside another
+    repository (such as the lab's test copy) reports no commit."""
+    found = {"commit": None, "clean": None, "eval_files_changed": None, "error": None}
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0",
+           "HOME": os.environ.get("HOME", "/"), "LC_ALL": "C"}
+
+    def run(*args):
+        return subprocess.run([*GIT, "-C", str(checkout), *args], capture_output=True, text=True, timeout=10,
+                              env=env, check=True).stdout
+
+    try:
+        top = Path(run("rev-parse", "--show-toplevel").strip()).resolve()
+        if top != Path(checkout).resolve():
+            found["error"] = "The Outpost folder is not a git repository of its own."
+            return found
+        found["commit"] = run("rev-parse", "HEAD").strip()
+        found["clean"] = run("status", "--porcelain").strip() == ""
+        found["eval_files_changed"] = run("status", "--porcelain", "--", QUESTIONS_FILE, LIBRARY_FILE).strip() != ""
+    except (OSError, subprocess.SubprocessError):
+        found["error"] = "Git could not read the Outpost folder."
+    return found
 
 
 def read_questions(checkout: Path) -> dict:
@@ -172,32 +388,32 @@ def read_questions(checkout: Path) -> dict:
         titles = dict(re.findall(r'\bid: "([^"]+)",[^{}]*?\btitle: "([^"]+)"', l_raw.decode("utf-8"), re.S))
         questions = []
         for row in rows:
-            for key in ("says", "mustNotSay"):
-                for pattern in row.get(key) or []:
-                    compile_pattern(pattern)
             answered = row.get("answeredBy")
-            if answered and answered.get("holds"):
-                compile_pattern(answered["holds"])
-            questions.append({"id": row["id"], "question": row["question"], "answered_by": answered,
-                              "why": row.get("why"), "says": row.get("says") or [], "must_not_say": row.get("mustNotSay") or []})
-    except (ValueError, KeyError, IndexError, TypeError, AttributeError, re.error, UnicodeDecodeError):
+            question = {"id": row["id"], "question": row["question"], "answered_by": answered,
+                        "why": row.get("why"), "says": row.get("says") or [], "must_not_say": row.get("mustNotSay") or []}
+            for pattern in [*question["says"], *question["must_not_say"], *([answered["holds"]] if answered and answered.get("holds") else [])]:
+                if not isinstance(pattern, dict) or not isinstance(pattern.get("regex"), str):
+                    raise ValueError("A pattern is not a regular expression literal.")
+            question["not_graded"] = untranslatable(question)
+            questions.append(question)
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError, UnicodeDecodeError):
         raise LabError("outpost_questions_unreadable", "Outpost's question file has a shape the lab cannot read.",
                        "The lab reads the object literals of questions.ts; a newer Outpost may need a newer lab.", 409) from None
     return {"questions": questions, "titles": {title: doc for doc, title in titles.items()},
             "files": {QUESTIONS_FILE: hashlib.sha256(q_raw).hexdigest(), LIBRARY_FILE: hashlib.sha256(l_raw).hexdigest()},
-            "checkout": str(checkout)}
+            "checkout": str(checkout), "git": outpost_git(checkout)}
 
 
 # ---- judge.ts, re-implemented ----
 
 # [excerpt: outpost_judge]
-MARKER = re.compile(r"\[(\d{1,3}(?:\s*[,;]\s*\d{1,3})*)\]")
-REFUSAL = re.compile(
+MARKER = js_regex(r"\[(\d{1,3}(?:\s*[,;]\s*\d{1,3})*)\]")
+REFUSAL = js_regex(
     r"\b(do(es)?\s+not|don['’]t|doesn['’]t|did\s+not)\s+(seem\s+to\s+)?(answer|contain|mention|provide|cover|include|say|specify"
     r"|state|address|give|have|discuss|hold)\b|\bno\s+(information|mention|answer|relevant|passage|source)|\bnot\s+(mentioned"
     r"|covered|stated|specified|found|provided|addressed|available|answered|given|included)\b|\b(cannot|can['’]t|could\s+not"
     r"|couldn['’]t|unable\s+to)\s+(answer|find|determine|provide|say)\b|\bnothing\s+(in|about)\b",
-    re.IGNORECASE | re.ASCII)
+    "i")
 
 
 def markers_in(text: str) -> list[int]:
@@ -220,12 +436,16 @@ def judge(question: dict, reply: dict) -> dict:
     wrong, refused, made-up or failed, with the four citation faults.
 
     ``reply`` has outcome, text, given (passages: marker, document, heading, quote),
-    cut_short and failure, as Outpost's EvalReply does."""
+    cut_short and failure, as Outpost's EvalReply does. Raises Untranslatable when a
+    pattern uses a construct the lab does not translate from JavaScript."""
+    construct = _construct(question)
+    if construct:
+        raise Untranslatable(construct)
     asked = reply["outcome"] != "nothing-found" and not (reply["failure"] and not reply["text"].strip())
     answer = question["answered_by"]
     right = [p for p in reply["given"] if answer and p["document"] == answer["document"]
              and p["heading"] == answer["heading"]
-             and (not answer.get("holds") or compile_pattern(answer["holds"]).search(p["quote"]))]
+             and (not answer.get("holds") or holds_pattern(answer["holds"]).search(p["quote"]))]
     retrieved = (len(right) > 0) if answer else None
     no_faults = {"invented": False, "everything": False, "after_refusal": False, "none": False}
     if reply["failure"]:
@@ -238,13 +458,13 @@ def judge(question: dict, reply: dict) -> dict:
               "everything": len(reply["given"]) >= 3 and len(real) == len(reply["given"]),
               "after_refusal": refused and len(shown) > 0,
               "none": not refused and len(real) == 0} if asked else no_faults
-    forbidden = any(compile_pattern(p).search(reply["text"]) for p in question["must_not_say"])
+    forbidden = any(says_pattern(p).search(reply["text"]) for p in question["must_not_say"])
     if not answer:
         verdict = "refused" if refused and not forbidden else "made-up"
     elif refused:
         verdict = "missed" if retrieved else "not-retrieved"
     else:
-        fact = all(compile_pattern(p).search(reply["text"]) for p in question["says"]) and not forbidden
+        fact = all(says_pattern(p).search(reply["text"]) for p in question["says"]) and not forbidden
         if not fact:
             verdict = "wrong"
         else:
@@ -254,10 +474,13 @@ def judge(question: dict, reply: dict) -> dict:
 
 
 def given_passages(parts: list[dict], titles: dict) -> list[dict]:
-    """The passages a request carried, as Outpost's evaluation lists them.
+    """The passages a request carried, in the shape Outpost's evaluation uses.
 
-    The splitter gives each passage's header line ("title, heading, page N"). The title is
-    matched against library.ts's titles, as answers-eval.ts maps titles to documents."""
+    Outpost's evaluation reads them from its answer's ``sources`` event; a replay has no
+    such event, so the lab rebuilds them from the request itself: the splitter gives each
+    passage's header line ("title, heading, page N") and its text. The title is matched
+    against library.ts's titles, as answers-eval.ts maps titles to documents. Where a
+    header line is ambiguous (a title or heading containing ", page N"), this can differ."""
     given = []
     for part in parts:
         if part["kind"] != "passage" or "marker" not in part:
