@@ -18,7 +18,11 @@ The body (the preparation coordinator) is supplied by the caller. This module
 launches nothing itself and grants no permission beyond the reader it holds.
 """
 from contextlib import ExitStack
+import fcntl
+import os
+from pathlib import Path
 import re
+import stat
 import threading
 from uuid import UUID, uuid4
 
@@ -31,8 +35,13 @@ from .qwen_custody import CleanupUnconfirmed, OwnerRegistry, PreparationClock, c
 IDENTITY = ('asset_revision', 'source_revision', 'runtime_revision', 'guard_revision')
 STATES = frozenset(('queued', 'running', 'completed', 'failed', 'stopped', 'retained'))
 MAX_JOBS = 64
+# One lab process per data folder may prepare (fix check B): ``_LIVE`` below is
+# per process, so without this another process's queued operation, staging
+# folder or temporary record would look dead. Beside qwen-prepare-work, not in
+# it, because the prior-job guard refuses unknown entries there.
+LOCK_NAME = 'qwen-prepare-work.lock'
 # Operations a job in this process may still run or settle. The archive sweep
-# never moves one of these; every other queued or settled one may be moved.
+# never moves one of these, nor any queued operation; settled ones may be moved.
 _LIVE_LOCK = threading.Lock()
 _LIVE = set()
 
@@ -50,6 +59,34 @@ def _forget(operation_id):
 def _require(condition):
     if not condition:
         raise ValueError('invalid_qwen_preparation_job')
+
+
+class PreparationFolderBusy(RuntimeError):
+    """Another holder has, or this service no longer has, the preparation folder lock."""
+
+
+def _take_folder_lock(data_dir):
+    """Exclusive, non-blocking flock on data_dir/qwen-prepare-work.lock.
+
+    Returns (fd, identity). The lock lasts as long as the descriptor; a process
+    that exits releases it. Close-on-exec, so no launched child inherits it.
+    """
+    path = Path(os.path.realpath(data_dir)) / LOCK_NAME
+    fd = os.open(str(path), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, 0o600)
+    try:
+        node = os.fstat(fd)
+        _require(stat.S_ISREG(node.st_mode) and node.st_nlink == 1 and node.st_uid == os.getuid()
+                 and stat.S_IMODE(node.st_mode) == 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise PreparationFolderBusy(
+                'Another Model lab process is using this data folder for own-example Qwen preparation. '
+                'Stop the other lab, then start this one again.') from None
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd, (path, node.st_dev, node.st_ino)
 
 
 class PreparationJob:
@@ -111,17 +148,54 @@ class PreparationJobs:
         self.jobs = {}
         self._lock = threading.Lock()
         self._closing = False
+        # Before anything reads or changes qwen-prepare-work; refused services
+        # reconcile and sweep nothing.
+        self._folder_fd, self._folder_identity = _take_folder_lock(worker.data_dir)
+        self._archive_unconfirmed = False
         self.reconcile()
+        self.archive_dead_queued()
+
+    def _require_folder(self):
+        """Still this process's lock, on the same file the path names."""
+        with self._lock:
+            fd = self._folder_fd
+            if fd is None:
+                raise PreparationFolderBusy('The own-example Qwen preparation folder lock is released')
+            path, device, inode = self._folder_identity
+            try:
+                held = os.fstat(fd)
+                named = os.stat(str(path), follow_symlinks=False)
+            except OSError:
+                held = named = None
+            if held is None or (held.st_dev, held.st_ino) != (device, inode) \
+                    or (named.st_dev, named.st_ino) != (device, inode):
+                raise PreparationFolderBusy('The own-example Qwen preparation folder lock file was replaced')
 
     def reconcile(self):
         """Clear crash debris that provably never had an owner (see qwen_archive).
 
         Runs when the service starts and before each admission, so debris that
         would make the prior-job guard refuse every heavy lease is resolved
-        first. Anything it cannot prove stays refused.
+        first. Anything it cannot prove stays refused. Nothing runs unless this
+        service still holds the folder lock.
         """
         try:
+            self._require_folder()
             return archive.reconcile(self.worker)
+        except Exception:
+            return None
+
+    def archive_dead_queued(self):
+        """At start, holding the folder lock: archive queued operations whose job
+        died (with an earlier process, or before taking its lease), so they stop
+        using the shared guard's entry budget. See qwen_archive.archive_dead_queued.
+        An unconfirmed move stops admission in this service."""
+        try:
+            return archive.archive_dead_queued(self.worker, live=lambda: live_operations(),
+                                               require_lock=self._require_folder)
+        except archive.ArchiveUnconfirmed:
+            self._archive_unconfirmed = True
+            return None
         except Exception:
             return None
 
@@ -129,7 +203,14 @@ class PreparationJobs:
         """Admit one preparation; returns its job once the thread has started."""
         _require(type(operation_id) is str and str(UUID(operation_id)) == operation_id)
         _require(type(confirm_private) is bool)
+        with self._lock:
+            _require(not self._closing)
+        if self._archive_unconfirmed:
+            raise RuntimeError('An own-example Qwen preparation archive move is unconfirmed. '
+                               'Stop the lab and check qwen-prepare-archive by hand.')
+        self._require_folder()
         self.reconcile()
+
         job = PreparationJob(self, operation_id)
         with self._lock:
             _require(not self._closing and operation_id not in self.jobs and len(self.jobs) < MAX_JOBS)
@@ -315,7 +396,8 @@ class PreparationJobs:
         job.preparation_revision = revision if outcome == 'completed' else None
 
     def _sweep(self, job):
-        """Under the heavy lease: archive earlier settled or dead queued operations."""
+        """Under the heavy lease: archive earlier settled operations (never queued ones)."""
+        self._require_folder()
         try:
             archive.sweep(self.worker.data_dir, live=live_operations() | {job.operation_id})
         except archive.ArchiveUnconfirmed:
@@ -364,4 +446,11 @@ class PreparationJobs:
             job.cancel()
         for job in jobs:
             if not job.done.wait(timeout):
+                # A retained job still uses the folder: keep the lock with it.
                 raise RuntimeError('Own-Qwen preparation custody remains retained')
+            if job.retained:
+                raise RuntimeError('Own-Qwen preparation custody remains retained')
+        with self._lock:
+            fd, self._folder_fd = self._folder_fd, None
+        if fd is not None:
+            os.close(fd)

@@ -12,7 +12,7 @@
 }
 
 .section__title {
-  color: var(--section-accent);
+  color: var(--ink-1);
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
@@ -67,9 +67,9 @@
 .note {
   max-inline-size: var(--measure);
   padding: var(--space-3) var(--space-4);
-  border-inline-start: var(--focus-width) solid var(--status-warn);
+  border: var(--line-width) solid var(--status-warn);
   background: var(--status-warn-wash);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   color: var(--ink-1);
 }
 
@@ -138,8 +138,8 @@ a.button {
 
 .teaching-table caption {
   text-align: start;
-  color: var(--section-accent);
-  font-weight: var(--weight-medium);
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
   padding-block-end: var(--space-2);
 }
 
@@ -152,7 +152,8 @@ a.button {
 }
 
 .data-table__num {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
   text-align: end !important;
   white-space: nowrap;
@@ -344,7 +345,8 @@ select.field__input {
 
 .progress__text {
   color: var(--ink-2);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
 }
 

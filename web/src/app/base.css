@@ -85,12 +85,20 @@ textarea {
   color: inherit;
 }
 
-/* Primary buttons carry the current screen's accent. */
+/*
+ * Buttons. One height for every button (--control-height, 44px on a phone); the
+ * secondary button is an outline on the panel, the primary is filled with the
+ * screen's accent, and a pressed or current choice shows the selected surface, the
+ * accent edge and a heavier weight, so it never relies on colour alone.
+ */
 .button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
+  min-block-size: var(--control-height);
   padding: var(--space-2) var(--space-4);
+  text-align: center;
   border: var(--line-width) solid var(--button-border, var(--line-control));
   border-radius: var(--radius-md);
   background: var(--surface-panel);
@@ -122,8 +130,86 @@ textarea {
 }
 
 .button--small {
+  min-block-size: max(var(--target-min), calc(var(--control-height) - var(--space-3)));
   padding: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
+}
+
+/* A choice that is on: one look for every toggle button and segmented choice. */
+.button:is([aria-pressed="true"], [aria-current="page"], [aria-current="true"], [aria-selected="true"]) {
+  border-color: var(--accent);
+  background: var(--surface-selected);
+  color: var(--accent-ink);
+  font-weight: var(--weight-bold);
+}
+
+.button--primary:is([aria-pressed="true"], [aria-current="page"], [aria-current="true"]) {
+  background: var(--section-accent);
+  border-color: var(--section-accent);
+  color: var(--on-accent);
+}
+
+/* Fields drawn by the browser get the same edge, radius and height as the lab's own,
+   whatever class they carry; a feature's own class still wins (zero specificity). */
+:where(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"])) {
+  min-block-size: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--line-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink-1);
+}
+
+:where(textarea) {
+  min-block-size: calc(3 * var(--control-height));
+}
+
+:where(input[type="checkbox"], input[type="radio"]) {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+:where(input[type="range"]) {
+  accent-color: var(--accent);
+}
+
+/* Disclosure summaries are controls: a pointer, and room to hit them on a phone. */
+summary {
+  cursor: pointer;
+}
+
+/*
+ * Targets on a phone. Controls grow to 44px (--target-min). A link that stands on
+ * its own, outside running text, gains invisible padding so its hit area is at
+ * least 24px tall (WCAG 2.5.8) without moving anything; links inside a sentence are
+ * exempt and keep the line's rhythm.
+ */
+@media (max-width: 48rem) {
+  summary {
+    min-block-size: var(--target-min);
+    display: list-item;
+    padding-block: var(--space-3);
+  }
+
+  a:not(:is(p, dd, td, figcaption, blockquote, li) a),
+  .elsewhere__link {
+    padding-block: var(--space-2);
+  }
+
+  :where(input[type="checkbox"], input[type="radio"]) {
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+  }
+
+  :where(input[type="range"]) {
+    min-block-size: var(--target-min);
+  }
+
+  :where(.reproduce__toggle, .layers__choose, .timeline-table__step, .walk__step, .corpus-title-button, .pipeline__stage) {
+    min-block-size: var(--target-min);
+  }
 }
 
 /* Visually hidden, still read aloud. */

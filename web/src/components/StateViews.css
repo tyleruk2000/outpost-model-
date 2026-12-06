@@ -32,10 +32,13 @@
   }
 }
 
+/* Empty is an invitation, not a fault: a quiet dashed outline on the page, neutral
+   ink, and the next action as a button. */
 .state--empty {
   padding: var(--space-6);
   border: var(--line-width) dashed var(--line-2);
   border-radius: var(--radius-lg);
+  background: var(--surface-panel);
   max-inline-size: none;
 }
 
@@ -56,7 +59,6 @@
 .state--error {
   padding: var(--space-4) var(--space-5);
   border: var(--line-width) solid var(--status-danger);
-  border-inline-start-width: var(--space-2);
   border-radius: var(--radius-md);
   background: var(--status-danger-wash);
 }

@@ -36,14 +36,17 @@
   stroke-width: var(--line-width);
 }
 
+/* Every chart's text: the interface's sans-serif with figures of equal width, in
+   text inks only (never a series colour), so ticks line up and read as one system. */
 .chart__tick text,
 .chart__label,
 .chart__marker text,
 .chart__reference-aside,
 .chart__reference text {
-  fill: var(--ink-3);
-  font-family: var(--font-mono);
+  fill: var(--ink-2);
+  font-family: var(--font-sans);
   font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .chart__label {
@@ -53,19 +56,19 @@
 
 .chart__line {
   fill: none;
-  stroke-width: 1.5px;
+  stroke-width: var(--chart-line);
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 
 .chart__line--faint {
-  stroke-width: var(--line-width);
+  stroke-width: var(--chart-line-faint);
   opacity: 0.55;
 }
 
 .chart__dot {
   stroke: var(--surface-panel);
-  stroke-width: var(--line-width);
+  stroke-width: var(--focus-width);
 }
 
 .chart__marker line {
@@ -108,7 +111,7 @@
 .chart__readout {
   min-block-size: calc(var(--text-sm) * var(--leading-normal));
   color: var(--ink-1);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -143,12 +146,12 @@
 
 .chart__legend-item .num {
   color: var(--ink-1);
-  font-family: var(--font-mono);
+  font-weight: var(--weight-bold);
 }
 
 .chart__swatch {
   inline-size: var(--space-4);
-  block-size: var(--space-1);
+  block-size: var(--chart-line);
   align-self: center;
   border-radius: var(--radius-sm);
 }

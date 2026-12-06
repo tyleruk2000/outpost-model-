@@ -10,7 +10,7 @@ MAX_FRAME=262144
 FIELDS=frozenset(('version','protocol','role','device','operation_revision','binding_revision',
  'source_revision','runtime_revision','guard_revision','profile_revision','acceptance_session',
  'interpreter_sha256','startup_sha256','argv_revision','environment_revision','deadline_ns',
- 'request_bytes','reply_bytes','inherited'))
+ 'request_bytes','reply_bytes','inherited','reads_weights','weights_verified'))
 FD_ROLES=('startup','job','input','output','model','native_lock')
 
 
@@ -31,6 +31,10 @@ class LaunchDescription:
             if key.endswith(('_revision','_sha256')):
                 require(type(value[key]) is str and re.fullmatch('[0-9a-f]{64}',value[key]))
         require(type(value['acceptance_session']) is str and re.fullmatch('[0-9a-f]{32}',value['acceptance_session']))
+        # Whether the child reads the weights (the pinned policy) and whether the
+        # execution hashed every byte of them: a job that reads them needs both.
+        require(type(value['reads_weights']) is bool and type(value['weights_verified']) is bool
+                and (value['weights_verified'] or not value['reads_weights']))
         require(type(value['deadline_ns']) is int and 0<value['deadline_ns']<2**63)
         require(type(value['request_bytes']) is int and value['request_bytes']==MAX_REQUEST
                 and type(value['reply_bytes']) is int and value['reply_bytes']==MAX_FRAME)
@@ -48,5 +52,7 @@ class LaunchDescription:
     def record(self):return json.loads(self._raw)
     @property
     def revision(self):return digest(self.record)
-    def match(self,plan_revision,profile_revision):
-        require(plan_revision==self.revision and profile_revision==self.record['profile_revision'])
+    def match(self,plan_revision,profile_revision,weights_verified):
+        require(plan_revision==self.revision and profile_revision==self.record['profile_revision']
+                and type(weights_verified) is bool and weights_verified is self.record['weights_verified'])
+

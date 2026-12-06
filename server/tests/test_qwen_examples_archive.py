@@ -157,13 +157,15 @@ def test_crash_before_the_move_leaves_a_settled_record_the_next_job_archives(exa
     idle(examples)
 
 
-def test_sweep_moves_a_dead_queued_operation(examples):
+def test_sweep_never_moves_a_dead_queued_operation(examples):
+    """Fix check B: a queued operation may belong to a job that has not taken
+    its lease yet, so only its own job may archive it."""
     service = jobs(examples)
     dead = dead_queued(service, examples)
     assert dead not in qwen_jobs.live_operations()
     job = run(service, examples)
-    for operation_id in (dead, job.operation_id):
-        assert (examples.data_dir / 'qwen-prepare-archive' / operation_id).is_dir()
+    assert (examples.data_dir / 'qwen-prepare-archive' / job.operation_id).is_dir()
+    assert (examples.data_dir / 'qwen-prepare-work' / dead).is_dir()
     idle(examples)
 
 

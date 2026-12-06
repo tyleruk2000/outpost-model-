@@ -19,6 +19,9 @@ NOT_READER_MARKDOWN = {
     "docs/superpowers/**",
     # Instructions for coding agents, not for a learner.
     "AGENTS.md",
+    # The web app's design system for people changing how it looks: tokens, component
+    # patterns and chart rules, derived from the shipped CSS. A contributor's reference.
+    "DESIGN.md",
     # Skills and their licences used by coding agents (see .agents/skills/UPSTREAM.md).
     ".agents/**",
     # The issue tracker's own files.

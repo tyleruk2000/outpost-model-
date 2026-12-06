@@ -149,7 +149,11 @@ def test_real_tokeniser_preparation_parity_and_one_causal_shift(tmp_path, monkey
 
         def prepare(job, composite):
             def factory(binding):
-                return checked_execution(acceptance, binding, asset, runtime)
+                checked = checked_execution(acceptance, binding, asset, runtime)
+                # Tokeniser-only mode is recorded, and the supervisor accepts it
+                # only because the pinned policy says the child reads no weights.
+                assert checked.weights_verified is False
+                return checked
             outcomes = []
             for role in ROLES:
                 outcomes += run_role(composite, role, composite.binding.examples, asset, factory)

@@ -183,12 +183,14 @@ class ChildOwner:
         PreparationFiles.__init__(files,self.folder.path,self.role,self.parent.operation['operation_id'],self.parent.check_active)
         return files
 
-    def mark_launch_attempted(self,plan_revision,profile_revision):
-        """Durable pre-Popen marker naming the persisted launch plan and profile."""
+    def mark_launch_attempted(self,plan_revision,profile_revision,weights_verified):
+        """Durable pre-Popen marker naming the persisted launch plan and profile,
+        and whether the execution verified the weights (the plan records it too)."""
         self.parent.check_active()
         require(self.initialised and self.binding_durable and not self.constructing
                 and self.binding is not None and not self.launch_attempted and not self.cleanup_failed)
         require(all(type(v) is str and len(v)==64 and set(v)<=set('0123456789abcdef') for v in (plan_revision,profile_revision)))
+        require(type(weights_verified) is bool)
         # Set before durable write: any partial marker outcome is conservative.
         # No authority or deadline check runs inside or after the write (they
         # all ran above, before the flag): after a durable marker the only
@@ -196,7 +198,8 @@ class ChildOwner:
         self.launch_attempted=True
         record=dict(version=1,owner_id=self.parent.owner_id,claim_sha256=digest(self.parent.claim),
                     binding_sha256=digest(self.binding),role=self.role,launch_attempted=True,
-                    plan_revision=plan_revision,profile_revision=profile_revision)
+                    plan_revision=plan_revision,profile_revision=profile_revision,weights_verified=weights_verified)
+
         self.store.write(self.role+'-launch.json',record)
         self.launch_record=record;self.launch_durable=True
 

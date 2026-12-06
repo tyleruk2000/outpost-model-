@@ -11,7 +11,7 @@
 .corpus { overflow-wrap: anywhere; }
 .corpus > .corpus-stack { gap: var(--space-5); }
 .corpus h2 { color: var(--ink-1); font-size: var(--text-lg); }
-.corpus h2.corpus-heading { color: var(--section-accent); font-size: var(--text-2xl); }
+.corpus h2.corpus-heading { color: var(--ink-1); font-size: var(--text-xl); }
 .corpus h3 { color: var(--ink-1); font-size: var(--text-lg); }
 .corpus p { margin: 0; }
 .corpus p:not(.corpus-copied) { max-inline-size: var(--measure); }
@@ -51,12 +51,6 @@
   background: var(--surface-sunken);
   border-radius: var(--radius-lg);
   justify-self: start;
-}
-.corpus-view-switch > .button[aria-pressed="true"] {
-  border-color: var(--section-accent);
-  color: var(--accent-ink);
-  background: var(--section-wash);
-  font-weight: var(--weight-bold);
 }
 .corpus label { display: grid; gap: var(--space-2); min-inline-size: 0; }
 .corpus :is(input:not([type="checkbox"]), select) {

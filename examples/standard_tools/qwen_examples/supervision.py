@@ -33,6 +33,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import unicodedata
 from uuid import uuid4
 
 import psutil
@@ -100,6 +101,38 @@ def environment(job):
             'PYTHONNOUSERSITE': '1'}
 
 
+def require_weights_mode(policy, execution):
+    """The cheap tokeniser-only check cannot be used silently for weights.
+
+    ``checked_execution`` records ``weights_verified`` (True only when every
+    byte of the weights was hashed). The policy pinned by the operation's
+    source revision, which the launch plan names, says whether the child reads
+    weights (``tokeniser_only``). A job that reads them needs a verified
+    execution; a missing or non-boolean mode always refuses.
+    """
+    verified = getattr(execution, 'weights_verified', None)
+    if type(verified) is not bool or type(policy.get('tokeniser_only')) is not bool:
+        raise ValueError('weights_mode_unrecorded')
+    if not policy['tokeniser_only'] and not verified:
+        raise ValueError('weights_not_verified')
+
+
+def profile_string(path):
+    """One path as a profile string literal (review fix A).
+
+    Written as UTF-8, never ``\\uXXXX``: the profile language does not decode
+    that escape, so a rule for a non-ASCII path would silently match nothing
+    (a deny would not apply). Only the double quote and the backslash are
+    escaped; a real sandbox-exec test checks both, with spaces, parentheses
+    and a non-ASCII name. NUL, control characters and undecodable bytes are
+    refused before anything launches.
+    """
+    text = str(path)
+    if any(unicodedata.category(ch) in ('Cc', 'Cs') for ch in text):
+        raise ValueError('Sandbox profile path contains a control character or undecodable byte')
+    return json.dumps(text, ensure_ascii=False)
+
+
 def seatbelt_profile(job, sources, directories, runtime_roots, executables):
     """The pilot fence plus three Qwen-only rules (review S4).
 
@@ -109,7 +142,7 @@ def seatbelt_profile(job, sources, directories, runtime_roots, executables):
     resolves to and the framework app binary that one re-executes); signals
     only to the child itself. Each rule was kept only after a real sandboxed
     child showed it still runs and the forbidden action is refused."""
-    quote = json.dumps
+    quote = profile_string
     protected = ' '.join(f'(subpath {quote(p)})' for p in PROTECTED)
     reads = ' '.join([f'(subpath {quote(str(job))})',
                       *(f'(literal {quote(str(p))})' for p in sorted(sources)),
@@ -281,6 +314,7 @@ class NativeSupervisor:
                  and policy['tokeniser_only'] is True and policy['prepare_seconds'] == 600
                  and policy['maximum_request_bytes'] == MAX_REQUEST and policy['maximum_reply_bytes'] == MAX_FRAME
                  and tuple(policy['roles']) == ('prepare-train', 'prepare-heldout') and child.role in policy['roles'])
+        require_weights_mode(policy, execution)
         _require(platform.system() == 'Darwin' and SANDBOX.is_file())
         _require(all(name in inventory for name in CHILD_SOURCES))
         self.clock.check()
@@ -333,7 +367,8 @@ class NativeSupervisor:
             interpreter_sha256=interpreter[str(resolved)], startup_sha256=hashlib.sha256(startup).hexdigest(),
             argv_revision=digest(self.argv), environment_revision=digest(self.env),
             deadline_ns=time.time_ns() + int(remaining * 1e9), request_bytes=MAX_REQUEST, reply_bytes=MAX_FRAME,
-            inherited=inherited)
+            inherited=inherited, reads_weights=not policy['tokeniser_only'],
+            weights_verified=execution.weights_verified)
         plan = LaunchDescription.from_record(self.plan_record)
         self.plan_revision = plan.revision
         raw_plan = canonical(self.plan_record)
@@ -352,7 +387,7 @@ class NativeSupervisor:
         owner.check()
         self.clock.check()
         # Durable intent before action: the marker names this exact plan/profile.
-        child.mark_launch_attempted(self.plan_revision, self.profile_revision)
+        child.mark_launch_attempted(self.plan_revision, self.profile_revision, self.plan_record['weights_verified'])
         with self._lifecycle:
             self.launch_state = 'attempted'
             # From here a raising Popen may have forked: unknown, fail closed.
@@ -718,7 +753,9 @@ class NativeSupervisor:
         child = self.child
         if not (child.launch_attempted and child.launch_durable and child.launch_record is not None
                 and child.launch_record['plan_revision'] == self.plan_revision
-                and child.launch_record['profile_revision'] == self.profile_revision):
+                and child.launch_record['profile_revision'] == self.profile_revision
+                and child.launch_record['weights_verified'] is self.plan_record['weights_verified']):
+
             raise RuntimeError('native_launch_unknown')
         try:
             self._release_lock()

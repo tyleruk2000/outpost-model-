@@ -6,7 +6,7 @@
 }
 .phase-readout p, .phase-chart figure, .compare-phases h3 { margin: 0; }
 .phase-average { font: var(--text-lg) var(--font-mono); }
-.phase-axis { color: var(--ink-2); font: var(--text-sm) var(--font-mono); }
+.phase-axis { color: var(--ink-2); font: var(--text-xs) var(--font-sans); font-variant-numeric: tabular-nums; }
 .phase-axis--ends { display: flex; justify-content: space-between; }
 .phase-chart figure { display: grid; gap: var(--space-2); }
 .phase-chart svg {

@@ -75,7 +75,7 @@
   display: grid;
   gap: var(--space-3);
   padding: var(--space-3);
-  border-inline-start: var(--focus-width) solid var(--section-accent);
+  border: var(--line-width) solid var(--section-line); background: var(--section-surface); border-radius: var(--radius-md);
 }
 .outpost-preview > .button { justify-self: start; }
 .outpost-passage {

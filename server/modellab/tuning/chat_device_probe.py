@@ -192,10 +192,15 @@ class DeviceProbe(process.NativeWorker):
         try:
             roots=[self.job,ROOT/PROBE_PATH,ROOT/'runtime/chat_tuning/policy.json',
                    self.python.parent.parent.resolve(),self.python.resolve().parent.parent]
-            self.profile=process.seatbelt_profile(roots,self.job)
+            # Exec only of the interpreter and /usr/sbin/sysctl, which probe.py
+            # runs to read the CPU name; signals only to itself. A real probe
+            # child runs on cpu and mps under these (test_native_pilot_profile).
+            self.profile=process.seatbelt_profile(roots,self.job,executables=[
+                *process.interpreter_executables(self.python),Path('/usr/sbin/sysctl')])
             self.profile_revision=hashlib.sha256(self.profile.encode()).hexdigest()
-            profile=self.job/'profile.sb';profile.write_text(self.profile)
-            self.process=subprocess.Popen(['/usr/bin/sandbox-exec','-f',str(profile),str(self.python),'-I',
+            # Recorded; passed inline (-p) so nothing is re-read from disk.
+            (self.job/'profile.sb').write_text(self.profile)
+            self.process=subprocess.Popen(['/usr/bin/sandbox-exec','-p',self.profile,str(self.python),'-I',
                 str(ROOT/PROBE_PATH),str(self.job),device],cwd=self.job,env=process.runtime_environment(self.job),
                 stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,bufsize=0)
             self.creation_time=psutil.Process(self.process.pid).create_time();self._start_watchdog()

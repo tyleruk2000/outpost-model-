@@ -102,6 +102,7 @@ def execution_for(binding):
     checked.runtime = RuntimeInventory(python, ((str(python), hashlib.sha256(raw).hexdigest(), len(raw)),), 'f' * 64)
     checked.source_inventory = tuple(sorted(inventory.items()))
     checked.operation_revision = binding.operation_revision
+    checked.weights_verified = False
     checked.recheck = lambda: None
     return checked
 
@@ -270,8 +271,14 @@ def test_real_entrypoint_starts_sandboxed_probes_and_closes(service, tmp_path, m
         assert backend.launch_state == 'launched' and set(backend.probe.values()) <= {1, 13}
         assert (job.path / 'outside-sentinel').read_bytes() == backend.__class__.__init__.__globals__['SENTINEL_BYTES']
         assert backend.command('close', {})['bytes'] > 0
+        # The plan and the durable marker both record the execution's mode.
+        plan = json.loads((Path(native.files.path) / 'launch-plan.json').read_bytes())
+        marker = json.loads((job.path / 'prepare-train-launch.json').read_bytes())
+        assert plan['reads_weights'] is False and plan['weights_verified'] is job.execution.weights_verified
+        assert marker['weights_verified'] is plan['weights_verified']
         settle(job, native)
         assert not (job.path / 'outside-sentinel').exists()
+
         result = read_ledger(job.path, job.binding.operation, require_admission=True)
         assert result['outcome'] == 'failed' and result['roles_settled'] == 1
         receipt = (Path(job.child.native_owners[0].files.path) / 'supervisor.json').read_bytes()

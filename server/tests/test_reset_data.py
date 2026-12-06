@@ -260,3 +260,17 @@ def test_reset_removes_archived_qwen_preparations(lab):
     result = reset(lab)
     assert result.status_code == 200, result.text
     assert not (lab.data_dir / "qwen-prepare-archive").exists()
+
+
+def test_reset_preview_names_what_the_qwen_archive_holds_and_counts_it(lab):
+    """The archive keeps each preparation's output, which holds token IDs made
+    from private rows, so the preview must say so and count them."""
+    from modellab.reset_data import COLLECTIONS
+    assert "token IDs made from your private examples" in COLLECTIONS["qwen-prepare-archive"]
+    root = lab.data_dir / "qwen-prepare-archive"
+    for name in ("12345678-1234-4234-8234-123456789abc", "22345678-1234-4234-8234-123456789abc"):
+        (root / name / ("qwen-worker-" + "a" * 32) / "output").mkdir(parents=True)
+    (root / "not-an-operation").mkdir()
+    (root / "32345678-1234-4234-8234-123456789abc").write_text("not a folder")
+    entries = {entry["path"]: entry for entry in lab.client.get("/api/settings/reset-preview").json()["entries"]}
+    assert entries["qwen-prepare-archive"]["count"] == 2
