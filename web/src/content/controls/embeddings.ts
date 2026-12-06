@@ -19,7 +19,7 @@ const VIEW_ONLY = "It changes only what is shown; nothing is saved or started.";
 const SCRATCH = "server/modellab/embeddings/scratch_inspect.py";
 const MINILM = "server/modellab/embeddings/minilm_routes.py";
 const G = "web/src/features/embeddings/GradingEditor.tsx";
-const NO_DELETE = "The lab has no button that deletes a saved corpus version; its file stays in the lab data folder.";
+const NO_DELETE = "Delete a saved corpus on Storage (Embedding corpora) after a preview; a corpus a run was trained on is kept while that run exists.";
 
 export const embeddingsControls = {
   // Grading in the browser (`/embeddings/:bundleId?view=grade`)
@@ -965,7 +965,7 @@ export const embeddingsControls = {
     kind: "action",
     label: "Save FP32 inference export",
     does: "Asks the local MiniLM worker to write this checkpoint as checked FP32 inference files in a new folder under minilm-exports in the lab data folder.",
-    undo: "No button deletes it; the folder stays in the lab data folder. Saving the same checkpoint again is refused as already saved.",
+    undo: "The export stays until you delete it on Storage (MiniLM exports, ONNX comparisons and older reports) after a preview. Saving the same checkpoint again is refused as already saved.",
     connectsOut: false,
     source: `${MINILM} export_saved, _export_for_step`,
   },
@@ -991,7 +991,7 @@ export const embeddingsControls = {
     kind: "action",
     label: "Check saved export in the worker",
     does: "Writes FP32 and q8 ONNX graphs of this checkpoint and runs the unchanged Outpost worker on them in a private copy under macOS sandbox-exec with networking disabled, then saves the comparison under minilm-exports.",
-    undo: "If this checkpoint has no FP32 inference export yet, it also saves one under minilm-exports. No button deletes that export or the saved comparison; both stay in the lab data folder, and the comparison is reopened instead of rebuilt.",
+    undo: "If this checkpoint has no FP32 inference export yet, it also saves one under minilm-exports. Each of them can be deleted on Storage (MiniLM exports, ONNX comparisons and older reports) after a preview; until then the comparison is reopened instead of rebuilt.",
     connectsOut: false,
     source: "server/modellab/embeddings/export_routes.py compare_onnx, _invoke",
   },

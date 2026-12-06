@@ -151,7 +151,7 @@
    "kind": "action",
    "label": "Save as a new version",
    "does": "Checks every question and grade with the corpus's own rules and writes them as a new private version. The version you started from is not changed.",
-   "undo": "Nothing is overwritten: the earlier version stays and stays open. The lab has no button that deletes a saved corpus version; its file stays in the lab data folder.",
+   "undo": "Nothing is overwritten: the earlier version stays and stays open. Delete a saved corpus on Storage (Embedding corpora) after a preview; a corpus a run was trained on is kept while that run exists.",
    "connectsOut": false,
    "source": "server/modellab/embeddings/grading.py save_version; server/modellab/embeddings/corpus.py attach; server/modellab/embeddings/store.py publish"
   },
@@ -193,7 +193,7 @@
    "kind": "action",
    "label": "Open the field-station example",
    "does": "Saves the lab's authored field-station corpus, with its sample passages and graded questions, as a corpus version in the lab data folder, then opens it. Saving it again reuses the identical file.",
-   "undo": "The lab has no button that deletes a saved corpus version; its file stays in the lab data folder.",
+   "undo": "Delete a saved corpus on Storage (Embedding corpora) after a preview; a corpus a run was trained on is kept while that run exists.",
    "connectsOut": false,
    "source": "server/modellab/embeddings/routes.py authored; server/modellab/embeddings/store.py publish"
   },
@@ -266,7 +266,7 @@
    "kind": "action",
    "label": "Save corpus",
    "does": "Reads the sources again and saves them as a corpus version in the lab data folder, only if they still make exactly the previewed corpus; otherwise it asks you to preview again. Then it opens the version.",
-   "undo": "The lab has no button that deletes a saved corpus version; its file stays in the lab data folder. Saving identical content again reuses the same version.",
+   "undo": "Delete a saved corpus on Storage (Embedding corpora) after a preview; a corpus a run was trained on is kept while that run exists. Saving identical content again reuses the same version.",
    "connectsOut": false,
    "source": "server/modellab/embeddings/routes.py prepare; server/modellab/embeddings/store.py prepare, publish"
   },
@@ -295,7 +295,7 @@
    "kind": "action",
    "label": "Import selected file",
    "does": "Sends the file to the lab, which checks every record and saves it as a corpus version in the lab data folder, then opens it.",
-   "undo": "The lab has no button that deletes a saved corpus version; its file stays in the lab data folder.",
+   "undo": "Delete a saved corpus on Storage (Embedding corpora) after a preview; a corpus a run was trained on is kept while that run exists.",
    "connectsOut": false,
    "source": "web/src/features/embeddings/Catalogue.tsx ImportForm; server/modellab/embeddings/store.py import_jsonl"
   },
@@ -1196,7 +1196,7 @@
    "kind": "action",
    "label": "Save FP32 inference export",
    "does": "Asks the local MiniLM worker to write this checkpoint as checked FP32 inference files in a new folder under minilm-exports in the lab data folder.",
-   "undo": "No button deletes it; the folder stays in the lab data folder. Saving the same checkpoint again is refused as already saved.",
+   "undo": "The export stays until you delete it on Storage (MiniLM exports, ONNX comparisons and older reports) after a preview. Saving the same checkpoint again is refused as already saved.",
    "connectsOut": false,
    "source": "server/modellab/embeddings/minilm_routes.py export_saved, _export_for_step"
   },
@@ -1228,7 +1228,7 @@
    "kind": "action",
    "label": "Check saved export in the worker",
    "does": "Writes FP32 and q8 ONNX graphs of this checkpoint and runs the unchanged Outpost worker on them in a private copy under macOS sandbox-exec with networking disabled, then saves the comparison under minilm-exports.",
-   "undo": "If this checkpoint has no FP32 inference export yet, it also saves one under minilm-exports. No button deletes that export or the saved comparison; both stay in the lab data folder, and the comparison is reopened instead of rebuilt.",
+   "undo": "If this checkpoint has no FP32 inference export yet, it also saves one under minilm-exports. Each of them can be deleted on Storage (MiniLM exports, ONNX comparisons and older reports) after a preview; until then the comparison is reopened instead of rebuilt.",
    "connectsOut": false,
    "source": "server/modellab/embeddings/export_routes.py compare_onnx, _invoke"
   },

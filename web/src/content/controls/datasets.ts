@@ -728,7 +728,7 @@ export const datasetsSourceControls = {
     kind: "action",
     label: "Save snapshot",
     does: "Reads every file of the ZIP on the lab computer and records it as the next numbered snapshot of the collection: titles, Notion page ids, parent pages, sizes, SHA-256 hashes and the text of each page and database. If nothing differs from the latest snapshot, no new one is made.",
-    undo: "A snapshot is never changed or removed by the lab. Reset the lab's data on Settings to remove all collections.",
+    undo: "A snapshot is never changed by the lab. One snapshot can be deleted on Storage (Notes snapshots) after a preview, unless a dataset was made from it; resetting the lab's data on Settings removes all collections.",
     connectsOut: false,
     source: "server/modellab/datasets/notes_snapshots.py take_snapshot",
   },
