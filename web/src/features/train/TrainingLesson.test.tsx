@@ -65,6 +65,8 @@ function routes(overrides: FakeRoutes = {}): FakeRoutes {
     [`${RUN_URL}/metrics`]: { body: metrics },
     [`${RUN_URL}/hardware`]: { body: [] },
     [`/api/tokenisers/${TOK}`]: { body: tokeniser },
+    // The loss explanation, drawn under the loss chart, shows its code excerpt.
+    "/api/source/loss": { body: { name: "loss", file: "server/modellab/model/gpt.py", start_line: 1, code: "# loss" } },
     ...overrides,
   };
 }
@@ -155,13 +157,16 @@ it("presents step-zero loss and sample in the dashboard even if no updates took 
     [RUN_URL]: { body: run({ status: "stopped", step: 0, checkpoints: [0] }) },
     [`${RUN_URL}/metrics`]: { body: { steps: [], evals: [metrics.evals[0]] } },
   }));
-  view(`/runs/${RUN}`);
+  // Samples is a tile of the run page; the address opens it.
+  view(`/runs/${RUN}#samples`);
   expect(await screen.findByRole("heading", { name: "From saved starting weights to trained weights" })).toBeInTheDocument();
   expect(await screen.findByRole("region", { name: /^Loss$/ })).toBeInTheDocument();
   expect(screen.getByRole("region", { name: /^Samples$/ })).toHaveTextContent("sample at 0");
   expect(comparison()).toBeDisabled();
   expect(form()).toHaveTextContent("Only one checkpoint is saved.");
-  expect(screen.queryByRole("region", { name: "Speed and gradient norm" })).toBeNull();
+  // With no update recorded, neither the speed nor the gradient norm is drawn.
+  expect(screen.queryByRole("region", { name: "Speed" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Gradient norm" })).toBeNull();
 });
 
 it("keeps legacy bare markers in the ordinary dashboard and labels the actual earliest saved step", async () => {
