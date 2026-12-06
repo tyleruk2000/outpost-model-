@@ -1815,7 +1815,7 @@ Notes:
 ### Buttons that act
 | Button | Where | What it does in the code (file:line) | Says what it will do | Says if undoable | Connects out? / stated | Notes |
 |---|---|---|---|---|---|---|
-| Use shorter passages for the scratch embedding model | `features/knowledge/Preparation.tsx:60` | client only: sets size 48, overlap 8 (`Preparation.tsx:61`) | Y | – | No | `aria-describedby` → `Preparation.tsx:69` (H3-style note) gives the values and the 64-character reason |
+| Use short passages for small models | `features/knowledge/Preparation.tsx` | client only: sets size 44, overlap 0 (`shortPassages`) | Y | – | No | `aria-describedby` → `Preparation.tsx:69` (H3-style note) gives the values and the 64-character reason |
 | Preview document snapshot | `features/knowledge/Preparation.tsx:70` | POST `/api/knowledge/preview` → `knowledge/routes.py:61` → `service.py:167` `read_snapshot`, saves nothing | P | – | No | the label only; that it saves nothing is not said here |
 | Save document snapshot | `features/knowledge/Preparation.tsx:72` | POST `/prepare` → `knowledge/routes.py:67` → `service.py:174` job; refuses if digest changed (`service.py:178`) | P | N | No | deletion exists under Saved evidence, not mentioned here |
 

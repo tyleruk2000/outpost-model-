@@ -13,6 +13,10 @@ const boundary: Record<Chunk["boundary"], string> = {
   paragraph: "Paragraph break", whitespace: "Whitespace", hard_limit: "Size limit", record_end: "End of record",
 };
 
+/** Measured on the built-in sample (server/modellab/datasets/sample.txt): 44/0 makes 480 chunks; 42/0 makes 506,
+ * 41/0 and anything with overlap below 44 characters passes the 512-chunk limit (server/modellab/knowledge/limits.py). */
+export const shortPassages = { size: 44, overlap: 0, sampleChunks: 480 } as const;
+
 type Props = {
   snapshot?: Snapshot | undefined; preparationJob?: JobStatus | undefined; waiting: boolean; level: Level; busy: boolean;
   onJob: (job: JobStatus) => void;
@@ -70,8 +74,8 @@ export function Preparation({ snapshot, preparationJob, waiting, level, busy, on
           <div className="explained">
             <button className="button button--small kb-field-action" type="button" {...shortPreset.control} data-action="knowledge.prepare.short_preset"
               aria-describedby={`${shortPreset.help.describedId} ${shortPresetHelp}`} onClick={() => {
-                setSize("48"); setOverlap("8"); preview.reset(); save.reset();
-              }}>Use shorter passages for the scratch embedding model</button>
+                setSize(String(shortPassages.size)); setOverlap(String(shortPassages.overlap)); preview.reset(); save.reset();
+              }}>Use short passages for small models</button>
             <ControlHelp {...shortPreset.help} />
           </div>
         </fieldset>
@@ -82,7 +86,7 @@ export function Preparation({ snapshot, preparationJob, waiting, level, busy, on
           </label>}
         </Explained>}
         <p className="section__note">A chunk is a passage search can return. The lab cuts near paragraph or word breaks and repeats some characters across a cut so nearby words stay together. Overlap can be up to half the chunk size.</p>
-        <p id={shortPresetHelp} className="section__note">The shorter preset uses 48 characters per chunk with 8 characters repeated across cuts. The scratch embedding model reads up to 64 characters from each passage.</p>
+        <p id={shortPresetHelp} className="section__note">The short preset uses {shortPassages.size} characters per chunk with no overlap. On the built-in sample it makes {shortPassages.sampleChunks} passages, inside the 512 limit. Each passage fits in the 64 characters the scratch embedding model reads, and leaves room for a short question in a 64-token Tiny GPT that uses a character tokeniser.</p>
         <div className="kb-actions"><Explained action="knowledge.prepare.preview">
           {control => <button {...control} className="button" disabled={!valid || busy || preview.isPending || save.isPending}>
             Preview document snapshot</button>}

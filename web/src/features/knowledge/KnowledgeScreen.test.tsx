@@ -99,17 +99,31 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   expect(requestBody(posts[5]?.[1])).toEqual({ ...requestBody(posts[4]?.[1]), expected_prompt_digest: preview.digest });
 });
 
-it("explains the small embedding model preset in characters before preparing anything", async () => {
+it("offers a measured short-passage preset that fits small models, in characters, before preparing anything", async () => {
   const user = userEvent.setup();
   const net = mount();
   await screen.findByLabelText("Ready dataset");
-  const preset = button("Use shorter passages for the scratch embedding model");
-  expect(preset).toHaveAccessibleDescription(/48 characters.*8.*up to 64/);
+  const preset = button("Use short passages for small models");
+  expect(preset).toHaveAccessibleDescription(/44 characters.*no overlap.*built-in sample.*480 passages.*512.*64 characters.*64-token/);
   await user.click(preset);
-  expect(screen.getByLabelText("Chunk size (characters)")).toHaveValue(48);
-  expect(screen.getByLabelText("Overlap (characters)")).toHaveValue(8);
+  expect(screen.getByLabelText("Chunk size (characters)")).toHaveValue(44);
+  expect(screen.getByLabelText("Overlap (characters)")).toHaveValue(0);
   expect(screen.getByText(/512 KiB.*128 records.*512 passages/)).toBeVisible();
   expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+});
+
+it("says why a passage must fit a small answer model's window as soon as the model is pinned", async () => {
+  const user = userEvent.setup();
+  mount({ ["POST " + base + "/models/pin"]: { body: { ...model, revision: digest, architecture: { block_size: 64 } } } },
+    "/knowledge/searches/" + ids.search);
+  await user.click(await screen.findByRole("button", { name: /Build model input stage/ }));
+  await user.selectOptions(await screen.findByLabelText("Answer model run"), model.run_id);
+  await user.selectOptions(screen.getByLabelText("Answer model saved step"), "0");
+  await user.click(button("Pin answer model"));
+  const note = await screen.findByText(/^This model reads 64 tokens at a time/);
+  expect(note).toHaveTextContent("This model reads 64 tokens at a time: its context window. A passage can help only if all of it is inside the window when the model predicts the first reply token.");
+  expect(screen.getByText(/^With a character tokeniser/)).toHaveTextContent(
+    "With a character tokeniser one token is one character, so the passage, the question and the labels around them must fit in 64 characters. Prepare with “Use short passages for small models”, find 1 passage, keep the question to a few words and choose Keep newest tokens when full.");
 });
 
 it("says with the real counts how much of a long RAG input the context window cut, and what to compare the replies with", async () => {

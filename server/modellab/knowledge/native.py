@@ -27,8 +27,12 @@ def _arm(name, question, chunks, ready, capacity, output, policy):
     accepted, omitted = [], []
     if policy == "require_fit":
         empty, _ = assemble_text(question, [])
-        if len(frozen.encode(empty)) + output > capacity:
-            raise _problem("knowledge_context_small", "The question and reply budget do not fit this model's context.")
+        needed = len(frozen.encode(empty)) + output
+        if needed > capacity:
+            raise _problem("knowledge_context_small",
+                           f"The question and reply budget do not fit this model's context. The instructions, question and "
+                           f"labels with a {output}-token reply need {needed} tokens, but this model reads {capacity}.",
+                           "Choose Keep newest tokens when full, a shorter question or a model with a longer context.")
     for chunk in chunks:
         trial, _ = assemble_text(question, [*accepted, chunk])
         if policy == "require_fit" and len(frozen.encode(trial)) + output > capacity:
@@ -56,8 +60,16 @@ def _arm(name, question, chunks, ready, capacity, output, policy):
                                 "first_window": visibility})
     full = [p["chunk_id"] for p in passage_windows if p["first_window"] == "full"]
     if chunks and not full:
-        raise _problem("knowledge_evidence_outside_window", "No complete passage fits in the model's first input window.",
-                       "Use shorter passages or a shorter question, or choose model-only generation.")
+        detail = ""
+        if passage_windows:
+            # Tokens after the last passage (question and answer labels), and the smallest passage with its label.
+            tail = len(ids) - passage_windows[-1]["token_end"]
+            shortest = min(p["token_end"] - p["token_start"] for p in passage_windows)
+            detail = (f" It reads the newest {capacity} tokens: the question and answer labels after the passages "
+                      f"take {tail}, and the shortest chosen passage needs {shortest}.")
+        raise _problem("knowledge_evidence_outside_window",
+                       "No complete passage fits in the model's first input window." + detail,
+                       "Use shorter passages, one passage or a shorter question, or choose model-only generation.")
     return {"name": name, "text": text, "messages": [], "segments": segments,
             "ids": ids, "decoded_input": frozen.decode(ids),
             "first_window_decoded_input": frozen.decode(ids[window_start:]),
