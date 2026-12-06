@@ -394,7 +394,7 @@
    "down": "Fewer reads. 1 shows a single decision.",
    "defaultValue": "1",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: one piece shows one decision in full.",
-   "range": "1 to 8. The server also refuses a request whose steps would read more than 128 tokens at once or add up to more than 600 million estimated multiply-adds.",
+   "range": "1 to 8. Each step reads up to the model's own context, so after a full 128-token input a model with a longer context reads 129, 130 and so on. The server refuses a request whose steps add up to more than 600 million estimated multiply-adds, or whose record would pass 2 MiB.",
    "term": "Reply budget",
    "notMeasured": "No timing of generation was recorded.",
    "source": "server/modellab/inspect/model_prompt_generation.py prepare (MAX_CONTEXT, MAX_MACS); server/modellab/inspect/model_prompt_types.py MAX_NEW_STEPS"

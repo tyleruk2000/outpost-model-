@@ -11,7 +11,7 @@ from modellab.inspect.model_prompt_forward import (
     PreparedPrompt, PromptCalculation, _encode, _limit, _piece, _problem, _source_incomplete, _values, forward_macs,
 )
 from modellab.inspect.model_prompt_types import (
-    MAX_CONTEXT, MAX_GENERATION_BYTES, MAX_MACS, MAX_STREAM_TOTAL, Decision, GeneratePrompt, GenerationEvidence,
+    MAX_GENERATION_BYTES, MAX_MACS, MAX_STREAM_TOTAL, Decision, GeneratePrompt, GenerationEvidence,
     ObservePrompt, PredictionView, Sample, SampleInterval,
 )
 from modellab.model import sampling
@@ -45,9 +45,10 @@ class GenerationCalculation:
             raise _problem("prompt_top_k_invalid", "Top-k exceeds the size of this vocabulary.",
                            "Use a smaller top-k or use all vocabulary pieces.")
         length = len(plan.retained.ids)
+        # Each step reads up to the model's own context, as Chat does. The input is at most
+        # 128 tokens (`MAX_CONTEXT`), but a later step may read more on a model whose context
+        # is larger; the multiply-add limit and the 2 MiB evidence limit bound it (lab-06k).
         windows = tuple(min(length + index, build.block_size) for index in range(settings.steps))
-        if max(windows) > MAX_CONTEXT:
-            raise _limit("A requested generation step would read more than 128 tokens of this model's native context.")
         if sum(forward_macs(build, window) for window in windows) > MAX_MACS:
             raise _limit("This generation exceeds 600 million estimated multiply-adds.")
         self._plan = plan
