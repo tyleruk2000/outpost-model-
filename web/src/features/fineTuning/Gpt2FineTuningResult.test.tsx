@@ -93,3 +93,17 @@ it('shows a failed run’s message and what to do when the model slot is held', 
  expect(alert).toHaveTextContent(busy.message);expect(alert).toHaveTextContent(busy.hint);
  vi.restoreAllMocks();
 });
+it.each([
+ ['memory while running',{code:'gpt2_memory_stopped',message:'Stopped: free memory fell below 4 GiB. Saved states up to step 21 are kept.',hint:'Close other apps, then Continue.'}],
+ ['memory before opening',{code:'gpt2_memory_not_started',message:'Not started: this needs 8 GiB of free memory and 6.4 GiB is free now.',hint:'Saved states up to step 3 are kept. Close other apps, then Continue.'}],
+ ['storage',{code:'gpt2_storage_stopped',message:'Stopped: free disk space fell below 4 GiB (3.2 GiB free).',hint:'Saved states up to step 5 are kept. Free some space, then Continue.'}],
+ ['the time limit',{code:'gpt2_deadline',message:'Stopped: this attempt reached its 15-minute time limit. Saved states up to step 12 are kept.',hint:'Continue starts a new attempt with a new time limit.'}],
+])('says when %s stopped a run, with its numbers and what to do',async(_,reason)=>{
+ fakeFetch({'/api/runs?read_only=true':{body:[{...run,status:'failed',error:reason}]}});
+ renderWithApp(<Gpt2SavedRun id={run.id}/>);
+ const alert=await screen.findByRole('alert');
+ expect(alert).toHaveTextContent(reason.message);expect(alert).toHaveTextContent(reason.hint);
+ expect(alert).not.toHaveTextContent('available space');
+ expect(screen.getByRole('button',{name:'Read saved states'})).toBeVisible();
+ vi.restoreAllMocks();
+});

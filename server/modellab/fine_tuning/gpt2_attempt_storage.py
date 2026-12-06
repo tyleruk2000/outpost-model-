@@ -86,8 +86,11 @@ class AttemptStorage:
             total=work+saved;temporary=work_temp+saved_temp
             self.peak_job_bytes=max(self.peak_job_bytes,total)
             self.peak_temporary_bytes=max(self.peak_temporary_bytes,temporary)
-            if total+extra_work+extra_saved>JOB_BYTES or temporary+extra_work+extra_saved>TEMPORARY_BYTES:
-                raise ValueError('GPT-2 whole-attempt storage budget exceeded')
+            for measure,used,limit in (('job_bytes',total,JOB_BYTES),('temporary_bytes',temporary,TEMPORARY_BYTES)):
+                if used+extra_work+extra_saved>limit:
+                    error=ValueError('GPT-2 whole-attempt storage budget exceeded')
+                    error.gpt2_reason={'cause':'storage','measure':measure,'limit_bytes':limit,'observed_bytes':used+extra_work+extra_saved}
+                    raise error
             return {'job_bytes':total,'temporary_bytes':temporary,'peak_job_bytes':self.peak_job_bytes,
                     'peak_temporary_bytes':self.peak_temporary_bytes}
 

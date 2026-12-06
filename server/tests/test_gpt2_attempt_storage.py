@@ -168,3 +168,14 @@ def test_storage_refuses_scheduler_root_rebinding_after_capture(owned,tmp_path,f
     if field=='data_dir':lease.worker.data_dir=tmp_path/'other'
     else:lease.worker.store=SimpleNamespace(root=tmp_path/'other'/'runs')
     with pytest.raises(ValueError):budget.check()
+
+def test_budget_refusal_carries_the_measure_and_numbers(owned):
+    budget,operation,_,_=owned;sparse(operation/'prior'/'output',800*MiB)
+    with pytest.raises(ValueError) as caught:budget.check(extra_work=300*MiB)
+    assert caught.value.gpt2_reason=={'cause':'storage','measure':'temporary_bytes','limit_bytes':1024**3,'observed_bytes':1100*MiB}
+
+def test_whole_job_refusal_names_the_job_limit(owned):
+    budget,operation,run,_=owned
+    sparse(operation/'segment'/'model',600*MiB);sparse(run/'checkpoints'/'step_0'/'saved',1500*MiB)
+    with pytest.raises(ValueError) as caught:budget.check()
+    assert caught.value.gpt2_reason=={'cause':'storage','measure':'job_bytes','limit_bytes':2*1024**3,'observed_bytes':2100*MiB}

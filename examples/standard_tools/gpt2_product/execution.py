@@ -49,6 +49,13 @@ def opaque(value):
     return value
 
 
+class SessionDeadline(TimeoutError):
+    """The whole attempt's fixed time budget ran out; the app states its length."""
+    def __init__(self,seconds):
+        super().__init__('Product session deadline')
+        self.gpt2_reason={'cause':'deadline','scope':'attempt','seconds':int(seconds)}
+
+
 @dataclass(frozen=True)
 class SessionBudget:
     session_id: str
@@ -72,7 +79,7 @@ class SessionBudget:
     def check(self,*,now=None):
         now=time.monotonic() if now is None else now
         if self.started_monotonic>now:raise ValueError('Session start is in the future')
-        if now>=self.deadline_monotonic:raise TimeoutError('Product session deadline')
+        if now>=self.deadline_monotonic:raise SessionDeadline(self.deadline_monotonic-self.started_monotonic)
 
     def stage_deadline(self,seconds,*,now=None):
         now=time.monotonic() if now is None else now
