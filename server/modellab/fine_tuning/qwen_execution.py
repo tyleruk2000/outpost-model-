@@ -201,6 +201,12 @@ def open_acceptance(data_dir,identity):
     recorded identity must equal ``identity`` (computed now from the current
     sources and runtime), so a changed checkout refuses rather than reusing an
     intent made for other code.
+
+    Folder identity is the (device, inode) pair. That detects a folder that was
+    swapped while the old one still existed, or moved in from elsewhere, but
+    not one removed and recreated empty in the same place on a file system
+    that reuses the freed inode number at once (ext4 and overlay file systems
+    on Linux do; APFS does not): the recreated folder has the same pair.
     """
     identity=_identity(identity);path=Path(os.path.abspath(data_dir))
     require(path.name=='data' and re.fullmatch('qwen-prepare-acceptance-[A-Za-z0-9_]{1,64}',path.parent.name) is not None)

@@ -44,7 +44,13 @@ def test_a_changed_or_unexpected_lab_refuses(tmp_path, damage):
     elif damage == 'extra':
         (root / 'other').mkdir()
     elif damage == 'replaced_data':
-        os.rmdir(target); target.mkdir(mode=0o700)
+        # Make the new folder before removing the old one, then move it into
+        # place. Removing first lets ext4 (GitHub's Linux runner) hand the freed
+        # inode number straight back, so the "replacement" would be the same
+        # (device, inode) and indistinguishable by any identity check.
+        replacement = root.parent / 'replacement-data'
+        replacement.mkdir(mode=0o700)
+        os.rmdir(target); os.rename(replacement, target)
     else:
         target = root / 'elsewhere'
         target.mkdir(mode=0o700)
