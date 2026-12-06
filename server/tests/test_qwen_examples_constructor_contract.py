@@ -75,7 +75,7 @@ def complete_one(op,cl,role,ordinal):
     plan=launch_plan(op,binding,role)
     launch=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),binding_sha256=digest(binding),role=role,launch_attempted=True,plan_revision=digest(plan),profile_revision=D)
     supervisor=dict(version=1,kind='qwen_examples_prepare',role=role,operation_revision=digest(op),execution=execution(op),
-                    launch_attempted=True,child_exit_confirmed=True,return_code=0,profile_revision=D,plan_revision=digest(plan),commands_completed=True,output_sha256=D)
+                    launch_attempted=True,popen_called=True,child_exit_confirmed=True,return_code=0,profile_revision=D,plan_revision=digest(plan),commands_completed=True,output_sha256=D)
     ended=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),intent_sha256=digest(intent),binding_sha256=digest(binding),
                role=role,outcome='child_exited',constructor_finished=True,launch_attempted=True,return_code=0,
                supervisor_sha256=digest(supervisor),native_lock_released=True,watchdog_joined=True,
@@ -180,4 +180,54 @@ def test_second_child_cannot_follow_failed_first_child():
     ended=records['prepare-train-terminal.json'];ended['return_code']=7;ended['supervisor_sha256']=digest(supervisor)
     records['composite-terminal.json']['roles'][0]['terminal_sha256']=digest(ended)
     records['composite-terminal.json'].update(outcome='failed',preparation_revision=None)
+    with pytest.raises(ValueError):m.validate_ledger(op,records,children)
+
+
+def marked_without_popen():
+    """First role: durable launch marker, Popen never called; second never attempted."""
+    op,records,children=complete()
+    for key in list(records):
+        if key.startswith('prepare-heldout-'):del records[key]
+    del children['qwen-worker-'+'2'*32]
+    name='qwen-worker-'+'1'*32
+    supervisor=children[name]['supervisor']
+    supervisor.update(popen_called=False,child_exit_confirmed=False,return_code=None,commands_completed=False,output_sha256=None)
+    ended=records['prepare-train-terminal.json']
+    ended.update(outcome='marked_without_popen',return_code=None,supervisor_sha256=digest(supervisor))
+    records['composite-terminal.json']['roles']=[dict(role=ROLES[0],outcome='settled',terminal_sha256=digest(ended)),never_attempted()[1]]
+    records['composite-terminal.json'].update(outcome='failed',preparation_revision=None)
+    return op,records,children
+
+
+def _resign(records,children):
+    name='qwen-worker-'+'1'*32
+    ended=records['prepare-train-terminal.json']
+    if children.get(name) and children[name]['supervisor'] is not None:
+        ended['supervisor_sha256']=digest(children[name]['supervisor'])
+    records['composite-terminal.json']['roles'][0]['terminal_sha256']=digest(ended)
+
+
+def test_marked_without_popen_settles_only_with_its_launch_marker():
+    m=api();op,records,children=marked_without_popen()
+    assert m.validate_ledger(op,records,children)==dict(outcome='failed',preparation_revision=None,roles_settled=1)
+    name='qwen-worker-'+'1'*32
+    for mutate in (lambda r,c:r.pop('prepare-train-launch.json'),
+                   lambda r,c:r['prepare-train-terminal.json'].update(return_code=0),
+                   lambda r,c:r['prepare-train-terminal.json'].update(launch_attempted=False),
+                   lambda r,c:c[name]['supervisor'].update(popen_called=True),
+                   lambda r,c:c[name]['supervisor'].update(return_code=0),
+                   lambda r,c:c[name]['supervisor'].update(child_exit_confirmed=True),
+                   lambda r,c:c[name]['supervisor'].update(commands_completed=True),
+                   lambda r,c:c[name]['supervisor'].update(launch_attempted=False),
+                   lambda r,c:c[name].update(supervisor=None),
+                   lambda r,c:c[name].update(plan=None),
+                   lambda r,c:r['composite-terminal.json'].update(outcome='completed',preparation_revision=D)):
+        r=copy.deepcopy(records);c=copy.deepcopy(children);mutate(r,c);_resign(r,c)
+        with pytest.raises(ValueError):m.validate_ledger(op,r,c)
+
+
+def test_exited_child_receipt_must_say_popen_was_called():
+    m=api();op,records,children=complete()
+    children['qwen-worker-'+'1'*32]['supervisor']['popen_called']=False
+    _resign(records,children)
     with pytest.raises(ValueError):m.validate_ledger(op,records,children)

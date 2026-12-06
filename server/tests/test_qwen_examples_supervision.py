@@ -9,6 +9,7 @@ step. No model or tokeniser is opened and nothing is downloaded.
 """
 from contextlib import contextmanager
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -351,3 +352,96 @@ def test_entrypoint_refuses_to_run_unsandboxed(tmp_path):
                                cwd=tmp_path, env={'PATH': '/usr/bin:/bin'}, input=b'', capture_output=True, timeout=30)
     assert completed.returncode == 70 and completed.stdout == b''
     assert outside.read_bytes() == b'unchanged'
+
+
+@needs_macos_sandbox
+def test_deadline_passing_just_after_the_marker_still_settles(service, tmp_path, monkeypatch):
+    """Review M1: nothing fallible runs between the durable marker and Popen.
+
+    The whole-attempt deadline expiring right after the marker no longer
+    strands a marker with no process: the child is started, the expired
+    deadline fails its probe, the group is killed and the role settles.
+    """
+    from modellab.fine_tuning.qwen_custody import ChildOwner
+    real_mark = ChildOwner.mark_launch_attempted
+    def mark_then_expire(self, *args):
+        real_mark(self, *args)
+        object.__setattr__(self.parent.clock, 'started', time.monotonic() - 601)
+    monkeypatch.setattr(ChildOwner, 'mark_launch_attempted', mark_then_expire)
+    with admitted(service, tmp_path, monkeypatch) as job:
+        with pytest.raises(Exception):
+            process.open_preparation(job.child, job.execution, job.files)
+        native = job.child.native_owners[0]
+        assert native.backend.launch_state == 'launched'
+        for _ in range(200):
+            try:
+                native.finish_after_launch()
+                break
+            except CleanupUnconfirmed:
+                assert not native.cleanup_failed
+                time.sleep(0.05)
+        job.child.finish_after_exit()
+        assert job.child.terminal['outcome'] == 'child_exited'
+        # The expired clock refuses publication checks, not the failed terminal.
+        job.composite.finish('failed')
+        assert job.composite.settled()
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_marker_without_popen_settles_as_marked_without_popen(service, tmp_path, monkeypatch):
+    """Review M1: a failure after the marker but before Popen is a known state."""
+    from modellab.fine_tuning.qwen_custody import ChildOwner
+    calls = []
+    real_popen = subprocess.Popen
+    def spy(*args, **kwargs):
+        calls.append(args)
+        return real_popen(*args, **kwargs)
+    monkeypatch.setattr(subprocess, 'Popen', spy)
+    real_mark = ChildOwner.mark_launch_attempted
+    def mark_then_fail(self, *args):
+        real_mark(self, *args)
+        raise TimeoutError('arrived between the marker and Popen')
+    monkeypatch.setattr(ChildOwner, 'mark_launch_attempted', mark_then_fail)
+    with admitted(service, tmp_path, monkeypatch) as job:
+        with pytest.raises(TimeoutError):
+            process.open_preparation(job.child, job.execution, job.files)
+        assert calls == []
+        native = job.child.native_owners[0]
+        assert job.child.launch_attempted and job.child.launch_durable
+        assert native.backend.launch_state == 'none' and native.backend.popen_called is False
+        native.finish_after_launch()
+        job.child.finish_after_exit()
+        terminal = job.child.terminal
+        assert terminal['outcome'] == 'marked_without_popen' and terminal['return_code'] is None
+        assert not job.child.successful
+        receipt = json.loads((job.path / job.child.child['name'] / 'supervisor.json').read_bytes())
+        assert receipt['launch_attempted'] is True and receipt['popen_called'] is False
+        assert receipt['return_code'] is None and receipt['child_exit_confirmed'] is False
+        assert not (job.path / 'outside-sentinel').exists()
+        job.composite.finish('failed')
+        assert job.composite.settled()
+        result = read_ledger(job.path, job.binding.operation, require_admission=True)
+        assert result['outcome'] == 'failed' and result['roles_settled'] == 1
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_popen_raising_after_the_marker_is_never_marked_without_popen(service, tmp_path, monkeypatch):
+    """Review M1 (4): a Popen that itself raises stays unknown, fail closed."""
+    service.expected_unsettled = True
+    def refuse(*args, **kwargs):
+        raise OSError('fork outcome unknown')
+    monkeypatch.setattr(subprocess, 'Popen', refuse)
+    with pytest.raises(RuntimeError):
+        with admitted(service, tmp_path, monkeypatch) as job:
+            with pytest.raises(OSError):
+                process.open_preparation(job.child, job.execution, job.files)
+            native = job.child.native_owners[0]
+            assert native.backend.popen_called is True and native.backend.launch_state == 'unknown'
+            with pytest.raises(RuntimeError, match='native_launch_unknown'):
+                native.finish_after_launch()
+            assert not (job.path / job.child.child['name'] / 'supervisor.json').exists()
+    from modellab.errors import LabError
+    with pytest.raises(LabError):
+        assert_jobs_settled(service.data_dir)

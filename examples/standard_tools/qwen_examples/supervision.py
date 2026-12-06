@@ -7,15 +7,16 @@ temporary module names, so every dependency is imported at the top of this file.
 Order inside the constructor, each step durable or owned before the next:
 take the shared native lock; write the sandbox profile and the launch plan into
 the job folder; place the outside sentinel; recheck current authority; write the
-durable launch marker; recheck again; Popen under ``sandbox-exec`` with the
+durable launch marker (nothing fallible after it); Popen under ``sandbox-exec`` with the
 pinned interpreter in isolated mode; retain the process group and creation time;
 start the watchdog; send ``probe`` and require the sandbox's refusals.
 
 Teardown (``finish``) reaps only our own unreaped child, joins the watchdog,
 closes the pipes, releases the lock and checks no descendant still holds it,
 checks the sentinel was not changed, and only then writes the supervisor
-receipt. A launch whose process handle was never returned is permanently
-unknown: it is never treated as not launched and no PID is guessed or signalled.
+receipt. A marker followed by no Popen call settles as ``marked_without_popen``.
+A Popen call whose process handle was never returned is permanently unknown:
+it is never treated as not launched and no PID is guessed or signalled.
 """
 import fcntl
 import hashlib
@@ -200,6 +201,7 @@ class NativeSupervisor:
         self.owner = owner
         self.constructing = True
         self.launch_state = 'none'  # none | attempted | launched | unknown
+        self.popen_called = False
         self.process = None
         self.creation_time = None
         self.lock_fd = None
@@ -312,16 +314,21 @@ class NativeSupervisor:
         self._place_sentinel()
         self.pass_fds = tuple(fds[role] for role in FD_ROLES)
         _require(len(set(self.pass_fds)) == len(self.pass_fds))
-        owner.check()
-        # Durable intent before action: the marker names this exact plan/profile.
-        child.mark_launch_attempted(self.plan_revision, self.profile_revision)
-        owner.check()
-        self.clock.check()
+        # Every fallible check runs before the durable marker. Between the
+        # marker and Popen nothing can fail except the marker write itself, so
+        # a marker with no process is a recorded state (marked_without_popen),
+        # never an unresolvable one.
         self.writer.recheck()
         _require(self.writer.read_pin('profile.sb') == self.profile
                  and self.writer.read_pin('launch-plan.json') == raw_plan)
+        owner.check()
+        self.clock.check()
+        # Durable intent before action: the marker names this exact plan/profile.
+        child.mark_launch_attempted(self.plan_revision, self.profile_revision)
         with self._lifecycle:
             self.launch_state = 'attempted'
+            # From here a raising Popen may have forked: unknown, fail closed.
+            self.popen_called = True
             try:
                 self.process = subprocess.Popen(
                     self.argv, cwd=str(job), env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -534,6 +541,8 @@ class NativeSupervisor:
         _require(not self.constructing and not self.cleanup_failed)
         if self.process_done:
             return True
+        if self.launch_state == 'none' and not self.popen_called and self.process is None:
+            return self._finish_without_popen()
         if self.launch_state != 'launched':
             raise RuntimeError('native_launch_unknown')
         try:
@@ -572,13 +581,48 @@ class NativeSupervisor:
                           operation_revision=digest(self.child.parent.operation),
                           execution={k: self.child.parent.operation[k]
                                      for k in ('source_revision', 'runtime_revision', 'guard_revision')},
-                          launch_attempted=True, child_exit_confirmed=True, return_code=self.process.returncode,
+                          launch_attempted=True, popen_called=True, child_exit_confirmed=True,
+                          return_code=self.process.returncode,
                           profile_revision=self.profile_revision, plan_revision=self.plan_revision,
                           commands_completed=commands_completed is True and self.close_acknowledged
                           and self.failure is None and self.process.returncode == 0,
                           output_sha256=output_sha256)
             if not record['commands_completed']:
                 record['output_sha256'] = None
+            raw = canonical(record)
+            _require(len(raw) <= 8192)
+            self.writer.write('supervisor.json', raw)
+            self.writer.pin('supervisor.json', raw)
+            self.receipt_raw = raw
+            self.process_done = True
+            return True
+        except BaseException:
+            self.cleanup_failed = True
+            raise
+
+    def _finish_without_popen(self):
+        """The durable marker was written but Popen was never called.
+
+        Only the parent ever held the lock descriptor and no process exists, so
+        releasing the lock, checking the sentinel and recording the receipt is
+        complete settlement. A marker whose own write did not complete stays
+        unknown (fail closed).
+        """
+        child = self.child
+        if not (child.launch_attempted and child.launch_durable and child.launch_record is not None
+                and child.launch_record['plan_revision'] == self.plan_revision
+                and child.launch_record['profile_revision'] == self.profile_revision):
+            raise RuntimeError('native_launch_unknown')
+        try:
+            self._release_lock()
+            self._remove_sentinel()
+            record = dict(version=1, kind=KIND, role=child.role,
+                          operation_revision=digest(child.parent.operation),
+                          execution={k: child.parent.operation[k]
+                                     for k in ('source_revision', 'runtime_revision', 'guard_revision')},
+                          launch_attempted=True, popen_called=False, child_exit_confirmed=False, return_code=None,
+                          profile_revision=self.profile_revision, plan_revision=self.plan_revision,
+                          commands_completed=False, output_sha256=None)
             raw = canonical(record)
             _require(len(raw) <= 8192)
             self.writer.write('supervisor.json', raw)
@@ -634,9 +678,13 @@ class NativeSupervisor:
         self.sentinel_removed = True
 
     def process_settled(self):
-        return (not getattr(self, 'constructing', True) and not getattr(self, 'cleanup_failed', True)
-                and self.process_done and self.reaped and self.watchdog_joined and self.pipes_closed
-                and self.lock_fd is None and self.sentinel_removed and self.receipt_raw is not None)
+        if not (not getattr(self, 'constructing', True) and not getattr(self, 'cleanup_failed', True)
+                and self.process_done and self.lock_fd is None and self.sentinel_removed
+                and self.receipt_raw is not None):
+            return False
+        if not self.popen_called:
+            return self.process is None and self.launch_state == 'none'
+        return self.reaped and self.watchdog_joined and self.pipes_closed
 
     def receipt(self):
         _require(self.process_settled() and not self.ledger_closed)

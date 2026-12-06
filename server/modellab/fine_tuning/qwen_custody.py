@@ -190,11 +190,14 @@ class ChildOwner:
                 and self.binding is not None and not self.launch_attempted and not self.cleanup_failed)
         require(all(type(v) is str and len(v)==64 and set(v)<=set('0123456789abcdef') for v in (plan_revision,profile_revision)))
         # Set before durable write: any partial marker outcome is conservative.
+        # No authority or deadline check runs inside or after the write (they
+        # all ran above, before the flag): after a durable marker the only
+        # possible outcomes are Popen called, or a recorded marked_without_popen.
         self.launch_attempted=True
         record=dict(version=1,owner_id=self.parent.owner_id,claim_sha256=digest(self.parent.claim),
                     binding_sha256=digest(self.binding),role=self.role,launch_attempted=True,
                     plan_revision=plan_revision,profile_revision=profile_revision)
-        self.store.write(self.role+'-launch.json',record,check=self.parent.check_active)
+        self.store.write(self.role+'-launch.json',record)
         self.launch_record=record;self.launch_durable=True
 
     def finish_after_exit(self):
@@ -221,12 +224,19 @@ class ChildOwner:
             require(receipt['role']==self.role and receipt['plan_revision']==self.launch_record['plan_revision']
                     and receipt['profile_revision']==self.launch_record['profile_revision']
                     and receipt['commands_completed'] is native.commands_completed
-                    and receipt['output_sha256']==native.output_sha256)
+                    and receipt['output_sha256']==native.output_sha256 and type(receipt['popen_called']) is bool)
+            if receipt['popen_called']:
+                outcome='child_exited';require(type(receipt['return_code']) is int and receipt['child_exit_confirmed'] is True)
+            else:
+                # The durable marker was written and Popen was never called.
+                outcome='marked_without_popen'
+                require(receipt['return_code'] is None and receipt['child_exit_confirmed'] is False
+                        and receipt['commands_completed'] is False)
             for files in self.files:files.close()
             self.folder.close();self.folder=None
             terminal=dict(version=1,owner_id=self.parent.owner_id,claim_sha256=digest(self.parent.claim),
                 intent_sha256=digest(self.intent),binding_sha256=digest(self.binding),role=self.role,
-                outcome='child_exited',constructor_finished=True,launch_attempted=True,
+                outcome=outcome,constructor_finished=True,launch_attempted=True,
                 return_code=receipt['return_code'],supervisor_sha256=digest(receipt),native_lock_released=True,
                 watchdog_joined=True,work_descriptors_closed=True,ledger_handles_pending=True)
             self.native=None

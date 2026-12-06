@@ -99,16 +99,22 @@ def _child(value):
              and type(value['inode']) is int and value['inode']>0)
 
 
-def _supervisor(value,op,role):
-    _exact(value,('version','kind','role','operation_revision','execution','launch_attempted',
+def _supervisor(value,op,role,popen_called):
+    _exact(value,('version','kind','role','operation_revision','execution','launch_attempted','popen_called',
                   'child_exit_confirmed','return_code','profile_revision','plan_revision','commands_completed','output_sha256'))
     _require(type(value['version']) is int and value['version']==1 and value['kind']==KIND
              and value['role']==role and value['operation_revision']==digest(op)
              and _same(value['execution'],_execution(op)) and value['launch_attempted'] is True
-             and value['child_exit_confirmed'] is True and type(value['return_code']) is int
+             and value['popen_called'] is popen_called
              and _hex(value['profile_revision']) and _hex(value['plan_revision'])
              and type(value['commands_completed']) is bool
              and (value['output_sha256'] is None or _hex(value['output_sha256'])))
+    if popen_called:
+        _require(value['child_exit_confirmed'] is True and type(value['return_code']) is int)
+    else:
+        # Durable marker, Popen never called: no child, no exit, no output.
+        _require(value['child_exit_confirmed'] is False and value['return_code'] is None
+                 and value['commands_completed'] is False and value['output_sha256'] is None)
 
 
 def _role(records,children,op,cl,role,ordinal,summary):
@@ -154,8 +160,10 @@ def _role(records,children,op,cl,role,ordinal,summary):
                  and terminal['return_code'] is None and terminal['supervisor_sha256'] is None
                  and observed['supervisor'] is None)
         return present,child['name'],False
-    _require(terminal['outcome']=='child_exited' and f'{role}-launch.json' in present
-             and terminal['launch_attempted'] is True and type(terminal['return_code']) is int)
+    _require(terminal['outcome'] in ('child_exited','marked_without_popen') and f'{role}-launch.json' in present
+             and terminal['launch_attempted'] is True)
+    popen_called=terminal['outcome']=='child_exited'
+    _require(type(terminal['return_code']) is int if popen_called else terminal['return_code'] is None)
     launch=records[f'{role}-launch.json']
     _exact(launch,('version','owner_id','claim_sha256','binding_sha256','role','launch_attempted','plan_revision','profile_revision'))
     _require(type(launch['version']) is int and launch['version']==1 and launch['owner_id']==cl['owner_id']
@@ -163,12 +171,12 @@ def _role(records,children,op,cl,role,ordinal,summary):
              and launch['role']==role and launch['launch_attempted'] is True
              and plan is not None and launch['plan_revision']==digest(plan)
              and launch['profile_revision']==plan['profile_revision'])
-    _supervisor(observed['supervisor'],op,role)
+    _supervisor(observed['supervisor'],op,role,popen_called)
     _require(terminal['supervisor_sha256']==digest(observed['supervisor'])
              and terminal['return_code']==observed['supervisor']['return_code']
              and observed['supervisor']['plan_revision']==launch['plan_revision']
              and observed['supervisor']['profile_revision']==launch['profile_revision'])
-    return present,child['name'],(terminal['return_code']==0
+    return present,child['name'],(popen_called and terminal['return_code']==0
         and observed['supervisor']['commands_completed'] is True
         and observed['supervisor']['output_sha256'] is not None)
 

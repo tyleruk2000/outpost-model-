@@ -34,7 +34,7 @@
   "server/modellab/fine_tuning/gpt2_services.py": "3546f86123cb91326b43a750692ec62761baaa773b35a2dc188a5bd873385b1e",
   "server/modellab/fine_tuning/gpt2_training.py": "e1c4121ebffccebac34a8b64c0fb52419c84ffdf19660f7fd779d358337182b5",
   "server/modellab/fine_tuning/qwen_admission.py": "cf4c0463dc5f604119c0b14e2ce2ec52bfd451cb1576b27e768177e464fa0c78",
-  "server/modellab/fine_tuning/qwen_constructor.py": "b66ddc91521e65c9fdefea925db7850cac949d1d27856d7e57d6a0aefc79e279",
+  "server/modellab/fine_tuning/qwen_constructor.py": "de7f7a230ba030364fc5578e63a017ee84357ec3398604cd54ad958db5e13a4c",
   "server/modellab/fine_tuning/qwen_contracts.py": "3bee1f616d0521c9206777034c9a2c8cb8f01a74b19d12d76fcd1f0873e658e1",
   "server/modellab/fine_tuning/qwen_launch.py": "54900f407ef4780bb31bed8641077ae5cbc820047d1cacb714d146ccd882063a",
   "server/modellab/fine_tuning/qwen_ledger_io.py": "2756211d42c85c4a6bdee78f1338b6cc76ab676621961278045b66411e69e038",
