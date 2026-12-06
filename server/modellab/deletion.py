@@ -208,7 +208,8 @@ class Kind:
     - `listing(state, item_id)` returns the items one deletion of `item_id` removes, in
       the order to remove them (what depends on the record first), with `used_by` filled
       in from the lab's provenance records. It raises a 404 `LabError` for an unknown id.
-    - `working(state, item_id)` says in words what is working on it now, or None.
+    - `working(state, item_id)` says what is working on it now, as a clause that starts
+      a sentence ("A search is reading it"), or None.
     - `lock(state)` is a feature lock held while the listing is re-read and removed, so
       the feature cannot start using the record in between.
     - `catalogue(state)` optionally lists the records of this kind, for pages that have
@@ -277,7 +278,7 @@ def confirm(state: Any, name: str, item_id: str, token: str) -> dict:
     with _LOCK, (kind.lock(state) if kind.lock else nullcontext()):
         working = kind.working(state, item_id)
         if working:
-            raise LabError("deletion_busy", f"This {kind.noun} is in use: {working}.",
+            raise LabError("deletion_busy", f"{working}, so this {kind.noun} cannot be deleted now.",
                            "Wait for that to finish, then preview the deletion again.", status=409)
         items = _measured(state, kind, item_id)
         check(f"{name}/{item_id}", _listing(items), token, _stale(kind))

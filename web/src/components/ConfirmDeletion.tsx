@@ -49,7 +49,7 @@ export interface DeletionPreview {
   files?: number | null;
   /** Saved records that use the whole of what is listed, not one item, in words. */
   used_by?: string[];
-  /** Work running on it now, in words; the delete is refused until it ends. */
+  /** Work running on it now, as a clause ("A search is reading it"); the delete is refused until it ends. */
   working?: string | null;
   token?: string;
 }
@@ -171,7 +171,7 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
   // Only a listing whose items say what uses each one has the "Still used by" column.
   const perItemUsers = preview?.items.some(item => item.used_by !== undefined) ?? false;
   const heldBack = !preview ? null : preview.items.length === 0 ? (emptyText ?? "Nothing to delete: it is already gone.")
-    : preview.working ? `This cannot be deleted now: ${preview.working}. Wait for that to finish, then preview again.`
+    : preview.working ? `${preview.working}, so this cannot be deleted now. Wait for that to finish, then preview again.`
     : users.length > 0 ? `Still used by ${users.join(", ")}. ${users.length === 1 ? "It points" : "They point"} at what is listed as evidence and would break without it, so it cannot be deleted until ${users.length === 1 ? "that is" : "those are"} deleted. Or keep it.`
     : null;
 

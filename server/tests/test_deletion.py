@@ -97,10 +97,10 @@ def test_evidence_a_saved_record_points_at_is_refused_with_the_reason(notes):
 def test_nothing_is_deleted_while_work_uses_the_record(notes):
     state, data, _ = notes
     token = deletion.preview(state, "test-notes", "a1")["token"]
-    state.working = "a search is reading it"
+    state.working = "A search is reading it"
     with pytest.raises(LabError) as refused:
         deletion.confirm(state, "test-notes", "a1", token)
-    assert refused.value.code == "deletion_busy" and "a search is reading it" in refused.value.message
+    assert refused.value.code == "deletion_busy" and refused.value.message == "A search is reading it, so this note cannot be deleted now."
     assert (data / "notes" / "a1").exists()
 
 

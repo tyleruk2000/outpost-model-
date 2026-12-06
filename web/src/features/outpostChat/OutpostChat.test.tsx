@@ -227,7 +227,8 @@ it("compare: says who graded, the run order, the cache and loading, and deletes 
   expect(requests.mock.calls.some(([url]) => String(url).includes("delete"))).toBe(false);
   await userEvent.click(screen.getByRole("button", { name: "Preview deleting this comparison" }));
   expect(await screen.findByRole("heading", { name: "Delete this comparison?" })).toBeVisible();
-  expect(screen.getByText(/its 4 replies, your grades and the exact requests and responses kept for it \(20 KiB\)/)).toBeVisible();
+  expect(screen.getByText(/its 4 replies, your grades and the exact requests and responses kept for it\./)).toBeVisible();
+  expect(screen.getByRole("cell", { name: "20 kB" })).toBeVisible();
   expect(requests.mock.calls.some(([url, init]) => String(url).endsWith("/delete") && init?.method === "POST")).toBe(false);
   expectEveryControlExplained();
   await userEvent.click(screen.getByRole("button", { name: "Delete comparison" }));

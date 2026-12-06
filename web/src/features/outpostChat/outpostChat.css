@@ -64,8 +64,6 @@
 .oc-same { display: grid; gap: var(--space-2); }
 .oc-same dt { font-weight: var(--weight-medium); }
 .oc-same dd { margin: 0 0 var(--space-2); color: var(--ink-2); max-inline-size: var(--measure); }
-.oc-delete { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--line-width) solid var(--status-danger);
-  background: var(--status-danger-wash); border-radius: var(--radius-md); max-inline-size: var(--measure); }
 .oc-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 /* Phone: every tick box row and chooser is at least the 44 px target. */
 .oc-turns label, .oc-models label, .oc-tick { min-block-size: var(--target-min); }

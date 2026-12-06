@@ -54,9 +54,9 @@ it("keeps the delete button out of reach while a saved record still uses an item
 });
 
 it("holds back while work runs on it", async () => {
-  draw({ load: async () => ({ ...preview, working: "a search is reading it" }) });
+  draw({ load: async () => ({ ...preview, working: "A search is reading it" }) });
   await userEvent.click(screen.getByRole("button", { name: "Delete this attempt" }));
-  expect(await screen.findByText(/This cannot be deleted now: a search is reading it/)).toBeVisible();
+  expect(await screen.findByText(/^A search is reading it, so this cannot be deleted now\./)).toBeVisible();
   expect(screen.getByRole("button", { name: "Delete what is listed" })).toBeDisabled();
 });
 
