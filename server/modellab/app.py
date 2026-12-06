@@ -67,6 +67,7 @@ from modellab.classic.service import ClassicService
 from modellab.ngram import routes as ngram_routes
 from modellab.ngram.service import NgramService
 from modellab.openai import routes as openai_routes
+from modellab import limits_routes
 from modellab.snippets import routes as snippets_routes
 from modellab.source import excerpts
 from modellab.source import routes as source_routes
@@ -433,6 +434,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(chat_routes.router)
     app.include_router(source_routes.router)
     app.include_router(snippets_routes.router)
+    app.include_router(limits_routes.router)
     app.include_router(settings.router)
     app.include_router(reset_data.router)
     app.include_router(storage_routes.router)
