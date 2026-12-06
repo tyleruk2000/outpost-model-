@@ -656,6 +656,8 @@ test("keeps the courses, a lesson's steps, feedback, live views, review and the 
   await check("a step with the next-token chances");
   await page.goto(`${course}/next-token?step=3`);
   await main.getByRole("textbox", { name: "Your prediction", exact: true }).fill("dark");
+  // The button waits for the lab's runs and tokenisers to load; Enter before then does nothing.
+  await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
   await main.getByRole("textbox", { name: "Your prediction", exact: true }).press("Enter");
   await expect(main.getByRole("group", { name: /^Your guess|^Your model's pieces/ })).toBeVisible();
   await check("a prediction set beside the model's chances");

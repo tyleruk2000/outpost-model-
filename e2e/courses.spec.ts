@@ -169,6 +169,8 @@ test("the live views and a prediction read the learner's own model", async ({ pa
   await page.goto(`/courses/${COURSE}/next-token?step=3`);
   const guess = main.getByRole("textbox", { name: "Your prediction", exact: true });
   await guess.fill("d");
+  // The button waits for the lab's runs and tokenisers to load; Enter before then does nothing.
+  await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
   await guess.press("Enter");
   const reveal = main.getByRole("group", { name: /^Your guess|^Your model's pieces/ });
   await expect(reveal).toBeFocused();
