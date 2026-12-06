@@ -227,3 +227,22 @@ it("selects an actual attention connection without retagging the lookup, then re
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Calculate position 0 using these IDs" })));
   expect(read.mock.calls[1]?.[1]).toMatchObject({ position: 0, input: { kind: "ids", ids: [0, 1] } });
 });
+
+it("works the selected position's softmax and loss through with the readout's own numbers", async () => {
+  const a: Piece = { id: 0, text: "a", kind: "piece", bytes_hex: null };
+  const b: Piece = { id: 1, text: "b", kind: "piece", bytes_hex: null };
+  const base = evidence(a);
+  const observation: PromptObservation = {
+    ...base,
+    input: { ...base.input, ids: [0, 1], pieces: [a, b], total: 2, position: 0 },
+    primary: { ...base.primary, evidence: { kind: "prediction", logits: [0, Math.log(3)], probabilities: [0.25, 0.75], top: [b, a] } },
+    candidates: { ids: [1, 0], pieces: [b, a], primary_omitted_mass: 0, comparison_omitted_mass: null },
+  };
+  panel(() => Promise.resolve(observation));
+  await submit();
+  const worked = screen.getByRole("heading", { name: "Worked example with these numbers" }).parentElement!;
+  expect(worked).toHaveTextContent("In your text the piece after position 0 is b (ID 1).");
+  expect(worked).toHaveTextContent("Its score (logit) is 1.0986.");
+  expect(worked).toHaveTextContent("e1.0986 = 3 · total over all IDs = 4 · 3 ÷ 4 = 75%");
+  expect(worked).toHaveTextContent("Training on this text would score this guess as −ln(0.75) = 0.28768 nats of loss.");
+});

@@ -197,3 +197,23 @@
 .prompt-percentages [aria-pressed="true"] {
   outline: 2px solid var(--accent);
 }
+
+.prompt-worked {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.prompt-worked h4,
+.prompt-worked p {
+  margin: 0;
+}
+
+.prompt-worked__sum {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}

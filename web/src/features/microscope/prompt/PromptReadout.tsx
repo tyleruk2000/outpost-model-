@@ -56,6 +56,41 @@ function Embedding({ arm, position: inputPosition, label }: { arm: EvidenceArm; 
   </details>;
 }
 
+/**
+ * The softmax and loss for one ID, with this readout's own numbers, so a reader can check them by hand.
+ * Probabilities come from the server's softmax (inspect/model_prompt_forward.py); training's loss for a
+ * position is cross-entropy, −ln of the target's probability (model/gpt.py).
+ */
+function WorkedChance({ observation }: { observation: PromptObservation }) {
+  const evidence = observation.primary.evidence;
+  if (evidence.kind !== "prediction") return null;
+  const { logits, probabilities } = evidence;
+  const { ids, pieces, position } = observation.input;
+  const next = position + 1 < ids.length ? pieces[position + 1] : undefined;
+  const best = logits.reduce((top, value, id) => value > logits[top]! ? id : top, 0);
+  const id = next?.id ?? best;
+  const largest = logits[best]!;
+  const shift = largest < 30 ? 0 : largest;
+  const raised = Math.exp(logits[id]! - shift);
+  const total = logits.reduce((sum, value) => sum + Math.exp(value - shift), 0);
+  const chance = probabilities[id]!;
+  const piece = <code>{visibleText((next ?? observation.candidates?.pieces.find(item => item.id === id))?.text ?? "")}</code>;
+  const power = (value: number) => shift ? <>e<sup>{compact(value)} − {compact(shift)}</sup></> : <>e<sup>{compact(value)}</sup></>;
+  return <div className="prompt-worked">
+    <h4>Worked example with these numbers</h4>
+    <p>{next ? <>In your text the piece after position {position} is {piece} (ID {id}).</>
+      : <>Position {position} is the last one, so there is no real next piece here. Take the highest-scoring ID, {piece} (ID {id}).</>}
+      {" "}Its score (logit) is {compact(logits[id]!)}. Softmax turns every score into a chance: raise e to the score, then divide
+      {" "}by the same for all {logits.length} IDs added up.</p>
+    <p className="prompt-worked__sum">{power(logits[id]!)} = {compact(raised)} · total over all IDs = {compact(total)} ·
+      {" "}{compact(raised)} ÷ {compact(total)} = {mass(raised / total)}</p>
+    {shift > 0 && <p>The largest score is taken away from every score first, which keeps the numbers small and leaves each chance the same.</p>}
+    <p>{next ? "Training on this text would score this guess" : "If it were the real next piece, training would score the guess"}
+      {" "}as −ln({compact(chance)}) = <strong>{compact(-Math.log(chance))}</strong> nats of loss. A higher chance on the real next piece gives a smaller loss;
+      {" "}a chance of 1 would give 0.</p>
+  </div>;
+}
+
 function Predictions({ observation }: { observation: PromptObservation }) {
   const a = observation.primary.evidence;
   const b = observation.comparison?.evidence;
@@ -84,6 +119,7 @@ function Predictions({ observation }: { observation: PromptObservation }) {
     </ul>
     <p>Probability outside the shown IDs is {mass(candidates.primary_omitted_mass)}
       {candidates.comparison_omitted_mass !== null && ` for A and ${mass(candidates.comparison_omitted_mass)} for B`}.</p>
+    <WorkedChance observation={observation} />
     <details>
       <summary>How the bars are ordered</summary>
       <p>Each saved model contributes its 12 most probable IDs, or its whole vocabulary if it has fewer. For each ID,
