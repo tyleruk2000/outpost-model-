@@ -94,6 +94,8 @@ export function Catalogue() {
       {lane === "authored" && authored.pending && <Loading label="Preparing the field-station example" />}
       {authored.error !== undefined && <ErrorState error={authored.error} retry={() => authored.run(corpusApi.authored)} />}
       <p>A <strong>corpus</strong> holds the passages search can return. The field-station example saves sample passages and graded questions.</p>
+      <p>An embedding here is the list of numbers for a whole question or passage. That is not the same use of the word as
+        a <GlossaryTerm term="Embedding">token embedding</GlossaryTerm>, the row of numbers a GPT looks up for each token.</p>
       <p>Training from scratch starts with fresh weights. Adapting <GlossaryTerm term="MiniLM" />, a small pretrained sentence encoder that runs on this computer, starts from its trained weights and needs separate local setup.</p>
       <Link to={guideHref("docs/embedding-lab.md")}>Read the preparation guide</Link>
     </section>

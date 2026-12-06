@@ -4,7 +4,8 @@
  * pages of its own beneath it (such as `/runs/<id>`).
  */
 
-import { type RouteObject } from "react-router";
+import { replace, type RouteObject } from "react-router";
+import { withoutUnknownParameters } from "../features/microscope/paths";
 import { TokenisersScreen } from "../features/tokenisers/TokenisersScreen";
 import { TrainScreen } from "../features/train/TrainScreen";
 import { Loading } from "../components/StateViews";
@@ -135,6 +136,15 @@ export const appRoutes: RouteObject[] = [
           },
           {
             path: "microscope",
+            // Before any render: an address holding other parameters (say a prompt, token IDs
+            // or consent) is replaced, so they are never committed, pushed or kept in history.
+            loader: ({ request }) => {
+              const url = new URL(request.url);
+              const kept = withoutUnknownParameters(url.searchParams);
+              return kept ? replace(kept.size ? `${url.pathname}?${kept}` : url.pathname) : null;
+            },
+            // Ordinary moves within the microscope have nothing to remove and skip it.
+            shouldRevalidate: ({ nextUrl }) => withoutUnknownParameters(nextUrl.searchParams) !== null,
             lazy: async () => ({ Component: (await import("../features/microscope/MicroscopeScreen")).MicroscopeScreen }),
             HydrateFallback: () => <Loading label="Loading the model microscope" />,
           },
