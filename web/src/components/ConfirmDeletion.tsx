@@ -47,6 +47,8 @@ export interface DeletionPreview {
   items: DeletionItem[];
   bytes: number | null;
   files?: number | null;
+  /** Saved records that use the whole of what is listed, not one item, in words. */
+  used_by?: string[];
   /** Work running on it now, in words; the delete is refused until it ends. */
   working?: string | null;
   token?: string;
@@ -67,7 +69,7 @@ export function serverDeletion(kind: string, id: string) {
   };
 }
 
-const usersOf = (preview: DeletionPreview) => [...new Set(preview.items.flatMap(item => item.used_by ?? []))];
+const usersOf = (preview: DeletionPreview) => [...new Set([...(preview.used_by ?? []), ...preview.items.flatMap(item => item.used_by ?? [])])];
 
 /** "3 files, 12 kB" or "12 kB", or "size unknown". */
 function sizeWords(files: number | null | undefined, bytes: number | null): string {
@@ -96,6 +98,8 @@ export interface ConfirmDeletionProps {
   opener?: (open: () => void, busy: boolean) => ReactNode;
   /** A screen's own delete button: call `remove` to confirm. */
   deleteButton?: (remove: () => void, disabled: boolean, pending: boolean) => ReactNode;
+  /** The words when the preview lists nothing (default: it is already gone). */
+  emptyText?: string;
   /** The words for a deletion the server confirmed. */
   doneText?: (preview: DeletionPreview, result: DeletionResult | unknown) => string;
 }
@@ -103,7 +107,7 @@ export interface ConfirmDeletionProps {
 type Phase = { at: "closed" } | { at: "loading" } | { at: "failed"; error: unknown } | { at: "shown"; preview: DeletionPreview };
 
 export function ConfirmDeletion(props: ConfirmDeletionProps) {
-  const { title, describe, keeps, load, confirm, onDeleted, unavailable, level = 3, opener, deleteButton, doneText } = props;
+  const { title, describe, keeps, load, confirm, onDeleted, unavailable, level = 3, opener, deleteButton, doneText, emptyText } = props;
   const [phase, setPhase] = useState<Phase>({ at: "closed" });
   const [pending, setPending] = useState(false);
   const [removeError, setRemoveError] = useState<unknown>(null);
@@ -164,7 +168,9 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
   };
   const busy = phase.at === "loading" || pending;
   const Heading = level === 4 ? "h4" : "h3";
-  const heldBack = !preview ? null : preview.items.length === 0 ? "Nothing to delete: it is already gone."
+  // Only a listing whose items say what uses each one has the "Still used by" column.
+  const perItemUsers = preview?.items.some(item => item.used_by !== undefined) ?? false;
+  const heldBack = !preview ? null : preview.items.length === 0 ? (emptyText ?? "Nothing to delete: it is already gone.")
     : preview.working ? `This cannot be deleted now: ${preview.working}. Wait for that to finish, then preview again.`
     : users.length > 0 ? `Still used by ${users.join(", ")}. ${users.length === 1 ? "It points" : "They point"} at what is listed as evidence and would break without it, so it cannot be deleted until ${users.length === 1 ? "that is" : "those are"} deleted. Or keep it.`
     : null;
@@ -198,7 +204,7 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
                   <tr>
                     <th scope="col">Item</th>
                     <th scope="col" className="data-table__num">Size</th>
-                    <th scope="col">Still used by</th>
+                    {perItemUsers ? <th scope="col">Still used by</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -209,7 +215,7 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
                         {item.path ? <> <code className="confirm-deletion__path">{item.path}</code></> : null}
                       </th>
                       <td className="data-table__num">{sizeWords(item.files, item.bytes)}</td>
-                      <td>{item.used_by?.length ? item.used_by.join(", ") : "Nothing"}</td>
+                      {perItemUsers ? <td>{item.used_by?.length ? item.used_by.join(", ") : "Nothing"}</td> : null}
                     </tr>
                   ))}
                 </tbody>
@@ -218,7 +224,7 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
                     <tr>
                       <th scope="row">Together</th>
                       <td className="data-table__num">{sizeWords(preview.files, preview.bytes)}</td>
-                      <td />
+                      {perItemUsers ? <td /> : null}
                     </tr>
                   </tfoot>
                 ) : null}
