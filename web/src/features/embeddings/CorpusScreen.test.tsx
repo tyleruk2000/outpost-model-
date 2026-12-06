@@ -62,6 +62,14 @@ describe("embedding corpus preparation", () => {
     expect(idea.compareDocumentPosition(screen.getByRole("region", { name: "Prepare a corpus" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("explains a malformed corpus address in plain words instead of the validation message", async () => {
+    renderCorpus({ [corpus]: { status: 422, body: { error: { code: "invalid_request", message: "bundle_id: String should match pattern" } } } });
+    expect(await screen.findByRole("heading", { name: "Could not open this corpus" })).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent("This address does not name a saved corpus");
+    expect(screen.queryByText(/should match pattern/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Return to saved corpora" })).toHaveAttribute("href", "/embeddings");
+  });
+
   it("shows both training routes and opens the own-data choices by keyboard without sending a write", async () => {
     const user = userEvent.setup();
     const fetch = renderCorpus({}, "/embeddings");

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { ApiError } from "../../api/client";
 import { ContextHelp } from "../../components/ContextHelp";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
@@ -19,7 +20,9 @@ export function Bundle({ id }: { id: string }) {
   if (result.isPending) return <Loading label="Loading the saved corpus" />;
   if (result.isError) return <section className="corpus-panel corpus-stack">
     <BundleHeading>Could not open this corpus</BundleHeading>
-    <ErrorState error={result.error} retry={() => void result.refetch()} />
+    {result.error instanceof ApiError && result.error.status === 422
+      ? <p role="alert">This address does not name a saved corpus: a corpus ID starts with <code>pair_</code> followed by 64 characters from 0–9 and a–f. Open one from the saved corpora instead.</p>
+      : <ErrorState error={result.error} retry={() => void result.refetch()} />}
     <Link to="/embeddings">Return to saved corpora</Link>
   </section>;
   const question = params.get("question") ?? "";
