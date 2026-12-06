@@ -116,7 +116,7 @@ export interface Overview {
   tasks: Task[]; team_task: TeamTask; tools: ToolDefinition[]; verdicts: Record<Verdict, string>;
   patterns: Record<PatternId, { title: string; short: string }>; end_reasons: Record<EndReason, string>;
   react_prompt: string; judge_rubric: string;
-  limits: { repeats: number; context_choices: number[]; num_predict: number; max_calls: number; max_workers: number;
+  limits: { repeats: number; budget: number; context_choices: number[]; num_predict: number; max_calls: number; max_workers: number;
     max_parallel: number; vote_choices: number[]; max_rounds: number; note_chars: number; interrupt_points?: InterruptPoint[] };
   workflows: Record<WorkflowId, { title: string; short: string }>; workflow_tasks: WorkflowTask[];
   routes: Record<string, Route>; router_prompt: string;

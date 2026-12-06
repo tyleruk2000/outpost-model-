@@ -92,12 +92,12 @@ export function SettingsFields({ value, onChange, overview, disabled, budgetLabe
     </Explained>
     {workflow ? <Explained id="agents.workflow.budget">
       {control => <label className="field"><span className="field__label">{budgetLabel}</span>
-        <input {...control} type="number" min={1} max={12} value={value.budget} disabled={disabled}
-          onChange={event => set({ budget: Math.max(1, Math.min(12, Number(event.target.value) || 1)) })} /></label>}
+        <input {...control} type="number" min={1} max={overview.limits.budget} value={value.budget} disabled={disabled}
+          onChange={event => set({ budget: Math.max(1, Math.min(overview.limits.budget, Number(event.target.value) || 1)) })} /></label>}
     </Explained> : <Explained id="agents.run.budget">
       {control => <label className="field"><span className="field__label">{budgetLabel}</span>
-        <input {...control} type="number" min={1} max={12} value={value.budget} disabled={disabled}
-          onChange={event => set({ budget: Math.max(1, Math.min(12, Number(event.target.value) || 1)) })} /></label>}
+        <input {...control} type="number" min={1} max={overview.limits.budget} value={value.budget} disabled={disabled}
+          onChange={event => set({ budget: Math.max(1, Math.min(overview.limits.budget, Number(event.target.value) || 1)) })} /></label>}
     </Explained>}
     <Explained id="agents.run.num_ctx">
       {control => <label className="field"><span className="field__label">Context window (tokens)</span>

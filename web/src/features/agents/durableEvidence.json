@@ -1916,6 +1916,7 @@
  ],
  "limits": {
   "repeats": 5,
+  "budget": 12,
   "context_choices": [
    1024,
    2048,

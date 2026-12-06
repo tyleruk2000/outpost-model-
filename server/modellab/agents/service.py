@@ -20,6 +20,11 @@ from .runner import NUM_PREDICT, PATTERNS, Run, execute
 from .team import finish_team, run_team
 
 MAX_REPEATS = 5
+# The model calls each role (or each named workflow call) may send. The page reads it from
+# the overview's limits, so it is written only here.
+MAX_BUDGET = 12
+# Named difference from Ollama's shared context limit (`generation_limits.py OLLAMA_CONTEXT`,
+# 256 to 32,768): the agents lab offers four sizes within it, so runs can be compared.
 CONTEXT_CHOICES = (1024, 2048, 4096, 8192)
 LISTED = 100
 
@@ -168,7 +173,7 @@ class AgentsLab:
             task = tasks.team_task() if kind == "team" else tasks.task(task_id)
         if kind == "pattern" and pattern not in PATTERNS:
             raise LabError("agents_pattern", "Choose one of the lab's patterns.", status=422)
-        if not 1 <= repeats <= MAX_REPEATS or num_ctx not in CONTEXT_CHOICES or not 1 <= budget <= 12 \
+        if not 1 <= repeats <= MAX_REPEATS or num_ctx not in CONTEXT_CHOICES or not 1 <= budget <= MAX_BUDGET \
                 or overflow not in ("refuse", "cut"):
             raise LabError("agents_settings", "These run settings are outside what the lab allows.", status=422)
         installed = {m["name"]: m for m in self.client.models()["models"]}

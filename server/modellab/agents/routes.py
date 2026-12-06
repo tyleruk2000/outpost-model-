@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import durable, tasks, tools, workflows
 from .runner import END_REASONS, MAX_CALLS, NUM_PREDICT, PATTERNS, react_prompt
-from .service import CONTEXT_CHOICES, LISTED, MAX_REPEATS, AgentsLab
+from .service import CONTEXT_CHOICES, LISTED, MAX_BUDGET, MAX_REPEATS, AgentsLab
 from .team import JUDGE_RUBRIC, MAX_WORKERS
 
 router = APIRouter(prefix="/api/agents")
@@ -30,7 +30,7 @@ class StartRequest(BaseModel):
     judge_model: str | None = Field(default=None, min_length=3, max_length=256)
     repeats: int = Field(ge=1, le=MAX_REPEATS)
     num_ctx: int
-    budget: int = Field(ge=1, le=12)
+    budget: int = Field(ge=1, le=MAX_BUDGET)
     overflow: Literal["refuse", "cut"]
     votes: int = 3
     rounds: int = Field(default=3, ge=1, le=workflows.MAX_ROUNDS)
@@ -62,7 +62,7 @@ def overview(request: Request, runs: Annotated[int, Query(ge=1, le=500)] = LISTE
         "tasks": [{**t, "rule": tasks.describe_rule(t["check"])} for t in tasks.tasks()],
         "team_task": tasks.team_task(), "tools": tools.definitions(), "verdicts": tools.VERDICTS,
         "patterns": PATTERNS, "end_reasons": END_REASONS, "react_prompt": react_prompt(), "judge_rubric": JUDGE_RUBRIC,
-        "limits": {"repeats": MAX_REPEATS, "context_choices": list(CONTEXT_CHOICES), "num_predict": NUM_PREDICT,
+        "limits": {"repeats": MAX_REPEATS, "budget": MAX_BUDGET, "context_choices": list(CONTEXT_CHOICES), "num_predict": NUM_PREDICT,
                    "max_calls": MAX_CALLS, "max_workers": MAX_WORKERS, "max_parallel": workflows.MAX_PARALLEL,
                    "vote_choices": list(workflows.VOTE_CHOICES), "max_rounds": workflows.MAX_ROUNDS,
                    "note_chars": workflows.MAX_NOTE_CHARS, "interrupt_points": list(durable.POINTS)},

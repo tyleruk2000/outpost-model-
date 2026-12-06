@@ -538,3 +538,21 @@ def test_stop_mid_workflow_leaves_a_truthful_record(agents, pattern, task_id, ov
     assert len(fake.chats) == len(record["calls"]) <= 3
     assert all(c["ended_ms"] is not None for c in record["calls"])
     assert record["totals"]["model_calls"] == len(record["calls"])
+
+
+def test_run_limits_are_named_once_and_sit_within_the_shared_ollama_limits(agents):
+    """The calls-per-role maximum is advertised, not written on the page; the context
+    choices and every seed a run or a vote sends are values Ollama's shared limits allow
+    (`generation_limits.py`): the agents lab's narrower choices are a named difference."""
+    from modellab.agents import service
+    from modellab.generation_limits import OLLAMA_CONTEXT, OLLAMA_LIMITS
+    lab, _ = agents
+    limits = lab.client.get("/api/agents").json()["limits"]
+    assert limits["budget"] == service.MAX_BUDGET
+    assert all(OLLAMA_CONTEXT.allows(n) for n in limits["context_choices"])
+    largest_vote_seed = service.MAX_REPEATS * 100 + max(workflows.VOTE_CHOICES)
+    assert OLLAMA_LIMITS.seed.allows(largest_vote_seed)
+    too_many = lab.client.post("/api/agents/runs", json={
+        "kind": "workflow", "task_id": "three-questions", "pattern": "single", "model": "qwen3:0.6b", "digest": DIGEST,
+        "repeats": 1, "num_ctx": 4096, "budget": service.MAX_BUDGET + 1, "overflow": "refuse"})
+    assert too_many.status_code == 422

@@ -268,6 +268,7 @@
 "judge_rubric": "You are a judge. For each numbered question, decide whether the numbered answer below it answers the question correctly and completely. You have no tools and cannot look anything up. Reply only with JSON: {\"verdicts\": [{\"question\": 1, \"correct\": true, \"reason\": \"...\"}]}, one verdict per question.",
 "limits": {
 "repeats": 5,
+"budget": 12,
 "context_choices": [
 1024,
 2048,
