@@ -101,7 +101,8 @@ class Pins:
         RetainedDirectory.__init__(folder,Path(path).parent)
         fd=os.open(Path(path).name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=folder.fd);item[1]=fd
         node=os.fstat(fd)
-        require(stat.S_ISREG(node.st_mode) and node.st_nlink==1 and 0<node.st_size<=limit)
+        # An empty package initialiser is legitimate source; its digest binds it.
+        require(stat.S_ISREG(node.st_mode) and node.st_nlink==1 and 0<=node.st_size<=limit)
         before=stamp(node);raw=os.pread(fd,limit+1,0)
         require(len(raw)==node.st_size and stamp(os.fstat(fd))==before)
         item[2]=(Path(path).name,before);item[3]=hashlib.sha256(raw).hexdigest();self.recheck()

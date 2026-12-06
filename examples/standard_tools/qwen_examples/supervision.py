@@ -399,14 +399,19 @@ class NativeSupervisor:
 
     def _read_reply(self, name):
         stdout = self.process.stdout.fileno()
-        streams = [stdout, self.process.stderr.fileno()] if not self.stderr_closed else [stdout]
+        stderr = self.process.stderr.fileno()
+        # poll, not select: checked executions hold thousands of descriptors,
+        # so pipe numbers can exceed select's FD_SETSIZE.
+        poller = select.poll()
+        poller.register(stdout, select.POLLIN)
+        if not self.stderr_closed:
+            poller.register(stderr, select.POLLIN)
         while b'\n' not in self.buffer:
             with self._state:
                 if self.failure is not None:
                     raise RuntimeError('native_failure')
             self.clock.check()
-            ready, _, _ = select.select(streams, [], [], 0.125)
-            for fd in ready:
+            for fd, _ in poller.poll(125):
                 block = os.read(fd, 65536)
                 if fd == stdout:
                     if not block:
@@ -414,7 +419,7 @@ class NativeSupervisor:
                     self.buffer += block
                     _require(len(self.buffer) <= MAX_FRAME + 1)
                 elif not block:
-                    streams = [stdout]
+                    poller.unregister(stderr)
                     self.stderr_closed = True
                 else:
                     # The child writes nothing to stderr by design; never kept.
