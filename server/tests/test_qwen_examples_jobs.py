@@ -290,14 +290,31 @@ def test_failed_settlement_without_a_composite_keeps_everything(examples, monkey
     examples.expected_unsettled = True
     def refuse_close(binding):
         raise ValueError('admission refused')
+    calls = []
     def refuse_receipt(binding, witness):
+        calls.append(witness)
         raise OSError('receipt outcome unknown')
     monkeypatch.setattr(admission, 'close_admission', refuse_close)
     monkeypatch.setattr(admission, 'publish_no_composite', refuse_receipt)
     service = jobs(examples)
     job = submit(service, examples)
     wait_retained(job)
-    assert examples.worker._auxiliary is not None and job.thread.is_alive()
+    # The failure under test happened: the receipt write was reached once,
+    # with the scheduler's real sealed witness, and then refused.
+    assert len(calls) == 1 and calls[0] is not None
+    assert job.binding is not None and job.composite is None and job.admission is None
+    # Still held a while later: lease, ticket, live entry, reader, thread.
+    job.done.wait(0.2)
+    assert job.status()['state'] == 'retained' and job.thread.is_alive() and not job.done.is_set()
+    assert_everything_held(examples, service, job)
+    assert job.stack._exit_callbacks, 'the examples reader stays open'
+    # Nothing claimed it settled: no receipt, and it stays where the guard looks.
+    path = examples.data_dir / 'qwen-prepare-work' / job.operation_id
+    assert path.is_dir() and not (path / 'no-composite-terminal.json').exists()
+    assert not (examples.data_dir / 'qwen-prepare-archive' / job.operation_id).exists()
+    # The retained job keeps the folder lock too.
+    with pytest.raises(qwen_jobs.PreparationFolderBusy):
+        jobs(examples)
 
 
 def test_lease_release_failure_keeps_the_ticket_reader_and_thread(examples, monkeypatch):
