@@ -64,6 +64,9 @@ it("keeps Python available, explains missing Java or Spark, and checks again onl
     return new Promise(resolve => { finishSuccess = resolve; });
   });
   expect(await screen.findByText(/Spark is unavailable.*Java 21/)).toBeVisible();
+  // With Python chosen, the optional engine's problem is plain help, not a warning.
+  expect(screen.getByText(/Spark is unavailable.*Java 21/)).toHaveClass("field__help");
+  expect(screen.getByText(/Spark is unavailable.*Java 21/)).not.toHaveClass("note");
   expect(screen.getByRole("link", { name: "Spark setup and terminal guide" })).toHaveAttribute("href", "/guides/spark-processing");
   expect(spark()).toBeDisabled();
   await addSample(user);

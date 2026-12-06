@@ -55,6 +55,8 @@ describe("Datasets list", () => {
     expect(await screen.findByRole("heading", { name: "No datasets yet" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New dataset" })).toBeInTheDocument();
     expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
+    expect(screen.getByText(/A dataset is the text a model learns from\. Press Try the built-in sample above/)).toBeVisible();
+    expect(screen.queryByText(/Outpost guides/)).toBeNull();
   });
 
   it("opens the existing upload draft from Import ZIP and returns to the shortcut on cancel", async () => {
@@ -98,6 +100,7 @@ describe("Datasets list", () => {
     expect(row).toHaveTextContent("1,132");
     expect(row).toHaveTextContent("127");
     expect(row).toHaveTextContent("/home/me/outpost/docs");
+    expect(screen.getByText(/Training characters is the text the model practises on; validation characters is the text held back to check it/)).toBeVisible();
   });
 
   it("makes a dataset from the default folder, posting its name and folder, and shows the new row", async () => {
@@ -275,6 +278,26 @@ describe("Dataset detail", () => {
     expect(await screen.findByText(/results in a JSON record.*dataset ZIP.*model export/)).toBeVisible();
   });
 
+  it("works the split by hand for one document cut by the recorded rule", async () => {
+    const rule = { rule: "The last 10% of each document, by characters, is held back for validation.", unit: "document", validation_fraction: 0.1, seed: null };
+    // The seeded hen story: int(6,810 × 0.1) = 681 held back, as store.split_texts computes.
+    const one = dataset({ files: [{ path: "The little red hen", chars: 6810, format: "text" }], train_chars: 6129, val_chars: 681,
+      processor: "python", split_rule: rule, cleaning: { steps: [], passages_in: 1, passages_out: 1 } });
+    fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: one }, "/api/source/dataset_split": { body: excerpt } });
+    renderAt("/datasets/aaaaaaaaaaaa");
+    const worked = await screen.findByText(/Worked by hand\./);
+    expect(worked.closest("p")).toHaveTextContent(
+      "Worked by hand. This dataset is one document of 6,810 characters. 6,810 × 0.1 = 681, rounded down to 681 whole characters held back. So characters 1–6,129 are training text and 6,130–6,810 are validation text.");
+  });
+
+  it("does not work the split by hand when the totals do not prove one document cut by the rule", async () => {
+    const rule = { rule: "The last 10% of each document, by characters, is held back for validation.", unit: "document", validation_fraction: 0.1, seed: null };
+    fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: dataset({ split_rule: rule }) }, "/api/source/dataset_split": { body: excerpt } });
+    renderAt("/datasets/aaaaaaaaaaaa");
+    await screen.findByRole("table", { name: "Saved text split" });
+    expect(screen.queryByText(/Worked by hand\./)).toBeNull();
+  });
+
   it("says when no files were skipped", async () => {
     fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: dataset({ skipped: [] }) }, "/api/source/dataset_split": { body: excerpt } });
     renderAt("/datasets/aaaaaaaaaaaa");
@@ -290,6 +313,7 @@ it("offers the built-in sample directly without creating data until the learner 
   await user.click(await screen.findByRole("button", { name: "Try the built-in sample" }));
   expect(screen.getByLabelText("Name")).toHaveValue("My first dataset");
   expect(screen.getByLabelText("Source type")).toHaveValue("sample");
+  expect(screen.getByText(/plain-English guide to being ready for emergencies at home/)).toBeVisible();
   expect(screen.getByRole("list", { name: "Sources in reading order" })).toHaveTextContent("Built-in sample");
   expect(screen.getByRole("button", { name: "Make dataset" })).toBeEnabled();
   expect(requests.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);

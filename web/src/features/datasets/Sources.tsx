@@ -162,7 +162,9 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
     if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) input.setCustomValidity("");
   }}>
     {kind === "folder" && <FolderFields network={usesPicker} roots={roots} onReady={setFolderReady} extensions={extensions} setExtensions={setExtensions} />}
-    {kind === "sample" && <p>The built-in sample is already on this machine.</p>}
+    {kind === "sample" && <p>The built-in sample is already on this machine, so nothing is downloaded. It is a short
+      plain-English guide to being ready for emergencies at home: water, food, floods, first aid and similar sections.
+      Once it is made into a dataset, its Overview shows the exact number of characters and where they were split.</p>}
     {kind === "text" && <>
       <Explained id="datasets.source.title">
         {control => <label className="field"><span className="field__label">Title</span>

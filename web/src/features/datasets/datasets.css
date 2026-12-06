@@ -155,3 +155,30 @@
   margin-block-start: var(--space-3);
   overflow-wrap: anywhere;
 }
+
+/* A split label stays on one line, so "Training" never breaks mid-word. */
+.split .data-table th[scope="row"] {
+  white-space: nowrap;
+}
+
+/* The worked split: where the cut falls, just under the bar. */
+.split__ticks {
+  display: flex;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.split__tick {
+  text-align: end;
+}
+
+.split__ticks--end {
+  justify-content: flex-end;
+}
+
+/* "6,129 characters" stays whole in the split table. */
+.split .data-table td:nth-child(2) {
+  overflow-wrap: normal;
+}

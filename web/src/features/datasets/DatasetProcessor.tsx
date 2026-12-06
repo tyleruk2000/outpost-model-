@@ -70,7 +70,7 @@ export function DatasetProcessor({ processor, onChange, limits, issue, issueId, 
     <p className="field__help">Use the built-in sample, pasted text or supported uploads.
       {limits && <> Up to {formatCount(limits.documents)} retained documents, {limits.document_utf8_bytes / mib} MiB per
         document and {limits.total_utf8_bytes / mib} MiB total of cleaned UTF-8 text.</>}</p>
-    <p className={issue ? "note" : "field__help"} role="status" id={issueId}>
+    <p className={issue && processor === "spark" ? "note" : "field__help"} role="status" id={issueId}>
       {issue ?? "The lab found the local Spark files. Making a dataset checks that Spark runs."}
     </p>
     {recheck && <Explained action="datasets.new.recheck_spark">

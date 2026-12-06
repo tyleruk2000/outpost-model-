@@ -12,7 +12,7 @@ import { BuildProgress, DatasetActions } from "./DatasetBuild";
 import { BuildReport } from "./BuildReport";
 import { DataViewer } from "./DataViewer";
 import { DatasetExport } from "./DatasetExport";
-import { DatasetSplitNote } from "./DatasetSplitNote";
+import { DatasetSplitNote, importedSplitHistory } from "./DatasetSplitNote";
 import { DatasetStory } from "./DatasetStory";
 import { DatasetSplitHelp, splitMeaning } from "./DatasetTeaching";
 import { DatasetOrigins } from "./DatasetOrigins";
@@ -20,7 +20,7 @@ import { Pipeline } from "./Pipeline";
 import { datasetIsReady, datasetIsUsable, datasetQuery, datasetStateLabel } from "./queries";
 import { Stats } from "./Stats";
 
-function SplitEvidence({ train, val }: { train: number; val: number }) {
+function SplitEvidence({ train, val, worked }: { train: number; val: number; worked?: ReturnType<typeof splitArithmetic> }) {
   const total = train + val;
   const percent = (count: number) => total > 0 ? Math.round(count / total * 100) : 0;
   return <div className="split">
@@ -29,6 +29,13 @@ function SplitEvidence({ train, val }: { train: number; val: number }) {
     {total > 0 && <div className="split__bar" aria-hidden="true">
       {train > 0 && <span className="split__train" style={{ flexGrow: train }} />}
       {val > 0 && <span className="split__val" style={{ flexGrow: val }} />}
+    </div>}
+    {worked && <div aria-hidden="true">
+      <div className="split__ticks">
+        <span className="split__tick" style={{ flexGrow: train }}>characters 1–{formatCount(train)} ▏</span>
+        <span style={{ flexGrow: val }} />
+      </div>
+      <div className="split__ticks split__ticks--end">▕ {formatCount(train + 1)}–{formatCount(worked.total)}</div>
     </div>}
     <TableScroll label="Saved text split">
       <table className="data-table">
@@ -43,7 +50,25 @@ function SplitEvidence({ train, val }: { train: number; val: number }) {
         </tr>)}</tbody>
       </table>
     </TableScroll>
+    {worked && <p className="section__note"><strong>Worked by hand.</strong> This dataset is one document of {formatCount(worked.total)} characters.
+      {" "}{formatCount(worked.total)} × {worked.fraction} = {formatCount(worked.total * worked.fraction)}, rounded down to {formatCount(worked.held)} whole characters held back.
+      {" "}So characters 1–{formatCount(train)} are training text and {formatCount(train + 1)}–{formatCount(worked.total)} are validation text.</p>}
   </div>;
+}
+
+/**
+ * The split worked by hand, only when the record shows it was one document cut by
+ * `store.split_texts`: Python, not converted or imported, one file, and totals that
+ * match `cut = length - int(length * fraction)`. Otherwise nothing is claimed.
+ */
+export function splitArithmetic(dataset: DatasetInfo): { total: number; held: number; fraction: number } | null {
+  const fraction = dataset.split_rule?.validation_fraction;
+  if (!fraction || dataset.split_rule?.stored_split_rows || dataset.processor === "spark" || dataset.converted) return null;
+  if (importedSplitHistory(dataset) !== null || dataset.files.length !== 1) return null;
+  const total = dataset.files[0]!.chars;
+  const held = Math.floor(total * fraction);
+  if (dataset.train_chars + dataset.val_chars !== total || dataset.val_chars !== held || held === 0) return null;
+  return { total, held, fraction };
 }
 
 function Overview({ dataset }: { dataset: DatasetInfo }) {
@@ -55,7 +80,7 @@ function Overview({ dataset }: { dataset: DatasetInfo }) {
         <h2 className="section__title" id="split-title">Training and validation</h2>
         <DatasetSplitHelp term="Training and validation" />
       </div>
-      <SplitEvidence train={dataset.train_chars} val={dataset.val_chars} />
+      <SplitEvidence train={dataset.train_chars} val={dataset.val_chars} worked={splitArithmetic(dataset)} />
       <DatasetSplitNote dataset={dataset} />
     </section>
     <section className="section" aria-labelledby="preview-title">

@@ -41,12 +41,12 @@ export function DatasetList() {
     content = draft ? null : (
       <Empty
         title="No datasets yet"
-        hint="Gather the text your model will learn from. Start with the Outpost guides, choose the built-in sample, or add your own sources."
+        hint="A dataset is the text a model learns from. Press Try the built-in sample above: it prepares a short plain-English guide that is already on this machine, so nothing is downloaded. You can also bring your own files or pasted text with New dataset."
       />
     );
   else
     content = (
-      <><p className="section__note">Each row names one dataset and its recorded original sources. The character counts cover text saved for practice and for later checks. A dash means the build has not supplied that total on this list.</p><TableScroll label="Datasets">
+      <><p className="section__note">Each row names one dataset and its recorded original sources. Training characters is the text the model practises on; validation characters is the text held back to check it (for a new file, its last tenth). A dash means the build has not supplied that total on this list.</p><TableScroll label="Datasets">
         <table className="data-table">
           <caption className="visually-hidden">Datasets</caption>
           <thead>
@@ -96,8 +96,6 @@ export function DatasetList() {
     </>}>
       <p><Link to="/tiny-laboratory">Start with a tiny model</Link> · Try a complete built-in training experiment without preparing a dataset first.</p>
       <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
-      {!draft && <p className="section__note">First time? Try the built-in sample to prepare a small text dataset without choosing files or downloading anything.
-        You can inspect the selected source before pressing Make dataset. Training comes later.</p>}
       {draft ? (
         <NewDatasetForm initialUpload={draft === "upload"} startWithSample={draft === "sample"}
           onCreated={(dataset) => {
