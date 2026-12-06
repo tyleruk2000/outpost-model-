@@ -143,7 +143,12 @@ def names(data_dir, *parts):
 def _folder_bytes(source: Folder) -> int:
     total = 0
     for entry in source.scan():
-        node = entry.stat(follow_symlinks=False)
+        try:
+            node = entry.stat(follow_symlinks=False)
+        except FileNotFoundError:
+            # Gone since it was listed, so not there to count: a running comparison saves
+            # each file under a temporary name, then renames it into place.
+            continue
         if entry.is_dir(follow_symlinks=False):
             with source.folder(entry.name) as child:
                 total += _folder_bytes(child)
