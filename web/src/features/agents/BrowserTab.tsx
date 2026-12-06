@@ -4,6 +4,7 @@
  * small simulated one over authored pages (`server/modellab/agents/browser.py`); runs come
  * from `server/modellab/agents/browser_runs.py` and are saved like every agents lab run.
  */
+import { LOCAL_ONLY_BLOCKED } from "../../components/OllamaLocalOnly";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -433,7 +434,7 @@ export function BrowserTab({ overview, connection, model }: { overview: Overview
   const needsModel = pattern === "agent";
   const blocked = running ? "Runs are going. Wait for them or stop them."
     : !needsModel ? null : !connection ? "Connect to the local Ollama first, or choose the fixed script, which needs no model."
-      : !model ? "Choose an installed model first." : !connection.local_only_attested ? "Runs are refused until Model lab is started with MODELLAB_OLLAMA_LOCAL_ONLY=1." : null;
+      : !model ? "Choose an installed model first." : !connection.local_only_attested ? LOCAL_ONLY_BLOCKED : null;
   const go = () => task && start.mutate({ kind: "browser", task_id: task.id, pattern, repeats, budget: steps, num_ctx: numCtx, overflow, keep, warn, several,
     ...(needsModel && model ? { model: model.name, digest: model.digest } : { model: null, digest: null }) });
   const waiting = overview.runs.filter(r => r.kind === "browser" && r.state === "waiting");

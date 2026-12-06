@@ -2,6 +2,7 @@
  * Agent patterns side by side on one fixed task (lab-lsz.2), each run's trajectory, and the
  * context inspector for any call in it (lab-lsz.1).
  */
+import { LOCAL_ONLY_BLOCKED } from "../../components/OllamaLocalOnly";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -59,7 +60,7 @@ export function PatternsTab({ overview, connection, model }: { overview: Overvie
   useEffect(() => { if (callN) inspector.current?.focus(); }, [callN, runId]);
 
   const blocked = !connection ? "Connect to the local Ollama first." : !model ? "Choose an installed model first."
-    : !connection.local_only_attested ? "Runs are refused until Model lab is started with MODELLAB_OLLAMA_LOCAL_ONLY=1."
+    : !connection.local_only_attested ? LOCAL_ONLY_BLOCKED
       : running ? "Runs are going. Wait for them or stop them." : null;
   const go = () => model && task && start.mutate({ kind: "pattern", task_id: task.id, pattern, model: model.name, digest: model.digest, ...settings });
   const taskRuns = overview.runs.filter(r => r.kind === "pattern" && r.task_id === taskId);

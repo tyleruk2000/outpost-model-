@@ -4,6 +4,7 @@
  * person's run flowing through it; any step opens its exact input and output, and any model
  * call in it opens its context. Runs come from `server/modellab/agents/workflows.py`.
  */
+import { LOCAL_ONLY_BLOCKED } from "../../components/OllamaLocalOnly";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -456,7 +457,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
   useEffect(() => { if (runId) runHeading.current?.focus(); }, [runId]);
 
   const blocked = !connection ? "Connect to the local Ollama first." : !model ? "Choose an installed model first."
-    : !connection.local_only_attested ? "Runs are refused until Model lab is started with MODELLAB_OLLAMA_LOCAL_ONLY=1."
+    : !connection.local_only_attested ? LOCAL_ONLY_BLOCKED
       : running ? "Runs are going. Wait for them or stop them."
         : pattern === "approval" && settings.repeats !== 1 ? "An approval run waits for you, so set Repeats to 1."
           : pattern === "durable" && settings.repeats !== 1 ? "A durable run is interrupted and resumed by you, so set Repeats to 1." : null;

@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ConfirmDeletion, serverDeletion } from "../../components/ConfirmDeletion";
 import { Explained } from "../../components/ControlHelp";
+import { OllamaLocalOnly } from "../../components/OllamaLocalOnly";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { ApiError } from "../../api/client";
 import { formatBytes, formatCount } from "../../components/format";
@@ -66,8 +67,7 @@ export function ConnectPanel({ connection, pending, error, onConnect, modelKey, 
       <p className="ag-note">If Ollama is not running, start it on this computer (for example, open the Ollama app), then try again.</p></>}
     {connection && <>
       <p className="ag-note">Ollama {connection.version ?? "(version not reported)"} at <code>{connection.address}</code>.</p>
-      {!connection.local_only_attested && <p className="note">Runs are refused until the operator turns Ollama’s cloud features off and starts Model
-        lab with <code>MODELLAB_OLLAMA_LOCAL_ONLY=1</code>. Reading the model list still works.</p>}
+      {!connection.local_only_attested && <OllamaLocalOnly />}
       {!connection.models.length ? <Empty title="No installed local models" hint="Install a model from the Ollama terminal yourself (for example ollama pull qwen3:1.7b), then connect again. The lab does not download models." />
         : <Explained id="agents.run.model">
           {control => <label className="field">

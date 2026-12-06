@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { OllamaLocalOnly } from "../../../components/OllamaLocalOnly";
 import { useMutation } from "@tanstack/react-query";
 import { ControlHelp, Explained, useExplained } from "../../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
@@ -26,7 +27,7 @@ export function PinModel({ onPinned }: { onPinned: (model: Model) => void }) {
         </Explained>
         {connect.isPending && <Loading label="Checking installed Ollama models" />}
         {connect.isError && <ErrorState error={connect.error} />}
-        {result && !result.local_only_attested && <p>Local-only generation requires the operator to disable Ollama cloud features and set MODELLAB_OLLAMA_LOCAL_ONLY=1.</p>}
+        {result && !result.local_only_attested && <OllamaLocalOnly what="Pinning an Ollama model" />}
         {result && !result.models.length && <Empty title="No eligible installed models" hint="Choose a saved lab GPT or connect again after installing a local model yourself." />}
         {result?.local_only_attested && !!result.models.length && <ControlHelp {...pin.help} />}
         {result?.local_only_attested && result.models.map(item => <button key={item.model} className="button" {...pin.control} data-action="knowledge.note.pin_ollama"

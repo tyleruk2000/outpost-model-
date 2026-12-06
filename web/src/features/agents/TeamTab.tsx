@@ -3,6 +3,7 @@
  * (lab-lsz.3). Shows the plan, a timeline of every call, each worker's answer against the
  * code's check, the judge's verdicts against the same check, and the single agent beside it.
  */
+import { LOCAL_ONLY_BLOCKED } from "../../components/OllamaLocalOnly";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -175,7 +176,7 @@ export function TeamTab({ overview, connection, model }: { overview: Overview; c
   const last = active && !running && watched.current ? active.run_ids.at(-1) : undefined;
   useEffect(() => { if (last) { watched.current = false; if (last !== runId) show(last); } }, [last]); // eslint-disable-line react-hooks/exhaustive-deps
   const blocked = !connection ? "Connect to the local Ollama first." : !model ? "Choose an installed model first."
-    : !connection.local_only_attested ? "Runs are refused until Model lab is started with MODELLAB_OLLAMA_LOCAL_ONLY=1."
+    : !connection.local_only_attested ? LOCAL_ONLY_BLOCKED
       : running ? "Runs are going. Wait for them or stop them." : null;
   const go = () => model && start.mutate({ kind: "team", model: model.name, digest: model.digest, judge_model: judge || null, ...settings });
   const teamRuns = overview.runs.filter(r => r.kind === "team");
