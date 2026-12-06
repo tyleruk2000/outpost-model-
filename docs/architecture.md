@@ -320,6 +320,12 @@ identity. The offline experiment uses the published files read-only.
 
 The screen reads `GET /api/recorder` for status and history and `GET /api/recorder/sessions/{sid}` for one capture. Operation receipts carry an ID. Events named `recorder.operation` signal admission, cancellation requested and settlement. The task board lists active operations. The host’s confirmed Outpost result at `/turns/{tid}/result` beneath the session can survive an interrupted capture. The session’s `/exchanges/{eid}/{kind}` route supplies a bounded preview or exact attachment and `/export` supplies a settled session ZIP. [Recorder routes](../server/modellab/recorder/routes.py)
 
+### Outpost chat: context and comparison
+
+`server/modellab/outpost_chat/` reads recorder captures; it never changes them. The context view (`GET /api/outpost-chat/context/{sid}/{eid}`) splits one saved native chat request into labelled parts (system prompt, tool definitions, earlier turns, retrieved passages, the question, tool calls and results). When the request's model is in the local Ollama model folder with the checked Qwen3 template, it reads the tokeniser from the start of the GGUF model file (`tokeniser.py`, settings only), writes the template out part by part (`template.py`) and counts tokens per part (`context.py`), checking the total against Ollama's `prompt_eval_count`. Tool definitions are worked out from Ollama's total, because Ollama's text for a tool list could not be reproduced. [Concept guide](concepts/context-and-comparison.md)
+
+`POST /api/outpost-chat/sets` freezes recorded turns into a case set in `outpost_chat/sets/` (the exact request bytes, base64, with their SHA-256). `POST /api/outpost-chat/sets/{id}/runs` replays each saved request to each chosen installed model with only `model` changed, in one background thread (`outpost-chat-replay`), and saves the exact request and response bytes in `outpost_chat/runs/{id}/`. It needs `MODELLAB_OLLAMA_LOCAL_ONLY=1`, as the knowledge-base lab's generation does. Replies to questions that are word for word in Outpost's `apps/server/test/eval/questions.ts` (read-only, from the checkout beside the lab or `MODELLAB_OUTPOST_CHECKOUT`) are graded by a copy of Outpost's judge (`outpost_eval.py`); the rest wait for `PUT /runs/{id}/grades`. `GET /api/outpost-chat/models` asks Ollama for its installed models only when the person presses a button.
+
 ### Shared endpoints
 
 Every error a person can act on comes back as
@@ -345,6 +351,7 @@ happened, the hint what to do.
 | Storage | `GET /api/storage`, `GET` or `POST /api/storage/locations`. Post to a location's `/benchmark`; runs have `/archive` and `/restore` POST actions. |
 | OpenAI-compatible chat | `GET /v1/models`, `GET /v1/models/{model}`, `POST /v1/chat/completions` after the setting is enabled. |
 | Code and examples | `GET /api/source`, `GET /api/source/{name}`, `GET /api/snippets`, `POST /api/snippets/{name}`. |
+| Outpost chat | `GET /api/outpost-chat`, `GET /api/outpost-chat/models`, `GET /api/outpost-chat/outpost-questions`, `GET /api/outpost-chat/context/{sid}/{eid}`, `POST /api/outpost-chat/sets`, `GET /api/outpost-chat/sets/{id}`, `POST /api/outpost-chat/sets/{id}/runs`, `GET /api/outpost-chat/runs/{id}`, `POST /runs/{id}/stop`, `PUT /runs/{id}/grades`, `GET /runs/{id}/evidence/{index}/{request,response}`. |
 
 Unknown `/api` paths return `not_found`. The separate `/v1` router handles
 chat API errors. Other paths can serve the browser app and bundled assets.

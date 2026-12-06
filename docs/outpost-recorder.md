@@ -224,6 +224,14 @@ model, checks the saved `nothing-found` row and asserts no generation request.
 [Outpost's chat runner](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/apps/server/src/modules/chat/run.ts) ·
 [Design labelled evaluation cases](real-world/evaluation.md#write-cases-and-decide-what-counts)
 
+### Count each part and compare models
+
+Choose **6. What was in the context** on a turn to see each part of the request with its
+size in tokens, Ollama's own total beside the lab's count, and the parts drawn inside the
+context window. **Compare models** freezes recorded turns into a case set and sends each
+saved request, unchanged except for the model, to other installed models.
+[Context and model comparison](concepts/context-and-comparison.md)
+
 ## Read a stream and its measurements
 
 ```mermaid
