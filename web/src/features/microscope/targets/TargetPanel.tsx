@@ -236,7 +236,7 @@ function Workspace({ selection, onReopen, onPrivateRefusal }: PanelProps & { sel
       hint={mode === "excerpt" ? "Choose a split and an excerpt of its prepared text."
         : mode === "stream_window" ? "Choose where to start in the stored split."
         : "Read the batch that would come after the selected save."} />}
-    {result && <TargetReadout result={result} numberFrom={0} selectWindow={() => { clear(); setStreamMode("stream_window"); }} />}
+    {result && <TargetReadout result={result} selectWindow={() => { clear(); setStreamMode("stream_window"); }} />}
     {fullBatch && query.mode === "next_batch" && <div className="targets-controls" role="group" aria-label="Page through the saved batch">
       {fullBatch[0] > 4 && <>
         <button type="button" className="button button--small" data-no-explain="paging" disabled={query.row === 0}

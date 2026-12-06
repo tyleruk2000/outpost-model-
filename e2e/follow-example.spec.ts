@@ -68,7 +68,7 @@ test("one verified example stays connected through captured arithmetic and infer
   await expect(trainingExample).toContainText("Reproduced batch for update 1 from saved step 0");
   await expect(page.getByRole('heading', { name: 'Start with writing', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '5. Make questions and answers', exact: true }).click();
-  await page.getByRole('button', { name: 'Prediction at position 3', exact: true }).click();
+  await page.getByRole('button', { name: 'Prediction at position 2', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Prediction position', exact: true })).toHaveValue('2');
   await page.getByRole('button', { name: '10. Mix and transform information', exact: true }).click();
   const recording = page.waitForResponse(async response => new URL(response.url()).pathname === "/api/model-debugger/status"
