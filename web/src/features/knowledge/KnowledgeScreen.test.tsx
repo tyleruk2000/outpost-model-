@@ -31,6 +31,13 @@ function mount(replies: Replies = {}, path = "/knowledge") {
   return net;
 }
 
+it("points a newcomer with no datasets to the experiment that imports its own two notes", async () => {
+  mount({ "/api/datasets": { body: [] } });
+  expect(await screen.findByRole("heading", { name: "No ready datasets" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open the Change a note experiment" })).toHaveAttribute("href", "/knowledge/changed-note");
+  expect(screen.getByText(/New here\?/)).toHaveTextContent("New here? The Change a note experiment imports two one-line notes for you, so you can try every step on a tiny example first.");
+});
+
 it("previews and saves a snapshot, retrieves the same question, pins a saved step and runs the exact reviewed input", async () => {
   const user = userEvent.setup();
   const net = mount({

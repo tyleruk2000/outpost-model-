@@ -42,10 +42,12 @@ export function Preparation({ snapshot, preparationJob, waiting, level, busy, on
   return <div className="kb-stack">
     <section className="kb-panel">
       <div className="kb-head"><h2>Prepare documents</h2><Link to="/datasets">Import documents in Datasets</Link></div>
+      <p className="note">New here? The <Link to="/knowledge/changed-note">Change a note experiment</Link> imports two one-line notes for you, so you can try every step on a tiny example first.</p>
       <p>Import your own notes first, for example a manual Notion Markdown &amp; CSV export. Choose the resulting dataset here. The lab copies saved text from its training and validation splits into records for search. Preparing these records leaves model weights unchanged.</p>
       {query.isPending && <Loading label="Loading ready datasets" />}
       {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
-      {query.isSuccess && !datasets.length && <Empty title="No ready datasets" hint="Import local documents or prepare a dataset first." />}
+      {query.isSuccess && !datasets.length && <Empty title="No ready datasets" hint="Import local documents or prepare a dataset first, or let the Change a note experiment import two short notes for you."
+        action={<Link to="/knowledge/changed-note">Open the Change a note experiment</Link>} />}
       <form className="kb-stack" onSubmit={event => { event.preventDefault(); if (valid && !busy) { save.reset(); preview.mutate(request); } }}>
         <fieldset disabled={busy || preview.isPending || save.isPending} className="kb-fields">
           <Explained id="knowledge.prepare.dataset">
