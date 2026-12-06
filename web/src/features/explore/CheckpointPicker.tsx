@@ -3,7 +3,7 @@
 import { Explained } from "../../components/ControlHelp";
 import type { RunInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
-import { describeShape, RUN_STATUS_LABELS, shortId } from "../runs/queries";
+import { describeShape, RUN_STATUS_LABELS, shortId, trainedOnName } from "../runs/queries";
 import { savedSteps } from "./state";
 
 export interface CheckpointPickerProps {
@@ -31,9 +31,11 @@ export function CheckpointPicker({ runs, run, step, runLabel, stepLabel, onChang
           {run === undefined ? <option value="">{placeholder ?? "Choose a run"}</option> : null}
           {choosable.map((one) => {
             const shape = describeShape(one.config);
+            const dataset = trainedOnName(one.config);
             return (
               <option key={one.id} value={one.id}>
                 {shortId(one.id)}
+                {dataset ? ` · ${dataset}` : ""}
                 {shape ? ` · ${shape}` : ""} · {RUN_STATUS_LABELS[one.status] ?? one.status}{one.archived && (one.archive_connected === false ? " · archive not connected" : " · archived")}
               </option>
             );

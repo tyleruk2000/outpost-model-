@@ -40,7 +40,7 @@ export const exploreControls = {
   "explore.checkpoint.run": {
     kind: "setting",
     label: "Run",
-    short: "Chooses the trained run whose saved weights this screen reads. Each run is listed with its shape and status.",
+    short: "Chooses the trained run whose saved weights this screen reads. Each run is listed with the dataset it learned from (when its record names one), its shape and its status.",
     choices: [
       ["Run", "The run every panel (or, on Chat, every reply) uses. Changing it opens that run's latest save; on Explore the prompt is sent as text, since token ids belong to one run's vocabulary. On Chat, with a conversation on screen, it first asks, then clears the conversation."],
       ["First run", "The run on the first side of Compare."],
