@@ -376,6 +376,8 @@ it("stops an active comparison and reopens its saved partial result without poll
     ["DELETE " + workPath]: { body: job("compare", "cancelled", ids.comparison) },
     [saved("comparisons", ids.comparison)]: { body: { ...comparison, state: "cancelled" } },
   }, "/knowledge/work/" + ids.work);
+  // Said before Stop: answer generation keeps what finished.
+  expect(await screen.findByText("Stopping keeps the answers already finished, saved as a cancelled attempt that you can open or delete.")).toBeVisible();
   await user.click(await screen.findByRole("button", { name: "Stop" }));
   await user.click(await screen.findByRole("link", { name: "Open saved attempt" }));
   expect(await screen.findByRole("region", { name: "Answer comparison" })).toHaveTextContent("Cancelled");
@@ -607,8 +609,18 @@ it.each([false, true])("aligns all three methods only on identical saved inputs 
     await user.selectOptions(await within(area).findByRole("combobox", { name: /^Relevance for this passage dddddddd/ }), "2");
     expectEveryControlExplained();
     expect(within(area).queryByRole("table", { name: "Ranks by stable passage ID" })).not.toBeInTheDocument();
+    expect(within(area).getByText(/Your grades are not saved anywhere/)).toBeVisible();
+    expect(within(area).getByText(/Ticking it changes only the title of the evaluation table/)).toBeVisible();
     await user.click(within(area).getByLabelText("Question was held back before choosing search settings"));
     await user.click(within(area).getByRole("button", { name: "Reveal ranks and evaluate" }));
+    // Revealing is one-way, so the page asks first, naming the grades that stay unjudged.
+    const question = within(area).getByRole("group", { name: "Reveal the ranks?" });
+    expect(question).toHaveTextContent("You have graded 1 of 2 passages");
+    expectEveryControlExplained();
+    await user.click(within(question).getByRole("button", { name: "Keep it" }));
+    expect(within(area).queryByRole("table", { name: "Ranks by stable passage ID" })).not.toBeInTheDocument();
+    await user.click(within(area).getByRole("button", { name: "Reveal ranks and evaluate" }));
+    await user.click(within(area).getByRole("button", { name: "Reveal the ranks" }));
     expect(within(area).getByRole("table", { name: "Ranks by stable passage ID" })).toHaveTextContent("An owl sleeps.");
     expect(within(area).getByRole("table", { name: "Held-back question evaluation" })).toHaveTextContent("Unjudged in top-k");
     expect(within(area).getByText(/1 of 2 passages judged/)).toBeVisible();

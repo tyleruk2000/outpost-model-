@@ -875,8 +875,16 @@
   "knowledge.compare.reveal": {
    "kind": "action",
    "label": "Reveal ranks and evaluate",
-   "does": "Hides the grading table and shows each method's ranks and the counts of your grades in its top passages.",
-   "undo": "The blind grading cannot be shown again in this review; clear and reopen the comparison to grade again from the start.",
+   "does": "Asks first, saying how many passages you have graded, because revealing is one-way. Reveal the ranks then hides the grading table and shows each method's ranks and the counts of your grades in its top passages.",
+   "undo": "Keep it, in the question, leaves the grading table open. Once revealed, the blind grading cannot be shown again in this review; clear and reopen the comparison to grade again from the start.",
+   "connectsOut": false,
+   "source": "web/src/features/knowledge/SearchComparison.tsx RankReview"
+  },
+  "knowledge.compare.reveal_confirm": {
+   "kind": "action",
+   "label": "Reveal the ranks",
+   "does": "Answers Reveal ranks and evaluate's question: hides the grading table and shows each method's ranks and the counts of your grades in its top passages.",
+   "undo": "The blind grading cannot be shown again in this review; clear and reopen the comparison to grade again from the start. The grades are not saved anywhere.",
    "connectsOut": false,
    "source": "web/src/features/knowledge/SearchComparison.tsx RankReview"
   },
