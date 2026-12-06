@@ -11,10 +11,12 @@ when someone triggers it, and records what ran. Apache Airflow is one. This guid
 the ideas with the [Airflow example](../examples/data_tools/airflow/README.md), which writes
 the lab's pipeline as plain Python and as an Airflow Dag.
 
-What Airflow's documentation (version 3.4.0, read 6 December 2026) says it is: "Apache
-Airflow® is an open-source platform for developing, scheduling, and monitoring workflows",
-"such as traditional time based or event-triggered batch-oriented data pipelines, machine
-learning, model training". And: "Airflow is a platform for orchestrating batch workflows."
+What Airflow's documentation (version 3.4.0, read 6 December 2026) says it is: "an
+open-source platform for developing, scheduling, and monitoring workflows", "such as
+traditional time based or event-triggered batch-oriented data pipelines, machine learning,
+model training, and agentic or LLM-based workloads". And: "Airflow is a platform for
+orchestrating batch workflows." So a Dag task can call a model or run an agent; the Dag
+around it is still a batch workflow, written before the run.
 
 ## What a Dag is
 
@@ -96,10 +98,15 @@ PyTorch 2.15.0):
   to train on, 1,978 held back, 57 token ids, 40 updates; loss 2.62 on the training text and
   2.67 on the held-back text, in 0.9 seconds), and the example's tests, which run the four
   tasks in dependency order on authored text.
+- **Checked again** the same day by a second agent, on the same Mac and environment: the
+  plain Python pipeline gave the same characters, token ids and losses (first batch 4.07,
+  last 2.70; 2.62 and 2.67), in 1.0 seconds; the example's tests: 2 passed, 1 skipped (the
+  Dag test, Airflow not installed). The Dag file was read against the 3.4.0 TaskFlow
+  tutorial (same imports, the same `@dag` arguments, return values passed between tasks).
 - **Not run:** Airflow. It was not installed on that machine, and nothing was downloaded to
   install it. The Dag file was not loaded, no scheduler ran, and the test that loads the Dag
-  file was skipped with its reason. Airflow 3.4.0 requires Python 3.11 to 3.14 by its PyPI
-  page, and the lab's environment there was Python 3.15.
+  file was skipped with its reason. Airflow 3.4.0's PyPI page gives its Python requirement as
+  ">=3.11, !=3.15", and the lab's environment there was Python 3.15, which it excludes.
 
 To install Airflow yourself, follow the example's README: `uv sync` in its folder
 **downloads** Airflow, PyTorch and their dependencies. Apache Airflow is licensed under
