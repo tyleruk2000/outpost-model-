@@ -210,7 +210,7 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
   await expect(page.getByRole("heading", {name:"Selected [4, 0]", exact:true})).toBeVisible();
   await page.getByRole("combobox",{name:"Prediction checkpoint",exact:true}).selectOption("1");
   await page.getByRole("button", {name:"Repeat prediction", exact:true}).click();
-  await expect(page.getByText(/At position 1, step 1 assigns/)).toBeVisible();
+  await expect(page.getByText(/At position 1, step 1 gives the true next token .* chance\./)).toBeVisible();
   if (process.env.MODELLAB_SCREENSHOTS_DIR) {
     await page.getByRole("combobox",{name:"Explanation depth",exact:true}).selectOption("Beginner");
     await page.locator(".tiny-workspace").screenshot({ path: `${process.env.MODELLAB_SCREENSHOTS_DIR}/tiny-laboratory-light.png` });
