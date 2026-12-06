@@ -36,9 +36,16 @@ def _compare(prompt: str) -> CompareRequest:
                           prompt=prompt, operation_id="01234567-89ab-cdef-0123-456789abcdef")
 
 
-def test_the_gpt2_comparison_prompt_limit_agrees_with_its_pinned_contract():
-    # `gpt2_contracts.py` is pinned by acceptance evidence and keeps its own 256 until it
-    # adopts `text_limits.GPT2_COMPARE_PROMPT`; this keeps the two the same meanwhile.
+def test_the_gpt2_comparison_prompt_limit_is_the_locked_contract_s_own():
+    # `gpt2_contracts.py` is a member of the GPT-2 product lock (runtime/gpt2_product/
+    # source-hashes.json), so the limit is defined there and the shared module reads it
+    # from there: the lock stays the source of truth, and the comparison uses the same name.
+    from modellab.fine_tuning import gpt2_comparison, gpt2_contracts
+    assert text_limits.GPT2_COMPARE_PROMPT == text_limits.TextLimit(gpt2_contracts.MAX_COMPARE_PROMPT,
+                                                                    gpt2_contracts.MAX_COMPARE_PROMPT)
+    import inspect
+    selected = inspect.getsource(gpt2_comparison.ComparisonJobs._selected)
+    assert "c.MAX_COMPARE_PROMPT" in selected and ">256" not in selected.replace(" ", "")
     limit = text_limits.GPT2_COMPARE_PROMPT.bytes
     assert _compare(KANA * (limit // 3) + "a" * (limit % 3)).prompt
     with pytest.raises(ValidationError):

@@ -284,19 +284,25 @@ class SavedStateInfo(Strict):
         return self
 
 
+# The written prompt of a comparison, in UTF-8 bytes and in characters. Defined here,
+# in a file the GPT-2 product lock pins; `text_limits.GPT2_COMPARE_PROMPT` reads it
+# from here so the lock stays the source of truth.
+MAX_COMPARE_PROMPT = 256
+
+
 class CompareRequest(Strict):
     run_id: CatalogueID
     zero_revision: Digest
     step: Annotated[int, Field(ge=0, le=40)]
     expected_revision: Digest
-    prompt: Annotated[str, StringConstraints(max_length=256)]
+    prompt: Annotated[str, StringConstraints(max_length=MAX_COMPARE_PROMPT)]
     confirm_private: bool = False
     operation_id: OperationID
 
     @model_validator(mode='after')
     def prompt_bytes(self):
-        if len(self.prompt.encode('utf-8')) > 256:
-            raise ValueError('Prompt exceeds 256 UTF-8 bytes')
+        if len(self.prompt.encode('utf-8')) > MAX_COMPARE_PROMPT:
+            raise ValueError(f'Prompt exceeds {MAX_COMPARE_PROMPT} UTF-8 bytes')
         return self
 
 

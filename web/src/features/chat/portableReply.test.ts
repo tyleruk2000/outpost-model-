@@ -2,6 +2,11 @@ import { afterEach, expect, it } from "vitest";
 import { clearChatHandoff, getChatHandoff, openChatHandoff } from "./chatHandoff";
 import type { Turn } from "./conversation";
 import { encodePortableReply, MAX_PORTABLE_REPLY_BYTES, readPortableReply } from "./portableReply";
+import type { Limits } from "../../api/limits";
+import recorded from "../../test/limits.json";
+
+const limits = recorded as unknown as Limits;
+const replyLimit = limits.generation.gpt.max_new_tokens;
 
 const runId = "f".repeat(12);
 const turns: Turn[] = [{ role: "you", text: "  <strong>One?</strong>\r\n  " }, { role: "model", reply: {
@@ -26,7 +31,7 @@ afterEach(clearChatHandoff);
 it("round trips the exact script and stopped reply and leaves consent and authentication outside the file", () => {
   const serial = encoded();
   clearChatHandoff();
-  const record = readPortableReply(serial);
+  const record = readPortableReply(serial, replyLimit);
   expect(record).toEqual({ runId, step: 0, selected: { turn: 1, step: 0 }, turns });
   expect(serial).not.toContain("private-owned-file");
   expect(serial).not.toContain("confirmed");
@@ -35,19 +40,19 @@ it("round trips the exact script and stopped reply and leaves consent and authen
 
 it("rejects a wrong version, forged consent and malformed nested evidence", () => {
   const source = () => JSON.parse(encoded());
-  expect(() => readPortableReply(JSON.stringify({ ...source(), version: 2 }))).toThrow();
-  expect(() => readPortableReply(JSON.stringify({ ...source(), runId: "../../arbitrary" }))).toThrow();
-  expect(() => readPortableReply(JSON.stringify({ ...source(), consent: { confirmed: true } }))).toThrow();
+  expect(() => readPortableReply(JSON.stringify({ ...source(), version: 2 }), replyLimit)).toThrow();
+  expect(() => readPortableReply(JSON.stringify({ ...source(), runId: "../../arbitrary" }), replyLimit)).toThrow();
+  expect(() => readPortableReply(JSON.stringify({ ...source(), consent: { confirmed: true } }), replyLimit)).toThrow();
   const malformed = source();
   malformed.turns[1].reply.steps[0].candidates[0].logit = "fake";
-  expect(() => readPortableReply(JSON.stringify(malformed))).toThrow();
+  expect(() => readPortableReply(JSON.stringify(malformed), replyLimit)).toThrow();
   const selection = source();
   selection.selected = { turn: 1, step: 400 };
-  expect(() => readPortableReply(JSON.stringify(selection))).toThrow();
+  expect(() => readPortableReply(JSON.stringify(selection), replyLimit)).toThrow();
 });
 
 it("counts UTF-8 bytes before parsing a local record", () => {
-  expect(() => readPortableReply("é".repeat(MAX_PORTABLE_REPLY_BYTES / 2 + 1))).toThrow(/2 MiB/);
+  expect(() => readPortableReply("é".repeat(MAX_PORTABLE_REPLY_BYTES / 2 + 1), replyLimit)).toThrow(/2 MiB/);
 });
 
 it("round trips cumulative UTF-8 and omitted masses without inferring either from a token fragment", () => {
@@ -56,12 +61,27 @@ it("round trips cumulative UTF-8 and omitted masses without inferring either fro
   event.reply_prefix = "é  ";
   event.sampling_evidence = { point: 0.25, lower: 0, upper: 0.5, sampled_id: 195, forced: false, logit: 1,
     base_prob: 0.1, prob: 0.5, base_omitted_mass: 0.9, omitted_mass: 0.5 };
-  const parsed = readPortableReply(JSON.stringify(raw));
+  const parsed = readPortableReply(JSON.stringify(raw), replyLimit);
   const opened = openChatHandoff({ ...parsed, imported: true, consent: { scope: "", confirmed: false } });
   expect(opened).toHaveProperty("key");
-  const result = readPortableReply(encodePortableReply(getChatHandoff()!));
+  const result = readPortableReply(encodePortableReply(getChatHandoff()!), replyLimit);
   expect(result.turns[1]).toMatchObject({ reply: { steps: [{ token: { id: 195, text: "�" }, reply_prefix: "é  ",
     sampling_evidence: { base_omitted_mass: 0.9, omitted_mass: 0.5 } }] } });
   event.sampling_evidence.omitted_mass = 1.01;
-  expect(() => readPortableReply(JSON.stringify(raw))).toThrow();
+  expect(() => readPortableReply(JSON.stringify(raw), replyLimit)).toThrow();
+});
+
+it("takes the reply length limit from the server's GPT limits, not its own number", () => {
+  const gpt = limits.generation.gpt.max_new_tokens;
+  const at = (n: number) => {
+    const [you, model] = turns as [Turn, Extract<Turn, { role: "model" }>];
+    const reply = { ...model.reply, maxNewTokens: n, generation: { ...model.reply.generation!, max_new_tokens: n } };
+    return JSON.stringify({ format: "model-lab-chat-reply", version: 1, runId, step: 0, selected: { turn: 1, step: 0 },
+      turns: [you, { role: "model", reply }] });
+  };
+  expect(readPortableReply(at(Number(gpt.maximum)), gpt).turns).toHaveLength(2);
+  expect(() => readPortableReply(at(Number(gpt.maximum) + 1), gpt)).toThrow(/schema/);
+  const narrower = { ...gpt, maximum: 10 };
+  expect(() => readPortableReply(at(20), narrower)).toThrow(/schema/);
+  expect(readPortableReply(at(20), { ...gpt, maximum: 20 }).turns).toHaveLength(2);
 });

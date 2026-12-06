@@ -29,7 +29,7 @@ class ComparisonJobs:
     def _selected(self,request):
         if type(request) is not c.CompareRequest:raise ValueError('Strict comparison request required')
         c.CompareRequest.model_validate(request.model_dump(mode='json'))
-        if not request.prompt or len(request.prompt.encode('utf-8'))>256:raise ValueError('A bounded written prompt is required')
+        if not request.prompt or len(request.prompt.encode('utf-8'))>c.MAX_COMPARE_PROMPT:raise ValueError('A bounded written prompt is required')
         run=self.runs.worker.store.get(request.run_id,measure=False)
         if run.kind!='gpt2_lora':raise ValueError('An owned GPT-2 descendant is required')
         inputs=recorded_inputs(run.config)

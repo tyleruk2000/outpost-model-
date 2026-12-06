@@ -1,3 +1,4 @@
+import type { Limit } from "../../api/limits";
 import type { ChatHandoff } from "./chatHandoff";
 import type { TokenRef, Turn } from "./conversation";
 
@@ -57,24 +58,29 @@ function context(value: unknown): boolean {
       && integer(item.turn) && integer(item.tokens) && integer(item.start));
 }
 
-function generation(value: unknown): boolean {
+/** The most new tokens a reply may hold: the server's GPT limit (`GET /api/limits`). */
+const withinReply = (value: unknown, limit: Limit): value is number => integer(value) && value >= Number(limit.minimum)
+  && (limit.maximum === null || value <= Number(limit.maximum));
+
+function generation(value: unknown, limit: Limit): boolean {
   return shape(value, "run_id step revision temperature top_k seed use_cache max_new_tokens forced native_gpt format")
     && compatible(value.run_id, runId) && nullable(value.step, integer) && nullable(value.revision, item => compatible(item, revision))
     && optional(value.native_gpt, boolean) && optional(value.format, item => choice(item, "checkpoint", "snapshot"))
     && nonnegative(value.temperature) && nullable(value.top_k, integer) && integer(value.seed) && boolean(value.use_cache)
-    && integer(value.max_new_tokens) && value.max_new_tokens >= 1 && value.max_new_tokens <= 500 && record(value.forced)
+    && withinReply(value.max_new_tokens, limit) && record(value.forced)
     && Object.entries(value.forced).every(([at, token]) => /^(0|[1-9]\d{0,2})$/.test(at)
       && Number(at) < (value.max_new_tokens as number) && integer(token));
 }
 
-function measurement(value: unknown): boolean {
+function measurement(value: unknown, limit: Limit): boolean {
   return shape(value, "version scope device complete model_load model_load_ms token_preparation_ms first_token_wall_ms time_to_first_token_ms later_tokens_wall_ms reply_work_wall_ms process_cpu_ms prompt_tokens generated_tokens baseline_rss_bytes peak_sampled_rss_bytes rss_samples_taken minimum_sample_interval_ms overlap samples overflow")
     && value.version === 1 && value.scope === "lab_server_process" && value.device === "cpu"
     && boolean(value.complete) && nullable(value.model_load, item => choice(item, "loaded", "cached"))
     && [value.model_load_ms, value.token_preparation_ms, value.first_token_wall_ms, value.time_to_first_token_ms,
       value.later_tokens_wall_ms].every(item => nullable(item, nonnegative))
     && nonnegative(value.reply_work_wall_ms) && nonnegative(value.process_cpu_ms)
-    && integer(value.prompt_tokens) && integer(value.generated_tokens) && value.generated_tokens <= 500
+    && integer(value.prompt_tokens) && integer(value.generated_tokens)
+    && (limit.maximum === null || value.generated_tokens <= Number(limit.maximum))
     && nullable(value.baseline_rss_bytes, integer) && nullable(value.peak_sampled_rss_bytes, integer)
     && integer(value.rss_samples_taken) && value.minimum_sample_interval_ms === 100
     && shape(value.overlap, "native_chat training knowledge") && boolean(value.overlap.native_chat)
@@ -86,21 +92,21 @@ function measurement(value: unknown): boolean {
       && integer(item.min_rss_bytes) && integer(item.max_rss_bytes));
 }
 
-function reply(value: unknown): boolean {
+function reply(value: unknown, limit: Limit): boolean {
   return shape(value, "status generation stopReason prompt promptIds context steps text ids seed maxNewTokens error canonicalPrefix measureRequested measurement")
-    && choice(value.status, "done", "stopped", "failed") && optional(value.generation, generation)
+    && choice(value.status, "done", "stopped", "failed") && optional(value.generation, item => generation(item, limit))
     && optional(value.stopReason, item => choice(item, "newline", "token_limit"))
     && nullable(value.prompt, text) && nullable(value.promptIds, ids) && nullable(value.context, context)
     && nullable(value.text, text) && nullable(value.ids, ids)
     && optional(value.canonicalPrefix, boolean) && (!value.canonicalPrefix || typeof value.text === "string")
-    && optional(value.measureRequested, boolean) && optional(value.measurement, measurement)
-    && integer(value.seed) && integer(value.maxNewTokens) && value.maxNewTokens >= 1 && value.maxNewTokens <= 500
+    && optional(value.measureRequested, boolean) && optional(value.measurement, item => measurement(item, limit))
+    && integer(value.seed) && withinReply(value.maxNewTokens, limit)
     && list(value.steps, value.maxNewTokens, event) && value.error === null;
 }
 
-function turn(value: unknown): boolean {
+function turn(value: unknown, limit: Limit): boolean {
   return record(value) && (value.role === "you" ? shape(value, "role text") && text(value.text)
-    : value.role === "model" && shape(value, "role reply") && reply(value.reply));
+    : value.role === "model" && shape(value, "role reply") && reply(value.reply, limit));
 }
 
 function checkSize(serial: string) {
@@ -118,8 +124,11 @@ export function encodePortableReply(receipt: ChatHandoff): string {
   return serial;
 }
 
-/** Parse only local JSON. The result can never authorise a model read by itself. */
-export function readPortableReply(serial: string): PortableReply {
+/**
+ * Parse only local JSON. The result can never authorise a model read by itself.
+ * `replyLimit` is the server's GPT `max_new_tokens` limit, from `GET /api/limits`.
+ */
+export function readPortableReply(serial: string, replyLimit: Limit): PortableReply {
   checkSize(serial);
   let value: unknown;
   try {
@@ -131,7 +140,7 @@ export function readPortableReply(serial: string): PortableReply {
   if (!shape(value, "format version runId step selected turns") || value.format !== format || value.version !== 1
       || typeof value.runId !== "string" || !compatible(value.runId, runId) || !integer(value.step)
       || !shape(value.selected, "turn step") || !integer(value.selected.turn) || !integer(value.selected.step)
-      || !list(value.turns, 32, turn)) throw invalid();
+      || !list(value.turns, 32, item => turn(item, replyLimit))) throw invalid();
   const selected = { turn: value.selected.turn, step: value.selected.step };
   const turns = value.turns as Turn[];
   const chosen = turns[selected.turn];

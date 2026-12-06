@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { type Limit } from "../../api/limits";
 import { Explained } from "../../components/ControlHelp";
+import { WithLimits } from "../../components/WithLimits";
 import { authoriseChatHandoff, chatReturnPath, type ChatHandoff, openChatHandoff } from "./chatHandoff";
 import { encodePortableReply, MAX_PORTABLE_REPLY_BYTES, readPortableReply } from "./portableReply";
 
@@ -50,7 +52,7 @@ export function PortableReplyImport() {
     reading.current = null;
   }, []);
 
-  function openFile() {
+  function openFile(replyLimit: Limit) {
     if (!file || !confirmed || reading.current) return;
     if (file.size > MAX_PORTABLE_REPLY_BYTES) {
       setError("The reply file exceeds the 2 MiB limit.");
@@ -73,7 +75,7 @@ export function PortableReplyImport() {
       try {
         if (!(reader.result instanceof ArrayBuffer)) throw new Error("Could not read the chosen reply file.");
         const serial = new TextDecoder("utf-8", { fatal: true }).decode(reader.result);
-        const parsed = readPortableReply(serial);
+        const parsed = readPortableReply(serial, replyLimit);
         const opened = openChatHandoff({ ...parsed, imported: true, consent: { scope: "", confirmed: false } });
         if ("error" in opened) throw new Error(opened.error);
         void navigate(chatReturnPath(opened.key));
@@ -101,9 +103,11 @@ export function PortableReplyImport() {
       {control => <label className="choice"><input {...control} type="checkbox" checked={confirmed} disabled={!file || busy}
         onChange={event => setConfirmed(event.target.checked)} /> I have permission to open and read this file</label>}
     </Explained>
-    <Explained action="chat.import.open">
-      {control => <div><button type="button" className="button button--small" {...control} disabled={!file || !confirmed || busy} onClick={openFile}>Open reply JSON</button></div>}
-    </Explained>
+    {/* The reply length a file may hold is the server's limit, so the button waits for it. */}
+    <WithLimits>{({ generation }) => <Explained action="chat.import.open">
+      {control => <div><button type="button" className="button button--small" {...control} disabled={!file || !confirmed || busy}
+        onClick={() => openFile(generation.gpt.max_new_tokens)}>Open reply JSON</button></div>}
+    </Explained>}</WithLimits>
     {busy && <p role="status">Reading the reply file…</p>}
     {error && <p role="alert">{error}</p>}
   </details>;

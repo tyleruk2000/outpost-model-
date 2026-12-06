@@ -9,6 +9,8 @@ same bytes (`web/src/components/format.ts utf8Length`) before it sends anything.
 
 from dataclasses import dataclass
 
+from modellab.fine_tuning.gpt2_contracts import MAX_COMPARE_PROMPT
+
 
 def utf8_length(text: str) -> int:
     """How many bytes `text` takes in UTF-8.
@@ -47,11 +49,12 @@ PROMPT = TextLimit(4096)
 NGRAM_PROMPT = TextLimit(4096)
 # A Knowledge question (`knowledge/retrieval_types.py Question`).
 KNOWLEDGE_QUESTION = TextLimit(8 * 1024, 2048)
-# The written prompt of a GPT-2 tuning comparison: 256 bytes and 256 characters. The route checks it in
-# `fine_tuning/gpt2_contracts.py CompareRequest` and `gpt2_comparison.py`, files pinned
-# by acceptance evidence: they keep their own 256 until they adopt this one, and
-# `tests/test_text_limits.py` checks that the two agree.
-GPT2_COMPARE_PROMPT = TextLimit(256, 256)
+# The written prompt of a GPT-2 tuning comparison: 256 bytes and 256 characters. It is
+# defined in `fine_tuning/gpt2_contracts.py` (MAX_COMPARE_PROMPT), a file the GPT-2
+# product lock pins (`runtime/gpt2_product/source-hashes.json`), and read from there:
+# the lock pins bytes, so a locked file must not take a limit from a file it does not
+# pin. `CompareRequest` and `gpt2_comparison.py` both use it.
+GPT2_COMPARE_PROMPT = TextLimit(MAX_COMPARE_PROMPT, MAX_COMPARE_PROMPT)
 
 # Text read by a scratch encoder (`embeddings/scratch_inspect.py TextInput`).
 ENCODER_TEXT = TextLimit(1024)
