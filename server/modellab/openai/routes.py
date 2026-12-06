@@ -90,7 +90,7 @@ from modellab.datasets.provenance import private_training_warning, require_priva
 from modellab.errors import LabError
 from modellab.kinds import registry
 from modellab.kinds.base import GeneratingAdapter
-from modellab.model.sampling import MAX_TEMPERATURE
+from modellab.generation_limits import GPT_LIMITS
 from modellab.settings import read_settings
 from modellab.training.runs import RunInfo, RunStore
 
@@ -289,12 +289,14 @@ class CompletionRequest(BaseModel):
     stream: bool = False
     stream_options: StreamOptions | None = None
     confirm_private: bool = Field(default=False, strict=True)
-    # The same bounds as the lab's own chat (`GenerateOptions`).
-    temperature: float | None = Field(default=None, ge=0, le=MAX_TEMPERATURE, allow_inf_nan=False)
-    max_tokens: int | None = Field(default=None, ge=1)
-    max_completion_tokens: int | None = Field(default=None, ge=1)
-    top_k: int | None = Field(default=None, ge=0)
-    seed: int | None = Field(default=None, ge=0, le=MAX_SEED)
+    # The same bounds as the lab's own chat (`generation_limits.py GPT_LIMITS`), except the
+    # reply length. Named difference: a client may ask for thousands of tokens, as
+    # OpenAI's API allows; the lab writes at most MAX_NEW_TOKENS (`_options`).
+    temperature: float | None = GPT_LIMITS.temperature.field(None)
+    max_tokens: int | None = Field(default=None, ge=GPT_LIMITS.max_new_tokens.minimum)
+    max_completion_tokens: int | None = Field(default=None, ge=GPT_LIMITS.max_new_tokens.minimum)
+    top_k: int | None = GPT_LIMITS.top_k.field(None)
+    seed: int | None = GPT_LIMITS.seed.field(None)
     stop: str | list[str] | None = None
     # Read only to refuse what the lab cannot do.
     n: int | None = None

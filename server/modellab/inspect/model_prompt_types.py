@@ -7,10 +7,11 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_valida
 
 from modellab.inspect.checkpoint import Architecture, Source, StateRequest, TokeniserIdentity
 from modellab.inspect.checkpoint_tensors import Histogram
-from modellab.model.sampling import GREEDY_BELOW, MAX_TEMPERATURE
+from modellab.generation_limits import MICROSCOPE_SAMPLE_LIMITS as SAMPLE
+from modellab.text_limits import PROMPT
 
 MAX_REQUEST_BYTES = 32 * 1024
-MAX_TEXT_BYTES = 4096
+MAX_TEXT_BYTES = PROMPT.bytes
 MAX_SUPPLIED_IDS = 1024
 MAX_STREAM_TOTAL = 2**53 - 1
 MAX_CONTEXT = 128
@@ -24,7 +25,7 @@ MAX_ARCHIVE_BYTES = 32 * 1024**2
 MAX_MACS = 600_000_000
 MAX_OBSERVATION_BYTES = 1024**2
 MAX_GENERATION_BYTES = 2 * 1024**2
-MAX_NEW_STEPS = 8
+MAX_NEW_STEPS = SAMPLE.max_new_tokens.maximum
 TOP_ITEMS = 12
 
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
@@ -161,13 +162,13 @@ class Sample(Strict):
     mode: Literal["sample"]
     steps: int = Field(ge=1, le=MAX_NEW_STEPS)
     seed: str = Field(pattern=r"^[0-9]{1,19}$")
-    temperature: float = Field(ge=GREEDY_BELOW, le=MAX_TEMPERATURE, allow_inf_nan=False)
-    top_k: int | None = Field(default=None, ge=1, le=MAX_VOCAB)
+    temperature: float = SAMPLE.temperature.required()
+    top_k: int | None = SAMPLE.top_k.field(None)
 
     @model_validator(mode="after")
     def check_seed(self):
-        if int(self.seed) > 2**63 - 1:
-            raise ValueError("Choose a seed up to 9,223,372,036,854,775,807.")
+        if not SAMPLE.seed.allows(int(self.seed)):
+            raise ValueError(f"Choose a seed up to {SAMPLE.seed.maximum:,}.")
         return self
 
 

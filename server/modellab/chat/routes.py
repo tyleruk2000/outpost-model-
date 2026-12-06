@@ -35,7 +35,8 @@ from modellab.inspect.service import switch_off
 from modellab.kinds.base import GeneratingAdapter, require_ability, require_generating
 from modellab.kinds.registry import load_adapter
 from modellab.model.edits import Ablation
-from modellab.model.sampling import MAX_TEMPERATURE, GenStep
+from modellab.generation_limits import GPT_LIMITS
+from modellab.model.sampling import GenStep
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.prompt import prompt_ids
 from modellab.training.runs import RunStore
@@ -47,11 +48,9 @@ router = APIRouter()
 router.include_router(inspector_router)
 
 DEVICE = "cpu"
-# torch.Generator would take seeds up to 2**64 - 1. The bound is the largest signed
-# 64-bit integer instead, for safety: such a seed fits every integer type it can pass
-# through on the way, signed or not.
-MAX_SEED = 2**63 - 1
-MAX_NEW_TOKENS = 500
+# The GPT's generation limits, defined once in `generation_limits.py`.
+MAX_SEED = GPT_LIMITS.seed.maximum
+MAX_NEW_TOKENS = GPT_LIMITS.max_new_tokens.maximum
 DECIMALS = 4  # candidate scores and probabilities are rounded to this many places
 
 
@@ -61,11 +60,10 @@ class GenerateOptions(BaseModel):
     run_id: str
     step: int | None = None  # None: the latest saved step
     format: Literal["checkpoint", "snapshot"] | None = None
-    max_new_tokens: int = Field(default=100, ge=1, le=MAX_NEW_TOKENS)
-    # Finite and at most MAX_TEMPERATURE: far beyond it every token is equally likely.
-    temperature: float = Field(default=1.0, ge=0, le=MAX_TEMPERATURE, allow_inf_nan=False)
-    top_k: int | None = Field(default=None, ge=0)  # None or 0: keep every token
-    seed: int = Field(default=0, ge=0, le=MAX_SEED)
+    max_new_tokens: int = GPT_LIMITS.max_new_tokens.field()
+    temperature: float = GPT_LIMITS.temperature.field()
+    top_k: int | None = GPT_LIMITS.top_k.field()  # None or 0: keep every token
+    seed: int = GPT_LIMITS.seed.field()
     use_cache: bool = True
     confirm_private: bool = Field(default=False, strict=True)
     # Step index -> the token id to take there instead of the sampled one.

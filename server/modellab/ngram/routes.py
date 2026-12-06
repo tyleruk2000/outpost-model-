@@ -9,7 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from modellab.datasets.provenance import require_private_training_confirmation
 from modellab.errors import LabError
 from modellab.ngram import limits, store
-from modellab.ngram.core import DEFAULT_NEW_TOKENS, continuation
+from modellab.generation_limits import NGRAM_LIMITS
+from modellab.ngram.core import continuation
+from modellab.text_limits import NGRAM_PROMPT, utf8_length
 from modellab.ngram.evaluation import evaluate_saved
 from modellab.ngram.service import limit
 from modellab.tokenisers.prompt import prompt_ids
@@ -40,7 +42,7 @@ class Evaluate(Body):
 
 
 class Prompt(Body):
-    text: str | None = Field(default=None, max_length=limits.MAX_PROMPT_BYTES)
+    text: str | None = Field(default=None, max_length=NGRAM_PROMPT.bytes)
     ids: list[StrictInt] | None = Field(default=None, max_length=limits.MAX_PROMPT_IDS)
 
 
@@ -49,21 +51,21 @@ class Inspect(Prompt):
 
 
 class Continue(Prompt):
-    seed: int = Field(default=0, ge=-(1 << 63), lt=1 << 64)
-    temperature: float = Field(default=1, ge=0)
-    top_k: int | None = Field(default=None, ge=0, le=limits.MAX_VOCAB)
-    max_new_tokens: int = Field(default=DEFAULT_NEW_TOKENS, ge=1, le=limits.MAX_NEW_TOKENS)
+    seed: int = NGRAM_LIMITS.seed.field()
+    temperature: float = NGRAM_LIMITS.temperature.field()
+    top_k: int | None = NGRAM_LIMITS.top_k.field()
+    max_new_tokens: int = NGRAM_LIMITS.max_new_tokens.field()
     confirm_private: bool = False
 
 
 def _prompt(saved, body):
     if body.text is not None:
         try:
-            size = len(body.text.encode("utf-8"))
+            size = utf8_length(body.text)
         except UnicodeEncodeError:
             raise limit("The prompt contains an incomplete Unicode character.") from None
-        if size > limits.MAX_PROMPT_BYTES:
-            raise limit(f"The prompt exceeds {limits.MAX_PROMPT_BYTES:,} UTF-8 bytes.")
+        if size > NGRAM_PROMPT.bytes:
+            raise limit(f"The prompt exceeds {NGRAM_PROMPT.bytes:,} UTF-8 bytes.")
     return prompt_ids(saved.tokeniser, saved.model.vocab_size, body.text, body.ids)
 
 

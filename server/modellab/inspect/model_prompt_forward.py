@@ -10,6 +10,7 @@ import torch
 from torch import Tensor
 
 from modellab.errors import LabError
+from modellab.text_limits import utf8_length
 from modellab.inspect.checkpoint import Architecture, Manifest, Source
 from modellab.inspect.checkpoint_tensors import _statistics
 from modellab.inspect.model_prompt_operation import OperationReader, validate_operation
@@ -116,11 +117,11 @@ def _retained(body: ObservePrompt, tokeniser: Tokeniser, source: EvidenceSource)
                                "Supply the exact start and total for this retained input.")
     else:
         try:
-            size = len(input.text.encode("utf-8"))
+            size = utf8_length(input.text)
         except UnicodeError as error:
             raise _problem("prompt_bad_text", "The input cannot be read as UTF-8.", "Choose valid text.") from error
         if size > MAX_TEXT_BYTES:
-            raise _limit("The input exceeds the 4,096-byte text limit.")
+            raise _limit(f"The input exceeds the {MAX_TEXT_BYTES:,}-byte text limit.")
         ids = prompt_ids(tokeniser, source.architecture.vocab_size, input.text, None)
     total = first + len(ids)
     crop = max(0, len(ids) - limit)

@@ -23,7 +23,7 @@ from modellab.kinds.base import require_ability
 from modellab.kinds.gpt_kind import GPTAdapter
 from modellab.lab import Lab, trainer_checkpoint
 from modellab.model.gpt import GPT
-from modellab.model.sampling import MAX_TEMPERATURE
+from modellab.generation_limits import GPT_LIMITS
 from modellab.snippets.templates import (
     BLOCK_OPERATIONS,
     EMBEDDING_OPERATIONS,
@@ -44,8 +44,9 @@ router = APIRouter()
 Whole = Annotated[int, Strict()]
 MAX_IDS = 4_096  # the most token ids a program writes out
 MAX_TEXT = 100_000  # the longest text a request may send (a longer one would be refused anyway)
-MAX_NEW_TOKENS = 200
-MAX_SEED = 2**63 - 1  # as generation takes them
+# As generation takes them (`generation_limits.py GPT_LIMITS`): a panel's settings reproduce here.
+MAX_NEW_TOKENS = GPT_LIMITS.max_new_tokens.maximum
+MAX_SEED = GPT_LIMITS.seed.maximum
 
 
 class Part(BaseModel):
@@ -87,18 +88,18 @@ class SnippetRequest(BaseModel):
     position: Whole | None = Field(default=None, ge=0)  # None: the last token
     layer: Whole = Field(default=0, ge=0)
     head: Whole = Field(default=0, ge=0)
-    temperature: float = Field(default=1.0, ge=0, le=MAX_TEMPERATURE, allow_inf_nan=False)
-    top_k: Whole | None = Field(default=None, ge=0)
+    temperature: float = GPT_LIMITS.temperature.field()
+    top_k: Whole | None = GPT_LIMITS.top_k.field()
     candidate: Whole | None = Field(default=None, ge=0)  # None: the likeliest next token
     measure: Literal["logit", "logit_minus_mean"] = "logit"
     selected: Whole | None = Field(default=None, ge=0)  # Surprise's token in the whole passage
     run2: str | None = Field(default=None, pattern=r"^[0-9a-f]{12}$")
     step2: Whole | None = Field(default=None, ge=0)
     ablation: SwitchedOff | None = None
-    seed: Whole | None = Field(default=None, ge=0, le=MAX_SEED)
+    seed: Whole | None = GPT_LIMITS.seed.field(None)
     operation: Literal[OPERATIONS] | None = None  # the Walkthrough's step
     neuron: Whole | None = Field(default=None, ge=0)
-    new_tokens: Whole = Field(default=20, ge=1, le=MAX_NEW_TOKENS)
+    new_tokens: Whole = GPT_LIMITS.max_new_tokens.field(20)
     # JSON keys are strings: a step's number arrives as one, and is read as a whole number.
     forced: dict[int, Whole] = Field(default_factory=dict, max_length=MAX_NEW_TOKENS)
     train_steps: Whole = Field(default=1, ge=1, le=stepping.MAX_STEPS)
