@@ -169,3 +169,11 @@
 }
 .tokeniser-flow strong::after { content: " →"; }
 .tokeniser-flow li:last-child strong::after { content: ""; }
+
+/* The list names each tokeniser by its method and dataset; on a phone the name keeps
+   a readable width (the table scrolls sideways) and the short id sits under it. */
+.tokeniser-list__name { min-width: 18ch; }
+.tokeniser-list__name .data-table__meta { display: block; }
+@media (min-width: 42rem) {
+  .tokeniser-list__name .data-table__meta { display: inline; margin-left: var(--space-2); }
+}
