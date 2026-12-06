@@ -280,7 +280,7 @@ function TrainPanel({ overview, job, jobError, onStarted }: { overview: StepsOve
       <Explained id="thinking.steps.seeds">
         {control => <label className="field"><span className="field__label">Seeds</span>
           <select {...control} value={seeds} disabled={running} onChange={event => setSeeds(Number(event.target.value))}>
-            {Array.from({ length: overview.max_seeds }, (_, i) => i + 1).map(n => <option key={n} value={n}>{formatCount(n)}</option>)}
+            {Array.from({ length: overview.max_seeds + 1 }, (_, n) => n).slice(1).map(n => <option key={n} value={n}>{formatCount(n)}</option>)}
           </select></label>}
       </Explained>
       <Explained id="thinking.steps.updates">

@@ -190,7 +190,12 @@ tokeniser's encoded tokens, the knowledge prompt evidence's input tokens, the tr
 form's layer diagram, and the server's display strings (the Microscope's tensor names,
 `inspect/checkpoint_tensors.py`; the Reproduce programs' descriptions,
 `snippets/templates.py`). The tokens of a chat reply are steps of generation and still
-count from 1 (`token 1 of reply 1`).
+count from 1 (`token 1 of reply 1`). The agents lab's browser tab numbers its actions and
+the clickable elements of a simulated page (`[3]`) from 1 too: they are steps taken in
+order and labels the host gives the page's links and boxes in reading order
+(`server/modellab/agents/browser.py`), not parts of a model or positions in its input.
+The worked-steps exercise counts its models and seeds in order; a seed's own value is
+printed unchanged.
 
 Saved labels are not rewritten. The training loop writes `block 1` for `blocks.0` into
 each run's saved step rows (`layer_gradient_norms` in
