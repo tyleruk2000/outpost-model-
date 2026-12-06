@@ -180,6 +180,10 @@ it is opened. Nothing is removed; the long explanations become that one action.
   saying what the value is. Every value is also on the page below, with its chart and
   explanation. Used by the run page (what was trained, on what, for how long, the first
   and latest loss beside ln V, held-back loss, status).
+  On a phone-narrow window (`compact`), only the items marked `key` show, values only,
+  side by side, with one disclosure button for every item and its line, so the page's
+  first picture starts in the first screen (the run page's loss curve at 390 x 844,
+  `e2e/run-page-phone.spec.ts`).
 - **Small multiples that open in place** (`components/ChartTile`): a grid of closed
   tiles, each a heading button (`aria-expanded`) holding the measure's name, its one
   key number and one line on what is inside, with a `Sparkline` of the series in its

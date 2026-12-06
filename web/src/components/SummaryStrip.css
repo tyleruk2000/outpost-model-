@@ -43,3 +43,25 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
+
+/* A phone-narrow window: the key values only, side by side, smaller. */
+.summary-strip--compact {
+  padding: var(--space-3) var(--space-4);
+}
+
+.summary-strip--compact .summary-strip__list {
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+
+.summary-strip--compact .summary-strip__item {
+  gap: 0;
+}
+
+.summary-strip--compact .summary-strip__value {
+  font-size: var(--text-md);
+}
+
+.summary-strip__more {
+  margin-block-start: var(--space-3);
+}
