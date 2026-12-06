@@ -94,6 +94,9 @@ describe("the microscope route", () => {
     expect(await screen.findByText(/Loading training runs/)).toBeVisible();
     await act(() => catalogue.resolve({ body: [] }));
     expect(await screen.findByRole("heading", { name: "No saved model yet" })).toBeVisible();
+    expect(screen.getByText(/this page opens one of its saves so you can see how text becomes numbers/)).toBeVisible();
+    expect(screen.getByText(/A saved step is a copy of the weights, the numbers training adjusts/)).toBeVisible();
+    expect(screen.getByText(/The nine stages from saved text to a weight update/)).toBeVisible();
     expect(screen.getByRole("link", { name: "Train a model" })).toHaveAttribute("href", "/train");
     expect(screen.getByRole("link", { name: "Try a short training experiment" })).toHaveAttribute("href", "/train/lesson");
     expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/model-state"))).toHaveLength(0);
@@ -145,6 +148,7 @@ describe("the microscope route", () => {
     expect(reads().at(-1)).toMatchObject({ step: 3, format: "snapshot" });
     expect(router.state.location.search).toBe(`?run=${id}&step=3&format=snapshot&view=architecture`);
 
+    expect(screen.getByText(/How this model is built: its layers and parts/)).toBeVisible();
     await user.click(screen.getByRole("link", { name: "Model stages" }));
     expect(router.state.location.search).toBe(`?run=${id}&step=3&format=snapshot`);
     await user.selectOptions(secondary(), "0");
@@ -1054,7 +1058,11 @@ it("presents the same verified save in all reading modes without another model-s
   expect(screen.getByRole("figure",{name:"From a text piece to numbers the network can use"})).toHaveTextContent("16 numbers");
   const count = () => fetch.mock.calls.filter(([,init])=>init?.method==="POST").length;
   const before=count();
-  for (const name of ["Explore","Inspect","Learn"]) await user.click(screen.getByRole("button",{name}));
+  for (const name of ["Explore","Inspect"]) await user.click(screen.getByRole("button",{name}));
+  expect(screen.getByRole("heading",{name:"Which save this is"})).toBeVisible();
+  expect(screen.getByText("Exact saved identity")).toBeVisible();
+  expect(screen.getByText(/checkpoint revision|snapshot revision/)).not.toBeVisible();
+  await user.click(screen.getByRole("button",{name:"Learn"}));
   expect(count()).toBe(before);
   expect(screen.getByRole("link",{name:/open a verified training example/i})).toHaveAttribute("href",`/learn/follow?run=${id}&step=3&format=snapshot`);
 });

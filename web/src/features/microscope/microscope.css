@@ -326,3 +326,9 @@
     padding: var(--space-4);
   }
 }
+
+.microscope-view-blurb {
+  margin: 0;
+  max-inline-size: 70ch;
+  color: var(--ink-2);
+}

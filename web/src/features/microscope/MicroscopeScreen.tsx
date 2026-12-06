@@ -44,11 +44,23 @@ import { useSavedPlayback, type PlaybackFrame, type PlaybackPosition, type Playb
 import "./microscope.css";
 
 const TITLE = "Model microscope";
-const LEDE = "Open one saved model and follow what happens from text to a weight update.";
+const LEDE = "See inside a model you trained. Choose a run and one of its saved steps: a copy of the model’s weights, the numbers training adjusts, at one moment. Then pick a view below; Model stages is the place to start.";
 const viewLabels = {
   architecture: "Architecture", tensors: "Saved tensors", targets: "Training data and targets",
   "token-frequencies": "Token frequencies", embeddings: "Embedding maps", debugger: "Training debugger",
   prompt: "Prompt inspector", metrics: "Training measurements",
+};
+/** One plain sentence per view, shown under the view buttons, so a newcomer can tell which to open. */
+export const viewBlurbs: Record<NonNullable<MicroscopeRoute["view"]> | "stages", string> = {
+  stages: "The nine stages from saved text to a weight update, with what goes in and comes out of each.",
+  architecture: "How this model is built: its layers and parts with their sizes, as a map you can open piece by piece.",
+  tensors: "The model’s weights read straight from the saved file, one named table of numbers at a time.",
+  targets: "A real stretch of training text cut into pieces, with the next piece the model is asked to predict at each position.",
+  "token-frequencies": "How often each vocabulary piece appears in the text the run trained on, or in its held-back text.",
+  embeddings: "Each token’s row of learned numbers drawn as a dot on a flat map, so you can see which rows are alike and how they move between saves.",
+  debugger: "Replays one training update from a full saved checkpoint, stage by stage: the batch, the prediction, the loss, the gradients and the weight change.",
+  prompt: "Type your own text and see what this save predicts next, how it spreads attention over earlier pieces and the values inside it.",
+  metrics: "The loss, learning rate and other measurements the run recorded around this save.",
 };
 const ArchitecturePanel = lazy(() => import("./architecture/ArchitecturePanel").then(module => ({ default: module.ArchitecturePanel })));
 const TargetPanel = lazy(() => import("./targets/TargetPanel").then(module => ({ default: module.TargetPanel })));
@@ -127,7 +139,9 @@ function NoModel({ hasRuns }: { hasRuns: boolean }) {
     <div>
       <h2>{hasRuns ? "Choose a saved model" : "No saved model yet"}</h2>
       <p>{hasRuns ? "Pick a run above. A saved step is a copy of the weights at one moment in training."
-        : "A saved step is a copy of the weights at one moment in training. To see the starting numbers, keep Save starting weights on when you train."}</p>
+        : "Once you have trained a model, this page opens one of its saves so you can see how text becomes numbers, the weights it learned and what it predicts next."}</p>
+      {!hasRuns && <p>A saved step is a copy of the weights, the numbers training adjusts, at one moment in training.
+        To see the starting numbers, keep Save starting weights on when you train.</p>}
     </div>
     <ol className="microscope-empty__path">
       <li><strong>Train</strong><span>Start with your text</span></li>
@@ -788,6 +802,7 @@ function SavedMicroscope() {
             to={{ search: microscopeSearch({ ...selection, view: target }).toString() }}
             aria-current={view === target ? "page" : undefined}>{target ? viewLabels[target] : "Model stages"}</Link>)}
         </nav>
+        <p className="microscope-view-blurb"><strong>{view ? viewLabels[view] : "Model stages"}:</strong> {viewBlurbs[view ?? "stages"]}</p>
         {canOpen ? <>
           {comparisonUnavailable && <Empty title="Requested comparison unavailable"
             hint="Clear this comparison, or choose another saved step when one is available." />}

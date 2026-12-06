@@ -45,10 +45,14 @@ export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {man
         why={lesson.why} notice={<>This stage produces {lesson.output.toLowerCase()}. {arch.use_residual ? "The saved build adds a skip path around its transformations." : "The saved build replaces its incoming row at each transformation."}</>}
         source={`Saved step ${m.step}, revision ${m.revision}`} limits="The configuration gives shapes and connections. Reading a shape does not supply a measured value at a token position."/>
       <ArchitectureEvidence manifest={m} technical={false} inputIds={input?.ids}/></>}
-    {mode==="Inspect" && <><h2>Evidence for {lesson.title.toLowerCase()}</h2>
-      <p>Run <code>{m.run_id}</code>, saved step {m.step}, {m.format} revision <code>{m.revision}</code>.
-        The frozen vocabulary has {arch.vocab_size} IDs and fingerprint <code>{m.tokeniser.sha256}</code>.</p>
-      {comparison && <p>Comparison step {comparison.step}, revision <code>{comparison.revision}</code>.</p>}
+    {mode==="Inspect" && <><h2>Which save this is</h2>
+      <p>Saved step {m.step} of run <code>{m.run_id.slice(0, 6)}</code>, with a vocabulary of {arch.vocab_size} IDs.
+        {comparison && ` Compared with saved step ${comparison.step}.`}</p>
+      <details><summary>Exact saved identity</summary>
+        <p>Run <code>{m.run_id}</code>, saved step {m.step}, {m.format} revision <code>{m.revision}</code>.
+          The frozen vocabulary has {arch.vocab_size} IDs and fingerprint <code>{m.tokeniser.sha256}</code>.</p>
+        {comparison && <p>Comparison step {comparison.step}, revision <code>{comparison.revision}</code>.</p>}
+      </details>
       {piece && prompt && <p>Selected input position {position}, ID {piece.id}. The recorded token lookup row begins [{prompt.primary.embedding.token.join(", ")}].</p>}
       <details><summary>Exact saved build and settings</summary><pre className="follow-raw" tabIndex={0}>{JSON.stringify({architecture:m.architecture,settings:m.settings},null,2)}</pre></details></>}
   </section>;
