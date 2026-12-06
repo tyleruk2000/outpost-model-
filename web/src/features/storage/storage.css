@@ -70,3 +70,8 @@ rect.space-part { fill: var(--space-fill); }
   .space-legend li { grid-template-columns: auto minmax(0, 1fr); }
   .space-legend__size { grid-column: 2; text-align: start; }
 }
+.owned-folder { display: grid; gap: var(--space-2); }
+.owned-folder__preview { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-sunken); }
+.owned-folder__preview h4 { margin: 0; font-size: var(--text-md); color: var(--ink-1); }
+.owned-folder__preview p { margin: 0; max-inline-size: var(--measure); overflow-wrap: anywhere; }
+.owned-folder__preview table { inline-size: 100%; }

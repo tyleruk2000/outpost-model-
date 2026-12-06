@@ -9,6 +9,7 @@ import { LearningFlow } from "../../components/LearningFlow";
 import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { locationsQuery, type LocationInfo } from "./locations";
+import { OwnedFolder } from "./OwnedFolder";
 
 const numbers = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3 });
 
@@ -124,6 +125,7 @@ export function LocationsPanel() {
               onClick={() => { if (!location.measuring && !change.isPending) change.mutate({action:"forget",location}); }}>{`Forget ${location.name}`}</button>}
           </Explained>}
         </div>
+        {location.id !== "local" && <OwnedFolder location={location} />}
         {location.measuring && <p role="status">Measuring {location.name}…</p>}
         {location.error && <p role="alert">{location.error} Check the location before trying again.</p>}
       </li>)}</ul>

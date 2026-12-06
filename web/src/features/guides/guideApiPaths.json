@@ -93,6 +93,7 @@
   "/api/source/{name}",
   "/api/storage",
   "/api/storage/locations",
+  "/api/storage/locations/{location_id}/owned",
   "/api/system",
   "/api/tasks",
   "/api/thinking",
