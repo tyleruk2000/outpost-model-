@@ -36,6 +36,7 @@ import { shortId } from "../runs/queries";
 import { type SurpriseInput, splitSampleQuery, surpriseQuery } from "./queries";
 import { type ExploreParams, parseCheckpoint, savedSteps, type SurpriseSource } from "./state";
 import "./surprise.css";
+import { partNumber, positionRange } from "../../components/partNumbers";
 
 /** How many tokens the strip shows at once: a 20,000-token text would be too many boxes to draw. */
 export const PAGE_TOKENS = 1000;
@@ -605,7 +606,7 @@ function SurpriseResultView({ result, vocabSize, blockSize, chosen, onChoose, pa
             Previous tokens
           </button>
           <span className="num">
-            Tokens {formatCount(start)}–{formatCount(end - 1)} of 0–{formatCount(n - 1)}
+            Tokens {partNumber(start)}–{partNumber(end - 1)} of {positionRange(n)}
           </span>
           <button type="button" className="button button--small" data-no-explain="paging" onClick={() => onPage(shownPage + 1)} disabled={shownPage === pages - 1}>
             Next tokens

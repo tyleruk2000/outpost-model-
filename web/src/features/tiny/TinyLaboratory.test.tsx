@@ -257,7 +257,7 @@ it("reads a repeated prediction as a rounded percentage", async () => {
   renderWithApp(<TinyLaboratory />, {path:`/tiny-laboratory?run=${id}`});
   fireEvent.click(await screen.findByRole("button",{name:"Open captured lesson"}));
   fireEvent.click(await screen.findByRole("button",{name:"Repeat prediction"}));
-  expect(await screen.findByText(/At position 1, step 1 gives the true next token "b" a 7.42% chance\./)).toBeVisible();
+  expect(await screen.findByText(/At position 0, step 1 gives the true next token "b" a 7.42% chance\./)).toBeVisible();
 });
 
 it("keeps the chosen saved step in the address with the run, so a reload returns to it", async () => {

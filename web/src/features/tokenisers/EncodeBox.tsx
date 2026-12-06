@@ -16,6 +16,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, type TokenMark, TokenStrip } from "../../components/TokenStrip";
 import { encodeQuery, originEncodeQuery, type Encoded, type RevisionEncoded } from "./queries";
 import { displayPiece, pieceIsPartial, type EncodedOriginPick, type RuleIndex } from "./tokeniserOriginModel";
+import { partNumber, positionRange } from "../../components/partNumbers";
 
 type NewTextPick = Extract<EncodedOriginPick, { kind: "newText" }>;
 
@@ -140,7 +141,7 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
         <p className="token-detail" aria-live="polite">
           {chosen ? (
             <>
-              Token <span className="num">{(selected ?? 0) + 1}</span> of <span className="num">{tokens.length}</span>: id{" "}
+              Token <span className="num">{partNumber(selected ?? 0)}</span> of <span className="num">{positionRange(tokens.length)}</span>: id{" "}
               <span className="num">{chosen.id}</span>, text <code>{exactText(chosen.text)}</code>
               {marks[selected ?? -1] === "unknown" ? ", the unknown token for a piece outside the saved vocabulary" : null}
             </>

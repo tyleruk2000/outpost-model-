@@ -10,6 +10,7 @@ import { lessons } from "./lessons";
 import { StageExample } from "./StageExample";
 import { microscopeSearch, type StageId } from "./paths";
 import "../follow/follow.css";
+import { partNumber, positionRange } from "../../components/partNumbers";
 
 export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {manifest:ModelManifest;comparison?:ModelManifest;
   mode:ReadingMode;stage:StageId;prompt?:PromptObservation}) {
@@ -18,7 +19,7 @@ export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {man
   return <section className="microscope-stage" aria-label="Reading the selected model">
     {mode==="Learn" && <>
       <h2>{piece ? "What did this save calculate for the selected piece?" : "What follows a piece in this model’s training text?"}</h2>
-      {piece && input ? <><p>Position {input.position} of positions 0–{input.ids.length-1}: <strong>{pieceName(piece)}</strong> (ID {piece.id}).
+      {piece && input ? <><p>Position {partNumber(input.position)} of positions {positionRange(input.ids.length)}: <strong>{pieceName(piece)}</strong> (ID {piece.id}).
         This explicit prompt has no training target. These values came from an evaluation with fixed weights.</p>
         <p>Retained pieces: {input.pieces.map((p,i)=><span key={i}>{i===input.position ? <mark>{pieceName(p)}</mark> : pieceName(p)} </span>)}</p></>
        : <p>Step {m.step} supplies the model’s saved weights. Open a training example to read the actual passage, select an occurrence and reveal the following piece.</p>}

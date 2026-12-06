@@ -5,6 +5,7 @@ import { LineChart } from "../../components/LineChart";
 import { formatCount } from "../../components/format";
 import { Empty, Loading } from "../../components/StateViews";
 import { VisualReading } from "../../components/VisualReading";
+import { savedPartLabel } from "../../components/partNumbers";
 
 /**
  * Each layer's gradient norm at every step, drawn live beside the loss when the run
@@ -21,8 +22,9 @@ export function LayerGradientsChart({ steps, runId, recording, status }: {
   const series = useMemo(() => {
     const names: string[] = [];
     for (const row of recorded) for (const name of Object.keys(row.layer_grad_norms!)) if (!names.includes(name)) names.push(name);
+    // The saved rows name blocks from 1 ("block 1" is blocks.0); the legend numbers them from 0.
     return names.map((name, index) => ({
-      name, colour: (index % 8) + 1, dash: index >= 8 ? "6 3" : undefined,
+      name: savedPartLabel(name), colour: (index % 8) + 1, dash: index >= 8 ? "6 3" : undefined,
       points: recorded.flatMap(row => {
         const value = row.layer_grad_norms![name];
         // A zero has no place on a log axis; the readout below the chart still lists the layers.
@@ -56,7 +58,7 @@ export function LayerGradientsChart({ steps, runId, recording, status }: {
       what="How large each part of the model's gradient was at every training step: the embeddings (with tied weights, the default, this includes the output layer's gradient), each block, the final layer norm, and the output layer when its weights are untied."
       how="Across is the training step. Up is the gradient norm on a log scale: the square root of the sum of every gradient number squared in that part, as the optimiser used it after clipping. Each line is one part."
       why="The total gradient norm can hide a single layer whose gradients vanish towards zero or explode; one line per layer shows where."
-      notice={`At step ${formatCount(last.step)} the largest is ${largest[0]}, ${largest[1].toPrecision(3)}. A part with more numbers sums more squares, so compare a line with itself over time rather than with a smaller part.`}
+      notice={`At step ${formatCount(last.step)} the largest is ${savedPartLabel(largest[0])}, ${largest[1].toPrecision(3)}. A part with more numbers sums more squares, so compare a line with itself over time rather than with a smaller part.`}
       source={<>Recorded after each update by <code>layer_gradient_norms</code> in <code>server/modellab/training/loop.py</code>, because this run started with Record gradients by layer on.</>}
       limits="A gradient's size is not how far the weights moved: AdamW rescales each step. These are after clipping: clipping scales every gradient by one factor, so the ratios between layers are unchanged and only the absolute sizes are capped. The run's step time and tokens per second are taken before the norms are recorded, so they leave this cost out."
     />

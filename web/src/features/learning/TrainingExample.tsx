@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Explained } from "../../components/ControlHelp";
 import "./workspace.css";
+import { partNumber } from "../../components/partNumbers";
 
 type Piece = { id: number; text: string; kind?: string; bytes_hex?: string | null };
 export const pieceName = (piece: Piece) => {
@@ -32,9 +33,9 @@ export function TrainingExample({ inputs, targets, pieces, decoded, position, se
       : decoded}</blockquote>}
     {!whole && <p>Read the pieces below in order. An older capture or byte fragments can prevent an exact highlight in the decoded passage.</p>}
     <div className="learning-pieces" role="group" aria-label="Select an input position">{inputs.map((id, i) => <button type="button" className="button button--small"
-      key={i} aria-pressed={position === i} data-no-explain="selection" aria-label={`Position ${i+1}, token ${id}`} disabled={disabled} onClick={() => select(i)}>
-      <small>{i + 1}</small> {pieces[i] ? pieceName(pieces[i]!) : `ID ${id}`}</button>)}</div>
-    <p>Position {position + 1} reads <strong>{pieceName(current)}</strong> (ID {current.id}).</p>
+      key={i} aria-pressed={position === i} data-no-explain="selection" aria-label={`Position ${partNumber(i)}, token ${id}`} disabled={disabled} onClick={() => select(i)}>
+      <small>{partNumber(i)}</small> {pieces[i] ? pieceName(pieces[i]!) : `ID ${id}`}</button>)}</div>
+    <p>Position {partNumber(position)} reads <strong>{pieceName(current)}</strong> (ID {current.id}).</p>
     {exercise && <><Explained id="learning.example.guess">
       {control => <label>Your choice <select {...control} value={guess} onChange={event => { setGuess(event.target.value); setRevealed(false); }}>
         <option value="">Choose a piece</option>{choices.map(piece => <option key={piece.id} value={piece.id}>{pieceName(piece)} · ID {piece.id}</option>)}</select></label>}

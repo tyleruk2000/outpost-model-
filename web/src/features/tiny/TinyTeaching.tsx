@@ -3,6 +3,7 @@ import { normalisedCell, residualCell, projectionCalculation } from "./TinyOpera
 import { tokenText } from "./TinyVisualsNetwork";
 import { rounded, roundedPair } from "./format";
 import type { Trace } from "./types";
+import { partNumber } from "../../components/partNumbers";
 
 export const percentage = (value: number) => new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 2 }).format(value);
 
@@ -25,13 +26,13 @@ export function LearningStory({ trace, position }: { trace: Trace; position: num
   const highest = choices.length ? choices.indexOf(Math.max(...choices)) : undefined;
   return <section className="tiny-example tiny-story" aria-label="What happened in this learning step">
     <h4>What did the model practise, and what changed?</h4>
-    <p>We follow position {position + 1}. The answer comes from the next piece of the original text. Choose a different input position in Training example to follow that prediction.</p>
+    <p>We follow position {partNumber(position)}. The answer comes from the next piece of the original text. Choose a different input position in Training example to follow that prediction.</p>
     <ol className="tiny-story-steps">
       <li><strong>1 · Read the text so far</strong><span>{trace.inputs.slice(0, position + 1).map((id, i) => <code key={i}>{tokenText(trace.vocabulary ?? [], id)} </code>)}</span><small>Later pieces are hidden from this prediction.</small></li>
       <li><strong>2 · Expected next piece</strong><span>{tokenText(trace.vocabulary ?? [], target)}</span><small>Token ID {target}. This is the answer supplied by the dataset.</small></li>
       <li><strong>3 · Guess before learning</strong><span>{before === undefined ? "Not recorded" : percentage(before)}</span><small>Probability assigned to that correct next piece. {highest !== undefined && <>Highest-scored piece: {tokenText(trace.vocabulary ?? [], highest)} ({percentage(choices[highest]!)}). This is a prediction ranking, not a sampled reply.</>}</small></li>
       <li><strong>4 · Measure the error</strong>
-        <span>Position {position + 1} loss {positionLoss === undefined ? "unavailable" : `${rounded(positionLoss)} nats`}</span>
+        <span>Position {partNumber(position)} loss {positionLoss === undefined ? "unavailable" : `${rounded(positionLoss)} nats`}</span>
         {trace.loss !== undefined && <span>Batch mean {rounded(trace.loss)} nats over all {trace.targets.length} input {trace.targets.length === 1 ? "position" : "positions"}</span>}
         {before !== undefined && before > 0 && <span>Check by hand: −ln({Number(before.toPrecision(4))}) ≈ {(-Math.log(before)).toFixed(3)}, minus the natural logarithm of the chance in step 3.</span>}
         <small>The loss grows when the model gives the expected piece a smaller chance. The update uses the average over all input positions.</small>
@@ -81,10 +82,10 @@ export function ActivationLesson({ trace, name, position, column }: { trace: Tra
   const at = tensor.values[position*width+column];
   const mean = tensor.values.reduce((sum,x) => sum+Number(x),0)/tensor.values.length;
   const feature = name === "queries_keys_values" ? `${["query","key","value"][Math.floor(column/(width/3))]} feature ${column % (width/3)}`
-    : isKey ? `key position ${column+1}` : isCandidate ? `candidate ${tokenText(trace.vocabulary ?? [],column)}, ID ${column}` : `feature ${column}`;
+    : isKey ? `key position ${partNumber(column)}` : isCandidate ? `candidate ${tokenText(trace.vocabulary ?? [],column)}, ID ${column}` : `feature ${column}`;
   return <section className="tiny-array-lesson" aria-label="What this array does">
     <h5>{explanation[0]}</h5>
-    <VisualReading what={<>{explanation[1]} The highlighted row follows {tokenText(trace.vocabulary ?? [],trace.inputs?.[position] ?? -1)} at position {position+1}.</>}
+    <VisualReading what={<>{explanation[1]} The highlighted row follows {tokenText(trace.vocabulary ?? [],trace.inputs?.[position] ?? -1)} at position {partNumber(position)}.</>}
       how={<>Each row is one input position. Each column is {isKey ? "a key position" : isCandidate ? "a vocabulary entry" : "one numerical feature"}.
         {isMask ? " A true cell marks an excluded key." : isChance ? " A stronger shade means a larger share on a scale from 0 to 1." : " The two colours distinguish negative and positive values. A stronger shade means a larger distance from zero on this array’s scale."}</>}
       why={explanation[2]} notice={<>The selected {feature} has value {String(at)}. Across all {tensor.values.length} cells,
@@ -93,7 +94,7 @@ export function ActivationLesson({ trace, name, position, column }: { trace: Tra
         Weights revision <code>{(name.startsWith("after_") ? trace.revision : trace.source_revision) ?? "unavailable"}</code>. Full shape {tensor.shape.join(" × ")}.</>}
       limits="One cell describes this operation on this text. Other features and later operations also affect the prediction." />
     <dl className="tiny-meaning-grid">
-      <div><dt>Rows follow your text</dt><dd>One example · {trace.inputs?.length ?? "unknown"} token positions. Selected: position {position + 1}, {tokenText(trace.vocabulary ?? [], trace.inputs?.[position] ?? -1)}.</dd></div>
+      <div><dt>Rows follow your text</dt><dd>One example · {trace.inputs?.length ?? "unknown"} token positions. Selected: position {partNumber(position)}, {tokenText(trace.vocabulary ?? [], trace.inputs?.[position] ?? -1)}.</dd></div>
       <div><dt>Columns are numbers</dt><dd>{width} numbers per row. {name === "queries_keys_values" ? `Query: columns 0–${width / 3 - 1}; Key: ${width / 3}–${2 * width / 3 - 1}; Value: ${2 * width / 3}–${width - 1}.` : "Coordinates start at zero."}</dd></div>
       <div><dt>What happens next?</dt><dd>{explanation[2]}</dd></div>
       <div><dt>Does this change the model?</dt><dd>No. These are temporary calculations for this input, called activations. Training later updates the stored weights. Inference uses weights without changing them.</dd></div>
@@ -107,7 +108,7 @@ export function ActivationLesson({ trace, name, position, column }: { trace: Tra
       <p>Subtract the mean from {norm.row[column]} to get {norm.centred}. Divide by √({norm.variance} + {norm.epsilon}),
         multiply by the learned scale {norm.scale} and add the bias {norm.bias}. Reconstructed {norm.result}. Native float32 result {norm.recorded}.</p></details>}
     {calculation && <details className="tiny-detail"><summary>How this selected number was made</summary>
-      <p>Position {position + 1}, output column {column}: multiply each input number by the corresponding saved weight, add the products, then add the bias.</p>
+      <p>Position {partNumber(position)}, output column {column}: multiply each input number by the corresponding saved weight, add the products, then add the bias.</p>
       <div className="tiny-scroll" tabIndex={0} role="region" aria-label="Projection operands"><table aria-label="Selected projection calculation">
         <thead><tr><th>Input column</th><th>Input value</th><th>Weight before update</th><th>Product</th></tr></thead>
         <tbody>{calculation.values.map((value, index) => <tr key={index}><th>{index}</th><td>{value}</td><td>{calculation.weights[index]}</td><td>{calculation.products[index]}</td></tr>)}</tbody>

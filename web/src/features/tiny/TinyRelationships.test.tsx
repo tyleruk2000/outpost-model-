@@ -16,7 +16,7 @@ const trace: Trace = {step:1,run_id:"a",revision:"b",source_revision:"a",weight_
 it("uses actual token-labelled attention and its saved mask, and shows the weighted operands", () => {
   const select=vi.fn();
   renderWithApp(<AttentionRelationships trace={trace} tensor={{shape:[1,1,2,2],values:[1,0,.25,.75]}} query={1} selectedKey={0} select={select}/>);
-  fireEvent.click(screen.getByRole("button",{name:'Position 1 "a" from position 2 "b": blocked'}));
+  fireEvent.click(screen.getByRole("button",{name:'Position 0 "a" from position 1 "b": blocked'}));
   expect(select).toHaveBeenCalledWith(0,1);
   fireEvent.click(screen.getByText("How the percentages become one output number"));
   expect(screen.getByText(/Recorded mixture: 3.5/)).toBeInTheDocument();
@@ -48,5 +48,5 @@ it("shows the network before training and reads saved coefficients without inven
   expect(screen.getByText(/No sentence is flowing through this diagram/)).toBeVisible();
   expect(screen.getByRole("table",{name:"Saved coefficients for the selected feature"})).toHaveTextContent("0.3");
   expect(screen.getByRole("table",{name:"Saved coefficients for the selected feature"})).toHaveTextContent("0.4");
-  expect(screen.queryByText(/Position 1:/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Position 0:/)).not.toBeInTheDocument();
 });

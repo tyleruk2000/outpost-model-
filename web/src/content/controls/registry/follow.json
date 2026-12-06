@@ -137,12 +137,12 @@
    "choices": [
     [
      "A position",
-     "Counted from 1, like the position buttons above it, with its piece and input ID. Calculations and the next recording use this position."
+     "Counted from 0, like the position buttons above it and the Microscope, with its piece and input ID. Calculations and the next recording use this position."
     ]
    ],
-   "defaultValue": "1, the first position",
+   "defaultValue": "0, the first position",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "The positions of the chosen row, from 1. A new position moves the current recording to Previous recording, clears the prediction, and resets the layer, head, weight tensor, row and column chosen for the next recording.",
+   "range": "The positions of the chosen row, from 0. A new position moves the current recording to Previous recording, clears the prediction, and resets the layer, head, weight tensor, row and column chosen for the next recording.",
    "term": "Token",
    "notMeasured": "A choice of what to show, not an amount.",
    "source": "web/src/features/follow/session.ts selectLessonInput"

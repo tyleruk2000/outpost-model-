@@ -19,6 +19,7 @@ import { EncoderInputPicker } from "./ScratchControls";
 import { numberReading, scratchApi, verifyStep, type EncodedInput, type EncoderInput, type InspectReceipt } from "./scratchApi";
 import type { RankInspection } from "./scratchLinks";
 import { settledEncoder, useSavedEvidence } from "./scratchState";
+import { partNumber } from "../../components/partNumbers";
 
 /** Whether an input can be read: text within the server's byte limit (`GET /api/limits`), or a chosen record. */
 const fits = (value: EncoderInput, limit: TextLimit | undefined) =>
@@ -85,7 +86,7 @@ export function EncoderStudy({ run, bundle, step, confirmed, permission, rankIns
       <div className="corpus-fields">
         <Explained id="embeddings.inspect.head">{control => <label>Attention head
           <select {...control} value={head} onChange={event => { setHead(Number(event.target.value)); evidence.clear(); }}>
-            <option value={0}>Head 1</option><option value={1}>Head 2</option>
+            <option value={0}>Head {partNumber(0)}</option><option value={1}>Head {partNumber(1)}</option>
           </select>
         </label>}</Explained>
         <Explained id="embeddings.inspect.coordinate">{control => <label>Vector coordinate

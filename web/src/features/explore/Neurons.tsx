@@ -35,6 +35,7 @@ import { Panel, type StageProps } from "./Panel";
 import type { ExploreParams } from "./state";
 import { activeNeuronsQuery, buildNeurons, neuronLayerQuery, neuronQuery, neuronsStatusQuery, stopNeurons } from "./queries";
 import "./neurons.css";
+import { partNumber, positionRange } from "../../components/partNumbers";
 
 /** How often the status is asked again while an index builds, besides its events. */
 export const STATUS_POLL_MS = 3000;
@@ -498,7 +499,7 @@ function Passages({ data }: { data: NeuronResult }) {
           return (
             <li key={index} className="neuron__passage">
               <p className="neuron__caption">
-                Peak <span className="num">{formatActivation(example.activation)}</span> at <code>{exactText(peak?.text ?? "")}</code>, token {example.position} of 0–{example.tokens.length - 1}
+                Peak <span className="num">{formatActivation(example.activation)}</span> at <code>{exactText(peak?.text ?? "")}</code>, token {partNumber(example.position)} of {positionRange(example.tokens.length)}
                 <button
                   type="button"
                   className="button button--small"

@@ -16,6 +16,7 @@ import type { PromptPlaybackDraft } from "../prompt/PromptPanel";
 import { canReadSavedEvidence, type MicroscopeSelectionPair } from "../selection";
 import { OperationReadout } from "./OperationReadout";
 import { operationChoices, operationDescriptions, selectionLimits } from "./operations";
+import { partNumber } from "../../../components/partNumbers";
 
 type Retained = Extract<PromptInput, { kind: "ids" }>;
 export type RecordedOperation = { input: Retained | null; expires: number };
@@ -260,7 +261,7 @@ export function OperationPanel({ node, build, pair, draft, prompt, recorded, onD
           </label>}
         </Explained>)}
       </div>
-      <p>{layer !== undefined && `Layer ${layer + 1} · `}{withHead && `Head ${head + 1} · `}{description.label}. Indices start at 0. A blank position chooses the last token.</p>
+      <p>{layer !== undefined && `Layer ${partNumber(layer)} · `}{withHead && `Head ${partNumber(head)} · `}{description.label}. Indices start at 0. A blank position chooses the last token.</p>
       <div className="architecture-operation__flow">
         <span>{description.from}</span><span>{description.label}</span><span>{description.next}</span>
       </div>

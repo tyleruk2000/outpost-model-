@@ -15,6 +15,7 @@ import { decisionWindow, replyText, type Reply } from "./conversation";
 import { CHAT_HANDOFF_MS, type ChatDestination } from "./chatHandoff";
 import { OriginalReplyText } from "./OriginalReplyText";
 import "./ReplyWalkthrough.css";
+import { countNumber } from "../../components/partNumbers";
 
 function vector(step?: TraceStep) {
   if (!step) return "Omitted in this model.";
@@ -36,7 +37,7 @@ export function MeasuredPath({ trace }: { trace: TraceResult }) {
       <div><h4>{positionVector ? "Add its position" : "Position lookup switched off"}</h4><p>The last input is at position {trace.position}, counting from zero. {positionVector ? "Adding its position’s numbers lets the same token start differently in different places." : "The model uses the token’s numbers directly."}</p><code>{vector(positionVector)}</code>{positionVector && <details><summary>See the position vector</summary><TraceValue value={positionVector.output} /></details>}</div>
     </div>
     <details><summary>Follow one attention head through the layers</summary>
-      <p>Each layer mixes information from earlier positions and the current one. These weights describe that mixing for head 1.</p>
+      <p>Each layer mixes information from earlier positions and the current one. These weights describe that mixing for head 0, the first, counting from zero.</p>
       <ol>{attention.map(s => {
         const weights = s.output.values.flat().map(value => value ?? 0);
         const peak = weights.indexOf(Math.max(...weights));
@@ -90,7 +91,7 @@ export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, ch
     <p>Training adjusted this model’s weights. Here it reads with those saved weights and chooses one more piece of text.</p>
     <div className="reply-path__navigation">
       <button type="button" className="button button--small" data-no-explain="selection" disabled={index === 0} onClick={() => onChoose(index - 1)}>Previous token</button>
-      <strong aria-live="polite">Reply {replyNumber} · token {index + 1} of {reply.steps.length} · <code>{spokenText(step.token.text)}</code></strong>
+      <strong aria-live="polite">Reply {replyNumber} · token {countNumber(index)} of {reply.steps.length} · <code>{spokenText(step.token.text)}</code></strong>
       <button type="button" className="button button--small" data-no-explain="selection" disabled={index + 1 >= reply.steps.length} onClick={() => onChoose(index + 1)}>Next token</button>
     </div>
     <div className="reply-path__navigation">

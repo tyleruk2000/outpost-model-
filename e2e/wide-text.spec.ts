@@ -197,7 +197,7 @@ test("keeps this week's run, chat, explore, microscope, train, datasets and menu
   await page.goto(`/microscope?run=${run.id}&step=2&view=architecture`);
   await main.getByRole("checkbox", { name: "Use this private model" }).check();
   const architecture = main.getByRole("region", { name: "Model architecture", exact: true });
-  await architecture.getByRole("button", { name: "Inspect Layer 1" }).press("Enter");
+  await architecture.getByRole("button", { name: "Inspect Layer 0" }).press("Enter");
   await architecture.locator("summary", { hasText: /^Feed-forward layer/ }).first().press("Enter");
   await expect(architecture.locator(".feed-forward svg")).toBeVisible();
   await check("microscope: feed-forward drawing");

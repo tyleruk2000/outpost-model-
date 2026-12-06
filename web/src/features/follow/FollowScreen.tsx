@@ -33,6 +33,7 @@ import { stages } from "./stages";
 import "../microscope/targets/targets.css";
 import "../microscope/debugger/debugger.css";
 import "./follow.css";
+import { partNumber } from "../../components/partNumbers";
 
 function pause(signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -225,7 +226,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
     : `Chosen passage from the training split · saved step ${manifest?.step}`;
   const sourceFormat = manifest?.format === "snapshot" ? " · weights-only snapshot" : "";
   const sourcePosition = row?.stream_start != null ? ` · starts at token ${formatCount(row.stream_start)}` : "";
-  const sourceRow = row?.batch_row != null ? ` · batch row ${row.batch_row + 1}` : "";
+  const sourceRow = row?.batch_row != null ? ` · batch row ${partNumber(row.batch_row)}` : "";
   const predictionAvailable = !!lesson && lesson.stage >= 6 && lesson.stage <= 12 && !lesson.capture;
   const captureAvailable = !!lesson && lesson.stage >= 6 && lesson.stage <= 16 && !captureUnavailable;
   return <Page title="Follow one example" lede="Keep the same real training example in view: where its numbers came from, what each operation does, and what learning changes.">
@@ -281,7 +282,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
       <ControlHelp {...explain.clear.help} />
       {row && <ControlHelp {...explain.pin.help} />}
       {lesson.pinned && <aside className="learning-example" aria-label="Pinned example">
-        <strong>Pinned at saved step {lesson.observation.selection.step}, row {lesson.pinned.row + 1}, position {lesson.pinned.position + 1}</strong>
+        <strong>Pinned at saved step {lesson.observation.selection.step}, row {partNumber(lesson.pinned.row)}, position {partNumber(lesson.pinned.position)}</strong>
         <p>Input ID {lesson.pinned.token} → expected ID {lesson.pinned.target}. Source: {lesson.pinned.origin}.
           {lesson.pinned.probability !== undefined && <> Recorded target probability {lesson.pinned.probability}.</>}</p>
         <button className="button" type="button" data-action="follow.lesson.unpin" aria-describedby={explain.unpin.help.describedId} onClick={() => changeLesson({pinned:undefined})}>Remove pin</button>
@@ -292,7 +293,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
         <Explained id="follow.lesson.position">{control => <label>Prediction position <select {...control} disabled={!!busy} value={lesson.position} onChange={event => selectLessonInput({ position: Number(event.target.value) })}>
           {lesson.targets.rows[lesson.row]!.inputs.map((id, i) => {
             const piece = lesson.targets.rows[lesson.row]!.pieces[i];
-            return <option key={i} value={i}>{i + 1} · {piece ? pieceName(piece) : "piece"} · ID {id}</option>;
+            return <option key={i} value={i}>{partNumber(i)} · {piece ? pieceName(piece) : "piece"} · ID {id}</option>;
           })}</select></label>}</Explained>
       </div>
       <div className="follow-workspace"><nav aria-label="Follow the data stages"><ol className="follow-stations">
@@ -308,7 +309,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           ]} />
           <details open={lesson.depth !== "beginner"}><summary>How this operation works</summary><p>{current.how}</p></details>
           <p><strong>What changes? </strong>{current.change}</p>
-          {lesson.capture && <p><strong>Displayed recording:</strong> layer {lesson.capture.record.probe.layer}, head {lesson.capture.record.probe.head}, position {lesson.capture.record.probe.position + 1} (stored index {lesson.capture.record.probe.position}), weight <code>{lesson.capture.record.probe.name}</code>, row {lesson.capture.record.probe.row}, column {lesson.capture.record.probe.column}. Draft controls below affect only the next capture.</p>}
+          {lesson.capture && <p><strong>Displayed recording:</strong> layer {partNumber(lesson.capture.record.probe.layer)}, head {partNumber(lesson.capture.record.probe.head)}, position {partNumber(lesson.capture.record.probe.position)}, weight <code>{lesson.capture.record.probe.name}</code>, row {lesson.capture.record.probe.row}, column {lesson.capture.record.probe.column}. Draft controls below affect only the next capture.</p>}
           {readingMode === "Explore" && lesson.stage !== 5 && <ArchitectureEvidence manifest={lesson.observation.manifest} inputIds={row!.inputs} technical={false} />}
           {lesson.stage===0 && readingMode==="Learn" && <button className="button" type="button" data-no-explain="navigation" onClick={()=>visit(6)}>Follow this piece into its embedding</button>}
           <StageEvidence lesson={readingMode === "Inspect" ? {...lesson, depth:"technical"} : lesson}

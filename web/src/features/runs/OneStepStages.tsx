@@ -20,6 +20,7 @@ import type { ExplainTopic } from "../../content/explain";
 import { agreement, clipFactorLine, historyPoints, learningRateLine, scheduleOf, shownAverage, totalNormLine, written } from "./oneStepHelpers";
 import { formatLoss } from "./queries";
 import { SumLineView, UpdateArithmetic } from "./UpdateArithmetic";
+import { partNumber } from "../../components/partNumbers";
 
 export const STAGES = [
   { id: "batch", title: "1. The batch" },
@@ -79,11 +80,11 @@ export function BatchStage({ result }: { result: OneStepResult }) {
       </p>
       {result.batch.map((window, index) => (
         <div key={index} className="one-step-window" data-own-arrows="">
-          <h3 className="one-step-window__title">Window {index + 1}</h3>
+          <h3 className="one-step-window__title">Window {partNumber(index)}</h3>
           <p className="one-step-window__row-label">Inputs</p>
-          <TokenStrip tokens={window.inputs} label={`Window ${index + 1}, inputs`} />
+          <TokenStrip tokens={window.inputs} label={`Window ${partNumber(index)}, inputs`} />
           <p className="one-step-window__row-label">Targets</p>
-          <TokenStrip tokens={window.targets} label={`Window ${index + 1}, targets`} />
+          <TokenStrip tokens={window.targets} label={`Window ${partNumber(index)}, targets`} />
         </div>
       ))}
     </Stage>
@@ -130,11 +131,11 @@ export function ForwardStage({ result, vocab }: { result: OneStepResult; vocab: 
       <HeatLegend domain={domain} format={formatLoss} caption="loss at the position" />
       {result.batch.map((one, index) => (
         <div key={index} className="one-step-window" data-own-arrows="">
-          <h3 className="one-step-window__title">Window {index + 1}, targets by loss</h3>
+          <h3 className="one-step-window__title">Window {partNumber(index)}, targets by loss</h3>
           <TokenStrip
             tokens={one.targets}
             label="Targets shaded by their loss in window"
-            qualifier={`${index + 1}`}
+            qualifier={partNumber(index)}
             explain="runs.one_step.target"
             sharedHelp={targetHelp.help.describedId}
             showIds={false}
@@ -148,7 +149,7 @@ export function ForwardStage({ result, vocab }: { result: OneStepResult; vocab: 
       <p className="one-step__readout" aria-live="polite">
         {chosen && window && loss !== undefined ? (
           <>
-            Window {chosen.window + 1}, position {chosen.position + 1}: after <code>{JSON.stringify(window.inputs[chosen.position]?.text ?? "")}</code> the target was{" "}
+            Window {partNumber(chosen.window)}, position {partNumber(chosen.position)}: after <code>{JSON.stringify(window.inputs[chosen.position]?.text ?? "")}</code> the target was{" "}
             <code>{JSON.stringify(window.targets[chosen.position]?.text ?? "")}</code>. Its loss is <span className="num">{formatLoss(loss)}</span>, so the model gave it a
             probability of e<sup>−{formatLoss(loss)}</sup> = <span className="num">{formatProbability(Math.exp(-loss))}</span>.
           </>

@@ -5,6 +5,7 @@ import { exactText } from "../../components/TokenStrip";
 import { recordedWindow, type RecordedChatPoint } from "./chatHandoff";
 import type { Reply } from "./conversation";
 import { RecordedDraw } from "./RecordedDraw";
+import { countNumber } from "../../components/partNumbers";
 
 export const playbackPhases = [
   { label: "Input", title: "Read the retained input" },
@@ -59,7 +60,7 @@ function InputEvidence({ point, reply }: { point: RecordedChatPoint; reply: Repl
           </ExactTable>
           {input.ids.length > inputPageSize && <div className="reply-playback__controls">
             <button type="button" className="button button--small" data-no-explain="paging" disabled={!page} onClick={() => setPage(page - 1)}>Previous input rows</button>
-            <p role="status">Rows {formatCount(first + 1)}–{formatCount(end)} of {formatCount(input.ids.length)}</p>
+            <p role="status">Rows {countNumber(first)}–{formatCount(end)} of {formatCount(input.ids.length)}</p>
             <button type="button" className="button button--small" data-no-explain="paging" disabled={end === input.ids.length} onClick={() => setPage(page + 1)}>Next input rows</button>
           </div>}
         </>}

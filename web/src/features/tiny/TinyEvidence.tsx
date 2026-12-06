@@ -10,6 +10,7 @@ import { TinyCourse, chapters } from "./TinyCourse";
 import { FeedForwardRelationships, type FeedForwardArray } from "./TinyRelationships";
 import { LearningStory } from "./TinyTeaching";
 import { PredictionVisuals } from "./TinyVisualsPrediction";
+import { partNumber } from "../../components/partNumbers";
 
 const views = {
   weights: "Weights",
@@ -165,7 +166,7 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
       setPin({position,label:`${arrayLabel(array)}, column ${column}`,facts:`${source}. Value ${tensor.values[position*width+column]}. ${array.startsWith("after_") ? "Evaluation after update" : "Training forward pass before update"}.`});
     } else if ((mode === "Learn" ? chapter===6 || chapter===8 : view==="attention") && forward.attention) {
       const width = forward.attention.shape.at(-1)!;
-      setPin({position,label:`Attention to key position ${keyPosition+1}`,facts:`${source}. Recorded mixing weight ${forward.attention.values[position*width+keyPosition]} before the update.`});
+      setPin({position,label:`Attention to key position ${partNumber(keyPosition)}`,facts:`${source}. Recorded mixing weight ${forward.attention.values[position*width+keyPosition]} before the update.`});
     } else if ((mode === "Learn" && chapter < 3 || view === "predictions") && trace.inputs && trace.targets) {
       const target = trace.targets[position]!, probability = forward.probabilities;
       setPin({position,label:`Input ID ${trace.inputs[position]} → target ID ${target}`,facts:`${source}. Recorded target probability ${probability?.values[position*(probability.shape.at(-1) ?? 0)+target] ?? "unavailable"} before the update.`});
@@ -193,7 +194,7 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
     </div>}
     {mode === "Learn" && chapter === 0 && hasExample && <LearningStory trace={trace} position={position}/>}
     {parameter && hasExample && <div className="tiny-actions"><button type="button" className="button" data-no-explain="view" onClick={pinReading}>{pin ? "Replace pinned reading" : "Pin this reading"}</button></div>}
-    {pin && <aside className="tiny-example" aria-label="Pinned Tiny reading"><strong>Saved step {trace.step}, position {pin.position+1} · {pin.label}</strong>
+    {pin && <aside className="tiny-example" aria-label="Pinned Tiny reading"><strong>Saved step {trace.step}, position {partNumber(pin.position)} · {pin.label}</strong>
       <p>{pin.facts} Before revision <code>{trace.source_revision ?? "unavailable"}</code>. Saved revision <code>{trace.revision}</code>.</p>
       <button className="button" type="button" data-no-explain="view" onClick={()=>setPin(null)}>Remove pin</button></aside>}
     {mode === "Learn" && <section className="tiny-opened-lesson" aria-label="Current Tiny lesson"><TinyCourse trace={trace} position={position} selectPosition={setPosition}
@@ -203,7 +204,7 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
       <TinyNetwork trace={trace} selected={node} onSelect={fromMap} />
       <section className="tiny-inspector" aria-label={mode==="Explore" ? "Explore the selected operation" : "Inspect complete arrays"} ref={inspector} tabIndex={-1}>
         {mode==="Explore" && node && <section className="tiny-example"><h4>{network[node].label}</h4><p>{arrayMeaning(network[node].array)}</p>
-          <p>{trace.inputs && <>Follow position {position+1} · {tokenText(trace.vocabulary ?? [],trace.inputs[position]!)}. </>}
+          <p>{trace.inputs && <>Follow position {partNumber(position)} · {tokenText(trace.vocabulary ?? [],trace.inputs[position]!)}. </>}
             Read the arrows in order. Each skip path carries the earlier row into an addition.</p></section>}
         {showSavedConnections && <FeedForwardRelationships trace={trace} position={position}/>}
         <button type="button" className="button" data-no-explain="view" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "Show the model map alongside" : "Expand the visual workspace"}</button>

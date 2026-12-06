@@ -5,6 +5,7 @@ import { FunctionPlot } from "./FunctionPlot";
 import { ActivationLesson, percentage } from "./TinyTeaching";
 import { tokenText } from "./TinyVisualsNetwork";
 import type { Trace, Tensor } from "./types";
+import { partNumber, positionRange } from "../../components/partNumbers";
 
 export function AttentionRelationships({ trace, tensor, query, selectedKey, select }: {
   trace: Trace; tensor: Tensor; query: number; selectedKey: number; select: (row: number, col: number) => void;
@@ -34,10 +35,10 @@ export function AttentionRelationships({ trace, tensor, query, selectedKey, sele
   return <section className="tiny-relations" aria-label="How attention combines text">
     <h4>Which pieces contribute information to {label(query)}?</h4>
     <p>The selected position’s <strong>query</strong> is compared with <strong>keys</strong> at allowed positions. Each percentage tells us how much of that position’s <strong>value vector</strong> goes into the mixture.</p>
-    <p>The largest recorded share in the full row is {percentage(maximum)} at {strongest.map(i=>`position ${i+1} (${label(i)})`).join(", ")}.
+    <p>The largest recorded share in the full row is {percentage(maximum)} at {strongest.map(i=>`position ${partNumber(i)} (${label(i)})`).join(", ")}.
       These shares sum across all {width} possible source positions for this one query.</p>
     {dot !== undefined && <details className="tiny-detail"><summary>From this query and key to their score</summary>
-      <p>Query at {query+1}: [{querySlice!.join(", ")}]. Key at {selectedKey+1}: [{keySlice!.join(", ")}].
+      <p>Query at {partNumber(query)}: [{querySlice!.join(", ")}]. Key at {partNumber(selectedKey)}: [{keySlice!.join(", ")}].
         Matching products [{querySlice!.map((x,i)=>x*keySlice![i]!).join(", ")}] sum to {dot}.
         Divide by √{vectorWidth} to obtain {dot/Math.sqrt(vectorWidth)}. Scaling keeps wider dot products from growing merely because they contain more terms.</p>
       <p>Recorded scaled score {trace.forward?.scaled_scores?.values[query*width+selectedKey] ?? "unavailable"}.
@@ -45,18 +46,18 @@ export function AttentionRelationships({ trace, tensor, query, selectedKey, sele
         Recorded share {row[selectedKey]}.</p></details>}
     <div className="tiny-actions">
       <button type="button" className="button" data-no-explain="paging" disabled={!pageFirst} onClick={() => select(query, pageFirst - 6)}>Earlier connections</button>
-      <span>Positions {pageFirst + 1}–{Math.min(pageFirst + 6, width)} of {width}</span>
+      <span>Positions {partNumber(pageFirst)}–{partNumber(Math.min(pageFirst + 6, width) - 1)} of {positionRange(width)}</span>
       <button type="button" className="button" data-no-explain="paging" disabled={pageFirst + 6 >= width} onClick={() => select(query, pageFirst + 6)}>Later connections</button>
     </div>
     <div className="tiny-scroll" tabIndex={0} role="region" aria-label="Attention connections">
-      <svg viewBox={`0 0 ${svgWidth} 260`} role="group" aria-label={`Recorded attention from position ${query + 1}; thicker lines mean larger proportions`} className="tiny-attention-links">
+      <svg viewBox={`0 0 ${svgWidth} 260`} role="group" aria-label={`Recorded attention from position ${partNumber(query)}; thicker lines mean larger proportions`} className="tiny-attention-links">
         <rect x={svgWidth / 2 - 100} y="4" width="200" height="48" rx="8"/>
-        <text x={svgWidth / 2} y="25">Query · position {query + 1}</text><text x={svgWidth / 2} y="43">{label(query)}</text>
-        {linked.map(i => <g key={i} role="button" data-no-explain="selection" tabIndex={0} aria-label={`Follow connection from position ${query + 1} to position ${i + 1}: ${percentage(row[i] ?? 0)}`}
+        <text x={svgWidth / 2} y="25">Query · position {partNumber(query)}</text><text x={svgWidth / 2} y="43">{label(query)}</text>
+        {linked.map(i => <g key={i} role="button" data-no-explain="selection" tabIndex={0} aria-label={`Follow connection from position ${partNumber(query)} to position ${partNumber(i)}: ${percentage(row[i] ?? 0)}`}
           onClick={() => select(query, i)} onKeyDown={event => {if (event.key === "Enter" || event.key === " ") {event.preventDefault(); select(query, i);}}}>
           <path d={`M ${svgWidth / 2} 53 C ${svgWidth / 2} 95, ${x(i)} 95, ${x(i)} 123`} fill="none" strokeWidth={Math.max(.5, 18 * (row[i] ?? 0))} opacity={row[i] ? .8 : .15}/>
           <rect x={x(i) - 40} y="124" width="80" height="58" rx="6" className={i === selectedKey ? "is-selected" : undefined}/>
-          <text x={x(i)} y="141">{i + 1} · Key / Value</text><text x={x(i)} y="160">{label(i).slice(0, 10)}</text>
+          <text x={x(i)} y="141">{partNumber(i)} · Key / Value</text><text x={x(i)} y="160">{label(i).slice(0, 10)}</text>
           <text x={x(i)} y="177">{blocked(query, i) ? "Blocked" : percentage(row[i] ?? 0)}</text>
           <path d={`M ${x(i)} 183 L ${svgWidth / 2} 222`} fill="none" opacity={row[i] ? .4 : .1}/>
         </g>)}
@@ -66,10 +67,10 @@ export function AttentionRelationships({ trace, tensor, query, selectedKey, sele
     <p className="tiny-note">{width > linked.length && <>Other positions together contribute {percentage(outside)}; use Earlier/Later connections to see them. </>}Recorded proportions for one head. Attention describes information mixing; it does not by itself explain the model’s reasoning. Select a cell below to follow another connection.</p>
     <div className="tiny-scroll" tabIndex={0} role="region" aria-label="Token attention percentages">
       <table className="tiny-attention-table"><caption>Rows: position gathering information. Columns: positions contributing information. × means blocked by the saved causal mask.</caption>
-        <thead><tr><th>Reads ↓ / From →</th>{shown.map(i => <th key={i}>{i + 1}<br/>{label(i)}</th>)}</tr></thead>
-        <tbody>{shown.map(r => <tr key={r}>{<th>{r + 1} {label(r)}</th>}{shown.map(c => <td key={c}>
+        <thead><tr><th>Reads ↓ / From →</th>{shown.map(i => <th key={i}>{partNumber(i)}<br/>{label(i)}</th>)}</tr></thead>
+        <tbody>{shown.map(r => <tr key={r}>{<th>{partNumber(r)} {label(r)}</th>}{shown.map(c => <td key={c}>
           <button type="button" data-no-explain="selection" onClick={() => select(r, c)} aria-pressed={r === query && c === selectedKey}
-            aria-label={`Position ${r + 1} ${label(r)} from position ${c + 1} ${label(c)}: ${blocked(r, c) ? "blocked" : percentage(tensor.values[r * width + c] ?? 0)}`}
+            aria-label={`Position ${partNumber(r)} ${label(r)} from position ${partNumber(c)} ${label(c)}: ${blocked(r, c) ? "blocked" : percentage(tensor.values[r * width + c] ?? 0)}`}
             style={{ background: `color-mix(in srgb, var(--diagram-input) ${Math.round(12 + 62 * (tensor.values[r * width + c] ?? 0))}%, var(--surface-panel))` }}>
             {blocked(r, c) ? "×" : percentage(tensor.values[r * width + c] ?? 0)}
           </button></td>)}</tr>)}</tbody>
@@ -81,7 +82,7 @@ export function AttentionRelationships({ trace, tensor, query, selectedKey, sele
       <div className="tiny-scroll" tabIndex={0} role="region" aria-label="Attention weighted sum"><table>
         <thead><tr><th>Source position</th><th>Attention proportion</th><th>Value number</th><th>Contribution: multiply</th></tr></thead>
         <tbody>{shown.map(i => { const value = packed.values[i * vectorWidth * 3 + vectorWidth * 2 + feature]!; return <tr key={i} className={i === selectedKey ? "tiny-table__selected" : undefined}>
-          <th>{i + 1} {label(i)}</th><td>{row[i]}</td><td>{value}</td><td>{(row[i] ?? 0) * value}</td></tr>; })}</tbody>
+          <th>{partNumber(i)} {label(i)}</th><td>{row[i]}</td><td>{value}</td><td>{(row[i] ?? 0) * value}</td></tr>; })}</tbody>
       </table></div>
       <p>Add these contributions. Browser reconstruction: {row.reduce((sum, value, i) => sum + value * packed.values[i * vectorWidth * 3 + vectorWidth * 2 + feature]!, 0)}. Recorded mixture: {mixture.values[query * vectorWidth + feature]}. Small rounding differences are possible.</p>
     </details>}
@@ -120,7 +121,7 @@ export function FeedForwardRelationships({ trace, position, array, column, onSel
     <h4>Transform each position’s information: {widths.join(" → ")}</h4>
     <p>During a prediction, attention mixes information across text positions. This network then transforms each position separately, using the same current weights. Each circle is one numerical feature, not a word or a token. Select a circle to inspect {captured ? "its recorded value" : "its saved connections"}. Use arrow keys to move between dots.</p>
     <p className="tiny-note"><strong>The connections stay in the same places as the model trains.</strong> Highlighted lines touch the selected feature.
-      {captured ? ` Its values come from position ${position + 1} in the forward pass before update ${trace.step}.` :
+      {captured ? ` Its values come from position ${partNumber(position)} in the forward pass before update ${trace.step}.` :
         ` Its coefficients come from the weight tables saved at step ${trace.step}.`}</p>
     {!captured && <p>No sentence is flowing through this diagram. This save contains the weights and has no recorded input values.</p>}
     <svg viewBox="0 0 600 490" className="tiny-mlp-diagram" aria-label="Actual feed-forward dimensions and connections" role="group">
@@ -143,7 +144,7 @@ export function FeedForwardRelationships({ trace, position, array, column, onSel
       </g>)}
     </svg>
     <div className="tiny-cell-facts" aria-live="polite"><strong>{labels[selected.layer]} · column {selected.column}</strong>
-      {captured ? <p>Position {position + 1}: {arrays[selected.layer]!.values[position * widths[selected.layer]! + selected.column]}</p>
+      {captured ? <p>Position {partNumber(position)}: {arrays[selected.layer]!.values[position * widths[selected.layer]! + selected.column]}</p>
         : <p>Each line uses one saved weight to multiply an incoming value. The results are added, with a bias where present. GELU smoothly transforms each expanded number before the second projection.</p>}
       {captured && selected.layer === 1 && <p>Before GELU: {trace.forward?.mlp_pre_activation?.values[position * widths[1]! + selected.column] ?? "not recorded"} → after GELU: {expanded.values[position * widths[1]! + selected.column]}. GELU smoothly transforms each number; it is not an on/off switch.</p>}
     </div>

@@ -299,7 +299,7 @@
    "choices": [
     [
      "Block N output",
-     "The token's numbers leaving block N (counted from 1). With residual connections on, the block's update has been added to the stream; with them off, the update replaces it."
+     "The token's numbers leaving block N (counted from 0). With residual connections on, the block's update has been added to the stream; with them off, the update replaces it."
     ],
     [
      "Before and after attention or MLP normalisation",
@@ -314,7 +314,7 @@
      "The numbers after the last block, before and after the final normalisation."
     ]
    ],
-   "defaultValue": "The first site, Block 1 output",
+   "defaultValue": "The first site, Block 0 output",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is first in the list.",
    "range": "The sites this read returned. Changing it only redraws: nothing is read again.",
    "term": "Activations",

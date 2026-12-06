@@ -24,7 +24,7 @@ describe("RunTiles", () => {
     renderWithApp(<RunTiles run={RUN} steps={steps} evals={evals} vocabSize={30} vocabLoading={false} gradClip={1}
       selection={{ step: 2, select: () => undefined }} />);
     expect(tile("What the loss measures")).toHaveTextContent("Uniform guess 3.401 · first batch 3.415");
-    expect(tile("Gradients by layer")).toHaveTextContent("Largest at step 2: block 1, 0.721");
+    expect(tile("Gradients by layer")).toHaveTextContent("Largest at step 2: block 0, 0.721");
     expect(tile("Learning rate")).toHaveTextContent("0.0003 at step 2 · peak 0.003");
     expect(tile("Speed")).toHaveTextContent("127,840 tokens per second at step 2");
     expect(tile("Gradient norm")).toHaveTextContent("1.53 at step 2 · clipping limit 1");

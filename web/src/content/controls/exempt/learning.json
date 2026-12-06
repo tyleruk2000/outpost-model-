@@ -1,5 +1,5 @@
 {
  "web/src/features/learning/ReadingModes.tsx :: ReadingModes :: button :: {value}": { "count": 1, "reason": "view", "why": "Learn, Explore and Inspect change which explanations the page shows. Nothing is computed, saved or fetched." },
- "web/src/features/learning/TrainingExample.tsx :: TrainingExample :: button :: {`Position ${i+1}, token ${id}`}": { "count": 1, "reason": "selection", "why": "Chooses which position of the already loaded window the lesson describes." },
+ "web/src/features/learning/TrainingExample.tsx :: TrainingExample :: button :: {`Position ${partNumber(i)}, token ${id}`}": { "count": 1, "reason": "selection", "why": "Chooses which position of the already loaded window the lesson describes." },
  "web/src/features/learning/TrainingExample.tsx :: TrainingExample :: button :: {revealed ? \"Hide the answer\" : \"Reveal the answer\"}": { "count": 1, "reason": "disclosure", "why": "Shows or hides the next piece, which is already in the page." }
 }

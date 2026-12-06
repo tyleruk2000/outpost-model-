@@ -8,6 +8,7 @@ import type { TokeniserInfo } from "../../api/types";
 import { encodeQuery } from "../tokenisers/queries";
 import type { FormValues } from "./form";
 import "./TrainingDiagrams.css";
+import { partNumber } from "../../components/partNumbers";
 
 interface DiagramProps {
   layers?: number | null;
@@ -90,8 +91,8 @@ export function TrainingDiagrams({ layers, heads, width, context, steps, vocabSi
       <Stage title="Vectors">Each ID’s row is a vector: a list of learned numbers the layers can combine. {positions ? "Add the position’s vector so the input also carries each letter’s place." : "The position vectors are switched off."} {width ? `Each vector is ${width} numbers long.` : "Width is the length of each vector."}</Stage>
       <Stage title="Layers" example={
         <span className="training-diagrams__stack">
-          {layers ? Array.from({ length: layers }, (_, i) => i + 1).filter(n => n <= 2 || n === layers).map(n =>
-            <span key={n}>{n === layers && layers > 3 && <span aria-label="intermediate layers">… </span>}<span>Layer {n}</span></span>,
+          {layers ? Array.from({ length: layers }, (_, layer) => layer).filter(n => n <= 1 || n === layers - 1).map(n =>
+            <span key={n}>{n === layers - 1 && layers > 3 && <span aria-label="intermediate layers">… </span>}<span>Layer {partNumber(n)}</span></span>,
           ) : <span>Transformer blocks</span>}
         </span>
       }>Attention lets the vector at <b>a</b> use information from <b>c</b>. Each layer can build on combinations made by the previous one.</Stage>

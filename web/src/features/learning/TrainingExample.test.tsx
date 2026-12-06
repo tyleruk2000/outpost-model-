@@ -22,10 +22,10 @@ it("marks the exact repeated occurrence and reveals the final target with its or
   expect(within(passage).getByLabelText("Expected next piece").textContent).toBe("\n");
 });
 
-it("counts positions from 1 everywhere a person reads them", () => {
+it("counts positions from 0 everywhere a person reads them, as the server and the Microscope do", () => {
   render(<TrainingExample {...props} />);
-  expect(screen.getByRole("button", { name: "Position 3, token 1" })).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByText(/^Position 3 reads/)).toHaveTextContent('Position 3 reads "a" (ID 1).');
+  expect(screen.getByRole("button", { name: "Position 2, token 1" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText(/^Position 2 reads/)).toHaveTextContent('Position 2 reads "a" (ID 1).');
   expect(screen.queryByText(/zero-based/)).toBeNull();
 });
 

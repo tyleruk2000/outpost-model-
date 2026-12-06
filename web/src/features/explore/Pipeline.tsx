@@ -8,6 +8,7 @@
 import type { ArchInfo, Token } from "../../api/types";
 import { exactText } from "../../components/TokenStrip";
 import type { Section } from "./state";
+import { partNumber, positionRange } from "../../components/partNumbers";
 
 type Stage = "text" | "tokens" | "embeddings" | "blocks" | "unembed" | "probabilities" | "pick";
 
@@ -65,7 +66,7 @@ export function Pipeline({ arch, panels, current, onGo }: PipelineProps) {
       case "embeddings":
         return "Embeddings";
       case "blocks":
-        return arch.n_layer === 1 ? "Block 0" : `Blocks 0–${arch.n_layer - 1}`;
+        return arch.n_layer === 1 ? `Block ${partNumber(0)}` : `Blocks ${positionRange(arch.n_layer)}`;
       case "unembed":
         return "Final norm and unembed";
       case "probabilities":
@@ -136,7 +137,7 @@ export function ChosenToken({ tokens, position, onSelectPosition }: ChosenTokenP
         ‹
       </button>
       <span className="pipeline__token-text">
-        Token <span className="num">{position}</span> of <span className="num">0–{tokens.length - 1}</span>: <code>{exactText(token.text)}</code>
+        Token <span className="num">{partNumber(position)}</span> of <span className="num">{positionRange(tokens.length)}</span>: <code>{exactText(token.text)}</code>
       </span>
       <button
         type="button"

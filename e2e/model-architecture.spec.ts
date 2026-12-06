@@ -121,7 +121,7 @@ for (const custom of [false, true]) test(`inspects the saved ${custom ? "custom 
 
     const panel = page.getByRole("region", { name: "Model architecture", exact: true });
     const map = panel.getByRole("region", { name: "Architecture map" });
-    await expect(map.getByRole("button", { name: "Inspect Layer 2" })).toBeVisible();
+    await expect(map.getByRole("button", { name: "Inspect Layer 1" })).toBeVisible();
     const saved = page.getByRole("region", { name: "Saved model state" });
     await expect(saved.getByRole("heading", { name: /Before training/ })).toBeVisible();
     await expect(panel.getByText(count(primary.parameters), { exact: true })).toBeVisible();
@@ -133,11 +133,11 @@ for (const custom of [false, true]) test(`inspects the saved ${custom ? "custom 
 
     if (custom) {
       await page.setViewportSize({ width: 1440, height: 1000 });
-      await expect(map.getByRole("button", { name: "Inspect Layer 3" })).toBeVisible();
+      await expect(map.getByRole("button", { name: "Inspect Layer 2" })).toBeVisible();
       await expect(map.getByText(/Feed forward|Add incoming rows|Token \+ position rows/)).toHaveCount(0);
       await capture(page, info, "architecture-custom-1440");
-      await map.getByRole("button", { name: "Inspect Layer 3" }).press("Enter");
-      const layer = page.locator("summary", { hasText: /^Layer 3$/ });
+      await map.getByRole("button", { name: "Inspect Layer 2" }).press("Enter");
+      const layer = page.locator("summary", { hasText: /^Layer 2$/ });
       await expect(layer).toBeFocused();
       const feedForward = panel.locator("summary", { hasText: /^Feed-forward layer/ });
       await expect(feedForward).toContainText("Off");
@@ -225,11 +225,11 @@ for (const custom of [false, true]) test(`inspects the saved ${custom ? "custom 
       expect(catalogueReads.at(-1)).toMatchObject({ primary: { run_id: run.id, step: 2, confirm_private: true } });
       await page.getByRole("combobox", { name: "Compare with" }).selectOption("0");
       await expect(panel.getByText(/Saved steps 2 and 0 use this build/)).toBeVisible();
-      await map.getByRole("button", { name: "Inspect Layer 2" }).press("Enter");
-      await expect(panel.locator("summary", { hasText: /^Layer 2$/ })).toBeFocused();
+      await map.getByRole("button", { name: "Inspect Layer 1" }).press("Enter");
+      await expect(panel.locator("summary", { hasText: /^Layer 1$/ })).toBeFocused();
       await panel.locator("summary", { hasText: /^Attention$/ }).press("Enter");
       await panel.locator("summary", { hasText: /^Attention heads$/ }).press("Enter");
-      await panel.locator("summary", { hasText: /^Head 2$/ }).press("Enter");
+      await panel.locator("summary", { hasText: /^Head 1$/ }).press("Enter");
       await expect(panel.getByText("Query 32–63")).toBeVisible();
       await expect(panel.getByText("Key 96–127")).toBeVisible();
       await expect(panel.getByText("Value 160–191")).toBeVisible();
@@ -305,11 +305,11 @@ test("follows a single saved occurrence through spatial attention, one exact wei
   await expect(dialog.getByRole("img", { name: "Three-dimensional architecture" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(expand).toBeFocused();
-  await panel.getByRole("button", { name: "Inspect Layer 2" }).press("Enter");
+  await panel.getByRole("button", { name: "Inspect Layer 1" }).press("Enter");
   await panel.getByRole("button", { name: "Inspect Attention", exact: true }).press("Enter");
   await panel.getByRole("button", { name: "Inspect Attention heads", exact: true }).press("Enter");
-  await panel.getByRole("button", { name: "Inspect Head 2", exact: true }).press("Enter");
-  await expect(panel.getByText("Head 2", { exact: true }).and(panel.locator("summary"))).toBeFocused();
+  await panel.getByRole("button", { name: "Inspect Head 1", exact: true }).press("Enter");
+  await expect(panel.getByText("Head 1", { exact: true }).and(panel.locator("summary"))).toBeFocused();
   await panel.getByRole("combobox", { name: "Operation", exact: true }).selectOption("attention_softmax");
   await panel.getByRole("textbox", { name: "Input text" }).fill("a".repeat(70));
   await panel.getByRole("checkbox", { name: "If the input is longer, take the last tokens", exact: true }).check();
@@ -337,7 +337,7 @@ test("follows a single saved occurrence through spatial attention, one exact wei
   await expect(panel.getByText(/the mask excludes it from the softmax sum/i)).toBeVisible();
   expect(reads).toHaveLength(2);
 
-  await panel.getByRole("button", { name: "Inspect Layer 2" }).press("Enter");
+  await panel.getByRole("button", { name: "Inspect Layer 1" }).press("Enter");
   await panel.getByRole("button", { name: "Inspect Attention", exact: true }).press("Enter");
   await panel.getByRole("button", { name: "Inspect Query, key and value projection", exact: true }).press("Enter");
   const calculation = panel.getByRole("region", { name: "Follow one calculation" });

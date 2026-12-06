@@ -11,6 +11,7 @@ import { BarList } from "../../components/BarList";
 import { formatCount, formatProbability } from "../../components/format";
 import { spokenText, visibleText } from "../../components/TokenStrip";
 import { rankOf, replyCount, type TokenRef, type Turn } from "./conversation";
+import { countNumber } from "../../components/partNumbers";
 
 export interface CandidatesPanelProps {
   turns: Turn[];
@@ -35,14 +36,14 @@ export function CandidatesPanel({ turns, selection, onOpen }: CandidatesPanelPro
     body = <p className="chat-side__note">Each token of a reply was one draw from a list of candidates. Once a reply starts, the latest token's candidates show here; choose any token of a reply to see its own.</p>;
   } else {
     const replyNumber = replyCount(turns, selection.turn) + 1;
-    const name = `token ${formatCount(step.index + 1)} of reply ${formatCount(replyNumber)}`;
+    const name = `token ${countNumber(step.index)} of reply ${formatCount(replyNumber)}`;
     const rank = rankOf(step);
     const prob = step.sampling_evidence?.prob ?? (rank === null ? null : (step.candidates[rank - 1]?.prob ?? null));
     const listed = step.candidates.length;
     body = (
       <>
         <h3 className="chat-side__subtitle">
-          Token {formatCount(step.index + 1)} of reply {formatCount(replyNumber)}: <code>{spokenText(step.token.text)}</code>
+          Token {countNumber(step.index)} of reply {formatCount(replyNumber)}: <code>{spokenText(step.token.text)}</code>
         </h3>
         <p className="chat-side__text">
           {step.sampling_evidence?.forced ? "This was a forced token: the choice was supplied explicitly, rather than drawn from these chances." : rank === null || prob === null

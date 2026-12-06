@@ -12,15 +12,16 @@ import type { EvaluationSelection } from "./RunCharts";
 import { formatCount } from "../../components/format";
 import { Histogram } from "../../components/Histogram";
 import { LineChart, type ChartMarker } from "../../components/LineChart";
+import { partNumber } from "../../components/partNumbers";
 
 /**
  * Which part of the model a parameter belongs to, from its name (`model/gpt.py`).
- * Blocks are counted from 1, as in the gradients-by-layer chart (`training/loop.py`)
- * and Explore, though the raw names count from 0: `blocks.0` is block 1.
+ * Blocks are numbered from 0, as the raw names count them: `blocks.0` is block 0
+ * (`partNumbers.ts`).
  */
 export function partOf(name: string): string {
   const block = /^blocks\.(\d+)\./.exec(name);
-  if (block) return `Block ${Number(block[1]) + 1}`;
+  if (block) return `Block ${partNumber(Number(block[1]))}`;
   if (name.startsWith("tok_emb") || name.startsWith("pos_emb")) return "Embeddings";
   if (name.startsWith("ln_f")) return "Final layer norm";
   return "Other";
@@ -59,7 +60,7 @@ export function parameterGloss(name: string): string | null {
   if (whole) return whole;
   const block = /^blocks\.(\d+)\.(.+)$/.exec(name);
   const part = block ? BLOCK_PARTS[block[2] as string] : undefined;
-  return block && part ? `block ${Number(block[1]) + 1}, ${part[0]}: ${part[1]}` : null;
+  return block && part ? `block ${partNumber(Number(block[1]))}, ${part[0]}: ${part[1]}` : null;
 }
 
 function groupByPart(names: string[]): [string, string[]][] {

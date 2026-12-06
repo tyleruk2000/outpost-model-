@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { knowledgePath } from "./api";
 import { armTitle, codePoints, Developer, inputReachedRuntime, number, searchForInput, short, Table, Text } from "./Teaching";
 import type { AnswerArm, ArmName, Level, PromptArm, PromptPreview, SearchReceipt } from "./types";
+import { partNumber } from "../../components/partNumbers";
 
 const piecePageSize = 32;
 const segmentCopy: Record<string, string> = {
@@ -230,7 +231,7 @@ function InputArm({ arm, preview, level, inspected, search, results, onInspect }
           const index = i + page * piecePageSize;
           const inSegment = range && item.byte_start < range.end && item.byte_end > range.start;
           return <button key={index} type="button" className="button button--small kb-piece" data-in-range={Boolean(inSegment)} data-no-explain="selection"
-            aria-pressed={piece === index} aria-label={`Input token ${index + 1}, ID ${item.id}`} onClick={() => choosePiece(index, item)}><code>{JSON.stringify(item.text)}</code><small>{item.id}</small></button>;
+            aria-pressed={piece === index} aria-label={`Input token ${partNumber(index)}, ID ${item.id}`} onClick={() => choosePiece(index, item)}><code>{JSON.stringify(item.text)}</code><small>{item.id}</small></button>;
         })}
       </div>
       <div className="kb-actions"><button type="button" className="button button--small" data-no-explain="paging" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous tokens</button>

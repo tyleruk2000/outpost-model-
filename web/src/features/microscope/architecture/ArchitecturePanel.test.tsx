@@ -65,12 +65,12 @@ describe("architecture panel", () => {
     const user = userEvent.setup();
     setup({ primary });
     const map = await screen.findByRole("region", { name: "Architecture map" });
-    const layerOne = within(map).getByRole("button", { name: "Inspect Layer 1" });
-    const layerTwo = within(map).getByRole("button", { name: "Inspect Layer 2" });
+    const layerOne = within(map).getByRole("button", { name: "Inspect Layer 0" });
+    const layerTwo = within(map).getByRole("button", { name: "Inspect Layer 1" });
     await user.click(layerOne);
-    const first = screen.getByText("Layer 1", { selector: "summary" });
+    const first = screen.getByText("Layer 0", { selector: "summary" });
     await user.click(layerTwo);
-    const second = screen.getByText("Layer 2", { selector: "summary" });
+    const second = screen.getByText("Layer 1", { selector: "summary" });
     expect(first.parentElement).toHaveAttribute("open");
     expect(second.parentElement).toHaveAttribute("open");
     await user.click(second);
@@ -82,11 +82,11 @@ describe("architecture panel", () => {
     const user = userEvent.setup();
     const { fetch } = setup({ primary });
     const map = await screen.findByRole("region", { name: "Architecture map" });
-    await user.click(within(map).getByRole("button", { name: "Inspect Layer 2" }));
+    await user.click(within(map).getByRole("button", { name: "Inspect Layer 1" }));
     await user.click(screen.getByRole("button", { name: "Inspect Attention" }));
     await user.click(screen.getByRole("button", { name: "Inspect Attention heads" }));
-    await user.click(screen.getByRole("button", { name: "Inspect Head 2" }));
-    const head = screen.getByText("Head 2", { selector: "summary" });
+    await user.click(screen.getByRole("button", { name: "Inspect Head 1" }));
+    const head = screen.getByText("Head 1", { selector: "summary" });
     expect(head).toHaveFocus();
     expect(head.parentElement).toHaveAttribute("open");
     expect(within(head.parentElement!).getByRole("link", { name: "Open blocks.1.attn.qkv.weight in Saved tensors" })).toBeVisible();
@@ -180,7 +180,7 @@ it("rotates a spatial map of the same two-layer catalogue without reading new ev
   const user = userEvent.setup();
   const { fetch } = setup({ primary }, { [endpoint]: { body: catalogueFixture({ n_layer: 2 }) } });
   const map = await screen.findByRole("region", { name: "Architecture map" });
-  await user.click(within(map).getByRole("button", { name: "Inspect Layer 2" }));
+  await user.click(within(map).getByRole("button", { name: "Inspect Layer 1" }));
   await user.click(screen.getByRole("button", { name: "3D view" }));
   const diagram = screen.getByRole("img", { name: "Three-dimensional architecture" });
   const vertices = () => [...diagram.querySelectorAll("polygon")].map(face => face.getAttribute("points"));
@@ -196,7 +196,7 @@ it("rotates a spatial map of the same two-layer catalogue without reading new ev
   expect(screen.getByText("Attention", { selector: "summary" })).toHaveFocus();
   await user.click(screen.getByRole("button", { name: "2D view" }));
   expect(screen.getByRole("region", { name: "Architecture map" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Inspect Layer 2" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Inspect Layer 1" })).toHaveAttribute("aria-pressed", "true");
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 

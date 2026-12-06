@@ -7,6 +7,7 @@ import { lessons } from "./lessons";
 import type { ModelManifest } from "./modelState";
 import { microscopeSearch, type StageId } from "./paths";
 import type { Piece, PromptObservation } from "./prompt/promptApi";
+import { partNumber } from "../../components/partNumbers";
 
 interface Chip { value: ReactNode; caption: string; current?: boolean; bar?: number }
 
@@ -87,8 +88,8 @@ function stageChips(stage: StageId, m: ModelManifest, prompt?: PromptObservation
         const row = evidence.weights[input.position] ?? [];
         const key = row.reduce((best, value, index) => value > row[best]! ? index : best, 0);
         const keyPiece = input.pieces[key];
-        return keyPiece && row.length ? <>In layer {evidence.layer + 1}, head {evidence.head + 1}, position {input.position} put its
-          largest attention weight, {compact(row[key]!)}, on position {key} ({quoted(keyPiece)}).</> : undefined;
+        return keyPiece && row.length ? <>In layer {partNumber(evidence.layer)}, head {partNumber(evidence.head)}, position {partNumber(input.position)} put its
+          largest attention weight, {compact(row[key]!)}, on position {partNumber(key)} ({quoted(keyPiece)}).</> : undefined;
       })() : undefined;
       return { chips: [
         { value: `${rows} × ${formatCount(arch.n_embd)}`, caption: "numbers in: one row per position" },

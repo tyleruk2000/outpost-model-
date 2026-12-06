@@ -731,17 +731,17 @@
    "short": "Which of the scratch encoder's two attention heads the trace records, showing how each retained character draws on the others.",
    "choices": [
     [
-     "Head 1",
-     "The first head's attention weights."
+     "Head 0",
+     "The first head's attention weights (heads are counted from 0)."
     ],
     [
-     "Head 2",
+     "Head 1",
      "The second head's attention weights."
     ]
    ],
-   "defaultValue": "Head 1",
+   "defaultValue": "Head 0",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "Head 1 or Head 2; the server refuses any other. The vector itself is the same whichever head is traced.",
+   "range": "Head 0 or Head 1; the server refuses any other. The vector itself is the same whichever head is traced.",
    "term": "Attention heads",
    "notMeasured": "Chooses which recorded weights to show.",
    "source": "server/modellab/embeddings/scratch_inspect.py InspectRequest.head; server/modellab/model/encoder.py encode_rows"

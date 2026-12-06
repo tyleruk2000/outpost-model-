@@ -16,6 +16,7 @@ import { TinyEvidence } from "./TinyEvidence";
 import { percentage } from "./TinyTeaching";
 import { active, base, count, type Depth, type Detail, type Run, type Trace, type Receipt } from "./types";
 import "./tiny.css";
+import { partNumber } from "../../components/partNumbers";
 
 function requestId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, "0")).join("");
@@ -314,7 +315,7 @@ function SavedRun({id, depth, exit, focusStartingWeights, desired, setDesired}: 
           revision: selectedModel.revision, confirm_private: confirmed}, {signal}), setPrediction)}>Repeat prediction</button>}</Explained>
       {prediction && prediction.revision === selectedModel.revision && prediction.trace_step === evidence.step && <p>{(() => {
         const chance = prediction.probabilities[selectedPosition]?.[evidence.targets![selectedPosition]!];
-        return `At position ${selectedPosition + 1}, step ${prediction.step} gives the true next token ${JSON.stringify(evidence.vocabulary![evidence.targets![selectedPosition]!])} ${chance === undefined ? "no recorded" : `a ${percentage(chance)}`} chance.`;
+        return `At position ${partNumber(selectedPosition)}, step ${prediction.step} gives the true next token ${JSON.stringify(evidence.vocabulary![evidence.targets![selectedPosition]!])} ${chance === undefined ? "no recorded" : `a ${percentage(chance)}`} chance.`;
       })()}</p>}
     </section>}
     {depth === "Developer" && selected && <details open><summary>Read a saved result in Terminal</summary>

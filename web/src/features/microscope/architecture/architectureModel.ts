@@ -1,5 +1,6 @@
 import type { SavedArchitecture } from "../modelState";
 import type { TensorCatalogue, TensorInfo } from "../tensors/tensorApi";
+import { partNumber } from "../../../components/partNumbers";
 
 type Total = { parameters: number; bytes: number };
 type State = "active" | "off" | "pass-through" | "unused";
@@ -153,7 +154,7 @@ export function buildArchitecture({ manifest, tensors }: TensorCatalogue): Archi
       const headRows = [first, width + first, 2 * width + first]
         .map((row): Rows => [row, row + headWidth - 1]);
       return describeNode({
-        id: `${id}-head-${head}`, title: `Head ${head + 1}`,
+        id: `${id}-head-${head}`, title: `Head ${partNumber(head)}`,
         what: "Uses its own slices of the joint projection to compare queries with keys and mix the corresponding values.",
         why: "Different heads can learn to combine information in different ways.",
         input: `Query, key and value rows, each ${oneHead}`,
@@ -235,7 +236,7 @@ export function buildArchitecture({ manifest, tensors }: TensorCatalogue): Archi
     });
 
     return describeNode({
-      id, title: `Layer ${i + 1}`, input: stream, output: stream, changes: trained, explore: "layers",
+      id, title: `Layer ${partNumber(i)}`, input: stream, output: stream, changes: trained, explore: "layers",
       what: shape.use_mlp ? "Applies attention followed by a feed-forward layer." : "Applies attention with the feed-forward layer switched off.",
       why: "Each block can build on the rows computed by the previous stage.",
       children: [

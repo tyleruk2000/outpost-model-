@@ -8,6 +8,7 @@ import { OriginalReplyText } from "./OriginalReplyText";
 import { InferenceMeasurements } from "./InferenceMeasurements";
 import "./ReplyWalkthrough.css";
 import "./RecordedChatEvidence.css";
+import { countNumber } from "../../components/partNumbers";
 
 function recordedNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
@@ -50,7 +51,7 @@ export function RecordedChatEvidence({ point, actions, children, historical = fa
     <div className="recorded-chat__header">
       <div>
         <h2 className="section__title" id={title} tabIndex={-1} ref={heading}>{imported ? "Imported reply record" : "Recorded reply"}</h2>
-        <p>Reply {formatCount(point.replyNumber)} · token {formatCount(event.index + 1)}</p>
+        <p>Reply {formatCount(point.replyNumber)} · token {countNumber(event.index)}</p>
         <p className="recorded-chat__piece"><code>{exactText(event.token.text)}</code> · ID {event.token.id}</p>
       </div>
       <div className="recorded-chat__actions">{actions}</div>

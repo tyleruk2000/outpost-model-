@@ -695,6 +695,9 @@ def test_loss_chart_needs_an_evaluation_at_that_step(trained_lab, runs):
 
 @pytest.mark.parametrize(("name", "run", "options", "description"), [
     ("neighbours", "small", {}, "up to 10 other tokens"),
+    # Layers and heads are named from 0, as every screen names them (DESIGN.md).
+    ("attention_row", "full", {"layer": 1, "head": 1}, "in layer 1, head 1 (both counted from 0)"),
+    ("neuron", "full", {"layer": 1, "neuron": 7}, "neurons of layer 1 (counted from 0)"),
     ("odds", "small", {}, "up to 20"),
     ("ablation", "causal", {}, "up to 20"),
     ("trace_step", "small", {"operation": "unembed"}, "up to 50 next-token scores"),
