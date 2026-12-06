@@ -89,7 +89,8 @@ test("a real approval waits across a reload and is approved by keyboard", async 
   const approve = page.getByRole("button", { name: "Approve and write", exact: true });
   await approve.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "You approved it" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "You approved it", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "You approved it; the line was written", exact: true })).toBeVisible();
   expect(sent).toEqual([`POST ${root}/runs/${evidence.approval.id}/approval`]);
   await noSideScroll(page);
 });
@@ -99,5 +100,38 @@ test("real parallel sections: sent together, measured against Ollama's own worki
   await page.goto(`/agents/workflows?run=${evidence.sections.id}`);
   await expect(page.getByText("Sent together; computed together?")).toBeVisible();
   await expect(page.getByRole("table", { name: "Each section, checked on its own" })).toBeVisible();
+  await noSideScroll(page);
+});
+
+// Durable steps runs made by the server's own code against the tests' scripted fake Ollama (durableEvidence.json).
+const durable = JSON.parse(readFileSync(new URL("../web/src/features/agents/durableEvidence.json", import.meta.url), "utf-8"));
+
+test("a durable run interrupted after its write is resumed by keyboard, and the resumed run shows replayed steps and one write", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  const posted: string[] = [];
+  let resumed = false;
+  await page.context().route("**/*", route => new URL(route.request().url()).origin === origin ? route.fallback() : route.abort());
+  await page.route(url => url.pathname.startsWith(root), async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const id = durable.interrupted.id;
+    if (path === root) return route.fulfill({ json: { ...evidence.overview, runs: durable.runs, limits: durable.limits,
+      workflows: durable.workflows, workflow_tasks: durable.workflow_tasks, active: null } });
+    if (path === `${root}/runs/${id}/resume`) { posted.push(req.postData() ?? ""); resumed = true;
+      return route.fulfill({ status: 202, json: { group: "g", kind: "workflow", task_id: "water-needed", pattern: "durable", model: "qwen3:0.6b",
+        state: "complete", done: 1, total: 1, run_ids: [id], error: null, current: null } }); }
+    if (path === `${root}/runs/${id}`) return route.fulfill({ json: resumed ? durable.resumed : durable.interrupted });
+    if (path === `${root}/runs/${id}/notes`) return route.fulfill({ json: durable.notes });
+    return route.fallback();
+  });
+  await page.goto(`/agents/workflows?run=${durable.interrupted.id}`);
+  await expect(page.getByText(/Interrupted after the write, before the journal records it\./)).toBeVisible();
+  await expect(page.getByText("1 line with this run’s key: written exactly once")).toBeVisible();
+  const resume = page.getByRole("button", { name: "Resume", exact: true });
+  await resume.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => posted).toEqual([JSON.stringify({ journal: true })]);
+  await expect(page.getByRole("button", { name: "Call 1: list the numbers: Replayed from the journal. Show its details." })).toBeAttached();
+  await expect(page.getByRole("list", { name: "Steps of attempt 2" })).toContainText("Replayed from the journal");
   await noSideScroll(page);
 });
