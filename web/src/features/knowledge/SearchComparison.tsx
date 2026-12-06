@@ -88,7 +88,6 @@ function RankReview({ receipts, chunks, level }: { receipts: SearchReceipt[]; ch
           Question was held back before choosing search settings
         </label>}
       </Explained>
-      <p className="section__note">This box records what you say about the question; the page cannot check it. Ticking it changes only the title of the evaluation table, not its counts.</p>
       <ControlHelp {...grading.help} />
       <span hidden id={`${title}-grade`}>Relevance for this passage</span>
       <Table label="Author relevance grades" headings={["Saved passage", "Grade"]}>

@@ -610,7 +610,7 @@ it.each([false, true])("aligns all three methods only on identical saved inputs 
     expectEveryControlExplained();
     expect(within(area).queryByRole("table", { name: "Ranks by stable passage ID" })).not.toBeInTheDocument();
     expect(within(area).getByText(/Your grades are not saved anywhere/)).toBeVisible();
-    expect(within(area).getByText(/Ticking it changes only the title of the evaluation table/)).toBeVisible();
+    expect(within(area).getByText(/It only renames the results table/)).toBeVisible();
     await user.click(within(area).getByLabelText("Question was held back before choosing search settings"));
     await user.click(within(area).getByRole("button", { name: "Reveal ranks and evaluate" }));
     // Revealing is one-way, so the page asks first, naming the grades that stay unjudged.
