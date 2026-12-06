@@ -154,6 +154,17 @@ describe("LineChart", () => {
     expect(long.container.querySelector(".chart__reference-aside")?.textContent).toBe("Configured clipping limit 1");
   });
 
+  it("writes marker labels above the plot, so a reference line at the top never runs through them", () => {
+    const { container } = render(<LineChart series={[training]} xLabel="Step" yLabel="Loss"
+      markers={[{ x: 2, label: "End of warm-up" }]} references={[{ y: 4.3, label: "Rate set" }]} />);
+    const label = container.querySelector(".chart__marker text");
+    expect(label).toHaveTextContent("End of warm-up");
+    expect(Number(label?.getAttribute("y"))).toBeLessThan(0);
+    const plot = container.querySelector("svg.chart__svg > g");
+    const top = Number(/translate\([^,]+,([^)]+)\)/.exec(plot?.getAttribute("transform") ?? "")?.[1]);
+    expect(top + Number(label?.getAttribute("y"))).toBeGreaterThan(0);
+  });
+
   it("puts ticks at powers of ten on a log scale", () => {
     const wide = { name: "Learning rate", points: [{ x: 1, y: 0.0001 }, { x: 2, y: 0.1 }] };
     const { container } = render(<LineChart series={[wide]} xLabel="Step" yLabel="Learning rate" logY />);

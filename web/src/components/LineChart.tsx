@@ -224,8 +224,13 @@ export function LineChart({
   const asideReferences = referenceLabelsAside ? references.filter((reference) => !logY || reference.y > 0) : [];
   const aside = asideGutter(asideReferences.map((reference) => reference.label), width);
   const right = MARGIN.right + aside.gutter;
+  // Marker labels sit in a band above the plot, one row per saved selection, so no line
+  // of the plot (a reference at the top, say) runs through them.
+  const markerLabelRows = selectedMarkers.length > 0 ? selectedMarkers.length
+    : labelMarkers && allMarkers.length > 0 && allMarkers.length <= MAX_MARKER_LABELS ? 1 : 0;
+  const top = MARGIN.top + markerLabelRows * ASIDE_SPACING;
   const plotWidth = Math.max(40, width - MARGIN.left - right);
-  const plotHeight = Math.max(40, height - MARGIN.top - MARGIN.bottom);
+  const plotHeight = Math.max(40, height - top - MARGIN.bottom);
   const name = `${yLabel} against ${xLabel.toLowerCase()}`;
 
   // A log y-axis changes what can be drawn, while the readout keeps measured values.
@@ -376,7 +381,7 @@ export function LineChart({
       >
         <svg className="chart__svg" width={width} height={height} role="img" aria-label={name}>
           <title id={titleId}>{name}</title>
-          <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
+          <g transform={`translate(${MARGIN.left},${top})`}>
             {yTicks.map((tick) => (
               <g key={`y${tick}`} className="chart__tick chart__tick--y" transform={`translate(0,${toY(tick).toFixed(1)})`}>
                 <line className="chart__grid" x1={0} x2={plotWidth} />
@@ -407,7 +412,7 @@ export function LineChart({
                 <line y1={0} y2={plotHeight} />
                 {saved || (labelMarkers && markers.length <= MAX_MARKER_LABELS) ? (
                   // Labels near the right edge run leftwards, so they are not cut off.
-                  <text x={right ? -3 : 3} y={9 + Math.max(0, index) * 12} textAnchor={right ? "end" : "start"}>
+                  <text x={right ? -3 : 3} y={-3 - Math.max(0, index) * ASIDE_SPACING} textAnchor={right ? "end" : "start"}>
                     {marker.label}
                   </text>
                 ) : null}
