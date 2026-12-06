@@ -9,6 +9,7 @@ import time
 import pytest
 
 from modellab.agents import durable, workflows
+from modellab.errors import LabError
 from test_agents import DIGEST, agents, reply  # noqa: F401 (agents is a fixture)
 from test_agents_workflows import chain_script, run_workflow, stages
 
@@ -172,3 +173,135 @@ def test_a_data_reset_removes_journals_and_notes_and_storage_counts_them(agents)
     assert done.status_code == 200, done.text
     assert not run_folder.exists()
     assert not [i for i in lab.client.get("/api/storage").json()["items"] if i["type"] == "agents"]
+
+
+# ---- second-agent check, 6 December 2026: attacks on the journal and the resume ----
+
+def _reseal(path, change):
+    """Edit a saved journal the way a careful person could: change it, then recompute every entry's SHA-256."""
+    saved = json.loads(path.read_text())
+    change(saved)
+    saved["entries"] = [durable._sealed({k: v for k, v in e.items() if k != "sha256"}) for e in saved["entries"]]
+    path.write_text(json.dumps(saved))
+
+
+@pytest.mark.parametrize("raw", [b"[]", b"null", b'"journal"', b"42"])
+def test_a_journal_that_is_valid_json_but_not_an_object_is_refused_as_damaged(agents, raw):
+    lab, fake = agents
+    record = interrupted(lab, fake, "write")
+    (folder(lab, record["id"]) / "journal.json").write_bytes(raw)
+    response = lab.client.post(f"/api/agents/runs/{record['id']}/resume", json={"journal": True})
+    assert response.status_code == 409 and response.json()["error"]["code"] == "agents_journal_damaged", response.text
+
+
+@pytest.mark.parametrize("change", [
+    lambda saved: saved["entries"][0].pop("inputs_sha256"),
+    lambda saved: saved["entries"][0].pop("output"),
+    lambda saved: saved["entries"][0].update(output=7),
+    lambda saved: saved["entries"][0].update(calls="none"),
+])
+def test_a_resealed_entry_with_a_missing_or_wrong_field_is_refused_before_anything_runs(agents, change):
+    lab, fake = agents
+    record = interrupted(lab, fake, "write")
+    _reseal(folder(lab, record["id"]) / "journal.json", change)
+    response = lab.client.post(f"/api/agents/runs/{record['id']}/resume", json={"journal": True})
+    assert response.status_code == 409 and response.json()["error"]["code"] == "agents_journal_damaged", response.text
+    assert len(fake.chats) == 3
+
+
+def test_another_runs_journal_relabelled_and_resealed_cannot_skip_this_runs_write(agents):
+    lab, fake = agents
+    other = interrupted(lab, fake, "effect")
+    record = interrupted(lab, fake, "write")
+    source, target = folder(lab, other["id"]) / "journal.json", folder(lab, record["id"]) / "journal.json"
+    # Finish the other run so its journal holds a "done" write with its own key.
+    resume(lab, other["id"])
+    target.write_bytes(source.read_bytes())
+    _reseal(target, lambda saved: saved.update(run=record["id"]))
+    response = lab.client.post(f"/api/agents/runs/{record['id']}/resume", json={"journal": True})
+    assert response.status_code == 409 and response.json()["error"]["code"] == "agents_journal_damaged", response.text
+    assert notes(lab, record["id"])["notes.txt"] == []
+
+
+def test_two_resumes_of_the_same_run_cannot_both_start_even_when_the_first_has_finished(agents, monkeypatch):
+    lab, fake = agents
+    record = interrupted(lab, fake, "formula")
+    service = lab.app.state.agents
+    real_models = service.client.models
+    inner = {}
+
+    def models():
+        # The second resume has read the run (still interrupted); the first now runs to the end.
+        if not inner:
+            inner["first"] = True
+            service.resume(record["id"], True)
+            for _ in range(400):
+                if service.active()["state"] not in ("running", "stopping"):
+                    break
+                time.sleep(0.02)
+        return real_models()
+
+    monkeypatch.setattr(service.client, "models", models)
+    with pytest.raises(LabError) as refused:
+        service.resume(record["id"], True)
+    assert refused.value.code == "agents_not_resumable"
+    saved = lab.client.get(f"/api/agents/runs/{record['id']}").json()
+    assert [a["state"] for a in saved["durable"]["attempts"]] == ["interrupted", "complete"]
+    assert len(fake.chats) == 3
+    assert len(notes(lab, record["id"])["notes.txt"]) == 1
+
+
+def test_resuming_without_the_journal_leaves_the_real_runs_folder_byte_for_byte_unchanged(agents):
+    lab, fake = agents
+    record = interrupted(lab, fake, "effect")
+    before = {p.relative_to(folder(lab, record["id"])): p.read_bytes() for p in folder(lab, record["id"]).rglob("*") if p.is_file()}
+    copy = resume(lab, record["id"], journal=False)
+    after = {p.relative_to(folder(lab, record["id"])): p.read_bytes() for p in folder(lab, record["id"]).rglob("*") if p.is_file()}
+    assert copy["state"] == "complete" and after == before
+
+
+def test_a_run_left_running_by_a_lab_that_was_stopped_can_be_resumed_from_its_journal(agents):
+    """A real crash: the lab's process ends mid-run, so the saved record still says running.
+
+    After the lab starts again nothing in memory owns that run; the record says so, and
+    Resume carries on from the journal as it does after the lab's own interruption."""
+    lab, fake = agents
+    record = interrupted(lab, fake, "formula")
+    path = folder(lab, record["id"]) / "record.json"
+    saved = json.loads(path.read_text())
+    saved.update(state="running", ended=None, ended_detail=None)
+    path.write_text(json.dumps(saved))
+    shown = lab.client.get(f"/api/agents/runs/{record['id']}").json()
+    assert shown["state"] == "running" and shown["left_running"] is True
+    done = resume(lab, record["id"])
+    assert done["state"] == "complete" and done["answer"] == SENTENCE and len(fake.chats) == 3
+    assert "left_running" not in done
+    assert notes(lab, record["id"])["notes.txt"] == [f"{SENTENCE}  [key {record['id']}/note]"]
+
+
+def test_the_run_this_lab_is_running_now_is_not_shown_as_left_running_and_cannot_be_resumed(agents):
+    lab, fake = agents
+    gate = __import__("threading").Event()
+
+    def slow(body):
+        gate.wait(5)
+        return chain_script(sentence=SENTENCE)(body)
+
+    fake.script = slow
+    body = {"kind": "workflow", "pattern": "durable", "task_id": "water-needed", "model": "qwen3:0.6b", "digest": DIGEST,
+            "repeats": 1, "num_ctx": 4096, "budget": 6, "overflow": "refuse"}
+    assert lab.client.post("/api/agents/runs", json=body).status_code == 202
+    for _ in range(200):
+        run_ids = lab.client.get("/api/agents/active").json()["active"]["run_ids"]
+        if run_ids:
+            break
+        time.sleep(0.01)
+    [run_id] = run_ids
+    try:
+        shown = lab.client.get(f"/api/agents/runs/{run_id}").json()
+        assert shown["state"] == "running" and "left_running" not in shown
+        response = lab.client.post(f"/api/agents/runs/{run_id}/resume", json={"journal": True})
+        assert response.status_code == 409
+    finally:
+        gate.set()
+        wait(lab)

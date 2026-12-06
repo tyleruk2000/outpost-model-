@@ -33,7 +33,11 @@ This is a small illustration of the idea, built by hand on the lab's prompt chai
   workflow raises ``Interrupted``: the run's thread ends there and its in-memory state
   (the ``Run`` object, the open chain) is dropped. This is done in the lab's own process,
   not by killing a separate process. Resume starts a new thread that reads only the saved
-  record and the journal from disk.
+  record and the journal from disk. A run left saved as ``running`` by a lab process that
+  was closed or killed can be resumed the same way (``service.AgentsLab.resume``).
+- **What is checked.** Each entry's own SHA-256 finds accidental damage only: anyone can
+  recompute it. So ``Journal.load`` also checks each entry's fields and types, that the
+  journal names this run, and that the write's key is this run's own.
 - **Without the journal.** On a copy of the run, the chain starts again from the top
   with no journal and no key check. Its write goes to the copy's own ``scratch-notes.txt``,
   first filled with what the original's ``notes.txt`` held, so a repeated write shows
@@ -89,6 +93,19 @@ def _sealed(entry: dict) -> dict:
     return {**entry, "sha256": _sha({k: v for k, v in entry.items() if k != "sha256"})}
 
 
+def _well_formed(entry: dict, run_id: str) -> bool:
+    """An entry has the fields its kind needs, with the right types. The seal only shows an
+    entry was not changed by accident: anyone can recompute a SHA-256, so the fields are
+    checked too, and a write's key must be this run's own."""
+    if not isinstance(entry.get("inputs_sha256"), str):
+        return False
+    if entry.get("step") in CALL_STEPS:
+        return entry.get("kind") == "call" and isinstance(entry.get("output"), str) and isinstance(entry.get("calls"), list) \
+            and all(isinstance(c, dict) for c in entry["calls"])
+    return entry.get("step") == "note" and entry.get("kind") == "effect" and entry.get("key") == f"{run_id}/note" \
+        and entry.get("state") in ("intent", "done")
+
+
 # [excerpt: durable_journal]
 class Journal:
     """The run's step journal: one entry per finished model call and one for the write.
@@ -116,12 +133,14 @@ class Journal:
             saved = json.loads(raw)
         except ValueError:
             raise damaged() from None
-        entries = saved.get("entries") if isinstance(saved, dict) else None
+        if not isinstance(saved, dict):
+            raise damaged()
+        entries = saved.get("entries")
         if saved.get("version") != 1 or saved.get("run") != run_id or not isinstance(entries, list) \
                 or len(entries) > MAX_ENTRIES or not all(isinstance(e, dict) and _sealed(e) == e for e in entries):
             raise damaged()
         steps = [e.get("step") for e in entries]
-        if len(set(steps)) != len(steps) or not all(s in (*CALL_STEPS, "note") for s in steps):
+        if len(set(steps)) != len(steps) or not all(_well_formed(e, run_id) for e in entries):
             raise damaged()
         return cls(data_dir, run_id, entries)
 
