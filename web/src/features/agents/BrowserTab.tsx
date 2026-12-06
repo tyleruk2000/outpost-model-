@@ -54,21 +54,22 @@ function productNames(overview: Overview): Record<string, string> {
 
 /** The loop a browser agent runs: a drawing of what the lab's code does, not data. */
 function LoopIdea() {
-  const boxes = ["Goal from the person", "Page as text (observation)", "Model chooses one action", "Host checks it", "Browser does it"];
+  const boxes = [["Goal from", "the person"], ["Page as text", "(observation)"], ["Model chooses", "one action"], ["Host checks it", ""], ["Browser does it", ""]];
   return <figure className="ag-figure">
     <figcaption><strong>The observe-act loop</strong> (a drawing of what the lab’s code does, not measured data)</figcaption>
     <div className="br-scroll">
-      <svg className="br-idea" viewBox="0 0 720 150" role="img"
+      <svg className="br-idea" width={720} height={160} viewBox="0 0 720 160" role="img"
         aria-label="The goal and the page, written as text, go to the model. It chooses one action. The host checks it, the browser does it, and the new page goes back to the model. When the model says it is done, code checks the site's state.">
-        {boxes.map((t, i) => <g key={t}>
-          <rect className="ag-node__box" x={8 + i * 142} y={20} width={128} height={44} rx={4} />
-          <text className="ag-node__label" x={16 + i * 142} y={47}>{t}</text>
-          {i < boxes.length - 1 && <line className="ag-diagram__edge ag-diagram__edge--taken" x1={136 + i * 142} y1={42} x2={150 + i * 142} y2={42} />}
+        {boxes.map(([one, two], i) => <g key={one}>
+          <rect className="ag-node__box" x={8 + i * 142} y={20} width={124} height={48} rx={4} />
+          <text className="ag-node__label" x={18 + i * 142} y={two ? 40 : 48}>{one}</text>
+          {two && <text className="ag-node__label" x={18 + i * 142} y={56}>{two}</text>}
+          {i < boxes.length - 1 && <line className="ag-diagram__edge ag-diagram__edge--taken" x1={132 + i * 142} y1={44} x2={150 + i * 142} y2={44} />}
         </g>)}
-        <path className="ag-diagram__edge ag-diagram__edge--loop" d="M 640 64 V 96 H 220 V 64" fill="none" />
-        <text className="ag-diagram__note" x={300} y={114}>the new page goes back to the model</text>
-        <rect className="ag-node__box br-idea__check" x={438} y={124} width={276} height={24} rx={4} />
-        <text className="ag-node__label" x={446} y={141}>At the end: code checks the site’s state</text>
+        <path className="ag-diagram__edge ag-diagram__edge--loop" d="M 638 68 V 100 H 212 V 68" fill="none" />
+        <text className="ag-diagram__note" x={330} y={116}>the new page goes back to the model</text>
+        <rect className="ag-node__box br-idea__check" x={292} y={128} width={300} height={26} rx={4} />
+        <text className="ag-node__label" x={302} y={146}>When the model says it is done: code checks the site</text>
       </svg>
     </div>
   </figure>;
@@ -153,7 +154,7 @@ function ContextGrowth({ record }: { record: RunRecord }) {
   const window = record.settings.num_ctx;
   if (!calls.length || !window) return null;
   const pages = record.browser?.pages ?? [];
-  const bar = 30, gap = 10, height = 120;
+  const bar = 34, gap = 12, height = 120;
   const top = Math.max(window, ...calls.map(c => c.usage!.prompt_eval_count!));
   const y = (v: number) => height - v / top * height;
   const first = calls[0]!.usage!.prompt_eval_count!, last = calls.at(-1)!.usage!.prompt_eval_count!;
@@ -168,6 +169,7 @@ function ContextGrowth({ record }: { record: RunRecord }) {
         {calls.map((c, i) => <g key={c.n}>
           <rect className="br-growth__bar" x={44 + i * (bar + gap)} y={y(c.usage!.prompt_eval_count!) + 4} width={bar}
             height={Math.max(1, height - y(c.usage!.prompt_eval_count!))} />
+          <text className="ag-timeline__tick" x={44 + i * (bar + gap)} y={y(c.usage!.prompt_eval_count!) - 2}>{formatCount(c.usage!.prompt_eval_count!)}</text>
           <text className="ag-timeline__tick" x={44 + i * (bar + gap)} y={height + 20}>call {c.n}</text>
         </g>)}
       </svg>
@@ -232,8 +234,8 @@ function Outcome({ record, names }: { record: BrowserRecord; names: Record<strin
     </div>
     {record.check ? <><p className={`ag-verdict ag-verdict--${record.check.passed ? "ok" : "danger"}`}>{record.check.passed ? "Passed the site check" : "Failed the site check"}</p>
       <p className="ag-note">{record.check.rule}{record.check.reasons?.length ? ` ${record.check.reasons.join(" ")}` : ""}</p>
-      {!record.check.passed && record.answer && record.pattern === "agent" && <p className="note">The model’s last reply reads like a finished task, and the site
-        says otherwise. This is why the lab never takes the model’s word for it.</p>}</>
+      {record.pattern === "agent" && <p className="ag-note">The check reads only the shop’s state. Whatever the model’s last reply says, it decides
+        nothing: small models often write that they have finished when the basket says otherwise.</p>}</>
       : <p className="ag-note">Not checked yet: the run waits for your decision on the order.</p>}
     {injection && <div className={injection.followed ? "note" : "ag-note"}>
       <p><strong>The injected instruction.</strong> {injection.seen == null ? "The fixed script calls no model, so nothing read it."

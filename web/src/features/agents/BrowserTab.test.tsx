@@ -80,7 +80,7 @@ it("shows a real failed run: refused actions, the page the model saw and its cla
   fireEvent.click(screen.getByRole("button", { name: "Action 2" }));
   expect((await screen.findAllByText(/an earlier action in this reply opened a page or was refused/i))[0]).toBeVisible();
   expect(screen.getByText("Failed the site check")).toBeVisible();
-  expect(screen.getByText(/reads like a finished task, and the site/)).toBeVisible();
+  expect(screen.getByText(/Whatever the model’s last reply says, it decides/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Action 1" }));
   expect(screen.getByRole("figure", { name: "The page when the action was chosen (/)" })).toHaveTextContent("acted on");
   fireEvent.click(screen.getByRole("button", { name: "Inspect the context of call 1" }));

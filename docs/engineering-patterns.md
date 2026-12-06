@@ -351,6 +351,16 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - In the lab: One run’s journal file on this computer, interrupted inside the lab’s own process; no timers, retries with back-off, versioning or workers on other machines.
 - Which tools do this at scale: [what runs this in real work](concepts/what-runs-this-in-real-work.md#3-durable-execution).
 
+### Browser agent
+
+**Runs here.** Give a model a goal on a website, show it each page as text, let it choose one click or typed text at a time, and check the website afterwards.
+
+- Real-world name: Browser agent.
+- Where: Agents lab → Browser agent (`/agents/browser`).
+- Needs: Ollama with an installed model that offers tool calling, for a model run. The fixed script and saved runs need nothing.
+- Measures: Saves every page the model was shown, each action with the host’s verdict, each call’s request, reply, tokens and time, the shop’s state after every action, whether the run followed the injected instruction, and the check on the shop’s final state.
+- In the lab: A simulated browser of under 500 lines over a 15-page shop the lab’s authors wrote, with no network; a real browser agent drives a real browser over real, far longer pages.
+
 ### Guardrails
 
 **Not in the lab yet.** Check what goes into a model and what comes out, and stop anything that breaks a rule.

@@ -48,7 +48,8 @@ export const layers: StackLayer[] = [
     links: [{ label: "Architecture guide", href: architectureUrl, document: true },
       { label: "What Outpost put in a model’s context", href: "/recorder?view=captures" },
       { label: "A model in a loop with tools: the Agents lab", href: "/agents" },
-      { label: "Workflows: code paths around a model", href: "/agents/workflows" }],
+      { label: "Workflows: code paths around a model", href: "/agents/workflows" },
+      { label: "An agent that uses a browser", href: "/agents/browser" }],
   },
   {
     name: "Data and vector stores",
