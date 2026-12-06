@@ -31,6 +31,9 @@ MAX_TRAIN_ROWS = 50_000
 TREE_DEPTHS = range(1, tree.MAX_DEPTH + 1)
 MAX_CLUSTER_ROWS = 8192
 CLUSTER_KS = range(2, kmeans.MAX_K + 1)
+# The k a person chooses to look at: the chart palette has eight series colours, and a
+# cluster's colour must not be reused for another (DESIGN.md, "Colour by job").
+MAX_CHOSEN_K = 8
 CLUSTER_PIECES = 24
 # Fewer saved runs than this cannot support a fit with three unknowns *and* a few
 # runs held back to test it on.

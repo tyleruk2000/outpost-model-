@@ -23,6 +23,7 @@ export const navItems: NavItem[] = [
   { path: "/microscope", label: "Model microscope", utility: true },
   { path: "/chat", label: "Chat", accent: "chat", relatedPaths: ["/chat/*"] },
   { path: "/ngram", label: "N-gram lab", utility: true, relatedPaths: ["/ngram/:modelId"] },
+  { path: "/classic", label: "Classic models", utility: true, relatedPaths: ["/classic/:view"] },
   { path: "/embeddings", label: "Embeddings", utility: true, relatedPaths: ["/embeddings/:bundleId"] },
   { path: "/knowledge", label: "Knowledge-base lab", utility: true, relatedPaths: ["/knowledge/*"] },
   { path: "/learn", label: "Learning path", utility: true, relatedPaths: ["/learn/*"] },

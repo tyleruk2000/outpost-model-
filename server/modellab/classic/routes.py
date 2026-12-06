@@ -28,7 +28,10 @@ class Fit(Body):
 
     model_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     reference: Reference | None = None
+    # Half scikit-learn's default of 100 trees: enough for the held-back curve to show
+    # its shape, while every round's trees are still sent to the screen.
     boost_rounds: int = Field(default=50, ge=1, le=boosting.MAX_ROUNDS)
+    # scikit-learn's default max_depth for GradientBoostingClassifier.
     boost_depth: int = Field(default=3, ge=1, le=boosting.MAX_DEPTH)
 
 
@@ -37,7 +40,8 @@ class Clusters(Body):
 
     run_id: CatalogueId
     step: int = Field(ge=0)
-    k: int = Field(default=6, ge=2, le=kmeans.MAX_K)
+    # Few enough groups that each one's list of pieces can be read on one screen.
+    k: int = Field(default=4, ge=2, le=service.MAX_CHOSEN_K)
 
 
 @router.get("/limits")
@@ -46,7 +50,7 @@ def limits():
     return {"max_train_rows": service.MAX_TRAIN_ROWS, "held_rows": service.TARGETS,
             "max_rounds": boosting.MAX_ROUNDS, "max_boost_depth": boosting.MAX_DEPTH,
             "learning_rate": boosting.LEARNING_RATE, "max_tree_depth": service.tree.MAX_DEPTH,
-            "max_k": kmeans.MAX_K, "max_cluster_rows": service.MAX_CLUSTER_ROWS,
+            "max_k": service.MAX_CHOSEN_K, "curve_max_k": kmeans.MAX_K, "max_cluster_rows": service.MAX_CLUSTER_ROWS,
             "min_timing_runs": service.MIN_TIMING_RUNS}
 
 

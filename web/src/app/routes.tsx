@@ -69,6 +69,11 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading the N-gram lab" />,
           },
           {
+            path: "classic/:view?",
+            lazy: async () => ({ Component: (await import("../features/classic/ClassicModels")).ClassicModels }),
+            HydrateFallback: () => <Loading label="Loading Classic models" />,
+          },
+          {
             path: "embeddings/inspect",
             lazy: async () => ({ Component: (await import("../features/embeddings/ScratchScreen")).EncoderInspect }),
             HydrateFallback: () => <Loading label="Loading encoder inspection" />,

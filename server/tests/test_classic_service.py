@@ -157,7 +157,7 @@ def test_clusters_on_a_trained_step_and_its_step_0(lab):
         assert result["untrained"] is not None and result["untrained"]["k"] == 3
     else:
         assert result["untrained_missing"]
-    assert lab.client.post(f"{BASE}/clusters", json={"run_id": run_id, "step": 0, "k": 13}).status_code == 422
+    assert lab.client.post(f"{BASE}/clusters", json={"run_id": run_id, "step": 0, "k": 9}).status_code == 422
 
 
 def test_timings_say_when_there_are_too_few_runs(lab):
