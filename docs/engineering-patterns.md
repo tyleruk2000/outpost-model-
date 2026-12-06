@@ -259,17 +259,20 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 
 ### Tool use
 
-**Explained only.** Let a model ask a program to do something, such as look something up, then use the result in its reply.
+**Runs here.** Let a model ask a program to do something, such as look something up, then use the result in its reply.
 
 - Real-world name: Tool call.
-- In the lab: The lab’s own models cannot call tools. The recorder can show tool calls carried in Outpost’s messages, but the lab runs no tool loop.
+- Where: Agents lab (`/agents`).
+- Needs: Ollama with an installed model that offers tool calling, for a new run. Saved runs open without it.
+- Measures: Saves every request and reply of a run, each tool request with the host’s verdict (ran, unknown tool, wrong arguments, not permitted, tool error), each call’s tokens and time, and whether code found the known answer.
+- In the lab: One local model in Ollama, three harmless tools on the lab’s own made-up data, fixed tasks with known answers, and a budget of calls per run. The lab’s own GPT models cannot call tools.
 
 ### Guardrails
 
 **Not in the lab yet.** Check what goes into a model and what comes out, and stop anything that breaks a rule.
 
 - Real-world name: Guardrails.
-- In the lab: None in the lab; it belongs in the planned agents lab.
+- In the lab: Nothing screens the text a model is sent or writes. The Agents lab’s host does refuse a tool request that names an unknown tool, has wrong arguments or asks for a private note (see Tool use).
 
 ### Cost budget
 
