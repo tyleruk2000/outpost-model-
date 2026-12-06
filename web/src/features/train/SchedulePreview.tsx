@@ -72,8 +72,8 @@ export function SchedulePreviewChart({ learningRate, warmupSteps, steps, problem
       />
       {points.length > 1
         ? <LineChart series={[{ name: "Learning rate", points }]} xLabel="Training step" yLabel="Learning rate"
-          formatY={lr} markers={markers} labelMarkers
-          references={[{ y: learningRate, label: "Learning rate set" }, { y: learningRate * query.data.final_fraction, label: "A tenth of it" }]} />
+          formatY={lr} markers={markers} labelMarkers referenceLabelsAside
+          references={[{ y: learningRate, label: "Rate set" }, { y: learningRate * query.data.final_fraction, label: "A tenth" }]} />
         : <p>One step: the run makes a single update at a learning rate of {lr(query.data.points[0]?.lr ?? 0)}.</p>}
       {query.isFetching && <p role="status">Updating the schedule…</p>}
     </>;

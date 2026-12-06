@@ -121,6 +121,20 @@ describe("Guided experiments", () => {
     expect(await screen.findByRole("heading", { name: "No guided experiments" })).toBeInTheDocument();
   });
 
+  it("explains Run both once, and every experiment's button points to that one explanation", async () => {
+    fakeFetch(routes());
+    renderExperiments();
+    await screen.findByRole("heading", { name: noPosition.title });
+    const buttons = screen.getAllByRole("button", { name: "Run both" });
+    expect(buttons.length).toBeGreaterThan(1);
+    const ids = new Set(buttons.map((button) => button.getAttribute("aria-describedby")));
+    expect(ids.size).toBe(1);
+    const help = document.getElementById([...ids][0]!);
+    expect(help).not.toBeNull();
+    expect(help!.closest("li")).toBeNull();
+    expectEveryControlExplained();
+  });
+
   it("lists each experiment's question, what to look for, and, apart from that, what happened when it was run", async () => {
     fakeFetch(routes());
     renderExperiments();

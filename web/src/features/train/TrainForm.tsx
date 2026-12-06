@@ -406,7 +406,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
         />
       </div>
       <div className="train__groups">
-        {kind.id === "gpt" && <TrainingDiagrams layers={shapeValues.n_layer} heads={number("n_head")} width={shapeValues.n_embd} context={shapeValues.block_size} steps={shapeValues.steps} vocabSize={tokeniser?.vocab_size} values={values} />}
+        {kind.id === "gpt" && <TrainingDiagrams layers={shapeValues.n_layer} heads={number("n_head")} width={shapeValues.n_embd} context={shapeValues.block_size} steps={shapeValues.steps} vocabSize={tokeniser?.vocab_size} values={values} tokeniser={tokeniser} />}
         {groups.filter(group => group !== inputGroup).map(fieldGroup)}
         {["learning_rate", "warmup_steps", "steps"].every(name => fields.some(field => field.name === name)) &&
           <SchedulePreviewChart learningRate={number("learning_rate")} warmupSteps={number("warmup_steps")} steps={number("steps")}

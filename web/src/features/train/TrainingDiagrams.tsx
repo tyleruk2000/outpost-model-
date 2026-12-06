@@ -1,8 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
 import { Link } from "react-router";
 import { formatCount } from "../../components/format";
 import { LearningFlow } from "../../components/LearningFlow";
 import { TableScroll } from "../../components/TableScroll";
+import type { TokeniserInfo } from "../../api/types";
+import { encodeQuery } from "../tokenisers/queries";
 import type { FormValues } from "./form";
 import "./TrainingDiagrams.css";
 
@@ -14,6 +17,21 @@ interface DiagramProps {
   steps?: number | null;
   vocabSize?: number | null;
   values?: FormValues;
+  /** The chosen tokeniser: a character one is asked for the real IDs of c and a. */
+  tokeniser?: Pick<TokeniserInfo, "id" | "type"> | undefined;
+}
+
+/**
+ * The chosen character tokeniser's own IDs for "c" and "a", read from the lab's
+ * `/encode`; null for another kind of tokeniser, while it loads, on an error, or when
+ * either letter is not in its vocabulary, so the diagram keeps its illustrative IDs.
+ */
+function useRealIds(tokeniser: DiagramProps["tokeniser"]): [number, number] | null {
+  const character = tokeniser?.type === "char";
+  const encoded = useQuery({ ...encodeQuery(tokeniser?.id ?? "", "ca"), enabled: character && !!tokeniser?.id });
+  if (!character || !encoded.data || encoded.data.unknown.length > 0) return null;
+  const [c, a] = encoded.data.tokens;
+  return encoded.data.tokens.length === 2 && c?.text === "c" && a?.text === "a" ? [c.id, a.id] : null;
 }
 
 export function TrainingShapeFlow({ batch, context, width, vocabulary }: {
@@ -53,8 +71,9 @@ function ModelUses() {
 }
 
 /** Numbers come from the form's validated fields. The character example is illustrative. */
-export function TrainingDiagrams({ layers, heads, width, context, steps, vocabSize, values }: DiagramProps) {
+export function TrainingDiagrams({ layers, heads, width, context, steps, vocabSize, values, tokeniser }: DiagramProps) {
   const heading = useId();
+  const real = useRealIds(tokeniser);
   const positions = values?.use_position !== "false";
   const residual = values?.use_residual !== "false";
   const mlp = values?.use_mlp !== "false";
@@ -65,7 +84,9 @@ export function TrainingDiagrams({ layers, heads, width, context, steps, vocabSi
     <p>Suppose a character tokeniser reads <b>ca</b> in <b>cat</b>. Follow the two letters through the model to see how it makes a guess about the next one.</p>
     <ol className="training-diagrams__path" aria-label="From text to next-token scores" role="list">
       <Stage title="Text" example={<samp>c a</samp>}>The letters so far give the model an example to continue. Here each letter is one token.</Stage>
-      <Stage title="Token IDs" example={<samp>7 3</samp>}>An ID tells the model which row to look up. Here 7 stands for <b>c</b> and 3 for <b>a</b>. These IDs are examples.</Stage>
+      {real
+        ? <Stage title="Token IDs" example={<samp>{real[0]} {real[1]}</samp>}>An ID tells the model which row to look up. Your chosen tokeniser numbers <b>c</b> as {real[0]} and <b>a</b> as {real[1]}, so a run with it looks up rows {real[0]} and {real[1]}.</Stage>
+        : <Stage title="Token IDs" example={<samp>7 3</samp>}>An ID tells the model which row to look up. Here 7 stands for <b>c</b> and 3 for <b>a</b>. These IDs are examples.</Stage>}
       <Stage title="Vectors">Each row is a list of learned numbers the layers can combine. {positions ? "Add the position’s list so the input also carries each letter’s place." : "The position list is switched off."} {width ? `Each list is ${width} numbers wide.` : "Width is the length of each list."}</Stage>
       <Stage title="Layers" example={
         <span className="training-diagrams__stack">

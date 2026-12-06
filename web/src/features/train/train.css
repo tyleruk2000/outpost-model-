@@ -529,3 +529,14 @@
   margin: 0;
   font-size: var(--text-lg);
 }
+
+/* The one explanation every experiment's "Run both" button points to. */
+.experiments__run-help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.experiments__run-help-title {
+  margin: 0;
+}

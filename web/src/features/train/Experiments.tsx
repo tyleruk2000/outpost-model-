@@ -218,9 +218,11 @@ interface EntryProps {
   pending: boolean;
   refusal: unknown;
   onRun: (body: NewExperiment) => void;
+  /** The id of the one "Run both" explanation, drawn once above the list. */
+  runHelpId: string;
 }
 
-function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, busy, pending, refusal, onRun }: EntryProps) {
+function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, busy, pending, refusal, onRun, runHelpId }: EntryProps) {
   const id = useId();
   const needsVariant = entry.needs.includes("variant_tokeniser");
   const needsLocation = entry.needs.includes("variant_location");
@@ -250,7 +252,6 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
   };
   const makeLink = datasetId ? `/tokenisers?dataset=${encodeURIComponent(datasetId)}` : null;
   const locationHelp = useExplained("train.experiments.second_location");
-  const runHelp = useExplained("train.experiments.run_both", "action");
 
   return (
     <li className="experiment" aria-labelledby={`${id}-title`}>
@@ -298,10 +299,9 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
             {!second && <p>Reconnect a registered folder or <Link to="/storage">add a location on Storage</Link> to run the pair.</p>}
           </>)}
         <button type="button" className="button button--primary" disabled={!ready || busy} data-action="train.experiments.run_both"
-          aria-describedby={runHelp.help.describedId} onClick={run}>
+          aria-describedby={runHelpId} onClick={run}>
           {pending ? "Starting…" : "Run both"}
         </button>
-        <ControlHelp {...runHelp.help} />
       </div>
       {refusal ? <ErrorState error={refusal} /> : null}
       <details className="experiment__details">
@@ -348,6 +348,8 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
   const pickerId = useId();
   const datasetHelp = useExplained("train.experiments.dataset");
   const tokeniserHelp = useExplained("train.experiments.tokeniser");
+  // Every experiment's "Run both" does the same thing, so it is explained once, above the list.
+  const runHelp = useExplained("train.experiments.run_both", "action");
   const [chosenDataset, setChosenDataset] = useState<string | undefined>(undefined);
   const [chosenTokeniser, setChosenTokeniser] = useState<string | undefined>(undefined);
 
@@ -372,7 +374,11 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
   else if (catalogue.isError) list = <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} />;
   else if (catalogue.data.length === 0) list = <Empty title="No guided experiments" hint="The server lists none; its log in the terminal says why." />;
   else {
-    list = (
+    list = (<>
+      <div className="experiments__run-help">
+        <p className="experiments__run-help-title">What each <strong>Run both</strong> button does</p>
+        <ControlHelp {...runHelp.help} />
+      </div>
       <ol className="experiments__list" aria-label="Guided experiments">
         {catalogue.data.map((entry) => (
           <ExperimentEntry
@@ -386,10 +392,11 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
             pending={start.isPending && start.variables?.catalogue_id === entry.id}
             refusal={start.isError && start.variables?.catalogue_id === entry.id ? start.error : null}
             onRun={(body) => start.mutate(body)}
+            runHelpId={runHelp.help.describedId}
           />
         ))}
       </ol>
-    );
+    </>);
   }
 
   return (
