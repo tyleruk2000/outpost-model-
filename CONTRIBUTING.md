@@ -38,7 +38,14 @@ The server suite runs one pytest worker per two CPUs (at least two), one module 
 time per worker. Tests marked `serial` have every worker’s test time to themselves
 while they measure CPU performance or available memory. Use `uv run pytest -n 0` for
 a single process, including when debugging one test. Tests marked `slow` train real models for minutes and are left out unless
-you ask for them with `uv run pytest -m slow`. pytest itself sets no time limit; on
+you ask for them with `uv run pytest -m slow`. One test makes a real local Ollama
+generate (the thinking lesson's `qwen3:0.6b` check in `server/tests/test_thinking_runs.py`);
+it is skipped, contacting nothing, unless you set `MODELLAB_TEST_REAL_OLLAMA=1`. With the
+variable set it asks the Ollama at `http://127.0.0.1:11434` whether `qwen3:0.6b` is
+installed, skips with the reason if not, and otherwise runs both questions:
+`MODELLAB_TEST_REAL_OLLAMA=1 uv run pytest tests/test_thinking_runs.py -k real -n 0`.
+Other tests that need something only some machines have skip with the reason
+(`server/tests/prerequisites.py`). pytest itself sets no time limit; on
 GitHub the server job stops after 60 minutes, the web job after 30 and the end-to-end
 job after 90.
 

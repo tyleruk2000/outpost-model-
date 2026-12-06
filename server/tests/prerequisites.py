@@ -12,6 +12,8 @@ Prefer a stand-in over a skip when the test never uses the real thing (as
 `test_gpt2_constructor_custody.configure_harmless_supervisor` does for the platform).
 """
 
+import functools
+import os
 import platform
 from pathlib import Path
 
@@ -54,9 +56,27 @@ def _local_ollama_model(model: str) -> str | None:
     return None
 
 
-# The model the thinking lesson was checked with (`modellab/thinking/template.py`).
-_OLLAMA_REASON = _local_ollama_model("qwen3:0.6b")
-needs_local_ollama_qwen3 = pytest.mark.skipif(_OLLAMA_REASON is not None, reason=_OLLAMA_REASON or "")
+# A test that makes the real local Ollama generate is opt-in: the suite is otherwise CPU
+# only with no network, and collecting it contacts nothing. Only when the variable is 1
+# does the test, as it starts, ask the local Ollama whether the model is installed.
+REAL_OLLAMA_VARIABLE = "MODELLAB_TEST_REAL_OLLAMA"
+
+
+def needs_local_ollama_qwen3(test):
+    """Skip unless MODELLAB_TEST_REAL_OLLAMA=1; then skip, with the reason, if the local
+    Ollama lacks the model the thinking lesson was checked with (`modellab/thinking/template.py`)."""
+    @functools.wraps(test)
+    def opted_in(*args, **kwargs):
+        reason = _local_ollama_model("qwen3:0.6b")
+        if reason is not None:
+            pytest.skip(reason)
+        return test(*args, **kwargs)
+
+    return pytest.mark.skipif(
+        os.environ.get(REAL_OLLAMA_VARIABLE) != "1",
+        reason="real Ollama test; opt in with MODELLAB_TEST_REAL_OLLAMA=1",
+    )(opted_in)
+
 
 # The macOS Seatbelt wrapper every guarded native child runs under. Tests that start
 # a real sandboxed child (with harmless code) need it and the optional runtime.
