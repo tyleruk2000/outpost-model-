@@ -534,6 +534,7 @@ export const excerptContexts = {
     output: "The six column names and types, and one saved row per source; the text is left out for a private dataset.",
     next: "The screen lines the rows up under the same columns, one row per source.",
     example: "A Parquet upload whose body cell is \"Falcon has 3 servers.\" (21 characters) is saved as a training row of 19 characters, \"Falcon has 3 server\": the last tenth of each document is held back for validation.",
+  },
   agents_calculator: {
     title: "Work out arithmetic without running code",
     trigger: "A model asks for the calculate tool, or a fixed workflow calls it.",
