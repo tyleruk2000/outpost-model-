@@ -85,10 +85,20 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   uploads, embedding corpora, MiniLM exports, ONNX comparisons, older development
   reports, model trees and notes snapshots use it, and Storage lists them under **Other
   saved records**; so do one agents lab run (beside the run), saved n-gram models,
-  tokenisers and datasets. Datasets, tokenisers and n-gram models have no other way to
-  be deleted: their older direct `DELETE` routes, which skipped the preview, were
-  removed on 7 December. Outpost chat and the lab folder on a storage location use its
-  page half.
+  tokenisers and datasets. Datasets, tokenisers, n-gram models and temporary uploads have
+  no other way to be deleted: their older direct `DELETE` routes, which skipped the
+  preview, were removed on 6 December (uploads' after security review 5, when Storage's
+  upload row moved onto the preview too). Outpost chat and the lab folder on a storage
+  location use its page half. Storage's "Where the space goes" now adds up to the whole
+  data folder, each byte once (embedding corpora and n-gram models were left out).
+- **Other sites cannot use the lab through the browser.** Every response forbids
+  framing (`X-Frame-Options: DENY`, `frame-ancestors 'none'` in a strict
+  Content-Security-Policy that every screen passes unchanged); `/api` and `/v1`
+  requests a browser marks as coming from another site are refused; the lookups that
+  connect out (Hub search and dataset, Outpost chat's Ollama model list, the coding
+  runner's status) need a header only the lab's own pages send. Security review 5's
+  clickjacking (a framed n-gram model deleted by two clicks) and image-request Hub
+  lookup no longer work.
 - **A Hugging Face dataset from Downloads.** **Downloads and tasks** plans one split of a
   Hub dataset (its Parquet files, each with its size and published SHA-256, the licence,
   the total, and whether it fits) and starts the downloads only if the total is still the
@@ -202,12 +212,12 @@ the code and its tests, not seen.
   0.3.38 are not installed and need the owner's approval. The isolated-Ollama procedure
   is written in the guide but was not run.
 - **Deletion, not done yet.** A confirmed removal cut short is finished at the next
-  preview (`deletion.sweep`). Now on the shared preview and confirmation: one agents lab
+  start, or by the next confirmation (`deletion.sweep`); a preview changes nothing. Now on the shared preview and confirmation: one agents lab
   run of any kind (kept while its batch goes, or while a durable copy names it), one
   notes snapshot (with only the page text no other snapshot keeps; kept while a dataset
   names it), n-gram models, tokenisers and datasets (each with its earlier refusals, now
   as `deletion_busy` or `deletion_in_use`; their direct `DELETE` routes were removed on
-  7 December). Still on their own routes: runs and their
+  6 December), and temporary uploads. Still on their own routes: runs and their
   snapshots, recorder sessions and knowledge evidence. Delete lab data and retention
   keep their own protocols on purpose. Qwen example sets and preparations and the GPT-2
   and Qwen model copies cannot be deleted one at a time (they need locked files).
