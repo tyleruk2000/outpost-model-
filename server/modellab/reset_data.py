@@ -38,7 +38,7 @@ COLLECTIONS = {
     "gpt2-work": "GPT-2 product job and worker records",
     "gpt2-assets": "Owned GPT-2 model copies and admission evidence",
     "gpt2-preparations": "Owned GPT-2 prepared lesson inputs",
-    "qwen-prepare-archive": "Finished own-example Qwen preparation records",
+    "qwen-prepare-archive": "Finished own-example Qwen preparation records, including token IDs made from your private examples",
     "minilm-work": "Interrupted MiniLM working files",
     "minilm-exports": "Local MiniLM inference exports",
     "knowledge_bases": "Knowledge-base snapshots, source text, questions and saved answers, and saved thinking runs",
@@ -148,6 +148,15 @@ def _inventory(data_dir: Path):
             from modellab.ngram.store import MODEL_ID
             entry["count"] = sum(1 for child in path.iterdir() if child.suffix == ".json" and MODEL_ID.fullmatch(child.stem)
                                  and stat.S_ISREG(child.lstat().st_mode))
+        if name == "qwen-prepare-archive":
+            from uuid import UUID
+
+            def operation(child):
+                try:
+                    return str(UUID(child.name)) == child.name and not child.is_symlink() and child.is_dir()
+                except ValueError:
+                    return False
+            entry["count"] = sum(1 for child in path.iterdir() if operation(child))
         entries.append(entry)
     return root, entries, digest.hexdigest()
 
