@@ -271,12 +271,20 @@ def _gpt2_jobs(data, budget):
             _gpt2_operation(root, name, budget)
 
 
+def _qwen_prepare_jobs(data, data_dir, budget):
+    if not _present(data, 'qwen-prepare-work'):
+        return
+    from modellab.fine_tuning.qwen_admission import inspect_prepare_work
+    inspect_prepare_work(data, data_dir, budget)
+
+
 def assert_jobs_settled(data_dir):
-    """Check both managed layouts, under caller-held launch/reset exclusion.
+    """Check every managed layout, under caller-held launch/reset exclusion.
 
     This proves recorded child exit, not global process absence or recovery.
-    A checked queued GPT-2 record precedes launch; a checked scan has no native
-    work. Neither exemption can hide an actual child without a terminal receipt.
+    A checked queued GPT-2 or own-Qwen record precedes launch; a checked scan has
+    no native work. Neither exemption can hide an actual child without a
+    terminal receipt. All layouts share one inspection budget.
     """
     try:
         # The caller owns the physical data root; allow OS /tmp and /var aliases.
@@ -284,6 +292,7 @@ def assert_jobs_settled(data_dir):
             budget = _Budget()
             _chat_jobs(data, budget)
             _gpt2_jobs(data, budget)
+            _qwen_prepare_jobs(data, data_dir, budget)
     except (OSError, ValueError, TypeError, RecursionError) as error:
         raise LabError(
             'chat_ownership_unresolved',

@@ -5,7 +5,7 @@
   "examples/standard_tools/gpt2_product/execution.py": "7694a038164263cbbc2b2b96976deb2d9671b7c3883abcf9857b6ab7af22ff3f",
   "examples/standard_tools/gpt2_product/preparation.py": "827696d46f8202081cc5ee363dc0dcb784383c464669683228422cb2302d206f",
   "examples/standard_tools/gpt2_product/protocol.py": "5f22adcc60e117a7705404188ff987523976a15568d6fcda3fa8511a329838f5",
-  "examples/standard_tools/gpt2_product/supervision.py": "47b065bb1c64772c95f7c833af06e505b5deb9cb254fa97441dcd2a27e45234f",
+  "examples/standard_tools/gpt2_product/supervision.py": "a499e9a8b63990b6804ba42e9378112647b2aea57fbe467bd1b204325ce3a3ac",
   "examples/standard_tools/gpt2_product/training.py": "4b4b19d69946f0dc45acbbfba28f40f78f96a4e3c4094abee3c90d75b2007f54",
   "examples/standard_tools/gpt2_product/worker.py": "3fef10bd2f1bd2fca53b2b4c7b4b9054efbb3f2f08e9ab5b4adfdb1be3efcac6",
   "examples/standard_tools/gpt2_tuning/__init__.py": "88d69af94ebf5f255286a4c8e284d7f41faf1ed2654c121c230bb4cd0f12d59c",
@@ -33,10 +33,16 @@
   "server/modellab/fine_tuning/gpt2_runtime.py": "f90ecbf02a158e689981fb92423522a6b1c26b7f22f53f850743d2ac00ee856d",
   "server/modellab/fine_tuning/gpt2_services.py": "3546f86123cb91326b43a750692ec62761baaa773b35a2dc188a5bd873385b1e",
   "server/modellab/fine_tuning/gpt2_training.py": "e1c4121ebffccebac34a8b64c0fb52419c84ffdf19660f7fd779d358337182b5",
+  "server/modellab/fine_tuning/qwen_admission.py": "cf4c0463dc5f604119c0b14e2ce2ec52bfd451cb1576b27e768177e464fa0c78",
+  "server/modellab/fine_tuning/qwen_constructor.py": "b66ddc91521e65c9fdefea925db7850cac949d1d27856d7e57d6a0aefc79e279",
+  "server/modellab/fine_tuning/qwen_contracts.py": "3bee1f616d0521c9206777034c9a2c8cb8f01a74b19d12d76fcd1f0873e658e1",
+  "server/modellab/fine_tuning/qwen_launch.py": "54900f407ef4780bb31bed8641077ae5cbc820047d1cacb714d146ccd882063a",
+  "server/modellab/fine_tuning/qwen_ledger_io.py": "2756211d42c85c4a6bdee78f1338b6cc76ab676621961278045b66411e69e038",
   "server/modellab/kinds/gpt2_kind.py": "45de6eeea4b085d55e19c0f5849a243ad2fe3439c5925857c3297c798bd7f33e",
   "server/modellab/training/auxiliary.py": "2c7b150d9be7bae6e296a7763cf0d1515a30b2c22ac0fce837881e63e9775d7b",
+  "server/modellab/training/continue_confirmation.py": "9cda749a16d45d673bcc4420796b65a13b3da9acda8aaf6794636891da7f4911",
   "server/modellab/training/custody.py": "8327255a3163cf978aef0b9aec486285f038f12e488dbe6befd42bec2d46351a",
   "server/modellab/training/gpt2_ownership.py": "bff839d5b85a7194b72080a30e480a0f450daf9101b2e85d7336860f017df03f",
   "server/modellab/training/worker.py": "8a772664fabb1bcffdf2dc9382b8db953f1fc928abbe2063a7c2981c9fb7c825",
-  "server/modellab/tuning/chat_ownership.py": "572081503c1505b1440c02c996538daae0fb761b12175bc5abdd6657327cd76e"
+  "server/modellab/tuning/chat_ownership.py": "8f6e06d20db9be4e07fb77a89f7930ce42724857d4aa0c2d8c8216ee79c34c0c"
 }

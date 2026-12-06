@@ -118,6 +118,14 @@ SOURCE_FILES=(
     'server/modellab/training/auxiliary.py',
     'server/modellab/training/worker.py',
     'server/modellab/tuning/chat_ownership.py',
+    # The shared prior-job guard reads own-Qwen preparation ledgers through these.
+    'server/modellab/fine_tuning/qwen_admission.py',
+    'server/modellab/fine_tuning/qwen_constructor.py',
+    'server/modellab/fine_tuning/qwen_contracts.py',
+    'server/modellab/fine_tuning/qwen_launch.py',
+    'server/modellab/fine_tuning/qwen_ledger_io.py',
+    # TrainingWorker.start decides private GPT-2 Continue consent through this.
+    'server/modellab/training/continue_confirmation.py',
 )
 
 

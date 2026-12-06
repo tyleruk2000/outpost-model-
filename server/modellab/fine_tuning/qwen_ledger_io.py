@@ -17,6 +17,11 @@ from modellab.downloads.safefs import Folder
 
 NAMES=frozenset(('operation.json','composite.json','composite-terminal.json','registration-failure.json',
     *[f'{role}-{suffix}.json' for role in ('prepare-train','prepare-heldout') for suffix in ('intent','binding','launch','terminal')]))
+# Admission records written by the job service beside the constructor ledger.
+# They are validated separately (qwen_admission) and never passed to the pure
+# constructor validator.
+ADMISSION=frozenset(('queued.json','admission-closed.json','no-composite-terminal.json'))
+NAMES=NAMES|ADMISSION
 
 
 def require(condition):
@@ -140,26 +145,43 @@ class LedgerFiles:
     def __exit__(self,*_):self.close()
 
 
-def read_ledger(path,operation,check_stop=lambda:None):
+def read_ledger(path,operation,check_stop=lambda:None,*,account=None,entry=None,require_admission=False):
     """Bounded restart reader; structural result is not live process authority.
 
     Caller still owns aggregate prior-job/lock checks and current access. Unknown
     entries, partial writes or missing terminals refuse rather than prove absence.
+    Admission records, when present (always, for job-service operations; the
+    aggregate guard passes require_admission), must be exactly the queued and
+    closed pair; they are validated apart from the constructor records.
+    ``account(size, limit)`` and ``entry()`` charge a caller's shared budget.
     """
     from .qwen_constructor import validate_ledger
+    account=account or (lambda size,limit:None);entry=entry or (lambda:None)
     check_stop();files=LedgerFiles(path,operation);children={};held=[];pins=[];directory_pins=[];child_inventories={};failure=None
     try:
-        names=files.names();record_names=(names&NAMES)-{'operation.json'}
+        names=files.names()
+        for _ in names:entry()
+        wrappers=names&ADMISSION
+        record_names=(names&NAMES)-{'operation.json'}-ADMISSION
         child_names=names-NAMES
         require(len(child_names)<=2 and all(re.fullmatch('qwen-worker-[0-9a-f]{32}',name) for name in child_names))
-        records={name:files.read(name) for name in sorted(record_names)}
+        require(wrappers=={'queued.json','admission-closed.json'} or (not wrappers and not require_admission))
+        if wrappers:
+            from .qwen_admission import validate_wrappers
+            admitted={}
+            for name in sorted(wrappers):
+                admitted[name]=files.read(name);account(len(canonical(admitted[name])),MAX_RECORD_BYTES)
+            require(validate_wrappers(admitted,operation,composite=True)=='composite')
+        records={}
+        for name in sorted(record_names):
+            records[name]=files.read(name);account(len(canonical(records[name])),MAX_RECORD_BYTES)
         for name in sorted(child_names):
             check_stop();folder=HeldDirectory(files.folder.path/name);held.append(folder)
             node=os.fstat(folder.fd);require(node.st_uid==os.getuid() and stat.S_IMODE(node.st_mode)==0o700)
             identity=dict(name=name,device=node.st_dev,inode=node.st_ino)
             entries=[]
             with os.scandir(folder.fd) as stream:
-                for entry in stream:require(len(entries)<16);entries.append(entry.name)
+                for item in stream:require(len(entries)<16);entry();entries.append(item.name)
             require(set(entries)<={'input','output','model','cache','startup.json','profile.sb','supervisor.json','launch-plan.json','stderr.log'})
             child_inventories[name]=set(entries)
             child_records={'supervisor.json':None,'launch-plan.json':None}
@@ -170,6 +192,7 @@ def read_ledger(path,operation,check_stop=lambda:None):
                 observed=os.fstat(fd);before=stamp(observed)
                 require(stat.S_ISREG(observed.st_mode) and observed.st_nlink==1 and observed.st_uid==os.getuid()
                         and stat.S_IMODE(observed.st_mode)==0o400 and 0<observed.st_size<=MAX_RECORD_BYTES)
+                account(observed.st_size,MAX_RECORD_BYTES)
                 raw=os.pread(fd,MAX_RECORD_BYTES+1,0);require(len(raw)==observed.st_size)
                 child_records[record_name]=decode(raw);pins[-1]=(fd,folder,record_name,before)
             plan=child_records['launch-plan.json']
@@ -194,6 +217,7 @@ def read_ledger(path,operation,check_stop=lambda:None):
                         expected=descriptors['startup']
                         require(observed.st_dev==expected['device'] and observed.st_ino==expected['inode']
                                 and observed.st_mode==expected['mode'])
+                    account(observed.st_size,limit)
                     raw=os.pread(fd,limit+1,0)
                     require(len(raw)==observed.st_size and hashlib.sha256(raw).hexdigest()==plan.get(key))
                     pins[-1]=(fd,folder,record_name,before)
@@ -203,8 +227,8 @@ def read_ledger(path,operation,check_stop=lambda:None):
         for folder in held:
             folder.recheck();current=set()
             with os.scandir(folder.fd) as entries:
-                for entry in entries:
-                    require(len(current)<16);current.add(entry.name)
+                for item in entries:
+                    require(len(current)<16);current.add(item.name)
             require(current==child_inventories[folder.path.name])
         for folder,directory,before in directory_pins:
             require(stamp(os.stat(directory,dir_fd=folder.fd,follow_symlinks=False))==before)

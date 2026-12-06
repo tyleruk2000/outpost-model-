@@ -16,6 +16,9 @@ from .qwen_constructor import OperationBinding,ROLES,KIND,validate_ledger
 from .qwen_ledger_io import LedgerFiles,read_ledger,decode,require
 
 
+ADMITTED=frozenset(('operation.json','queued.json','admission-closed.json'))
+
+
 @dataclass(frozen=True)
 class PreparationClock:
     """Coordinator creates this before preparation validation, never per child."""
@@ -224,7 +227,9 @@ class CompositeOwner:
         try:
             self.check_active()
             self.store=LedgerFiles.__new__(LedgerFiles);LedgerFiles.__init__(self.store,self.path,self.operation)
-            require(self.store.names()=={'operation.json'})
+            # Only the job service's queued and closed admission records may
+            # precede the claim (qwen_admission); the admission is closed.
+            require(self.store.names()==ADMITTED)
             self.authority=FinalAuthority.__new__(FinalAuthority);FinalAuthority.__init__(self.authority,binding)
             claim=dict(version=1,kind=KIND,owner_id=self.owner_id,operation_id=self.operation['operation_id'],
                 reader_operation_id=self.operation['reader_operation_id'],generation=self.operation['generation'],
@@ -285,7 +290,7 @@ class CompositeOwner:
             self.binding.examples.close();self.binding.reader_scope.close()
             if outcome=='completed':self.check_publication()
             if self.claim is None:
-                require(not self.children and self.store.names()=={'operation.json'})
+                require(not self.children and self.store.names()==ADMITTED)
                 terminal=dict(version=1,kind=KIND,owner_id=self.owner_id,operation_id=self.operation['operation_id'],
                     reader_operation_id=self.operation['reader_operation_id'],generation=self.operation['generation'],
                     operation_revision=self.binding.operation_revision,outcome='registered_before_claim_without_launch',

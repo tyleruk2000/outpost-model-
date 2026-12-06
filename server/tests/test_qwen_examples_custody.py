@@ -40,14 +40,18 @@ def bound(service):
         req['inputs']=contracts.input_bindings(owned,operation_id)
         ticket=service.worker.pending_job_custody(operation_id=operation_id,kind='prepare',job_id=req['job_id'],request_digest=digest(req))
         op={**req,'request_revision':digest(req),'generation':ticket.generation}
-        root=service.data_dir/'qwen-prepare-work'/operation_id;root.mkdir(parents=True,mode=0o700)
-        (root/'operation.json').write_bytes(canonical(op));(root/'operation.json').chmod(0o400)
+        # The job service's own order: queued records published with the
+        # ticket, then the admission closed under the heavy lease.
+        from modellab.fine_tuning import qwen_admission
+        root=qwen_admission.publish_operation(service.data_dir,op)
         primary=None
         try:
             with service.worker.auxiliary_job(operation_id=operation_id,kind='prepare',check_stop=lambda:None) as lease:
                 try:
                     binding=contracts.OperationBinding(lease,owned,op)
-                    yield binding,root,clock
+                    admitted=qwen_admission.close_admission(binding)
+                    try:yield binding,root,clock
+                    finally:qwen_admission.retire_admission(admitted)
                     lease.confirm_teardown()
                 except BaseException as error:
                     primary=error

@@ -249,6 +249,11 @@ def test_source_lock_and_metadata_bounds_match_frozen_dependencies():
     required.update({'server/modellab/fine_tuning/gpt2_no_native.py', 'server/modellab/training/custody.py'})
     required.update({'server/modellab/fine_tuning/gpt2_publication.py', 'server/modellab/fine_tuning/gpt2_checkpoint.py', 'server/modellab/kinds/gpt2_kind.py', 'server/modellab/training/gpt2_ownership.py', 'server/modellab/fine_tuning/gpt2_training.py'})
     required.add('server/modellab/fine_tuning/gpt2_prepare_jobs.py')
+    required.add('server/modellab/fine_tuning/gpt2_comparison_authority.py')
+    # The shared prior-job guard's own-Qwen readers, and the Continue consent rule.
+    required.update({'server/modellab/fine_tuning/qwen_admission.py', 'server/modellab/fine_tuning/qwen_constructor.py',
+                     'server/modellab/fine_tuning/qwen_contracts.py', 'server/modellab/fine_tuning/qwen_launch.py',
+                     'server/modellab/fine_tuning/qwen_ledger_io.py', 'server/modellab/training/continue_confirmation.py'})
     assert set(lock)==required
     from gpt2_product.supervision import checked_sources
     assert checked_sources() == hashlib.sha256(json.dumps(lock, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
