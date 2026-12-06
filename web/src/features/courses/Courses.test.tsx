@@ -322,6 +322,19 @@ describe("a lesson step", () => {
     await waitFor(() => expect(posts.map(post => post.result)).toEqual(["seen", "done"]));
   });
 
+  it("matches the start of a guess with its space, so a piece without the space is not called its start", async () => {
+    const user = userEvent.setup();
+    const candidates = [{ id: 101, text: "e", logit: 3, prob: 0.05 }, { id: 32, text: " ", logit: 2, prob: 0.04 }, { id: 100, text: "d", logit: 1, prob: 0.03 }];
+    lab({ "POST /api/inspect": { body: { tokens: [], arch: { vocab_size: 300, block_size: 64 }, truncated: false, unknown: [], position: 5, odds: { raw: candidates, adjusted: candidates } } } });
+    open(`/courses/${COURSE}/next-token?step=3`);
+    await screen.findByRole("heading", { name: "Your guess against your model's" });
+    await user.type(screen.getByRole("textbox", { name: "Your prediction" }), " dark");
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    const reveal = await screen.findByRole("group", { name: "Your model's pieces are shorter than your guess" });
+    expect(reveal).toHaveTextContent("the start of your guess, is its choice number 2, with 4.00%");
+    expect(reveal).not.toHaveTextContent("“d”, the start of your guess");
+  });
+
   it("ends a lesson with what is still to do and the next lesson", async () => {
     const user = userEvent.setup();
     lab();

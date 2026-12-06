@@ -98,7 +98,11 @@ function Revealed({ reveal, lab, committed, options, context }: {
     const guess = committed.guess;
     const exact = candidates.findIndex(candidate => candidate.text === guess);
     const loose = exact >= 0 ? exact : candidates.findIndex(candidate => candidate.text.trim() !== "" && candidate.text.trim().toLowerCase() === guess.trim().toLowerCase());
-    const start = loose >= 0 ? -1 : candidates.findIndex(candidate => candidate.text.trim().length > 0 && guess.trim().toLowerCase().startsWith(candidate.text.trim().toLowerCase()));
+    // The longest of the model's pieces that the guess begins with, its leading space kept:
+    // after "and", "d" is not the start of " dark", but " " is.
+    const typedStart = guess.replace(/\s+$/, "").toLowerCase();
+    const start = loose >= 0 ? -1 : candidates.reduce((best, candidate, index) =>
+      candidate.text !== "" && typedStart.startsWith(candidate.text.toLowerCase()) && (best < 0 || candidate.text.length > candidates[best]!.text.length) ? index : best, -1);
     const v = data.inspect.arch.vocab_size;
     title = loose >= 0 ? `Your guess is your model's choice number ${loose + 1}` : start >= 0 ? `Your model's pieces are shorter than your guess` : `Your guess is not in your model's top ${candidates.length}`;
     body = <>
