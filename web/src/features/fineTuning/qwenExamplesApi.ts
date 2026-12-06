@@ -27,7 +27,7 @@ export type PreparationStatus = {
   active: { operation_id: string; state: string }[];
   maximum_preview_rows: number;
 };
-export type PreparationInfo = { operation_id: string; state: PreparationState; job_state: string | null; preparation_revision: string | null };
+export type PreparationInfo = { operation_id: string; state: PreparationState; job_state: string | null; preparation_revision: string | null; failure?: { code: string; message: string } | null };
 export type PreparedToken = { id: number; label: number; piece: string; bytes: string };
 export type PreparedRow = TemplateRow & { reason: string | null; assistant_start?: number; assistant_end?: number; tokens?: PreparedToken[] };
 export type PreparedPage = {

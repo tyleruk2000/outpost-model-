@@ -130,7 +130,7 @@ in a separate, disposable practice lab on this computer. It needs macOS with
    `MODELLAB_DATA=<that data folder> MODELLAB_QWEN_PREPARATION=1 MODELLAB_QWEN3_SOURCE=<your Qwen3-0.6B folder> scripts/start.sh`.
    It listens on port 8321 unless `PORT` names another; use another port (for example
    `PORT=8322`) if your usual lab is running.
-3. On **Train → Chat tuning**, verify the copy you already have. Nothing is downloaded.
+3. On **Train → Fine-tune a chat model**, verify the copy you already have. Nothing is downloaded.
 
 Anywhere else the page says why preparation is unavailable: the switch is off, the
 lab is not a practice lab, the lab listens on a network, the sandbox or the

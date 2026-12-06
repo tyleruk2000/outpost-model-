@@ -9,7 +9,7 @@ owner turns it on, and then only in a separate disposable practice lab:
    runtime) and an empty ``data`` folder.
 2. Start the lab with ``MODELLAB_DATA=<that data folder>`` and
    ``MODELLAB_QWEN_PREPARATION=1``, on this computer only (loopback).
-3. Verify the Qwen3-0.6B copy you already have on the Chat tuning page
+3. Verify the Qwen3-0.6B copy you already have on Train, Fine-tune a chat model
    (``MODELLAB_QWEN3_SOURCE``); nothing is downloaded.
 
 Every other case is a truthful unavailable state with its reasons; the
@@ -43,7 +43,7 @@ REASONS = {
                           'Make a new practice lab.',
     'folder_busy': 'Another Model lab process is using this data folder for preparation.',
     'model_missing': 'The Qwen3-0.6B files are not verified in this lab yet. Verify the copy you already have on '
-                     'the Chat tuning page; nothing is downloaded.',
+                     'Train, Fine-tune a chat model; nothing is downloaded.',
 }
 
 

@@ -52,6 +52,15 @@ class PreparationRoute(APIRoute):
 
 router = APIRouter(prefix='/api/fine-tuning/qwen', tags=['qwen-examples'], route_class=PreparationRoute)
 MAX_PREVIEW_ROWS = 8
+# Why a preparation failed, for the codes the lab's own checks raise; any other
+# code is shown as it is. Messages never repeat the person's text.
+FAILURES = {
+    'insufficient_parent_memory': 'Less than 8 GiB of memory was free just before the tokeniser would have started, '
+                                  'so the lab did not start it (runtime/qwen_examples/policy.json). Close other '
+                                  'programs and prepare again.',
+    'unexplained': 'The preparation stopped with an error the lab does not describe, because its message could '
+                   'repeat text from your examples. Nothing was shown as prepared.',
+}
 
 
 class TemplateRequest(c.Strict):
@@ -143,8 +152,10 @@ def _describe(request, operation_id):
         state = 'unconfirmed'
     else:
         raise HTTPException(404, 'preparation_not_found')
+    code = job.failure_code if job is not None and state in ('failed', 'stopped') else None
+    failure = dict(code=code, message=FAILURES.get(code, f'The preparation failed ({code}).')) if code else None
     return dict(operation_id=operation_id, state=state, job_state=job_state,
-                preparation_revision=joined.preparation_revision if state == 'completed' else None)
+                preparation_revision=joined.preparation_revision if state == 'completed' else None, failure=failure)
 
 
 @router.get('/preparation')

@@ -139,12 +139,14 @@ def test_body_failure_and_unjustified_completion_both_settle_as_failed(examples)
     def claims_completion(job, composite):
         no_launch_body(job, composite)
         return 'completed', 'b' * 64
-    for body in (raising, claims_completion):
+    # The status also carries the failure's code (a message that is not a code is
+    # reported as unexplained); an unjustified completion raised nothing.
+    for body, code in ((raising, 'unexplained'), (claims_completion, None)):
         service = jobs(examples, body)
         job = submit(service, examples)
         assert job.done.wait(10)
         assert job.status() == dict(operation_id=job.operation_id, job_id=job.job_id, state='failed',
-                                    outcome='failed', preparation_revision=None)
+                                    outcome='failed', preparation_revision=None, failure_code=code)
         idle(examples)
         service.close(timeout=1)
 
@@ -333,3 +335,19 @@ def test_lease_release_failure_keeps_the_ticket_reader_and_thread(examples, monk
     wait_retained(job)
     assert job.stack._exit_callbacks, 'the examples reader stays open'
     assert job.operation_id in examples.worker._pending_custody
+
+
+def test_a_failed_body_keeps_only_its_code_never_its_message(examples):
+    def refused(job, composite):
+        raise RuntimeError('insufficient_parent_memory')
+
+    def wordy(job, composite):
+        raise ValueError('Row says: my private answer')
+    for body, code in ((refused, 'insufficient_parent_memory'), (wordy, 'unexplained')):
+        service = jobs(examples, body=body)
+        try:
+            job = submit(service, examples)
+            assert job.done.wait(30)
+            assert job.status()['state'] == 'failed' and job.status()['failure_code'] == code
+        finally:
+            service.close()

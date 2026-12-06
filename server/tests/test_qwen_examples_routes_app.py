@@ -77,7 +77,8 @@ def test_a_staged_record_without_its_terminal_is_never_completed(lab):
     assert body['preparations'] == [dict(operation_id=op['operation_id'], state='staged_without_terminal',
                                          preparation_revision=record_for(op)['revision'])]
     one = lab.client.get(f"/api/fine-tuning/qwen/preparation/{op['operation_id']}").json()
-    assert one == dict(operation_id=op['operation_id'], state='unconfirmed', job_state=None, preparation_revision=None)
+    assert one == dict(operation_id=op['operation_id'], state='unconfirmed', job_state=None, preparation_revision=None,
+                   failure=None)
 
 
 def test_a_joined_preparation_is_completed_but_its_rows_need_the_examples_it_was_made_from(lab):
@@ -126,3 +127,17 @@ def test_reset_removes_own_examples_and_preparations_and_rebinds_the_services(la
 def test_the_task_board_lists_no_preparation_while_none_runs(lab):
     assert lab.app.state.tasks.qwen_preparation is lab.app.state.qwen_preparation
     assert all(task['kind'] != 'qwen_prepare' for task in lab.client.get('/api/tasks').json()['tasks'])
+
+
+def test_a_failed_job_reports_its_code_and_a_plain_reason(lab):
+    from types import SimpleNamespace
+    import threading
+    operation_id = str(uuid4())
+    job = SimpleNamespace(state='failed', failure_code='insufficient_parent_memory')
+    lab.app.state.qwen_preparation.jobs = SimpleNamespace(_lock=threading.Lock(), jobs={operation_id: job})
+    try:
+        body = lab.client.get(f'/api/fine-tuning/qwen/preparation/{operation_id}').json()
+    finally:
+        lab.app.state.qwen_preparation.jobs = None
+    assert body['state'] == 'failed' and body['failure']['code'] == 'insufficient_parent_memory'
+    assert '8 GiB' in body['failure']['message']

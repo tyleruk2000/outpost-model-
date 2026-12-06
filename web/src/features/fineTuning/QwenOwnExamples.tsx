@@ -301,7 +301,7 @@ export function QwenOwnExamples({ navigation }: { navigation?: ReactNode } = {})
           <button type="button" className="button button--primary" {...help.prepare.control} data-action="fineTuning.qwen.prepare" disabled={!!busy || (needsPrivate && !consent.prepare)} onClick={() => void prepare()}>Prepare examples</button>
           <ControlHelp {...help.prepare.help} />
         </>}
-        {job && <p role="status">{PREPARATION_STATES[job.state] ?? job.state}</p>}
+        {job && <p role="status">{PREPARATION_STATES[job.state] ?? job.state}{job.failure ? ` ${job.failure.message}` : ''}</p>}
         {busy === 'prepare' && job && (job.state === 'queued' || job.state === 'running') && <><button type="button" className="button" {...help.stop.control} data-action="fineTuning.qwen.stop" onClick={() => void stop()}>Stop preparation</button><ControlHelp {...help.stop.help} /></>}
         {busy === 'prepare' && <Loading label="Preparing" />}
         {prepareError !== undefined && <ErrorState error={prepareError} />}
