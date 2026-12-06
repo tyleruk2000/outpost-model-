@@ -41,6 +41,10 @@ it explicitly. See [local Spark processing](spark-processing.md).
 
 In the lab's code, an interface through which Explore and Chat tokenise, describe and call a trained model. In fine-tuning, an adapter can instead mean a small set of learned extra parameters, such as LoRA weights used with a matching base model. These are different meanings. See [adding a model kind](adding-a-model-kind.md) and [standard tools](standard-tools.md).
 
+### Agent framework
+
+A library that writes an agent's loop for you: sending the model's requests, running the tools it asks for, keeping the conversation's state, and often approval points and hand-offs between agents. Example from its own documentation: "LangGraph is a low-level orchestration framework and runtime for long-running, stateful agents" (<https://docs.langchain.com/oss/python/langgraph/overview>, read 6 December 2026). The lab writes its loops by hand instead; see [what runs this in real work](concepts/what-runs-this-in-real-work.md#2-agent-frameworks).
+
 ### Agentic system
 
 Anthropic's umbrella name for both workflows and agents: systems in which language models and tools are joined to do a task. Anthropic, "Building effective agents" (19 December 2024, <https://www.anthropic.com/engineering/building-effective-agents>), read 6 December 2026. See [agentic workflows](concepts/agentic-workflows.md).
@@ -121,6 +125,10 @@ A reference result or simple system used to judge whether a change improves a ta
 
 The windows of text one training step learns from at once, inputs of shape `(B, T)`.
 See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Batch pipeline orchestrator (workflow orchestrator)
+
+A tool that runs a pipeline of jobs, such as gathering data, training and evaluating, on a timetable or when data arrives: it knows what each job depends on, starts each one when its inputs are ready and records what ran. Apache Airflow describes itself as "a platform for orchestrating batch workflows" (<https://airflow.apache.org/docs/apache-airflow/stable/index.html>, read 6 December 2026). See [what runs this in real work](concepts/what-runs-this-in-real-work.md#4-batch-pipeline-orchestrators).
 
 ### Batch seed (the run's own next batch)
 
@@ -259,6 +267,10 @@ confirm, never on its own. Source: Hugging Face Transformers documentation, Trai
 TrainingArguments (https://huggingface.co/docs/transformers/main_classes/trainer); the
 lab's side is `server/modellab/training/checkpoint_retention.py`. See
 [Saved-file limits](saved-file-limits.md).
+
+### Cloud agent platform (managed agent service)
+
+A managed service from a cloud provider that runs agents for you: their servers, storage, access to tools and monitoring. For example: "Foundry Agent Service is a managed platform for building, deploying, and scaling AI agents" (<https://learn.microsoft.com/en-us/azure/ai-foundry/agents/overview>, read 6 December 2026). The lab uses none; see [what runs this in real work](concepts/what-runs-this-in-real-work.md#5-cloud-agent-platforms).
 
 ### Continued-training check (continuation check)
 
@@ -476,6 +488,10 @@ The driver coordinates a Spark application. Executors perform assigned work. Loc
 *(setting)* The fraction of values zeroed at random during training, so the model cannot
 lean on any single one; it is off when evaluating and generating. See
 [the residual stream](concepts/residual-stream.md).
+
+### Durable execution
+
+Saving a workflow's progress after each step, so that after a crash or a restart it carries on from where it stopped instead of starting again. Temporal: "Durable Execution preserves the state and progress of a Workflow Execution as it runs, so that after a failure the Workflow Execution resumes where it left off" (<https://docs.temporal.io/temporal>, read 6 December 2026). See [what runs this in real work](concepts/what-runs-this-in-real-work.md#3-durable-execution).
 
 ### Dynamic quantisation (quantisation, q8, per-channel quantisation)
 
@@ -850,7 +866,7 @@ settings and frozen tokeniser identity. Its raw JSON shows that summary.
 ### MCP (Model Context Protocol)
 
 A protocol through which applications can discover and call tools. Tool results can be supplied to a model as input; calling a tool does not train the model. See [the learning path](learning-path.md).
-Source: the Model Context Protocol specification (modelcontextprotocol.io).
+Source: the Model Context Protocol specification (modelcontextprotocol.io). Its introduction (<https://modelcontextprotocol.io/docs/getting-started/intro>, read 6 December 2026): "MCP (Model Context Protocol) is an open-source standard for connecting AI applications to external systems." See [what runs this in real work](concepts/what-runs-this-in-real-work.md#6-the-tool-protocol-mcp).
 
 ### Medallion architecture
 
@@ -1151,6 +1167,10 @@ A workflow that "decomposes a task into a sequence of steps, where each LLM call
 ### Prompt injection (indirect prompt injection)
 
 Text that changes a model's behaviour in ways its developer did not intend. In the indirect kind, the text arrives from an outside source the model reads, such as a file or web page returned by a tool. OWASP Top 10 for LLM Applications, LLM01 (https://genai.owasp.org/llmrisk/llm01-prompt-injection/). See the [agents lab](concepts/agents.md).
+
+### Provider SDK (SDK, software development kit)
+
+A library from a model provider that sends requests to its models over the internet, so a program does not write the requests by hand. For example: "The Anthropic SDK for Python provides access to the Claude API from Python applications" (<https://github.com/anthropics/anthropic-sdk-python>, read 6 December 2026). The lab uses none: it talks only to the local Ollama. See [what runs this in real work](concepts/what-runs-this-in-real-work.md#1-plain-code-with-a-provider-sdk).
 
 ### PySpark
 
@@ -1550,6 +1570,10 @@ becomes 0. A `k` of 0 keeps them all. See [sampling](concepts/sampling.md).
 How much the output changes when a part of the model is switched off: everything after
 it reacts to its absence too, so it can be far larger or smaller than the part's
 [direct effect](#direct-effect-direct-direct-contribution). See [the residual stream](concepts/residual-stream.md).
+
+### Tracing and evaluation tool (LLM observability tool)
+
+A tool that records each step of a model-based application (a trace) and measures how often its answers are right. For example: "Traces are the record of what your agents did in production" (LangSmith, <https://docs.langchain.com/langsmith>, read 6 December 2026). The lab keeps its own record of every call instead; see [what runs this in real work](concepts/what-runs-this-in-real-work.md#7-tracing-and-evaluation).
 
 ### Training split (training)
 

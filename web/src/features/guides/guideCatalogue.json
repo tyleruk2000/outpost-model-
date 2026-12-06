@@ -43,6 +43,7 @@
       "docs/concepts/agents.md",
       "docs/concepts/agentic-workflows.md",
       "docs/concepts/designing-an-agentic-workload.md",
+      "docs/concepts/what-runs-this-in-real-work.md",
       "docs/concepts/context-and-comparison.md",
       "docs/concepts/classic-models.md",
       "docs/concepts/gpu-infrastructure.md",

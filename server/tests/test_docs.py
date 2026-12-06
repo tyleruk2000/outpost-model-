@@ -44,6 +44,7 @@ CONCEPTS = [
     "agents",
     "agentic-workflows",
     "designing-an-agentic-workload",
+    "what-runs-this-in-real-work",
     "classic-models",
 ]
 

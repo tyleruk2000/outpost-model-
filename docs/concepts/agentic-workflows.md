@@ -271,6 +271,9 @@ The lab uses one or two small local models, the agents lab's three
 read-only tools over a made-up garden's notes, and a side effect that only writes one line
 inside the run's own folder. It has not measured any hosted model. Practical advice on
 designing a whole system is in [designing an agentic workload](designing-an-agentic-workload.md).
+Which kinds of tool do these jobs at scale (provider SDKs, agent frameworks, durable
+execution, batch orchestrators such as Airflow, cloud agent platforms, MCP, tracing), each
+described from its own documentation, is in [what runs this in real work](what-runs-this-in-real-work.md).
 
 ## Common misunderstandings
 

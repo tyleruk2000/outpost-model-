@@ -29,7 +29,8 @@ commonly have.
 | 19 | [Agents](agents.md) | A model in a loop with tools: patterns, failures, the context of each call, a planner, workers and a judge. | Agents lab | `agents/runner.py`, `agents/tools.py`, `agents/team.py` |
 | 20 | [Agentic workflows](agentic-workflows.md) | Code paths around a model: chaining with gates, routing, sections, votes, evaluator and optimiser, approval; when each beats one call or an agent. | Agents lab → Workflows | `agents/workflows.py` |
 | 21 | [Designing an agentic workload](designing-an-agentic-workload.md) | Scope, evaluation set, tools, context, guardrails, approval, budgets, tracing and retries, with sources. | Agents lab | `agents/tools.py`, `agents/workflows.py` |
-| 22 | [Classic models](classic-models.md) | Logistic regression, decision trees, gradient boosting, k-means and least squares on your own data, beside the count model and a GPT. | Classic models | `classic/table.py`, `classic/tree.py`, `classic/boosting.py` |
+| 22 | [What runs this in real work](what-runs-this-in-real-work.md) | From each thing built by hand in the Agents lab to the kind of tool that does it at scale: provider SDKs, agent frameworks, durable execution, batch orchestrators, cloud platforms, MCP, tracing. | Agents lab | `agents/runner.py`, `agents/tools.py` |
+| 23 | [Classic models](classic-models.md) | Logistic regression, decision trees, gradient boosting, k-means and least squares on your own data, beside the count model and a GPT. | Classic models | `classic/table.py`, `classic/tree.py`, `classic/boosting.py` |
 
 Paths are under `server/modellab/`. The app itself carries shorter versions of the same
 explanations, in each screen's "What you are looking at" panel, with the code beside

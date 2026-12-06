@@ -150,6 +150,8 @@ example from a double press or a client that tries again after a timeout. An **i
 action has the same effect done once or twice. In this lab a gate's
 failure ends a workflow with its reason; the call budget ends a loop; and the approval route
 refuses a second decision on the same run, so the line is written at most once.
+Engines built for this, which save a workflow's progress so it survives a crash
+(durable execution), are described in [what runs this in real work](what-runs-this-in-real-work.md#3-durable-execution).
 
 ## 11. When a small local model is not enough
 
