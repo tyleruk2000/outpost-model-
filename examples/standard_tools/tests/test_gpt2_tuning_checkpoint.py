@@ -296,3 +296,31 @@ def test_failed_operations_restore_threads_dtype_and_rng(prepared,tmp_path,monke
         assert torch.equal(torch.get_rng_state(),rng)
     finally:
         torch.set_num_threads(previous_threads);torch.set_default_dtype(previous_dtype)
+
+
+@pytest.mark.parametrize('limit', [None, .005])
+def test_gradient_clipped_before_adamw_and_rate_constant(prepared, monkeypatch, limit):
+    """The combined adapter gradient AdamW sees is at most the clip norm (1.0); the
+    pre-clip norm is recorded. The small limit makes this tiny model's gradient clip."""
+    import json
+    from gpt2_tuning import inputs, recipe as module
+    recipe_json = json.loads(inputs.RECIPE_JSON)
+    assert module.CLIP_NORM == 1.0 and recipe_json['gradient_clip_norm'] == 1.0
+    assert recipe_json['learning_rate_schedule'] == 'constant'
+    if limit is not None: monkeypatch.setattr(module, 'CLIP_NORM', limit)
+    open_recipe, _ = api()
+    base, prep = prepared
+    recipe = open_recipe(base, prep, 5, .005)
+    seen = []
+    original_step = recipe.optimiser.step
+    def observed_step(*args, **kwargs):
+        seen.append(math.sqrt(sum(float(p.grad.double().pow(2).sum()) for p in recipe.parameters.values())))
+        return original_step(*args, **kwargs)
+    monkeypatch.setattr(recipe.optimiser, 'step', observed_step)
+    for _ in range(3):
+        receipt = recipe.update()
+        norm = receipt.math['gradient_norm']
+        assert math.isfinite(norm) and norm > 0
+        assert seen[-1] == pytest.approx(min(norm, module.CLIP_NORM), rel=1e-3)
+        assert receipt.math['clipped'] == (norm > module.CLIP_NORM) == (limit is not None)
+    assert all(group['lr'] == .005 for group in recipe.optimiser.param_groups)

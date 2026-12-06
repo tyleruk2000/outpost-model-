@@ -40,7 +40,7 @@ LIMITS = {
 REQUIRED = {'config.json','model.safetensors','tokenizer.json','tokenizer_config.json'}
 # Explicitly freeze future Task 2 inputs; they are not yet an executed recipe.
 RECIPE_JSON = json.dumps({
-    'version':'gpt2-prose-cpu-v1', 'device':'cpu', 'dtype':'float32',
+    'version':'gpt2-prose-cpu-v2', 'device':'cpu', 'dtype':'float32',
     'rank':4, 'alpha':8, 'target_modules':['c_attn'], 'fan_in_fan_out':True,
     'bias':'none', 'lora_dropout':0.0, 'model_dropout':'preserve_checked_config',
     'block_size_max':64, 'batch_size':4, 'split_seed':42,
@@ -50,6 +50,7 @@ RECIPE_JSON = json.dumps({
     'betas':[0.9,0.999], 'eps':1e-8, 'weight_decay':0.01,
     'amsgrad':False, 'foreach':False, 'fused':False, 'maximize':False,
     'capturable':False, 'differentiable':False, 'cpu_threads':1,
+    'gradient_clip_norm':1.0, 'learning_rate_schedule':'constant',
 }, sort_keys=True, separators=(',',':'))
 
 

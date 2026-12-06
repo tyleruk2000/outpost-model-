@@ -107,11 +107,11 @@ it('asks before Refresh source status clears this page’s scan and admission, a
  await waitFor(()=>expect(screen.queryByText(/3016 parameters/)).not.toBeInTheDocument());
  await waitFor(()=>expect(fetch.mock.calls.filter(([url])=>url==='/api/fine-tuning/gpt2/sources').length).toBeGreaterThan(reads));
 });
-it('states the LoRA recipe beside its settings: a constant rate and no gradient clipping',async()=>{
+it('states the LoRA recipe beside its settings: a constant rate and gradient clipping at 1.0',async()=>{
  setup();const u=await select();
  await u.click(screen.getByRole('button',{name:'Scan local model'}));await u.click(await screen.findByRole('button',{name:'Admit this model'}));
  await u.click(await screen.findByRole('button',{name:'Prepare prose targets'}));
- expect(await screen.findByText(/^Every update uses the same learning rate/)).toHaveTextContent('Every update uses the same learning rate: there is no warm-up and no decay. Nothing limits the size of the gradient before AdamW uses it (no gradient clipping). Each update draws 4 training windows at random, and the same window can be drawn twice. AdamW’s weight decay is 0.01.');
+ expect(await screen.findByText(/^Before each AdamW update/)).toHaveTextContent('Before each AdamW update, the adapter’s gradients are scaled down together if their combined size (norm) is over 1.0: gradient clipping, at Train’s default limit. Every update uses the same learning rate: there is no warm-up and no decay. Train warms up because its weights start random; here the original weights are already trained and the adapter starts with no effect, and a run is only 1 to 40 updates. Each update draws 4 training windows at random, and the same window can be drawn twice. AdamW’s weight decay is 0.01.');
 });
 it('does not ask about results the page no longer holds once the lab is locked',async()=>{
  setup();const u=await select();

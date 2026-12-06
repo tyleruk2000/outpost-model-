@@ -153,7 +153,10 @@ rows show what the next-piece objective actually uses.
 This recipe uses CPU FP32, four windows per batch and rank-4 LoRA on the GPT-2
 attention projection named `c_attn`. The original weights stay frozen. Step zero
 has no adapter effect; the fresh AdamW optimiser has not updated anything yet.
-It is a prose-learning experiment, not labelled question-and-answer training.
+Before each update the adapter's gradients are scaled down together if their
+combined size (norm) is over 1.0, the same gradient clipping limit as Train's
+default. The learning rate is the same for every update, with no warm-up and no
+decay. It is a prose-learning experiment, not labelled question-and-answer training.
 
 Choose 1–40 updates, learning rate 0.000001–0.01 and seed 0–2147483647. Defaults
 are three updates, 0.005 and 42. The 900-second attempt includes reopening saved
