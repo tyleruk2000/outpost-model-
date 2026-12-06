@@ -79,10 +79,11 @@ export function Catalogue() {
     };
   }
   const authored = publish("authored");
+  // The actions come first, so the example and both training routes are in the first view
+  // and the focused heading is on screen; the idea follows the own-corpus choices.
   return <div className="corpus-stack">
-    <SearchIdea />
     <section className="corpus-panel corpus-start" aria-label="Prepare a corpus">
-      <BundleHeading keepScroll>Prepare a corpus</BundleHeading>
+      <BundleHeading>Prepare a corpus</BundleHeading>
       <div className="corpus-actions">
         <Explained action="embeddings.prepare.authored">{control => <button {...control} type="button" className="button button--primary" disabled={publication.pending}
           onClick={() => authored.run(corpusApi.authored)}>
@@ -120,6 +121,8 @@ export function Catalogue() {
       {mode === "jsonl" && <ImportForm publication={publish("import")} refreshCatalogue={refresh} labelBase={labelBase} />}
       <p><Link to="/guides/embedding-lab#repeat-preparation-outside-the-browser">Prepare a corpus in the terminal</Link></p>
     </details>
+
+    <SearchIdea />
 
     <section className="corpus-panel" aria-labelledby="corpus-catalogue">
       <h2 id="corpus-catalogue">Saved corpora</h2>

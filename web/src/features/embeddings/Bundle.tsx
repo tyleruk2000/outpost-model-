@@ -30,12 +30,12 @@ export function Bundle({ id }: { id: string }) {
   return <BundleView key={JSON.stringify([question, passage])} bundle={result.data} initialQuestion={question} initialPassage={passage} />;
 }
 
-/** The screen's focused heading. `keepScroll` leaves the page at its top, for a heading below an introduction. */
-export function BundleHeading({ children, keepScroll = false }: { children: string; keepScroll?: boolean }) {
+/** The screen's focused heading, scrolled into view with the focus. */
+export function BundleHeading({ children }: { children: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    heading.current?.focus({ preventScroll: keepScroll });
-  }, [keepScroll]);
+    heading.current?.focus();
+  }, []);
   return <h2 className="corpus-heading" ref={heading} tabIndex={-1}>{children}</h2>;
 }
 

@@ -49,7 +49,7 @@ function renderCorpus(routes: FakeRoutes, path = `/embeddings/${id}`) {
 }
 
 describe("embedding corpus preparation", () => {
-  it("shows the idea first with a real example pair, linked terms and the next steps, keeping focus on Prepare", async () => {
+  it("puts the Prepare actions first, focused, and the idea after them with a real example pair, linked terms and the next steps", async () => {
     renderCorpus({}, "/embeddings");
     const idea = await screen.findByRole("region", { name: "What embedding search does" });
     expect(within(idea).getByText("How do I fill and prime the brine pump before powering it?")).toBeVisible();
@@ -59,7 +59,10 @@ describe("embedding corpus preparation", () => {
     expect(within(next).getByRole("link", { name: "Train" })).toHaveAttribute("href", "/train?kind=embedding");
     expect(within(next).getByRole("link", { name: "Evaluate" })).toHaveAttribute("href", "/embeddings/evaluate");
     expect(screen.getByRole("heading", { name: "Prepare a corpus" })).toHaveFocus();
-    expect(idea.compareDocumentPosition(screen.getByRole("region", { name: "Prepare a corpus" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(next).getByText(/open the field-station example above\./)).toBeVisible();
+    // The example and both training routes must stay in the first view, so nothing teaching comes before them.
+    expect(screen.getByRole("region", { name: "Prepare a corpus" }).compareDocumentPosition(idea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Prepare or import your own corpus").compareDocumentPosition(idea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("explains a malformed corpus address in plain words instead of the validation message", async () => {

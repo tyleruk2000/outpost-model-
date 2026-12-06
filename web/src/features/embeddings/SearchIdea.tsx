@@ -22,7 +22,7 @@ function Row({ kind, text }: { kind: string; text: string }) {
   </li>;
 }
 
-/** The idea before the controls: two real texts from the example become two lists of numbers, and search compares the lists. */
+/** The idea beside the controls: two real texts from the example become two lists of numbers, and search compares the lists. */
 export function SearchIdea() {
   const heading = useId();
   return <section className="corpus-panel corpus-idea" aria-labelledby={heading}>
@@ -47,7 +47,7 @@ export function SearchIdea() {
       Whether it ranks the right one depends on training, which is what these pages measure. The scratch encoder reads
       at most 64 characters of each text.</p>
     <ol className="corpus-idea__next" aria-label="Where to go next">
-      <li><b>Prepare</b> a corpus: open the field-station example below.</li>
+      <li><b>Prepare</b> a corpus: open the field-station example above.</li>
       <li><Link to="/train?kind=embedding">Train</Link> the scratch encoder on it.</li>
       <li><Link to="/embeddings/inspect">Inspect</Link> the numbers it makes for one question.</li>
       <li><Link to="/embeddings/evaluate">Evaluate</Link> whether the graded answer moved up after training.</li>
