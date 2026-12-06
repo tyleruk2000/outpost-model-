@@ -28,8 +28,8 @@ export const fineTuningControls = {
     label: "Parent run",
     short: "The saved lab run whose weights the new child starts from. The parent's files are only read; its runs and saves stay as they are.",
     choices: [
-      ["A GPT run", "The only kind this recipe accepts. Its tokeniser, shape, weight decay and gradient clipping carry over to the child."],
-      ["An encoder run", "Listed, but refused: encoders cannot use this recipe."],
+      ["A GPT run", "The only kind this recipe accepts, listed by the text it trained on, its step count and the first six characters of its id. Its tokeniser, shape, weight decay and gradient clipping carry over to the child."],
+      ["An encoder run", "Not listed: encoders cannot use this recipe. A link that names one shows why it is refused."],
     ],
     defaultValue: "None: you choose one",
     defaultWhy: `${NO_REASON} Observed, not a reason: a run's page can link here with the run filled in.`,

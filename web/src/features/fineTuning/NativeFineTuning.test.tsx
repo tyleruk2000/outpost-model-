@@ -134,7 +134,7 @@ it('opens with what fine-tuning is, keeps the Train tabs and shows the selection
  expect(screen.getByRole('link',{name:'Fine-tuning'})).toHaveAttribute('href','/guides/glossary#fine-tuning');
  expect(screen.getByRole('navigation',{name:'Train'})).toBeVisible();
  const steps=screen.getByRole('list',{name:'What this page does with your choices'});
- expect(steps).toHaveTextContent(`run ${parent.id}, step 1`);
+ expect(steps).toHaveTextContent(`run (${parent.id.slice(0,6)}), step 1`);
  expect(steps).toHaveTextContent('New notes, cut into pieces by the parent’s own dictionary');
 });
 it('explains the unknown pieces with the preview’s own numbers',async()=>{
@@ -149,4 +149,17 @@ it('the empty state links to Train when there is no saved model',async()=>{
  renderWithApp(<Routes><Route path='/train/*' element={<TrainScreen/>}/></Routes>,{path:'/train/fine-tune'});
  expect(await screen.findByText('No saved model yet')).toBeVisible();
  expect(screen.getByRole('link',{name:'Train a model'})).toHaveAttribute('href','/train');
+});
+it('lists parent runs by what they trained on and their steps, and leaves encoder runs out',async()=>{
+ const named={...parent,step:120,total_steps:120,config:{trained_on:{dataset_name:'Review hen story'}}};
+ const partway={...parent,id:'cccccccccccc',step:40,total_steps:1200,config:{trained_on:{dataset_name:'Practice lines'}}};
+ const encoder={...parent,id:'eeeeeeeeeeee',kind:'embedding',config:{}};
+ setup({'/api/runs?read_only=true':{body:[named,partway,encoder]}},'/train/fine-tune');
+ const select=await screen.findByLabelText('Parent run');
+ const options=[...select.querySelectorAll('option')].map(o=>o.textContent);
+ expect(options).toEqual(['Choose a saved run',`Review hen story · 120 steps · ${parent.id.slice(0,6)}`,'Practice lines · step 40 of 1,200 · cccccc']);
+});
+it('an empty catalogue of GPT runs shows the empty state even when encoder runs exist',async()=>{
+ setup({'/api/runs?read_only=true':{body:[{...parent,kind:'embedding'}]}},'/train/fine-tune');
+ expect(await screen.findByText('No saved model yet')).toBeVisible();
 });
