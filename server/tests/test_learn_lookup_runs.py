@@ -10,7 +10,8 @@ from modellab.tuning.chat_assets import COLLECTION
 from modellab.tuning.chat_lesson_contract import ASSET_REVISION
 
 TINY = arms.Recipe(n_layer=1, n_head=2, n_embd=16, block_size=128, notes_window=16, practice_items=60, base_steps=6, base_batch=4,
-                   notes_steps=4, notes_batch=2, max_new_tokens=6)
+                   notes_steps=4, notes_batch=2, max_new_tokens=6, reading_items=6)
+TINY_PIECES = lesson.practice_pieces(seed=TINY.practice_seed, items=TINY.practice_items)
 
 
 def finish(lab, job):
@@ -62,6 +63,11 @@ def test_a_run_saves_every_arm_answer_with_its_check_and_lineage(lab):
     assert after["search"]["chosen"][0]["text"].startswith("Falcon has 5 servers.") and after["check"]["expected"] == "5"
     assert all(row["check"]["verdict"] in ("right", "wrong", "unchecked") for row in record["before"] + record["after"])
     assert record["recipe"]["base_steps"] == 6 and record["models"]["base"]["training"]["steps"] == 6
+    # The base's reading check: new passages, each answer checked, the count saved.
+    reading = record["reading_check"]
+    assert reading["asked"] == len(reading["answers"]) == record["recipe"]["reading_items"]
+    assert reading["right"] == sum(row["check"]["verdict"] == "right" for row in reading["answers"])
+    assert {"prompt", "expected", "output", "check"} <= set(reading["answers"][0])
     listed = lab.client.get("/api/learn-lookup").json()
     assert listed["runs_total"] == 1 and listed["runs"][0]["id"] == record["id"]
 
@@ -71,6 +77,44 @@ def test_the_comparison_is_the_same_twice():
     second = compare(TINY, check_stop=lambda: None, stage=lambda *_: None)
     assert first["models"]["base"]["sha256"] == second["models"]["base"]["sha256"]
     assert [row["answer"]["output"] for row in first["before"]] == [row["answer"]["output"] for row in second["before"]]
+
+
+def test_another_seed_is_a_separate_run_with_the_same_practice_text(lab):
+    lab.app.state.learn_lookup_runs.recipe = TINY
+    first = finish(lab, lab.client.post("/api/learn-lookup/runs", json={}).json())["run_id"]
+    second = finish(lab, lab.client.post("/api/learn-lookup/runs", json={"seed": 3}).json())["run_id"]
+    one, other = (lab.client.get(f"/api/learn-lookup/runs/{run}").json() for run in (first, second))
+    assert one["recipe"]["seed"] == 0 and other["recipe"]["seed"] == 3
+    assert one["texts"]["practice"]["sha256"] == other["texts"]["practice"]["sha256"]
+    assert one["models"]["base"]["initial_sha256"] != other["models"]["base"]["initial_sha256"]
+    rows = {row["id"]: row for row in lab.client.get("/api/learn-lookup").json()["runs"]}
+    assert rows[second]["seed"] == 3 and rows[second]["threads"] == other["machine"]["torch_threads"]
+    changed = next(row for row in other["after"] if row["arm"] == "retrieval" and row["kind"] == "changed")
+    assert rows[second]["retrieval_after_changed"] == changed["check"]["verdict"]
+    assert set(rows[second]["right_after"]) == {"trained", "retrieval", "retrained"}
+    assert rows[second]["reading"] == {"right": other["reading_check"]["right"], "asked": other["reading_check"]["asked"]}
+    for bad in ({"seed": -1}, {"seed": 1000}, {"seed": "1"}, {"seed": 1.5}, {"seed": True}):
+        refused = lab.client.post("/api/learn-lookup/runs", json=bad)
+        assert refused.status_code == 422, bad
+
+
+def test_base_windows_start_at_practice_pieces(monkeypatch):
+    seen = []
+    real = arms.get_batch
+
+    def spy(data, batch, window, generator, starts=None):
+        seen.append((window, None if starts is None else starts.tolist()))
+        return real(data, batch, window, generator, starts)
+
+    monkeypatch.setattr(arms, "get_batch", spy)
+    record = compare(TINY, check_stop=lambda: None, stage=lambda *_: None)
+    offsets = [sum(len(piece) for piece in TINY_PIECES[:index]) for index in range(len(TINY_PIECES))]
+    # One token per character, so a piece's offset in the text is its offset in the tokens.
+    assert record["texts"]["practice"]["tokens"] == record["texts"]["practice"]["characters"] == offsets[-1] + len(TINY_PIECES[-1])
+    base = [starts for window, starts in seen[:TINY.base_steps]]
+    assert all(starts and set(starts) <= set(offsets) for starts in base)
+    # The notes' windows start anywhere in the notes.
+    assert any(not set(starts) <= set(offsets) for _, starts in seen[TINY.base_steps:])
 
 
 def test_stop_saves_nothing(lab):
@@ -119,3 +163,20 @@ def test_a_saved_comparison_is_deleted_only_after_its_preview_and_not_while_one_
     assert lab.client.post(f"/api/deletions/learn-lookup-run/{first}", json={"token": preview["token"]}).status_code == 200
     assert lab.client.get(f"/api/learn-lookup/runs/{first}").status_code == 404
     assert lab.client.get(f"/api/learn-lookup/runs/{second}").status_code == 200
+
+
+def test_base_rate_warms_up_then_falls_and_the_notes_rate_is_constant(monkeypatch):
+    rates = []
+    real = arms.training_step
+
+    def spy(model, optimiser, inputs, targets, lr, grad_clip, *args, **kwargs):
+        rates.append(lr)
+        return real(model, optimiser, inputs, targets, lr, grad_clip, *args, **kwargs)
+
+    monkeypatch.setattr(arms, "training_step", spy)
+    recipe = arms.Recipe(**{**TINY.__dict__, "base_steps": 8, "base_warmup": 4})
+    compare(recipe, check_stop=lambda: None, stage=lambda *_: None)
+    base = rates[:8]
+    assert base[0] == recipe.base_rate / 4 and base[3] == recipe.base_rate
+    assert abs(base[-1] - recipe.base_rate / 10) < 1e-12 and base == sorted(base[:4]) + sorted(base[3:], reverse=True)[1:]
+    assert set(rates[8:8 + recipe.notes_steps]) == {recipe.scratch_rate}

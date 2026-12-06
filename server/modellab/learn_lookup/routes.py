@@ -6,9 +6,10 @@ only a POST to `/runs`, made when the person presses Run, starts training.
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from . import lesson
-from .runs import ARMS, MAX_LISTED, AFTER, BEFORE, STAGES, LearnLookupRuns, load, qwen_status, saved_runs
+from .runs import ARMS, MAX_LISTED, MAX_SEED, AFTER, BEFORE, STAGES, LearnLookupRuns, load, qwen_status, saved_runs
 from dataclasses import asdict
 
 router = APIRouter(prefix="/api/learn-lookup")
@@ -31,10 +32,17 @@ def overview(request: Request):
             "qwen": qwen_status(request.app.state.data_dir)}
 
 
+class StartRun(BaseModel):
+    """Which seed draws the models' first weights and their training windows (the practice text stays the same)."""
+
+    model_config = ConfigDict(extra="forbid")
+    seed: StrictInt = Field(default=0, ge=0, le=MAX_SEED)
+
+
 @router.post("/runs")
-def start(request: Request):
+def start(request: Request, body: StartRun | None = None):
     """Start one comparison: train the small models, ask every question, save the record."""
-    return JSONResponse(_runs(request).start(), status_code=202)
+    return JSONResponse(_runs(request).start(seed=(body or StartRun()).seed), status_code=202)
 
 
 @router.get("/jobs/{job_id}")

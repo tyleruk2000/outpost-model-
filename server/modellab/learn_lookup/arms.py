@@ -20,7 +20,8 @@ from modellab.knowledge.prompts import assemble_text
 from modellab.model.gpt import GPT, GPTConfig
 from modellab.model.sampling import generate
 from modellab.tokenisers.char import CharTokeniser
-from modellab.training.loop import GLOBAL_RNG_LOCK, get_batch, make_optimiser, training_step
+from modellab.training.schedule import lr_at
+from modellab.training.loop import GLOBAL_RNG_LOCK, batch_starts, get_batch, make_optimiser, training_step
 
 # How often a loss value is kept for the record's loss curve (every this many updates).
 LOSS_EVERY = 10
@@ -37,11 +38,17 @@ class Recipe:
     # answer, about 150), so most training windows that contain an answer also contain
     # the passage it was read from.
     block_size: int = 256
-    practice_items: int = 3000
+    practice_items: int = 20000
     practice_seed: int = 0
     base_steps: int = 1500
     base_batch: int = 16
     base_rate: float = 3e-3
+    # Start every base window at the start of a practice piece, so a window that holds an
+    # answer also holds the passage and question before it.
+    windows_at_pieces: bool = True
+    # The base's rate rises from 0 over this many updates, then falls along a cosine to a
+    # tenth of base_rate (training/schedule.py lr_at). The smaller late steps let it settle.
+    base_warmup: int = 100
     notes_steps: int = 150
     notes_batch: int = 8
     notes_rate: float = 1e-3
@@ -54,6 +61,9 @@ class Recipe:
     seed: int = 0
     passages: int = 1
     max_new_tokens: int = 24
+    # How many new passages the base is asked after its training, to measure whether it
+    # learned to read one (lesson.py reading_check).
+    reading_items: int = 60
 
     def shape(self, vocab_size: int) -> GPTConfig:
         """The model shape every arm shares."""
@@ -98,23 +108,35 @@ def parameters(model: GPT) -> int:
 
 
 def train(model: GPT, ids: list[int], *, steps: int, batch: int, rate: float, recipe: Recipe, seed: int,
-          window: int, check_stop: Callable[[], None], progress: Callable[[int], None]) -> dict:
+          window: int, check_stop: Callable[[], None], progress: Callable[[int], None],
+          starts: list[int] | None = None, warmup: int | None = None) -> dict:
     """Next-token training on `ids` for `steps` updates; returns what was measured.
 
     Each update reads `batch` random windows of `window` tokens and their targets,
     the same tokens shifted one place (training/loop.py get_batch), then takes one
-    AdamW step at a constant rate."""
+    AdamW step at a constant rate. With `starts`, every window begins at one of those
+    offsets (drawn at random), rather than anywhere in the text. With `warmup`, the
+    rate follows the lab's schedule (training/schedule.py lr_at): it rises from 0 over
+    `warmup` updates, then falls along a cosine to a tenth of `rate` by the last."""
     if len(ids) <= window:
         raise ValueError(f"The training text has {len(ids)} tokens; a window needs more than {window}.")
     data = torch.tensor(ids)  # (N,)
     generator = torch.Generator().manual_seed(seed)
+    allowed = None
+    if starts is not None:
+        allowed = torch.tensor([start for start in starts if start + window < len(ids)])  # (S,)
+        if not len(allowed):
+            raise ValueError(f"No window of {window} tokens fits after any of the given starts.")
     optimiser = make_optimiser(model, rate, recipe.weight_decay)
     model.train()
     losses, wall, cpu = [], time.perf_counter(), time.process_time()
     for step in range(1, steps + 1):
         check_stop()
-        inputs, targets = get_batch(data, batch, window, generator)  # (B, T), (B, T)
-        loss, _ = training_step(model, optimiser, inputs, targets, rate, recipe.grad_clip)
+        chosen = batch_starts(len(data), batch, window, generator) if allowed is None \
+            else allowed[torch.randint(0, len(allowed), (batch,), generator=generator)]  # (B,)
+        inputs, targets = get_batch(data, batch, window, generator, chosen)  # (B, T), (B, T)
+        now = rate if warmup is None else lr_at(step, base_lr=rate, warmup_steps=warmup, total_steps=steps)
+        loss, _ = training_step(model, optimiser, inputs, targets, now, recipe.grad_clip)
         if step % LOSS_EVERY == 0 or step in (1, steps):
             losses.append([step, loss])
         progress(step)

@@ -8,7 +8,7 @@ then asks again after the note changed (snapshot 2), and saves one record under
 """
 
 from collections import OrderedDict
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 import hashlib
 import platform
@@ -29,6 +29,7 @@ VERSION = 1
 MAX_RECORD_BYTES = 4 * 1024 * 1024
 MAX_LISTED = 50
 MAX_JOBS = 8
+MAX_SEED = 999
 PRACTICE_SAMPLE_CHARS = 1200
 
 # The arms, in the order the screen shows them. "Weights" says what the notes changed.
@@ -44,7 +45,7 @@ ARMS = {
 }
 BEFORE = ("scratch", "base", "trained", "retrieval")
 AFTER = ("trained", "retrieval", "retrained")
-STAGES = ("checking", "base", "scratch", "trained", "asking", "retrained", "asking_after", "saving")
+STAGES = ("checking", "base", "reading", "scratch", "trained", "asking", "retrained", "asking_after", "saving")
 
 
 class StopRequested(Exception):
@@ -122,12 +123,19 @@ def load(data_dir, run_id: str) -> dict:
 
 
 def summary(record: dict) -> dict:
-    """The list row for a saved record: when, and how many answers each arm got right."""
-    right = {}
-    for row in record["before"]:
-        counts = right.setdefault(row["arm"], {"right": 0, "wrong": 0, "unchecked": 0})
-        counts[row["check"]["verdict"]] += 1
-    return {"id": record["id"], "created_at": record["created_at"], "right": right,
+    """The list row for a saved record: when, its seed and threads, and how many answers each arm got right."""
+    def tally(rows):
+        right = {}
+        for row in rows:
+            counts = right.setdefault(row["arm"], {"right": 0, "wrong": 0, "unchecked": 0})
+            counts[row["check"]["verdict"]] += 1
+        return right
+    changed = next((row for row in record["after"] if row["arm"] == "retrieval" and row["kind"] == "changed"), None)
+    return {"id": record["id"], "created_at": record["created_at"], "right": tally(record["before"]),
+            "right_after": tally(record["after"]), "seed": record["recipe"]["seed"],
+            "threads": record["machine"]["torch_threads"],
+            "retrieval_after_changed": changed["check"]["verdict"] if changed else None,
+            "reading": {"right": record["reading_check"]["right"], "asked": record["reading_check"]["asked"]},
             "wall_ms": record["timing"]["wall_ms"]}
 
 
@@ -187,7 +195,14 @@ def compare(recipe: arms.Recipe, *, check_stop, stage) -> dict:
     """Train the arms and ask every question; returns the record without id or dates."""
     started = perf_counter()
     stage("checking")
-    practice = lesson.practice_text(seed=recipe.practice_seed, items=recipe.practice_items)
+    pieces = lesson.practice_pieces(seed=recipe.practice_seed, items=recipe.practice_items)
+    practice = "".join(pieces)
+    # Where each practice piece begins (one token per character), so that with
+    # `windows_at_pieces` every base window starts at the start of a piece.
+    offsets, at = [], 0
+    for piece in pieces:
+        offsets.append(at)
+        at += len(piece)
     notes = {1: lesson.notes_text(1), 2: lesson.notes_text(2)}
     leaks = {"practice": lesson.leaks(practice), "notes_1": lesson.leaks(notes[1]), "notes_2": lesson.leaks(notes[2])}
     if any(leaks.values()) or "Falcon" in practice:
@@ -202,8 +217,16 @@ def compare(recipe: arms.Recipe, *, check_stop, stage) -> dict:
     initial, _ = arms.weights_digest(base)
     base_training = arms.train(base, tok.encode(practice), steps=recipe.base_steps, batch=recipe.base_batch,
                                rate=recipe.base_rate, recipe=recipe, seed=recipe.seed, window=recipe.block_size, check_stop=check_stop,
-                               progress=lambda step: stage("base", step, recipe.base_steps))
+                               progress=lambda step: stage("base", step, recipe.base_steps),
+                               starts=offsets if recipe.windows_at_pieces else None, warmup=recipe.base_warmup)
     base_digest, _ = arms.weights_digest(base)
+
+    stage("reading")
+    reading = []
+    for item in lesson.reading_check(count=recipe.reading_items):
+        answer = arms.ask(base, tok, item["prompt"], recipe, check_stop)
+        reading.append({"prompt": item["prompt"], "expected": item["expected"], "output": answer["output"],
+                        "check": lesson.check_reading(item, answer["output"])})
 
     stage("scratch", 0, recipe.notes_steps)
     scratch = arms.new_model(recipe, vocab, recipe.seed + 1)
@@ -251,6 +274,9 @@ def compare(recipe: arms.Recipe, *, check_stop, stage) -> dict:
                    "scratch": _model_record(scratch, scratch_training, None),
                    "trained": _model_record(trained, trained_training, base_digest),
                    "retrained": _model_record(retrained, retrained_training, base_digest)},
+        "reading_check": {"asked": len(reading), "right": sum(row["check"]["verdict"] == "right" for row in reading),
+                          "by_chance": lesson.reading_chance(lesson.reading_check(count=recipe.reading_items)),
+                          "answers": reading},
         "base_unchanged": base_after == base_digest,
         "reindex_ms": index_ms,
         "before": before, "after": after,
@@ -286,12 +312,13 @@ class LearnLookupRuns:
             ids = [job_id for job_id, job in self._jobs.items() if job["state"] in ("running", "stopping")]
         return self.status(ids[-1]) if ids else None
 
-    def start(self) -> dict:
-        """Start a comparison in the background once it holds the work lease, or raise why not."""
+    def start(self, seed: int = 0) -> dict:
+        """Start a comparison with `seed` in the background once it holds the work lease, or raise why not."""
+        recipe = replace(self.recipe, seed=seed)
         job_id = uuid4().hex
         stop = threading.Event()
         admitted = threading.Event()
-        job = {"id": job_id, "state": "running", "stage": "checking", "done": None, "total": None,
+        job = {"id": job_id, "state": "running", "stage": "checking", "done": None, "total": None, "seed": seed,
                "started_at": _now(), "run_id": None, "error": None}
 
         def stage(name, done=None, total=None):
@@ -306,7 +333,7 @@ class LearnLookupRuns:
                 if stop.is_set():
                     raise StopRequested()
 
-            body = compare(self.recipe, check_stop=check, stage=stage)
+            body = compare(recipe, check_stop=check, stage=stage)
             record = {"version": VERSION, "id": job_id, "created_at": job["started_at"], **body}
             return save(self.data_dir, record)
 

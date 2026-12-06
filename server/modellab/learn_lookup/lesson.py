@@ -90,68 +90,159 @@ def leaks(text: str) -> list[str]:
 # names Falcon. It has three kinds of question, so the base practises each skill the
 # arms rely on: answering from what it has read before (no passage), answering from a
 # passage placed in its input, and answering "unknown" when neither holds the answer.
+#
+# Reading a passage is the skill arm D needs, so most pieces practise it, with many
+# made-up names, six kinds of fact, several wordings of each note and question, and
+# sometimes a second fact in the same note, so that copying the right value means
+# finding the fact the question asks about. The wordings of the two "asked in other
+# words" questions ("On what floor ...", "When does ...") are kept out, so those
+# questions stay new to every model.
 TEAMS = ("Heron", "Kestrel", "Osprey", "Wren", "Robin", "Swift", "Plover", "Merlin", "Curlew", "Lapwing",
          "Dunlin", "Gannet", "Puffin", "Sparrow", "Finch", "Linnet", "Thrush", "Starling", "Martin", "Swallow")
+# Names for passage questions besides the made-up ones: ordinary words and birds, so
+# that a real-sounding name such as Falcon's is also read from its passage. None is a
+# fixed team, and none is Falcon.
+OTHER_NAMES = ("Anchor", "Beacon", "Birch", "Cedar", "Comet", "Delta", "Ember", "Fern", "Glacier", "Granite",
+               "Harbour", "Hazel", "Iris", "Juniper", "Lantern", "Maple", "Meadow", "Nova", "Orbit", "Pebble",
+               "Quartz", "Ridge", "Saffron", "Summit", "Thistle", "Tundra", "Willow", "Cobalt", "Flint", "Garnet",
+               "Stork", "Ibis", "Egret", "Rook", "Jay", "Pipit", "Tern", "Shrike", "Bunting", "Nightjar",
+               "Grebe", "Avocet", "Godwit", "Fulmar", "Skua", "Siskin", "Twite", "Chough", "Bittern", "Redwing")
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
 _FILERS = ("operations", "facilities", "the office", "the rota team")
-_SYLLABLES = ("ka", "lo", "mi", "ren", "to", "vy", "sa", "dor", "pel", "qu", "zi", "bra", "fen", "gol", "har", "ix")
-_PRACTICE_QUESTIONS = (("How many servers does {n} have?", "servers"),
-                       ("Which floor is the {n} room on?", "floor"),
-                       ("Which day does the {n} team meet?", "day"))
-_PRACTICE_ABSENT = ("How many printers does {n} have?", "Which colour is the {n} door?")
+_SYLLABLES = ("ka", "lo", "mi", "ren", "to", "vy", "sa", "dor", "pel", "qu", "zi", "bra", "fen", "gol", "har", "ix",
+              "ne", "ost", "rul", "wen", "ca", "bel", "mor", "tis")
+# Each kind of fact: the ways a note states it, and the ways a question asks for it.
+_FACTS = {
+    "servers": (("{n} has {v} servers.", "There are {v} servers at {n}.", "{n} runs {v} servers."),
+                ("How many servers does {n} have?", "How many servers are at {n}?", "What number of servers does {n} run?")),
+    "floor": (("The {n} room is on floor {v}.", "The room for {n} is on floor {v}.", "Floor {v} holds the {n} room."),
+              ("Which floor is the {n} room on?", "What floor is the {n} room on?", "Which floor holds the {n} room?")),
+    "day": (("The {n} team meets on {v}.", "The {n} team meets every {v}.", "On {v} the {n} team meets."),
+            ("Which day does the {n} team meet?", "What day does the {n} team meet on?", "On which day does the {n} team meet?")),
+    "racks": (("{n} has {v} racks.", "There are {v} racks at {n}."),
+              ("How many racks does {n} have?", "How many racks are at {n}?")),
+    "laptops": (("{n} has {v} laptops.", "{n} keeps {v} laptops."),
+                ("How many laptops does {n} have?", "How many laptops does {n} keep?")),
+    "staff": (("{v} people work at {n}.", "{n} has {v} staff."),
+              ("How many people work at {n}?", "How many staff does {n} have?")),
+}
+_KEYS = tuple(_FACTS)
+_BEFORE = ("", "", "", "Reminder: ", "Agenda. ", "Note: ")
+_AFTER = ("\nFiled by {f}.", "\nFiled by {f}.", "\nBring the rota.", " Cables first.", "")
+_PRACTICE_ABSENT = ("How many printers does {n} have?", "Which colour is the {n} door?", "Who leads the {n} team?",
+                    "How many windows does {n} have?")
+
+
+def _values(key: str) -> list:
+    """Every value a fact of this kind can take. Floors from 1; counts from 2, so every
+    note reads as plain English ("2 racks")."""
+    return list(DAYS) if key == "day" else list(range(1 if key == "floor" else 2, 10))
 
 
 def _facts(r: random.Random) -> dict:
-    return {"servers": r.randint(1, 9), "floor": r.randint(1, 9), "day": r.choice(DAYS)}
+    return {key: r.choice(_values(key)) for key in _KEYS}
 
 
-def _sentence(name: str, facts: dict, key: str) -> str:
-    return {"servers": f"{name} has {facts['servers']} servers.",
-            "floor": f"The {name} room is on floor {facts['floor']}.",
-            "day": f"The {name} team meets on {facts['day']}."}[key]
+def _sentence(r: random.Random, name: str, facts: dict, key: str) -> str:
+    return r.choice(_FACTS[key][0]).format(n=name, v=facts[key])
 
 
-def _note(r: random.Random, name: str, facts: dict, key: str) -> str:
-    return _sentence(name, facts, key) + "\nFiled by " + r.choice(_FILERS) + "."
+def _note(r: random.Random, name: str, facts: dict, key: str, *, second: bool = False) -> str:
+    """A note stating `key` and, with `second`, one other fact about the same name."""
+    text = r.choice(_BEFORE) + _sentence(r, name, facts, key)
+    if second:
+        other = r.choice([item for item in _KEYS if item != key])
+        text = (text + " " + _sentence(r, name, facts, other)) if r.random() < 0.5 \
+            else (_sentence(r, name, facts, other) + " " + text)
+    return text + r.choice(_AFTER).format(f=r.choice(_FILERS))
 
 
 def _made_up_name(r: random.Random) -> str:
     return "".join(r.choice(_SYLLABLES) for _ in range(r.randint(2, 3))).capitalize()
 
 
-def practice_text(*, seed: int, items: int) -> str:
-    """The base model's training text: `items` practice pieces drawn with `seed`.
+def practice_pieces(*, seed: int, items: int) -> list[str]:
+    """The base model's training text as `items` practice pieces drawn with `seed`.
 
-    A quarter are questions about the twenty fixed teams with no passage, answered from
-    their notes, which are also in the text. Just under half put one note in the input
-    and ask about it; these use made-up team names and values, so the only way to answer
-    is to read the passage. About an eighth ask something no note says, answered
-    "unknown". The rest are the fixed teams' notes on their own."""
+    - About a sixth ask about the twenty fixed teams with no passage, answered from
+      their notes, which are also in the text.
+    - About three fifths put one note in the input and ask about it. These use made-up
+      names or other names that no other piece mentions, with values drawn afresh, so
+      the only way to answer is to read the passage. The answer is the value, then the
+      citation ("[1]").
+    - About an eighth ask something no note says, answered "unknown".
+    - The rest are the fixed teams' notes on their own."""
     r = random.Random(seed)
     world = {name: _facts(r) for name in TEAMS}
-    keys = [key for _, key in _PRACTICE_QUESTIONS]
     pieces = []
     for _ in range(items):
         name = r.choice(TEAMS)
         roll = r.random()
-        if roll < 0.25:
-            question, key = r.choice(_PRACTICE_QUESTIONS)
-            answer = world[name][key]
-            pieces.append(f"{INSTRUCTIONS}Q: {question.format(n=name)}\nA: {answer}\n")
-        elif roll < 0.7:
-            question, key = r.choice(_PRACTICE_QUESTIONS)
-            made_up = _made_up_name(r)
+        key = r.choice(_KEYS)
+        if roll < 0.15:
+            question = r.choice(_FACTS[key][1]).format(n=name)
+            pieces.append(f"{INSTRUCTIONS}Q: {question}\nA: {world[name][key]}\n")
+        elif roll < 0.75:
+            made_up = _made_up_name(r) if r.random() < 0.5 else r.choice(OTHER_NAMES)
             facts = _facts(r)
-            text, _ = assemble_text(question.format(n=made_up), [{"id": "p", "text": _note(r, made_up, facts, key)}])
+            question = r.choice(_FACTS[key][1]).format(n=made_up)
+            note = _note(r, made_up, facts, key, second=r.random() < 0.3)
+            text, _ = assemble_text(question, [{"id": "p", "text": note}])
             pieces.append(f"{text} {facts[key]} [1]\n")
-        elif roll < 0.82:
+        elif roll < 0.87:
             question = r.choice(_PRACTICE_ABSENT).format(n=name)
             if r.random() < 0.5:
-                passage = _note(r, name, world[name], r.choice(keys))
-                text, _ = assemble_text(question, [{"id": "p", "text": passage}])
+                text, _ = assemble_text(question, [{"id": "p", "text": _note(r, name, world[name], key)}])
             else:
                 text = f"{INSTRUCTIONS}Q: {question}\nA:"
             pieces.append(f"{text} unknown\n")
         else:
-            pieces.append(_note(r, name, world[name], r.choice(keys)) + "\n")
-    return "".join(pieces)
+            pieces.append(_note(r, name, world[name], key) + "\n")
+    return pieces
+
+
+def practice_text(*, seed: int, items: int) -> str:
+    """The practice pieces joined into one training text."""
+    return "".join(practice_pieces(seed=seed, items=items))
+
+
+
+# The base's reading check: new passages in the same shape as the Falcon notes and
+# questions, about names no practice piece mentions, each with its value in the passage.
+# How many the base answers right says whether it has learned to read a passage at all,
+# which arm D depends on.
+READING_NAMES = ("Eagle", "Hawk", "Owl", "Raven", "Crane", "Buzzard", "Harrier", "Goshawk", "Kittiwake", "Wagtail")
+READING_KEYS = ("servers", "floor", "day")
+_READING_CHECKS = {"servers": {"type": "number"}, "floor": {"type": "number"},
+                   "day": {"type": "names", "names": list(DAYS)}}
+
+
+def reading_check(*, count: int) -> list[dict]:
+    """`count` passage questions for the reading check, the same every time."""
+    r = random.Random(2026)
+    items = []
+    for index in range(count):
+        name = READING_NAMES[index % len(READING_NAMES)]
+        key = READING_KEYS[(index // len(READING_NAMES)) % len(READING_KEYS)]
+        facts = _facts(r)
+        note = _FACTS[key][0][0].format(n=name, v=facts[key]) + "\nFiled by " + r.choice(_FILERS) + "."
+        text, _ = assemble_text(_FACTS[key][1][0].format(n=name), [{"id": "p", "text": note}])
+        items.append({"name": name, "key": key, "prompt": text, "expected": str(facts[key])})
+    return items
+
+
+def check_reading(item: dict, output: str) -> dict:
+    """Check one reading-check answer with the same reading and checker as the lesson's questions."""
+    check = dict(_READING_CHECKS[item["key"]])
+    if check["type"] == "number":
+        check["number"] = int(item["expected"])
+    else:
+        check["name"] = item["expected"]
+    read = read_answer(output)
+    return {**check_answer({"check": check}, read), "read": read}
+
+
+def reading_chance(items: list[dict]) -> float:
+    """How many of `items` a model that ignored the passage would get right on average:
+    one in however many values each kind of fact can take."""
+    return sum(1 / len(_values(item["key"])) for item in items)
