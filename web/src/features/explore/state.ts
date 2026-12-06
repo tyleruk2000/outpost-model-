@@ -26,6 +26,40 @@ import type { RunInfo } from "../../api/types";
 export const SECTIONS = ["tokens", "embeddings", "attention", "layers", "neurons", "odds", "attribution", "surprise", "walkthrough", "step", "compare"] as const;
 export type Section = (typeof SECTIONS)[number];
 
+/**
+ * The panels grouped by the question each answers, in the order the page offers them:
+ * the panel index (`PanelIndex.tsx`) lists them so, Explore shows one at a time, and
+ * the previous and next panel follow this order.
+ */
+export const PANEL_QUESTIONS: { question: string; panels: Section[] }[] = [
+  { question: "What will it say next?", panels: ["odds", "step"] },
+  { question: "What does it read?", panels: ["tokens", "embeddings"] },
+  { question: "Where is it looking?", panels: ["attention", "layers"] },
+  { question: "Why did it say that?", panels: ["attribution", "neurons", "walkthrough"] },
+  { question: "How sure was it?", panels: ["surprise", "compare"] },
+];
+
+/** `panels` in the order of the questions. */
+export function panelOrder(panels: readonly Section[]): Section[] {
+  return PANEL_QUESTIONS.flatMap((group) => group.panels).filter((section) => panels.includes(section));
+}
+
+/**
+ * The panel Explore shows: the one the address names, if this model has it; else the
+ * one whose own settings the address carries (an older link to Compare, Surprise,
+ * Neurons or switched-off parts, made when every panel was on one long page); else the
+ * next-token odds, or the first panel this model has.
+ */
+export function shownPanel(params: ExploreParams, panels: readonly Section[]): Section {
+  const has = (section: Section) => panels.includes(section);
+  if (params.panel !== null && has(params.panel)) return params.panel;
+  if (params.run2 !== null && has("compare")) return "compare";
+  if ((params.ssrc !== null || params.stext !== null || params.scmp !== null) && has("surprise")) return "surprise";
+  if ((params.nlayer !== null || params.neuron !== null) && has("neurons")) return "neurons";
+  if (params.off !== null && has("attribution")) return "attribution";
+  return panelOrder(panels)[0] ?? "tokens";
+}
+
 export interface ExploreParams {
   run: string | null;
   step: number | null;

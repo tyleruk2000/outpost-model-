@@ -253,17 +253,30 @@ describe("Explore", () => {
     expectEveryControlExplained();
   });
 
-  it("keeps an index of every panel, and goes to and focuses the one chosen from it", async () => {
+  it("shows one panel at a time, the next-token odds first, and shows and focuses the one chosen from the index", async () => {
     const requests: InspectRequest[] = [];
     fakeFetch(routes(requests));
     renderAt("/explore");
     const index = await screen.findByRole("navigation", { name: "Panels on this page" });
-    expect(within(index).getByRole("button", { name: "Panels on this page: 11" })).toHaveAttribute("aria-expanded", "false");
+    expect(await screen.findByRole("region", { name: "Next-token odds" })).toBeVisible();
+    expect(within(index).getByRole("button", { name: "Panel 1 of 11: Next-token odds" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("region", { name: "Layers" })).not.toBeInTheDocument();
+    expect(requests.flatMap((request) => request.parts ?? [])).not.toContain("layers");
+    await userEvent.click(within(index).getByRole("link", { name: "Layers" }));
     const layers = await screen.findByRole("region", { name: "Layers" });
-    await userEvent.click(within(index).getByRole("button", { name: "Layers" }));
     expect(layers).toHaveFocus();
-    expect(within(index).getByRole("button", { name: "Layers" })).toHaveAttribute("aria-current", "location");
-    expect(within(index).getByRole("button", { name: "Panel 4 of 11: Layers" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Next-token odds" })).not.toBeInTheDocument();
+    expect(within(index).getByRole("link", { name: "Layers" })).toHaveAttribute("aria-current", "page");
+    expect(within(index).getByRole("button", { name: "Panel 6 of 11: Layers" })).toBeInTheDocument();
+    // Its neighbours are one action away, under it and by the arrow keys in the index.
+    const neighbours = screen.getByRole("navigation", { name: "Neighbouring panels" });
+    expect(within(neighbours).getByRole("link", { name: /Previous: Attention/ })).toBeInTheDocument();
+    await userEvent.click(within(neighbours).getByRole("link", { name: /Next: Which parts made the answer/ }));
+    expect(await screen.findByText(/No attribution or switching off for this model/)).toHaveFocus();
+    within(index).getByRole("link", { name: "Which parts made the answer" }).focus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(await screen.findByRole("region", { name: "Layers" })).toBeVisible();
+    expect(within(index).getByRole("link", { name: "Layers" })).toHaveFocus();
     // The chosen token stays in reach beside the index.
     expect(within(screen.getByRole("group", { name: "Chosen token" })).getByText("of", { exact: false })).toHaveTextContent("Token 3 of 3");
   });
@@ -282,6 +295,9 @@ describe("Explore", () => {
     fakeFetch(routes(requests));
     renderAt("/explore");
     const strip = await screen.findByRole("listbox", { name: "Tokens of the prompt" });
+    // Each panel asks for its parts when first shown; show the embeddings, attention and layers.
+    const index = await screen.findByRole("navigation", { name: "Panels on this page" });
+    for (const name of ["Embeddings", "Attention", "Layers"]) await userEvent.click(within(index).getByRole("link", { name }));
     await waitFor(() => expect(partsOf(requests, "odds")).toHaveLength(1));
     await waitFor(() => expect(partsOf(requests, "embeddings")).toHaveLength(1));
     expect(partsOf(requests, "odds")[0]?.position).toBe(2);
@@ -328,7 +344,7 @@ describe("Explore", () => {
   it("explains the stream and visible tokens for models with those switches off", async () => {
     const initial = run(NEW);
     fakeFetch(routes([], { "/api/runs": { body: [{ ...initial, config: { ...initial.config, use_residual: false, use_causal_mask: false } }] } }));
-    renderAt("/explore");
+    renderAt("/explore?panel=layers");
     const title = await screen.findByRole("heading", { name: "The residual stream, block by block" });
     const help = title.closest("aside")!;
     expect(help).toHaveTextContent("With residual connections off, the attention output replaces the stream");
@@ -340,12 +356,16 @@ describe("Explore", () => {
     const requests: InspectRequest[] = [];
     fakeFetch(routes(requests, { "/api/kinds": { body: [kind(["tokens", "attention"])] } }));
     renderAt("/explore");
+    // With no odds, it opens on the first panel the model has.
+    expect(await screen.findByRole("region", { name: "Tokens" })).toBeInTheDocument();
+    const index = screen.getByRole("navigation", { name: "Panels on this page" });
+    await userEvent.click(within(index).getByRole("link", { name: "Attention" }));
     expect(await screen.findByRole("region", { name: "Attention" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Tokens" })).toBeInTheDocument();
     await waitFor(() => expect(partsOf(requests, "attention_row")).toHaveLength(1));
-    expect(screen.queryByRole("region", { name: "Embeddings" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Layers" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Next-token odds" })).not.toBeInTheDocument();
+    for (const name of ["Embeddings", "Layers", "Next-token odds", "Step through", "Compare"]) {
+      expect(within(index).queryByRole("link", { name })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
+    }
     expect(requests.flatMap((request) => request.parts ?? [])).not.toContain("odds");
     expect(requests.flatMap((request) => request.parts ?? [])).not.toContain("embeddings");
     expect(requests.flatMap((request) => request.parts ?? [])).not.toContain("layers");
@@ -353,7 +373,7 @@ describe("Explore", () => {
 
   it("notes a prompt cut to the context, and unknown tokens", async () => {
     fakeFetch(routes([], { "POST /api/inspect": inspectRoute([], { truncated: true, unknown: [1] }) }));
-    renderAt("/explore");
+    renderAt("/explore?panel=tokens");
     const tokens = await screen.findByRole("region", { name: "Tokens" });
     await waitFor(() => expect(tokens).toHaveTextContent("longer than the model's context of 8 tokens"));
     expect(tokens).toHaveTextContent("1 token is the unknown token");
@@ -365,6 +385,8 @@ describe("Explore", () => {
     const requests: InspectRequest[] = [];
     fakeFetch(routes(requests));
     renderAt("/explore");
+    const index = await screen.findByRole("navigation", { name: "Panels on this page" });
+    for (const name of ["Embeddings", "Attention", "Layers", "Next-token odds"]) await userEvent.click(within(index).getByRole("link", { name }));
     const odds = await screen.findByRole("region", { name: "Next-token odds" });
     await waitFor(() => expect(partsOf(requests, "odds")).toHaveLength(1));
     await waitFor(() => expect(partsOf(requests, "layers")).toHaveLength(1));
@@ -390,7 +412,7 @@ describe("Explore", () => {
       return answer;
     };
     fakeFetch(routes(requests, { "POST /api/inspect": withoutPositions }));
-    renderAt("/explore");
+    renderAt("/explore?panel=embeddings");
     const panel = await screen.findByRole("region", { name: "Embeddings" });
     expect(await within(panel).findByText(/This model has no learned position table/)).toBeInTheDocument();
     expect(within(panel).queryByRole("alert")).toBeNull();
@@ -406,8 +428,9 @@ describe("Explore", () => {
       "/api/kinds": { body: [dummy] },
       "POST /api/inspect": inspectRoute([], { arch: { ...ARCH, kind: dummy.id } }),
     }));
-    renderAt(`/explore?run=${NEW}`);
+    renderAt(`/explore?run=${NEW}&panel=tokens`);
     for (const name of ["Tokens", "Embeddings"]) {
+      if (name === "Embeddings") await userEvent.click(within(screen.getByRole("navigation", { name: "Panels on this page" })).getByRole("link", { name }));
       const region = within(await screen.findByRole("region", { name }));
       expect(await region.findByText(/Python program.*hand-written GPT/)).toBeInTheDocument();
       expect(region.queryByRole("button", { name: /Reproduce/ })).toBeNull();
@@ -418,7 +441,7 @@ describe("Explore", () => {
   it("opens one head's whole pattern when its cell is clicked", async () => {
     const requests: InspectRequest[] = [];
     fakeFetch(routes(requests));
-    renderAt("/explore");
+    renderAt("/explore?panel=attention");
     const attention = await screen.findByRole("region", { name: "Attention" });
     const head = await within(attention).findByRole("button", { name: /Layer 2, head 1/ });
     expect(within(attention).getByRole("link", { name: "Transformer Explainer" })).toBeInTheDocument();
@@ -445,7 +468,7 @@ describe("Explore", () => {
         return response;
       },
     }));
-    renderAt("/explore?text=Hi!&pos=0");
+    renderAt("/explore?text=Hi!&pos=0&panel=attention");
     const attention = await screen.findByRole("region", { name: "Attention" });
     const head = await within(attention).findByRole("button", { name: /Layer 1, head 1/ });
     const overlay = attention.querySelector(".attn-tokens");
@@ -502,7 +525,7 @@ describe("Explore", () => {
     // Were the text above the grid to change, the grid would move under the pointer,
     // the pointer would leave the head, and the page would flicker without end.
     fakeFetch(routes([]));
-    renderAt("/explore");
+    renderAt("/explore?panel=attention");
     const attention = await screen.findByRole("region", { name: "Attention" });
     await userEvent.click(await within(attention).findByRole("button", { name: /Layer 2, head 1/ }));
     await within(attention).findByRole("group", { name: /Layer 2, head 1: every token's attention/ });
@@ -544,10 +567,10 @@ describe("Explore", () => {
   it("asks for a head's whole pattern only once a head is opened", async () => {
     const requests: InspectRequest[] = [];
     fakeFetch(routes(requests));
-    renderAt("/explore");
+    renderAt("/explore?panel=attention");
     const attention = await screen.findByRole("region", { name: "Attention" });
     const head = await within(attention).findByRole("button", { name: /Layer 1, head 2/ });
-    await waitFor(() => expect(partsOf(requests, "odds")).toHaveLength(1));
+    await waitFor(() => expect(partsOf(requests, "attention_row")).toHaveLength(1));
     await userEvent.hover(head);
     expect(partsOf(requests, "attention_layer")).toHaveLength(0);
     await userEvent.click(head);
@@ -562,7 +585,7 @@ describe("Explore", () => {
         return { body: { name: "attention_row", code: "print(row)", expects: "Prints the attention weights." } };
       },
     }));
-    renderAt(`/explore?run=${NEW}&text=Hi!&pos=1`);
+    renderAt(`/explore?run=${NEW}&text=Hi!&pos=1&panel=attention`);
     const region = await screen.findByRole("region", { name: "Attention" });
     await userEvent.click(await within(region).findByRole("button", { name: /Layer 2, head 2/ }));
     expect(requests).toHaveLength(0);
@@ -572,7 +595,7 @@ describe("Explore", () => {
 
   it("traces the final answer's rank and probability through every stage", async () => {
     fakeFetch(routes([]));
-    renderAt("/explore");
+    renderAt("/explore?panel=layers");
     const layers = await screen.findByRole("region", { name: "Layers" });
     const table = await within(layers).findByRole("table");
     const rows = within(table).getAllByRole("row").slice(1);
@@ -624,10 +647,9 @@ describe("Explore", () => {
 
     it("says why, in its place, for a kind without it", async () => {
       fakeFetch(routes([]));
-      renderAt("/explore");
-      expect(await screen.findByRole("heading", { name: "Attention" })).toBeInTheDocument();
+      renderAt("/explore?panel=walkthrough");
+      expect(await screen.findByText(`No walkthrough for this model: ${NO_WALKTHROUGH}`)).toHaveAttribute("data-section", "walkthrough");
       expect(screen.queryByRole("heading", { name: "Walkthrough" })).not.toBeInTheDocument();
-      expect(screen.getByText(`No walkthrough for this model: ${NO_WALKTHROUGH}`)).toHaveAttribute("data-section", "walkthrough");
     });
 
     it("follows the chosen token when the model offers it, asking with the prompt's ids", async () => {
@@ -642,7 +664,7 @@ describe("Explore", () => {
           },
         }),
       );
-      renderAt("/explore");
+      renderAt("/explore?panel=walkthrough");
       expect(await screen.findByRole("heading", { name: "Walkthrough" })).toBeInTheDocument();
       expect(await screen.findByTestId("walk-current")).toHaveAttribute("data-step", "tok_emb");
       expect(traces).toEqual([{ run_id: NEW, step: 200, ids: [1, 2, 3], position: 2, head: 0 }]);
@@ -655,7 +677,7 @@ describe("Explore", () => {
           "POST /api/inspect": inspectRoute([], { arch: { ...ARCH, abilities: [], unavailable: { walkthrough: "This model cannot be followed step by step." }, has_mlp: true } }),
         }),
       );
-      renderAt("/explore");
+      renderAt("/explore?panel=walkthrough");
       expect(await screen.findByText("No walkthrough for this model: This model cannot be followed step by step.")).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "Walkthrough" })).not.toBeInTheDocument();
     });

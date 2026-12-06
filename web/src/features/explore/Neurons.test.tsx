@@ -132,6 +132,11 @@ function Address() {
   return <output data-testid="address">{location.search}</output>;
 }
 
+/** Explore shows one panel at a time: this file's panel, unless the address names another. */
+function withPanel(path: string): string {
+  return path.includes("panel=") ? path : `${path}${path.includes("?") ? "&" : "?"}panel=neurons`;
+}
+
 function renderAt(path: string) {
   return renderWithApp(
     <Routes>
@@ -145,7 +150,7 @@ function renderAt(path: string) {
         }
       />
     </Routes>,
-    { path },
+    { path: withPanel(path) },
   );
 }
 

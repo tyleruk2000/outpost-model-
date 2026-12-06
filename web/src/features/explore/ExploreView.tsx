@@ -1,7 +1,11 @@
 /**
  * One checkpoint, one prompt: the pickers and the prompt box, the prompt's tokens with
- * one chosen, the "you are here" pipeline, and the panels in the order data flows
- * through the model, as many as the model's kind lists, then Step through and Compare.
+ * one chosen, the "you are here" pipeline, then the panel index (the panels grouped by
+ * the question each answers, as many as the model's kind lists) beside one panel at a
+ * time. The panel shown is `panel=` in the address (`shownPanel`), so every link to a
+ * panel still lands on it. A panel is drawn, and asks the server for its numbers, the
+ * first time it is shown; one shown before stays drawn but hidden, so Step through's
+ * written tokens and a panel's own choices survive a visit to another panel.
  *
  * Choosing a generated token in Step through makes it the *moment* every panel shows:
  * the prompt and the generated text up to that token, with that token chosen. The
@@ -10,7 +14,7 @@
  */
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { AblationMode, ArchInfo, RunInfo, SwitchedOff, Token } from "../../api/types";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
@@ -29,11 +33,11 @@ import { LayersPanel } from "./LayersPanel";
 import { Neurons } from "./Neurons";
 import { OddsPanel } from "./OddsPanel";
 import { Panel, type StageProps, sectionId } from "./Panel";
-import { PanelIndex } from "./PanelIndex";
+import { PanelIndex, PanelNeighbours } from "./PanelIndex";
 import { ChosenToken, Pipeline } from "./Pipeline";
 import { PromptForm } from "./PromptForm";
 import { encodeQuery, type PromptInputs, promptQuery, vocabQuery } from "./queries";
-import { chooseStep, defaultPrompt, type ExploreParams, SECTIONS, type Section, writeParams } from "./state";
+import { chooseStep, defaultPrompt, type ExploreParams, panelOrder, SECTIONS, type Section, shownPanel, writeParams } from "./state";
 import { type Moment, STEP_LEDE, STEP_TOPICS, StepThrough } from "./StepThrough";
 import { Surprise } from "./Surprise";
 import { DamagedBanner } from "./SwitchOff";
@@ -63,42 +67,6 @@ export function alignMarks(shown: Token[], moment: Moment): Record<number, Token
     if (index >= 0) marks[index] = mark;
   }
   return marks;
-}
-
-function scrollToSection(section: Section): void {
-  document.getElementById(sectionId(section))?.scrollIntoView?.({ block: "start" });
-}
-
-/** Go to a panel the person chose: scroll it to the top and move focus to it, so the keyboard carries on from there. */
-function goToSection(section: Section): void {
-  const element = document.getElementById(sectionId(section));
-  scrollToSection(section);
-  element?.focus({ preventScroll: true });
-}
-
-/** The panel nearest the top of the window as the page scrolls, for the pipeline to mark. */
-function useSectionInView(enabled: boolean, onChange: (section: Section) => void): void {
-  const callback = useRef(onChange);
-  callback.current = onChange;
-  useEffect(() => {
-    if (!enabled || typeof IntersectionObserver === "undefined") return;
-    const visible = new Map<Element, boolean>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) visible.set(entry.target, entry.isIntersecting);
-        // The first panel, in page order, that crosses the band under the sticky header.
-        for (const element of document.querySelectorAll("[data-section]")) {
-          if (visible.get(element)) {
-            callback.current(element.getAttribute("data-section") as Section);
-            return;
-          }
-        }
-      },
-      { rootMargin: "-20% 0px -60% 0px" },
-    );
-    for (const element of document.querySelectorAll("[data-section]")) observer.observe(element);
-    return () => observer.disconnect();
-  }, [enabled]);
 }
 
 /** Why a model has no walkthrough when it gives no reason of its own. */
@@ -177,29 +145,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   const setOff = (next: SwitchedOff[]) => update({ off: formatOff(next) || null }, true);
   const setMode = (next: AblationMode) => update({ mode: next === "mean" ? "mean" : null }, true);
 
-  const [current, setCurrent] = useState<Section | null>(params.panel);
   const ready = prompt.isSuccess && !prompt.isPlaceholderData;
-  useSectionInView(ready, setCurrent);
-
-  // A link to a panel scrolls to it once the panels are there, and again while the
-  // panels above it fill in and push it down, until the person scrolls for themselves.
-  const scrolled = useRef(false);
-  useEffect(() => {
-    if (!ready || scrolled.current || params.panel === null) return;
-    scrolled.current = true;
-    const panel = params.panel;
-    scrollToSection(panel);
-    const timers = [400, 1000, 2000].map((ms) => setTimeout(() => scrollToSection(panel), ms));
-    const stop = () => {
-      for (const timer of timers) clearTimeout(timer);
-    };
-    const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
-    for (const name of events) window.addEventListener(name, stop, { once: true, passive: true });
-    return () => {
-      stop();
-      for (const name of events) window.removeEventListener(name, stop);
-    };
-  }, [ready, params.panel]);
 
   const kind = kinds.data?.find((one) => one.id === run.kind);
   // The Walkthrough is an ability (the hand-written GPT's), not one of a kind's panels:
@@ -208,6 +154,36 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   // So are Surprise and Neurons.
   const abilityPanels: Section[] = ["walkthrough", "attribution", "surprise", "neurons"];
   const panels = SECTIONS.filter((section) => abilityPanels.includes(section) || kind?.explore_panels.includes(section));
+  const current = shownPanel(params, panels);
+  // Every panel shown so far stays drawn (hidden when another is shown), so its state lives on.
+  const [visited, setVisited] = useState<Section[]>([]);
+  if (kind && !visited.includes(current)) setVisited([...visited, current]);
+  const drawn = (section: Section) => section === current || visited.includes(section);
+  const hrefFor = (section: Section) => `?${writeParams(search, { panel: section })}`;
+  // Focus moves to a panel chosen from the index once it is drawn, before paint.
+  const focusPanel = useRef<Section | null>(null);
+  const go = (section: Section, how: "choose" | "step" = "choose") => {
+    focusPanel.current = how === "choose" ? section : null;
+    update({ panel: section }, true);
+  };
+  useLayoutEffect(() => {
+    const wanted = focusPanel.current;
+    if (wanted === null || wanted !== current) return;
+    const element = document.getElementById(sectionId(wanted));
+    if (!element) return;
+    focusPanel.current = null;
+    element.focus({ preventScroll: true });
+    element.scrollIntoView?.({ block: "start" });
+  });
+  // A link to a panel brings it into view once it is drawn, without taking focus.
+  const linked = useRef(params.panel !== null);
+  useLayoutEffect(() => {
+    if (!linked.current || !ready) return;
+    const element = document.getElementById(sectionId(current));
+    if (!element) return;
+    linked.current = false;
+    element.scrollIntoView?.({ block: "start" });
+  });
   // The Neurons panel opening a block's MLP in the walkthrough: a new nonce each time it asks.
   const [openMlp, setOpenMlp] = useState<{ layer: number; nonce: number } | null>(null);
   const pickers = (
@@ -248,29 +224,31 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   const position = params.pos !== null && params.pos < T ? params.pos : T - 1;
   const choose = (next: number) => update({ pos: Math.max(0, Math.min(T - 1, next)) }, true);
 
-  let body;
-  if (choosingPrompt || prompt.isPending) body = <Loading label="Running the prompt through the model" />;
-  else if (prompt.isError) body = <ErrorState error={prompt.error} retry={() => void prompt.refetch()} />;
-  else if (kinds.isPending) body = <Loading label="Loading what this model can show" />;
-  else if (kinds.isError) body = <ErrorState error={kinds.error} retry={() => void kinds.refetch()} />;
+  /** Which panel each of the model's stages is: drawn once shown, hidden when another is shown. */
+  const keep = (section: Section, element: ReactNode) =>
+    drawn(section) ? <div key={section} className="explore-stage__panel" hidden={section !== current}>{element}</div> : null;
+
+  let top: ReactNode = null;
+  let stageBody: ReactNode;
+  let chosen: ReactNode = null;
+  if (choosingPrompt || prompt.isPending) stageBody = <Loading label="Running the prompt through the model" />;
+  else if (prompt.isError) stageBody = <ErrorState error={prompt.error} retry={() => void prompt.refetch()} />;
+  else if (kinds.isPending) stageBody = <Loading label="Loading what this model can show" />;
+  else if (kinds.isError) stageBody = <ErrorState error={kinds.error} retry={() => void kinds.refetch()} />;
   else {
     const result = prompt.data;
     const marks: Record<number, TokenMark> = {};
     if (moment) Object.assign(marks, alignMarks(result.tokens, moment));
     for (const index of result.unknown) marks[index] = "unknown";
-    const go = (section: Section) => {
-      setCurrent(section);
-      update({ panel: section }, true);
-      goToSection(section);
-    };
     const shared = { inputs, position, result, onSelectPosition: choose };
-    body = (
+    chosen = <ChosenToken tokens={result.tokens} position={position} onSelectPosition={choose} />;
+    top = (
       <>
         <div className={ready ? "explore-strip" : "explore-strip explore-strip--stale"} aria-busy={!ready}>
           {moment ? (
             <p className="explore-strip__moment">
               <span>
-                The prompt and the text generated up to step <span className="num">{moment.step + 1}</span> of Step through, as every panel below sees it.
+                The prompt and the text generated up to step <span className="num">{moment.step + 1}</span> of Step through, as every panel sees it.
               </span>
               <button type="button" className="button button--small" data-no-explain="view" onClick={() => setMoment(null)}>
                 Back to the prompt
@@ -279,10 +257,73 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
           ) : null}
           <TokenStrip tokens={result.tokens} marks={marks} selected={position} onSelect={choose} explain="explore.prompt.token" label="Tokens of the prompt" />
         </div>
-        <Pipeline arch={result.arch} panels={panels} current={current} onGo={go} />
-        <PanelIndex panels={panels} current={current} onGo={go}>
-          <ChosenToken tokens={result.tokens} position={position} onSelectPosition={choose} />
-        </PanelIndex>
+        <Pipeline arch={result.arch} panels={panels} current={current} onGo={(section) => go(section)} />
+      </>
+    );
+    const regular: Partial<Record<Section, ReactNode>> = ready ? {
+      tokens: panels.includes("tokens") ? <TokensPanel {...shared} tokeniserId={typeof run.config.tokeniser_id === "string" ? run.config.tokeniser_id : null} /> : null,
+      embeddings: panels.includes("embeddings") ? <EmbeddingsPanel {...shared} /> : null,
+      attention: panels.includes("attention") ? <AttentionPanel {...shared} run={run} /> : null,
+      layers: panels.includes("layers") ? <LayersPanel {...shared} /> : null,
+      neurons: result.arch.abilities?.includes("neurons") ? (
+        <Neurons
+          {...shared}
+          run={run}
+          arch={result.arch}
+          params={params}
+          update={update}
+          onOpenWalkthrough={
+            result.arch.abilities.includes("walkthrough")
+              ? (layer) => {
+                  setOpenMlp((last) => ({ layer, nonce: (last?.nonce ?? 0) + 1 }));
+                  go("walkthrough");
+                }
+              : undefined
+          }
+        />
+      ) : (
+        <p className="section__note" data-section="neurons" id={sectionId("neurons")} tabIndex={-1}>
+          No neurons panel for this model: {result.arch.unavailable?.neurons ?? NO_NEURONS}
+        </p>
+      ),
+      odds: panels.includes("odds") ? <OddsPanel {...shared} ablation={ablation} /> : null,
+      attribution: switching ? (
+        <Attribution
+          {...shared}
+          arch={result.arch}
+          positions={run.config.use_position !== false}
+          off={off}
+          mode={mode}
+          ablation={ablation}
+          onChangeOff={setOff}
+          onMode={setMode}
+        />
+      ) : (
+        <p className="section__note" data-section="attribution" id={sectionId("attribution")} tabIndex={-1}>
+          No attribution or switching off for this model: {result.arch.unavailable?.components ?? NO_COMPONENTS}
+        </p>
+      ),
+      surprise: result.arch.abilities?.includes("surprise") ? (
+        <Surprise
+          run={run}
+          runs={runs}
+          step={step}
+          promptText={inputs.text}
+          promptIds={inputs.ids ?? null}
+          vocabSize={result.arch.vocab_size}
+          blockSize={result.arch.block_size}
+          params={params}
+          update={update}
+        />
+      ) : (
+        <p className="section__note" data-section="surprise" id={sectionId("surprise")} tabIndex={-1}>
+          No surprise panel for this model: {result.arch.unavailable?.surprise ?? NO_SURPRISE}
+        </p>
+      ),
+      walkthrough: panels.includes("walkthrough") ? <WalkthroughSection {...shared} untied={run.config.tie_weights === false} openMlp={openMlp} /> : null,
+    } : {};
+    stageBody = (
+      <>
         {ablation && ready ? (
           <DamagedBanner inputs={inputs} position={position} ablation={ablation} notes={offNotes} onPutBack={() => setOff([])} />
         ) : null}
@@ -291,72 +332,8 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
             {offNotes.map((note) => <p key={note}>{note}</p>)}
           </div>
         ) : null}
-        {!ready ? (
-          <Loading label="Running the new prompt" />
-        ) : (
-          <>
-            {panels.includes("tokens") ? <TokensPanel {...shared} tokeniserId={typeof run.config.tokeniser_id === "string" ? run.config.tokeniser_id : null} /> : null}
-            {panels.includes("embeddings") ? <EmbeddingsPanel {...shared} /> : null}
-            {panels.includes("attention") ? <AttentionPanel {...shared} run={run} /> : null}
-            {panels.includes("layers") ? <LayersPanel {...shared} /> : null}
-            {result.arch.abilities?.includes("neurons") ? (
-              <Neurons
-                {...shared}
-                run={run}
-                arch={result.arch}
-                params={params}
-                update={update}
-                onOpenWalkthrough={
-                  result.arch.abilities.includes("walkthrough")
-                    ? (layer) => {
-                        setOpenMlp((last) => ({ layer, nonce: (last?.nonce ?? 0) + 1 }));
-                        go("walkthrough");
-                      }
-                    : undefined
-                }
-              />
-            ) : (
-              <p className="section__note" data-section="neurons" id={sectionId("neurons")} tabIndex={-1}>
-                No neurons panel for this model: {result.arch.unavailable?.neurons ?? NO_NEURONS}
-              </p>
-            )}
-            {panels.includes("odds") ? <OddsPanel {...shared} ablation={ablation} /> : null}
-            {switching ? (
-              <Attribution
-                {...shared}
-                arch={result.arch}
-                positions={run.config.use_position !== false}
-                off={off}
-                mode={mode}
-                ablation={ablation}
-                onChangeOff={setOff}
-                onMode={setMode}
-              />
-            ) : (
-              <p className="section__note" data-section="attribution" id={sectionId("attribution")} tabIndex={-1}>
-                No attribution or switching off for this model: {result.arch.unavailable?.components ?? NO_COMPONENTS}
-              </p>
-            )}
-            {result.arch.abilities?.includes("surprise") ? (
-              <Surprise
-                run={run}
-                runs={runs}
-                step={step}
-                promptText={inputs.text}
-                promptIds={inputs.ids ?? null}
-                vocabSize={result.arch.vocab_size}
-                blockSize={result.arch.block_size}
-                params={params}
-                update={update}
-              />
-            ) : (
-              <p className="section__note" data-section="surprise" id={sectionId("surprise")} tabIndex={-1}>
-                No surprise panel for this model: {result.arch.unavailable?.surprise ?? NO_SURPRISE}
-              </p>
-            )}
-            {panels.includes("walkthrough") ? <WalkthroughSection {...shared} untied={run.config.tie_weights === false} openMlp={openMlp} /> : null}
-          </>
-        )}
+        {!ready && current !== "step" ? <Loading label="Running the new prompt" /> : null}
+        {ready ? panelOrder(panels).filter((section) => section !== "step" && section !== "compare").map((section) => keep(section, regular[section])) : null}
       </>
     );
   }
@@ -405,9 +382,20 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
         {pickers}
         {form}
       </div>
-      {body}
-      {stepThrough ?? stepWaiting}
-      {compare}
+      {top}
+      <div className="explore-layout">
+        {kind ? (
+          <PanelIndex panels={panels} current={current} hrefFor={hrefFor} onGo={go}>
+            {chosen}
+          </PanelIndex>
+        ) : null}
+        <div className="explore-stage">
+          {stageBody}
+          {keep("step", stepThrough ?? stepWaiting)}
+          {keep("compare", compare)}
+          {kind ? <PanelNeighbours panels={panels} current={current} hrefFor={hrefFor} onGo={go} /> : null}
+        </div>
+      </div>
     </div>
   );
 }

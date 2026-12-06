@@ -1,6 +1,14 @@
 import { expect, type Locator, type Page, type Request, type Response, type Route, type TestInfo, test as base } from "@playwright/test";
 import type { ChatApiCompletion, ChatEvent, ChatRequest, DoneEvent, ExperimentRecord, GenStep, InspectResult, NeuronCalculation, OneStepResult, PromptEvent, RunInfo, RunLosses, SurpriseResult, TraceResult } from "../web/src/api/types";
 
+/** Explore shows one panel at a time: show another from its panel index, folded into a button on a phone. */
+async function showExplorePanel(page: Page, name: string) {
+  const index = page.getByRole("navigation", { name: "Panels on this page" });
+  const toggle = index.getByRole("button", { expanded: false });
+  if (await toggle.isVisible()) await toggle.press("Enter");
+  await index.getByRole("link", { name, exact: true }).press("Enter");
+}
+
 const test = base.extend<{ localTraffic: void }>({
   localTraffic: [async ({ context, page, baseURL }, use) => {
     const origin = new URL(baseURL!).origin;
@@ -207,8 +215,10 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
 
   await test.step("walk three stages, switch off one head and see real changed odds", async () => {
     await page.goto("/runs/" + baselineId);
-    const traced = responseAt(page, "/api/inspect/trace");
     await page.getByRole("link", { name: "Open step 6 in Explore" }).click();
+    // Explore opens on the next-token odds; the walkthrough reads its trace when shown.
+    const traced = responseAt(page, "/api/inspect/trace");
+    await showExplorePanel(page, "Walkthrough");
     const traceResponse = await traced;
     expect(traceResponse.ok()).toBeTruthy();
     expect(traceResponse.request().postDataJSON()).toMatchObject({ run_id: baselineId, step: finalStep });
@@ -225,6 +235,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
     }
     await capture(info, current, "walkthrough-desktop");
 
+    await showExplorePanel(page, "Which parts made the answer");
     const changed = responseAt(page, "/api/inspect", "POST", response => !!response.request().postDataJSON()?.ablation);
     const switches = page.getByRole("table", { name: "Parts to switch off" });
     const head = switches.getByRole("button", { name: "Switch off layer 1, head 1, now on" });
@@ -242,11 +253,13 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
       return before !== undefined && Math.abs(candidate.prob - before) > 1e-7;
     })).toBe(true);
     await expect(page.getByRole("list", { name: "Switched off", exact: true })).toContainText(/Layer 1, head 1/i);
+    await showExplorePanel(page, "Next-token odds");
     const odds = page.getByRole("region", { name: "Next-token odds", exact: true });
     await expect(odds.getByLabel(/^Switched off against the whole model, after/)).toBeVisible();
   });
 
   await test.step("score a real passage in Surprise and read its token probabilities", async () => {
+    await showExplorePanel(page, "Surprise");
     const surprise = page.getByRole("region", { name: "Surprise", exact: true });
     const passage = "The stones shine after the rain.";
     await surprise.getByRole("textbox").fill(passage);

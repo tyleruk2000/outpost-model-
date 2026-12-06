@@ -161,6 +161,16 @@ function Address() {
   return <output data-testid="address">{location.search}</output>;
 }
 
+/** Explore shows one panel at a time: this file's panel, unless the address names another. */
+function withPanel(path: string): string {
+  return path.includes("panel=") ? path : `${path}${path.includes("?") ? "&" : "?"}panel=attribution`;
+}
+
+/** Shows another panel from the index, as a person would. */
+async function showPanel(name: string) {
+  await userEvent.click(within(screen.getByRole("navigation", { name: "Panels on this page" })).getByRole("link", { name }));
+}
+
 function renderAt(path: string) {
   return renderWithApp(
     <Routes>
@@ -174,7 +184,7 @@ function renderAt(path: string) {
         }
       />
     </Routes>,
-    { path },
+    { path: withPanel(path) },
   );
 }
 
@@ -260,6 +270,7 @@ describe("Attribution and switching off", () => {
     await waitFor(() => expect(damagedOdds(recorded).length).toBeGreaterThan(0));
     expect(damagedOdds(recorded)[0]?.ablation).toEqual({ components: [{ kind: "head", layer: 0, head: 1 }], mode: "zero" });
 
+    await showPanel("Next-token odds");
     const odds = screen.getByRole("region", { name: "Next-token odds" });
     expect(await within(odds).findByText(/the whole model's top token "a" went from 50% to at most 15%, no longer among the 3 likeliest/)).toBeInTheDocument();
     expect(within(odds).getByText(/The damaged model's top token is now "b", at 60%/)).toBeInTheDocument();
@@ -293,10 +304,13 @@ describe("Attribution and switching off", () => {
       return response;
     } }));
     renderAt(`/explore?run=${NEW}&off=${heads.concat(mlps).join(",")}`);
-    const grid = within(await switchGrid());
-    const odds = screen.getByRole("region", { name: "Next-token odds" });
+    await switchGrid();
+    await showPanel("Next-token odds");
+    const odds = await screen.findByRole("region", { name: "Next-token odds" });
     const note = screen.getByText(/201 parts are chosen.*nothing is switched off/);
     expect(note.compareDocumentPosition(odds) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await showPanel("Which parts made the answer");
+    const grid = within(await switchGrid());
     const head = grid.getByRole("button", { name: /^Switch off layer 1, head 1,/ });
     expect(head).toHaveAccessibleName(/selected, still on/);
     expect(head).toHaveTextContent("Selected");
@@ -432,7 +446,7 @@ describe("Attribution and switching off", () => {
   it("writes Step through from the damaged model", async () => {
     const recorded = recorder();
     fakeFetch(routes(recorded));
-    renderAt(`/explore?run=${NEW}&off=h0.0&mode=mean`);
+    renderAt(`/explore?run=${NEW}&off=h0.0&mode=mean&panel=step`);
     const step = await screen.findByRole("region", { name: "Step through" });
     expect(step).toHaveTextContent(/Written by the model with 1 part switched off/);
     await userEvent.click(within(step).getByRole("button", { name: "Next token" }));
@@ -454,7 +468,7 @@ describe("Attribution and switching off", () => {
   it("says so when the server wrote with the whole model though parts were asked to be off", async () => {
     const recorded = recorder();
     fakeFetch(routes(recorded, { "POST /api/generate": generateRoute(recorded.generates, false) }));
-    renderAt(`/explore?run=${NEW}&off=h0.0`);
+    renderAt(`/explore?run=${NEW}&off=h0.0&panel=step`);
     const step = await screen.findByRole("region", { name: "Step through" });
     await userEvent.click(within(step).getByRole("button", { name: "Next token" }));
     expect(await within(step).findByText(/the server says it wrote this text with the whole model/)).toBeInTheDocument();
