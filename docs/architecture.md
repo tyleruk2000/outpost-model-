@@ -500,16 +500,22 @@ another manifest cannot be read; refused while a dataset's source names
 "<collection>, snapshot <n>"; the collection records its highest number in
 `highest-number` so a later import never reuses it), saved n-gram models
 (`ngram-model`, refused while work is on it), tokenisers (refused while training or
-while a run names it) and datasets (refused while built, converted or read, or while a
+while a run names it) and datasets (refused while being built, converted or read, or while a
 tokeniser or run names it). Storage lists practice attempts, thinking runs, worked-steps runs, embedding
 corpora, MiniLM files, model trees and notes snapshots under "Other saved records"
 (temporary uploads are listed with the datasets); agents runs are deleted beside the shown run in the agents lab,
 n-gram models on the n-gram page, tokenisers in Storage and datasets on their page and in
 Storage. The older direct `DELETE /api/datasets/{id}`, `/api/tokenisers/{id}` and
-`/api/ngram/models/{id}` routes, which skipped the preview, were removed on 7 December 2026
+`/api/ngram/models/{id}` routes, which skipped the preview, were removed on 6 December 2026
 once nothing but their own tests called them: these three are deleted only through the
 preview and confirmation, whose refusals are `deletion_busy` (training, building,
-converting or read) and `deletion_in_use` (a tokeniser or run names it). Not deletable one at a time
+converting or read) and `deletion_in_use` (a tokeniser or run names it). A run whose settings
+cannot be read still refuses its dataset's or tokeniser's deletion with `run_references_unknown`
+(409), as before. What changed with the move: a dataset or tokeniser folder replaced by a
+link is now refused with `deletion_not_ours` (409) and the link and what it points to stay
+(the old dataset route removed the link; the old tokeniser route answered 404); a saved
+n-gram model file that is a symbolic link or a FIFO is refused the same way, and one that is
+a hard link loses only its own name. Not deletable one at a time
 yet: Qwen own-example sets and preparations (their completion is joined to a ledger read
 by the locked `qwen_ledger_io.py`) and the GPT-2 and Qwen model copies (locked custody).
 

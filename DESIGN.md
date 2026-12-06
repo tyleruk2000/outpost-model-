@@ -175,7 +175,7 @@ inspect routes take 0-based layer, head and position indexes (`Field(ge=0)` in
 the same index the file and the server use means a number read on screen can be found
 in the saved weights and in a request without converting it.
 
-Applied everywhere a person reads one of these numbers (7 December 2026). A screen
+Applied everywhere a person reads one of these numbers (6 December 2026). A screen
 either prints the index unchanged or uses `web/src/components/partNumbers.ts`, and none
 adds 1 itself: `partNumber` writes a layer, block, head, neuron,
 token position or batch row (a window of a batch, `batch_row` in the requests) as its

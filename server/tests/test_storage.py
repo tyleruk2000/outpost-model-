@@ -507,7 +507,7 @@ def test_recovery_completes_when_only_the_final_empty_proof_is_left(lab, monkeyp
 
 
 def test_datasets_tokenisers_and_ngram_models_are_deleted_only_through_the_shared_preview(lab):
-    """The older direct DELETE routes, which skipped the preview, were removed on 7 December
+    """The older direct DELETE routes, which skipped the preview, were removed on 6 December
     2026: the web app had stopped calling them. Each record is still read by its GET route."""
     from test_ngram_service import BASE, fit, inputs
 

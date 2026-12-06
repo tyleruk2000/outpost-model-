@@ -1,6 +1,6 @@
 # Current state of the lab
 
-Where Model lab stands on 7 December 2026: what works, what has been measured, what
+Where Model lab stands on 6 December 2026: what works, what has been measured, what
 needs files or programs the lab does not ship with, and what is left. The
 [README](../README.md) describes each screen; the [learning path](learning-path.md)
 orders the ideas.
@@ -87,7 +87,7 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   saved records**; so do one agents lab run (beside the run), saved n-gram models,
   tokenisers and datasets. Datasets, tokenisers and n-gram models have no other way to
   be deleted: their older direct `DELETE` routes, which skipped the preview, were
-  removed on 7 December. Outpost chat and the lab folder on a storage location use its
+  removed on 6 December. Outpost chat and the lab folder on a storage location use its
   page half.
 - **A Hugging Face dataset from Downloads.** **Downloads and tasks** plans one split of a
   Hub dataset (its Parquet files, each with its size and published SHA-256, the licence,
@@ -207,7 +207,7 @@ the code and its tests, not seen.
   notes snapshot (with only the page text no other snapshot keeps; kept while a dataset
   names it), n-gram models, tokenisers and datasets (each with its earlier refusals, now
   as `deletion_busy` or `deletion_in_use`; their direct `DELETE` routes were removed on
-  7 December). Still on their own routes: runs and their
+  6 December). Still on their own routes: runs and their
   snapshots, recorder sessions and knowledge evidence. Delete lab data and retention
   keep their own protocols on purpose. Qwen example sets and preparations and the GPT-2
   and Qwen model copies cannot be deleted one at a time (they need locked files).
@@ -215,7 +215,7 @@ the code and its tests, not seen.
 - **Private corpora.** The passage list of a private embedding corpus still shows each
   passage's first 200 characters without the agreement; the grading view and a whole
   passage need it. Whether the list should need it too is the owner's decision.
-- **Long pages.** Fixed 7 December: the Microscope folds playback and the save's file
+- **Long pages.** Fixed 6 December: the Microscope folds playback and the save's file
   details behind one button when opened from the menu, and explains Learn, Explore and
   Inspect beside their buttons; Explore's odds bars start at about 816 px at 1440 x 900;
   on a phone the run page's loss chart starts at about 778 px of 844; at 1440 x 900 the

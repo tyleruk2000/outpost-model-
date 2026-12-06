@@ -186,7 +186,7 @@ describe("the microscope route", () => {
     const user = userEvent.setup();
     const { router } = setup(route, [run()]);
     expect(await screen.findByRole("heading", { name: "Finished model — saved step 6" })).toBeVisible();
-    // Arriving without a step folds the file's details behind one button (7 Dec 2026).
+    // Arriving without a step folds the file's details behind one button (6 Dec 2026).
     await user.click(screen.getByRole("button", { name: "Play through saved steps and check this save" }));
     expect(within(summary()).getByText("120,006 bytes")).toBeVisible();
     expectEveryControlExplained();
