@@ -109,7 +109,7 @@ test("captures a real mature private CPU update and replays every stage locally 
   for (const [index, name] of names.entries()) {
     if (index > 0) await replay.getByRole("button", { name: "Next stage" }).press("Enter");
     await expect(replay.getByRole("heading", { name, exact: true })).toBeVisible();
-    if (index === 3) await expect(replay.getByRole("meter", { name: `Probability for ID ${capture.record.prediction.target}` }))
+    if (index === 3) await expect(replay.getByRole("meter", { name: new RegExp(`^Probability for ID ${capture.record.prediction.target}, piece `) }))
       .toHaveAttribute("value", String(capture.record.prediction.target_probability));
     if (index === 5) {
       const gradient = replay.getByRole("group", { name: "Gradient before clipping" });
