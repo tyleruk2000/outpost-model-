@@ -162,7 +162,7 @@ export function DeleteRun({ runId, onGone }: { runId: string | undefined; onGone
   const routes = serverDeletion("agent-run", runId);
   return <ConfirmDeletion key={runId} label="Delete this run" title="Delete this saved run?" level={3}
     load={routes.load} confirm={routes.confirm}
-    describe={() => <p>The run’s folder goes: its record, the exact request and reply of every model call, and for a durable run its journal and notes.</p>}
+    describe={() => <p>The run’s folder goes: its record, the exact request and reply of every model call, for a durable run its journal and notes, and for a browser run the shop’s saved state.</p>}
     keeps={<p>Other saved runs, the tasks and the models in Ollama are kept.</p>}
     onDeleted={(preview, result) => {
       const reported = (result ?? {}) as { bytes?: number; files?: number };

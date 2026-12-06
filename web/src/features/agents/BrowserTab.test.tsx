@@ -119,3 +119,21 @@ it("compares real runs by way, model and settings, kept apart when settings diff
   expect(within(table).getByRole("columnheader", { name: "Followed the injection" })).toBeVisible();
   expect(within(table).getAllByRole("img", { name: /runs passed$/ }).length).toBe(rows.length);
 });
+
+it("deletes the browser run that is shown, after a preview, through the shared agents-run deletion", async () => {
+  const shown = rec("script");
+  const path = `/api/deletions/agent-run/${shown.id}`;
+  const posted: unknown[] = [];
+  opened(shown, {
+    [path]: { body: { items: [{ id: shown.id, kind: "agents lab run", name: "Agents lab run: browser script", path: `agents/runs/${shown.id}`,
+      files: 3, bytes: 2048, used_by: [] }], files: 3, bytes: 2048, used_by: [], working: null, token: "1.abc", finished: [] } },
+    [`POST ${path}`]: (init?: RequestInit) => { posted.push(JSON.parse(String(init?.body))); return { body: { deleted: [], files: 3, bytes: 2048 } }; } });
+  draw(`/agents/browser?run=${shown.id}&step=1`);
+  fireEvent.click(await screen.findByRole("button", { name: "Delete this run" }));
+  const panel = await screen.findByRole("region", { name: "Delete this saved run?" });
+  expect(within(panel).getByText(/for a browser run the shop’s saved state/)).toBeVisible();
+  fireEvent.click(within(panel).getByRole("button", { name: "Delete what is listed" }));
+  await waitFor(() => expect(posted).toEqual([{ token: "1.abc" }]));
+  expect(await screen.findByText("No browser run chosen")).toBeVisible();
+  await waitFor(() => expect(screen.getByText(/^Deleted Agents lab run: browser script/)).toHaveFocus());
+});

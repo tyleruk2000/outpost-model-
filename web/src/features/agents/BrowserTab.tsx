@@ -19,7 +19,7 @@ import { guideHref } from "../guides/guideSlugs";
 import { type BrowserPattern, type BrowserRecord, type BrowserTask, type Connection, decide, type Overview, overviewKey,
   type PageElement, type PageView, type RunRecord, type RunSummary, type Snapshot, type Step, startRuns, stopRuns, useRun } from "./api";
 import { ContextInspector } from "./ContextInspector";
-import { count, endWord, LiveProgress, ms, verdictWord } from "./shared";
+import { count, DeleteRun, endWord, LiveProgress, ms, verdictWord } from "./shared";
 
 export const browserGuide = guideHref("docs/concepts/browser-agents.md");
 const OWASP = "https://genai.owasp.org/llmrisk/llm01-prompt-injection/";
@@ -560,6 +560,9 @@ export function BrowserTab({ overview, connection, model }: { overview: Overview
             : run.data.kind !== "browser" ? <Empty title="That run is not a browser run" hint="Open it on its own tab of the Agents lab." />
               : <BrowserRun record={run.data as BrowserRecord} overview={overview} callN={callN} stepN={stepN}
                 onInspect={n => show(run.data.id, { call: n, step: stepN })} onStep={i => show(run.data.id, { step: i })} />}
+      <DeleteRun runId={runId} onGone={() => setParams(old => {
+        const next = new URLSearchParams(old); next.delete("run"); next.delete("call"); next.delete("step"); return next;
+      })} />
     </section>
 
     <section className="ag-panel" aria-labelledby="br-compare">

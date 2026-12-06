@@ -452,16 +452,18 @@ register(Kind("model-tree", "model tree", _tree_listing, working=_tree_working, 
 
 # ---------------------------------------------------------------- agents lab runs
 # agents/runs/<id>/ (agents/store.py): record.json, calls/ with the exact request and reply
-# bytes, and a durable run's journal and notes. One kind covers every run the store holds
-# (patterns, the team, workflows), whatever its record's `kind`. The only saved record that
-# names another run is a durable run started again without its journal (`durable.copy_of`),
-# so a run a copy names is kept until the copy is deleted.
+# bytes, a durable run's journal and notes, and a browser run's `site-state.json`. One kind
+# covers every run the store holds (patterns, the team, workflows, browser runs), whatever
+# its record's `kind`. A durable run left running by a stopped lab is not working and can
+# be deleted. The only saved record that names another run is a durable run started again
+# without its journal (`durable.copy_of`), so a run a copy names is kept until the copy is
+# deleted.
 
 def _agent_run_name(record: dict | None) -> str:
     if record is None:
         return "Agents lab run (its record could not be read)"
     try:
-        words = {"pattern": "pattern", "team": "team", "workflow": "workflow"}.get(record.get("kind"), "run")
+        words = {"pattern": "pattern", "team": "team", "workflow": "workflow", "browser": "browser"}.get(record.get("kind"), "run")
         return (f"Agents lab run: {words} {record.get('pattern') or ''} on task {record['task']['id']} with "
                 f"{record['model']['name']}, {str(record['created_at'])[:16].replace('T', ' ')}").replace("  ", " ")
     except (KeyError, TypeError):
@@ -693,7 +695,7 @@ register(Kind("ngram-model", "n-gram model", _ngram_listing, working=_ngram_work
 # (`RunStore.runs_using_tokeniser`, which refuses with `run_references_unknown` when a run's
 # settings cannot be read), so a tokeniser a run uses is kept. An n-gram model holds its own
 # copy of the tokeniser, so it does not depend on this folder. Removal is the tokenisers'
-# own receipted one (`staged_delete`), the same as the older DELETE route's.
+# own receipted one (`staged_delete`), as the removed direct DELETE route's was.
 
 _TOKENISER_WORDS = {"char": "Character", "bpe": "BPE"}
 

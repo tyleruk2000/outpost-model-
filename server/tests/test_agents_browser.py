@@ -235,3 +235,34 @@ def test_several_actions_in_order_go_on_only_while_typing(agents):
     assert record["browser"]["final"]["state"]["searches"] == ["tomato"]
     _, [first] = start(lab, task_id="search-tomato")
     assert [s["verdict"] for s in first["steps"] if s["kind"] == "tool"] == ["ran", "refused", "refused", "refused"]
+
+
+def test_a_browser_run_is_deleted_through_the_shared_preview_with_its_site_state_and_counted_once(agents):
+    """Browser runs are agents lab runs: one folder under agents/runs/, deleted by the `agent-run`
+    kind after a preview (with the shop's saved state), refused while their batch goes, and counted
+    once on Storage, in the agents lab row (no catalogue lists them again)."""
+    lab, _ = agents
+    _, [waiting] = start(lab, task_id="order-tomato", pattern="script", model=None, digest=None)
+    _, [other] = start(lab, task_id="open-watering-can", pattern="script", model=None, digest=None)
+    run_folder = lab.data_dir / "agents" / "runs" / waiting["id"]
+    assert (run_folder / browser_runs.STATE_FILE).is_file()
+    on_disk = sum(p.stat().st_size for p in (lab.data_dir / "agents").rglob("*") if p.is_file())
+    rows = [item for item in lab.client.get("/api/storage").json()["items"] if item["type"] == "agents"]
+    assert [row["bytes"] for row in rows] == [on_disk]
+    assert lab.client.get("/api/deletions/agent-run").status_code in (404, 405)  # no second listing under Other saved records
+
+    preview = lab.client.get(f"/api/deletions/agent-run/{waiting['id']}").json()
+    assert preview["items"][0]["name"].startswith("Agents lab run: browser script on task order-tomato")
+    assert preview["blocked"] is False and preview["files"] == sum(1 for p in run_folder.rglob("*") if p.is_file())
+    lab.app.state.agents._active = {"state": "running", "run_ids": [waiting["id"]], "current": waiting["id"]}
+    try:
+        refused = lab.client.post(f"/api/deletions/agent-run/{waiting['id']}", json={"token": preview["token"]})
+        assert refused.status_code == 409 and refused.json()["error"]["code"] == "deletion_busy"
+    finally:
+        lab.app.state.agents._active = None
+    preview = lab.client.get(f"/api/deletions/agent-run/{waiting['id']}").json()
+    assert lab.client.post(f"/api/deletions/agent-run/{waiting['id']}", json={"token": preview["token"]}).status_code == 200
+    assert not run_folder.exists()
+    # The order it was waiting on can no longer be approved, and the other run is untouched.
+    assert lab.client.post(f"/api/agents/runs/{waiting['id']}/approval", json={"approve": True}).status_code == 404
+    assert lab.client.get(f"/api/agents/runs/{other['id']}").status_code == 200
