@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from modellab.datasets.store import list_datasets
+from modellab.fine_tuning import NATIVE_MARKER
 from modellab.tokenisers.store import list_tokenisers
 
 from .checks import register
@@ -60,13 +61,18 @@ class RunParams(BaseModel):
 
 @register("run_finished", RunParams)
 def run_finished(state, params: RunParams) -> dict:
-    """A GPT run that finished after at least `min_steps` updates."""
-    runs = [run for run in state.worker.store.list(read_only=True) if run.kind == "gpt"]
+    """The newest finished GPT run trained from scratch, with at least `min_steps` updates.
+
+    Only the newest counts: the lessons' live views read the newest run, so an older
+    long run must not pass "train for longer" while a newer short one is what they use.
+    A fine-tune (Train, Fine-tune a saved model) is not a run trained from scratch.
+    """
+    runs = [run for run in state.worker.store.list(read_only=True)  # newest first
+            if run.kind == "gpt" and NATIVE_MARKER not in run.config]
     finished = [run for run in runs if run.status == "finished"]
-    long_enough = [run for run in finished if run.step >= params.min_steps]
-    if long_enough:
-        run = long_enough[0]
-        return {"passed": True, "says": f"Found a finished run of {run.step:,} updates.",
+    if finished and finished[0].step >= params.min_steps:
+        run = finished[0]
+        return {"passed": True, "says": f"Found your newest finished run, of {run.step:,} updates.",
                 "found": {"kind": "run", "id": run.id, "step": run.step}}
     if finished:
         return {"passed": False, "says": f"Your newest finished run has {finished[0].step:,} updates; this step asks for at least {params.min_steps:,}."}

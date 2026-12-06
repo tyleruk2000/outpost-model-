@@ -303,6 +303,29 @@ def test_check_run_finished(trained_run, trained_lab):
     assert short["passed"] is False and "30" in short["says"]
 
 
+def test_check_run_finished_reads_the_newest_finished_run_not_any_old_one():
+    # A lab that already held a long run, then made the short one: the build's "train for
+    # longer" must not pass on the old run while the lessons' widgets use the newer one.
+    from types import SimpleNamespace
+
+    runs = [SimpleNamespace(id="b" * 12, kind="gpt", status="finished", step=24, config={}),
+            SimpleNamespace(id="a" * 12, kind="gpt", status="finished", step=600, config={})]
+    state = SimpleNamespace(worker=SimpleNamespace(store=SimpleNamespace(list=lambda read_only=False: runs)))
+    check = checks.CHECKS["run_finished"]
+    refused = check.run(state, check.validate({"min_steps": 500}))
+    assert refused["passed"] is False and "24" in refused["says"] and "500" in refused["says"]
+    passed = check.run(state, check.validate({"min_steps": 24}))
+    assert passed["passed"] is True and passed["found"]["id"] == "b" * 12
+    # A newer run still training does not hide the newest finished one.
+    runs.insert(0, SimpleNamespace(id="c" * 12, kind="gpt", status="running", step=3, config={}))
+    assert check.run(state, check.validate({"min_steps": 24}))["found"]["id"] == "b" * 12
+    # Nor does a newer fine-tune: the step asks for a run trained from scratch (course 2 fine-tunes it).
+    from modellab.fine_tuning import NATIVE_MARKER
+
+    runs.insert(0, SimpleNamespace(id="d" * 12, kind="gpt", status="finished", step=8, config={NATIVE_MARKER: {}}))
+    assert check.run(state, check.validate({"min_steps": 24}))["found"]["id"] == "b" * 12
+
+
 TESTED_CHECKS = {"dataset_ready", "tokeniser_ready", "run_finished"}
 
 

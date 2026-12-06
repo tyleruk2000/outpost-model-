@@ -635,7 +635,7 @@ export const writesCourse = {
                 check: { name: "run_finished", params: { min_steps: 500 } },
                 go: { href: "/train", label: "Open A run of your own" },
                 hint: "The run's page shows each update as it happens. Training runs on even if you leave the page.",
-                afterwards: "Your newest run has had at least 500 updates. The widgets in the next steps use it.",
+                afterwards: "Your newest finished run has had at least 500 updates. The widgets in the next steps use your newest run, and each says which saved update it reads.",
               },
             },
             {
