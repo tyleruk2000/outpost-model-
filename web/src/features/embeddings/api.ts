@@ -177,6 +177,10 @@ export interface GradingWorkspace extends Summary, GradingCheck {
 }
 export interface GradingSaved extends GradingCheck { saved: Summary; previous_bundle_id: string }
 
+/** The query the passage and grading reads add once the person agreed to see private text. */
+const PRIVATE_CONFIRMED = "?confirm_private=true";
+/** The server's refusal of a private corpus's full text without that agreement. */
+export const PRIVATE_REFUSAL = "embedding_private_confirmation";
 export const IMPORT_MAX_BYTES = 8 * 1024 * 1024;
 export const catalogueKey = ["embedding-catalogue"] as const;
 export const volatileReads = { gcTime: 0, retry: false, refetchOnWindowFocus: false };
@@ -185,8 +189,9 @@ export const corpusApi = {
   detail: (id: string, signal: AbortSignal) => api.get<Detail>(route(id), { signal }),
   passages: (id: string, split: Split | "", source: string, after: string | null, signal: AbortSignal) =>
     api.get<Page<PassageRow>>(pagePath(`${route(id)}/passages`, { split, source_id: source, after, limit: "8" }), { signal }),
-  passage: (id: string, passageId: string, signal: AbortSignal) =>
-    api.get<PassageDetail>(itemPath(id, "passages", passageId), { signal }),
+  // A private corpus's full text needs the person's confirmation; the server refuses it otherwise.
+  passage: (id: string, passageId: string, confirmPrivate: boolean, signal: AbortSignal) =>
+    api.get<PassageDetail>(itemPath(id, "passages", passageId) + (confirmPrivate ? PRIVATE_CONFIRMED : ""), { signal }),
   questions: (id: string, split: Split | "", after: string | null, signal: AbortSignal) =>
     api.get<Page<QuestionRow>>(pagePath(`${route(id)}/queries`, { split, after, limit: "12" }), { signal }),
   question: (id: string, questionId: string, signal: AbortSignal) =>
@@ -198,7 +203,8 @@ export const corpusApi = {
   save: (selection: Selection, expected_corpus_id: string) =>
     api.post<Summary>(`${base}/prepare`, { ...selection, expected_corpus_id }),
   import: (file: File, signal: AbortSignal) => api.postJsonLines<Summary>(`${base}/import-jsonl`, file, { signal }),
-  grading: (id: string, signal: AbortSignal) => api.get<GradingWorkspace>(`${route(id)}/grading`, { signal }),
+  grading: (id: string, confirmPrivate: boolean, signal: AbortSignal) =>
+    api.get<GradingWorkspace>(`${route(id)}/grading${confirmPrivate ? PRIVATE_CONFIRMED : ""}`, { signal }),
   saveDraft: (id: string, draft: GradingDraft, revision: number, signal?: AbortSignal) =>
     api.put<GradingCheck>(`${route(id)}/grading/draft`, { draft, revision }, signal ? { signal } : {}),
   discardDraft: (id: string, revision: number) =>

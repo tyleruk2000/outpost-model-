@@ -38,6 +38,21 @@ export const embeddingsControls = {
     notMeasured: "An agreement, not an amount.",
     source: `${G} GradingEditor`,
   },
+  "embeddings.passage.private_ack": {
+    kind: "setting",
+    label: "Show this private corpus's passages in full on this screen.",
+    short: "Your agreement before one passage of a private corpus is shown whole. The lab's server refuses the full text until it is ticked.",
+    choices: [
+      ["Ticked", "Asks the lab's server on this computer for the passage again with your agreement, and shows it."],
+      ["Clear", "Shows nothing of the passage beyond the short preview already in the list."],
+    ],
+    defaultValue: "Clear; shown only when the server refuses a private passage",
+    defaultWhy: NO_REASON,
+    range: "Shown only for a private corpus. It is not saved: it is asked again each time a passage view opens.",
+    term: "Private dataset",
+    notMeasured: "An agreement, not an amount.",
+    source: "web/src/features/embeddings/Passages.tsx SavedPassage; server/modellab/embeddings/routes.py _require_private_confirmation",
+  },
   "embeddings.grading.grade": {
     kind: "setting",
     label: "Grade",

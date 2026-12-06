@@ -256,6 +256,10 @@ test("previews a local source, imports sparse labels, refuses a stale save and r
     await expect(readiness.getByRole("link", { name: "Set up separate Train families" })).toBeVisible();
     const sources = page.getByRole("region", { name: "Sources and passages" });
     await sources.getByRole("button", { name: "Café compass", exact: true }).press("Enter");
+    // A local corpus is private: the server sends a passage in full only after the agreement.
+    const agree = sources.getByRole("checkbox", { name: "Show this private corpus's passages in full on this screen.", exact: true });
+    await expect(agree).toBeFocused();
+    await page.keyboard.press("Space");
     const inspector = sources.getByRole("region", { name: "Passage inspector" });
     await expect(inspector.locator("mark")).toHaveText([first, second]);
     await expect(inspector.getByLabel("Original excerpt with retained byte ranges")).toContainText("> This line was skipped.");
@@ -272,7 +276,7 @@ test("previews a local source, imports sparse labels, refuses a stale save and r
     const recorded = await (await request.get(`${api}/${local.bundle_id}/passages`)).json() as { items: { id: string; heading_path: string[] }[] };
     const passageIds = recorded.items.map(item => item.id).sort();
     const candidates = await Promise.all(recorded.items.filter(item => item.heading_path.includes("Meadow log")).map(async item =>
-      (await request.get(`${api}/${local.bundle_id}/passages/${item.id}`)).json() as Promise<{ id: string; text: string }>));
+      (await request.get(`${api}/${local.bundle_id}/passages/${item.id}?confirm_private=true`)).json() as Promise<{ id: string; text: string }>));
     const changing = candidates.find(passage => Buffer.byteLength(passage.text) > 512);
     expect(changing).toBeDefined();
     const inventory = createHash("sha256").update(JSON.stringify({ passage_ids: passageIds, type: "inventory", version: 1 })).digest("hex");

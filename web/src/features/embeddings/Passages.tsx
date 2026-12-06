@@ -1,9 +1,10 @@
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Explained } from "../../components/ControlHelp";
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { ApiError } from "../../api/client";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { corpusApi, SPLITS, volatileReads, type Counts, type Detail, type PassageDetail, type PassageRow, type Split } from "./api";
+import { corpusApi, PRIVATE_REFUSAL, SPLITS, volatileReads, type Counts, type Detail, type PassageDetail, type PassageRow, type Split } from "./api";
 
 export const splitNames = { train: "Train", validation: "Validation", final: "Final" } as const;
 export const sourceNames = { authored: "Authored example", local: "Local folder", outpost_docs: "Pinned Outpost documentation" } as const;
@@ -140,12 +141,29 @@ export function PassageInspector({ passage, focus = false }: { passage: PassageD
   </section>;
 }
 
+/**
+ * One saved passage in full. A private corpus's text is sent only with the person's
+ * agreement (the server refuses it otherwise), so a refusal for that reason asks here
+ * and the agreement lasts while this view is open, as the grading view's does.
+ */
 export function SavedPassage({ bundleId, selected }: { bundleId: string; selected: string }) {
+  const [confirmed, setConfirmed] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
   const query = useQuery({
-    queryKey: ["embedding-passage", bundleId, selected], ...volatileReads,
-    queryFn: ({ signal }) => corpusApi.passage(bundleId, selected, signal),
+    queryKey: ["embedding-passage", bundleId, selected, confirmed], ...volatileReads,
+    queryFn: ({ signal }) => corpusApi.passage(bundleId, selected, confirmed, signal),
   });
+  const asking = query.isError && query.error instanceof ApiError && query.error.code === PRIVATE_REFUSAL;
+  // The person asked for this passage: the question takes the focus before paint.
+  useLayoutEffect(() => { if (asking) box.current?.focus(); }, [asking]);
   if (query.isPending) return <Loading label="Opening the passage" />;
+  if (asking) return <div className="corpus-inspector">
+    <p>This corpus is private: it was made from your own files. Its passages are shown in full only after you agree.</p>
+    <Explained id="embeddings.passage.private_ack">{control => <label className="corpus-check">
+      <input {...control} ref={box} type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
+      Show this private corpus's passages in full on this screen.
+    </label>}</Explained>
+  </div>;
   if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
   return <PassageInspector passage={query.data} focus />;
 }

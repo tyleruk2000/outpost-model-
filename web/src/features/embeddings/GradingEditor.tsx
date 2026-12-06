@@ -28,7 +28,7 @@ export function GradingEditor({ bundle }: { bundle: Detail }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const workspace = useQuery({
     ...volatileReads, queryKey: ["embedding-grading", bundle.bundle_id],
-    queryFn: ({ signal }) => corpusApi.grading(bundle.bundle_id, signal),
+    queryFn: ({ signal }) => corpusApi.grading(bundle.bundle_id, bundle.private, signal),
     enabled: acknowledged,
   });
   return <section className="corpus-panel corpus-stack grading" aria-labelledby="grading-heading">
