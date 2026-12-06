@@ -1,15 +1,21 @@
 /**
  * The lab uses the system's own typeface, so the same screen is measured with a
  * different font on every machine. This widens all text, whatever the font, and checks
- * that the main screens still have no page scroll at 390 px.
+ * that the main screens, and the screens and states added since 5 December, still have no
+ * page scroll at 390 px. Each state is reached with its own spec's set-up or fixtures; a
+ * failure names the elements or text that reach past the edge. The Storage page's "Saved
+ * files and their limit" panel needs the managed lab, so its spec widens text itself.
  */
 
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { evidence, guard } from "./agents-fixture";
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import { countModel } from "./classic-fixture";
+import { exportZip } from "./notes-fixture";
+import { models, seedCaptures } from "./outpost-chat-fixture";
+import { digest, fake } from "./thinking-fixture";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
-
-// About as much wider as DejaVu Sans is than Inter, on top of whatever font is here.
-const WIDER = "*, *::before, *::after { letter-spacing: 0.08em !important; }";
+import { overflow, widenText, WIDER } from "./widen-text";
 
 async function train(request: APIRequestContext) {
   const text = Array.from({ length: 20 }, (_, index) => `Harbour note ${index}. Grey gulls circle the quay.`).join("\n");
@@ -27,6 +33,7 @@ async function train(request: APIRequestContext) {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 2, n_head: 2, n_embd: 64, block_size: 64,
     seed: 5, dropout: 0, use_layer_norm: true, batch_size: 2, steps: 2, checkpoint_interval: 2, eval_interval: 2,
     learning_rate: 0.003, weight_decay: 0.1, grad_clip: 1, sample_prompt: "Grey", warmup_steps: 0, sampling: "random",
+    record_layer_gradients: true,
   } } });
   expect(started.ok(), await started.text()).toBeTruthy();
   const run: RunInfo = await started.json();
@@ -50,5 +57,186 @@ test("keeps the main screens within 390 px when text is wider than this machine'
     const width = await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth));
     if (width > 390) wide.push(`${path}: ${width} px`);
   }
+  expect(wide).toEqual([]);
+});
+
+/** Collects, rather than stops at, each state wider than 390 px, naming what reaches past the edge. */
+function checker(page: Page) {
+  const wide: string[] = [];
+  // `settled` false: the screen's own words start with "Loading", so its content is waited for instead.
+  const check = async (name: string, settled = true) => {
+    if (settled) await expect(page.getByText(/^Loading/)).toHaveCount(0);
+    const found = await overflow(page, 390);
+    if (found) wide.push(`${name}: ${found}`);
+  };
+  return { wide, check };
+}
+
+test("keeps the classic models screens within 390 px when text is wider", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  await countModel(request);
+  await train(request);
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const main = page.getByRole("main");
+  const { wide, check } = checker(page);
+  await page.goto("/classic");
+  await main.getByRole("button", { name: "Build the table and fit", exact: true }).press("Enter");
+  await expect(main.getByRole("heading", { name: /5\. Every model on the same 128 held-back rows/ })).toBeVisible();
+  await check("/classic after a fit");
+  await page.goto("/classic/clusters");
+  await expect(main.getByRole("combobox", { name: "GPT run" })).toBeVisible();
+  await check("/classic/clusters");
+  await page.goto("/classic/timings");
+  // Alone this lab has too few runs to fit; after the whole suite it has enough, and draws the fit.
+  await expect(main.getByText(/runs needed|^Fitted: time ≈/)).toBeVisible();
+  await check("/classic/timings");
+  expect(wide).toEqual([]);
+});
+
+test("keeps this week's run, chat, explore, microscope, train, datasets and menu states within 390 px when text is wider", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  const run = await train(request);
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const main = page.getByRole("main");
+  const { wide, check } = checker(page);
+
+  await page.goto(`/runs/${run.id}`);
+  await expect(main.getByRole("heading", { name: "What this loss measures" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Gradients by layer" })).toBeVisible();
+  await check("run page: loss comparison and gradients by layer");
+
+  await page.goto(`/chat?run=${run.id}&step=2`);
+  await main.getByRole("checkbox", { name: "Use this private model" }).check();
+  await main.getByRole("textbox", { name: "Your message" }).fill("Grey gulls");
+  await main.getByRole("button", { name: "Send", exact: true }).press("Enter");
+  const speed = main.locator("summary", { hasText: /^Generation speed$/ }).first();
+  await expect(speed).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByRole("button", { name: "Send", exact: true })).toBeVisible();
+  await speed.press("Enter");
+  await check("chat: generation speed open");
+
+  await page.goto(`/explore?run=${run.id}&step=2`);
+  const index = main.getByRole("navigation", { name: "Panels on this page" });
+  await index.getByRole("button", { expanded: false }).press("Enter");
+  await expect(index.getByRole("button", { expanded: true })).toBeVisible();
+  await check("explore: panel index open");
+
+  await page.goto(`/microscope?run=${run.id}&step=2&view=architecture`);
+  await main.getByRole("checkbox", { name: "Use this private model" }).check();
+  const architecture = main.getByRole("region", { name: "Model architecture", exact: true });
+  await architecture.getByRole("button", { name: "Inspect Layer 1" }).press("Enter");
+  await architecture.locator("summary", { hasText: /^Feed-forward layer/ }).first().press("Enter");
+  await expect(architecture.locator(".feed-forward svg")).toBeVisible();
+  await check("microscope: feed-forward drawing");
+
+  const config = run.config as Record<string, unknown>;
+  await page.goto(`/train?${new URLSearchParams({ dataset_id: String(config.dataset_id), tokeniser_id: String(config.tokeniser_id), steps: "200", warmup_steps: "20" })}`);
+  await expect(main.getByRole("heading", { name: "Learning-rate schedule, calculated from these settings" })).toBeVisible();
+  await check("train: schedule preview");
+
+  await page.goto("/datasets/one-format");
+  await expect(main.getByRole("table", { name: "One saved row per source" })).toBeVisible();
+  await check("datasets: one format for every source");
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Menu/ }).press("Enter");
+  await expect(page.locator("#shell-menu")).toHaveAttribute("data-open", "true");
+  await check("phone menu open");
+  expect(wide).toEqual([]);
+});
+
+test("keeps the agents, patterns and thinking screens within 390 px when text is wider", async ({ page, baseURL }) => {
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const main = page.getByRole("main");
+  const { wide, check } = checker(page);
+
+  await page.goto("/map?view=patterns&pattern=checkpoints");
+  await expect(main.getByRole("region", { name: "Checkpoints and carrying on", exact: true })).toBeVisible();
+  await check("/map?view=patterns with a pattern open");
+
+  await guard(page, baseURL!, true);
+  await page.goto("/agents");
+  await expect(page.getByRole("heading", { name: "Agents lab", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Connect to local Ollama", exact: true }).press("Enter");
+  await expect(page.getByText("Ollama is not answering at http://127.0.0.1:11434.")).toBeVisible();
+  await check("/agents, Ollama not running");
+  await page.goto(`/agents?task=seed-cost&run=${evidence.record.id}`);
+  await page.getByRole("button", { name: "Inspect the context of call 2", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "What this call added" })).toBeVisible();
+  await check("/agents, a saved run's call context");
+  await page.goto(`/agents/team?run=${evidence.team.id}`);
+  await page.getByRole("button", { name: /^Call 1, planner, / }).press("Enter");
+  await expect(page.getByRole("heading", { name: "What was in the context of call 1" })).toBeVisible();
+  await check("/agents/team, a call's context");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+
+  await fake(page, baseURL!);
+  await page.goto("/knowledge/thinking");
+  await expect(page.getByText("Not run yet", { exact: true })).toHaveCount(2);
+  await check("/knowledge/thinking, not run yet");
+  await page.getByRole("button", { name: "Connect to local Ollama", exact: true }).press("Enter");
+  await page.getByRole("combobox", { name: "Installed Ollama model", exact: true }).selectOption(`fixture:thinking@${digest}`);
+  await page.getByRole("button", { name: "Run with thinking", exact: true }).press("Enter");
+  await expect(page.getByLabel("With thinking: thinking text", { exact: true })).toHaveText("Synthetic fixture thinking.");
+  await page.getByRole("button", { name: "Run without thinking", exact: true }).press("Enter");
+  await expect(page.getByLabel("Without thinking: answer text", { exact: true })).toHaveText("418");
+  await expect(page.getByRole("table", { name: "Saved thinking runs", exact: true })).toBeVisible();
+  await check("/knowledge/thinking, both runs", false);
+  expect(wide).toEqual([]);
+});
+
+test("keeps the recorder's context stage and model comparison within 390 px when text is wider", async ({ page, context, baseURL }) => {
+  seedCaptures();
+  const origin = new URL(baseURL!).origin;
+  await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.fallback() : route.abort());
+  await context.route(url => url.pathname === "/api/outpost-chat/models", route => route.fulfill({ json: models }));
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const main = page.getByRole("main");
+  const { wide, check } = checker(page);
+
+  await page.goto("/recorder?view=captures&session=outpost-chat-e2e&turn=desk");
+  await main.getByRole("button", { name: "6. What was in the context", exact: true }).press("Enter");
+  const view = main.getByRole("region", { name: "What was in the context" });
+  await expect(view.getByRole("table", { name: "Parts of the context, in the order they appear in the request" })).toBeVisible();
+  await view.getByRole("button", { name: "Passage [1] · Morrow tool library, Return desk", exact: true }).press("Enter");
+  await expect(view.getByRole("heading", { name: "Passage [1] · Morrow tool library, Return desk", exact: true })).toBeFocused();
+  // Its glossary has a term "Loading and order".
+  await check("recorder: what was in the context", false);
+
+  await main.getByRole("navigation", { name: "Recorder views" }).getByRole("link", { name: "Compare models", exact: true }).press("Enter");
+  await expect(main.getByRole("heading", { name: "Compare models on Outpost’s questions" })).toBeVisible();
+  await main.getByRole("combobox", { name: "Recorded session", exact: true }).selectOption("outpost-chat-e2e");
+  await main.getByRole("checkbox", { name: /^Freeze turn Turn 1 · / }).press("Space");
+  await main.getByRole("button", { name: "Freeze into a case set", exact: true }).press("Enter");
+  await expect(main.getByRole("heading", { name: "Case sets", exact: true })).toBeFocused();
+  await main.getByRole("button", { name: "Find installed models", exact: true }).press("Enter");
+  await expect(main.getByRole("checkbox", { name: "Compare model qwen3:1.7b", exact: true })).toBeVisible();
+  await check("recorder: compare models", false);
+  expect(wide).toEqual([]);
+});
+
+test("keeps a notes snapshot's result within 390 px when text is wider", async ({ page }) => {
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.goto("/datasets");
+  await page.getByRole("button", { name: "Import ZIP", exact: true }).press("Enter");
+  const files = page.getByRole("region", { name: "New dataset" }).getByLabel("Choose files", { exact: true });
+  await files.setInputFiles({ name: "Wide harbour notes.zip", mimeType: "application/zip", buffer: exportZip(1) });
+  await page.getByRole("button", { name: "Save snapshot", exact: true }).press("Enter");
+  await expect(page.getByText(/^Saved as snapshot \d+ of Wide harbour notes/)).toBeFocused();
+  await files.setInputFiles({ name: "Wide harbour notes.zip", mimeType: "application/zip", buffer: exportZip(2) });
+  await expect(page.locator(".notes-snapshot")).toHaveCount(2);
+  const second = page.locator(".notes-snapshot").last();
+  await second.getByRole("button", { name: "Save snapshot", exact: true }).press("Enter");
+  await expect(second.getByRole("list", { name: "Changes by kind" })).toContainText("1 changed");
+  await second.getByText("Show the 2 lines that differ").click();
+  await check("notes snapshot result with its changes");
   expect(wide).toEqual([]);
 });

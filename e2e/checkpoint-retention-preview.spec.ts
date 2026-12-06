@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { widenText } from "./widen-text";
 
 test.skip(process.env.MODELLAB_E2E_RETENTION !== "1", "Requires the disposable managed browser lab");
 
@@ -92,6 +93,8 @@ test("protects verified saves from two tabs, previews actual sizes, then removes
   expect((await proposed()).entries.find((row: { step: number }) => row.step === 1).would_remove).toBe(true);
 
   await second.setViewportSize({ width: 390, height: 844 });
+  // Wider text than this machine's font, so the panel's 390 px checks hold with any system font.
+  await widenText(second);
   await second.goto("/storage");
   const row = second.getByRole("group", { name: "GPT run", exact: true }).filter({ hasText: run });
   await row.getByRole("button", { name: "Preview saved files" }).press("Enter");
