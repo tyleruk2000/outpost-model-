@@ -336,11 +336,12 @@ happened, the hint what to do.
 | Tasks | `GET /api/tasks` (`{tasks}`: the background work under way and waiting, read-only) |
 | Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` (vocabulary, merges and encoding support opt-in `with_revision=true` for a matching content identity), `POST /api/tokenisers/lesson` (bounded in-memory fitting and encoding for the guided lesson, without catalogue writes) |
 | Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form), `POST /api/kinds/{id}/estimate` (`{config}` → `parameters`, `device`, `disk`) |
-| Runs | `GET` or `POST /api/runs`, `GET /api/runs/{id}`. Read `/metrics`, `/losses`, `/hardware` or `/phases` under a run. Post to `/pause`, `/resume`, `/stop`, `/continue` or `/one-step`. Delete a run or its `/snapshots` separately. |
+| Runs | `GET` or `POST /api/runs`, `GET /api/runs/{id}`. Read `/metrics`, `/losses`, `/hardware` or `/phases` under a run. Post to `/pause`, `/resume`, `/stop`, `/continue` or `/one-step`. Delete a run or its `/snapshots` separately. `GET /api/schedule/preview?learning_rate=&warmup_steps=&steps=` returns the learning rate for each step from `lr_at`, the function the loop calls (every step up to 1,000, then evenly spaced steps plus the turning points); it reads and changes nothing. |
+| Checkpoint retention | `POST /api/runs/{id}/retention/preview` (read-only: the saved files and what a policy would remove), and `/check`, `/propose`, `/apply` and `/settle`, which refuse with `retention_not_enrolled` unless the data folder was enrolled by hand. See below. |
 | Experiments | `GET /api/experiments/catalogue`, `POST /api/experiments` (`{catalogue_id, dataset_id, tokeniser_id, variant_tokeniser_id?, overrides?}` → the record with its two `runs`), `GET /api/experiments`, `GET /api/experiments/{id}` |
 | Explore | `POST /api/inspect` for the selected values, plus POST `/api/inspect/trace`, `/api/inspect/attribution` and `/api/inspect/surprise`. Run-scoped routes return tokenisation, vocabulary, neighbours, maps, neurons and timelines. Under `/api/runs/{id}/neurons`, `GET /layer` reads a layer's indexed firing counts, `POST /stop` stops that step’s active build and `POST /calculation` returns the complete row arithmetic for the Learning path. |
 | Generation | `POST /api/generate` (SSE), `POST /api/chat` (SSE) |
-| Settings and access | `GET` or `PUT /api/settings`, `GET /api/settings/reset-preview`, `POST /api/settings/reset`; `GET /api/roots` and `GET /api/browse` supply shared folder lists in network mode. |
+| Settings and access | `GET` or `PUT /api/settings`, `GET /api/settings/reset-preview`, `POST /api/settings/reset`; `POST /api/access` exchanges the token for the sign-in cookie and `POST /api/access/sign-out` tells this browser to drop it (other browsers stay signed in); `GET /api/roots` and `GET /api/browse` supply shared folder lists in network mode. |
 | Storage | `GET /api/storage`, `GET` or `POST /api/storage/locations`. Post to a location's `/benchmark`; runs have `/archive` and `/restore` POST actions. |
 | OpenAI-compatible chat | `GET /v1/models`, `GET /v1/models/{model}`, `POST /v1/chat/completions` after the setting is enabled. |
 | Code and examples | `GET /api/source`, `GET /api/source/{name}`, `GET /api/snippets`, `POST /api/snippets/{name}`. |
@@ -524,6 +525,11 @@ it starts nothing and does not import the app.
   Host alone. In opt-in network mode the configured
   addresses and shared roots define what can be reached. The browser signs
   in with a session cookie and non-loopback chat API calls use a Bearer token.
+  The right token or cookie is accepted even from an address that is being slowed
+  for wrong attempts, and loopback is never counted. The cookie is derived from the
+  token, so replacing the token file signs every browser out. A proxy that serves
+  the lab over `https://` and forwards plain `http://` fails the Origin check and is
+  not supported.
   The Settings API switch controls availability. The listener, request and
   access checks control who can reach it. [Run on another machine](running-on-another-machine.md)
 - **Explicit outbound actions.** Dataset and download requests check remote
@@ -531,6 +537,11 @@ it starts nothing and does not import the app.
   library reads follow their own allowed paths. Downloads that were already
   started can retry and resume later. Guides, scripts and diagram assets are
   served with the local build. [Downloads and tasks](downloads-and-tasks.md)
+- **One rule for what Continue must confirm.** `training/continue_confirmation.py`
+  says whether carrying on a run needs `confirm_private` (a private fine-tuning input,
+  a private MiniLM corpus or GPT-2 inputs). The run page is told its answer, and the
+  worker refuses an unconfirmed Continue through the same function, so the two cannot
+  disagree.
 - **No black boxes.** The model, tokenisers, training loop and sampler are written out;
   PyTorch supplies tensors, autograd, a few basic layers, `F.cross_entropy`, `F.gelu`,
   `F.softmax` and AdamW. A test checks no ready-made transformer, attention, trainer or
@@ -675,6 +686,30 @@ Knowledge retrieval adds `/api/knowledge/minilm/setup` and a `base_minilm` searc
 variant using the separately pinned offline reader runtime. Its 384D evidence is
 versioned separately from scratch-encoder receipts. Saved three-method comparisons
 read existing receipts; opening them does not run the encoders again.
+
+## Control explanations in the web app
+
+Every setting and every button that acts is wrapped in `Explained`
+(`web/src/components/ControlHelp.tsx`), which shows a short line under the control and
+a help button whose panel gives the detail. The words live in one registry,
+`web/src/content/controls/<feature>.ts`, one entry per id; buttons that only open a
+view, choose, page or navigate are listed with a reason in `exempt/<feature>.json`. Two
+drift tests fail on a control with neither: `controls.test.ts` in the web app, and
+`server/tests/test_controls_registry.py`, which also checks each Train field's entry
+against the server's own settings through the generated `registry/<feature>.json`.
+[The registry's rules](../web/src/content/controls/README.md) ·
+[settings inventory](settings-inventory.md)
+
+## Code in the tree that the app does not use yet
+
+- **Checkpoint retention** (`training/retention_*.py`, `retention_host.py`). Only the
+  preview is reachable from the app, on the Storage page. The other routes, and
+  finishing an interrupted snapshot removal at start-up, act only on a data folder
+  that was enrolled by hand. Nothing starts a removal by itself: the owner's decisions
+  of 6 December 2026 are a button, a preview and a confirmation every time.
+- **Your own Qwen chat examples** (`fine_tuning/qwen_*.py`). Tested, with no route
+  registered by the app. `tuning/chat_ownership.py` calls one of its checks, so that
+  confirming every job is settled also covers any of its job folders.
 
 ## Local GPT-2 descendants
 
