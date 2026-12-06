@@ -85,6 +85,7 @@
       "docs/spark-processing.md",
       "docs/delta-lake.md",
       "docs/mlflow-tracking.md",
+      "docs/airflow-pipeline.md",
       "docs/storage-and-timing.md",
       "docs/saved-file-limits.md",
       "docs/data-reset.md",
@@ -132,7 +133,8 @@
       "examples/embeddings/minilm/README.md",
       "examples/data_tools/spark/README.md",
       "examples/data_tools/delta/README.md",
-      "examples/data_tools/mlflow/README.md"
+      "examples/data_tools/mlflow/README.md",
+      "examples/data_tools/airflow/README.md"
     ]
   },
   {

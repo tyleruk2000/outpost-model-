@@ -14,6 +14,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../examples/data_tools/spark/process.py",
   "../../../../examples/data_tools/delta/lesson.py",
   "../../../../examples/data_tools/mlflow/{record.py,serve.py}",
+  "../../../../examples/data_tools/airflow/{pipeline.py,dags/modellab_pipeline.py,tests/test_pipeline.py}",
   "../../../../examples/{attention_numpy,ngram_baseline,lab_lifecycle,lab_chat,knowledge_base,train_bpe,train_tiny,sample,read_attention,score_text,logit_lens,one_training_step}.py",
   "../../../../examples/knowledge_base_notes/{falcon-3,falcon-5,retrieval-falcon,retrieval-rack,retrieval-cable,retrieval-owl}.txt",
   "../../../../examples/standard_tools/{pyproject.toml,train.py,adapt.py,inspect_saved.py}",

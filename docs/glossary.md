@@ -475,6 +475,10 @@ through the final norm and the unembedding, leaving out what later layers do wit
 it wrote. Explore’s attribution bars use the final normalisation measured for the prompt. The neuron projection uses a separate simplified readout.
 Compare [total effect](#total-effect). See [the residual stream](concepts/residual-stream.md).
 
+### Directed acyclic graph (DAG, Dag)
+
+Tasks drawn as boxes with an arrow from each task to the tasks that need its result, where every arrow points one way and no path of arrows leads back to its start. Apache Airflow calls a pipeline written this way a Dag: "A Dag is a model that encapsulates everything needed to execute a workflow" (<https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html>, read 6 December 2026). See [Airflow and the lab's pipeline](airflow-pipeline.md).
+
 ### Disk reserve
 
 Space the lab keeps free when deciding whether a download fits. The download plan also accounts for bytes that other downloads still have to write. See [Downloads and tasks](downloads-and-tasks.md).
@@ -1073,6 +1077,10 @@ One adjustable number inside a model. Examples include a weight that multiplies
 an input and a bias that adds an offset. Informally, “weights” can refer to all
 of a model's parameters. **Unique parameters** counts a shared weight table once,
 even when several parts of the model use it. See [parameters](concepts/parameters.md).
+
+### Pipeline scheduler (scheduler)
+
+The part of a batch pipeline orchestrator that decides when each task runs: it starts runs on a timetable or a trigger, and starts each task once the tasks it needs have finished. Airflow's scheduler "handles both triggering scheduled workflows, and submitting Tasks to the executor to run" (<https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/overview.html>, read 6 December 2026). See [Airflow and the lab's pipeline](airflow-pipeline.md).
 
 ### Population standard deviation
 

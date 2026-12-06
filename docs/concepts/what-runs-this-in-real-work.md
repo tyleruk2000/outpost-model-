@@ -145,7 +145,8 @@ depends on, starts each one when its inputs are ready, and records what ran.
 [Datasets](http://127.0.0.1:8321/datasets), fit a tokeniser on
 [Tokenisers](http://127.0.0.1:8321/tokenisers), train on [Train](http://127.0.0.1:8321/train),
 and compare held-back loss on [Runs](http://127.0.0.1:8321/runs). In the lab a person presses
-each button in turn; an orchestrator would start each step itself.
+each button in turn; an orchestrator would start each step itself. The [Airflow example](../airflow-pipeline.md)
+writes these four steps as plain Python tasks and as an Airflow Dag.
 
 **Tools, in their own words.**
 
@@ -170,8 +171,9 @@ Airflow's documentation calls it a platform for batch workflows; it does not off
 the way to answer one person's request. Where a pipeline needs a model, a task in it can call
 one, as plain code (layer 1) would.
 
-**What the lab does not show.** No orchestrator is installed or run here, so nothing about
-their speed or behaviour is measured.
+**What the lab does not show.** No orchestrator is installed or run here: the Airflow
+example's plain Python tasks were run, Airflow itself was not, so nothing about any
+orchestrator's speed or behaviour is measured.
 
 ## 5. Cloud agent platforms
 
