@@ -293,7 +293,7 @@ function Results({ record, overview }: { record: RunRecord; overview: Overview }
       while anything else on this computer was also running.</p>
     <SummaryStrip label="Right answers by arm, snapshot 1" items={overview.before.map(arm => {
       const { right, total } = tally(record.before, arm);
-      return { label: overview.arms[arm].title, value: `${right} of ${total}`, detail: `right; notes in ${overview.arms[arm].notes_in}` };
+      return { label: overview.arms[arm].title, value: `${right} of ${total}`, detail: `right; ${overview.arms[arm].notes_in === "weights" ? "notes in the weights" : overview.arms[arm].notes_in === "input" ? "notes in the input" : "no notes"}` };
     })} />
 
     <Notice record={record} overview={overview} />

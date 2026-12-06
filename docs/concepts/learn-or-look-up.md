@@ -68,8 +68,10 @@ teams, and questions in the knowledge-base lab's own layout. Some practice quest
 come with a note in the input (about made-up teams with made-up numbers, so the only way
 to answer is to read the passage), some without (about the twenty teams, answered from
 their notes elsewhere in the practice text), and some cannot be answered from either and
-are answered "unknown". The base never reads anything about Falcon. A and C get exactly
-the same updates on the same notes; they differ only in where they start.
+are answered "unknown". The base never reads anything about Falcon. A and C both take
+150 updates of the same size on the same notes, but they do not get identical updates:
+A starts from random weights with a learning rate of 0.003 and C from the base's weights
+with 0.001, and each draws its own random windows of the notes.
 
 Then the note changes. C is asked again as it is. D searches snapshot 2. A fresh copy of
 the base is trained on snapshot 2, to measure what keeping a trained model up to date
