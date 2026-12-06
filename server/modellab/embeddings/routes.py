@@ -13,7 +13,7 @@ from starlette.responses import Response
 
 from modellab.errors import LabError
 from modellab.text_limits import EMBEDDINGS_LOOKUP
-from . import store, views
+from . import grading, store, views
 from .authored import authored_bundle
 from .corpus import (
     MAX_JSONL_BYTES, BundleId, ChunkBytes, CorpusId, Extraction, Frozen, PassageId,
@@ -40,8 +40,10 @@ class EmbeddingRoute(APIRoute):
                     raise invalid("embedding_corpus_busy", "A corpus is already being prepared or imported.",
                                   "Wait for the current operation to finish and try again.", 409)
             try:
-                if request.method == "POST":
-                    limit = MAX_JSONL_BYTES if path.rstrip("/").endswith("/import-jsonl") else 16 * 1024
+                if request.method in ("POST", "PUT"):
+                    # Imports and grading drafts carry whole label sets; other bodies are small.
+                    large = path.rstrip("/").endswith(("/import-jsonl", "/grading/draft", "/grading/save"))
+                    limit = MAX_JSONL_BYTES if large else 16 * 1024
                     raw = bytearray()
                     try:
                         async for part in request.stream():
@@ -212,3 +214,56 @@ def export(bundle_id: BundleId, body: ExportInput, request: Request):
     return Response(raw, media_type="application/x-ndjson",
                     headers={"Content-Disposition": f'attachment; filename="{bundle_id}.jsonl"',
                              "X-Content-Type-Options": "nosniff"})
+
+
+class GradingInput(Frozen):
+    draft: grading.Draft
+
+
+def _grading_reply(bundle, draft, saved_at):
+    result, _ = grading.check(bundle, draft)
+    return {**result, "saved_at": saved_at}
+
+
+@router.get("/{bundle_id}/grading")
+def grading_workspace(bundle_id: BundleId, request: Request):
+    """Everything the grading view needs: full passage text, saved grades and any draft."""
+    bundle = store.load_pair_bundle(request.app.state.data_dir, bundle_id)
+    stored = grading.load_draft(request.app.state.data_dir, bundle_id)
+    draft, saved_at = stored if stored else (grading.draft_from_bundle(bundle), None)
+    sources = {s.id: s for s in bundle.sources}
+    order = sorted(bundle.passages, key=lambda p: (sources[p.source_id].path, p.ranges))
+    return {
+        **views.summary(bundle),
+        "families": [{"id": f.id, "split": f.split} for f in bundle.families],
+        "passages": [{**views.passage_row(p, sources[p.source_id]), "text": p.text} for p in order],
+        "saved_questions": [{"id": q.id, "version": q.version, "inventory": q.inventory, "use": q.use,
+                             "split": q.split} for q in bundle.queries],
+        "saved_grade_sources": {f"{j.query_id} {j.passage_id}": j.source.kind for j in bundle.judgements},
+        "draft": draft.model_dump(mode="json"), "has_draft": stored is not None,
+        **_grading_reply(bundle, draft, saved_at),
+    }
+
+
+@router.put("/{bundle_id}/grading/draft")
+def grading_draft(bundle_id: BundleId, body: GradingInput, request: Request):
+    """Keep the person's work on this computer and return what it would give the trainer."""
+    bundle = store.load_pair_bundle(request.app.state.data_dir, bundle_id)
+    grading.build_labels(bundle, body.draft)  # Refuse a draft that names the wrong corpus parts.
+    saved_at = grading.save_draft(request.app.state.data_dir, bundle, body.draft)
+    return _grading_reply(bundle, body.draft, saved_at)
+
+
+@router.delete("/{bundle_id}/grading/draft")
+def grading_discard(bundle_id: BundleId, request: Request):
+    store.load_pair_bundle(request.app.state.data_dir, bundle_id)
+    grading.discard_draft(request.app.state.data_dir, bundle_id)
+    return {"discarded": True}
+
+
+@router.post("/{bundle_id}/grading/save")
+def grading_save(bundle_id: BundleId, body: GradingInput, request: Request):
+    """Publish a new label version; the version it started from is left as it was."""
+    base = store.load_pair_bundle(request.app.state.data_dir, bundle_id)
+    bundle, result = grading.save_version(request.app.state.data_dir, base, body.draft)
+    return {"saved": views.summary(bundle), "previous_bundle_id": base.bundle_id, **result}
