@@ -67,6 +67,7 @@ export function QwenOwnTraining({ preparationId, examples }: { preparationId: st
       <ControlHelp {...help.train.help} />
     </>}
     {job && <p role="status">{STATES[job.state] ?? job.state}{job.stop_requested && job.state === 'running' ? ' Stopping after the current update.' : ''}{job.failure ? ` ${job.failure.message}` : ''}</p>}
+    {busy && job && job.state === 'running' && !job.stop_requested && <StopLoss done={job.progress.length ? Math.max(...job.progress.map(u => u.step)) : 0} />}
     {busy && job && (job.state === 'queued' || job.state === 'running') && !job.stop_requested && <><button type="button" className="button" {...help.stop.control} data-action="fineTuning.qwen.stop_training" onClick={() => void stop()}>Stop training</button><ControlHelp {...help.stop.help} /></>}
     {busy && <Loading label="Training" />}
     {error !== undefined && <ErrorState error={error} />}
@@ -95,4 +96,16 @@ export function QwenOwnTraining({ preparationId, examples }: { preparationId: st
       <p>“Read again” checks the file’s header, the run identity it names and its tensor list; it does not run the model. Comparing replies on your held-back rows, and exporting the adapter for Ollama, are not built for your own examples yet.</p>
     </div>}
   </section>;
+}
+
+/**
+ * What Stop keeps and loses, said before Stop is pressed. server/modellab/fine_tuning/qwen_process.py
+ * `_train`: step 0 is saved before update 1; after updates 1, 4, 8 and 12 the save is made before
+ * the stop request is next read; Stop is read before each update, so an update under way finishes
+ * first, and Stop itself saves nothing.
+ */
+function StopLoss({ done }: { done: number }) {
+  const latest = Math.max(...[0, 1, 4, 8, 12].filter(step => step <= done));
+  const lost = done - latest;
+  return <p>Update {done} is done. Stopping now keeps the saves up to the one after {latest === 0 ? 'step 0 (before any update)' : `update ${latest}`}; Stop does not save the update reached, so {lost === 0 ? 'no completed update is lost' : `${lost === 1 ? '1 completed update is' : `${lost} completed updates are`} not in any save and would be lost`}. An update under way finishes first, and is saved only if it is update 1, 4, 8 or 12.</p>;
 }

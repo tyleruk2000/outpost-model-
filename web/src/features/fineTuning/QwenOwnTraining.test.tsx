@@ -85,3 +85,16 @@ it('stops after the current update when asked', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Stop training' }));
   expect(await screen.findByRole('heading', { name: 'Saved run: 2 of 12 updates (stopped)' }, { timeout: 3000 })).toBeVisible();
 });
+
+it('says before Stop how many completed updates are in no save and would be lost', async () => {
+  vi.spyOn(crypto, 'randomUUID').mockReturnValue(id);
+  setup({
+    [`${root}/training`]: { body: on },
+    [`POST ${root}/training`]: { status: 202, body: { operation_id: id, state: 'queued' } },
+    [`${root}/training/${id}`]: { body: { ...running, progress: [update(1), update(2), update(3)] } },
+  });
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'Allow private files for this training' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Start short training' }));
+  expect(await screen.findByText('Update 3 is done. Stopping now keeps the saves up to the one after update 1; Stop does not save the update reached, so 2 completed updates are not in any save and would be lost. An update under way finishes first, and is saved only if it is update 1, 4, 8 or 12.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Stop training' })).toBeEnabled();
+});
