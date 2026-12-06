@@ -196,6 +196,33 @@ describe("Saved files and their limit", () => {
     expect(await panel.findByRole("heading", { name: "The file was put back" })).toBeVisible();
     expect(posts(requests)).toContainEqual([`${base}/settle`, {}]);
   });
+
+  it("finishes a save's unfinished record from its own button and says nothing is removed (lab-hhq.17)", async () => {
+    const requests = show({
+      [`POST ${base}/preview`]: { body: view(undefined, { placement: "moving", unfinished_records: [{ format: "checkpoint", step: 3 }] }) },
+      [`POST ${base}/finish-records`]: { body: { finished: [{ format: "checkpoint", step: 3 }], left: [] } },
+    });
+    const { user, panel } = await openPanel();
+    const note = panel.getByRole("group", { name: "A save's record was left unfinished" });
+    expect(note).toHaveTextContent("Full checkpoint at step 3");
+    expect(note).toHaveTextContent(/No saved file is removed, moved or changed/);
+    await user.click(within(note).getByRole("button", { name: "Finish the save records" }));
+    const done = await panel.findByRole("heading", { name: "The save records are finished" });
+    expect(done).toHaveFocus();
+    expect(posts(requests)).toContainEqual([`${base}/finish-records`, {}]);
+    expectEveryControlExplained();
+  });
+
+  it("says which records it left when a save no longer matches its record", async () => {
+    show({
+      [`POST ${base}/preview`]: { body: view(undefined, { placement: "moving", unfinished_records: [{ format: "snapshot", step: 2 }] }) },
+      [`POST ${base}/finish-records`]: { body: { finished: [], left: [{ format: "snapshot", step: 2 }] } },
+    });
+    const { user, panel } = await openPanel();
+    await user.click(panel.getByRole("button", { name: "Finish the save records" }));
+    const left = await panel.findByRole("heading", { name: "Some records were left as they were" });
+    expect(left.parentElement).toHaveTextContent("Snapshot at step 2");
+  });
 });
 
 describe("A file the lab has no record of writing", () => {

@@ -116,6 +116,17 @@ These are the owner's decisions of 6 December 2026:
   of a file is its device, inode, length and modification and change times, with no
   copy of its contents; moving a file back always changes its change time, so the lab
   can no longer prove the bytes are the ones it saved. You can still delete the run.
+- **A save whose record was left unfinished.** When the lab saves a file in an
+  enrolled data folder it writes a marker, then a small record saying the lab wrote
+  that file, then removes the marker. If the lab stops between the two, the save is
+  complete and the run opens and continues as before, but the marker stays, and the
+  panel treats the run's storage as unfinished, so it previews no removals for it. The
+  panel lists such saves under **A save's record was left unfinished** and offers
+  **Finish the save records**. That checks each save is still exactly the file its
+  record describes (the same device, inode, length and times), then writes its
+  record again in full and removes the marker; a save that no longer matches keeps its
+  marker. It never removes, moves or changes a saved file. It is a button, not a
+  start-up step, so that you see which saves it names before anything is written.
 - **An empty staging folder.** A removal first makes a private folder named
   `.retire-` followed by 32 letters and digits inside the run's folder, then writes its
   record. If the lab stops between the two, that folder is left empty. When the lab

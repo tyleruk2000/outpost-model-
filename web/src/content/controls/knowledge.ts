@@ -402,7 +402,7 @@ export const knowledgeControls = {
     ],
     defaultValue: "Not ticked",
     defaultWhy: `${NO_REASON} Observed, not a reason: the lab refuses private material unless it is ticked, and it is never ticked for you.`,
-    range: "Shown when the run records private training data, or after any pin fails while it is unticked. Changing the run or step clears it.",
+    range: "Shown when the run records private training data, or after the server refuses a pin because the model holds private training material (private_training_data or embedding_private_confirmation) while it is unticked. Changing the run or step clears it.",
     term: "Private dataset",
     notMeasured: "An agreement, not an amount.",
     source: "web/src/features/knowledge/ModelPicker.tsx; server/modellab/knowledge/routes.py pin_model",

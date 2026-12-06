@@ -174,9 +174,18 @@ def passages(bundle_id: BundleId, request: Request, split: Split | None = None,
     return _page(selected, limit, lambda p: views.passage_row(p, sources[p.source_id]))
 
 
+def _require_private_confirmation(bundle, confirm_private: bool) -> None:
+    """Send a private corpus's full text only when the person confirmed it, as the other
+    private-data routes do; the browser asks first, but the server does not rely on it."""
+    if bundle.header.private and confirm_private is not True:
+        raise invalid("embedding_private_confirmation", "This corpus is private: its full passage text is shown only after you confirm.",
+                      "Tick the box to show the private passages on this screen, then try again.", 403)
+
+
 @router.get("/{bundle_id}/passages/{passage_id}")
-def passage(bundle_id: BundleId, passage_id: PassageId, request: Request):
+def passage(bundle_id: BundleId, passage_id: PassageId, request: Request, confirm_private: bool = False):
     bundle = store.load_pair_bundle(request.app.state.data_dir, bundle_id)
+    _require_private_confirmation(bundle, confirm_private)
     for item in bundle.passages:
         if item.id == passage_id:
             return views.passage_detail(item, next(s for s in bundle.sources if s.id == item.source_id))
@@ -231,9 +240,10 @@ def _grading_reply(bundle, draft, saved_at, revision):
 
 
 @router.get("/{bundle_id}/grading")
-def grading_workspace(bundle_id: BundleId, request: Request):
+def grading_workspace(bundle_id: BundleId, request: Request, confirm_private: bool = False):
     """Everything the grading view needs: full passage text, saved grades and any draft."""
     bundle = store.load_pair_bundle(request.app.state.data_dir, bundle_id)
+    _require_private_confirmation(bundle, confirm_private)
     stored = grading.load_draft(request.app.state.data_dir, bundle_id)
     draft, saved_at, revision = stored if stored else (grading.draft_from_bundle(bundle), None, 0)
     sources = {s.id: s for s in bundle.sources}

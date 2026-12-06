@@ -325,7 +325,7 @@ def test_utf8_extract_preserves_exact_bytes_and_skips_markdown_blocks(lab, tmp_p
     parts = body(lab.client.get(f"{href}/passages"))["items"]
     assert len(parts) == 3
     primary = next(p for p in parts if p["heading_path"] == ["Étage"])
-    measured = body(lab.client.get(f"{href}/passages/{primary['id']}"))
+    measured = body(lab.client.get(f"{href}/passages/{primary['id']}?confirm_private=true"))  # a local corpus is private
     assert measured["text"] == "études BRINE-410  \r\nseconde ligne\n\nfin 🌊"
     assert measured["exact_keys"] == ["BRINE-410"]
     excerpt = measured["excerpt"]
@@ -643,7 +643,7 @@ def test_text_and_markdown_keep_source_bytes_and_round_trip(lab, tmp_path, exten
         matches = body(lab.client.post(f"{href}/exact-lookup", json={"text": code}))["matches"]
         assert bool(matches) == (code in literal_keys or code == "PRINT-817")
     for item in listed:
-        passage = body(lab.client.get(f"{href}/passages/{item['id']}"))
+        passage = body(lab.client.get(f"{href}/passages/{item['id']}?confirm_private=true"))
         assert "\n\n".join(source_bytes[a:b].decode() for a, b in passage["ranges"]) == passage["text"]
         excerpt = passage["excerpt"]
         assert excerpt["text"].encode() == source_bytes[excerpt["byte_start"]:excerpt["byte_end"]]

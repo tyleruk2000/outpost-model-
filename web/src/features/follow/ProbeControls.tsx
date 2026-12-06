@@ -20,9 +20,9 @@ export function ProbeControls({ lesson, busy, load }: { lesson: Lesson; busy: bo
     <p>These controls prepare the next recording. They do not run training or change the recording already displayed. The selected prediction position above determines which input token is inspected.</p>
     <div className="follow-controls">
       <Explained id="follow.probe.layer">{control => <label>Transformer layer <select {...control} disabled={busy} value={probe.layer} onChange={e => update({ layer: Number(e.target.value) })}>
-        {Array.from({ length: build.n_layer }, (_, i) => <option key={i} value={i}>{i + 1} · stored index {i}</option>)}</select></label>}</Explained>
+        {Array.from({ length: build.n_layer }, (_, i) => <option key={i} value={i}>{i}</option>)}</select></label>}</Explained>
       <Explained id="follow.probe.head">{control => <label>Attention head <select {...control} disabled={busy} value={probe.head} onChange={e => update({ head: Number(e.target.value) })}>
-        {Array.from({ length: build.n_head }, (_, i) => <option key={i} value={i}>{i + 1} · stored index {i}</option>)}</select></label>}</Explained>
+        {Array.from({ length: build.n_head }, (_, i) => <option key={i} value={i}>{i}</option>)}</select></label>}</Explained>
     </div>
     {!lesson.catalogue ? <><button className="button" disabled={busy} data-action="follow.probe.load" aria-describedby={loadHelp.help.describedId} onClick={load}>Read saved weight names</button><ControlHelp {...loadHelp.help} /></> :
       <Explained id="follow.probe.tensor">{control => <label className="field"><span>Weight tensor</span><select {...control} disabled={busy} value={probe.name} onChange={e => {

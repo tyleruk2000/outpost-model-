@@ -6,6 +6,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { figure, timingsQuery } from "./api";
 import { Scatter } from "./Scatter";
+import { formatCount } from "../../components/format";
 
 /** Least squares on the person's own saved runs: milliseconds per step from model size and batch. */
 export function TimingsTab() {
@@ -33,7 +34,7 @@ export function TimingsTab() {
         <caption>Every saved GPT run with timed steps (median of all its recorded steps)</caption>
         <thead><tr><th scope="col">Run</th><th scope="col">Device</th><th scope="col" className="data-table__num">Parameters</th><th scope="col" className="data-table__num">Tokens per batch</th><th scope="col" className="data-table__num">Steps timed</th><th scope="col" className="data-table__num">Measured ms per step</th><th scope="col" className="data-table__num">Predicted</th><th scope="col">Used for</th></tr></thead>
         <tbody>{data!.runs.map(r => <tr key={r.run_id}><th scope="row"><Link to={`/runs/${r.run_id}`}>{r.run_id}</Link></th><td>{r.device}</td>
-          <td className="data-table__num">{r.parameters.toLocaleString()}</td><td className="data-table__num">{r.tokens_per_batch.toLocaleString()}</td>
+          <td className="data-table__num">{formatCount(r.parameters)}</td><td className="data-table__num">{formatCount(r.tokens_per_batch)}</td>
           <td className="data-table__num">{r.steps_timed}</td><td className="data-table__num">{figure(r.ms_per_step)}</td>
           <td className="data-table__num">{r.predicted_ms === undefined ? "—" : figure(r.predicted_ms)}</td>
           <td>{r.device !== data!.device ? "left out: another device" : r.held_back === undefined ? "waiting for more runs" : r.held_back ? "held back" : "fitting"}</td></tr>)}</tbody>

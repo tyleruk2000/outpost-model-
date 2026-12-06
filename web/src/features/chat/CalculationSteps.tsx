@@ -36,7 +36,7 @@ export function CalculationSteps({ steps }: { steps: TraceStep[] }) {
     <Explained id="chat.walkthrough.calculation">
       {control => <label className="field"><span className="field__label">Calculation</span>
         <select {...control} className="field__input" value={at} onChange={e => setAt(Number(e.target.value))}>
-          {steps.map((s, i) => <option value={i} key={i}>{i + 1}. {s.layer === null ? "" : `Layer ${s.layer + 1} · `}{s.title}</option>)}
+          {steps.map((s, i) => <option value={i} key={i}>{i + 1}. {s.layer === null ? "" : `Layer ${s.layer} · `}{s.title}</option>)}
         </select>
       </label>}
     </Explained>

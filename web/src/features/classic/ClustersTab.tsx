@@ -11,6 +11,7 @@ import { savedSteps } from "../explore/state";
 import { figure, percent, useClassicJob, visible, type ClusterResult, type Clustered, type Limits } from "./api";
 import { JobStatus } from "./JobStatus";
 import { Scatter } from "./Scatter";
+import { formatCount } from "../../components/format";
 
 function ClusterMap({ result, title, width }: { result: Clustered; title: string; width: number }) {
   const sizes = result.clusters.map(c => `cluster ${c.index + 1}: ${c.size} ${c.size === 1 ? "piece" : "pieces"}`).join(", ");
@@ -65,7 +66,7 @@ export function ClustersTab({ limits }: { limits: Limits }) {
         <JobStatus job={job} retry={start} />
       </form>}
     {result && <div className="classic-results">
-      <p>Run <Link to={`/runs/${result.run_id}`}>{result.run_id}</Link>, step {result.step}: {result.rows.toLocaleString()} rows of {result.width} numbers each.</p>
+      <p>Run <Link to={`/runs/${result.run_id}`}>{result.run_id}</Link>, step {result.step}: {formatCount(result.rows)} rows of {result.width} numbers each.</p>
       <LineChart series={[
         { name: `Step ${result.step}`, points: result.trained.curve.map(p => ({ x: p.k, y: p.inertia })), dots: true },
         ...(result.untrained ? [{ name: "Step 0 (untrained)", points: result.untrained.curve.map(p => ({ x: p.k, y: p.inertia })), dots: true, colour: 2 }] : []),

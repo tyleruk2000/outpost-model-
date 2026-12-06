@@ -17,6 +17,7 @@ import { ErrorState } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { TokenStrip, visibleText } from "../../components/TokenStrip";
 import { modelPath, percentage, type ContinuationEvent, type Draw, type Inspection, type Limits, type Model } from "./api";
+import { formatCount } from "../../components/format";
 
 /** A check's problem, or null when the value is one the server takes. */
 const checked = (result: ReturnType<typeof checkNumber>) => result.ok ? null : result.problem;
@@ -225,7 +226,7 @@ export function InspectCounts({ model, limits }: { model: Model; limits: Limits 
       <Explained action="ngram.counts.inspect">{control => <button {...control} className="button" disabled={!fitsPrompt || !validCandidate || !!mode} onClick={() => void inspect()}>Inspect counts</button>}</Explained>
       {mode === "inspect" && <p role="status">Looking up the saved row…</p>}
       {failure?.action === "inspect" && <ErrorState error={failure.cause} retry={() => void inspect(failure.draw)} />}
-      {result && transcript && transcript.ids.length > limits.max_prompt_ids && <p>For this long sequence the lookup can submit up to {limits.max_prompt_ids.toLocaleString()} ending IDs. The complete history used by this model fits inside that ending.</p>}
+      {result && transcript && transcript.ids.length > limits.max_prompt_ids && <p>For this long sequence the lookup can submit up to {formatCount(limits.max_prompt_ids)} ending IDs. The complete history used by this model fits inside that ending.</p>}
       {result && <CountResult result={result} model={model} />}
       <ExplainPanel topic="ngram_probability" />
     </section>
@@ -250,7 +251,7 @@ export function InspectCounts({ model, limits }: { model: Model; limits: Limits 
           <FieldProblem id={`${ids.budget}-problem`} problem={problems?.budget ?? null} /></div>}</Explained>
       </fieldset>}</WithLimits>
       <p>At temperature 1 the draw uses the fitted chances unless top-k removes candidates. Lower temperatures favour likely tokens. Zero chooses a likeliest token. Leave top-k blank to keep all candidates. Each request starts its own sequence of random draws from the seed.</p>
-      <p>The request limit is {limits.max_new_tokens.toLocaleString()} new tokens per request, bounding CPU work and the stream size. Try 1 first to see one decision. These controls leave the table and its held-back score unchanged.</p>
+      <p>The request limit is {formatCount(limits.max_new_tokens)} new tokens per request, bounding CPU work and the stream size. Try 1 first to see one decision. These controls leave the table and its held-back score unchanged.</p>
       <fieldset disabled={!!mode} className="ngram-consent">{consent.notice}</fieldset>
       <div className="ngram-actions"><Explained action="ngram.draw.continue">{control => <button {...control} ref={continueButton} className="button button--primary" disabled={!fitsPrompt || !validSampling || consent.blocked || !!mode} onClick={() => void generate()}>Continue text</button>}</Explained>
         {mode === "generate" && <Explained action="ngram.draw.stop">{control => <button {...control} className="button" onClick={stop}>Stop</button>}</Explained>}

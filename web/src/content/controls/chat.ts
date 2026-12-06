@@ -109,7 +109,7 @@ export const chatControls = {
   "chat.transcript.retry": {
     kind: "action",
     label: "Retry",
-    does: "Asks again for the last reply, which stopped or failed, in its place and with its own seed. With the settings unchanged, the same tokens are drawn again.",
+    does: "Asks again for the last reply, which stopped or failed, in its place and with its own seed. With the settings unchanged, the same tokens are drawn again: this is on purpose, because reply n always uses seed + n − 1, so a conversation can be repeated exactly and a retried reply is the one that should have been there. For a different reply, change Seed (or Temperature) first.",
     undo: "The incomplete reply is replaced; it is not kept.",
     connectsOut: false,
     source: "web/src/features/chat/useConversation.ts retry",

@@ -13,6 +13,7 @@ import { chatTuningPath, lessonSearch, lessonSelection } from './chatTuningPaths
 import { ModelInventory, Replies, StepReadout, Tokens } from './ChatTuningEvidence';
 import { AnswerOnlyLabels, ChatTuningIntro } from './ChatTuningIntro';
 import './chatTuning.css';
+import { MacOnly, useNotMac } from '../../components/MacOnly';
 
 export default function ChatTuning({navigation}:{navigation?:ReactNode}){
  const [params,setParams]=useSearchParams();const selection=lessonSelection(params);const setup=useQuery(setupQuery);
@@ -70,6 +71,7 @@ function SetupPanel({setup,mode,selectedCase,position,onSelect}:{setup:Setup;mod
  useEffect(()=>()=>{controller.current?.abort();},[]);
  const help={useLocal:useExplained('tuning.setup.use_local','action'),ack:useExplained('tuning.setup.download_ack'),download:useExplained('tuning.setup.download','action'),
   check:useExplained('tuning.setup.check_device','action'),prepare:useExplained('tuning.setup.prepare','action'),start:useExplained('tuning.setup.start','action'),wait:useExplained('tuning.setup.stop_waiting','action')};
+ const notMac=useNotMac();
  const preview=setup.fixture.rows.find(r=>r.id===selectedCase)??setup.fixture.rows[0];
  const preparedRow=prepared?.rows.find(r=>r.id===(selectedCase||prepared.rows[0]?.id));
  const revision=setup.assets.asset_revision;const assetsReady=setup.assets.status==='ready'&&revision!==null&&digest(revision);
@@ -79,6 +81,7 @@ function SetupPanel({setup,mode,selectedCase,position,onSelect}:{setup:Setup;mod
  async function action(name:string,work:(signal:AbortSignal)=>Promise<void>){controller.current?.abort();const c=new AbortController();controller.current=c;setPending(name);setError(null);setNotice('');try{await work(c.signal);}catch(e){if(!c.signal.aborted){setError(e);if(e instanceof ApiError&&e.status===409)setPrepared(null);}}finally{if(controller.current===c){setPending('');controller.current=null;}}}
  function cancel(){controller.current?.abort();controller.current=null;setPending('');setPrepared(null);setNotice('Stopped waiting for this request. The server may still be finishing an admitted job. Check local readiness or Downloads and tasks before retrying.');}
  return <section className='chat-tuning__panel' aria-label='Lesson setup'>
+ <MacOnly feature='Chat-model fine-tuning' why='its worker runs under macOS’s sandbox-exec, which keeps it offline, and it is pinned to the Mac its numbers were measured on (Apple M2 Max, macOS 15.6.1). The model download is turned off here, so 1.5 GB is not fetched for nothing.'/>
  <h2 id='chat-tuning-source' tabIndex={-1}>Public authored practice</h2><p>This passage, question and reference answer were written for teaching. The reference is a training target, not a model reply.</p>
  {preview&&<dl><dt>Source passage</dt><dd>{preview.passages.map(p=><p key={p.marker}>[{p.marker}] <span>{p.text}</span></p>)}</dd><dt id='chat-tuning-messages' tabIndex={-1}>System message</dt><dd>{preview.system}</dd><dt>Question</dt><dd>{preview.question}</dd><dt>Authored reference answer</dt><dd>{preview.reference}</dd></dl>}
  <p>The target labels tell the optimiser which answer pieces to learn. Without true answer labels, a plausible-looking update would not demonstrate learning this answer.</p>
@@ -87,12 +90,12 @@ function SetupPanel({setup,mode,selectedCase,position,onSelect}:{setup:Setup;mod
  <p className='chat-tuning__identity'>Source: Hugging Face, Qwen/Qwen3-0.6B, upstream revision {setup.assets.upstream_revision}.</p>
  <p>This is the original training-model copy. An installed Ollama GGUF is a separate inference package and cannot replace it.</p>
  {setup.assets.asset_revision&&<p className='chat-tuning__identity'>Verified asset content: {setup.assets.asset_revision}</p>}
- <div className='chat-tuning__actions'><button className='button' data-action='tuning.setup.use_local' aria-describedby={help.useLocal.help.describedId} disabled={!!pending} onClick={()=>void action('Verifying local model',async signal=>{const receipt=await useLocal(signal);if(signal.aborted)return;setPrepared(null);setAck(false);client.setQueryData<Setup>(setupQuery.queryKey,old=>old?{...old,assets:receipt}:old);await client.invalidateQueries({queryKey:setupQuery.queryKey});setNotice('Local asset verification finished. Readiness is shown above.');})}>Use a verified local copy</button>
+ <div className='chat-tuning__actions'><button className='button' data-action='tuning.setup.use_local' aria-describedby={help.useLocal.help.describedId} disabled={!!pending||notMac} onClick={()=>void action('Verifying local model',async signal=>{const receipt=await useLocal(signal);if(signal.aborted)return;setPrepared(null);setAck(false);client.setQueryData<Setup>(setupQuery.queryKey,old=>old?{...old,assets:receipt}:old);await client.invalidateQueries({queryKey:setupQuery.queryKey});setNotice('Local asset verification finished. Readiness is shown above.');})}>Use a verified local copy</button>
  <button className='button' data-no-explain='view' disabled={!!pending} onClick={()=>void client.invalidateQueries({queryKey:setupQuery.queryKey})}>Refresh local readiness</button></div>
  <ControlHelp {...help.useLocal.help}/>
- <label className='chat-tuning__ack'><input type='checkbox' checked={ack} disabled={!!pending} data-explain='tuning.setup.download_ack' aria-describedby={help.ack.help.describedId} onChange={e=>setAck(e.target.checked)}/>Allow this fixed model download</label>
+ <label className='chat-tuning__ack'><input type='checkbox' checked={ack} disabled={!!pending||notMac} data-explain='tuning.setup.download_ack' aria-describedby={help.ack.help.describedId} onChange={e=>setAck(e.target.checked)}/>Allow this fixed model download</label>
  <ControlHelp {...help.ack.help}/>
- <button className='button' data-action='tuning.setup.download' aria-describedby={help.download.help.describedId} disabled={!!pending||!ack} onClick={()=>void action('Queueing model download',async signal=>{await download(signal);if(signal.aborted)return;setAck(false);setNotice('Nine model files queued. Follow their status in Downloads and tasks, then refresh local readiness.');})}>Download the training model</button>
+ <button className='button' data-action='tuning.setup.download' aria-describedby={help.download.help.describedId} disabled={!!pending||!ack||notMac} onClick={()=>void action('Queueing model download',async signal=>{await download(signal);if(signal.aborted)return;setAck(false);setNotice('Nine model files queued. Follow their status in Downloads and tasks, then refresh local readiness.');})}>Download the training model</button>
  <ControlHelp {...help.download.help}/>
  <p><Link to='/downloads'>Downloads and tasks</Link> · Training tools: {setup.assets.status==='ready'?setup.training_tools:'not checked until the model files are ready'}. <Link to='/guides/standard-tools'>Fixed local installation guidance</Link></p>
  <h3>Check a training device</h3><p>This explicit lightweight check tests queue eligibility. It does not open the model, train, or establish inference support. Model and resource admission are checked again in the shared training slot after Start.</p>

@@ -12,6 +12,7 @@ import type { Grade } from "./api";
 import { GradeLabel } from "./Grades";
 import { prepareEvidencePath } from "./evidenceLinks";
 import { miniLMReadingKey, type SelectedMiniLMStep } from "./minilmApi";
+import { MacOnly, useNotMac } from "../../components/MacOnly";
 
 const ROOT = "/api/embeddings/minilm/onnx";
 const GUIDE = "/guides/embedding-training#check-the-exported-encoder-in-the-worker";
@@ -50,12 +51,14 @@ export function MiniLMOnnx({ run, step, selected }: { run: string; step: number;
     mutationFn: ({ choice, reuseOnly }: { choice: boolean; reuseOnly: boolean }) => api.post<Comparison>(
       ROOT + "/runs/" + encodeURIComponent(run) + "/steps/" + step + "/compare",
       { ...selected, per_channel: choice, reuse_only: reuseOnly }) });
+  const notMac = useNotMac();
   return <section className="corpus-inset corpus-stack minilm-evidence" aria-label="ONNX worker comparison">
     <h4 className="corpus-heading">Check the exported encoder in the worker</h4>
     <p>Use this check before taking a trained encoder to another runtime. Compare two files made from the same save by running the unchanged Outpost worker in a private offline copy.</p>
     {setup.isPending && <Loading label="Checking local export tools" />}
     {setup.isError && <ErrorState error={setup.error} retry={() => void setup.refetch()} />}
-    {setup.data && !setup.data.configured && <Empty title="Local ONNX export tools required"
+    {notMac && <MacOnly feature="The ONNX export check" why="the export runs under macOS’s sandbox-exec, which keeps it offline." />}
+    {setup.data && !setup.data.configured && !notMac && <Empty title="Local ONNX export tools required"
       hint="To make a new comparison, configure the separate pinned Python, the local Node/WASM runtime and the development fixture."
       action={<Link to={GUIDE}>Open local export setup</Link>} />}
     {setup.data && <>

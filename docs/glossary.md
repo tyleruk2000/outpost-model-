@@ -540,6 +540,10 @@ How spread out a row of probabilities is: `-Σ p ln p`, in nats. 0 when all of i
 one entry; `ln n` when it is spread evenly over `n`. The timeline charts it for one
 attention head's row, step by step. See [attention](concepts/attention.md).
 
+### Environment variable
+
+A named setting, written `NAME=value`, that a program receives from whatever started it, such as the terminal. Model lab reads its own from names starting `MODELLAB_`: for example `MODELLAB_THREADS=4 scripts/start.sh` starts the lab with four processor threads for PyTorch. Every one the lab reads is listed in [Environment variables](environment-variables.md). Source: POSIX.1-2024, Base Definitions, chapter 8 "Environment Variables", https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap08.html (read 6 December 2026).
+
 ### EOS (end-of-sequence token)
 
 A special token that marks an end boundary. A model learns its likelihood from examples, and a generation program can stop when it selects that token. The standard-tools example uses an EOS token; the lab's character and byte-pair tokenisers do not automatically provide the same stopping convention. See [standard tools](standard-tools.md).
@@ -1156,7 +1160,10 @@ in `server/modellab/datasets/provenance.py`). The refusal warns that such a mode
 repeat parts of the writing word for word. The lab has not measured how often a model
 does; the nearest observation is the byte-pair run in "Characters against byte-pair
 tokens" (`docs/experiments.md`), whose samples held short phrases from the built-in
-sample it trained on.
+sample it trained on. That a trained language model can repeat its training text word
+for word is shown for a much larger model: Carlini et al., "Extracting Training Data
+from Large Language Models" (2021), extracted "hundreds of verbatim text sequences" from
+GPT-2's training data (https://arxiv.org/abs/2012.07805, read 6 December 2026).
 
 ### Profiling
 

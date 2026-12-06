@@ -274,11 +274,52 @@ def _write_registration(receipts, leaf, record):
     receipts.unlink(leaf + ".pending")
 
 
+def pending_registrations(run: Path) -> tuple[tuple[str, int], ...]:
+    """The saves of this run whose ownership record was left unfinished: `(format, step)`
+    for each `<format>-<step>.pending` marker. Read-only: it settles and removes nothing.
+
+    A marker is left when the lab stopped between writing a save's record and retiring
+    the marker. The save itself is complete; until the record is finished the retention
+    preview treats the run as moving, so nothing of it can be removed.
+    """
+    found = []
+    try:
+        with storage.transfer_lock, _folders(run, "checkpoint") as (folders, _):
+            local = folders[2]
+            if local.lstat(_METADATA) is None:
+                return ()
+            with local.folder(_METADATA) as metadata, metadata.folder("receipts") as receipts, receipts.scan() as scan:
+                for entry in scan:
+                    match = re.fullmatch(r"(checkpoint|snapshot)-(0|[1-9][0-9]{0,11})\.pending", entry.name)
+                    if match:
+                        found.append((match[1], int(match[2])))
+    except (retention_admission.AdmissionUnavailable, LabError, OSError, ValueError):
+        return ()
+    return tuple(sorted(found))
+
+
 def reconcile_local(run: Path, format: str, step: int) -> SaveIdentity | None:
-    """Offline explicit settlement of one authored receipt. Never infer authorship from the file."""
+    """Offline explicit settlement of one authored receipt. Never infer authorship from the file.
+
+    It takes its own exclusive admission, which a running lab already holds, so it
+    works only with the lab stopped. The running lab uses `reconcile_held`."""
     _validate(run, format, step)
+    with retention_admission.owner(_catalogue(run)) as owner, owner.exclusive():
+        return _reconcile(run, format, step)
+
+
+def reconcile_held(host, run: Path, format: str, step: int) -> SaveIdentity | None:
+    """`reconcile_local` for a running lab: the same settlement under the lab's own
+    managed Host (`retention_host`) exclusive admission instead of a new owner, which a
+    running lab already holds. Used by "Finish the save records" (lab-hhq.17)."""
+    _validate(run, format, step)
+    with host.exclusive():
+        return _reconcile(run, format, step)
+
+
+def _reconcile(run: Path, format: str, step: int) -> SaveIdentity | None:
     leaf = f"{format}-{step}"
-    with retention_admission.owner(_catalogue(run)) as owner, owner.exclusive(), storage.transfer_lock:
+    with storage.transfer_lock:
         storage.require_local(run)
         with _folders(run, format) as (folders, _), _receipts(folders, create=False) as (receipts, nonce):
             payload = folders[-1]

@@ -67,7 +67,7 @@ test("grades a private corpus by keyboard, keeps the draft, and saves a new vers
 test("a second tab cannot write over grades saved from the first", async ({ browser, request, baseURL }) => {
   assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
   const base = await gradingCorpus(request);
-  const workspace = await (await request.get(`${gradingApi}/${base.bundle_id}/grading`)).json() as { passages: { id: string; family_id: string }[] };
+  const workspace = await (await request.get(`${gradingApi}/${base.bundle_id}/grading?confirm_private=true`)).json() as { passages: { id: string; family_id: string }[] };
   const prime = workspace.passages.find(item => item.family_id === "pumps")!.id;
   const seeded = await request.put(`${gradingApi}/${base.bundle_id}/grading/draft`, { data: { revision: 0, draft: { version: 1, questions: [
     { id: "draft-tabs", text: "How do I prime the pump?", family_id: "pumps", grades: {} }] } } });
@@ -87,12 +87,12 @@ test("a second tab cannot write over grades saved from the first", async ({ brow
   await second.keyboard.press("0");
   await expect(second.getByText("This draft was changed in another tab or window after this one opened it.")).toBeVisible();
   await expect(second.getByText("Your last change is not saved yet.")).toBeVisible();
-  const kept = await (await request.get(`${gradingApi}/${base.bundle_id}/grading`)).json() as { draft: { questions: { grades: Record<string, number> }[] } };
+  const kept = await (await request.get(`${gradingApi}/${base.bundle_id}/grading?confirm_private=true`)).json() as { draft: { questions: { grades: Record<string, number> }[] } };
   expect(kept.draft.questions[0]!.grades).toEqual({ [prime]: 3 });
   await second.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(cards(second).first().getByRole("button", { name: "3 · Direct answer", exact: true })).toHaveAttribute("aria-pressed", "true");
   await context.close();
   // The same notes give the same corpus in later specs: leave it without a draft.
-  const { revision } = await (await request.get(`${gradingApi}/${base.bundle_id}/grading`)).json() as { revision: number };
+  const { revision } = await (await request.get(`${gradingApi}/${base.bundle_id}/grading?confirm_private=true`)).json() as { revision: number };
   expect((await request.delete(`${gradingApi}/${base.bundle_id}/grading/draft?revision=${revision}`)).ok()).toBeTruthy();
 });

@@ -1,0 +1,113 @@
+# Environment variables
+
+Model lab reads its settings from [environment variables](glossary.md#environment-variable): named settings a program receives from the terminal that starts it, whose names start with `MODELLAB_`. Set one in the terminal before starting the lab, for example `MODELLAB_THREADS=4 scripts/start.sh`. Some are read once when the lab starts and others each time a feature uses them (the Ollama address, the MiniLM, Qwen and export paths), so restart the lab after changing any, so that every part sees the same value.
+
+The lab also reads `PORT`: the port it listens on, 8321 unless set (`server/modellab/config.py default_port`).
+
+This page is written by `scripts/environment_variables.py` from the code: it lists every `MODELLAB_` name the code uses, with where it is read. A test fails when the code uses a name this page does not list. Run `python scripts/environment_variables.py` after adding one.
+
+## Starting the lab
+
+Read when the lab starts. Most people set none of these: `scripts/start.sh` and the defaults are enough.
+
+| Name | What it does | Default | Who sets it | Read in |
+|---|---|---|---|---|
+| `MODELLAB_DATA` | The folder that holds every dataset, tokeniser, run and saved model. A relative path is read from where `scripts/start.sh` runs. | `data/` in the repository; `/data` in the container image | The person who starts the lab | `Dockerfile`, `examples/standard_tools/gpt2_product/acceptance.py`, `scripts/measure_layer_gradients.py`, `scripts/start.sh` and 5 more |
+| `MODELLAB_THREADS` | How many processor threads PyTorch may use for training and inspection. A value that is not a whole number of 1 or more stops start-up with a plain message. | Half the computer's hardware threads | The person who starts the lab | `examples/standard_tools/gpt2_product/acceptance.py`, `scripts/calibrate_experiments.py`, `scripts/recorder_acceptance/private_lab.py`, `server/modellab/__main__.py` and 5 more |
+| `MODELLAB_MAX_DATASET_BYTES` | The most one dataset (and one download into a dataset) may take, in bytes. Making a dataset, importing and downloading refuse anything larger. | 20 GB (20,000,000,000 bytes) | The person who starts the lab | `server/modellab/datasets/build_process.py`, `server/modellab/datasets/builds.py`, `server/modellab/datasets/export_read.py`, `server/modellab/datasets/sources.py` and 1 more |
+| `MODELLAB_CONTAINER` | Set to `1` by `compose.yaml`. With network mode off it allows the listener on `0.0.0.0` inside the container, because Docker publishes the port on the host's own address only; the lab still accepts only local Host and Origin headers. `GET /api/system` reports it, so screens can say a macOS-only feature is not available in the container. | Unset (a listener on `0.0.0.0` is refused when network mode is off) | Set by `compose.yaml`; nobody else should set it | `compose.yaml`, `server/modellab/app.py`, `server/modellab/config.py`, `web/src/api/types.ts` and 1 more |
+| `MODELLAB_BACKUP_DIR` | Not read by the lab. The backup commands in [Run the lab in Docker](docker.md) write the data archive into this folder. | Your home folder | The person who starts the lab | `server/tests/test_container_config.py` |
+
+## Network mode
+
+Off unless set. Read once at start-up in `server/modellab/config.py network_settings`; see [Run the lab on another computer](running-on-another-machine.md).
+
+| Name | What it does | Default | Who sets it | Read in |
+|---|---|---|---|---|
+| `MODELLAB_NETWORK` | `1` lets other computers on the network reach the lab; `0` keeps it on this computer. Any other value stops start-up. | `0` | The person who starts the lab | `compose.yaml`, `examples/standard_tools/gpt2_product/acceptance.py`, `scripts/start.sh`, `server/modellab/config.py` and 1 more |
+| `MODELLAB_BIND` | The address the lab listens on. With network mode off it must be a loopback address (or `0.0.0.0` in the container). | `127.0.0.1`; `0.0.0.0` when network mode is on | The person who starts the lab | `compose.yaml`, `examples/standard_tools/gpt2_product/acceptance.py`, `scripts/start.sh`, `server/modellab/config.py` and 1 more |
+| `MODELLAB_HOSTS` | The machine names and addresses, separated by commas, that browsers may use to reach the lab in network mode. Requests naming any other host are refused. | This computer's name and every address of its network interfaces | The person who starts the lab | `compose.yaml`, `scripts/start.sh`, `server/modellab/config.py` |
+| `MODELLAB_ROOTS` | The folders, separated by the system's path separator (`:` on macOS and Linux), whose documents the lab may read in network mode. Required when network mode is on. | None; network mode refuses to start without one | The person who starts the lab | `compose.yaml`, `scripts/start.sh`, `server/modellab/config.py` |
+| `MODELLAB_REQUIRE_ACCESS_TOKEN` | `1` makes every browser present the access token the lab prints; `0` lets anyone who can reach the lab use it. | `1` | The person who starts the lab | `server/modellab/config.py` |
+
+## Optional local tools and models
+
+Each names a program, folder or file on the lab computer that an optional feature uses. Without it the feature says it is not set up.
+
+| Name | What it does | Default | Who sets it | Read in |
+|---|---|---|---|---|
+| `MODELLAB_OLLAMA_URL` | The address of the Ollama server for Knowledge, Agents, Thinking and the Outpost chat comparison. Knowledge reads it when the lab starts; Agents and the chat comparison read it on each request. | `http://127.0.0.1:11434` | The person who starts the lab | `server/modellab/agents/ollama_tools.py`, `server/modellab/knowledge/ollama.py`, `server/modellab/knowledge/ollama_transport.py`, `server/modellab/outpost_chat/replay.py` and 1 more |
+| `MODELLAB_OLLAMA_LOCAL_ONLY` | `1` is the operator's statement that Ollama's cloud features are turned off. Without it the lab lists Ollama's models but refuses to generate with them. | Unset (generation through Ollama refused) | The person who starts the lab | `server/modellab/agents/ollama_tools.py`, `server/modellab/knowledge/ollama.py`, `server/modellab/outpost_chat/replay.py`, `web/src/features/agents/PatternsTab.tsx` and 7 more |
+| `MODELLAB_MINILM_PYTHON` | The Python that runs the optional MiniLM embedding process (Knowledge search and MiniLM training). | `examples/embeddings/minilm/.venv/bin/python` | The person who starts the lab | `server/modellab/embeddings/optional.py`, `server/modellab/knowledge/minilm_process.py` |
+| `MODELLAB_MINILM_ASSETS` | The folder holding the pinned MiniLM model files. | `minilm-assets/<pinned name>` inside the data folder | The person who starts the lab | `server/modellab/embeddings/optional.py`, `server/modellab/knowledge/minilm_process.py` |
+| `MODELLAB_MINILM_EXPORT_PYTHON` | The Python that the MiniLM ONNX export runs. The export is set up only when all four `MODELLAB_MINILM_EXPORT_*` paths are absolute and exist, on macOS with `sandbox-exec`. This names a program the lab will start, so set it only to one you trust. | Unset (export not set up) | The person who starts the lab | `server/modellab/embeddings/export_routes.py` |
+| `MODELLAB_MINILM_EXPORT_NODE` | The Node.js program the MiniLM ONNX export runs to check the exported model. Names a program the lab will start. | Unset (export not set up) | The person who starts the lab | `server/modellab/embeddings/export_routes.py` |
+| `MODELLAB_MINILM_EXPORT_WORKER` | The folder holding the MiniLM export worker's code. | Unset (export not set up) | The person who starts the lab | `server/modellab/embeddings/export_routes.py` |
+| `MODELLAB_MINILM_EXPORT_PROJECTION` | The projection file the MiniLM export uses; the lab checks its SHA-256 digest. | Unset (export not set up) | The person who starts the lab | `server/modellab/embeddings/export_routes.py` |
+| `MODELLAB_DEVELOPMENT_EVAL_CONFIG` | An absolute path to a JSON file (at most 8,192 bytes) naming the Pythons, Node, models and data that rerun the fixed development comparison on Evaluate encoder. Read only on macOS with `sandbox-exec`; otherwise the rerun is not offered. Names programs the lab will start. | Unset (the saved comparison is shown, not rerun) | The person who starts the lab | `server/modellab/embeddings/development_routes.py` |
+| `MODELLAB_SPARK_JAVA_HOME` | The Java 21 home that the optional Spark and Delta Lake steps use. Passed to the Spark process, which receives only this, `PATH`, `HOME` and `TMPDIR`. | Unset (Spark steps say they are not set up) | The person who starts the lab | `examples/data_tools/delta/lesson.py`, `examples/data_tools/spark/process.py`, `examples/data_tools/spark/tests/test_process.py`, `server/modellab/datasets/spark.py` and 1 more |
+| `MODELLAB_QWEN3_SOURCE` | A folder holding the Qwen3-0.6B files for chat tuning. Verify copies each file into the lab after checking its fixed SHA-256 digest; the folder itself is never changed. | Unset (chat tuning shows the model as missing) | The person who starts the lab | `server/modellab/tuning/chat_assets.py` |
+| `MODELLAB_GPT2_SOURCES_FILE` | An absolute path to a JSON file naming GPT-2 folders already on this computer, for GPT-2 fine-tuning. The file must belong to you and not be writable by others, and be at most 65,536 bytes. | Unset (no GPT-2 sources listed) | The person who starts the lab | `examples/standard_tools/gpt2_product/acceptance.py`, `server/modellab/fine_tuning/gpt2_assets.py`, `web/src/features/fineTuning/Gpt2FineTuning.test.tsx`, `web/src/features/fineTuning/Gpt2FineTuning.tsx` |
+| `MODELLAB_GPT2_APPROVAL_FILE` | The installed, digest-bound review approval that GPT-2 fine-tuning needs before its worker may run outside acceptance mode. Without it the run is refused as unavailable. | Unset (GPT-2 fine-tuning runs refused) | The person who starts the lab | `server/modellab/fine_tuning/gpt2_services.py` |
+| `MODELLAB_OUTPOST_CHECKOUT` | The Outpost checkout that the Outpost chat comparison reads its prompt code from. | The Outpost checkout the recorder runtime names (a sibling folder) | The person who starts the lab | `server/modellab/outpost_chat/replay.py` |
+| `MODELLAB_CODING_RUNNER` | `1` starts the coding laboratory's runner with the lab and prints its key. Any other value except `0` stops start-up. | `0` | The person who starts the lab | `scripts/record_coding_example.py`, `server/modellab/coding_laboratory/launcher.py`, `web/src/features/coding-laboratory/CodingLaboratory.tsx` |
+| `MODELLAB_CODING_RUNNER_LAN_ORIGIN` | The exact address (`http://<private address>:<port>`) through which other computers use the coding runner. Needs network mode and `MODELLAB_CODING_RUNNER_LAN_PEERS`. | Unset (the runner serves this computer only) | The person who starts the lab | `server/modellab/coding_laboratory/launcher.py` |
+| `MODELLAB_CODING_RUNNER_LAN_PEERS` | The private network addresses, separated by commas, allowed to use the coding runner. | Unset | The person who starts the lab | `server/modellab/coding_laboratory/launcher.py` |
+| `MODELLAB_CODING_RUNNER_STATE` | The folder where the coding runner's supervisor keeps its journal. | `~/.modellab-coding-runner` | The person who starts the lab | `server/modellab/coding_laboratory/launcher.py` |
+
+## Acceptance and recorded evidence
+
+Used only for the recorded acceptance checks described in the hand-over files; not for everyday use.
+
+| Name | What it does | Default | Who sets it | Read in |
+|---|---|---|---|---|
+| `MODELLAB_GPT2_ACCEPTANCE` | `1` opens the isolated acceptance mode for GPT-2 fine-tuning: the data folder must be empty at first start (a marker is written beside it), network mode must be off and the lab must listen on a loopback address. Any value other than `0` or `1` stops start-up. | `0` | An operator running a recorded acceptance check | `examples/standard_tools/gpt2_product/acceptance.py`, `server/modellab/app.py` |
+| `MODELLAB_GPT2_ACCEPTANCE_WORKSPACE` | The disposable acceptance workspace the GPT-2 browser acceptance test reads. | Unset | An operator running a recorded acceptance check | `e2e/gpt2-acceptance.spec.ts` |
+| `MODELLAB_GPT2_BROWSER_ACCEPTANCE` | `1` runs the GPT-2 browser acceptance test against a reviewed disposable instance. | Unset (skipped) | An operator running a recorded acceptance check | `e2e/gpt2-acceptance.spec.ts` |
+| `MODELLAB_ACCEPTANCE_TEST_INSTALLATION` | The installation the GPT-2 product acceptance test checks from an empty app. | Unset (skipped) | An operator running a recorded acceptance check | `examples/standard_tools/tests/test_gpt2_product_acceptance.py` |
+| `MODELLAB_ACCEPTANCE_TEST_EVIDENCE` | Where the GPT-2 product acceptance test writes its evidence. | Unset | An operator running a recorded acceptance check | `examples/standard_tools/tests/test_gpt2_product_acceptance.py` |
+| `MODELLAB_METRICS_EVIDENCE` | `1` makes the training-measurements browser test save its readings as evidence. | Unset | An operator running a recorded acceptance check | `e2e/model-training-measurements.spec.ts` |
+
+## Tests and browser checks
+
+Read only by the test suites and the Playwright browser tests, never by the running lab.
+
+| Name | What it does | Read in |
+|---|---|---|
+| `MODELLAB_AUTHORED_GPT2` | A local GPT-2 fixture for the supervised tuning tests (skipped without it). | `examples/standard_tools/tests/test_gpt2_product_admission.py`, `examples/standard_tools/tests/test_gpt2_tuning_probe.py`, `examples/standard_tools/tests/test_gpt2_tuning_supervised.py` |
+| `MODELLAB_CODING_E2E_LAN_IP` | The address the coding laboratory browser check uses; `127.0.0.1` when unset. | `e2e/coding-laboratory.mjs` |
+| `MODELLAB_CODING_MAIN_E2E` | `1` makes the coding laboratory browser check use a fresh main app. | `e2e/coding-laboratory.mjs` |
+| `MODELLAB_CODING_SCREENSHOTS` | `1` saves the coding laboratory check's screenshots. | `e2e/coding-laboratory.mjs` |
+| `MODELLAB_DEVELOPMENT_TEST_REPORT` | A frozen development-comparison report for its route test (skipped without it). | `e2e/embedding-development.spec.ts`, `server/tests/test_development_embedding_routes.py` |
+| `MODELLAB_E2E_DATA` | The disposable data folder a browser test checks before writing to it. | `e2e/checkpoint-retention-preview.spec.ts`, `e2e/context-trace.spec.ts`, `e2e/disposable-data.mjs`, `e2e/embedding-development.spec.ts` and 18 more |
+| `MODELLAB_E2E_DATA_IDENTITY` | Set by the browser tests themselves: the identity of that disposable folder. | `e2e/disposable-data.mjs` |
+| `MODELLAB_E2E_EMBEDDING_STAGE` | A verified lab-owned stage for the pinned embedding corpus counts. | `e2e/embedding-corpus.spec.ts`, `e2e/scratch-encoder.spec.ts` |
+| `MODELLAB_E2E_PORT` | The port the browser tests' lab uses; a free port is chosen when unset. | `e2e/playwright.config.ts` |
+| `MODELLAB_E2E_RETENTION` | `1` runs the checkpoint retention browser test against its managed lab. | `e2e/checkpoint-retention-preview.spec.ts`, `e2e/serve.mjs` |
+| `MODELLAB_E2E_RUNNER_PID` | Set by the browser tests themselves: the process that made that folder. | `e2e/disposable-data.mjs` |
+| `MODELLAB_E2E_SPARK` | `1` runs the Spark browser test (needs Spark and Java 21). | `e2e/dataset-spark.spec.ts` |
+| `MODELLAB_E2E_SPARK_UNCONFIGURED` | `1` runs the browser test of Spark without a Java home. | `e2e/dataset-spark.spec.ts` |
+| `MODELLAB_LEARNING_SCREENSHOTS` | Saves the learning-path browser tests' screenshots when set. | `e2e/dataset-build-report.spec.ts`, `e2e/dataset-token-journey.spec.ts`, `e2e/dataset-zip.spec.ts`, `e2e/embedding-corpus.spec.ts` and 14 more |
+| `MODELLAB_MINILM_TEST_ASSETS` | The complete pinned MiniLM base for the real-weight tests. | `examples/embeddings/minilm/tests/test_adapt.py`, `examples/embeddings/minilm/tests/test_adaptation_acceptance.py`, `examples/embeddings/minilm/tests/test_adaptation_saved.py`, `examples/embeddings/minilm/tests/test_reader.py` and 1 more |
+| `MODELLAB_MINILM_TEST_AUTHORED` | The three-question authored bundle for the MiniLM tests. | `examples/embeddings/minilm/tests/test_adaptation_acceptance.py` |
+| `MODELLAB_MINILM_TEST_EXPORT` | `1` includes the ONNX export in the MiniLM tests. | `e2e/minilm-adaptation.spec.ts`, `server/tests/test_minilm_training_api.py` |
+| `MODELLAB_MINILM_TEST_INPUT` | A verified projected training bundle for the MiniLM tests. | `examples/embeddings/minilm/tests/test_adapt.py`, `examples/embeddings/minilm/tests/test_adaptation_saved.py`, `examples/embeddings/minilm/tests/test_session.py` |
+| `MODELLAB_MINILM_TEST_JS_TOKENISER` | The locked JavaScript tokeniser package for the same comparison. | `examples/embeddings/minilm/tests/test_reader.py` |
+| `MODELLAB_MINILM_TEST_SESSION` | `1` runs the pinned MiniLM app acceptance tests. | `examples/embeddings/minilm/tests/test_session.py` |
+| `MODELLAB_MINILM_TEST_XENOVA` | The two pinned tokeniser files for the MiniLM tokeniser comparison. | `examples/embeddings/minilm/tests/test_reader.py` |
+| `MODELLAB_QWEN_E2E` | `1` runs the chat tuning browser test (needs verified Qwen assets). | `e2e/chat-tuning.spec.ts` |
+| `MODELLAB_RAG_PRACTICE_E2E` | `1` runs the Knowledge practice browser test (needs local MiniLM and Qwen). | `e2e/knowledge-practice.spec.ts` |
+| `MODELLAB_SCREENSHOTS_DIR` | Saves the Follow browser test's screenshots into this folder. | `e2e/follow-example.spec.ts`, `e2e/model-chat-handoff.spec.ts`, `e2e/tiny-laboratory.spec.ts` |
+| `MODELLAB_SPARK_UI_SCREENSHOTS` | `1` saves the Spark browser test's screenshots. | `e2e/dataset-spark.spec.ts` |
+| `MODELLAB_TEST_BUSY_DIR` | A folder a test's child process waits on, to hold a tokeniser build busy. | `server/tests/bpe_children.py`, `server/tests/test_tokenisers_bpe.py` |
+| `MODELLAB_TEST_CODING_CONTAINER` | `1` runs the coding runner's container tests. | `server/tests/test_coding_laboratory.py`, `server/tests/test_coding_runner_launcher.py` |
+| `MODELLAB_TEST_QWEN_BUNDLE` | A verified local Qwen3-0.6B bundle for the tests that need one. | `examples/standard_tools/tests/test_chat_tuning.py`, `examples/standard_tools/tests/test_chat_tuning_evaluation.py` |
+| `MODELLAB_TEST_REAL_OLLAMA` | `1` runs the tests against a real local Ollama. | `server/tests/prerequisites.py`, `server/tests/test_agents.py`, `server/tests/test_agents_workflows.py` |
+| `MODELLAB_TEST_REAL_SPARK` | `1` runs the tests against the provisioned Spark runtime. | `server/tests/test_dataset_spark.py` |
+| `MODELLAB_TEST_RECORDER_DOCKER` | `1` runs the recorder tests that use Docker. | `server/tests/test_recorder_runtime.py` |
+| `MODELLAB_TEST_RECORDER_FIXTURE_BASE` | A local alternative to the recorder fixture's Node base image. | `server/tests/test_recorder_runtime.py` |
+| `MODELLAB_TEST_RECORDER_HELPER_BASE` | A local alternative to the recorder helper's base image. | `server/tests/test_recorder_runtime.py` |
+| `MODELLAB_TEST_RECORDER_OUTPOST_IMAGE` | A local alternative to the recorder's Outpost image. | `server/tests/test_recorder_runtime.py` |
+| `MODELLAB_TEST_RECORDER_OUTPOST_SOURCE` | A local alternative to the recorder's Outpost source checkout. | `server/tests/test_recorder_runtime.py` |
+| `MODELLAB_TINY_PRIORITY_SCREENSHOTS` | Saves the Tiny laboratory browser test's screenshots when set. | `e2e/tiny-laboratory.spec.ts` |
+| `MODELLAB_VIEWER_SCREENSHOTS` | Saves the dataset viewer browser test's screenshots when set. | `e2e/dataset-viewer.spec.ts` |

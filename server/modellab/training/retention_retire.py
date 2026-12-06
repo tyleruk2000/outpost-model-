@@ -564,7 +564,12 @@ def _retire(host, catalogue, approval: Approval, *, proof=None):
 
 
 def retire_snapshot(data_dir, approval: Approval):
-    """Retire one already approved snapshot under the caller's worker mutation guard."""
+    """Retire one already approved snapshot under the caller's worker mutation guard.
+
+    Kept for the tests that drive one retirement directly (lab-hhq.17). The product
+    reaches the same `_retire` through `retention_apply.apply`, which already holds
+    `exclusive()`; calling this from there would take it twice, so it stays internal.
+    """
     if approval.source.format != "snapshot":
         raise _refused()
     host = _host(data_dir)

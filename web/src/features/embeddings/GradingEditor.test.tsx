@@ -58,7 +58,9 @@ describe("grading in the browser", () => {
   });
 
   it("asks before showing a private corpus and fetches nothing until then", async () => {
-    const fetch = renderEditor({ [path]: { body: workspace() } }, { ...bundle, private: true });
+    // The server refuses a private corpus's text without the confirmation (lab-ynf), so
+    // the read after the tick names it.
+    const fetch = renderEditor({ [`${path}?confirm_private=true`]: { body: workspace() } }, { ...bundle, private: true });
     const box = screen.getByRole("checkbox", { name: "Show my private passages in full on this screen." });
     expect(fetch.mock.calls.filter(([url]) => String(url).includes("/grading"))).toHaveLength(0);
     await userEvent.click(box);

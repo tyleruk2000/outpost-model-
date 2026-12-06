@@ -82,6 +82,13 @@ class Estimate(Facts):
     basis: Literal["recorded_configuration_and_matching_tokeniser"]
 
 
+class SavedStep(Facts):
+    """One saved file of a run, named by its format and step."""
+
+    format: Literal["checkpoint", "snapshot"]
+    step: int
+
+
 class Preview(Facts):
     """The verified observations and keep or remove projection for one run."""
 
@@ -95,6 +102,8 @@ class Preview(Facts):
     continuation: Literal["unverified", "verified"] = "unverified"
     # An interrupted removal of one of this run's files that is still recorded.
     interrupted_removal: Literal["snapshot", "checkpoint"] | None = None
+    # Saves whose ownership record was left unfinished when the lab stopped mid-save.
+    unfinished_records: tuple[SavedStep, ...] = ()
     # Whether the owner enrolled this data folder by hand, so check, propose, apply and settle can work.
     enrolled: bool = False
     entries: tuple[Entry, ...]

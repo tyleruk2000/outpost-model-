@@ -446,3 +446,16 @@ def test_vocabulary_names_every_row_id_of_the_pinned_save_and_respects_private_c
     error(inspect(lab, "vocabulary", primary={**primary, "expected_revision": "0" * 64}), 409,
           inspect(lab, "window", primary={**primary, "expected_revision": "0" * 64}, name="tok_emb.weight",
                   row=0, column=0, rows=1, columns=1).json()["error"]["code"])
+
+
+def test_a_window_start_is_limited_by_the_parameter_s_own_shape_not_8192(fixture):
+    """lab-06k: a start at row or column 8,192 was refused even in a larger matrix (GPT-2's
+    token embedding has 50,257 rows). The parameter's shape is now the only limit."""
+    from modellab.inspect.model_tensor_routes import WindowRequest
+
+    primary = source(fixture)
+    accepted = WindowRequest(primary=primary, name="tok_emb.weight", row=50_000, column=9_000, rows=1, columns=1)
+    assert (accepted.row, accepted.column) == (50_000, 9_000)
+    beyond = window(fixture[0], primary, row=50_000, rows=1, columns=1)
+    # Refused by the shape check (the matrix has far fewer rows), not by a fixed limit.
+    assert beyond.json()["error"]["code"] == "tensor_window_invalid", beyond.text

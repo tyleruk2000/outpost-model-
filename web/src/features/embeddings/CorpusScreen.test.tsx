@@ -257,6 +257,32 @@ describe("embedding corpus preparation", () => {
     expect(within(inspector).getByRole("heading")).toHaveFocus();
   });
 
+  it("asks before opening a private passage and sends the confirmation the server requires", async () => {
+    const user = userEvent.setup();
+    const refused = { status: 403, body: { error: { code: "embedding_private_confirmation",
+      message: "This corpus is private: its full passage text is shown only after you confirm.", hint: "Tick the box." } } };
+    const fetch = renderCorpus({
+      [corpus]: { body: { ...detail, private: true } },
+      [`POST ${corpus}/exact-lookup`]: { body: { bundle_id: id, mode: "exact_id", matches: [first] } },
+      [`${corpus}/passages/${first.id}`]: refused,
+      [`${corpus}/passages/${first.id}?confirm_private=true`]: { body: { ...first, text: "BRINE-410 · Fill the cup.",
+        ranges: [[0, 26]], excerpt: { byte_start: 0, byte_end: 26, text: "BRINE-410 · Fill the cup." },
+        source_revision: null, source_licence: "MIT", extraction_version: 1 } },
+    });
+    await user.click(await screen.findByRole("button", { name: "BRINE-410" }));
+    await user.keyboard("{Enter}");
+    const rows = await screen.findByRole("list", { name: "Exact lookup matches" });
+    await user.click(within(rows).getByRole("button", { name: "Prime the brine pump" }));
+    const box = await screen.findByRole("checkbox", { name: "Show this private corpus's passages in full on this screen." });
+    expect(box).toHaveFocus();
+    expect(screen.queryByRole("region", { name: "Passage inspector" })).toBeNull();
+    await user.click(box);
+    const inspector = await screen.findByRole("region", { name: "Passage inspector" });
+    expect(within(inspector).getByRole("heading")).toHaveFocus();
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith(`/passages/${first.id}?confirm_private=true`))).toBe(true);
+    expectEveryControlExplained();
+  });
+
   it("drops a deferred preview when the byte limit changes and requires another preview after a stale save", async () => {
     const user = userEvent.setup();
     let release!: () => void;

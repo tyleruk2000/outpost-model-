@@ -489,3 +489,23 @@ it("works through an unseen two-token history with this model's numbers and says
   expect(note).toHaveTextContent("It does not fall back to the row for the last token alone, 98, even if that row has counts. Using a shorter history like that is called backoff; this lab does not do it.");
   expect(screen.getByRole("link", { name: "backoff" })).toHaveAttribute("href", expect.stringContaining("backoff"));
 });
+it("writes its figures as en-GB on a computer set to another language (lab-hhq.11)", async () => {
+  // A German system: a number written without a locale reads 1.300.000. The lab writes
+  // every number the same way on any system, so the figures stay 1,300,000.
+  const original = Number.prototype.toLocaleString;
+  const german = vi.spyOn(Number.prototype, "toLocaleString").mockImplementation(function (this: number, locales?: Intl.LocalesArgument, options?: Intl.NumberFormatOptions) {
+    return original.call(this, locales ?? "de-DE", options);
+  });
+  vi.stubGlobal("navigator", { ...navigator, language: "de-DE", languages: ["de-DE"] });
+  try {
+    mount({ [base]: { body: { models: [{ ...model, training_tokens: 1300000, contexts: 12345, pairs: 23456, saved_bytes: 4194304 }], limits } } });
+    expect(await screen.findByText("1,300,000")).toBeVisible();
+    expect(screen.getByText("12,345")).toBeVisible();
+    expect(screen.getByText("23,456")).toBeVisible();
+    expect(screen.getByText("4,194,304 bytes")).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/\d\.\d{3}\.\d{3}/);
+  } finally {
+    german.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

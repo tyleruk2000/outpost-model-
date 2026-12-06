@@ -3,6 +3,7 @@ import { api, ApiError } from "../../api/client";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { serviceError, type Job } from "./api";
+import { formatCount } from "../../components/format";
 
 /** Read/cancel the same admitted job, even if a status request fails or is slow. */
 export function useJob<Result>() {
@@ -88,8 +89,8 @@ export function JobProgress<R>({ job, action, retry }: { job: ReturnType<typeof 
   return <>
     <div role="status" ref={notice} tabIndex={-1}>{job.busy && !s && "Waiting for the lab…"}
       {s && <>{stages[s.stage] ?? s.stage.replaceAll("_", " ")} · {s.state} · {s.elapsed_seconds.toFixed(2)} s
-        {s.total > 0 && <> · {s.done.toLocaleString()} of {s.total.toLocaleString()} <progress value={s.done} max={s.total} aria-label={stages[s.stage] ?? s.stage} /></>}
-        {s.contexts !== undefined && <> · {s.contexts.toLocaleString()} histories · {s.pairs?.toLocaleString()} distinct pairs</>}
+        {s.total > 0 && <> · {formatCount(s.done)} of {formatCount(s.total)} <progress value={s.done} max={s.total} aria-label={stages[s.stage] ?? s.stage} /></>}
+        {s.contexts !== undefined && <> · {formatCount(s.contexts)} histories · {s.pairs !== undefined && formatCount(s.pairs)} distinct pairs</>}
       </>}
     </div>
     {job.busy && (action === "fit"

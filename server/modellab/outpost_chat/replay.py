@@ -9,6 +9,7 @@ Tool rounds are not run again: a replay is one request and its reply.
 
 import base64
 import json
+import re
 import os
 import threading
 from pathlib import Path
@@ -52,11 +53,18 @@ def _final_request(capture: dict, turn_id: str) -> dict | None:
 
 
 # [excerpt: outpost_replay]
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
 def replay_body(saved: bytes, model: str) -> bytes:
     """The saved request with only ``model`` changed. Every other field keeps its value."""
     body = json.loads(saved)
     body["model"] = model
-    return json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    text = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+    # A lone surrogate escape such as "\ud800" (half of a UTF-16 pair, lab-5rj.7) is not a
+    # character UTF-8 can hold. Write it back as the escape it was read from, in the
+    # lower-case form JavaScript's JSON.stringify uses, so the bytes match Outpost's.
+    return _LONE_SURROGATE.sub(lambda match: f"\\u{ord(match[0]):04x}", text).encode("utf-8")
 
 
 def read_stream(lines, clock):

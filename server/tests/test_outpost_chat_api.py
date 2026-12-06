@@ -426,3 +426,18 @@ def test_a_preview_taken_while_a_comparison_runs_cannot_be_confirmed(chat):
     fresh = lab.client.get(f"/api/outpost-chat/runs/{run_id}/delete-preview").json()
     assert fresh["running"] is False and fresh["replies"] == 2
     assert lab.client.post(f"/api/outpost-chat/runs/{run_id}/delete", json={"confirm": True, "token": fresh["token"]}).status_code == 200
+
+
+def test_a_lone_surrogate_escape_is_written_back_as_the_same_escape():
+    """lab-5rj.7: a recorded body may hold a lone surrogate escape such as "\\ud800" (a
+    half of a UTF-16 pair with no partner). It is not a character UTF-8 can hold, so the
+    replay writes it back as the same escape, as JavaScript's JSON.stringify writes it,
+    rather than failing the whole comparison."""
+    saved = b'{"model":"a","messages":[{"role":"user","content":"x\\ud800y\\udfffz \\ud83d\\ude00"}]}'
+    sent = replay_body(saved, "b")
+    assert sent == '{"model":"b","messages":[{"role":"user","content":"x\\ud800y\\udfffz 😀"}]}'.encode()
+    assert json.loads(sent)["messages"][0]["content"] == "x\ud800y\udfffz 😀"
+    if shutil.which("node"):
+        node = subprocess.run(["node", "-e", "process.stdout.write(JSON.stringify(JSON.parse(process.argv[1])))",
+                               saved.decode()], capture_output=True, check=True).stdout
+        assert replay_body(saved, "a") == node

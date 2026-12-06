@@ -203,3 +203,14 @@ def test_the_app_uses_the_thread_count(tmp_path, monkeypatch):
         assert torch.get_num_threads() == 1
     finally:
         torch.set_num_threads(before)
+
+
+def test_system_names_the_operating_system_and_whether_compose_marked_a_container(lab, monkeypatch):
+    """lab-9bu: features that run only under macOS's sandbox-exec say so on another system."""
+    import platform
+
+    shown = lab.client.get("/api/system").json()
+    assert shown["operating_system"] == platform.system()
+    assert shown["container"] is False
+    monkeypatch.setenv("MODELLAB_CONTAINER", "1")
+    assert lab.client.get("/api/system").json()["container"] is True

@@ -135,6 +135,73 @@
    "undo": "Keep this download closes the question and changes nothing.",
    "connectsOut": false,
    "source": "web/src/features/downloads/DownloadControls.tsx"
+  },
+  "downloads.hub.dataset": {
+   "kind": "setting",
+   "label": "Hub dataset",
+   "short": "The Hugging Face Hub ID of the dataset whose split to download, written owner/name as on its page.",
+   "choices": [
+    [
+     "An ID",
+     "Sent to the Hub only when you press Plan the download. A gated dataset is refused before its files are listed."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 200 characters; the server refuses a name that is not a Hub ID before asking the Hub anything (server/modellab/datasets/sources.py check_hub_id).",
+   "term": "Hugging Face Hub",
+   "notMeasured": "A name, not an amount.",
+   "source": "web/src/features/downloads/HubDownload.tsx; server/modellab/datasets/hub.py plan_split"
+  },
+  "downloads.hub.config": {
+   "kind": "setting",
+   "label": "Hub configuration",
+   "short": "Which configuration of the dataset (the Hub's name for one version or subset of it) to download the files of.",
+   "choices": [
+    [
+     "A configuration",
+     "Checked by name against the dataset's own list when you plan; an unknown one is named in the refusal."
+    ]
+   ],
+   "defaultValue": "default",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: \"default\" is the name the Hub gives a dataset with one configuration.",
+   "range": "1 to 200 characters, a name the Hub lists for this dataset.",
+   "term": "Configuration",
+   "notMeasured": "A name, not an amount.",
+   "source": "web/src/features/downloads/HubDownload.tsx; server/modellab/datasets/hub.py plan_split"
+  },
+  "downloads.hub.split": {
+   "kind": "setting",
+   "label": "Hub split",
+   "short": "Which of the Hub's splits (such as train or test) to download; it is not the lab's own training and validation split.",
+   "choices": [
+    [
+     "A split",
+     "Its Parquet files, all of them, are what Start downloads."
+    ]
+   ],
+   "defaultValue": "train",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 200 characters, a split the Hub lists for this configuration.",
+   "term": "Split",
+   "notMeasured": "A name, not an amount.",
+   "source": "web/src/features/downloads/HubDownload.tsx; server/modellab/datasets/hub.py plan_split"
+  },
+  "downloads.hub.plan": {
+   "kind": "action",
+   "label": "Plan the download",
+   "does": "Asks the Hub for the split's Parquet files: each file's size and the SHA-256 the Hub publishes for it, the licence and the total, and checks the total fits in the download location. It downloads nothing.",
+   "undo": "It only reads; nothing is saved.",
+   "connectsOut": "Yes: to huggingface.co and its dataset viewer, from the lab computer",
+   "source": "server/modellab/downloads/hub_routes.py plan; server/modellab/datasets/hub.py plan_split"
+  },
+  "downloads.hub.start": {
+   "kind": "action",
+   "label": "Start downloads",
+   "does": "Plans again and, only if the total is still the one shown, queues one download per Parquet file, each checked against its size and published SHA-256 when it arrives. The plan above it says how many files and how much. The files are kept in Downloads; making a dataset of the text is done in Datasets.",
+   "undo": "Cancel or remove each download in the list above; a removed download's file is deleted.",
+   "connectsOut": "Yes: to Hugging Face's file storage, from the lab computer",
+   "source": "server/modellab/downloads/hub_routes.py start; server/modellab/downloads/service.py DownloadService.start"
   }
  }
 }

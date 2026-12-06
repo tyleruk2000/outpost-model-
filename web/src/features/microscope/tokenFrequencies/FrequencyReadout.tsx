@@ -109,8 +109,10 @@ export function FrequencyReadout({ result }: { result: FrequencyResult }) {
   const least = useMemo(() => [...positive].sort((a, b) => a.count - b.count || a.id - b.id).slice(0, BAR_COUNT), [positive]);
   const matching = useMemo(() => {
     const id = /^\d+$/.test(search.trim()) ? Number(search.trim()) : undefined;
-    return search === "" ? entries : entries.filter(entry => entry.id === id || entry.label.includes(search) ||
-      caption(entry).includes(search));
+    // Capitals do not matter, as in the tensor search: "the" finds "The" and "the" (lab-06k).
+    const wanted = search.toLowerCase();
+    return search === "" ? entries : entries.filter(entry => entry.id === id || entry.label.toLowerCase().includes(wanted) ||
+      caption(entry).toLowerCase().includes(wanted));
   }, [entries, search]);
   const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const shown = matching.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);

@@ -158,6 +158,17 @@ Menu links: `--ink-2`; current page in the section accent on its wash, bold, wit
 in tabular sans (`.data-table__num`), ids and paths in mono. Wide tables scroll inside
 `TableScroll`, never the page.
 
+### Numbering the parts of a model
+Layers, attention heads and neurons are numbered **from 0** on every screen: the first
+layer is layer 0, as the saved weights name it (`blocks.0`), as the Microscope shows it,
+and as interpretability tools write it (TransformerLens: `blocks.0.attn.hook_pattern`,
+"Head 5 in Layer 5"; https://transformerlensorg.github.io/TransformerLens/generated/demos/Main_Demo.html,
+read 6 December 2026). Token positions in the Microscope are also from 0. A count of
+things in order, not a stored part (lesson 2 of 16, rule 1, question 1 of 4, reply 3),
+stays from 1. Decided 6 December 2026 (lab-06k). Not yet applied: Explore (Neurons,
+Switch off), the run page's Timeline, and Follow's token positions, which still count
+from 1; they change with the reorganisation of those pages.
+
 ### Loading, empty, error
 `Loading`, `Empty`, `ErrorState` in `components/StateViews.tsx`. Loading is a quiet line
 with a pulse. Empty is a dashed outline on the panel surface, neutral ink, and the next

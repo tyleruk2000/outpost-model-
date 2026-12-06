@@ -183,3 +183,25 @@ def test_generation_preflights_all_javascript_token_offsets(saved_runs, monkeypa
         read(folder, GenerationCalculation(body), body.primary)
     assert refused.value.code == "prompt_window_invalid"
     assert decode == []
+
+
+def test_a_full_128_token_input_on_a_256_context_model_can_generate_several_steps(saved_runs, monkeypatch):
+    """lab-06k: generation was refused after one step from a full 128-token input when the
+    model's own context is larger, because a step would read 129 tokens. The model reads
+    up to its own context, as Chat does; multiply-adds and the 2 MiB evidence still bound it."""
+    from types import SimpleNamespace
+
+    folder, run, *_ = saved_runs
+    body = plan(folder, run, {"mode": "greedy", "steps": 4})
+    build = SimpleNamespace(block_size=256, vocab_size=64, n_embd=32, n_layer=2, use_mlp=True)
+    fake = SimpleNamespace(source=SimpleNamespace(architecture=build),
+                           retained=SimpleNamespace(ids=tuple(range(128)), total=128))
+    calculation = GenerationCalculation(body)
+    monkeypatch.setattr(calculation._planner, "prepare", lambda manifest, frozen: fake)
+    assert calculation.prepare(None, None) is fake
+    # The multiply-add limit still refuses a model too large to step through.
+    huge = SimpleNamespace(source=SimpleNamespace(architecture=SimpleNamespace(
+        block_size=256, vocab_size=8192, n_embd=512, n_layer=8, use_mlp=True)), retained=fake.retained)
+    monkeypatch.setattr(calculation._planner, "prepare", lambda manifest, frozen: huge)
+    with pytest.raises(LabError, match="multiply-adds"):
+        calculation.prepare(None, None)

@@ -1,0 +1,260 @@
+"""Write docs/environment-variables.md from the code.
+
+The lab is configured by `MODELLAB_*` environment variables read in many modules. This
+script finds every name the repository's code reads or names (server, examples,
+runtime, scripts, the web app's text, the browser tests, the Dockerfile and Compose
+files) and writes one table per group, with where each is read. What each variable
+does, its default and who should set it are written by hand below, from the code that
+reads it; `server/tests/test_environment_variables.py` fails when the code uses a name
+this list does not describe, when the list names one the code no longer uses, or when
+the reference is not what this script writes.
+
+    python scripts/environment_variables.py          # rewrite the reference
+    python scripts/environment_variables.py --check  # exit 1 if it is out of date
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REFERENCE = ROOT / "docs" / "environment-variables.md"
+NAME = re.compile(r"\bMODELLAB_[A-Z0-9_]*[A-Z0-9]\b")
+# Where code lives. Documentation is not scanned: it describes, it does not read.
+SCANNED = ("server/modellab", "server/tests", "examples", "runtime", "scripts", "web/src", "e2e")
+SCANNED_FILES = ("Dockerfile", "compose.yaml", "compose.gpu.yaml")
+SUFFIXES = {".py", ".ts", ".tsx", ".mjs", ".js", ".sh", ".json", ".yaml", ".yml", ".toml", ".sb"}
+SKIPPED_PARTS = {"node_modules", ".venv", "__pycache__", "dist", "test-results", "playwright-report"}
+
+OPERATOR = "The person who starts the lab"
+DEVELOPER = "A developer running the tests"
+ACCEPTANCE = "An operator running a recorded acceptance check"
+
+GROUPS = [
+    ("Starting the lab", "Read when the lab starts. Most people set none of these: `scripts/start.sh` and the defaults are enough."),
+    ("Network mode", "Off unless set. Read once at start-up in `server/modellab/config.py network_settings`; see [Run the lab on another computer](running-on-another-machine.md)."),
+    ("Optional local tools and models", "Each names a program, folder or file on the lab computer that an optional feature uses. Without it the feature says it is not set up."),
+    ("Acceptance and recorded evidence", "Used only for the recorded acceptance checks described in the hand-over files; not for everyday use."),
+    ("Tests and browser checks", "Read only by the test suites and the Playwright browser tests, never by the running lab."),
+]
+
+# name: (group, what it does, default, who should set it)
+VARIABLES: dict[str, tuple[str, str, str, str]] = {
+    "MODELLAB_DATA": ("Starting the lab",
+        "The folder that holds every dataset, tokeniser, run and saved model. A relative path is read from where `scripts/start.sh` runs.",
+        "`data/` in the repository; `/data` in the container image", OPERATOR),
+    "MODELLAB_THREADS": ("Starting the lab",
+        "How many processor threads PyTorch may use for training and inspection. A value that is not a whole number of 1 or more stops start-up with a plain message.",
+        "Half the computer's hardware threads", OPERATOR),
+    "MODELLAB_MAX_DATASET_BYTES": ("Starting the lab",
+        "The most one dataset (and one download into a dataset) may take, in bytes. Making a dataset, importing and downloading refuse anything larger.",
+        "20 GB (20,000,000,000 bytes)", OPERATOR),
+    "MODELLAB_CONTAINER": ("Starting the lab",
+        "Set to `1` by `compose.yaml`. With network mode off it allows the listener on `0.0.0.0` inside the container, because Docker publishes the port on the host's own address only; the lab still accepts only local Host and Origin headers. `GET /api/system` reports it, so screens can say a macOS-only feature is not available in the container.",
+        "Unset (a listener on `0.0.0.0` is refused when network mode is off)", "Set by `compose.yaml`; nobody else should set it"),
+    "MODELLAB_BACKUP_DIR": ("Starting the lab",
+        "Not read by the lab. The backup commands in [Run the lab in Docker](docker.md) write the data archive into this folder.",
+        "Your home folder", OPERATOR),
+    "MODELLAB_NETWORK": ("Network mode",
+        "`1` lets other computers on the network reach the lab; `0` keeps it on this computer. Any other value stops start-up.",
+        "`0`", OPERATOR),
+    "MODELLAB_BIND": ("Network mode",
+        "The address the lab listens on. With network mode off it must be a loopback address (or `0.0.0.0` in the container).",
+        "`127.0.0.1`; `0.0.0.0` when network mode is on", OPERATOR),
+    "MODELLAB_HOSTS": ("Network mode",
+        "The machine names and addresses, separated by commas, that browsers may use to reach the lab in network mode. Requests naming any other host are refused.",
+        "This computer's name and every address of its network interfaces", OPERATOR),
+    "MODELLAB_ROOTS": ("Network mode",
+        "The folders, separated by the system's path separator (`:` on macOS and Linux), whose documents the lab may read in network mode. Required when network mode is on.",
+        "None; network mode refuses to start without one", OPERATOR),
+    "MODELLAB_REQUIRE_ACCESS_TOKEN": ("Network mode",
+        "`1` makes every browser present the access token the lab prints; `0` lets anyone who can reach the lab use it.",
+        "`1`", OPERATOR),
+    "MODELLAB_OLLAMA_URL": ("Optional local tools and models",
+        "The address of the Ollama server for Knowledge, Agents, Thinking and the Outpost chat comparison. Knowledge reads it when the lab starts; Agents and the chat comparison read it on each request.",
+        "`http://127.0.0.1:11434`", OPERATOR),
+    "MODELLAB_OLLAMA_LOCAL_ONLY": ("Optional local tools and models",
+        "`1` is the operator's statement that Ollama's cloud features are turned off. Without it the lab lists Ollama's models but refuses to generate with them.",
+        "Unset (generation through Ollama refused)", OPERATOR),
+    "MODELLAB_MINILM_PYTHON": ("Optional local tools and models",
+        "The Python that runs the optional MiniLM embedding process (Knowledge search and MiniLM training).",
+        "`examples/embeddings/minilm/.venv/bin/python`", OPERATOR),
+    "MODELLAB_MINILM_ASSETS": ("Optional local tools and models",
+        "The folder holding the pinned MiniLM model files.",
+        "`minilm-assets/<pinned name>` inside the data folder", OPERATOR),
+    "MODELLAB_MINILM_EXPORT_PYTHON": ("Optional local tools and models",
+        "The Python that the MiniLM ONNX export runs. The export is set up only when all four `MODELLAB_MINILM_EXPORT_*` paths are absolute and exist, on macOS with `sandbox-exec`. This names a program the lab will start, so set it only to one you trust.",
+        "Unset (export not set up)", OPERATOR),
+    "MODELLAB_MINILM_EXPORT_NODE": ("Optional local tools and models",
+        "The Node.js program the MiniLM ONNX export runs to check the exported model. Names a program the lab will start.",
+        "Unset (export not set up)", OPERATOR),
+    "MODELLAB_MINILM_EXPORT_WORKER": ("Optional local tools and models",
+        "The folder holding the MiniLM export worker's code.",
+        "Unset (export not set up)", OPERATOR),
+    "MODELLAB_MINILM_EXPORT_PROJECTION": ("Optional local tools and models",
+        "The projection file the MiniLM export uses; the lab checks its SHA-256 digest.",
+        "Unset (export not set up)", OPERATOR),
+    "MODELLAB_DEVELOPMENT_EVAL_CONFIG": ("Optional local tools and models",
+        "An absolute path to a JSON file (at most 8,192 bytes) naming the Pythons, Node, models and data that rerun the fixed development comparison on Evaluate encoder. Read only on macOS with `sandbox-exec`; otherwise the rerun is not offered. Names programs the lab will start.",
+        "Unset (the saved comparison is shown, not rerun)", OPERATOR),
+    "MODELLAB_SPARK_JAVA_HOME": ("Optional local tools and models",
+        "The Java 21 home that the optional Spark and Delta Lake steps use. Passed to the Spark process, which receives only this, `PATH`, `HOME` and `TMPDIR`.",
+        "Unset (Spark steps say they are not set up)", OPERATOR),
+    "MODELLAB_QWEN3_SOURCE": ("Optional local tools and models",
+        "A folder holding the Qwen3-0.6B files for chat tuning. Verify copies each file into the lab after checking its fixed SHA-256 digest; the folder itself is never changed.",
+        "Unset (chat tuning shows the model as missing)", OPERATOR),
+    "MODELLAB_GPT2_SOURCES_FILE": ("Optional local tools and models",
+        "An absolute path to a JSON file naming GPT-2 folders already on this computer, for GPT-2 fine-tuning. The file must belong to you and not be writable by others, and be at most 65,536 bytes.",
+        "Unset (no GPT-2 sources listed)", OPERATOR),
+    "MODELLAB_GPT2_APPROVAL_FILE": ("Optional local tools and models",
+        "The installed, digest-bound review approval that GPT-2 fine-tuning needs before its worker may run outside acceptance mode. Without it the run is refused as unavailable.",
+        "Unset (GPT-2 fine-tuning runs refused)", OPERATOR),
+    "MODELLAB_OUTPOST_CHECKOUT": ("Optional local tools and models",
+        "The Outpost checkout that the Outpost chat comparison reads its prompt code from.",
+        "The Outpost checkout the recorder runtime names (a sibling folder)", OPERATOR),
+    "MODELLAB_CODING_RUNNER": ("Optional local tools and models",
+        "`1` starts the coding laboratory's runner with the lab and prints its key. Any other value except `0` stops start-up.",
+        "`0`", OPERATOR),
+    "MODELLAB_CODING_RUNNER_LAN_ORIGIN": ("Optional local tools and models",
+        "The exact address (`http://<private address>:<port>`) through which other computers use the coding runner. Needs network mode and `MODELLAB_CODING_RUNNER_LAN_PEERS`.",
+        "Unset (the runner serves this computer only)", OPERATOR),
+    "MODELLAB_CODING_RUNNER_LAN_PEERS": ("Optional local tools and models",
+        "The private network addresses, separated by commas, allowed to use the coding runner.",
+        "Unset", OPERATOR),
+    "MODELLAB_CODING_RUNNER_STATE": ("Optional local tools and models",
+        "The folder where the coding runner's supervisor keeps its journal.",
+        "`~/.modellab-coding-runner`", OPERATOR),
+    "MODELLAB_GPT2_ACCEPTANCE": ("Acceptance and recorded evidence",
+        "`1` opens the isolated acceptance mode for GPT-2 fine-tuning: the data folder must be empty at first start (a marker is written beside it), network mode must be off and the lab must listen on a loopback address. Any value other than `0` or `1` stops start-up.",
+        "`0`", ACCEPTANCE),
+    "MODELLAB_GPT2_ACCEPTANCE_WORKSPACE": ("Acceptance and recorded evidence",
+        "The disposable acceptance workspace the GPT-2 browser acceptance test reads.", "Unset", ACCEPTANCE),
+    "MODELLAB_GPT2_BROWSER_ACCEPTANCE": ("Acceptance and recorded evidence",
+        "`1` runs the GPT-2 browser acceptance test against a reviewed disposable instance.", "Unset (skipped)", ACCEPTANCE),
+    "MODELLAB_ACCEPTANCE_TEST_INSTALLATION": ("Acceptance and recorded evidence",
+        "The installation the GPT-2 product acceptance test checks from an empty app.", "Unset (skipped)", ACCEPTANCE),
+    "MODELLAB_ACCEPTANCE_TEST_EVIDENCE": ("Acceptance and recorded evidence",
+        "Where the GPT-2 product acceptance test writes its evidence.", "Unset", ACCEPTANCE),
+    "MODELLAB_METRICS_EVIDENCE": ("Acceptance and recorded evidence",
+        "`1` makes the training-measurements browser test save its readings as evidence.", "Unset", ACCEPTANCE),
+}
+
+TEST_ONLY = {
+    "MODELLAB_AUTHORED_GPT2": "A local GPT-2 fixture for the supervised tuning tests (skipped without it).",
+    "MODELLAB_DEVELOPMENT_TEST_REPORT": "A frozen development-comparison report for its route test (skipped without it).",
+    "MODELLAB_MINILM_TEST_ASSETS": "The complete pinned MiniLM base for the real-weight tests.",
+    "MODELLAB_MINILM_TEST_XENOVA": "The two pinned tokeniser files for the MiniLM tokeniser comparison.",
+    "MODELLAB_MINILM_TEST_JS_TOKENISER": "The locked JavaScript tokeniser package for the same comparison.",
+    "MODELLAB_MINILM_TEST_INPUT": "A verified projected training bundle for the MiniLM tests.",
+    "MODELLAB_MINILM_TEST_AUTHORED": "The three-question authored bundle for the MiniLM tests.",
+    "MODELLAB_MINILM_TEST_SESSION": "`1` runs the pinned MiniLM app acceptance tests.",
+    "MODELLAB_MINILM_TEST_EXPORT": "`1` includes the ONNX export in the MiniLM tests.",
+    "MODELLAB_TEST_BUSY_DIR": "A folder a test's child process waits on, to hold a tokeniser build busy.",
+    "MODELLAB_TEST_CODING_CONTAINER": "`1` runs the coding runner's container tests.",
+    "MODELLAB_TEST_QWEN_BUNDLE": "A verified local Qwen3-0.6B bundle for the tests that need one.",
+    "MODELLAB_TEST_REAL_OLLAMA": "`1` runs the tests against a real local Ollama.",
+    "MODELLAB_TEST_REAL_SPARK": "`1` runs the tests against the provisioned Spark runtime.",
+    "MODELLAB_TEST_RECORDER_DOCKER": "`1` runs the recorder tests that use Docker.",
+    "MODELLAB_TEST_RECORDER_FIXTURE_BASE": "A local alternative to the recorder fixture's Node base image.",
+    "MODELLAB_TEST_RECORDER_HELPER_BASE": "A local alternative to the recorder helper's base image.",
+    "MODELLAB_TEST_RECORDER_OUTPOST_IMAGE": "A local alternative to the recorder's Outpost image.",
+    "MODELLAB_TEST_RECORDER_OUTPOST_SOURCE": "A local alternative to the recorder's Outpost source checkout.",
+    "MODELLAB_E2E_DATA": "The disposable data folder a browser test checks before writing to it.",
+    "MODELLAB_E2E_DATA_IDENTITY": "Set by the browser tests themselves: the identity of that disposable folder.",
+    "MODELLAB_E2E_RUNNER_PID": "Set by the browser tests themselves: the process that made that folder.",
+    "MODELLAB_E2E_PORT": "The port the browser tests' lab uses; a free port is chosen when unset.",
+    "MODELLAB_E2E_RETENTION": "`1` runs the checkpoint retention browser test against its managed lab.",
+    "MODELLAB_E2E_EMBEDDING_STAGE": "A verified lab-owned stage for the pinned embedding corpus counts.",
+    "MODELLAB_E2E_SPARK": "`1` runs the Spark browser test (needs Spark and Java 21).",
+    "MODELLAB_E2E_SPARK_UNCONFIGURED": "`1` runs the browser test of Spark without a Java home.",
+    "MODELLAB_QWEN_E2E": "`1` runs the chat tuning browser test (needs verified Qwen assets).",
+    "MODELLAB_RAG_PRACTICE_E2E": "`1` runs the Knowledge practice browser test (needs local MiniLM and Qwen).",
+    "MODELLAB_CODING_MAIN_E2E": "`1` makes the coding laboratory browser check use a fresh main app.",
+    "MODELLAB_CODING_E2E_LAN_IP": "The address the coding laboratory browser check uses; `127.0.0.1` when unset.",
+    "MODELLAB_CODING_SCREENSHOTS": "`1` saves the coding laboratory check's screenshots.",
+    "MODELLAB_LEARNING_SCREENSHOTS": "Saves the learning-path browser tests' screenshots when set.",
+    "MODELLAB_SCREENSHOTS_DIR": "Saves the Follow browser test's screenshots into this folder.",
+    "MODELLAB_SPARK_UI_SCREENSHOTS": "`1` saves the Spark browser test's screenshots.",
+    "MODELLAB_TINY_PRIORITY_SCREENSHOTS": "Saves the Tiny laboratory browser test's screenshots when set.",
+    "MODELLAB_VIEWER_SCREENSHOTS": "Saves the dataset viewer browser test's screenshots when set.",
+}
+
+
+def _files():
+    for folder in SCANNED:
+        for path in sorted((ROOT / folder).rglob("*")):
+            if path.is_file() and path.suffix in SUFFIXES and not SKIPPED_PARTS & set(path.relative_to(ROOT).parts):
+                yield path
+    for name in SCANNED_FILES:
+        if (ROOT / name).is_file():
+            yield ROOT / name
+
+
+def used_names() -> dict[str, list[str]]:
+    """Every MODELLAB_* name the code uses, with the files that use it."""
+    found: dict[str, set[str]] = {}
+    for path in _files():
+        if path == Path(__file__).resolve():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        for name in set(NAME.findall(text)):
+            found.setdefault(name, set()).add(str(path.relative_to(ROOT)))
+    return {name: sorted(files) for name, files in sorted(found.items())}
+
+
+def _where(files: list[str]) -> str:
+    shown = [f for f in files if not f.startswith(("server/tests/", "e2e/", "web/src/content/"))] or files
+    text = ", ".join(f"`{f}`" for f in shown[:4])
+    return text + (f" and {len(shown) - 4} more" if len(shown) > 4 else "")
+
+
+def render() -> str:
+    used = used_names()
+    lines = [
+        "# Environment variables",
+        "",
+        "Model lab reads its settings from [environment variables](glossary.md#environment-variable): named settings a program receives from the terminal that starts it, whose names start with `MODELLAB_`. "
+        "Set one in the terminal before starting the lab, for example `MODELLAB_THREADS=4 scripts/start.sh`. "
+        "Some are read once when the lab starts and others each time a feature uses them (the Ollama address, the MiniLM, Qwen and export paths), so restart the lab after changing any, so that every part sees the same value.",
+        "",
+        "The lab also reads `PORT`: the port it listens on, 8321 unless set (`server/modellab/config.py default_port`).",
+        "",
+        "This page is written by `scripts/environment_variables.py` from the code: it lists every `MODELLAB_` name "
+        "the code uses, with where it is read. A test fails when the code uses a name this page does not list. "
+        "Run `python scripts/environment_variables.py` after adding one.",
+        "",
+    ]
+    for group, intro in GROUPS:
+        lines += [f"## {group}", "", intro, ""]
+        if group == "Tests and browser checks":
+            lines += ["| Name | What it does | Read in |", "|---|---|---|"]
+            for name, effect in sorted(TEST_ONLY.items()):
+                lines.append(f"| `{name}` | {effect} | {_where(used.get(name, []))} |")
+        else:
+            lines += ["| Name | What it does | Default | Who sets it | Read in |", "|---|---|---|---|---|"]
+            for name, (member, effect, default, who) in VARIABLES.items():
+                if member == group:
+                    lines.append(f"| `{name}` | {effect} | {default} | {who} | {_where(used.get(name, []))} |")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    text = render()
+    if "--check" in sys.argv:
+        current = REFERENCE.read_text(encoding="utf-8") if REFERENCE.exists() else ""
+        if current != text:
+            print("docs/environment-variables.md is out of date: run python scripts/environment_variables.py")
+            return 1
+        return 0
+    REFERENCE.write_text(text, encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

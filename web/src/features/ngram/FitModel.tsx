@@ -12,6 +12,7 @@ import { locationsQuery } from "../storage/locations";
 import { tokenisersQuery, typeLabel } from "../tokenisers/queries";
 import { JobProgress, useJob } from "./JobProgress";
 import type { Limits } from "./api";
+import { formatCount } from "../../components/format";
 
 export function FitModel({ limits, onSaved }: { limits: Limits; onSaved: (id: string) => void }) {
   const datasets = useQuery(datasetsQuery);
@@ -93,8 +94,8 @@ export function FitModel({ limits, onSaved }: { limits: Limits; onSaved: (id: st
     </>}
     <JobProgress job={job} action="fit" retry={canFit ? fit : undefined} />
     <details><summary>How much fits in this lesson?</summary>
-      <p>The measured fit limits are {limits.max_source_bytes.toLocaleString()} bytes of source text, {limits.max_training_tokens.toLocaleString()} training tokens, {limits.max_validation_tokens.toLocaleString()} validation tokens and {limits.max_vocab_size.toLocaleString()} vocabulary entries. A saved model can use up to {limits.max_artifact_bytes.toLocaleString()} bytes.</p>
-      <p>Tokeniser files can use up to {limits.max_tokeniser_bytes.toLocaleString()} bytes. Each expanded byte-pair piece can use {limits.max_token_piece_bytes} bytes, up to {limits.max_expanded_token_bytes.toLocaleString()} bytes across the vocabulary.</p>
+      <p>The measured fit limits are {formatCount(limits.max_source_bytes)} bytes of source text, {formatCount(limits.max_training_tokens)} training tokens, {formatCount(limits.max_validation_tokens)} validation tokens and {formatCount(limits.max_vocab_size)} vocabulary entries. A saved model can use up to {formatCount(limits.max_artifact_bytes)} bytes.</p>
+      <p>Tokeniser files can use up to {formatCount(limits.max_tokeniser_bytes)} bytes. Each expanded byte-pair piece can use {limits.max_token_piece_bytes} bytes, up to {formatCount(limits.max_expanded_token_bytes)} bytes across the vocabulary.</p>
       <p>Fitting needs 104 MiB free in the lab data folder. External token storage needs 8 MiB free there as well. An oversized input is refused before counting. Stopping a fit discards its partial table.</p>
     </details>
     <ExplainPanel topic="ngram_fit" />

@@ -8,6 +8,7 @@ import { LearningFlow } from "../../components/LearningFlow";
 import { TableScroll } from "../../components/TableScroll";
 import type { Grade } from "./api";
 import { GradeLabel } from "./Grades";
+import { MacOnly, useNotMac } from "../../components/MacOnly";
 
 type Corpus = "outpost" | "authored" | "hybrid";
 type Metric = { numerator: number; denominator: number; rate: number | null };
@@ -60,6 +61,7 @@ function metric(value: Metric | undefined, countHits = false) {
 }
 
 export function DevelopmentEvaluation() {
+  const notMac = useNotMac();
   const client = useQueryClient();
   const overview = useQuery({ queryKey, queryFn: ({ signal }) => api.get<Overview>(endpoint, { signal }) });
   const [recorded, showRecorded] = useState(false);
@@ -99,6 +101,7 @@ export function DevelopmentEvaluation() {
         <ul><li>Rebuild two disposable indexes and measure the same saved questions.</li>
           <li>The existing report stays open while the new measurements run.</li></ul>
       </div>
+      : notMac ? <MacOnly feature="Rerunning this comparison" why="the rerun runs under macOS’s sandbox-exec, which keeps it offline. The saved comparison below still opens." />
       : <p>Running your own comparison requires the pinned local tools. <Link to="/guides/embedding-training#compare-retrieval-on-fixed-development-questions">Open the encoder training guide</Link></p>)}
     {rerun.isPending && <Loading label="Measuring the frozen encoder and hybrid fixtures" />}
     {rerun.isError && <ErrorState error={rerun.error} />}

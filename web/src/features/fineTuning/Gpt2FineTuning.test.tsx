@@ -122,3 +122,9 @@ it('does not ask about results the page no longer holds once the lab is locked',
  await u.click(screen.getByRole('button',{name:'Refresh source status'}));
  expect(screen.queryByRole('group',{name:'Clear this page’s results?'})).toBeNull();
 });
+
+it('on Linux says GPT-2 fine-tuning runs only on macOS, and why (lab-9bu)',async()=>{
+ setup({'/api/system':{body:{device:'cpu',devices:['cpu'],torch_version:'2',threads:1,operating_system:'Linux',container:false}}});
+ expect(await screen.findByRole('heading',{name:'Not available on this computer'})).toBeVisible();
+ expect(screen.getByText(/This lab is running on Linux\. GPT-2 fine-tuning runs only on macOS: .*Apple M2 Max, macOS 15\.6\.1/)).toBeVisible();
+});

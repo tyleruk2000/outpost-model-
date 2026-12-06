@@ -244,3 +244,13 @@ it('says nothing about lost updates before Stop while the saves cannot be read, 
  expect(screen.queryByText(/No save is published yet/)).toBeNull();
  expect(screen.queryByText(/so stopping now loses/)).toBeNull();
 });
+
+it('on Linux, as in the Docker image, says the lesson cannot run here and turns the model download off (lab-9bu)',async()=>{
+ const {fetch}=setup({'/api/system':{body:{device:'cpu',devices:['cpu'],torch_version:'2.15.0',threads:4,operating_system:'Linux',container:true}}});
+ expect(await screen.findByRole('heading',{name:'Not available on this computer'})).toBeVisible();
+ expect(screen.getByText(/running on Linux, inside a Docker container\. Chat-model fine-tuning runs only on macOS/)).toBeVisible();
+ expect(screen.getByRole('checkbox',{name:'Allow this fixed model download'})).toBeDisabled();
+ expect(screen.getByRole('button',{name:'Download the training model'})).toBeDisabled();
+ expect(screen.getByRole('button',{name:'Use a verified local copy'})).toBeDisabled();
+ expect(writes(fetch)).toHaveLength(0);
+});

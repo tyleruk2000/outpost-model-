@@ -170,7 +170,7 @@ function MeasuredEncoder({ result, chooseCoordinate }: { result: InspectReceipt;
           notice={input.mask[position] && attention[position] !== undefined
             ? `At position ${position}, this head assigns ${numberReading(attention[position]!)} to that same position. The remaining eligible positions contribute according to their own shown weights.`
             : "Choose a real text position; padding supplies no readable attention row here."}
-          source={<>Run <code>{result.run_id}</code>, saved step {result.step}, selected head {(input.trace.head_indices[0] ?? 0) + 1}. The retained trace uses the displayed input pieces and mask.</>}
+          source={<>Run <code>{result.run_id}</code>, saved step {result.step}, selected head {input.trace.head_indices[0] ?? 0}. The retained trace uses the displayed input pieces and mask.</>}
           limits="Attention is one mixing operation, not a full explanation of the final similarity or an indication of human-like understanding. Inspect the hidden rows, average and final vector to follow the rest."
         />
         <p>These weights show how much this head draws from each visible position. Later positions can contribute too.
