@@ -212,6 +212,9 @@ the code and its tests, not seen.
   snapshots, recorder sessions and knowledge evidence. Delete lab data and retention
   keep their own protocols on purpose. Qwen example sets and preparations and the GPT-2
   and Qwen model copies cannot be deleted one at a time (they need locked files).
+  `TrainingWorker.delete_tokeniser` in `server/modellab/training/worker.py` (with its
+  `tokeniser_in_use` refusal) is called by nothing since the direct tokeniser route went; the
+  file is locked, so it stays until that file's next acceptance.
   Downloads, including Hub ones, are removed from Downloads.
 - **Private corpora.** The passage list of a private embedding corpus still shows each
   passage's first 200 characters without the agreement; the grading view and a whole
