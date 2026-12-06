@@ -76,12 +76,9 @@
   opacity: 0.6;
 }
 
-/* "You are here": kept in view under the app's header ---------------------------- */
+/* The model's stages: a picture of where each panel sits in the model -------------- */
 
 .pipeline {
-  position: sticky;
-  inset-block-start: var(--header-height);
-  z-index: 4;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -91,7 +88,6 @@
   background: var(--surface-panel);
   border: var(--line-width) solid var(--line-2);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-raised);
 }
 
 .pipeline__stages {
@@ -172,6 +168,127 @@ button.pipeline__stage:hover {
   white-space: nowrap;
 }
 
+/* "You are here": the panel index, kept in view under the app's header ------------- */
+
+.panel-index {
+  position: sticky;
+  inset-block-start: var(--header-height);
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised);
+}
+
+.panel-index__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-inline-size: 0;
+}
+
+.panel-index__caption {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+}
+
+.panel-index__toggle {
+  display: none;
+}
+
+.panel-index__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel-index__link {
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-width) solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.panel-index__item--passed .panel-index__link {
+  color: var(--ink-3);
+}
+
+.panel-index__link:hover {
+  background: var(--surface-hover);
+  color: var(--ink-1);
+}
+
+.panel-index__link--here,
+.panel-index__link--here:hover {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--ink-1);
+  font-weight: var(--weight-medium);
+}
+
+/* On a narrow screen the list folds into one button that names the panel in view. */
+@media (max-width: 60rem) {
+  .panel-index__nav {
+    display: block;
+    flex: 1 1 100%;
+  }
+
+  .panel-index__caption {
+    display: none;
+  }
+
+  .panel-index__toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    inline-size: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: var(--line-width) solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--surface-panel);
+    color: var(--ink-1);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .panel-index__list {
+    display: none;
+  }
+
+  .panel-index__nav--open .panel-index__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-block-start: var(--space-2);
+  }
+
+  .panel-index__link {
+    inline-size: 100%;
+    text-align: start;
+  }
+}
+
+.panel-index__chevron {
+  color: var(--ink-3);
+}
+
 /* Panels -------------------------------------------------------------------------- */
 
 .explore-panel {
@@ -182,8 +299,21 @@ button.pipeline__stage:hover {
   background: var(--surface-panel);
   border: var(--line-width) solid var(--line-2);
   border-radius: var(--radius-md);
-  /* Room for the app's header and the pipeline when a stage is scrolled to. */
-  scroll-margin-block-start: calc(var(--header-height) + var(--space-8) + var(--space-6));
+}
+
+/* A panel scrolled to starts below the app's header and the panel index (whose height
+   PanelIndex measures), and a panel focused from the keyboard shows it. */
+[data-section] {
+  scroll-margin-block-start: calc(var(--header-height) + var(--explore-index-height, var(--space-8)) + var(--space-3));
+}
+
+[data-section]:focus {
+  outline: none;
+}
+
+[data-section]:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--space-1);
 }
 
 .explore-panel__header {

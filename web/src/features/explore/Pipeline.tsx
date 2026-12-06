@@ -1,8 +1,8 @@
 /**
- * "You are here": the model's stages in a row, from the text to the probabilities and
- * the pick that sends generation round again, kept in view while the panels scroll past. The stage the current panel shows is
- * marked; choosing a stage scrolls to its panel. Beside it, the chosen token, with
- * buttons to step to its neighbours from anywhere on the page.
+ * The model's stages in a row, from the text to the probabilities and the pick that
+ * sends generation round again. The stage the panel in view shows is marked; choosing a
+ * stage goes to its panel. `ChosenToken` is the chosen token, with buttons to step to its
+ * neighbours, which the panel index keeps in view from anywhere on the page.
  */
 
 import type { ArchInfo, Token } from "../../api/types";
@@ -46,12 +46,9 @@ export interface PipelineProps {
   panels: Section[];
   current: Section | null;
   onGo: (section: Section) => void;
-  tokens: Token[];
-  position: number;
-  onSelectPosition: (position: number) => void;
 }
 
-export function Pipeline({ arch, panels, current, onGo, tokens, position, onSelectPosition }: PipelineProps) {
+export function Pipeline({ arch, panels, current, onGo }: PipelineProps) {
   const lit = new Set(current ? SHOWN[current] : []);
   const target = (stage: Stage): Section | null => {
     const own = PANEL[stage];
@@ -78,7 +75,6 @@ export function Pipeline({ arch, panels, current, onGo, tokens, position, onSele
     }
   };
   const stages: Stage[] = ["text", "tokens", "embeddings", "blocks", "unembed", "probabilities", "pick"];
-  const token = tokens[position];
 
   return (
     <div className="pipeline">
@@ -120,26 +116,38 @@ export function Pipeline({ arch, panels, current, onGo, tokens, position, onSele
           })}
         </ol>
       </nav>
-      {token ? (
-        <div className="pipeline__token" role="group" aria-label="Chosen token">
-          <button type="button" className="button button--small" data-no-explain="selection" onClick={() => onSelectPosition(position - 1)} disabled={position === 0} aria-label="Choose the previous prompt token">
-            ‹
-          </button>
-          <span className="pipeline__token-text">
-            Token <span className="num">{position + 1}</span> of <span className="num">{tokens.length}</span>: <code>{exactText(token.text)}</code>
-          </span>
-          <button
-            type="button"
-            className="button button--small"
-            data-no-explain="selection"
-            onClick={() => onSelectPosition(position + 1)}
-            disabled={position === tokens.length - 1}
-            aria-label="Choose the next prompt token"
-          >
-            ›
-          </button>
-        </div>
-      ) : null}
+    </div>
+  );
+}
+
+export interface ChosenTokenProps {
+  tokens: Token[];
+  position: number;
+  onSelectPosition: (position: number) => void;
+}
+
+/** The chosen token, "Token 3 of 9", with buttons to choose its neighbours. */
+export function ChosenToken({ tokens, position, onSelectPosition }: ChosenTokenProps) {
+  const token = tokens[position];
+  if (!token) return null;
+  return (
+    <div className="pipeline__token" role="group" aria-label="Chosen token">
+      <button type="button" className="button button--small" data-no-explain="selection" onClick={() => onSelectPosition(position - 1)} disabled={position === 0} aria-label="Choose the previous prompt token">
+        ‹
+      </button>
+      <span className="pipeline__token-text">
+        Token <span className="num">{position + 1}</span> of <span className="num">{tokens.length}</span>: <code>{exactText(token.text)}</code>
+      </span>
+      <button
+        type="button"
+        className="button button--small"
+        data-no-explain="selection"
+        onClick={() => onSelectPosition(position + 1)}
+        disabled={position === tokens.length - 1}
+        aria-label="Choose the next prompt token"
+      >
+        ›
+      </button>
     </div>
   );
 }
