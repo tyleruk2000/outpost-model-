@@ -10,8 +10,8 @@ approximate weights:
 
 This is "affine" quantisation (a scale and a shift), done "per channel" (one scale and
 zero point per output row), because one row's weights often have a very different
-spread from another's. Eight bits give 256 levels per row; four bits give 16, so the
-rounding error is about sixteen times larger. Four-bit numbers are packed two to a byte.
+spread from another's. Eight bits give 256 levels per row (255 steps); four bits give 16 (15 steps), so
+each step, and the largest rounding error (half a step), is seventeen times larger. Four-bit numbers are packed two to a byte.
 
 This is a teaching quantiser, written to be read. The quantisers people run language
 models with differ: llama.cpp's GGUF types (Q8_0, Q4_K_M and others, in

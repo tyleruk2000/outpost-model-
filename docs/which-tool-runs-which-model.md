@@ -81,8 +81,9 @@ Ollama's documented interfaces take text, and for vision models images, and give
 back: its vision page says such models "accept images alongside text so the model can
 describe, classify, and answer questions about what it sees", and its examples print the
 reply's text ([Ollama, vision](https://docs.ollama.com/capabilities/vision), read
-6 December 2026). Ollama imports GGUF files and Safetensors weights "for a supported
-architecture" ([Ollama, importing a model](https://docs.ollama.com/import)).
+6 December 2026). Ollama's import page describes importing a GGUF file or a folder of Safetensors
+weights with a `Modelfile`; it does not list which architectures it can build
+([Ollama, importing a model](https://docs.ollama.com/import), read 6 December 2026).
 
 SAM 3 is a different kind of model. Its model card lists its task as mask generation:
 "promptable concept segmentation" on images and videos with text or visual prompts. Its

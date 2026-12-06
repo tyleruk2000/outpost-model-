@@ -2898,4 +2898,4 @@ A PyTorch library for running and training large language models in 8 or 4 bits:
 
 ### Transformers (Hugging Face library)
 
-A Python library that loads many published models, their configuration and tokenisers from safetensors files and runs them on PyTorch. The lab's own GPT does not use it; the standard-tools examples do. See [which tool runs which model](which-tool-runs-which-model.md) and [standard tools](standard-tools.md).
+A Python library that loads many published models, their configuration and tokenisers from safetensors files and runs them on PyTorch. The lab's own GPT does not use it; the standard-tools examples do. See [which tool runs which model](which-tool-runs-which-model.md) and [standard tools](standard-tools.md). Source: [Transformers documentation](https://huggingface.co/docs/transformers/index), read 6 December 2026.

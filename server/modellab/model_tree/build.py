@@ -378,10 +378,12 @@ def list_trees(data_dir: Path) -> list[dict]:
                 continue
             try:
                 tree = json.loads((folder / "tree.json").read_text())
-            except (OSError, ValueError):
+                summary = ({key: tree[key] for key in ("id", "made_at", "fine_tune_run", "private", "dataset")}
+                           | {"rank": tree["recipe"]["rank"]})
+            except (OSError, ValueError, KeyError, TypeError):
+                # A folder that is not a whole tree (damaged or hand-edited) is left out, not fatal to the list.
                 continue
-            trees.append({key: tree[key] for key in ("id", "made_at", "fine_tune_run", "private", "dataset")}
-                         | {"rank": tree["recipe"]["rank"]})
+            trees.append(summary)
     return sorted(trees, key=lambda tree: tree["made_at"], reverse=True)
 
 

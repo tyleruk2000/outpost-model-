@@ -146,7 +146,7 @@ function ChangePicture({ tree, which }: { tree: Tree; which: "full" | "adapter" 
     <Heatmap values={values} scale="diverging" label={`Change to ${tree.layer.name}, ${which === "full" ? "full fine-tune" : "adapter"}`} maxCell={8} strongest={3} />
     <h4>How many independent directions the change has</h4>
     <p>The <GlossaryTerm term="Singular values">singular values</GlossaryTerm> of the change, largest first, measure how much of it lies along each independent direction. {which === "full"
-      ? `The full fine-tune’s change has ${directions} directions above one millionth of the largest: it is full rank.`
+      ? `The full fine-tune’s change has ${directions} directions above one millionth of the largest${directions >= Math.min(rows, cols) ? ": it is full rank, as many as the layer allows." : `, out of at most ${Math.min(rows, cols)}.`}`
       : `The adapter’s has ${directions}, never more than its rank of ${tree.recipe.rank}: that is what “low-rank” means.`}</p>
     <BarList label={`Singular values of the ${which === "full" ? "full fine-tune" : "adapter"}’s change, largest first`}
       items={singular.slice(0, 12).map((value, index) => ({ key: index, label: `Direction ${index + 1}`, value }))} format={value => figure(value, 3)} />
@@ -188,7 +188,7 @@ function AdapterDetail({ tree, byId }: { tree: Tree; byId: Record<NodeId, TreeNo
   const better = node.held_back_loss < full.held_back_loss;
   return <>
     <p>An <GlossaryTerm term="LoRA">adapter (LoRA)</GlossaryTerm> leaves every base weight as it was and learns, for each of the {tree.architecture.n_layer * tree.recipe.adapted_layers.length} attention layers it adapts, two thin matrices B and A whose matrix product B @ A (@ is how Python writes it) is added to that layer’s weight. It learned {count(node.learned)} numbers, {figure(100 * node.learned / node.parameters, 2)}% of the model’s {count(node.parameters)}, and its file is {bytes(node.file_bytes)} against the base’s {bytes(base.file_bytes)}. But an adapter is not a model on its own: to run it you load the base file and the adapter file together.</p>
-    <p>Trained on exactly the batches the full fine-tune saw, in the same order, for {tree.recipe.steps} updates at learning rate {figure(tree.recipe.adapter_learning_rate)} (the full fine-tune used {figure(tree.recipe.fine_tune_learning_rate)}). Its held-back loss is {figure(node.held_back_loss)} against the full fine-tune’s {figure(full.held_back_loss)} and the base’s {figure(base.held_back_loss)}: {better ? "it did better than the full fine-tune here." : "here it learned less than the full fine-tune. With far fewer numbers to move, and B starting at zero, it moves more slowly at the same learning rate; try a higher learning rate or rank and grow again."}</p>
+    <p>Trained on exactly the batches the full fine-tune saw, in the same order, for {tree.recipe.steps} updates at learning rate {figure(tree.recipe.adapter_learning_rate)} (the full fine-tune used {figure(tree.recipe.fine_tune_learning_rate)}). Its held-back loss is {figure(node.held_back_loss)} against the full fine-tune’s {figure(full.held_back_loss)} and the base’s {figure(base.held_back_loss)}: {better ? "it did better than the full fine-tune here." : "here it learned less than the full fine-tune. With far fewer numbers to move, and B starting at zero, it learned less in the same updates at this learning rate; try a higher learning rate or rank and grow again."}</p>
     <LowRankPicture tree={tree} />
     <ChangePicture tree={tree} which="adapter" />
     <h3>The adapter’s training loss, update by update</h3>
@@ -230,7 +230,7 @@ function QuantDetail({ tree, bits, byId }: { tree: Tree; bits: 8 | 4; byId: Reco
   return <>
     <p><GlossaryTerm term="Affine quantisation">Quantisation</GlossaryTerm> stores each weight in {bits} bits instead of 32: a whole number from 0 to {2 ** bits - 1} for each weight, plus, for each row, a scale (the gap between two neighbouring levels) and a zero point (the level that means 0). The file is {bytes(node.file_bytes)} against the merged model’s {bytes(parent.file_bytes)}. Biases and layer-norm numbers stay 32-bit, so it is not exactly {32 / bits} times smaller. Held-back loss: {figure(node.held_back_loss)}, against {figure(parent.held_back_loss)} before ({node.held_back_loss >= parent.held_back_loss ? "+" : ""}{figure(node.held_back_loss - parent.held_back_loss, 3)}).</p>
     <h3>One real row before and after: row {tree.row.row} of {tree.row.layer}</h3>
-    <p>This row has scale {figure(row.scale, 4)} and zero point {row.zero}, so each weight lands on one of {2 ** bits} levels {figure(row.scale, 3)} apart. The largest error in the row is {figure(largest, 3)}, no more than about one level.</p>
+    <p>This row has scale {figure(row.scale, 4)} and zero point {row.zero}, so each weight lands on one of {2 ** bits} levels {figure(row.scale, 3)} apart. The largest error in the row is {figure(largest, 3)}: each weight goes to its nearest level, so it is off by at most half a level.</p>
     <LineChart height={200} xLabel="Weight in the row" yLabel="Value" series={[
       { name: "Before (32-bit)", points: tree.row.original.map((y, x) => ({ x, y })) },
       { name: `After (${bits}-bit, turned back)`, points: row.values.map((y, x) => ({ x, y })) },

@@ -155,6 +155,9 @@ whole tree took 0.52 s; training the adapter 0.36 s.
 | 8-bit copy of the merged model | 38,758 B | 0 | 27,583 | 3.0761 |
 | 4-bit copy of the merged model | 24,934 B | 0 | 27,584 | 3.0782 |
 
+"Changed" counts the numbers that differ from the base; for the two quantised copies it
+counts those that differ from the merged model they were made from.
+
 - The merged and unmerged models' scores differed by at most 1.43e-6 on 5,120
   held-back positions, within the 1e-4 tolerance.
 - At the fine-tune's learning rate, the adapter learned much less than the full

@@ -109,7 +109,7 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
     title: "Affine quantisation, one row at a time",
     body: [
       "For each row of a matrix: find its lowest and highest value (stretched so the range includes 0), split that range into 2^bits − 1 equal steps, and store each weight as the number of its nearest step. Keep the step size (the scale) and the step that stands for 0 (the zero point).",
-      "To use the weights, each stored number q comes back as (q − zero point) × scale. The difference from the original is the rounding error: at most about one step, and 4 bits have 16 times fewer levels than 8 bits.",
+      "To use the weights, each stored number q comes back as (q − zero point) × scale. The difference from the original is the rounding error: at most half a step, because each weight goes to its nearest level. 4 bits have 16 times fewer levels than 8 bits, so each step is 17 times wider (255 steps against 15).",
     ].join("\n\n"),
     excerpt: "quantise_affine",
   },
