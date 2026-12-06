@@ -5,7 +5,9 @@ identity. Filesystem faults are explicit, narrow and journalled. No clocks,
 policy, memory-pressure readings or production methods are replaced.
 
 Stages, in order: deadline, resource, corrupt, finish; forced is independent
-(it starts its own run). Each runs once per case.
+(it starts its own run). Each runs once per case; finish may send up to
+FINISH_CONTINUES Continues, each journalled, while the previous one ended for its
+time limit or a memory stop having committed more steps.
 
 Why the storage stage waits for a quiet pause (6 December 2026). A pause takes
 effect at the next segment boundary, but the run reads "paused" at once. A
@@ -492,8 +494,17 @@ class Workspace:
     def inventories(self,run_id):
         intent=self.data/'runs'/run_id/'gpt2/intents.json'
         return {'intent':base.digest_file(intent),'work':base.inventory(self.data/'gpt2-work')}
-    def continue_run(self,binding,*,stage):
-        if stage not in ('resource','finish') or self.journal.latest(stage+'-continue-intent') is not None:raise ValueError('Prior stage Continue intent requires reviewed recovery')
+    def continue_run(self,binding,*,stage,again=False):
+        """Journal one Continue request before sending it. A later Continue in the same
+        stage (again=True, finish only) needs the previous request's outcome journalled
+        as retryable for that exact operation; otherwise any earlier intent blocks it."""
+        if stage not in ('resource','finish'):raise ValueError('Unknown Continue stage')
+        previous=self.journal.latest(stage+'-continue-intent')
+        if again:
+            outcome=self.journal.latest(stage+'-continue-outcome')
+            if (stage!='finish' or previous is None or outcome is None or outcome.get('retryable') is not True
+                    or outcome.get('operation_id')!=previous['request']['operation_id']):raise ValueError('A further Continue needs the previous one recorded as retryable')
+        elif previous is not None:raise ValueError('Prior stage Continue intent requires reviewed recovery')
         operation=str(uuid.uuid4());request={'expected_revision':binding['lineage_revision'],'confirm_private':True,'operation_id':operation}
         self.journal.append(stage+'-continue-intent',{'run_id':binding['run_id'],'request':request})
         self.api.call('POST','/api/runs/'+binding['run_id']+'/continue',request)
@@ -598,7 +609,10 @@ def deadline_case(work):
     for key in ('run_id','lineage_revision'):left.pop(key);right.pop(key)
     if left!=right:raise ValueError('Fault run does not match control recipe')
     operation=run['config']['gpt2_product']['start_operation_id'];work.journal.append('fault-run',binding)
-    run,prefix,attempt=_settled_pause(work,binding,operation)
+    _settled_pause(work,binding,operation)
+    # _settled_pause can see the child's receipt before its step is published; wait
+    # until the pause is quiet so the snapshot holds every step the attempt will keep.
+    run,prefix,attempt,_=_quiet_pause(work,binding,operation)
     end=attempt['budget']['deadline_monotonic'];work.journal.append('deadline-wait',{'actual_budget':attempt['budget'],'prefix':prefix})
     while time.monotonic()<=end:
         work.check();state=work.run(run['id'])
@@ -660,7 +674,11 @@ def _live_segment_child(work,run_id,operation,restore_step):
         if op.get('mode')!='train' or op.get('training',{}).get('run_id')!=run_id or op.get('restore_step')!=restore_step:continue
         for child in psutil.Process(work.server.process.pid).children(recursive=True):
             try:
-                if str(path.parent) in child.cmdline() and 'gpt2_product/worker.py' in ' '.join(child.cmdline()):return child,path.parent
+                # Match the job folder by name: the command line may spell its parent
+                # differently (/tmp against /private/tmp, /var against /private/var).
+                command=child.cmdline()
+                if (any(Path(arg).name==path.parent.name for arg in command)
+                        and 'gpt2_product/worker.py' in ' '.join(command)):return child,path.parent
             except (psutil.NoSuchProcess,psutil.ZombieProcess):continue
     return None,None
 
@@ -792,12 +810,30 @@ def corrupt_case(work):
     work.journal.append('corrupt-restored',{'original':fault.original});work.open()
 
 
+FINISH_CONTINUES=3
+FINISH_RETRYABLE=('gpt2_deadline','gpt2_memory_stopped')
+
+
 def finish_case(work):
+    """Continue the fault run to its goal of 40. From step 0, 40 updates take about as
+    long as one attempt's 900 s budget, so a Continue that ends failed for its time
+    limit or a memory stop, having committed more steps, is followed by another, up to
+    FINISH_CONTINUES in all. Each request and its outcome is journalled before the next."""
     require_fresh_stage(work.journal,'finish',getattr(work,'stage_token',None))
     binding=work.journal.latest('fault-run');previous=work.journal.latest('corrupt-restored')
     if binding is None or previous is None or work.journal.latest('goal40-observed') is not None:raise ValueError('Restored-base prerequisite or unfinished goal required')
-    initial=work.journal.latest('deadline-observed')['prefix'];operation=work.continue_run(binding,stage='finish')
-    run,after=_terminal(work,binding,initial);base.require_goal(run,40)
+    initial=work.journal.latest('deadline-observed')['prefix'];prefix=initial;operations=[]
+    for index in range(FINISH_CONTINUES):
+        operation=work.continue_run(binding,stage='finish',again=index>0);operations.append(operation)
+        run,after=_terminal(work,binding,prefix)
+        code=(run.get('error') or {}).get('code')
+        retryable=(run['status']=='failed' and code in FINISH_RETRYABLE and len(after)>len(prefix))
+        work.journal.append('finish-continue-outcome',{'operation_id':operation,'attempt':index+1,'status':run['status'],
+            'error':run.get('error'),'committed_before':len(prefix),'committed_after':len(after),'retryable':retryable})
+        if run['status']=='finished':break
+        if not retryable:raise ValueError('Continue ended without reaching the goal, for another cause or without progress')
+        prefix=after
+    base.require_goal(run,40);operation=operations[-1]
     control=work.run(work.args.control_run);base.require_goal(control,40);equality=[]
     for step in range(41):
         relative=Path('gpt2/checkpoints')/f'step_{step}'/f'step-{step}.safetensors'
@@ -805,7 +841,7 @@ def finish_case(work):
         tensors=base.named_tensors(left)
         if tensors!=base.named_tensors(right) or base.comparable_metadata(base.checkpoint_parts(left)[0]['__metadata__'])!=base.comparable_metadata(base.checkpoint_parts(right)[0]['__metadata__']):raise ValueError('Fault continuation differs from control')
         equality.append({'step':step,'named_tensors':tensors})
-    work.journal.append('goal40-observed',{'run':run,'prefix':after,'operation_id':operation,'equality':equality,
+    work.journal.append('goal40-observed',{'run':run,'prefix':after,'operation_id':operation,'operations':operations,'equality':equality,
         'acceptance_complete':False,'remaining':['independent raw numerical/resource/guard/custody review','browser acceptance'],
         'memory_refusal_scope':'Injected psutil branch tests only; no real host-pressure allocation or claim'})
 
