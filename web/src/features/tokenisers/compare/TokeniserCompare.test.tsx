@@ -127,6 +127,21 @@ describe("compare saved tokenisers", () => {
     expect(table).not.toBeInTheDocument();
     expect(requests(fetch)).toHaveLength(1);
   });
+  it("asks for some text and two different tokenisers before Compare is offered, saying which is missing", async () => {
+    const user = userEvent.setup();
+    const fetch = renderAt("/tokenisers/compare");
+    await selectPair(user);
+    expect(submit()).toBeDisabled();
+    expect(screen.getByText("Type some text to compare: an empty text has no pieces to cut.")).toBeVisible();
+    fireEvent.change(field(), { target: { value: TEXT } });
+    expect(submit()).toBeEnabled();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Tokeniser B" }), A);
+    expect(submit()).toBeDisabled();
+    expect(screen.getByText("Choose two different tokenisers: the same one twice cuts the text identically on both sides.")).toBeVisible();
+    await user.click(submit());
+    expect(requests(fetch)).toHaveLength(0);
+  });
+
   it("opens a discoverable route and sends only one comparison on explicit submit", async () => {
     const user = userEvent.setup();
     const fetch = renderAt("/tokenisers");
@@ -224,15 +239,14 @@ describe("compare saved tokenisers", () => {
     expect(requests(fetch)).toHaveLength(1);
   });
 
-  it("accepts an explicit empty string and does not invent a ratio", async () => {
+  it("does not send an empty string, so no ratio is invented", async () => {
+    // Changed on purpose (6 Dec 2026): the page used to send an empty string and show
+    // "Empty input has no per-token ratio."; it now asks for some text first.
     const user = userEvent.setup();
-    const empty = { input: { code_points: 0, utf8_bytes: 0, sha256: "c".repeat(64) },
-      a: { ...reply.a, unknown_positions: [], decoded: "", pieces: [] },
-      b: { ...reply.b, decoded: "", pieces: [] } };
-    renderAt(comparePath, { body: empty });
+    const fetch = renderAt(comparePath);
     await selectPair(user);
     await user.click(submit());
-    expect(await screen.findByText("Empty input has no per-token ratio.")).toBeVisible();
+    expect(requests(fetch)).toHaveLength(0);
     expect(screen.queryByText("Bytes per token")).not.toBeInTheDocument();
   });
 
