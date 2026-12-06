@@ -487,3 +487,40 @@ def test_real_ollama_workflows(lab, monkeypatch, pattern, task_id):
     [record] = run_workflow(lab, pattern, task_id, model="qwen3:0.6b", digest=model["digest"])
     assert record["calls"] and record["workflow"]["stages"]
     assert record["state"] == ("waiting" if pattern == "approval" and record["ended"] is None else "complete")
+
+
+@pytest.mark.parametrize("pattern, task_id, over", [("chain", "water-needed", {}), ("votes", "seed-cost", {"votes": 5}),
+                                                    ("sections", "three-questions", {}), ("evaluator", "water-needed", {"rounds": 4})])
+def test_stop_mid_workflow_leaves_a_truthful_record(agents, pattern, task_id, over):
+    """Stop while calls are in flight: calls already sent finish, no new call is sent, and nothing is left 'running'."""
+    lab, fake = agents
+    started = threading.Event()
+
+    def script(body):
+        started.set()
+        time.sleep(0.3)
+        system = system_of(body)
+        if system.startswith("List the numbers"):
+            return reply(json.dumps({"numbers": [{"name": "A", "value": 48}, {"name": "B", "value": 36}, {"name": "w", "value": 0.5}]}))
+        if system.startswith("You are a strict reviewer"):
+            return reply(json.dumps({"approved": False, "feedback": "No."}))
+        return reply("Answer: 40")
+
+    fake.script = script
+    body = {"kind": "workflow", "task_id": task_id, "pattern": pattern, "model": "qwen3:0.6b", "digest": DIGEST,
+            "repeats": 3, "num_ctx": 4096, "budget": 6, "overflow": "refuse", **over}
+    assert lab.client.post("/api/agents/runs", json=body).status_code == 202
+    assert started.wait(5)
+    lab.client.delete("/api/agents/active").raise_for_status()
+    for _ in range(400):
+        active = lab.client.get("/api/agents/active").json()["active"]
+        if active["state"] not in ("running", "stopping"):
+            break
+        time.sleep(0.02)
+    assert active["state"] == "stopped" and len(active["run_ids"]) == 1
+    record = lab.client.get(f"/api/agents/runs/{active['run_ids'][0]}").json()
+    assert record["state"] == "stopped" and record["ended"] == "stopped"
+    assert all(s["state"] != "running" for s in record["workflow"]["stages"])
+    assert len(fake.chats) == len(record["calls"]) <= 3
+    assert all(c["ended_ms"] is not None for c in record["calls"])
+    assert record["totals"]["model_calls"] == len(record["calls"])
