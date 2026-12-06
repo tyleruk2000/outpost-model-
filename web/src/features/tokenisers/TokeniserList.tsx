@@ -8,9 +8,9 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { datasetsQuery } from "../datasets/queries";
 import { NewTokeniserForm } from "./NewTokeniserForm";
-import { tokenisersQuery, typeLabel } from "./queries";
+import { tokeniserName, useRecordNames } from "../../components/recordNames";
+import { tokenisersQuery } from "./queries";
 import { TokeniserStatus } from "./TokeniserStatus";
 import { TableScroll } from "../../components/TableScroll";
 
@@ -44,7 +44,6 @@ function TokeniserMethods() {
 
 export function TokeniserList() {
   const tokenisers = useQuery(tokenisersQuery);
-  const datasets = useQuery(datasetsQuery);
   // `?dataset=<id>` (from a dataset's page) opens the form with that dataset chosen.
   const [params, setParams] = useSearchParams();
   const fromDataset = params.get("dataset");
@@ -66,7 +65,7 @@ export function TokeniserList() {
     if (fromDataset !== null) setParams({}, { replace: true });
   };
 
-  const datasetName = (id: string) => datasets.data?.find((dataset) => dataset.id === id)?.name;
+  const names = useRecordNames();
 
   const newButton = (ref?: Ref<HTMLButtonElement>, fromEmpty = false) => (
     <button type="button" className="button button--primary" data-no-explain="disclosure" ref={ref} onClick={() => {
@@ -96,8 +95,6 @@ export function TokeniserList() {
           <thead>
             <tr>
               <th scope="col">Tokeniser</th>
-              <th scope="col">Type</th>
-              <th scope="col">Trained on</th>
               <th scope="col" className="data-table__num">
                 Vocabulary
               </th>
@@ -108,11 +105,10 @@ export function TokeniserList() {
           <tbody>
             {tokenisers.data.map((tokeniser) => (
               <tr key={tokeniser.id} className={tokeniser.id === madeId ? "data-table__row--new" : undefined}>
-                <th scope="row" className="data-table__mono">
-                  <Link to={tokeniser.id}>{tokeniser.id}</Link>
+                <th scope="row" className="tokeniser-list__name">
+                  <Link to={tokeniser.id}>{tokeniserName(tokeniser, names)}</Link>
+                  {" "}<span className="data-table__meta data-table__mono">{tokeniser.id.slice(0, 6)}</span>
                 </th>
-                <td>{typeLabel(tokeniser.type)}</td>
-                <td>{datasetName(tokeniser.dataset_id) ?? <span className="data-table__mono">{tokeniser.dataset_id}</span>}</td>
                 <td className="data-table__num">{formatCount(tokeniser.vocab_size)}</td>
                 <td>
                   <TokeniserStatus tokeniser={tokeniser} />

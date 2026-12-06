@@ -42,7 +42,14 @@ function inspector() {
   return within(screen.getByRole("region", { name: "Inspect a piece" }));
 }
 
+/** The fitting check sits in a disclosure after Try it; opening it is the one action a person takes. */
+function openCheck() {
+  const disclosure = screen.getByText("Check the training text has not changed since fitting").closest("details")!;
+  if (!disclosure.open) act(() => { disclosure.open = true; });
+}
+
 function fittingInput() {
+  openCheck();
   return within(screen.getByRole("region", { name: "Saved fitting input" }));
 }
 
@@ -177,9 +184,21 @@ it("drops a late fitting check when the saved vocabulary revision changes", asyn
   expect(requests[1]).toEqual({ expected_revision: "changed", confirm_private: false });
 });
 
+it("puts Try it first and keeps the fitting check one action away", async () => {
+  mount({ [merges]: { body: { revision: "saved", merges: [] } } });
+  const tryIt = await screen.findByRole("heading", { name: "Try it" });
+  const summary = screen.getByText("Check the training text has not changed since fitting");
+  const disclosure = summary.closest("details")!;
+  expect(disclosure).not.toHaveAttribute("open");
+  expect(within(disclosure).getByRole("heading", { name: "Saved fitting input" })).toBeInTheDocument();
+  expect(tryIt.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 it("explains that older saved tokenisers have no fitting record", async () => {
   const { fetch } = mount({ [firstPage]: sourcePage });
-  expect(await screen.findByText(/predates saved fitting records/)).toBeVisible();
+  await screen.findByText(/predates saved fitting records/);
+  openCheck();
+  expect(screen.getByText(/predates saved fitting records/)).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "View dataset as tokens" }));
   const source = within(screen.getByRole("region", { name: "Saved dataset text" }));
   expect(await source.findByText(/This older tokeniser has no saved fitting record/)).toBeVisible();

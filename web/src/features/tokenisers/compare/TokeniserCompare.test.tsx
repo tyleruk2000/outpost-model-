@@ -54,6 +54,19 @@ async function selectPair(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => fakeEventSource());
 
 describe("compare saved tokenisers", () => {
+  it("names each tokeniser by its method and dataset, not only its id", async () => {
+    const user = userEvent.setup();
+    fakeFetch({ "/api/tokenisers": { body: ready }, "/api/datasets": { body: [{ id: "cccccccccccc", name: "Hen story" }] }, [POST]: { body: reply } });
+    renderWithApp(<Routes><Route path="/tokenisers/*" element={<TokenisersScreen />} /></Routes>, { path: comparePath });
+    const a = await screen.findByRole("combobox", { name: "Tokeniser A" });
+    expect(await within(a).findByRole("option", { name: "Byte-pair · Hen story · 257 entries · bbbbbb" })).toBeInTheDocument();
+    await selectPair(user);
+    fireEvent.change(field(), { target: { value: TEXT } });
+    await user.click(submit());
+    const arm = await screen.findByRole("region", { name: /^B · Byte-pair/ });
+    expect(arm).toHaveTextContent("Fitted on Hen story · 257 entries");
+  });
+
   it("can compare Whole-word and shows the complete unknown input piece", async () => {
     const user = userEvent.setup();
     renderAt(comparePath, { body: {

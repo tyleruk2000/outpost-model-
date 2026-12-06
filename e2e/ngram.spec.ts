@@ -59,7 +59,7 @@ test("fit, inspect and compare a count model on the same held-back IDs", async (
     await page.getByRole("combobox", { name: "Dataset", exact: true }).selectOption(dataset);
     await page.getByRole("radio", { name: /^Character/ }).check();
     await button("Make tokeniser").click();
-    const row = main.getByRole("row").filter({ has: page.getByRole("cell", { name, exact: true }) });
+    const row = main.getByRole("row").filter({ has: page.getByRole("link", { name: new RegExp(` · ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) }) });
     await expect(row.getByRole("cell", { name: "Ready" })).toBeVisible();
     await row.getByRole("link").click();
     await expect(page).toHaveURL(/\/tokenisers\/[a-f\d]{12}$/);

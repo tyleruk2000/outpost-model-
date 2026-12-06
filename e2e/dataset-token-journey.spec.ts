@@ -141,6 +141,8 @@ test("reads an authored dataset and traces its saved text through three fitted t
     await page.goto(tokeniserPath);
     await expect(page).toHaveTitle(`${type === "char" ? "Character" : type === "word" ? "Whole-word" : "Byte-pair"} tokeniser · Model lab`);
     const open = page.getByRole("button", { name: "View dataset as tokens" });
+    // The fitting check is one action away, after Try it.
+    await page.getByText("Check the training text has not changed since fitting", { exact: true }).click();
     const fitting = page.getByRole("region", { name: "Saved fitting input" });
     const verify = fitting.getByRole("button", { name: "Verify fitting text", exact: true });
     await expect(verify).toBeEnabled();

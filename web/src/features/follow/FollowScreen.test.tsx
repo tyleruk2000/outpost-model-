@@ -162,6 +162,8 @@ it("keeps the verified occurrence and original deadline through all three readin
   expect(readLesson()?.expires).toEqual(deadline);
   expect(readLesson()?.position).toBe(1);
   expect(screen.getByLabelText("Selected piece").textContent).toBe("a");
+  // The selector counts from 1, like the position buttons above it.
+  expect(screen.getByRole("combobox", { name: "Prediction position" })).toHaveDisplayValue('2 · "a" · ID 2');
   expect(fetch.mock.calls.length).toBe(calls);
 });
 
@@ -248,13 +250,22 @@ it("explains where a chosen window starts and identifies the reproduced next bat
     "Reproduced batch for update 1 from saved step 0",
   );
   await user.click(screen.getByRole("button", { name: "7. Look up a token vector" }));
+  // The flow says this stage's own reason and what comes next, not the same filler on every stage.
+  const flow = screen.getByRole("figure", { name: "Input, operation and output" });
+  expect(flow).not.toHaveTextContent(/evidence this stage consumes|Read the operation below|The next stage uses this result/);
+  expect(flow).toHaveTextContent("A dictionary number alone offers no useful pattern");
+  expect(flow).toHaveTextContent("Next: Add position information (stage 8).");
   expect(screen.getByRole("button", { name: "Capture one isolated update" })).toHaveAccessibleDescription(/one update on a temporary copy/);
   expect(screen.getByRole("button", { name: "Calculate this prediction" })).toHaveAccessibleDescription(/uses the saved weights in evaluation mode/);
   expectEveryControlExplained();
 });
 
-it("names the journey before the form and labels each run with its saves", async () => {
-  setup();
-  expect(await screen.findByRole("option", { name: "abcdef · stopped · 1 save up to step 0" })).toBeInTheDocument();
+it("names the journey before the form and labels each run with its dataset, tokeniser and saves", async () => {
+  fakeFetch({ "/api/runs?read_only=true": { body: [{ ...run, config: { ...run.config, tokeniser_id: "t1" } }] },
+    "/api/datasets": { body: [{ id: "123456789abc", name: "Practice" }] },
+    "/api/tokenisers": { body: [{ id: "t1", type: "bpe", dataset_id: "123456789abc", vocab_size: 300 }] } });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter><FollowScreen /></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByRole("option", { name: "Practice · byte-pair tokeniser · Stopped · 1 save up to step 0 · abcdef" })).toBeInTheDocument();
   expect(screen.getByText(/follow it through 18 stages: text becomes token IDs/)).toBeVisible();
 });

@@ -96,7 +96,7 @@ function TokenEvidence({ row, vocabulary }: { row: TargetRow; vocabulary: boolea
     </table></TableScroll>
   </>;
 }
-export function StageEvidence({ lesson }: { lesson: Lesson }) {
+export function StageEvidence({ lesson, datasetName }: { lesson: Lesson; datasetName?: string }) {
   const { stage, targets, observation, capture } = lesson;
   const model = observation.manifest; const row = targets.rows[lesson.row]!;
   const record = capture?.record;
@@ -153,7 +153,8 @@ export function StageEvidence({ lesson }: { lesson: Lesson }) {
   if (stage === 0 || stage === 1) return <>
     <h3>The saved example we can verify</h3><pre>{row.decoded_text}</pre>
     <p>This decodes the displayed stored IDs, including the final target. It is a window in prepared training text, not necessarily a complete sentence.</p>
-    <dl><dt>Dataset</dt><dd>{targets.dataset?.id ?? "Original dataset identity unavailable"}</dd>
+    <dl><dt>Dataset</dt><dd>{targets.dataset ? <>{datasetName ?? "Name unavailable"} <code>{targets.dataset.id.slice(0, 6)}</code></>
+      : "Original dataset identity unavailable"}</dd>
       <dt>Source position</dt><dd>Training token offset {row.stream_start ?? "unavailable"}</dd>
       <dt>What was checked</dt><dd>The saved vocabulary and recorded encoded stream.</dd></dl>
     <p>Original source text and its exact character positions are not retained in this stream read. They are not reconstructed from the model’s weights.</p>

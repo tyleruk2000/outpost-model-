@@ -198,20 +198,20 @@
   "learn.neuron.run": {
    "kind": "setting",
    "label": "Run",
-   "short": "Chooses the saved training run whose weights the calculation reads; nothing is read until you press Calculate.",
+   "short": "Chooses the saved GPT run whose weights the calculation reads, named by its dataset and tokeniser; nothing is read until you press Calculate.",
    "choices": [
     [
      "A GPT run with saved steps and its feed-forward network on",
      "Shows the calculation form for that run."
     ],
     [
-     "Any other run",
-     "Shows why it cannot be used: another model kind, attention only (no MLP), no saved steps yet, or saved on an archive drive that is not connected."
+     "Another GPT run",
+     "Shows why it cannot be used: attention only (no MLP), no saved steps yet, or saved on an archive drive that is not connected."
     ]
    ],
-   "defaultValue": "The first run in the list that is a GPT with its feed-forward network on, has saved steps and is on a connected drive; otherwise the first run",
+   "defaultValue": "The first GPT run in the list with its feed-forward network on, saved steps and a connected drive; otherwise the first GPT run",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: the run is chosen once, when the list arrives; the comment says a later checkpoint on another run must not replace your prompt or a result you are comparing (web/src/features/learn/CheckpointLesson.tsx RunExperiment).",
-   "range": "Every run the server lists. A run deleted while it is chosen shows \"The selected run is no longer available\".",
+   "range": "Every GPT run the server lists; runs of every other kind (encoders, the GPT-2 adapter, chat fine-tuning) are left out, since this calculation reads only the lab’s hand-written GPT (server/modellab/inspect/neuron_lesson.py). A run deleted while it is chosen shows \"The selected run is no longer available\".",
    "term": "Run",
    "notMeasured": "A choice of which saved model to read, not an amount.",
    "source": "web/src/features/learn/CheckpointLesson.tsx RunExperiment"

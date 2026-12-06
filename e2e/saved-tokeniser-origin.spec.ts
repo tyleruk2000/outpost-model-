@@ -40,7 +40,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   await page.getByRole("combobox", { name: "Dataset" }).selectOption(datasetId);
   await page.getByRole("spinbutton", { name: "Vocabulary size" }).fill("272");
   await page.getByRole("button", { name: "Make tokeniser", exact: true }).click();
-  const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "Two field notes", exact: true }) });
+  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Byte-pair · Two field notes", exact: true }) });
   await expect(row.getByRole("cell", { name: "Ready" })).toBeVisible();
   const fittingRequests: unknown[] = [];
   page.on("request", request => {
@@ -53,6 +53,8 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   const tokeniserPath = new URL(page.url()).pathname;
   const snapshot = await (await request.get(`/api${tokeniserPath}/merges?with_revision=true`)).json();
   const dataset = await (await request.get(`/api/datasets/${datasetId}`)).json();
+  // The fitting check is one action away, after Try it.
+  await page.getByText("Check the training text has not changed since fitting", { exact: true }).click();
   const fit = page.getByRole("region", { name: "Saved fitting input", exact: true });
   const verify = fit.getByRole("button", { name: "Verify fitting text", exact: true });
   await expect(verify).toBeEnabled();
@@ -76,6 +78,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   await page.setViewportSize({ width: 1440, height: 1080 });
   await page.getByRole("button", { name: "Light", exact: true }).click();
   await page.reload();
+  await page.getByText("Check the training text has not changed since fitting", { exact: true }).click();
   await expect(verify).toBeEnabled();
   await expect(fit.getByText(/matches the recorded fitting input/)).toHaveCount(0);
   expect(fittingRequests).toHaveLength(1);

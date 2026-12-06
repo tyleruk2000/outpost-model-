@@ -70,7 +70,7 @@ async function makeDatasetAndTokeniser(page: Page, name: string, type: "Characte
   await choose(page.getByRole("combobox", { name: "Dataset" }), `${name} \\(`);
   await page.getByRole("radio", { name: new RegExp(`^${type}`) }).check();
   await page.getByRole("button", { name: "Make tokeniser", exact: true }).click();
-  const row = page.getByRole("table", { name: "Tokenisers" }).getByRole("row").filter({ has: page.getByRole("cell", { name, exact: true }) });
+  const row = page.getByRole("table", { name: "Tokenisers" }).getByRole("row").filter({ has: page.getByRole("link", { name: new RegExp(` · ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) }) });
   // A byte-pair tokeniser trains in the background first.
   await expect(row.getByRole("cell", { name: "Ready" })).toBeVisible({ timeout: 60_000 });
 }

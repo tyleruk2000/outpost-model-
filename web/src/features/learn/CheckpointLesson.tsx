@@ -12,7 +12,8 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { TokenStrip } from "../../components/TokenStrip";
 import { savedSteps } from "../explore/state";
-import { runPath } from "../runs/queries";
+import { RUN_STATUS_LABELS, runPath } from "../runs/queries";
+import { runOptionLabel, useRecordNames } from "../../components/recordNames";
 import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import { guideHref } from "../guides/guideSlugs";
 import { FunctionCurve } from "./FunctionCurve";
@@ -189,9 +190,13 @@ export function CheckpointLesson() {
   return <>
     {runs.isError && <ErrorState error={runs.error} retry={() => void runs.refetch()} />}
     {runs.isRefetchError && <p className="note">Showing the last run list the lab received.</p>}
-    {runs.data && (runs.data.length ? <RunExperiment runs={runs.data} />
-      : <Empty title="No saved model yet" hint="Make a dataset and tokeniser, then train a Tiny GPT. Open this lesson after its first saved step."
-        action={<Link className="button" to="/train">Train a model</Link>} />)}
+    {runs.data && (runs.data.length === 0 ? <Empty title="No saved model yet" hint="Make a dataset and tokeniser, then train a Tiny GPT. Open this lesson after its first saved step."
+        action={<Link className="button" to="/train">Train a model</Link>} />
+      : !runs.data.some(item => item.kind === "gpt") ? <Empty title="No text generator yet"
+        hint="This lesson reads the lab’s own hand-written GPT, so only Text generator (GPT) runs are listed. Train a Tiny GPT first."
+        action={<Link className="button" to="/train">Train a model</Link>} />
+      // Only GPT runs: the server calculation accepts only the hand-written GPT (inspect/neuron_lesson.py).
+      : <RunExperiment runs={runs.data.filter(item => item.kind === "gpt")} />)}
   </>;
 }
 
@@ -202,6 +207,7 @@ function RunExperiment({ runs }: { runs: RunInfo[] }) {
     item.kind === "gpt" && item.config.use_mlp !== false && savedSteps(item).length && !archiveOffline(item)
   ) ?? runs[0]!).id);
   const run = runs.find(item => item.id === chosen);
+  const names = useRecordNames();
   return <section className="checkpoint-lesson" aria-label="Checkpoint experiment">
     <h3>Calculate one real neuron</h3>
     <p>Choose a saved model and type a short prompt. This reads its weights and shows what one neuron does with your words.</p>
@@ -209,7 +215,7 @@ function RunExperiment({ runs }: { runs: RunInfo[] }) {
       {control => <label className="field"><span className="field__label">Run</span>
         <select {...control} className="field__input" value={run?.id ?? ""} onChange={e => setChosen(e.target.value)}>
           {!run && <option value="" disabled>Choose another run</option>}
-          {runs.map(item => <option value={item.id} key={item.id}>{item.id} · {item.kind}</option>)}</select></label>}
+          {runs.map(item => <option value={item.id} key={item.id}>{runOptionLabel(item, names, [RUN_STATUS_LABELS[item.status] ?? item.status])}</option>)}</select></label>}
     </Explained>
     {!run ? <p role="status">The selected run is no longer available. Choose another run to start a calculation.</p>
       : <RunContent key={run.id} run={run} />}

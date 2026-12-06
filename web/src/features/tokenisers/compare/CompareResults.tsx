@@ -4,6 +4,7 @@ import { ControlHelp, useExplained } from "../../../components/ControlHelp";
 import { formatCount, formatRatio } from "../../../components/format";
 import { TableScroll } from "../../../components/TableScroll";
 import { exactText, TokenStrip, VisibleWhitespace, type TokenMark } from "../../../components/TokenStrip";
+import { useRecordNames } from "../../../components/recordNames";
 import { typeLabel } from "../queries";
 import { byteHex } from "../tokeniserOriginModel";
 import type { ComparedArm, ComparedPiece, Comparison, InputEvidence } from "./compareApi";
@@ -37,6 +38,8 @@ function ComparedTokeniser({ side, arm, evidence, input, selected, onSelect, sou
   help: string;
 }) {
   const heading = useId();
+  const names = useRecordNames();
+  const saved = names.tokeniser(arm.id);
   const marks: Record<number, TokenMark> = {};
   for (const index of arm.unknown_positions) marks[index] = "unknown";
   const partial = new Set(arm.pieces.filter(piece => piece.kind === "partial_utf8").map(piece => piece.id));
@@ -45,7 +48,8 @@ function ComparedTokeniser({ side, arm, evidence, input, selected, onSelect, sou
   return <section className="tokeniser-compare__arm" aria-labelledby={heading}>
     <header>
       <h2 id={heading}>{side} · {typeLabel(arm.type)}</h2>
-      <p>Saved catalogue tokeniser <code>{arm.id}</code></p>
+      <p>{saved ? <>Fitted on {names.dataset(saved.dataset_id) ?? <>dataset <code>{saved.dataset_id.slice(0, 6)}</code></>} · </> : "Saved tokeniser "}
+        {formatCount(arm.vocab_size)} entries · <code>{arm.id.slice(0, 6)}</code></p>
     </header>
     <dl className="tokeniser-compare__facts">
       <div><dt>Tokens</dt><dd>{formatCount(count)}</dd></div>

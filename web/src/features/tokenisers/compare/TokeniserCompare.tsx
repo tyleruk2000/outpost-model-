@@ -8,7 +8,8 @@ import { formatCount } from "../../../components/format";
 import { Page } from "../../../components/Page";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { guideHref } from "../../guides/guideSlugs";
-import { tokenisersQuery, typeLabel } from "../queries";
+import { tokeniserName, useRecordNames } from "../../../components/recordNames";
+import { tokenisersQuery } from "../queries";
 import { CompareResults } from "./CompareResults";
 import { compareTokenisers, MAX_CODE_POINTS, MAX_UTF8_BYTES, type Comparison } from "./compareApi";
 import "./compare.css";
@@ -34,6 +35,7 @@ function ComparisonForm({ options, first }: { options: TokeniserInfo[]; first: s
   const [text, setText] = useState("");
   const [status, setStatus] = useState<Status>();
   const pins = useRef<Partial<Selection>>({});
+  const names = useRecordNames();
   const active = useRef<AbortController | null>(null);
   const { codePoints, bytes, validUnicode } = sizeOf(text);
   const withinLimit = codePoints <= MAX_CODE_POINTS && bytes <= MAX_UTF8_BYTES;
@@ -87,7 +89,7 @@ function ComparisonForm({ options, first }: { options: TokeniserInfo[]; first: s
     {selected[arm] && !options.some(option => option.id === selected[arm]) &&
       <option value={selected[arm]} disabled>Selected tokeniser unavailable</option>}
     {options.map(option => <option key={option.id} value={option.id}>
-      {typeLabel(option.type)} · {option.id} · {formatCount(option.vocab_size)} entries
+      {tokeniserName(option, names, { size: true })} · {option.id.slice(0, 6)}
     </option>)}
   </>;
 

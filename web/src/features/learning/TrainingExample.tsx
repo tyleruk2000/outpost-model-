@@ -34,7 +34,7 @@ export function TrainingExample({ inputs, targets, pieces, decoded, position, se
     <div className="learning-pieces" role="group" aria-label="Select an input position">{inputs.map((id, i) => <button type="button" className="button button--small"
       key={i} aria-pressed={position === i} data-no-explain="selection" aria-label={`Position ${i+1}, token ${id}`} disabled={disabled} onClick={() => select(i)}>
       <small>{i + 1}</small> {pieces[i] ? pieceName(pieces[i]!) : `ID ${id}`}</button>)}</div>
-    <p>Position {position + 1} reads <strong>{pieceName(current)}</strong> (ID {current.id}). Its position in a zero-based table is {position}.</p>
+    <p>Position {position + 1} reads <strong>{pieceName(current)}</strong> (ID {current.id}).</p>
     {exercise && <><Explained id="learning.example.guess">
       {control => <label>Your choice <select {...control} value={guess} onChange={event => { setGuess(event.target.value); setRevealed(false); }}>
         <option value="">Choose a piece</option>{choices.map(piece => <option key={piece.id} value={piece.id}>{pieceName(piece)} · ID {piece.id}</option>)}</select></label>}

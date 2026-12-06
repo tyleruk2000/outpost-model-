@@ -99,9 +99,9 @@ function Workbench({ tokeniser, dataset, initialText }: {
       </ol>
       <div className="tokeniser-origin__workspace">
         <div className="tokeniser-origin__inputs">
+          <EncodeBox key={read} tokeniser={tokeniser} text={text} settledText={settled} onTextChange={updateText} inputRef={input}
+            starterLabel={starter} origin={{ read, revision, graph, selection: pick?.kind === "newText" ? pick : undefined, onPick, onInspect: inspect }} />
           <div className="tokeniser-origin__source">
-            <FittingInputCheck key={fittingContext} tokeniser={tokeniser}
-              revision={revision} datasetPrivate={datasetPrivate} />
             {sourceAvailable ? <>
               <p className="section__note">{bpe
                 ? "Byte-pair fitting reads up to the first 50 million characters of the training split."
@@ -119,9 +119,13 @@ function Workbench({ tokeniser, dataset, initialText }: {
               <p role="status">The linked dataset is unavailable. {dataset?.source_availability?.message}</p>
               <button type="button" className="button" data-no-explain="view" disabled>View dataset as tokens</button>
             </div>}
+            {/* An integrity check, not the first thing a learner needs: one action away, after Try it. */}
+            <details className="tokeniser-origin__check">
+              <summary>Check the training text has not changed since fitting</summary>
+              <FittingInputCheck key={fittingContext} tokeniser={tokeniser}
+                revision={revision} datasetPrivate={datasetPrivate} />
+            </details>
           </div>
-          <EncodeBox key={read} tokeniser={tokeniser} text={text} settledText={settled} onTextChange={updateText} inputRef={input}
-            starterLabel={starter} origin={{ read, revision, graph, selection: pick?.kind === "newText" ? pick : undefined, onPick, onInspect: inspect }} />
         </div>
         <TokeniserOrigin tokeniser={tokeniser} dataset={dataset} sourceAvailable={sourceAvailable} headingRef={heading}
           selection={selection} span={span} graph={graph} token={token} pending={pending} error={error} mismatch={mismatch} onReload={reload} />

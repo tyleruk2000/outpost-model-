@@ -75,6 +75,15 @@ function lastPositionCapture(width: 1 | 2, useCausalMask = false): NonNullable<L
   } };
 }
 
+it("names the source dataset, keeping its short id beside the name", () => {
+  const dataset = { id: "29cdd6428fcb", current_fingerprint: null, recorded_fingerprint: "f", current_text_sha256: "t",
+    recorded_text_sha256: "t", split_text_match: true, stream_ids_sha256: null };
+  render(<MemoryRouter><StageEvidence lesson={{ ...lesson, targets: { ...lesson.targets, dataset } }} datasetName="Review hen story" /></MemoryRouter>);
+  expect(screen.getByText("Review hen story")).toBeVisible();
+  expect(screen.getByText("29cdd6")).toBeVisible();
+  expect(screen.queryByText("29cdd6428fcb")).not.toBeInTheDocument();
+});
+
 it("shows a repeated token once in the dictionary and twice in the sequence", () => {
   const { rerender } = render(evidence({ ...lesson, stage: 2 }));
   expect(within(screen.getByRole("list", { name: "Saved example pieces" })).getAllByRole("listitem")).toHaveLength(3);

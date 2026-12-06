@@ -8,6 +8,13 @@ import { renderWithApp } from "../../test/render";
 import { expectEveryControlExplained } from "../../test/explained";
 import { TokenisersScreen } from "./TokenisersScreen";
 
+/** The list's link to one tokeniser, found by where it goes: its name is the method and dataset. */
+const linkTo = (id: string) => waitFor(() => {
+  const link = screen.getAllByRole("link").find(one => one.getAttribute("href") === `/tokenisers/${id}`);
+  if (!link) throw new Error(`No link to ${id}`);
+  return link;
+});
+
 const dataset: DatasetInfo = {
   id: "dddddddddddd",
   name: "Sample",
@@ -92,10 +99,12 @@ describe("Tokenisers list", () => {
   it("lists each tokeniser with its type, dataset, size and status", async () => {
     fakeFetch({ ...excerpts, "/api/tokenisers": { body: [tokeniser()] }, "/api/datasets": { body: [dataset] } });
     renderAt("/tokenisers");
-    const link = await screen.findByRole("link", { name: "cccccccccccc" });
-    expect(link).toHaveAttribute("href", "/tokenisers/cccccccccccc");
+    const link = await linkTo("cccccccccccc");
+    // Named by its method and dataset; the short id stays beside the name.
+    await waitFor(() => expect(link).toHaveAccessibleName("Character · Sample"));
     const row = link.closest("tr") as HTMLElement;
-    expect(row).toHaveTextContent("Character");
+    expect(within(row).getByRole("rowheader")).toHaveTextContent("cccccc");
+    expect(screen.queryByRole("columnheader", { name: "Trained on" })).not.toBeInTheDocument();
     expect(within(row).getByText("57")).toBeInTheDocument();
     expect(row).toHaveTextContent("Ready");
     await waitFor(() => expect(row).toHaveTextContent("Sample"));
@@ -108,7 +117,7 @@ describe("Tokenisers list", () => {
       "/api/datasets": { body: [dataset] },
     });
     renderAt("/tokenisers");
-    const row = (await screen.findByRole("link", { name: "cccccccccccc" })).closest("tr") as HTMLElement;
+    const row = (await linkTo("cccccccccccc")).closest("tr") as HTMLElement;
     expect(row).toHaveTextContent("Training");
     act(() => {
       eventSources[0]?.emit({ type: "tokeniser.progress", tokeniser_id: "cccccccccccc", done: 320, total: 768 });
@@ -121,7 +130,7 @@ describe("Tokenisers list", () => {
     const error = { code: "training_interrupted", message: "Training was interrupted because the lab stopped.", hint: "Make the tokeniser again." };
     fakeFetch({ ...excerpts, "/api/tokenisers": { body: [tokeniser({ type: "bpe", status: "failed", error })] }, "/api/datasets": { body: [dataset] } });
     renderAt("/tokenisers");
-    const row = (await screen.findByRole("link", { name: "cccccccccccc" })).closest("tr") as HTMLElement;
+    const row = (await linkTo("cccccccccccc")).closest("tr") as HTMLElement;
     expect(row).toHaveTextContent("Failed");
     expect(row).toHaveTextContent("Training was interrupted because the lab stopped.");
   });
@@ -181,7 +190,7 @@ describe("Tokenisers list", () => {
     await userEvent.clear(size);
     await userEvent.type(size, "512");
     await userEvent.click(screen.getByRole("button", { name: "Make tokeniser" }));
-    const row = (await screen.findByRole("link", { name: "eeeeeeeeeeee" })).closest("tr") as HTMLElement;
+    const row = (await linkTo("eeeeeeeeeeee")).closest("tr") as HTMLElement;
     expect(row).toHaveTextContent("Training");
     expect(posted).toEqual({ dataset_id: "dddddddddddd", type: "bpe", vocab_size: 512 });
   });
@@ -229,7 +238,7 @@ describe("Tokenisers list", () => {
     await userEvent.clear(size);
     await userEvent.type(size, "128");
     await userEvent.click(screen.getByRole("button", { name: "Make tokeniser" }));
-    const row = (await screen.findByRole("link", { name: "cccccccccccc" })).closest("tr");
+    const row = (await linkTo("cccccccccccc")).closest("tr");
     expect(row).toHaveTextContent("Whole-word");
     expect(row).toHaveTextContent("Ready");
     expect(posted).toEqual({ dataset_id: dataset.id, type: "word", vocab_size: 128 });
