@@ -259,3 +259,21 @@ it("reads a repeated prediction as a rounded percentage", async () => {
   fireEvent.click(await screen.findByRole("button",{name:"Repeat prediction"}));
   expect(await screen.findByText(/At position 1, step 1 gives the true next token "b" a 7.42% chance\./)).toBeVisible();
 });
+
+it("keeps the chosen saved step in the address with the run, so a reload returns to it", async () => {
+  const { useLocation } = await import("react-router");
+  function Address() { return <output data-testid="address">{useLocation().search}</output>; }
+  const id="123456789abc";
+  const receipt=(step:number)=>({step,revision:`r${step}`,source_revision:null,status:"checkpoint_only",checkpoint_bytes:4});
+  const r={id,dataset:"Example",horizon:4,step:2,status:"stopped",disk_bytes:32,private:false,checkpoints:[0,1,2],
+    revision:"a",receipts:[receipt(0),receipt(1),receipt(2)],operations:[]};
+  fakeFetch({"/api/tiny-laboratory/runs":{body:{runs:[r],total_bytes:32}}, "/api/datasets":{body:[]}, "/api/tokenisers":{body:[]},
+    [`/api/tiny-laboratory/runs/${id}`]:{body:r}});
+  renderWithApp(<><TinyLaboratory /><Address /></>, {path:`/tiny-laboratory?run=${id}&step=1`});
+  const step = await screen.findByLabelText("Saved step");
+  expect(step).toHaveValue("1");
+  fireEvent.change(step, {target:{value:"0"}});
+  await waitFor(() => expect(screen.getByTestId("address")).toHaveTextContent(`?run=${id}&step=0`));
+  fireEvent.click(screen.getByRole("button", {name:"Choose another run"}));
+  await waitFor(() => expect(screen.getByTestId("address")).toBeEmptyDOMElement());
+});

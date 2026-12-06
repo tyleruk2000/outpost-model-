@@ -118,8 +118,10 @@ function NewModel({opened}: {opened: (id: string) => void}) {
   </section>;
 }
 
-function SavedRun({id, depth, exit, focusStartingWeights}: {
+function SavedRun({id, depth, exit, focusStartingWeights, desired, setDesired}: {
   id: string; depth: Depth; exit: () => void; focusStartingWeights: boolean;
+  /** The saved step chosen in the address (?step=), or null for the latest. */
+  desired: number | null; setDesired: (step: number | null) => void;
 }) {
   const client = useQueryClient(), action = useAction();
   const url = `${base}/${id}`;
@@ -129,7 +131,6 @@ function SavedRun({id, depth, exit, focusStartingWeights}: {
   const [steps, setSteps] = useState("1");
   const [countNotice, setCountNotice] = useState("");
   const [selectedPosition, setSelectedPosition] = useState(0);
-  const [desired, setDesired] = useState<number | null>(null);
   const [view, setView] = useState<{step: number; private: boolean; checkpoint: boolean; revision: string; sourceRevision?: string | null; expires:number} | null>(null);
   const [predictionStep, setPredictionStep] = useState<number | null>(null);
   const [prediction, setPrediction] = useState<{step: number; trace_step: number; revision: string; probabilities: number[][]} | null>(null);
@@ -168,7 +169,7 @@ function SavedRun({id, depth, exit, focusStartingWeights}: {
     setView({step:saved.step, private:privacy, revision:saved.revision, sourceRevision:saved.source_revision,
       expires:Date.now()+15*60_000, checkpoint:saved.status !== "captured"});
     setPrediction(null);
-  }, [canRead, privacy]);
+  }, [canRead, privacy, setDesired]);
   const receipt = view && run?.receipts.find(item => item.step === view.step);
   const changed = !!view && !!run && (!receipt || receipt.revision !== view.revision || receipt.source_revision !== view.sourceRevision);
   const hasView = !!view && canRead && view.private === privacy && !changed && view.expires > Date.now();
@@ -327,8 +328,17 @@ export default function TinyLaboratory() {
   const setId = (value: string) => setParams(previous => {
     const next = new URLSearchParams(previous);
     if (value) next.set("run", value); else next.delete("run");
+    next.delete("step");
     return next;
   }, {replace: true});
+  // The chosen saved step joins the run in the address, so a reload keeps the learner's place.
+  const stepText = params.get("step");
+  const desiredStep = stepText !== null && /^\d+$/.test(stepText) ? Number(stepText) : null;
+  const setStep = useCallback((value: number | null) => setParams(previous => {
+    const next = new URLSearchParams(previous);
+    if (value === null) next.delete("step"); else next.set("step", String(value));
+    return next;
+  }, {replace: true}), [setParams]);
   const [depth, setDepth] = useState<Depth>("Beginner");
   const [focusStartingWeights, setFocusStartingWeights] = useState(false);
   const required = useAccessRequired();
@@ -362,7 +372,8 @@ export default function TinyLaboratory() {
     {list.isPending && <Loading label="Loading saved tiny models"/>}
     {list.error && <ErrorState error={list.error} retry={() => void list.refetch()}/>}
     {list.data && !list.data.runs.length && !id && <Empty title="No saved tiny models yet" hint="Initialise the recipe below to save your first starting state."/>}
-    {!required && (id ? <SavedRun key={id} id={id} depth={depth} exit={() => open("")} focusStartingWeights={focusStartingWeights}/> :
+    {!required && (id ? <SavedRun key={id} id={id} depth={depth} exit={() => open("")} focusStartingWeights={focusStartingWeights}
+      desired={desiredStep} setDesired={setStep}/> :
       <NewModel opened={value => open(value, true)}/>)}
     <footer>Each tiny run has a 64 MiB storage limit, including temporary publication. Saved models remain available when you reopen the lab.
       {list.data && <> All tiny runs use {count(list.data.total_bytes)} bytes.</>} <Link to="/storage">Open Storage</Link></footer>
