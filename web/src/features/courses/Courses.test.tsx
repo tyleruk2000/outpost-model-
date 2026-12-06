@@ -335,6 +335,16 @@ describe("a lesson step", () => {
     expect(reveal).not.toHaveTextContent("“d”, the start of your guess");
   });
 
+  it("shows each next token's score beside its chance where the step is about softmax", async () => {
+    const candidates = [{ id: 101, text: "e", logit: 1.5, prob: 0.6 }, { id: 32, text: " ", logit: -0.25, prob: 0.4 }];
+    lab({ "POST /api/inspect": { body: { tokens: [], arch: { vocab_size: 300, block_size: 64 }, truncated: false, unknown: [], position: 5, odds: { raw: candidates, adjusted: candidates } } } });
+    open(`/courses/${COURSE}/next-token?step=5`);
+    const bars = await screen.findByRole("list", { name: "Next-token chances at temperature 1" });
+    expect(bars).toHaveTextContent("“e”score 1.50");
+    expect(bars).toHaveTextContent("“ ”score −0.25");
+    expect(screen.getByText(/A score can be any number, even below 0/)).toBeVisible();
+  });
+
   it("ends a lesson with what is still to do and the next lesson", async () => {
     const user = userEvent.setup();
     lab();

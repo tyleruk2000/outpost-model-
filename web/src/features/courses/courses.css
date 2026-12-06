@@ -629,3 +629,10 @@
   cursor: pointer;
   padding-block: var(--space-3);
 }
+
+/* A token's score (logit) under it, in the softmax step. */
+.course-odds__score {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}

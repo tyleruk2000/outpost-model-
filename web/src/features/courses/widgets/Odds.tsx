@@ -34,12 +34,16 @@ export function oddsQuery(run: RunInfo, prompt: string, temperature: number) {
 export const chancesAt = (result: { odds?: { raw: Candidate[]; adjusted: Candidate[] } }, temperature: number) =>
   (temperature === 1 ? result.odds?.raw : result.odds?.adjusted) ?? [];
 
-export function OddsBars({ candidates, count = 10, label }: { candidates: Candidate[]; count?: number; label: string }) {
+/** A logit as the lab shows it: two decimals, with a true minus sign. */
+const score = (logit: number) => logit.toFixed(2).replace("-", "−");
+
+export function OddsBars({ candidates, count = 10, label, scores = false }: { candidates: Candidate[]; count?: number; label: string; scores?: boolean }) {
   return <BarList label={label} max={1} format={percent}
-    items={candidates.slice(0, count).map(candidate => ({ key: candidate.id, label: <span className="course-token">{shownToken(candidate.text)}</span>, value: candidate.prob }))} />;
+    items={candidates.slice(0, count).map(candidate => ({ key: candidate.id, value: candidate.prob,
+      label: <><span className="course-token">{shownToken(candidate.text)}</span>{scores ? <span className="course-odds__score num">score {score(candidate.logit)}</span> : null}</> }))} />;
 }
 
-export function OddsWidget({ run, prompt, temperatures }: { run: RunInfo; prompt: string; temperatures?: readonly number[] }) {
+export function OddsWidget({ run, prompt, temperatures, scores = false }: { run: RunInfo; prompt: string; temperatures?: readonly number[]; scores?: boolean }) {
   const [temperature, setTemperature] = useState(temperatures?.includes(1) ? 1 : temperatures?.[0] ?? 1);
   const result = useQuery(oddsQuery(run, prompt, temperature));
   return <figure className="course-widget course-odds">
@@ -50,7 +54,8 @@ export function OddsWidget({ run, prompt, temperatures }: { run: RunInfo; prompt
         aria-pressed={value === temperature} onClick={() => setTemperature(value)}>{value}</button>)}
     </div>}
     {result.isPending ? <Loading label="Asking your model" /> : result.isError ? <ErrorState error={result.error} retry={() => void result.refetch()} />
-      : <OddsBars candidates={chancesAt(result.data, temperature)} label={`Next-token chances at temperature ${temperature}`} />}
-    {result.data && <p className="course-widget__note">The bars show 10 of {result.data.arch.vocab_size.toLocaleString("en-GB")} chances; all of them add up to 1. A full-width bar would be a chance of 1.</p>}
+      : <OddsBars candidates={chancesAt(result.data, temperature)} scores={scores} label={`Next-token chances at temperature ${temperature}`} />}
+    {result.data && <p className="course-widget__note">The bars show 10 of {result.data.arch.vocab_size.toLocaleString("en-GB")} chances; all of them add up to 1. A full-width bar would be a chance of 1.
+      {scores ? " Each score is the model's raw output for that token. A score can be any number, even below 0; softmax turns every score into a chance above 0, and a higher score always into a higher chance." : ""}</p>}
   </figure>;
 }

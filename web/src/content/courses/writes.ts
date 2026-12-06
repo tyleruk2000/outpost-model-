@@ -363,7 +363,7 @@ export const writesCourse = {
                 "The model first gives every token a score, called a logit. Softmax then turns the scores into chances that are all positive and add up to 1.",
               ],
               terms: [["logit", "Logit"], ["Softmax", "Softmax"]],
-              widget: { kind: "odds", prompt: "Keep it somewhere cool and" },
+              widget: { kind: "odds", prompt: "Keep it somewhere cool and", scores: true },
               exercise: {
                 kind: "several",
                 prompt: "Which are true of softmax?",
