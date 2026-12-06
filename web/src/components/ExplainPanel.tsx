@@ -65,12 +65,14 @@ function ExplanationText({ body, context }: { body: string; context?: ExcerptCon
 
 /**
  * `fitted` lets a screen restate where the topic's operation fits for what the person
- * has actually chosen (the sources added, say); it replaces only the fields it names.
+ * has actually chosen (the sources added, say), in the diagram and the worked example;
+ * it replaces only the fields it names.
  */
-export function ExplainPanel({ topic, fitted }: { topic: ExplainTopic; fitted?: Partial<Pick<ExcerptContext, "trigger" | "input" | "operation">> | undefined }) {
+export function ExplainPanel({ topic, fitted }: { topic: ExplainTopic; fitted?: Partial<Pick<ExcerptContext, "trigger" | "input" | "operation" | "example">> | undefined }) {
   const query = useQuery(explainQuery(topic));
   const titleId = useId();
   const entry = query.data;
+  const context = entry?.context && fitted ? { ...entry.context, ...fitted } : entry?.context;
   const guide = explainGuides[topic];
   return (
     <aside className="explain" aria-labelledby={titleId} aria-busy={query.isPending || undefined}>
@@ -87,8 +89,8 @@ export function ExplainPanel({ topic, fitted }: { topic: ExplainTopic; fitted?: 
             <h2 className="explain__title" id={titleId}>{entry.title}</h2>
             <Link to={guide.href}>{guide.label}</Link>
           </div>
-          {entry.context && <ContextDiagram context={fitted ? { ...entry.context, ...fitted } : entry.context} note={entry.contextNote} />}
-          <ExplanationText key={topic} body={entry.body} context={entry.context} />
+          {context && <ContextDiagram context={context} note={entry.contextNote} />}
+          <ExplanationText key={topic} body={entry.body} context={context} />
           {entry.excerpt && entry.context &&
             <CodeExcerpt name={entry.excerpt} disclosureTitle={entry.context.title} />
           }

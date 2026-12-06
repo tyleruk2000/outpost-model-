@@ -710,6 +710,9 @@ describe("The sources explanation fits the sources added", () => {
     expect(figure).toHaveTextContent("You make a dataset from the built-in sample.");
     expect(figure).toHaveTextContent("sample.txt, a plain-text file that comes with the lab");
     expect(figure).not.toHaveTextContent(/CSV|column/);
+    // The worked example fits too: it reads plain text, not a CSV column.
+    expect(screen.getByText(/the reader decodes the bytes as UTF-8/)).toBeInTheDocument();
+    expect(screen.queryByText(/text_column = "caption"/)).toBeNull();
   });
 
   it("names every plain-text source in reading order, and falls back for a file", async () => {

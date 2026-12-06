@@ -31,7 +31,7 @@ const PLAIN_TEXT_SOURCES: Partial<Record<DatasetSource["type"], string>> = {
  * When every source added is plain text (the built-in sample, pasted text or an Outpost
  * passage), the explanation says so instead of talking about a file such as a CSV.
  * Each is saved or kept as a plain-text file and read as text, with no format or column
- * to choose (`server/modellab/datasets/builds.py`, `_gather`; `extract.py`, `extract`).
+ * to choose (`server/modellab/datasets/builds.py`, `_gather`; `extract.py`, `extract` and `decode_text`).
  */
 export function plainTextContext(sources: DatasetSource[]) {
   if (!sources.length || !sources.every(source => source.type in PLAIN_TEXT_SOURCES)) return undefined;
@@ -44,6 +44,7 @@ export function plainTextContext(sources: DatasetSource[]) {
       : only === "text" ? "The text you pasted, saved first as a plain-text file."
       : "Each source as a plain-text file. The lab saves pasted text and passages as files first.",
     operation: "The Python reader reads it as plain text, turning its bytes into characters.",
+    example: "For `kind = \"text\"`, the reader decodes the bytes as UTF-8, unless the file starts with a byte-order mark that names another encoding.",
   };
 }
 
