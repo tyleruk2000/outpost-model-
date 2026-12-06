@@ -38,6 +38,7 @@ export const writesCourse = {
           summary: "Cut text into pieces, then make a tokeniser of your own.",
           minutes: 6,
           makes: "a dataset and a byte-pair tokeniser",
+          tokeniser: { type: "bpe", vocab_size: 300 },
           learningPath: "text-and-tokenisation",
           steps: [
             {
@@ -111,6 +112,7 @@ export const writesCourse = {
             },
             {
               id: "predict-count",
+              facts: ["bpe_first_join_id"],
               title: "How many pieces?",
               text: [
                 "Your tokeniser has learned which neighbours to join. Before it cuts a sentence from the sample, guess how many tokens it will make.",
@@ -119,7 +121,7 @@ export const writesCourse = {
                 kind: "predict",
                 prompt: "How many tokens will your tokeniser make of “Keep it somewhere cool and dark”? It has 31 characters.",
                 reveal: { kind: "token-count", text: "Keep it somewhere cool and dark" },
-                afterwards: "Fewer tokens than characters: the joins your tokeniser learned from the sample cover common pairs, and the whole sentence is cut into the longer pieces it knows.",
+                afterwards: "Each box is one token, with its ID. Where your tokeniser learned a join from the sample, two or more characters share one token; the rest stay single bytes, with IDs below 256.",
                 hint: "A character tokeniser would make 31. Joined pieces make it fewer.",
               },
             },
@@ -150,6 +152,7 @@ export const writesCourse = {
           title: "Tokens become numbers",
           summary: "Every token has an ID, and every ID picks a row of learned numbers.",
           minutes: 5,
+          tokeniser: { type: "bpe", vocab_size: 300 },
           learningPath: "embeddings",
           steps: [
             {

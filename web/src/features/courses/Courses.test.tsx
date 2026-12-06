@@ -254,6 +254,30 @@ describe("a lesson step", () => {
     expect(right).toHaveTextContent("Worked out just now from your byte-pair tokeniser with a vocabulary of 300.");
   });
 
+  it("uses the byte-pair tokeniser the lesson made, even when the newest run reads another", async () => {
+    const user = userEvent.setup();
+    const chars: TokeniserInfo = { ...tokeniser, id: "dddddddddddd", type: "char", vocab_size: 60, created_at: "2026-12-06T11:00:00+00:00" };
+    const charRun = { ...run, id: "eeeeeeeeeeee", created_at: "2026-12-06T11:00:00+00:00", config: { tokeniser_id: chars.id, block_size: 64 } } as unknown as RunInfo;
+    lab({ "/api/runs": { body: [run, charRun] }, "/api/tokenisers": { body: [tokeniser, chars] },
+      [`POST /api/tokenisers/${tokeniser.id}/encode`]: { body: { tokens: [{ id: 97, text: "a" }], unknown: [] } },
+      [`POST /api/tokenisers/${chars.id}/encode`]: { body: { tokens: [{ id: 30, text: "a" }], unknown: [] } } });
+    open(`/courses/${COURSE}/tokens-to-numbers?step=2`);
+    await screen.findByRole("heading", { name: "Bytes come first" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Check" })).toBeDisabled());
+    await user.type(screen.getByRole("textbox", { name: "Your answer" }), "97{Enter}");
+    expect(await screen.findByRole("group", { name: "Right: 97" })).toHaveTextContent("Worked out just now from your byte-pair tokeniser with a vocabulary of 300.");
+  });
+
+  it("says the newest run reads a different tokeniser from the one the lesson uses", async () => {
+    const chars: TokeniserInfo = { ...tokeniser, id: "dddddddddddd", type: "char", vocab_size: 60, created_at: "2026-12-06T11:00:00+00:00" };
+    const charRun = { ...run, id: "eeeeeeeeeeee", created_at: "2026-12-06T11:00:00+00:00", config: { tokeniser_id: chars.id, block_size: 64 } } as unknown as RunInfo;
+    lab({ "/api/runs": { body: [run, charRun] }, "/api/tokenisers": { body: [tokeniser, chars] } });
+    open(`/courses/${COURSE}/tokens-to-numbers?step=3`);
+    const facts = await screen.findByRole("figure");
+    expect(facts).toHaveTextContent("byte-pair, vocabulary V = 300");
+    expect(facts).toHaveTextContent("This run reads a different tokeniser");
+  });
+
   it("says what a computed step needs when the lab has no tokeniser, with a link to the step that makes one", async () => {
     lab({}, empty(), { withLab: false });
     open(`/courses/${COURSE}/tokens-to-numbers?step=2`);

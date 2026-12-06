@@ -141,6 +141,12 @@ export interface Lesson {
   build?: true;
   /** What the lesson makes in the lab, if anything ("a dataset and a tokeniser"). */
   makes?: string;
+  /**
+   * The tokeniser this lesson's live views and computed answers use when the lab holds
+   * one: the newest ready tokeniser of this type and size (the one its do-it step asks
+   * for), even when the newest run reads another. Without one, the usual pick.
+   */
+  tokeniser?: { type: "char" | "word" | "bpe"; vocab_size: number };
   /** The Learning path lesson (`/learn?lesson=<id>`) that explains the same ideas. */
   learningPath?: string;
   steps: readonly Step[];
