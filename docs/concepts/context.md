@@ -179,7 +179,7 @@ conversation. Find these views under **What the model reads: its context**.
 - The bar growing as a reply streams, and, once the window is full, more falling off
   the front. The bar shows what the latest step read; the token that step wrote sits
   apart, to the right of the window as the new token for this prediction.
-- **Show the tokens the model read**: the exact tokens, with their ids, the dropped ones
+- **Show the tokens in the window**: the exact tokens, with their ids, the dropped ones
   shown apart.
 
 ![Chat context after one token was generated from a long script. The latest step used 64 tokens from the script and dropped 115 earlier positions. The +1 box shows the generated token.](../screenshots/chat-context-phone-light.png)
@@ -228,7 +228,7 @@ follow-up requests used the same checkpoint, settings and seed.
 | Identical follow-up alone | 23 | 23 retained, 0 omitted | `Falcon uses three servers`, token limit |
 
 Chat supplied no numbered passage, even when it wrote `[1].` The replies
-came from a model trained on the practice text. In Chat, use **Show the tokens the model read** to see the
+came from a model trained on the practice text. In Chat, use **Show the tokens in the window** to see the
 cut directly. For a fresh comparison, choose **New conversation** and send
 the same follow-up. Before sending, set the seed to the one the second
 reply used. In Chat, each successive reply normally adds one to the seed.

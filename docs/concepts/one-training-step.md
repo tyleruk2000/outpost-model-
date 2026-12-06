@@ -387,4 +387,4 @@ the gradients. Use **Reproduce this** to get the current calculation as code.
 - A large gradient and a large weight update can differ because of clipping,
   the optimiser’s running averages and weight decay.
 - **Step again** changes the lesson’s working copy. To continue the saved training
-  run, use the run’s **Carry on** control.
+  run, use **Continue from step N** on the run's page.
