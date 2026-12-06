@@ -43,7 +43,8 @@ export const layers: StackLayer[] = [
     tools: "Django can handle incoming web requests. Haystack can connect a passage search to a model call.",
     lab: "The FastAPI server lays out the conversation as token ids, runs generation and streams the reply. Keeping these steps in Python makes it possible to follow one message through the code. Chat does no passage lookup.",
     next: "Read how a chat request moves between the browser and Python.",
-    links: [{ label: "Architecture guide", href: architectureUrl, document: true }],
+    links: [{ label: "Architecture guide", href: architectureUrl, document: true },
+      { label: "What Outpost put in a model’s context", href: "/recorder?view=captures" }],
   },
   {
     name: "Data and vector stores",
@@ -67,7 +68,8 @@ export const layers: StackLayer[] = [
     tools: "llama.cpp and vLLM can both serve language models through a chat API.",
     lab: "The optional local chat API gives each run that can write text a model name once it has saved weights. Each request uses the latest checkpoint or snapshot. The API uses Chat’s script format and generation code so both continue the conversation in the same way.",
     next: "Settings shows the address, available model names and a way to send a request.",
-    links: [{ label: "Chat API in Settings", href: "/settings" }],
+    links: [{ label: "Chat API in Settings", href: "/settings" },
+      { label: "Compare local models on Outpost’s questions", href: "/recorder?view=compare" }],
   },
   modelsLayer,
 ];

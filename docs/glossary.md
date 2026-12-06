@@ -2037,6 +2037,50 @@ text. Progress indicators can arrive earlier. See [serving and operations](real-
 A structured request to run a named operation with supplied arguments.
 The host decides what can run and returns a result. See [tool use and agents](real-world/agents.md).
 
+### Tool definition
+
+The name, description and expected arguments of an operation an application offers
+a model, sent with the request. In Ollama's chat API it is an entry of the request's
+`tools` field, "function tools the model may call during the chat"
+(https://docs.ollama.com/api/chat). The model can then reply with a tool call. See
+[context and model comparison](concepts/context-and-comparison.md).
+
+### Tool result
+
+What the application sends back to the model after running a tool call, in a later
+request. Outpost sends it as a message with the role `tool`. See
+[context and model comparison](concepts/context-and-comparison.md).
+
+### Retrieved passage (supplied passage)
+
+A piece of a document that a search chose and the application pasted into the model's
+request as evidence. It is part of the context for that one request only; the model
+is not changed by reading it. See [retrieval-augmented generation](#retrieval-augmented-generation-rag)
+and [context and model comparison](concepts/context-and-comparison.md).
+
+### Evaluation set (case set, frozen case set)
+
+A fixed list of inputs, each with a way to tell a right reply from a wrong one, run
+on every model or change being compared so the results can be set side by side.
+Outpost keeps one for its answers (`apps/server/test/eval/questions.ts` in the Outpost
+repository). In the lab a case set freezes recorded Outpost requests byte for byte.
+See [context and model comparison](concepts/context-and-comparison.md).
+
+### Request replay (replay)
+
+Sending a saved request again with one field changed, here the model, so that any
+difference in the reply comes from that field or from sampling. See
+[context and model comparison](concepts/context-and-comparison.md).
+
+### GGUF
+
+The single-file model format Ollama and llama.cpp run: a header, named settings
+(including the whole tokeniser: its tokens, their types and its merges), then the
+weights. Source: the GGUF specification
+(https://github.com/ggml-org/ggml/blob/master/docs/gguf.md). The lab reads only the
+settings, to count tokens as the model does. See
+[context and model comparison](concepts/context-and-comparison.md).
+
 ### Trace
 
 A set of related records describing the path of one request and the time
