@@ -111,6 +111,10 @@ test("keeps this week's run, chat, explore, microscope, train, datasets and menu
   const { wide, check } = checker(page);
 
   await page.goto(`/runs/${run.id}`);
+  await check("run page: summary strip and closed tiles");
+  // Each is a tile that opens in place; open both, then measure.
+  await main.getByRole("button", { name: /^What the loss measures/ }).press("Enter");
+  await main.getByRole("button", { name: /^Gradients by layer/ }).press("Enter");
   await expect(main.getByRole("heading", { name: "What this loss measures" })).toBeVisible();
   await expect(main.getByRole("heading", { name: "Gradients by layer" })).toBeVisible();
   await check("run page: loss comparison and gradients by layer");

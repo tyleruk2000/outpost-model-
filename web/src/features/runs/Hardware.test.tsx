@@ -79,7 +79,8 @@ function renderRun() {
     <Routes>
       <Route path="/runs/*" element={<RunsScreen />} />
     </Routes>,
-    { path: `/runs/${RUN_ID}` },
+    // The hardware is one tile of the run page; the address opens it.
+    { path: `/runs/${RUN_ID}#hardware` },
   );
 }
 

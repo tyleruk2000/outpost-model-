@@ -6,7 +6,7 @@ import { VisualReading } from "../../components/VisualReading";
  * draws, so evaluations arriving do not redraw the step charts and the other way round.
  */
 
-import { memo, useMemo, useState, type MouseEvent } from "react";
+import { memo, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { RunEvalRow, RunStepRow } from "../../api/types";
 import { formatValue, nearestIndex, type Point } from "../../components/chart";
@@ -38,6 +38,14 @@ export interface LossChartProps {
   snapshots?: number[];
   selectedMarkers?: ChartMarker[];
   selection?: EvaluationSelection;
+  /**
+   * Fold the reading key, the full reading, the table of evaluations and the Python
+   * check into one disclosure under the chart, so the chart and its verdict come first
+   * (the run page). Off, everything shows at once (the microscope's measurements).
+   */
+  foldDetail?: boolean;
+  /** More for the folded disclosure, such as the topic's teaching panel. */
+  detail?: ReactNode;
 }
 
 /** Describe the evaluation readings and their gap in the same units as the chart. */
@@ -116,7 +124,7 @@ function LossReadings({ evals, batchLoss, checkpoints, snapshots = [], savedStep
 }
 
 export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vocabSize, reproduceRunId, savedSteps = checkpoints,
-  snapshots, selectedMarkers, selection }: LossChartProps) {
+  snapshots, selectedMarkers, selection, foldDetail = false, detail }: LossChartProps) {
   const [logY, setLogY] = useState(false);
   const [localSelection, setSelection] = useState<{ run?: string; step: number } | null>(null);
   const selected = localSelection?.run === reproduceRunId ? localSelection?.step : undefined;
@@ -168,26 +176,20 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
       : requestedFormat === "invalid" ? "selected saved format unavailable"
         : requestedFormat ? `selected ${requestedFormat} unavailable` : "no saved weights";
 
-  return (
-    <div className="run-chart">
-      <div className="run-chart__header">
-        <h2 className="section__title">Loss</h2>
-        <Explained id="runs.loss.log_scale">
-          {control => <label className="run-chart__toggle">
-            <input {...control} type="checkbox" checked={logY} onChange={(event) => setLogY(event.target.checked)} />
-            Log scale
-          </label>}
-        </Explained>
-      </div>
+  const readingKey = <>
       <dl className="run-chart__reading-key" aria-label="How to read loss">
         <div><dt>Across → training steps</dt><dd>One step updates the model’s numbers once.</dd></div>
         <div><dt>Lower ↓ smaller prediction penalty</dt><dd>Loss measures the penalty for next-token guesses in <Link to={guideHref("docs/glossary.md", "nat-nats")}>nats</Link> per token: a next token the model gave a chance p costs −ln p nats, so a chance of 1 costs 0. Read separate tests to judge factual accuracy.</dd></div>
         <div><dt>Compare the readings</dt><dd>The faint line is the practice-batch loss before its update. Dots measure sampled practice and held-back text after the updates so far, with dropout off.</dd></div>
       </dl>
+    </>;
+  const chart = <>
       <LineChart series={series} xLabel="Step" yLabel={selectedMarkers ? "Loss (nats per token)" : "Loss"} logY={logY}
-        markers={markers} selectedMarkers={activeMarkers} references={references} height={260}
+        markers={markers} selectedMarkers={activeMarkers} references={references} height={foldDetail ? 340 : 260}
         onReadX={select} selectedX={selection?.step} readMarkers={linked && savedSteps.length > 0}
         exactReadout={linked} labelMarkers={!linked} formatReading={linked ? formatLoss : undefined} />
+    </>;
+  const selectedNotes = <>
       {selection && <>
         {step !== undefined && <p className="run-chart__note">
           <strong>Step {formatCount(step)} · {saveLabel}</strong>. {step === 0
@@ -200,6 +202,8 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
         </div>}
         <p className="run-chart__note">Choose a step on the chart or in the table. <a href="#layer-measurements">See the weights and gradients for that step</a>.</p>
       </>}
+    </>;
+  const reading = <>
       <VisualReading
         what="The penalty for predicting the next piece of text. Giving the actual next piece a smaller chance produces a larger penalty."
         how="Left to right follows training updates. Height is the average penalty in nats per token. The legend separates practice-batch, sampled-practice and held-back readings; lower means better on that measured text."
@@ -224,11 +228,49 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
         {linked ? "The readout and table round loss to three decimal places. " : null}
         Log scale spaces values by ratios. Zero stays in the readout and has no position on a log axis.
       </p></details>
+    </>;
+  const verdictLine = <>
       {verdict ? <p className="run-chart__note">{verdict}</p> : null}
+    </>;
+  const reproduce = <>
       {reproduceRunId ? <>
         <p className="run-chart__note" aria-live="polite">{request ? `Python uses the recorded evaluation at step ${formatCount(request.step)}. Choose a step in the table or on the chart.` : reason}</p>
         <ReproduceThis name="loss_curve" request={request} emptyReason={reason} />
       </> : null}
+    </>;
+
+  return (
+    <div className="run-chart">
+      <div className="run-chart__header">
+        <h2 className="section__title">Loss</h2>
+        <Explained id="runs.loss.log_scale">
+          {control => <label className="run-chart__toggle">
+            <input {...control} type="checkbox" checked={logY} onChange={(event) => setLogY(event.target.checked)} />
+            Log scale
+          </label>}
+        </Explained>
+      </div>
+      {foldDetail ? <>
+        {chart}
+        {selectedNotes}
+        {verdictLine}
+        <details className="run-chart__more">
+          <summary>Read this chart: what its lines mean, every recorded evaluation, and a Python check</summary>
+          <div className="run-chart__more-body">
+            {readingKey}
+            {reading}
+            {reproduce}
+            {detail}
+          </div>
+        </details>
+      </> : <>
+        {readingKey}
+        {chart}
+        {selectedNotes}
+        {reading}
+        {verdictLine}
+        {reproduce}
+      </>}
     </div>
   );
 });

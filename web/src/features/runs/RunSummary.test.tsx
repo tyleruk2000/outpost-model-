@@ -1,0 +1,54 @@
+import { screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { RunEvalRow, RunInfo, RunStepRow } from "../../api/types";
+import { renderWithApp } from "../../test/render";
+import { RunSummary } from "./RunSummary";
+
+const RUN: RunInfo = {
+  id: "aaaaaaaaaaaa", kind: "gpt", status: "finished", step: 120, total_steps: 120, error: null, created_at: "2026-12-06T12:00:00+00:00",
+  checkpoints: [0, 120], last_train_loss: 1.716, last_val_loss: 1.677,
+  config: { n_layer: 2, n_embd: 32, block_size: 64, dataset_id: "dddddddddddd", trained_on: { dataset_name: "Review hen story" } },
+  hardware_summary: { peak_rss_bytes: null, peak_gpu_bytes: null, mean_tokens_per_s: null, duration_s: 75, device: "cpu" },
+};
+
+const step = (at: number, loss: number): RunStepRow => ({ type: "run.step", run_id: RUN.id, step: at, loss, lr: 0.003, grad_norm: 1, tokens_per_s: 1000 });
+const evaluation = (at: number, train: number, val: number): RunEvalRow => ({ type: "run.eval", run_id: RUN.id, step: at, train_loss: train, val_loss: val, sample: "", layers: [] });
+
+function item(label: string) {
+  const term = within(screen.getByRole("region", { name: "This run at a glance" })).getByText(label, { selector: "dt" });
+  return term.parentElement as HTMLElement;
+}
+
+describe("RunSummary", () => {
+  it("says what was trained, on what, for how long, and the first and latest loss against a uniform guess", () => {
+    renderWithApp(<RunSummary run={RUN} kindName="Text generator (GPT)" steps={[step(1, 3.415), step(120, 1.62)]}
+      evals={[evaluation(30, 2.311, 2.278), evaluation(120, 1.716, 1.677)]} vocabSize={30} vocabLoading={false} />);
+    expect(item("Trained")).toHaveTextContent("Text generator (GPT)");
+    expect(item("Trained")).toHaveTextContent("2 layers of width 32, context 64");
+    expect(item("On")).toHaveTextContent("Review hen story");
+    expect(item("On")).toHaveTextContent("vocabulary of 30 tokens");
+    expect(item("For")).toHaveTextContent("120 of 120 updates");
+    expect(item("For")).toHaveTextContent("about 1 minute");
+    expect(item("Loss")).toHaveTextContent("3.415 → 1.620");
+    expect(item("Loss")).toHaveTextContent("practice batch at step 1 and at step 120");
+    expect(item("Loss")).toHaveTextContent("ln 30 = 3.401");
+    expect(item("Held-back text")).toHaveTextContent("1.677");
+    expect(item("Held-back text")).toHaveTextContent("at step 120");
+    expect(item("Status")).toHaveTextContent("Finished");
+    expect(item("Status")).toHaveTextContent("Ended at update 120 of 120.");
+  });
+
+  it("says what is not known yet instead of inventing it", () => {
+    renderWithApp(<RunSummary run={{ ...RUN, status: "running", step: 3, hardware_summary: null, config: { n_layer: 1, n_embd: 8 } }}
+      kindName={null} steps={[]} evals={[]} vocabSize={null} vocabLoading />);
+    expect(item("Trained")).toHaveTextContent("gpt");
+    expect(item("On")).toHaveTextContent("Not recorded for this run");
+    expect(item("On")).toHaveTextContent("Loading the vocabulary size");
+    expect(item("For")).toHaveTextContent("3 of 120 updates");
+    expect(item("For")).toHaveTextContent("Elapsed time is recorded when the run ends");
+    expect(item("Loss")).toHaveTextContent("No update recorded yet");
+    expect(screen.queryByText("Held-back text")).not.toBeInTheDocument();
+    expect(item("Status")).toHaveTextContent("Running");
+    expect(item("Status")).toHaveTextContent("The numbers on this page change as it trains.");
+  });
+});

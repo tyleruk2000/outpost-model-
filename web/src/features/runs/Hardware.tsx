@@ -73,7 +73,8 @@ function lastOf<T>(rows: RunHardwareRow[], read: (row: RunHardwareRow) => T | nu
   return null;
 }
 
-function sessionTime(summary: HardwareSummary): string {
+/** How long the run took, as the hardware summary recorded it, pauses included. */
+export function sessionTime(summary: HardwareSummary): string {
   const seconds = summary.duration_s;
   if (!summary.duration_incomplete) return formatDuration(seconds);
   if (seconds <= 0) return "Time unavailable";

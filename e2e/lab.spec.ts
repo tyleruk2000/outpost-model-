@@ -119,6 +119,8 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
   await test.step("the loss chart has points and a sample is shown", async () => {
     await expectLossChartFromStep0To40(page);
     const samples = page.getByRole("region", { name: "Samples" });
+    // Samples is one tile of the run page, closed until it is opened.
+    await samples.getByRole("button", { name: /^Samples/ }).press("Enter");
     await expect(samples.getByText(/Step 40 · validation loss/)).toBeVisible();
     await expect(samples.getByRole("slider", { name: "Sample at evaluation" })).toBeVisible();
   });

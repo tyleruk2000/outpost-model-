@@ -1,0 +1,45 @@
+/* See DESIGN.md "Summary strip". */
+.summary-strip {
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  min-inline-size: 0;
+}
+
+.summary-strip__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-4) var(--space-5);
+  margin: 0;
+}
+
+.summary-strip__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary-strip__item dt {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.summary-strip__item dd {
+  margin: 0;
+}
+
+.summary-strip__value {
+  color: var(--ink-1);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-strip__detail {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
