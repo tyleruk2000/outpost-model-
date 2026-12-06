@@ -71,12 +71,13 @@ function ParallelBars({ times }: { times: NonNullable<ReturnType<typeof parallel
   const top = Math.max(...rows.map(r => r[1] ?? 0), 1);
   return <figure className="ag-figure">
     <figcaption><strong>Sent together; computed together?</strong> Three measurements of the same {times.calls} calls in this run.</figcaption>
-    <svg className="ag-bars" viewBox={`0 0 400 ${rows.length * 34}`} role="img" aria-label={rows.map(([l, v]) => `${l}: ${v == null ? "not reported" : ms(v)}`).join("; ")}>
-      {rows.map(([label, value], i) => <g key={label}>
-        <text className="ag-bars__label" x={0} y={i * 34 + 11}>{label}</text>
-        <rect className={`ag-bars__bar ag-bars__bar--${i}`} x={0} y={i * 34 + 15} width={Math.max(2, ((value ?? 0) / top) * 320)} height={12} rx={2} />
-        <text className="ag-bars__value" x={Math.max(2, ((value ?? 0) / top) * 320) + 6} y={i * 34 + 25}>{value == null ? "not reported" : ms(value)}</text></g>)}
-    </svg>
+    <dl className="ag-bars">
+      {rows.map(([label, value], i) => <div key={label}>
+        <dt>{label}</dt>
+        <dd><svg viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">
+          <rect className={`ag-bars__bar ag-bars__bar--${i}`} x={0} y={0} height={4} width={Math.max(0.5, ((value ?? 0) / top) * 100)} /></svg>
+          <span>{value == null ? "not reported" : ms(value)}</span></dd></div>)}
+    </dl>
     <p className="ag-note">{times.working == null ? "Ollama did not report its working time for every call, so whether it computed them at once is not known."
       : times.together ? "Ollama’s working time added up is longer than the whole stage, so it must have computed some calls at the same time."
         : "Ollama’s working time fits inside the stage, so these numbers do not show Ollama computing the calls at the same time: the lab sent them together, and they may have waited for each other in Ollama’s queue."}
@@ -142,11 +143,13 @@ function ApprovalPanel({ record }: { record: RunRecord }) {
   </section>;
 }
 
-function Findings({ record }: { record: RunRecord }) {
+function Findings({ record, overview }: { record: RunRecord; overview: Overview }) {
   const flow = record.workflow!;
   const routes = flow.route;
+  const title = (key: string | null) => key ? overview.routes[key]?.title ?? key : "nothing readable";
   return <>
-    {routes && <p className={`ag-verdict ag-verdict--${routes.right ? "ok" : "danger"}`}>{routes.right ? "Right route" : `Misroute: chose ${routes.chosen ?? "nothing readable"}, written for ${routes.expected}`}</p>}
+    {routes && <p className={`ag-verdict ag-verdict--${routes.right ? "ok" : "danger"}`}>{routes.right ? `Right route: ${title(routes.chosen)}`
+      : `Misroute: chose ${title(routes.chosen)}; the task was written for ${title(routes.expected)}`}</p>}
     {flow.sections && <TableScroll label="Sections"><table className="ag-table"><caption>Each section, checked on its own</caption>
       <thead><tr><th scope="col">Section</th><th scope="col">Question</th><th scope="col">Answer</th><th scope="col">Code check</th></tr></thead>
       <tbody>{flow.sections.map(s => <tr key={s.index}><th scope="row">{s.index}</th><td>{s.question}</td><td>{s.answer ?? "(no answer)"}</td><td>{s.passed ? "Right" : "Wrong"}</td></tr>)}</tbody>
@@ -170,7 +173,10 @@ function WorkflowRun({ record, overview, onInspect, callN }: { record: RunRecord
   const pattern = record.pattern as WorkflowId;
   const routes = Object.entries(overview.routes).map(([k, r]) => [k, r.title] as [string, string]);
   const plan = diagramFor(pattern, record.settings.votes, routes);
-  const first = plan.nodes.find(n => nodeState(n, record).stages.length)?.id;
+  // Open on the step that matters: where it stopped or waits, otherwise the first step.
+  const states = plan.nodes.map(n => ({ id: n.id, ...nodeState(n, record) })).filter(n => n.stages.length);
+  const first = (states.find(n => ["failed", "stopped", "waiting", "running"].includes(n.state))
+    ?? states.find(n => n.id === "review") ?? states[0])?.id;
   const [selected, setSelected] = useState<string | undefined>(first);
   useEffect(() => setSelected(first), [record.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = plan.nodes.find(n => n.id === selected);
@@ -186,14 +192,18 @@ function WorkflowRun({ record, overview, onInspect, callN }: { record: RunRecord
       why={<>A workflow fails at a step. Seeing which step, with what it was given, tells you what to fix: the prompt, the gate, or the route.</>}
       source={<>This run’s saved record: each stage’s input and output as sent and received, Ollama’s token counts, and the lab’s clock.</>}
       limits={<>One run is one sample; the table further down counts passes over all your runs. A box shows what went in and out, not why the model wrote it.</>} />
-    <WorkflowDiagram pattern={pattern} record={record} routes={routes} selected={selected} onSelect={choose} />
-    <ol className="ag-list ag-note" aria-label="The steps of this run in words">{plan.nodes.map(n => { const s = nodeState(n, record);
-      return <li key={n.id}>{n.label}: {STATE_WORD[s.state]}{s.stages.length > 1 ? ` (${s.stages.length} times)` : ""}</li>; })}</ol>
-    <div ref={detail} tabIndex={-1} className="ag-stack" aria-live="polite">
-      {chosen && <StageDetail stages={nodeState(chosen, record).stages} record={record} onInspect={onInspect} />}
+    <div className="ag-flowrun">
+      <div className="ag-stack">
+        <WorkflowDiagram pattern={pattern} record={record} routes={routes} selected={selected} onSelect={choose} />
+        <ol className="ag-list ag-note" aria-label="The steps of this run in words">{plan.nodes.map(n => { const s = nodeState(n, record);
+          return <li key={n.id}>{n.label}: {STATE_WORD[s.state]}{s.stages.length > 1 ? ` (${s.stages.length} times)` : ""}</li>; })}</ol>
+      </div>
+      <div ref={detail} tabIndex={-1} className="ag-stack ag-flowrun__detail" aria-live="polite" aria-label="The chosen step">
+        {chosen && <StageDetail stages={nodeState(chosen, record).stages} record={record} onInspect={onInspect} />}
+      </div>
     </div>
     {pattern === "approval" && <ApprovalPanel record={record} />}
-    <Findings record={record} />
+    <Findings record={record} overview={overview} />
     {times && <ParallelBars times={times} />}
     <section className="ag-step ag-step--end" aria-labelledby="ag-wf-end">
       <h4 id="ag-wf-end">{record.state === "waiting" ? "Waiting" : record.ended ? endWord[record.ended] : record.state}</h4>

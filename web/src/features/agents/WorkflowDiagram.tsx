@@ -81,7 +81,7 @@ export function nodeState(n: DiagramNode, record: RunRecord | undefined): { stat
   return { state: last.state, stages };
 }
 
-const W = 168, H = 64, GX = 24, GY = 36, PAD = 16, LOOP = 72;
+const W = 168, H = 76, GX = 24, GY = 32, PAD = 16, LOOP = 72;
 
 function lines(text: string, max = 24): string[] {
   const out: string[] = [];
@@ -120,14 +120,14 @@ export function WorkflowDiagram({ pattern, record, votes, routes, selected, onSe
         const p = at.get(from)!, q = at.get(to)!, x = p.x + W + LOOP * 0.6;
         return <g><path className="ag-diagram__edge ag-diagram__edge--loop" d={`M ${p.x + W} ${p.y + H / 2} H ${x} V ${q.y + H / 2} H ${q.x + W + 2}`}
           fill="none" markerEnd={`url(#${arrow})`} />
-          <text className="ag-diagram__note" x={x + 4} y={(p.y + q.y + H) / 2} transform={`rotate(-90 ${x + 4} ${(p.y + q.y + H) / 2})`} textAnchor="middle">{label}</text></g>;
+          <text className="ag-diagram__note" x={x + 14} y={(p.y + q.y + H) / 2} transform={`rotate(-90 ${x + 14} ${(p.y + q.y + H) / 2})`} textAnchor="middle">{label}</text></g>;
       })()}
       {plan.nodes.map(n => {
         const { x, y } = at.get(n.id)!;
         const { state, stages } = states.get(n.id)!;
         const rounds = n.id === "draft" || n.id === "review" ? stages.length : 0;
         const altered = stages.some(s => s.altered);
-        const word = STATE_WORD[state] + (rounds > 1 ? ` · ${rounds} rounds` : "") + (altered ? " · altered by the lab" : "");
+        const word = STATE_WORD[state] + (rounds > 1 ? ` · ${rounds} rounds` : "") + (altered ? " · altered" : "");
         const text = lines(n.label);
         const can = !!onSelect && n.kind !== "check" && stages.length > 0;
         return <g key={n.id} className={`ag-node ag-node--${state} ag-node--${n.kind}`} aria-current={selected === n.id ? "step" : undefined}

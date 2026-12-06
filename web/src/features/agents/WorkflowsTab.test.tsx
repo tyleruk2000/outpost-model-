@@ -82,7 +82,8 @@ it("shows a real misroute against the route the task was written for", async () 
   opened(routing);
   draw(`/agents/workflows?run=${routing.id}`);
   const route = routing.workflow!.route!;
-  expect(await screen.findByText(`Misroute: chose ${route.chosen}, written for ${route.expected}`)).toBeVisible();
+  const title = (k: string | null) => overview.routes[k!]!.title;
+  expect(await screen.findByText(`Misroute: chose ${title(route.chosen)}; the task was written for ${title(route.expected)}`)).toBeVisible();
   expect(screen.getByRole("img", { name: "Route: Plants and water: Not reached" })).toBeInTheDocument();
 });
 
@@ -97,7 +98,7 @@ it("grades a real evaluator round by round against the code", async () => {
     expect(r.code_passed).toBe(true);
   }
   // The first draft was written by the lab on purpose; the drawing says so.
-  expect(screen.getByRole("button", { name: /^Generator writes a draft: .* · altered by the lab\. Show its details\.$/ })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Generator writes a draft: .* · altered\. Show its details\.$/ })).toBeInTheDocument();
 }, 10000);
 
 it("measures whether real parallel calls were computed at the same time", async () => {
