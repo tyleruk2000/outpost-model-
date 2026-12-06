@@ -176,7 +176,7 @@ describe("From these counts to a tokeniser", () => {
     expect(section.getByText(/distinct characters$/)).toHaveTextContent("10 distinct characters");
     const vocabulary = await section.findByRole("list", { name: "The character tokeniser's vocabulary" });
     expect(vocabulary).toHaveTextContent("a");
-    expect(section.getByText(/Every distinct character counted here has its own id/)).toBeVisible();
+    expect(section.getByText(/The two totals match: the training text the tokeniser read holds as many distinct characters as these counts/)).toBeVisible();
     expect(section.getByRole("link", { name: "vocabulary" })).toHaveAttribute("href", expect.stringContaining("glossary"));
     const words = await section.findByRole("list", { name: "The commonest words cut by byte-pair tokeniser bpe000" });
     expect(await within(words).findByText("1 token")).toBeVisible();
@@ -188,7 +188,7 @@ describe("From these counts to a tokeniser", () => {
   it("says how many counted characters have no id when the training text lacks some", async () => {
     fakeFetch({ "/api/tokenisers": { body: [made("chr000000001", "char", 8)] }, "/api/tokenisers/chr000000001/vocab": { body: [] } });
     renderWithApp(<Stats dataset={{ ...sample, stats }} />);
-    expect(await screen.findByText(/3 of the 10 distinct characters counted here have no id of their own/)).toBeVisible();
+    expect(await screen.findByText(/holds 3 fewer distinct characters than these counts, so at least 3 of the characters counted here have no id of their own/)).toBeVisible();
   });
 
   it("points to making a tokeniser when none has been made from this dataset", async () => {

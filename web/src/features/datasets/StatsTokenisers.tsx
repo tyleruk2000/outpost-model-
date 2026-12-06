@@ -29,11 +29,13 @@ function CharacterVocabulary({ stats, tokeniser }: { stats: DatasetStats; tokeni
   // for any character it never saw.
   const known = tokeniser.vocab_size - 1;
   const counted = stats.distinct_chars;
+  // Only the two totals are compared: equal totals need not be the same characters, and
+  // a difference gives a lower bound, never which characters differ.
   const relation = known === counted
-    ? "Every distinct character counted here has its own id."
+    ? "The two totals match: the training text the tokeniser read holds as many distinct characters as these counts."
     : known < counted
-      ? `${formatCount(counted - known)} of the ${formatCount(counted)} distinct characters counted here have no id of their own: they are not in the training text the tokeniser read, so it turns each into the unknown token.`
-      : `The training text the tokeniser read holds ${formatCount(known - counted)} distinct ${known - counted === 1 ? "character" : "characters"} that these counts do not.`;
+      ? `The training text the tokeniser read holds ${formatCount(counted - known)} fewer distinct characters than these counts, so at least ${formatCount(counted - known)} of the characters counted here have no id of their own and become the unknown token.`
+      : `The training text the tokeniser read holds ${formatCount(known - counted)} more distinct ${known - counted === 1 ? "character" : "characters"} than these counts.`;
   const shown = vocabulary.data?.slice(0, CHARACTERS_SHOWN);
   return <div className="counts-to-tokeniser__part">
     <h4>Characters</h4>
@@ -51,7 +53,7 @@ function CharacterVocabulary({ stats, tokeniser }: { stats: DatasetStats; tokeni
     {shown ? <>
       <TokenStrip tokens={shown} label="The character tokeniser's vocabulary" />
       <p className="section__note">
-        Its whole vocabulary{shown.length < vocabulary.data!.length ? `, the first ${formatCount(shown.length)} of ${formatCount(vocabulary.data!.length)} ids` : ""}:
+        {shown.length < vocabulary.data!.length ? `The first ${formatCount(shown.length)} of its ${formatCount(vocabulary.data!.length)} ids` : "Its whole vocabulary"}:
         each character above its id, with id 0 for the unknown token.
       </p>
     </> : null}
@@ -70,10 +72,10 @@ function WordPieces({ stats, tokeniser }: { stats: DatasetStats; tokeniser: Toke
   return <div className="counts-to-tokeniser__part">
     <h4>Words</h4>
     <p className="section__note">
-      Byte-pair tokeniser <Link to={`/tokenisers/${encodeURIComponent(tokeniser.id)}`}>{shortId(tokeniser.id)}</Link>,
-      with {formatCount(tokeniser.vocab_size)} entries, was trained on this dataset: it merged the commonest
-      neighbouring pieces of the training text it read first. Below, each of the commonest words above is cut by it as it
-      appears after a space, in lower case, so its first piece starts with a space.
+      Byte-pair tokeniser <Link to={`/tokenisers/${encodeURIComponent(tokeniser.id)}`}>{shortId(tokeniser.id)}</Link>{" "}
+      has {formatCount(tokeniser.vocab_size)} ids. It was trained on this dataset: again and again, it joined the pair of
+      neighbouring pieces seen most often in the training text it read. Below, each of the {formatCount(words.length)} commonest
+      words above is cut by it as it appears after a space, in lower case, so its first piece starts with a space.
     </p>
     {words.length === 0 ? <p className="section__note">There are no counted words to cut.</p> : <>
       {failed ? <ErrorState error={failed.error} retry={() => { for (const query of encodings) if (query.isError) void query.refetch(); }} /> : null}
