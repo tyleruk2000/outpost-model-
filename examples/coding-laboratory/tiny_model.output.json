@@ -1,0 +1,11 @@
+{
+ "program": "examples/coding-laboratory/tiny_model.py",
+ "program_sha256": "dedf5050ccbf99f2650080052f785b8cd7e07dc9f2703e20b1b6134a8fa2b3f6",
+ "recorded_on": "2026-12-06",
+ "command": "cd server && uv run python ../scripts/record_coding_example.py",
+ "python": "3.15.2",
+ "torch": "2.15.0",
+ "platform": "Darwin arm64",
+ "device": "cpu",
+ "stdout": "Loss before the update: 1.3975082635879517\nLargest embedding change: 0.007225997745990753\nMost likely next character: ' ' chances: [0.2470528483390808, 0.24817843735218048, 0.24854378402233124, 0.25622501969337463]\n"
+}

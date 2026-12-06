@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import example from "../../../../examples/coding-laboratory/tiny_model.py?raw";
+import recorded from "../../../../examples/coding-laboratory/tiny_model.output.json";
+import { BarList } from "../../components/BarList";
 import { Explained } from "../../components/ControlHelp";
 import { LearningFlow } from "../../components/LearningFlow";
 import { TableScroll } from "../../components/TableScroll";
@@ -20,6 +22,39 @@ const embeddingRoles = new Map([
   ["after", "A copy of the weights after the update."],
   ["change", "Updated weight minus starting weight in each cell."],
 ]);
+
+/** The four chances printed on the program's last line, if it has the expected shape. */
+function printedChances(stdout: string): number[] | undefined {
+  const list = /chances: \[([^\]]*)\]/.exec(stdout)?.[1]?.split(",").map(Number);
+  return list?.length === exerciseAlphabet.length && list.every(Number.isFinite) ? list : undefined;
+}
+
+const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumSignificantDigits: 3 }).format;
+
+/**
+ * What the bundled program printed when `scripts/record_coding_example.py` last ran it on
+ * the owner's machine, outside the runner. The record names its date, command and versions,
+ * and a test fails if `tiny_model.py` changes without a new recording.
+ */
+function RecordedOutput() {
+  const title = useId();
+  const chances = printedChances(recorded.stdout);
+  const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+    .format(new Date(recorded.recorded_on + "T00:00:00Z"));
+  return <section className="coding-recorded" aria-labelledby={title}>
+    <h3 id={title}>What the bundled program printed</h3>
+    <p>Recorded on {date} on this computer ({recorded.platform}, CPU, Python {recorded.python}, PyTorch {recorded.torch}), outside the runner, by
+      {" "}<code>{recorded.command}</code>. The program fixes its random seed, so the same versions print the same numbers.</p>
+    <pre className="coding-output">{recorded.stdout}</pre>
+    {chances && <>
+      <BarList label="Chances for the character after the final space, after the update" max={1} format={percent}
+        items={chances.map((chance, id) => ({ key: id, label: exerciseAlphabet[id] === " " ? "space" : exerciseAlphabet[id], value: chance }))} />
+      <p>The bars draw the last line: after one update, the four characters’ chances for the next character are all close to a quarter.
+        The starting loss is close to −ln(1/4) ≈ 1.386, the loss of a guess that gives each of the four characters the same chance:
+        with small random starting weights, and after one small step, the model is still close to an even guess.</p>
+    </>}
+  </section>;
+}
 
 function ExerciseWalkthrough({ isBundledExample }: { isBundledExample: boolean }) {
   const title = useId();
@@ -56,7 +91,7 @@ function ExerciseWalkthrough({ isBundledExample }: { isBundledExample: boolean }
         detail: "loss.backward() works out each weight’s gradient: how fast the loss rises as that weight rises. Subtract rate (0.2, the learning rate) times the gradient from each weight. The new weights score the character after the final space.",
         why: "Moving each weight against its gradient lowers the loss for these five targets, if the step is small enough." },
     ]} />
-    <p className="section__note">In the bundled example, the output reports the starting loss, the largest embedding change and all four next-character chances.</p>
+    <RecordedOutput />
     <details><summary>Try one weight update</summary><p>In the bundled example, set a breakpoint on <code>after = embedding.detach().clone()</code>.
       Choose Debug Python, then Continue. Inspect the gradient and step over the line to see the updated weights.
       Finish the run, change <code>rate = 0.2</code> to <code>rate = 0.0</code> and repeat. Compare the largest embedding change in the output.</p>
