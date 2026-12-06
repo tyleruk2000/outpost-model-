@@ -121,17 +121,21 @@ export function NgramLab() {
     select(id);
     requestAnimationFrame(() => picker.current?.focus());
   };
+  const open = !!selected && !("error" in selected);
+  const fit = data && <FitModel limits={data.limits} onSaved={saved} />;
   return <Page title="N-gram lab" lede="Build a language model by counting. See which token followed a short piece of text, then test those counts on writing the model never practised on.">
     <div className="ngram">
       {catalogue.isError && <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} />}
       {catalogue.isPending && <Loading label="Loading saved count models" />}
       {data && <>
         <nav aria-label="Lesson sections" className="ngram-actions">
-          <a href="#fit-heading">Fit a model</a><a href="#saved-heading">Saved models</a>
-          {selected && !("error" in selected) && <><a href="#counts-heading">Look up counts</a>
-            <a href="#continue-heading">Draw tokens</a><a href="#scores-heading">Test predictions</a></>}
+          {!open && <a href="#fit-heading">Fit a model</a>}<a href="#saved-heading">Saved models</a>
+          {open && <><a href="#counts-heading">Look up counts</a>
+            <a href="#continue-heading">Draw tokens</a><a href="#scores-heading">Test predictions</a>
+            <a href="#fit-heading">Fit a model</a></>}
         </nav>
-        <FitModel limits={data.limits} onSaved={saved} />
+        {/* An open model comes first, so its counts are in the first view; fitting another one follows it. */}
+        {!open && fit}
         <section className="ngram-section" aria-labelledby="saved-heading"><h2 id="saved-heading">Saved count models</h2>
           <Explained id="ngram.saved.model">{control => <label>Saved model<select {...control} ref={picker} value={modelId ?? ""} onChange={e => select(e.target.value)}>
             <option value="">Choose a model</option>
@@ -144,6 +148,7 @@ export function NgramLab() {
           {modelId && !selected && <p role="alert">This model is missing from the saved collection. Reload the list, choose another model or fit a new one.</p>}
           {selected && <SavedModel key={selected.id} entry={selected} limits={data.limits} onDeleted={removed} />}
         </section>
+        {open && fit}
       </>}
     </div>
   </Page>;

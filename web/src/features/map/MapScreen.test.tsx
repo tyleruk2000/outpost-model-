@@ -85,4 +85,13 @@ describe("Map", () => {
     expect(detail.getByText(/saved snapshot.*local files/)).toBeVisible();
     expect(detail.getByRole("link", { name: "Search passages in the Knowledge-base lab" })).toHaveAttribute("href", "/knowledge");
   });
+
+  it("says in plain words what the output layer and the sampler do", async () => {
+    renderWithApp(<MapScreen />);
+    const flow = await screen.findByRole("figure", { name: "Where this fits" });
+    expect(flow).toHaveTextContent("One run of the GPT over its input (a forward pass)");
+    expect(flow).toHaveTextContent("rescales each vector to a steady size (the final layer norm, when the model has it on)");
+    expect(flow).toHaveTextContent("one learned row per vocabulary token (the output projection)");
+    expect(flow).toHaveTextContent("the sampler, the code that picks each next token,");
+  });
 });

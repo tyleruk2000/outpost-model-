@@ -17,7 +17,7 @@ const SCREEN_PATHS = [
   "/knowledge/changed-note", "/knowledge/thinking", "/learn/follow",
   "/ngram", "/ngram/:modelId",
   "/embeddings/inspect", "/embeddings/evaluate", "/embeddings/:bundleId",
-  "/datasets/:id", "/tokenisers/:id", "/train/lesson", "/train/experiments",
+  "/datasets/:id", "/tokenisers/:id", "/train/lesson", "/train/experiments", "/train/fine-tune", "/train/chat-tuning",
   "/runs/compare", "/runs/:id", "/runs/:id/one-step", "/runs/:id/timeline",
   "/experiments/:id", "/downloads/:id",
 ];

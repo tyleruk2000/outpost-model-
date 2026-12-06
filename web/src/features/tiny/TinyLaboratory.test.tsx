@@ -229,3 +229,51 @@ it("opens the saved model named in the address", async () => {
   expect(screen.getByLabelText("Lesson run")).toHaveValue(id);
   expect(screen.queryByRole("link", {name:"Set up starting weights"})).toBeNull();
 });
+
+it("links the form's training words to the glossary where they first appear", async () => {
+  fakeFetch({ "/api/tiny-laboratory/runs": { body: { runs: [], total_bytes: 0 } },
+    "/api/datasets": { body: [] }, "/api/tokenisers": { body: [] } });
+  renderWithApp(<TinyLaboratory />);
+  await screen.findByRole("button", { name: "Initialise" });
+  for (const [name, anchor] of [["training split", "training-split-training"], ["warm-up", "warm-up-steps-warmup_steps-warm-up"],
+    ["learning rate", "learning-rate-learning_rate"], ["float32", "fp32-float32"], ["dropout", "dropout-dropout"]] as const) {
+    expect(await screen.findByRole("link", { name })).toHaveAttribute("href", `/guides/glossary#${anchor}`);
+  }
+  // Linking a word keeps the control's description the same text.
+  expect(screen.getByLabelText("Planned updates")).toHaveAccessibleDescription(/^The run's fixed number of training updates/);
+  expectEveryControlExplained();
+});
+
+it("reads a repeated prediction as a rounded percentage", async () => {
+  const id="123456789abc";
+  const r={id,dataset:"Example",horizon:4,step:1,status:"stopped",disk_bytes:32,private:false,checkpoints:[1],
+    revision:"a",receipts:[{step:1,revision:"a",source_revision:"s",status:"captured",checkpoint_bytes:4}],operations:[]};
+  fakeFetch({"/api/tiny-laboratory/runs":{body:{runs:[r],total_bytes:32}}, "/api/datasets":{body:[]}, "/api/tokenisers":{body:[]},
+    [`/api/tiny-laboratory/runs/${id}`]:{body:r}, [`POST /api/tiny-laboratory/runs/${id}/steps/1`]:{body:{
+      run_id:id, step:1, revision:"a", source_revision:"s", parameters:{"tok_emb.weight":{shape:[2,2],after:[.1,.2,.3,.4]}},
+      inputs:[0],targets:[1],vocabulary:["a","b"],decoded_input_and_final_target:"ab",forward:{probabilities:{shape:[1,1,2],values:[.4,.6]}},
+      weight_bytes:16, optimiser_bytes:0, activation_bytes:8}},
+    [`POST /api/tiny-laboratory/runs/${id}/prediction`]:{body:{step:1, trace_step:1, revision:"a", probabilities:[[0.9258066415786743, 0.07419335842132568]]}}});
+  renderWithApp(<TinyLaboratory />, {path:`/tiny-laboratory?run=${id}`});
+  fireEvent.click(await screen.findByRole("button",{name:"Open captured lesson"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Repeat prediction"}));
+  expect(await screen.findByText(/At position 1, step 1 gives the true next token "b" a 7.42% chance\./)).toBeVisible();
+});
+
+it("keeps the chosen saved step in the address with the run, so a reload returns to it", async () => {
+  const { useLocation } = await import("react-router");
+  function Address() { return <output data-testid="address">{useLocation().search}</output>; }
+  const id="123456789abc";
+  const receipt=(step:number)=>({step,revision:`r${step}`,source_revision:null,status:"checkpoint_only",checkpoint_bytes:4});
+  const r={id,dataset:"Example",horizon:4,step:2,status:"stopped",disk_bytes:32,private:false,checkpoints:[0,1,2],
+    revision:"a",receipts:[receipt(0),receipt(1),receipt(2)],operations:[]};
+  fakeFetch({"/api/tiny-laboratory/runs":{body:{runs:[r],total_bytes:32}}, "/api/datasets":{body:[]}, "/api/tokenisers":{body:[]},
+    [`/api/tiny-laboratory/runs/${id}`]:{body:r}});
+  renderWithApp(<><TinyLaboratory /><Address /></>, {path:`/tiny-laboratory?run=${id}&step=1`});
+  const step = await screen.findByLabelText("Saved step");
+  expect(step).toHaveValue("1");
+  fireEvent.change(step, {target:{value:"0"}});
+  await waitFor(() => expect(screen.getByTestId("address")).toHaveTextContent(`?run=${id}&step=0`));
+  fireEvent.click(screen.getByRole("button", {name:"Choose another run"}));
+  await waitFor(() => expect(screen.getByTestId("address")).toBeEmptyDOMElement());
+});

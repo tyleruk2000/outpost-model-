@@ -417,3 +417,29 @@ it("reads a fit time in milliseconds and names histories as the rest of the page
   expect(seconds(0.003612374886870384)).toBe("3.6 ms");
   expect(seconds(2.5)).toBe("2.50 s");
 });
+
+it("puts an open model before the fit form", async () => {
+  mount();
+  const saved = await screen.findByRole("heading", { name: "Saved count models" });
+  const fit = screen.getByRole("heading", { name: "Fit a count table" });
+  expect(saved.compareDocumentPosition(fit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const links = within(screen.getByRole("navigation", { name: "Lesson sections" })).getAllByRole("link").map(link => link.textContent);
+  expect(links).toEqual(["Saved models", "Look up counts", "Draw tokens", "Test predictions", "Fit a model"]);
+});
+
+it("puts the fit form first when no model is open", async () => {
+  mount({}, "/ngram");
+  const fit = await screen.findByRole("heading", { name: "Fit a count table" });
+  const saved = screen.getByRole("heading", { name: "Saved count models" });
+  expect(fit.compareDocumentPosition(saved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("shows chances to three significant figures, never rounding a possible token to 0% or an uncertain one to 100%", async () => {
+  const { percentage } = await import("./api");
+  expect(percentage(0.8242424242)).toBe("82.4%");
+  expect(percentage(1 / 3)).toBe("33.3%");
+  expect(percentage(0.00606060606)).toBe("0.606%");
+  expect(percentage(0.9999962)).toBe("99.9996%");
+  expect(percentage(1)).toBe("100%");
+  expect(percentage(0)).toBe("0%");
+});

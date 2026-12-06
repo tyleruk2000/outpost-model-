@@ -20,6 +20,7 @@ import { Link } from "react-router";
 import { explanationFor, type Explanation, type Measured } from "../content/controls";
 import { guideHref } from "../features/guides/guideSlugs";
 import { ContextHelp } from "./ContextHelp";
+import { GlossaryTerm } from "./GlossaryTerm";
 import "./ControlHelp.css";
 
 /** The server's own text for a setting (a kind's `settings.fields` entry), where it has some. */
@@ -132,6 +133,25 @@ function Details({ entry, live, server }: { entry: Explanation; live: ReactNode;
   </dl>;
 }
 
+/** The visible line, with each of `terms` linked to the glossary at its first use (the text stays the same). */
+function Linked({ text, terms }: { text: string; terms: readonly string[] | undefined }) {
+  if (!terms?.length) return <>{text}</>;
+  const lower = text.toLowerCase();
+  const found = terms.flatMap(term => {
+    const at = lower.indexOf(term.toLowerCase());
+    return at < 0 ? [] : [{ term, at, end: at + term.length }];
+  }).sort((a, b) => a.at - b.at)
+    .filter((item, index, all) => index === 0 || item.at >= all[index - 1]!.end);
+  const parts: ReactNode[] = [];
+  let previous = 0;
+  for (const { term, at, end } of found) {
+    parts.push(text.slice(previous, at), <GlossaryTerm key={at} term={term}>{text.slice(at, end)}</GlossaryTerm>);
+    previous = end;
+  }
+  parts.push(text.slice(previous));
+  return <>{parts}</>;
+}
+
 /** The short line and the help disclosure for one control. */
 export function ControlHelp({ id, describedId, live, server }: ControlHelpProps) {
   const entry = explanationFor(id);
@@ -149,7 +169,7 @@ export function ControlHelp({ id, describedId, live, server }: ControlHelpProps)
     </div>;
   }
   return <div className="control-help" data-help-for={id}>
-    <p className="control-help__short" id={describedId}>{entry.kind === "action" ? entry.does : entry.short}</p>
+    <p className="control-help__short" id={describedId}><Linked text={entry.kind === "action" ? entry.does : entry.short} terms={entry.linkTerms} /></p>
     <ContextHelp term={entry.label}>
       <Details entry={entry} live={live} server={server} />
     </ContextHelp>

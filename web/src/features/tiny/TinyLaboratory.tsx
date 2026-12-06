@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../../api/client";
 import type { TokeniserType } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { visibleText } from "../../components/TokenStrip";
@@ -12,6 +13,7 @@ import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { guideForScreen, guideHref } from "../guides/guideSlugs";
 import { tokenisersQuery, typeLabel } from "../tokenisers/queries";
 import { TinyEvidence } from "./TinyEvidence";
+import { percentage } from "./TinyTeaching";
 import { active, base, count, type Depth, type Detail, type Run, type Trace, type Receipt } from "./types";
 import "./tiny.css";
 
@@ -110,12 +112,16 @@ function NewModel({opened}: {opened: (id: string) => void}) {
     {action.error != null && <ErrorState error={action.error}/>}
     {(datasets.error || tokenisers.error) && <ErrorState error={datasets.error || tokenisers.error}/>}
     {!datasetId && <RecipeTokenisation />}
-    <p>One layer, one attention head, eight numbers per token and sixteen input positions. The input table also scores the outputs. Training uses one window at a time, float32 on the CPU and zero dropout. The fixed horizon sets the learning-rate schedule.</p>
+    <p>One layer, one attention head, eight numbers per token and sixteen input positions. The input table also scores the outputs. Training uses one window at a time,
+      {" "}<GlossaryTerm term="float32">float32</GlossaryTerm> numbers (four bytes each) on the CPU and no <GlossaryTerm term="dropout">dropout</GlossaryTerm> (no values are zeroed at random).
+      {" "}The planned number of updates sets the learning-rate schedule.</p>
   </section>;
 }
 
-function SavedRun({id, depth, exit, focusStartingWeights}: {
+function SavedRun({id, depth, exit, focusStartingWeights, desired, setDesired}: {
   id: string; depth: Depth; exit: () => void; focusStartingWeights: boolean;
+  /** The saved step chosen in the address (?step=), or null for the latest. */
+  desired: number | null; setDesired: (step: number | null) => void;
 }) {
   const client = useQueryClient(), action = useAction();
   const url = `${base}/${id}`;
@@ -125,7 +131,6 @@ function SavedRun({id, depth, exit, focusStartingWeights}: {
   const [steps, setSteps] = useState("1");
   const [countNotice, setCountNotice] = useState("");
   const [selectedPosition, setSelectedPosition] = useState(0);
-  const [desired, setDesired] = useState<number | null>(null);
   const [view, setView] = useState<{step: number; private: boolean; checkpoint: boolean; revision: string; sourceRevision?: string | null; expires:number} | null>(null);
   const [predictionStep, setPredictionStep] = useState<number | null>(null);
   const [prediction, setPrediction] = useState<{step: number; trace_step: number; revision: string; probabilities: number[][]} | null>(null);
@@ -164,7 +169,7 @@ function SavedRun({id, depth, exit, focusStartingWeights}: {
     setView({step:saved.step, private:privacy, revision:saved.revision, sourceRevision:saved.source_revision,
       expires:Date.now()+15*60_000, checkpoint:saved.status !== "captured"});
     setPrediction(null);
-  }, [canRead, privacy]);
+  }, [canRead, privacy, setDesired]);
   const receipt = view && run?.receipts.find(item => item.step === view.step);
   const changed = !!view && !!run && (!receipt || receipt.revision !== view.revision || receipt.source_revision !== view.sourceRevision);
   const hasView = !!view && canRead && view.private === privacy && !changed && view.expires > Date.now();
@@ -302,7 +307,10 @@ function SavedRun({id, depth, exit, focusStartingWeights}: {
       <Explained action="tiny.saved.predict">{control => <button {...control} className="button" disabled={action.pending} onClick={() => void action.run("predict", (_, signal) =>
         api.post<{step: number; trace_step: number; revision: string; probabilities: number[][]}>(`${url}/prediction`, {trace_step: evidence.step, step: selectedModel.step,
           revision: selectedModel.revision, confirm_private: confirmed}, {signal}), setPrediction)}>Repeat prediction</button>}</Explained>
-      {prediction && prediction.revision === selectedModel.revision && prediction.trace_step === evidence.step && <p>At position {selectedPosition + 1}, step {prediction.step} assigns probability {prediction.probabilities[selectedPosition]?.[evidence.targets![selectedPosition]!]} to the true next token {JSON.stringify(evidence.vocabulary![evidence.targets![selectedPosition]!])}.</p>}
+      {prediction && prediction.revision === selectedModel.revision && prediction.trace_step === evidence.step && <p>{(() => {
+        const chance = prediction.probabilities[selectedPosition]?.[evidence.targets![selectedPosition]!];
+        return `At position ${selectedPosition + 1}, step ${prediction.step} gives the true next token ${JSON.stringify(evidence.vocabulary![evidence.targets![selectedPosition]!])} ${chance === undefined ? "no recorded" : `a ${percentage(chance)}`} chance.`;
+      })()}</p>}
     </section>}
     {depth === "Developer" && selected && <details open><summary>Read a saved result in Terminal</summary>
       <p>In a terminal on the computer running the lab, set LAB to its local address. This request reads the published trace as JSON. Training code is in <code>server/modellab/tiny/runner.py</code> and <code>server/modellab/training/loop.py</code>.</p>
@@ -320,8 +328,17 @@ export default function TinyLaboratory() {
   const setId = (value: string) => setParams(previous => {
     const next = new URLSearchParams(previous);
     if (value) next.set("run", value); else next.delete("run");
+    next.delete("step");
     return next;
   }, {replace: true});
+  // The chosen saved step joins the run in the address, so a reload keeps the learner's place.
+  const stepText = params.get("step");
+  const desiredStep = stepText !== null && /^\d+$/.test(stepText) ? Number(stepText) : null;
+  const setStep = useCallback((value: number | null) => setParams(previous => {
+    const next = new URLSearchParams(previous);
+    if (value === null) next.delete("step"); else next.set("step", String(value));
+    return next;
+  }, {replace: true}), [setParams]);
   const [depth, setDepth] = useState<Depth>("Beginner");
   const [focusStartingWeights, setFocusStartingWeights] = useState(false);
   const required = useAccessRequired();
@@ -355,7 +372,8 @@ export default function TinyLaboratory() {
     {list.isPending && <Loading label="Loading saved tiny models"/>}
     {list.error && <ErrorState error={list.error} retry={() => void list.refetch()}/>}
     {list.data && !list.data.runs.length && !id && <Empty title="No saved tiny models yet" hint="Initialise the recipe below to save your first starting state."/>}
-    {!required && (id ? <SavedRun key={id} id={id} depth={depth} exit={() => open("")} focusStartingWeights={focusStartingWeights}/> :
+    {!required && (id ? <SavedRun key={id} id={id} depth={depth} exit={() => open("")} focusStartingWeights={focusStartingWeights}
+      desired={desiredStep} setDesired={setStep}/> :
       <NewModel opened={value => open(value, true)}/>)}
     <footer>Each tiny run has a 64 MiB storage limit, including temporary publication. Saved models remain available when you reopen the lab.
       {list.data && <> All tiny runs use {count(list.data.total_bytes)} bytes.</>} <Link to="/storage">Open Storage</Link></footer>

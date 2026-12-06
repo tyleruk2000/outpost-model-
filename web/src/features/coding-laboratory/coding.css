@@ -27,3 +27,7 @@
 /* Each control carries its explanation below it; let the row wrap into columns. */
 .coding-controls { align-items: start; }
 .coding-controls > .explained { flex: 1 1 16rem; justify-items: start; }
+
+.coding-recorded { display: grid; gap: var(--space-3); margin-block: var(--space-5); }
+.coding-recorded > * { margin: 0; }
+.coding-recorded .bar-list-frame { max-width: var(--measure); }

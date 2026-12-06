@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Trace } from "../web/src/features/tiny/types";
+import { rounded, roundedPair } from "../web/src/features/tiny/format";
 import { writeFileSync } from "node:fs";
 
 test("whole-word Tiny leads with each step's evidence and keeps the model diagram in its lesson and Explore", async ({page,baseURL},info)=>{
@@ -75,15 +76,15 @@ test("whole-word Tiny leads with each step's evidence and keeps the model diagra
   const before=update.forward!.probabilities!.values[target]!;
   const after=update.after_probabilities!.values[target]!;
   await expect(story.getByRole("listitem").nth(2)).toContainText(format.format(before));
-  await expect(story.getByRole("listitem").nth(3)).toContainText(`Position 1 loss ${update.position_loss![0]} nats`);
-  await expect(story.getByRole("listitem").nth(3)).toContainText(`Batch mean ${update.loss} nats over all ${update.targets!.length} input positions`);
+  await expect(story.getByRole("listitem").nth(3)).toContainText(`Position 1 loss ${rounded(update.position_loss![0]!)} nats`);
+  await expect(story.getByRole("listitem").nth(3)).toContainText(`Batch mean ${rounded(update.loss!)} nats over all ${update.targets!.length} input positions`);
   await expect(story.getByRole("listitem").nth(5)).toContainText(format.format(after));
   const token=update.inputs![0]!;
   const table=update.parameters["tok_emb.weight"]!;
   const stride=table.shape[1]!;
   const changed=table.before!.findIndex((value,cell)=>Math.floor(cell/stride)===token && value!==table.after[cell]);
   expect(changed).toBeGreaterThanOrEqual(0);
-  await expect(story.getByRole("listitem").nth(4)).toContainText(`${table.before![changed]} → ${table.after[changed]}`);
+  await expect(story.getByRole("listitem").nth(4)).toContainText(roundedPair(table.before![changed]!, table.after[changed]!).join(" → "));
   const secondPosition=opened.getByRole("button",{name:/^Position 2,/});
   await secondPosition.press("Enter");
   await expect(secondPosition).toBeFocused();
@@ -209,7 +210,7 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
   await expect(page.getByRole("heading", {name:"Selected [4, 0]", exact:true})).toBeVisible();
   await page.getByRole("combobox",{name:"Prediction checkpoint",exact:true}).selectOption("1");
   await page.getByRole("button", {name:"Repeat prediction", exact:true}).click();
-  await expect(page.getByText(/At position 1, step 1 assigns/)).toBeVisible();
+  await expect(page.getByText(/At position 1, step 1 gives the true next token .* chance\./)).toBeVisible();
   if (process.env.MODELLAB_SCREENSHOTS_DIR) {
     await page.getByRole("combobox",{name:"Explanation depth",exact:true}).selectOption("Beginner");
     await page.locator(".tiny-workspace").screenshot({ path: `${process.env.MODELLAB_SCREENSHOTS_DIR}/tiny-laboratory-light.png` });

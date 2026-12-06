@@ -52,6 +52,9 @@
    "kind": "setting",
    "label": "Training text",
    "short": "The text every update reads: each update takes one 16-token window from a random place in its training split and learns to predict each next token.",
+   "linkTerms": [
+    "training split"
+   ],
    "choices": [
     [
      "The red hen and the red cat · authored recipe",
@@ -115,6 +118,10 @@
    "kind": "setting",
    "label": "Planned updates",
    "short": "The run's fixed number of training updates, N. During warm-up, update n uses a learning rate of 0.003 × n ÷ min(4, N), reaching 0.003 at update min(4, N). After that the rate falls along half a cosine to 0.0003 at update N.",
+   "linkTerms": [
+    "warm-up",
+    "learning rate"
+   ],
    "up": "A longer schedule: the rate stays high for more updates, and one checkpoint is saved per update, all together within the run's 64 MiB limit. Running all of them takes longer.",
    "down": "The rate falls sooner. At 4 or fewer the warm-up covers every update, so the rate reaches 0.003 only at the last one and never decays.",
    "defaultValue": "32",
@@ -205,6 +212,10 @@
    "kind": "action",
    "label": "Run one update and capture",
    "does": "Makes one training update on one 16-token window of the training split, saves the new checkpoint with a recording of the whole update, then opens that recording.",
+   "linkTerms": [
+    "training split",
+    "checkpoint"
+   ],
    "technical": "The update takes one 16-token window from a random place in the training split, runs the model forward, measures the mean cross-entropy loss, computes gradients, scales them down if their combined size is over the run's clipping limit, and applies one AdamW step at the scheduled learning rate. It saves the new checkpoint and a recording of the inputs, the named forward arrays, each weight before and after, its gradient before and after clipping, AdamW's moments, and a second forward pass with the updated weights, then opens it.",
    "undo": "Cannot be undone; the run only moves forward, and one fewer planned update remains. Earlier saved steps stay readable.",
    "connectsOut": false,
@@ -214,6 +225,9 @@
    "kind": "setting",
    "label": "Steps to continue",
    "short": "How many training updates Continue makes in one go. Each one saves a checkpoint of the weights and optimiser, but none is recorded for the lesson.",
+   "linkTerms": [
+    "checkpoint"
+   ],
    "up": "More updates in one go: longer to run, and more disk, each step reserving up to 272 KiB within the run's 64 MiB limit.",
    "down": "Fewer updates. 1 makes a single update without a recording.",
    "defaultValue": "1",
@@ -227,6 +241,9 @@
    "kind": "action",
    "label": "Continue",
    "does": "Makes the chosen number of training updates without recording them, saving each step's weights and AdamW state.",
+   "linkTerms": [
+    "AdamW"
+   ],
    "undo": "Cannot be undone; the run only moves forward. Earlier saved steps stay readable. Stop ends it at the last saved step.",
    "connectsOut": false,
    "source": "web/src/features/tiny/TinyLaboratory.tsx SavedRun advance; server/modellab/tiny/service.py advance; server/modellab/tiny/runner.py"

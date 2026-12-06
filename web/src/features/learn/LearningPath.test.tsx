@@ -37,4 +37,15 @@ describe("learning path", () => {
       .toHaveAttribute("href", "/guides/learning-path#neurons-and-neural-networks");
     expect(screen.queryByText(/illustrative|Toy neuron/i)).not.toBeInTheDocument();
   });
+
+  it("teaches fine-tuning between generation and retrieval, with its own picture and a way to try it", () => {
+    renderWithApp(<LearningPath />, { path: "/learn?lesson=fine-tuning-a-saved-model" });
+    expect(screen.getByRole("heading", { name: "Fine-tuning a saved model", level: 2 })).toBeVisible();
+    const flow = screen.getByRole("figure", { name: "The idea in pictures" });
+    expect(flow.querySelectorAll("li svg[aria-hidden=true]")).toHaveLength(4);
+    expect(screen.getByText("Copy saved weights")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Try this in Fine-tune a saved model" })).toHaveAttribute("href", "/train/fine-tune");
+    expect(screen.getByRole("link", { name: "Previous lesson: Inference and generation" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Next lesson: Build a real document assistant" })).toBeVisible();
+  });
 });

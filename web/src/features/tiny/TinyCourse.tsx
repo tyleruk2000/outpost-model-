@@ -7,6 +7,7 @@ import { TinyNetwork, tokenText, type NodeId } from "./TinyVisualsNetwork";
 import { PredictionVisuals } from "./TinyVisualsPrediction";
 import { FunctionPlot } from "./FunctionPlot";
 import { DescentIllustration } from "./DescentIllustration";
+import { rounded, roundedPair } from "./format";
 import type { Trace } from "./types";
 import { CheckpointLesson } from "./CheckpointLesson";
 
@@ -35,6 +36,8 @@ export function TinyCourse({trace, position, selectPosition, chapter, name, visi
   const targetChance = target !== undefined && trace.forward?.probabilities ? trace.forward.probabilities.values[position * trace.forward.probabilities.shape.at(-1)! + target] : undefined;
   const loss = trace.position_loss?.[position], token=id === undefined ? "unavailable" : tokenText(vocabulary,id);
   const attention=trace.forward?.attention;
+  const shown = before !== undefined && after !== undefined ? roundedPair(before, after) : before !== undefined ? [rounded(before), undefined] : after !== undefined ? [undefined, rounded(after)] : undefined;
+  const optional = (value: number | undefined) => value === undefined ? "unavailable" : rounded(value);
   const missing=<p>This recording lacks the operands for this operation. Inspect the saved arrays to see which measurements were retained.</p>;
   if (!trace.inputs || !trace.targets) return <section className="tiny-example" aria-label="Guided model lesson">
     <Explained id="tiny.course.lesson">{control => <label>Lesson <select {...control} value={chapter} onChange={event=>visit(Number(event.target.value))}>{chapters.map((c,i)=><option key={c.title} value={i}>{i+1}. {c.title}</option>)}</select></label>}</Explained>
@@ -65,22 +68,23 @@ export function TinyCourse({trace, position, selectPosition, chapter, name, visi
       ? <PredictionVisuals trace={trace} position={position}/> : missing)}
     {chapter===14 && <><p>Position {position+1} expected {target === undefined ? "an unavailable piece" : tokenText(vocabulary,target)}.
       Its pre-update chance was {targetChance === undefined ? "unavailable" : percentage(targetChance)}. Lower chances incur a larger penalty.</p>
-      <p>{targetChance !== undefined && targetChance > 0 ? <>Taking −ln({targetChance}) gives {String(-Math.log(targetChance))} nats. </> : "A finite log calculation needs a recorded chance above zero. "}
-        Recorded position loss {loss ?? "unavailable"} nats. Mean over the {trace.position_loss?.length ?? "recorded"} training positions: {trace.loss ?? "unavailable"} nats.</p>
+      <p>{targetChance !== undefined && targetChance > 0 ? <>Taking −ln({rounded(targetChance)}) gives {rounded(-Math.log(targetChance))} nats. </> : "A finite log calculation needs a recorded chance above zero. "}
+        Recorded position loss {loss === undefined ? "unavailable" : rounded(loss)} nats. Mean over the {trace.position_loss?.length ?? "recorded"} training positions: {trace.loss === undefined ? "unavailable" : rounded(trace.loss)} nats.</p>
       {targetChance !== undefined && loss !== undefined && <FunctionPlot kind="loss" input={targetChance} output={loss}/>}</>}
     {chapter>=15 && chapter<=17 && <><p>Follow <code>{parameterName}</code>, flat cell {cell}, in this capture.
       {chapter===15 ? " Backpropagation traces the batch loss backwards through the forward operations. Along each path it multiplies local derivatives. Paths reaching the same weight add their contributions." :
         chapter===16 ? " The gradient measures how the batch loss responds locally to increasing this one weight while holding the others fixed." :
         " AdamW uses the clipped gradient, running averages and scheduled learning rate to update this stored cell."}</p>
       <dl className="tiny-meaning-grid">
-        <div><dt>Weight before</dt><dd>{before ?? "Unavailable"}</dd></div>
-        <div><dt>Gradient before clipping</dt><dd>{grad ?? "Unavailable"}</dd></div>
-        <div><dt>Gradient used by AdamW</dt><dd>{clipped ?? "Unavailable"}</dd></div>
-        <div><dt>Observed weight change</dt><dd>{before!==undefined && after!==undefined ? String(after-before) : "Unavailable"}</dd></div>
-        <div><dt>Weight after</dt><dd>{after ?? "Unavailable"}</dd></div>
+        <div><dt>Weight before</dt><dd>{shown?.[0] ?? "Unavailable"}</dd></div>
+        <div><dt>Gradient before clipping</dt><dd>{grad === undefined ? "Unavailable" : rounded(grad)}</dd></div>
+        <div><dt>Gradient used by AdamW</dt><dd>{clipped === undefined ? "Unavailable" : rounded(clipped)}</dd></div>
+        <div><dt>Observed weight change</dt><dd>{before!==undefined && after!==undefined ? rounded(after-before) : "Unavailable"}</dd></div>
+        <div><dt>Weight after</dt><dd>{shown?.[1] ?? "Unavailable"}</dd></div>
       </dl>
+      <p className="tiny-note">Rounded to four significant figures, with more where a change would otherwise not show. How was this calculated? lists the exact saved values.</p>
       {chapter!==17 && <p>These gradients include all positions in this batch. The recording does not separate individual backward paths to this cell.</p>}
-      {chapter===17 && <p>Learning rate {trace.lr ?? "unavailable"}. First moment after {p?.m_after?.[cell] ?? "unavailable"}, second moment after {p?.v_after?.[cell] ?? "unavailable"}.
+      {chapter===17 && <p>Learning rate {optional(trace.lr)}. First moment after {optional(p?.m_after?.[cell])}, second moment after {optional(p?.v_after?.[cell])}.
         Open Inspect to choose the weight and read the bias correction and decay arithmetic.</p>}</>}
     {(chapter===15 || chapter===17) && <DescentIllustration/>}
     {chapter===18 && <LearningStory trace={trace} position={position}/>}

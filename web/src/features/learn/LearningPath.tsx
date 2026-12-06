@@ -78,6 +78,12 @@ const flows: Record<string, LessonStage[]> = {
     ["scores", "Sampling", "Choose a token", "The reply needs one actual piece from the possible choices."],
     ["append", "Continuation", "Append it, repeat or stop", "Each new piece changes the input for the next choice."],
   ],
+  "fine-tuning-a-saved-model": [
+    ["save", "Saved model", "Copy saved weights", "Its earlier training is the starting point, not random numbers."],
+    ["text", "New text", "Encode with the same tokeniser", "Each token ID must keep naming the same piece."],
+    ["adjust", "More training", "Update the copy, not the original", "The same loss and gradients now pull the copy towards the new text."],
+    ["compare", "Before and after", "Score step 0 and a later step", "The same held-back targets show what the new training changed."],
+  ],
   "build-a-real-document-assistant": [
     ["chat", "Question", "From your application", "The question tells the application what to search for."],
     ["inspect", "Retrieval or tools", "Find relevant information", "A passage or tool result gives the model evidence for this question."],
@@ -102,6 +108,7 @@ const destinations: Record<string, { href: string; label: string }> = {
   "backpropagation-and-training": { href: "/train/lesson", label: "Watch training change a model" },
   "cpus-gpus-and-memory": { href: "/train", label: "Try this in Train" },
   "inference-and-generation": { href: "/explore?panel=step", label: "Try this in Step through" },
+  "fine-tuning-a-saved-model": { href: "/train/fine-tune", label: "Try this in Fine-tune a saved model" },
   "build-a-real-document-assistant": { href: "/map", label: "See the application map" },
   "other-kinds-of-models-and-what-comes-next": { href: "/resources", label: "Explore further resources" },
 };
