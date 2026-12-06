@@ -9,6 +9,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { RunInfo } from "../../../api/types";
 import { Explained } from "../../../components/ControlHelp";
+import { partNumber } from "../../../components/partNumbers";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { allTokens, embeddingRows, nearest } from "../labData";
 import { savedAt, shownToken } from "./Odds";
@@ -90,7 +91,7 @@ function Row({ run, id, text }: { run: RunInfo; id: number; text: string }) {
   return <>
     <p className="course-embedding__title">Token {shownToken(text)}, ID <span className="num">{id}</span>: row <span className="num">{id}</span> of the table, <span className="num">{numbers.length}</span> numbers.</p>
     <ol className="course-embedding__row" aria-label={`The ${numbers.length} numbers of row ${id}`}>
-      {shown.map((value, index) => <li key={index} className="course-embedding__cell num" data-shade={shade(value, largest)} title={`Number ${index + 1}: ${signed(value, 4)}`}>{signed(value)}</li>)}
+      {shown.map((value, index) => <li key={index} className="course-embedding__cell num" data-shade={shade(value, largest)} title={`Component ${partNumber(index)}: ${signed(value, 4)}`}>{signed(value)}</li>)}
     </ol>
     <p className="course-widget__note">Each cell is one learned number; colour shows its sign and size (blue below 0, red above, against the largest in the row, {signed(largest)}).
       {numbers.length > shown.length ? ` The first ${shown.length} of ${numbers.length} are drawn.` : ""}</p>

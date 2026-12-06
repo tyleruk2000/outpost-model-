@@ -280,10 +280,22 @@ progress, kept by the lab in its data folder.
 - **Progress** (`.course-card`, `.course-lesson-row`): counts in words and tabular
   numbers ("4 of 6 lessons finished · 33 of 35 steps done") with a native `progress` bar
   in the section accent; lessons as numbered rows marked Done, Next, Started or Later.
-- **Live widgets** reuse the shared components (`TokenStrip`, `BarList` with a full bar
-  meaning a chance of 1, `LearningFlow`, `LineChart`) small, each with a caption saying
-  whose tokeniser or run it read and which saved step. Results inside feedback are not
-  focusable, so they do not stand between the feedback and the way on.
+- **Live widgets** reuse the shared components (`TokenStrip`, `BarList`, `LearningFlow`,
+  `LineChart`) small, each with a caption saying whose tokeniser or run it read and which
+  saved step, or, for a recorded run, the machine and date. Next-token bars are drawn
+  against the largest chance shown, with a scale line under them saying so and each true
+  chance written beside its bar (a tiny model's chances are a few per cent each). A widget
+  that runs a model on more than reading (One step) waits for a press. Sliders are native
+  range inputs with their value written beside them; the widget states what each position
+  means in words (tokens dropped, outside the window, read; the losses at that update).
+  Results inside feedback are not focusable, so they do not stand between the feedback
+  and the way on.
+- **Lesson header on a phone**: below 48rem a lesson's app header keeps to one row (the
+  lab's name and the theme switch, its line one "?" away; a training run's readout on its
+  own row) and the lesson's title box is small, so a step and its exercise start in the
+  first screen. The Menu button and the skip link are unchanged.
+- **A build's do-it** says what counts under its task: only what is made for the build,
+  after the lesson was first opened or in the hour before; a refusal says from when.
 
 ### The menu
 Grouped for learning, each group a quiet `--text-xs` bold `--ink-2` title over its list

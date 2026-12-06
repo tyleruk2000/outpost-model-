@@ -81,3 +81,46 @@ following stop.
 Points, streaks, levels, timers, leaderboards (owner's choice). Lessons that need
 Ollama say so with the lab's local-only notice and offer the recorded run or the fixed
 script, so no course is a dead end.
+
+## Hands-on pass (6 December 2026, night)
+
+Two reviews found about half of course 1's steps and the middle of course 2 were a
+sentence and a multiple-choice question. Where a computation on the person's own lab
+could teach the idea better, the step now has a live widget, and its exercise asks for
+something found with it or predicted and then run:
+
+- **Tokens become numbers**: look up any ID in the person's tokeniser (its piece, and for a
+  byte-pair join the two pieces and when fitting learned it; the largest ID is found by
+  trying); the short training run moves here, so the embedding step draws a row of the
+  person's own table (coloured numbers) and its nearest rows by cosine similarity.
+- **The context window**: a slider drops tokens from the start of the sample's opening,
+  cut by the person's run; each token is marked dropped, outside the window or read, and
+  the bars show the run's chances after what is left (sent as token IDs). The person finds
+  how many can be dropped before the chances change; a prediction then runs the first and
+  the last window-full of tokens against the whole text.
+- **Sampling**: top-k buttons on the person's own chances.
+- **One training step**: One step on the person's run behind a press, replaying an update
+  the run really took (from the checkpoint before its last), stepped through batch, loss,
+  gradients and one weight's update; the batch's loss afterwards is predicted, then
+  revealed. The learning rate step reads the run's recorded rate at every update and asks
+  where it peaked; the slowing step shows it with its peak and last value.
+- **Overfitting**: two recorded curves (the overfitting experiment's baseline, seed 0,
+  recorded 29 November 2026 on a shared Intel Xeon virtual machine; checked against
+  `docs/experiments-results.json` by a test), read with a marker; the person finds where
+  validation was lowest.
+
+No new server endpoint was needed: the widgets use the run's encode, inspect (with token
+IDs, the odds' top-k and the embeddings part), the tokeniser's vocabulary and merges,
+neighbours, metrics and One step.
+
+Three more changes came with it. Next-token bars are scaled to the largest chance shown,
+with the scale stated. On a phone a lesson's header keeps to one row. A build's do-it
+(`fresh` in the manifest) counts only what was made since the lesson was first opened
+(kept in the progress file as `lessons`), less an hour; a saved word search has no time,
+so course 3's search step is unchanged.
+
+Still a sentence and a question: course 1's "why join", "draw", "no knowledge", "loop",
+"budget" and "longer context"; course 2's loss arithmetic, gradient sign, held-back split,
+causes, the training loss's scope, comparing runs, the fine-tuning and adapter lesson and
+the build's last questions; most of course 3, whose live parts are its agent runs, page
+views and searches.

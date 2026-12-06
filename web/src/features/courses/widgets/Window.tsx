@@ -10,6 +10,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import type { Candidate, RunInfo } from "../../../api/types";
 import { Explained } from "../../../components/ControlHelp";
+import { partNumber } from "../../../components/partNumbers";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { allTokens, contextLength, oddsOfIds } from "../labData";
 import { OddsBars, percent, savedAt, shownToken } from "./Odds";
@@ -81,7 +82,7 @@ function Window({ run, ids, texts }: { run: RunInfo; ids: number[]; texts: strin
     </p>
     <p className="course-window__strip" aria-label="The text's tokens: dropped, outside the window, or read">
       {texts.map((piece, index) => <span key={index} className="course-window__token" data-place={places[index]}
-        title={`Token ${index + 1}: ${PLACE_WORDS[places[index]!]}`}>{piece.replace(/\n/g, "↵")}</span>)}
+        title={`Token position ${partNumber(index)}: ${PLACE_WORDS[places[index]!]}`}>{piece.replace(/\n/g, "↵")}</span>)}
     </p>
     <p className="course-window__legend" aria-hidden="true">
       <span className="course-window__token" data-place="dropped">dropped</span>{" "}
