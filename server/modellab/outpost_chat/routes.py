@@ -61,12 +61,12 @@ class NewRun(Strict):
 
 class ConfirmSetDeletion(Strict):
     runs: list[str] = Field(max_length=1000)
-    token: str = Field(max_length=64)
+    token: str = Field(max_length=200)  # a modellab.deletion token
 
 
 class ConfirmRunDeletion(Strict):
     confirm: Literal[True]
-    token: str = Field(max_length=64)
+    token: str = Field(max_length=200)  # a modellab.deletion token
 
 
 class Grade(Strict):

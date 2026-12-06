@@ -12,8 +12,10 @@ const run = { type: "run", id: "r", name: "A run", bytes: 1_100_000, archived: f
 const storage = { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [run],
   archive: { path: "/mounted/archive", connected: true, free_bytes: 3e9 }, transfers: [] };
 const moving = { type: "storage.progress", run_id: "r", action: "archive", status: "running", done: 0, total: 1e6, error: null };
+// Other saved records (SavedRecords.tsx): none, unless a test says otherwise.
+const noRecords = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] } };
 function open(routes: Routes = {}) {
-  const requests = fakeFetch({ "/api/storage": { body: storage }, "/api/runs": { body: [{ id: "r", status: "finished" }] }, ...routes });
+  const requests = fakeFetch({ "/api/storage": { body: storage }, "/api/runs": { body: [{ id: "r", status: "finished" }] }, ...noRecords, ...routes });
   renderWithApp(<StorageScreen />);
   return requests;
 }

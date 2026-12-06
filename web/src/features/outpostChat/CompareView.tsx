@@ -10,6 +10,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../../api/client";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
+import { ConfirmDeletion, type DeletionItem, type DeletionPreview } from "../../components/ConfirmDeletion";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -34,7 +35,6 @@ const VERDICTS: Record<string, string> = {
 };
 /** Every verdict says whose it is: the lab's copy of Outpost's judge.ts, not Outpost itself. */
 const BY_JUDGE = "by the lab’s re-implementation of Outpost’s judge";
-const kib = (value: number) => `${formatCount(Math.ceil(value / 1024))} KiB`;
 const GRADES: Record<Grade, string> = { right: "Right", wrong: "Wrong", declined: "Declined" };
 
 /** One heading that takes focus (and comes into view) when it is the target of a keyboard action. */
@@ -177,72 +177,64 @@ function SameAndDifferent({ set }: { set: CaseSet }) {
   </section>;
 }
 
-/** Delete a case set (and its comparisons) or one comparison: a preview that changes nothing, then a confirmation. */
+/** Delete a case set (and its comparisons) or one comparison with the lab's shared
+ * deletion question (components/ConfirmDeletion): a preview that changes nothing, then a
+ * confirmation that sends back the preview's token (outpost_chat/replay.py). */
+type SetShown = DeletionPreview & { raw: SetDeletionPreview };
+type RunShown = DeletionPreview & { raw: RunDeletionPreview };
+const replies = (n: number) => `${formatCount(n)} ${n === 1 ? "reply" : "replies"}`;
+
 function DeleteSet({ set, onDeleted }: { set: CaseSet; onDeleted: () => void }) {
   const client = useQueryClient();
-  const [asked, setAsked] = useState(false);
-  const preview = useQuery({ networkMode: "always", retry: false, enabled: asked, queryKey: ["outpostChat", "delete-set", set.id],
-    queryFn: ({ signal }) => api.get<SetDeletionPreview>(`${root}/sets/${encodeURIComponent(set.id)}/delete-preview`, { signal }) });
-  const remove = useMutation({ networkMode: "always", retry: false,
-    mutationFn: ({ runs, token }: { runs: string[]; token: string }) => api.post(`${root}/sets/${encodeURIComponent(set.id)}/delete`, { runs, token }),
-    onSuccess: () => { setAsked(false); client.removeQueries({ queryKey: ["outpostChat", "set", set.id] }); void client.invalidateQueries({ queryKey: ["outpostChat"] }); onDeleted(); } });
+  async function load(): Promise<SetShown> {
+    const raw = await api.get<SetDeletionPreview>(`${root}/sets/${encodeURIComponent(set.id)}/delete-preview`);
+    const items: DeletionItem[] = [
+      { id: raw.id, name: `Case set “${raw.name}” (${formatCount(raw.cases)} ${raw.cases === 1 ? "case" : "cases"})`, bytes: raw.bytes },
+      ...raw.runs.map(r => ({ id: r.id, name: `Comparison of ${r.models.join(", ")} from ${r.created_at} (${replies(r.replies)})`, bytes: r.bytes })),
+    ];
+    return { raw, items, bytes: items.reduce((sum, item) => sum + (item.bytes ?? 0), 0), token: raw.token,
+      working: raw.running ? "A comparison of this case set is running" : null };
+  }
   return <div className="oc-block">
-    <Explained action="outpostChat.sets.preview_delete">
-      {control => <button type="button" className="button" {...control} disabled={preview.isFetching} onClick={() => { setAsked(true); if (asked) void preview.refetch(); }}>Preview deleting this case set</button>}
-    </Explained>
-    {asked && preview.isPending && <Loading label="Listing what would be deleted" />}
-    {preview.isError && <ErrorState error={preview.error} retry={() => void preview.refetch()} />}
-    {asked && preview.data && <div className="oc-delete" role="group" aria-labelledby="oc-delete-set">
-      <h4 id="oc-delete-set">Delete “{preview.data.name}”?</h4>
-      <p>This deletes the case set ({preview.data.cases} {preview.data.cases === 1 ? "case" : "cases"}, {kib(preview.data.bytes)}) with its copies of the
-        recorded requests{preview.data.runs.length ? <>, and {preview.data.runs.length === 1 ? "its comparison" : `its ${preview.data.runs.length} comparisons`} with
-        every request and reply kept for {preview.data.runs.length === 1 ? "it" : "them"}:</> : ". It has no comparisons."}</p>
-      {preview.data.runs.length > 0 && <ul>{preview.data.runs.map(r => <li key={r.id}>{r.created_at} · {r.models.join(", ")} · {kib(r.bytes)}</li>)}</ul>}
-      <p>The recorded session in the recorder is not changed. This cannot be undone.</p>
-      {preview.data.running && <p role="status">A comparison of this case set is running, so this preview cannot be confirmed. Stop it or wait for it to
-        finish, then preview again.</p>}
-      <div className="oc-actions">
-        <Explained action="outpostChat.sets.delete">
-          {control => <button type="button" className="button" {...control} disabled={remove.isPending || preview.data!.running}
-            onClick={() => remove.mutate({ runs: preview.data!.runs.map(r => r.id), token: preview.data!.token })}>Delete case set</button>}
-        </Explained>
-        <button type="button" className="button" data-no-explain="disclosure" onClick={() => setAsked(false)}>Keep it</button>
-      </div>
-      {remove.isError && <ErrorState error={remove.error} />}
-    </div>}
+    <ConfirmDeletion level={4} load={load}
+      title={shown => `Delete “${(shown as SetShown).raw.name}”?`}
+      describe={shown => { const raw = (shown as SetShown).raw; return <p>This deletes the case set with its copies of the recorded
+        requests{raw.runs.length ? <>, and {raw.runs.length === 1 ? "its comparison" : `its ${raw.runs.length} comparisons`} with every request and reply
+        kept for {raw.runs.length === 1 ? "it" : "them"}.</> : ". It has no comparisons."}</p>; }}
+      keeps={<p>The recorded session in the recorder is not changed.</p>}
+      confirm={shown => api.post(`${root}/sets/${encodeURIComponent(set.id)}/delete`, { runs: (shown as SetShown).raw.runs.map(r => r.id), token: shown.token })}
+      onDeleted={() => { client.removeQueries({ queryKey: ["outpostChat", "set", set.id] }); void client.invalidateQueries({ queryKey: ["outpostChat"] }); onDeleted(); }}
+      opener={(open, busy) => <Explained action="outpostChat.sets.preview_delete">
+        {control => <button type="button" className="button" {...control} disabled={busy} onClick={open}>Preview deleting this case set</button>}
+      </Explained>}
+      deleteButton={(remove, disabled) => <Explained action="outpostChat.sets.delete">
+        {control => <button type="button" className="button" {...control} disabled={disabled} onClick={remove}>Delete case set</button>}
+      </Explained>}
+    />
   </div>;
 }
 
 function DeleteRun({ run, onDeleted }: { run: Run; onDeleted: () => void }) {
   const client = useQueryClient();
-  const [asked, setAsked] = useState(false);
-  const preview = useQuery({ networkMode: "always", retry: false, enabled: asked, queryKey: ["outpostChat", "delete-run", run.id],
-    queryFn: ({ signal }) => api.get<RunDeletionPreview>(`${root}/runs/${encodeURIComponent(run.id)}/delete-preview`, { signal }) });
-  const remove = useMutation({ networkMode: "always", retry: false,
-    mutationFn: (token: string) => api.post(`${root}/runs/${encodeURIComponent(run.id)}/delete`, { confirm: true, token }),
-    onSuccess: () => { setAsked(false); client.removeQueries({ queryKey: ["outpostChat", "run", run.id] }); void client.invalidateQueries({ queryKey: ["outpostChat"] }); onDeleted(); } });
+  async function load(): Promise<RunShown> {
+    const raw = await api.get<RunDeletionPreview>(`${root}/runs/${encodeURIComponent(run.id)}/delete-preview`);
+    return { raw, bytes: raw.bytes, token: raw.token, working: raw.running ? "This comparison is running" : null,
+      items: [{ id: raw.id, name: `Comparison of ${raw.models.join(", ")} from ${raw.created_at} (${replies(raw.replies)})`, bytes: raw.bytes }] };
+  }
   return <div className="oc-block">
-    <Explained action="outpostChat.results.preview_delete">
-      {control => <button type="button" className="button" {...control} disabled={preview.isFetching || run.state === "running"} onClick={() => { setAsked(true); if (asked) void preview.refetch(); }}>Preview deleting this comparison</button>}
-    </Explained>
-    {asked && preview.isPending && <Loading label="Listing what would be deleted" />}
-    {preview.isError && <ErrorState error={preview.error} retry={() => void preview.refetch()} />}
-    {asked && preview.data && <div className="oc-delete" role="group" aria-labelledby="oc-delete-run">
-      <h4 id="oc-delete-run">Delete this comparison?</h4>
-      <p>This deletes the comparison of {preview.data.models.join(" and ")} on “{preview.data.set_name}” from {preview.data.created_at}: its {preview.data.replies}
-        {preview.data.replies === 1 ? " reply" : " replies"}, your grades and the exact requests and responses kept for it ({kib(preview.data.bytes)}). The case set stays.
-        This cannot be undone.</p>
-      {preview.data.running && <p role="status">This comparison is running, so this preview cannot be confirmed. Stop it or wait for it to finish, then
-        preview again.</p>}
-      <div className="oc-actions">
-        <Explained action="outpostChat.results.delete">
-          {control => <button type="button" className="button" {...control} disabled={remove.isPending || preview.data!.running}
-            onClick={() => remove.mutate(preview.data!.token)}>Delete comparison</button>}
-        </Explained>
-        <button type="button" className="button" data-no-explain="disclosure" onClick={() => setAsked(false)}>Keep it</button>
-      </div>
-      {remove.isError && <ErrorState error={remove.error} />}
-    </div>}
+    <ConfirmDeletion level={4} load={load} title="Delete this comparison?"
+      describe={shown => { const raw = (shown as RunShown).raw; return <p>This deletes the comparison of {raw.models.join(" and ")} on “{raw.set_name}”
+        from {raw.created_at}: its {replies(raw.replies)}, your grades and the exact requests and responses kept for it.</p>; }}
+      keeps={<p>The case set stays.</p>}
+      confirm={shown => api.post(`${root}/runs/${encodeURIComponent(run.id)}/delete`, { confirm: true, token: shown.token })}
+      onDeleted={() => { client.removeQueries({ queryKey: ["outpostChat", "run", run.id] }); void client.invalidateQueries({ queryKey: ["outpostChat"] }); onDeleted(); }}
+      opener={(open, busy) => <Explained action="outpostChat.results.preview_delete">
+        {control => <button type="button" className="button" {...control} disabled={busy} onClick={open}>Preview deleting this comparison</button>}
+      </Explained>}
+      deleteButton={(remove, disabled) => <Explained action="outpostChat.results.delete">
+        {control => <button type="button" className="button" {...control} disabled={disabled} onClick={remove}>Delete comparison</button>}
+      </Explained>}
+    />
   </div>;
 }
 

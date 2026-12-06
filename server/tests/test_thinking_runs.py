@@ -278,3 +278,28 @@ def test_the_real_local_qwen3_thinks_only_when_asked(lab, monkeypatch):
     assert records[False]["reply"]["thinking"] == ""
     # Ollama's eval_count includes the thinking tokens.
     assert records[True]["reply"]["metrics"]["eval_count"] > records[False]["reply"]["metrics"]["eval_count"]
+
+
+def test_a_saved_thinking_run_is_deleted_only_after_its_preview(lab, monkeypatch):
+    daemon = OllamaReply(show=dict(REAL_SHOW), chat=THINKING_REPLY)
+    use(lab, monkeypatch, daemon)
+    first, second = run(lab)["run_id"], run(lab, think=False)["run_id"]
+    rows = {row["id"]: row for row in lab.client.get("/api/deletions/thinking-run").json()}
+    assert set(rows) == {first, second} and rows[first]["name"].endswith("thinking on") and rows[first]["bytes"] > 0
+    preview = lab.client.get(f"/api/deletions/thinking-run/{first}").json()
+    assert [item["path"] for item in preview["items"]] == [f"knowledge_bases/thinking/{first}.json"]
+    assert lab.client.get(f"/api/thinking/runs/{first}").status_code == 200
+    assert lab.client.post(f"/api/deletions/thinking-run/{first}", json={"token": preview["token"]}).status_code == 200
+    assert lab.client.get(f"/api/thinking/runs/{first}").status_code == 404
+    assert lab.client.get(f"/api/thinking/runs/{second}").status_code == 200
+
+
+def test_no_thinking_run_is_deleted_while_one_is_in_progress(lab, monkeypatch):
+    daemon = OllamaReply(show=dict(REAL_SHOW), chat=THINKING_REPLY)
+    use(lab, monkeypatch, daemon)
+    saved = run(lab)["run_id"]
+    preview = lab.client.get(f"/api/deletions/thinking-run/{saved}").json()
+    monkeypatch.setattr(lab.app.state.thinking_runs, "active", lambda: {"id": "x", "state": "running"})
+    refused = lab.client.post(f"/api/deletions/thinking-run/{saved}", json={"token": preview["token"]})
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "deletion_busy"
+    assert lab.client.get(f"/api/thinking/runs/{saved}").status_code == 200

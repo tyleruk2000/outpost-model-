@@ -1,0 +1,320 @@
+"""The lab's deletable record kinds, registered with `modellab.deletion`.
+
+Each kind says what one deletion removes, what still uses it and what may be working
+on it; `modellab.deletion` does the preview, the token, the checks and the removal.
+"""
+
+import re
+
+from dataclasses import replace
+
+from modellab.deletion import KINDS, Item, Kind, register
+from modellab.errors import LabError
+
+_HEX32 = re.compile(r"[0-9a-f]{32}")
+
+
+def _unknown(noun: str, item_id: str) -> LabError:
+    return LabError("deletion_not_found", f"There is no {noun} {item_id!r} to delete.",
+                    "Refresh the page to see what is saved now.", status=404)
+
+
+# ---------------------------------------------------------------- knowledge practice attempts
+# knowledge_bases/practice/<id>.json (knowledge/practice_routes.py). An answer attempt keeps
+# its own copy of the search it answered, so no saved record points at another attempt.
+
+def _practice_listing(state, item_id: str) -> list[Item]:
+    from modellab.knowledge.practice_routes import saved_attempts
+
+    if not _HEX32.fullmatch(item_id):
+        raise _unknown("practice attempt", item_id)
+    row = next((row for row in saved_attempts(state.knowledge.data_dir) if row["id"] == item_id), None)
+    if row is None:
+        raise _unknown("practice attempt", item_id)
+    words = {"search": "Practice search", "answers": "Practice answers"}.get(row["kind"], "Practice attempt (damaged)")
+    name = f"{words} for “{row['question']}”" if row["question"] else words
+    return [Item("practice attempt", item_id, name, ("knowledge_bases", "practice", item_id + ".json"))]
+
+
+def _practice_working(state, item_id: str) -> str | None:
+    return "The knowledge-base lab is working (a practice search or answer may be reading it)" if state.knowledge.busy() else None
+
+
+register(Kind("practice-attempt", "practice attempt", _practice_listing, working=_practice_working))
+
+
+# ---------------------------------------------------------------- temporary uploads
+# uploads/<id>/ (datasets/uploads.py). A finished dataset keeps its own copy, so no saved
+# record depends on an upload; a dataset being made from one holds it (builds.unused_upload).
+
+def _upload_in_use(state, upload_id: str) -> str | None:
+    from modellab.datasets import builds
+
+    try:
+        with builds.unused_upload(state.data_dir, upload_id):
+            return None
+    except LabError:
+        return "A dataset is being made from this upload"
+
+
+def _upload_listing(state, upload_id: str) -> list[Item]:
+    from modellab.datasets.uploads import get_upload
+
+    try:
+        info = get_upload(state.data_dir, upload_id)
+    except LabError:
+        raise _unknown("temporary upload", upload_id) from None
+    return [Item("temporary upload", upload_id, f"Temporary upload “{info.name}”", ("uploads", upload_id))]
+
+
+def _upload_catalogue(state) -> list[dict]:
+    from modellab import deletion
+    from modellab.datasets.uploads import UPLOAD_KEEP, _ID_PATTERN, get_upload
+
+    root = state.data_dir / "uploads"
+    rows = []
+    for path in sorted(root.iterdir()) if root.is_dir() and not root.is_symlink() else []:
+        if not _ID_PATTERN.fullmatch(path.name):
+            continue
+        try:
+            info = get_upload(state.data_dir, path.name)
+            measured = deletion.measure(state.data_dir, Item("temporary upload", path.name, info.name, ("uploads", path.name)))
+        except LabError:
+            continue
+        if measured is None:
+            continue
+        rows.append({"id": path.name, "name": info.name, "bytes": measured.bytes, "created_at": info.created_at,
+                     "last_used_at": info.last_used_at, "keep_hours": int(UPLOAD_KEEP.total_seconds() // 3600),
+                     "in_use": _upload_in_use(state, path.name)})
+    return sorted(rows, key=lambda row: row["last_used_at"], reverse=True)
+
+
+def _upload_lock(state, upload_id: str):
+    # Refuses (409 upload_in_use) and holds off new builds while the upload is removed.
+    from modellab.datasets import builds
+
+    return builds.unused_upload(state.data_dir, upload_id)
+
+
+register(Kind("upload", "temporary upload", _upload_listing, working=_upload_in_use, lock=_upload_lock,
+              catalogue=_upload_catalogue))
+
+
+# ---------------------------------------------------------------- shared provenance reading
+
+def runs_naming(data_dir, field: str, value: str) -> list[str]:
+    """Saved runs whose settings name `value` in `field`, in words ("run 0123456789ab").
+
+    Read from each run's own config.json, as the Storage page's location check does; an
+    unreadable record counts as a user, so evidence is never deleted on a guess."""
+    import json
+
+    users = []
+    root = data_dir / "runs"
+    for path in sorted(root.glob("*/config.json")) if root.is_dir() and not root.is_symlink() else []:
+        if path.parent.name.startswith("."):
+            continue
+        try:
+            config = json.loads(path.read_text(encoding="utf-8")).get("config", {})
+        except (OSError, ValueError, AttributeError):
+            users.append(f"run {path.parent.name} (its record could not be read)")
+            continue
+        if isinstance(config, dict) and config.get(field) == value:
+            users.append(f"run {path.parent.name}")
+    return users
+
+
+def _minilm_working(state, item_id: str) -> str | None:
+    from modellab.embeddings.optional import active_session_count
+
+    return "A MiniLM or embedding tool is running in this lab" if active_session_count(state.data_dir) else None
+
+
+def _transfer_lock(state, item_id: str):
+    # Exports, comparisons and reports are published under this lock (embeddings/*_routes.py).
+    from modellab.storage import transfer_lock
+
+    return transfer_lock
+
+
+# ---------------------------------------------------------------- embedding corpora
+# embedding_corpora/bundles/<id>.jsonl, and its grading draft drafts/<id>.json
+# (embeddings/store.py, grading.py). An encoder run names its corpus as pair_bundle_id:
+# its "trained on" view opens it, and continuing it reads it again, so a corpus a run
+# names is evidence and is not deleted. A saved grade version is a whole bundle of its own.
+
+def _corpus_listing(state, bundle_id: str) -> list[Item]:
+    from modellab.embeddings.store import BUNDLE_PATTERN, load_pair_bundle
+
+    if not BUNDLE_PATTERN.fullmatch(bundle_id):
+        raise _unknown("embedding corpus", bundle_id)
+    try:
+        label = load_pair_bundle(state.data_dir, bundle_id).header.label
+        name = f"Embedding corpus “{label}”"
+    except LabError as error:
+        if error.status == 404:
+            raise _unknown("embedding corpus", bundle_id) from None
+        name = "Embedding corpus (it could not be verified)"
+    users = tuple(runs_naming(state.data_dir, "pair_bundle_id", bundle_id))
+    return [Item("grading draft", bundle_id, "Unsaved grading draft for this corpus",
+                 ("embedding_corpora", "drafts", bundle_id + ".json")),
+            Item("embedding corpus", bundle_id, name, ("embedding_corpora", "bundles", bundle_id + ".jsonl"), used_by=users)]
+
+
+def _corpus_lock(state, bundle_id: str):
+    from modellab.embeddings.grading import _DRAFT_LOCK
+
+    return _DRAFT_LOCK
+
+
+def _corpus_catalogue(state) -> list[dict]:
+    from modellab import deletion
+    from modellab.embeddings.store import list_bundle_ids
+
+    rows, after = [], None
+    while True:
+        page, after = list_bundle_ids(state.data_dir, after=after, limit=200)
+        for bundle_id in page:
+            try:
+                items = [deletion.measure(state.data_dir, item) for item in _corpus_listing(state, bundle_id)]
+            except LabError:
+                continue
+            found = [item for item in items if item is not None]
+            corpus = found[-1]
+            rows.append({"id": bundle_id, "name": corpus.name, "bytes": sum(item.bytes for item in found),
+                         "used_by": list(corpus.used_by), "draft": len(found) > 1})
+        if after is None:
+            return rows
+
+
+register(Kind("embedding-corpus", "embedding corpus", _corpus_listing, lock=_corpus_lock, catalogue=_corpus_catalogue))
+
+
+# ---------------------------------------------------------------- MiniLM exports, ONNX comparisons and reports
+# minilm-exports/ (embeddings/minilm_routes.py, export_routes.py, development_routes.py).
+# Each export and each comparison is a self-contained folder that only its own page reopens;
+# no run or other record reads it. A development rerun publishes a new report folder and
+# points latest.json at it: the older folders stay, and no page can open them.
+
+_EXPORT = re.compile(r"all-minilm-l6-v2-tuned-[0-9a-f]{64}")
+_ONNX = re.compile(r"onnx-([0-9a-f]{12})-(\d+)-[0-9a-f]{64}-(channel|tensor)")
+_OLDER_REPORTS = "older-development-reports"
+
+
+def _older_reports(data_dir) -> list[str]:
+    import json
+
+    root = data_dir / "minilm-exports" / "retrieval-development"
+    if not root.is_dir() or root.is_symlink():
+        return []
+    try:
+        latest = json.loads((root / "latest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        latest = None
+    # Only a readable receipt naming a report that is there says which reports a rerun
+    # replaced. Without one, nothing is offered as "older": the newest report may be
+    # among them, and the development page (development_routes._saved) would lose it.
+    if type(latest) is not str or not re.fullmatch(r"[0-9a-f]{64}", latest) or not (root / latest).is_dir():
+        return []
+    return sorted(path.name for path in root.iterdir()
+                  if re.fullmatch(r"[0-9a-f]{64}", path.name) and path.name != latest)
+
+
+def _minilm_words(name: str) -> str | None:
+    if _EXPORT.fullmatch(name):
+        return "MiniLM inference export (float, for use outside the lab)"
+    if match := _ONNX.fullmatch(name):
+        scale = "one scale per output channel" if match[3] == "channel" else "one scale per tensor"
+        return f"ONNX comparison of run {match[1]} at update {match[2]} ({scale})"
+    return None
+
+
+def _minilm_listing(state, item_id: str) -> list[Item]:
+    if item_id == _OLDER_REPORTS:
+        older = _older_reports(state.data_dir)
+        if not older:
+            raise _unknown("older development report", item_id)
+        return [Item("older development report", digest, f"Development report {digest[:12]} (replaced by a later rerun)",
+                     ("minilm-exports", "retrieval-development", digest)) for digest in older]
+    words = _minilm_words(item_id)
+    if words is None:
+        raise _unknown("MiniLM file", item_id)
+    return [Item("MiniLM file", item_id, words, ("minilm-exports", item_id))]
+
+
+def _minilm_catalogue(state) -> list[dict]:
+    from modellab import deletion
+
+    root = state.data_dir / "minilm-exports"
+    names = sorted(path.name for path in root.iterdir()) if root.is_dir() and not root.is_symlink() else []
+    ids = [name for name in names if _minilm_words(name)] + ([_OLDER_REPORTS] if _older_reports(state.data_dir) else [])
+    rows = []
+    for item_id in ids:
+        try:
+            found = [deletion.measure(state.data_dir, item) for item in _minilm_listing(state, item_id)]
+        except LabError:
+            continue
+        found = [item for item in found if item is not None]
+        if found:
+            name = found[0].name if item_id != _OLDER_REPORTS else f"{len(found)} older development {'report' if len(found) == 1 else 'reports'} (replaced by a later rerun)"
+            rows.append({"id": item_id, "name": name, "bytes": sum(item.bytes for item in found), "used_by": []})
+    return rows
+
+
+register(Kind("minilm-file", "MiniLM file", _minilm_listing, working=_minilm_working, lock=_transfer_lock,
+              catalogue=_minilm_catalogue))
+
+
+def _practice_catalogue(state) -> list[dict]:
+    from modellab.knowledge.practice_routes import saved_attempts
+
+    return [{"id": row["id"], "name": _practice_listing(state, row["id"])[0].name, "bytes": row["bytes"] or 0,
+             "used_by": [], "created_at": row["created_at"]} for row in saved_attempts(state.knowledge.data_dir)]
+
+
+register(replace(KINDS["practice-attempt"], catalogue=_practice_catalogue))
+
+
+# ---------------------------------------------------------------- thinking runs
+# knowledge_bases/thinking/<id>.json (thinking/runs.py). A saved run is one record that
+# nothing else reads; a run in progress is saved only when it ends.
+
+def _thinking_listing(state, run_id: str) -> list[Item]:
+    from modellab.thinking.runs import load
+
+    if not _HEX32.fullmatch(run_id):
+        raise _unknown("thinking run", run_id)
+    try:
+        record = load(state.data_dir, run_id)
+        name = f"Thinking run of {record['model']['model']} on question {record['question']['id']}, thinking {'on' if record['think'] else 'off'}"
+    except LabError as error:
+        if error.status == 404:
+            raise _unknown("thinking run", run_id) from None
+        name = "Thinking run (it could not be verified)"
+    except (KeyError, TypeError):
+        name = "Thinking run (it could not be verified)"
+    return [Item("thinking run", run_id, name, ("knowledge_bases", "thinking", run_id + ".json"))]
+
+
+def _thinking_working(state, run_id: str) -> str | None:
+    return "A thinking run is in progress" if state.thinking_runs.active() else None
+
+
+def _thinking_catalogue(state) -> list[dict]:
+    from modellab import deletion
+
+    root = state.data_dir / "knowledge_bases" / "thinking"
+    rows = []
+    for path in sorted(root.glob("*.json")) if root.is_dir() and not root.is_symlink() else []:
+        if not _HEX32.fullmatch(path.stem):
+            continue
+        try:
+            item = deletion.measure(state.data_dir, _thinking_listing(state, path.stem)[0])
+        except LabError:
+            continue
+        if item is not None:
+            rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": []})
+    return rows
+
+
+register(Kind("thinking-run", "thinking run", _thinking_listing, working=_thinking_working, catalogue=_thinking_catalogue))

@@ -441,3 +441,16 @@ def test_a_lone_surrogate_escape_is_written_back_as_the_same_escape():
         node = subprocess.run(["node", "-e", "process.stdout.write(JSON.stringify(JSON.parse(process.argv[1])))",
                                saved.decode()], capture_output=True, check=True).stdout
         assert replay_body(saved, "a") == node
+
+
+def test_a_deletion_preview_expires_after_the_shared_time_limit(chat, monkeypatch):
+    from modellab import deletion
+
+    lab, _ = chat
+    set_id = make_set(lab)
+    preview = lab.client.get(f"/api/outpost-chat/sets/{set_id}/delete-preview").json()
+    later = deletion.time.time() + deletion.TOKEN_SECONDS + 5
+    monkeypatch.setattr(deletion.time, "time", lambda: later)
+    stale = lab.client.post(f"/api/outpost-chat/sets/{set_id}/delete", json={"runs": [], "token": preview["token"]})
+    assert stale.status_code == 409 and stale.json()["error"]["code"] == "outpost_chat_preview_stale"
+    assert lab.client.get(f"/api/outpost-chat/sets/{set_id}").status_code == 200

@@ -1,0 +1,95 @@
+/* The shared deletion question (ConfirmDeletion.tsx): one look on every screen. */
+
+.confirm-deletion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.confirm-deletion__opener {
+  display: contents;
+}
+
+.confirm-deletion__why,
+.confirm-deletion__done {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.confirm-deletion__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  inline-size: 100%;
+  max-inline-size: var(--measure);
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid var(--status-danger);
+  border-radius: var(--radius-md);
+  background: var(--status-danger-wash);
+}
+
+.confirm-deletion__title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+.confirm-deletion__panel:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.confirm-deletion__path {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  font-weight: normal;
+  color: var(--ink-2);
+}
+
+/* A phone: each item is a block of its own, each cell named by its column. */
+@media (max-width: 40rem) {
+  .confirm-deletion__table thead {
+    display: none;
+  }
+
+  .confirm-deletion__table tr,
+  .confirm-deletion__table th,
+  .confirm-deletion__table td,
+  .confirm-deletion__table td.data-table__num {
+    display: block;
+    text-align: start;
+  }
+
+  .confirm-deletion__table td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--ink-2);
+  }
+
+  .confirm-deletion__table td[aria-hidden="true"] {
+    display: none;
+  }
+}
+
+.confirm-deletion__table th[scope="row"] {
+  overflow-wrap: anywhere;
+}
+
+.confirm-deletion__held {
+  color: var(--status-danger-ink);
+}
+
+.confirm-deletion__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Danger is said by the words; the colour only underlines it. */
+.confirm-deletion__delete {
+  border-color: var(--status-danger);
+  color: var(--status-danger-ink);
+}

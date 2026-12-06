@@ -1,0 +1,166 @@
+"""The shared preview-then-confirm deletion (modellab/deletion.py)."""
+import os
+from types import SimpleNamespace
+
+import pytest
+
+from modellab import deletion
+from modellab.errors import LabError
+
+
+@pytest.fixture
+def notes(tmp_path):
+    """A data folder with two saved 'notes' records and a file that is not the lab's."""
+    data = tmp_path / "data"
+    for name, text in (("a1", "first"), ("b2", "second")):
+        (data / "notes" / name).mkdir(parents=True)
+        (data / "notes" / name / "page.txt").write_text(text)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("the owner's file")
+    state = SimpleNamespace(data_dir=data, users={}, working=None)
+
+    def listing(state, item_id):
+        return [deletion.Item("note", item_id, f"Note {item_id}", ("notes", item_id),
+                              used_by=tuple(state.users.get(item_id, ())))]
+
+    deletion.register(deletion.Kind("test-notes", "note", listing,
+                                    working=lambda state, item_id: state.working))
+    yield state, data, outside
+    deletion.KINDS.pop("test-notes")
+
+
+def test_the_preview_lists_sizes_and_changes_nothing(notes):
+    state, data, _ = notes
+    shown = deletion.preview(state, "test-notes", "a1")
+    assert [(i["id"], i["path"], i["files"], i["bytes"]) for i in shown["items"]] == [("a1", "notes/a1", 1, 5)]
+    assert shown["bytes"] == 5 and shown["blocked"] is False and shown["used_by"] == []
+    assert shown["expires_in"] == deletion.TOKEN_SECONDS
+    assert (data / "notes" / "a1" / "page.txt").read_text() == "first"
+
+
+def test_confirming_removes_exactly_what_was_listed(notes):
+    state, data, outside = notes
+    token = deletion.preview(state, "test-notes", "a1")["token"]
+    done = deletion.confirm(state, "test-notes", "a1", token)
+    assert done["files"] == 1 and done["bytes"] == 5 and [i["id"] for i in done["deleted"]] == ["a1"]
+    assert not (data / "notes" / "a1").exists()
+    assert (data / "notes" / "b2" / "page.txt").read_text() == "second"
+    assert outside.read_text() == "the owner's file"
+    assert [n for n in os.listdir(data / "notes")] == ["b2"]  # no hidden leftovers
+
+
+def test_a_token_is_bound_to_its_record(notes):
+    state, data, _ = notes
+    token = deletion.preview(state, "test-notes", "a1")["token"]
+    with pytest.raises(LabError) as refused:
+        deletion.confirm(state, "test-notes", "b2", token)
+    assert refused.value.code == "deletion_preview_stale"
+    assert (data / "notes" / "b2").exists()
+
+
+def test_a_changed_record_is_refused_as_stale(notes):
+    state, data, _ = notes
+    token = deletion.preview(state, "test-notes", "a1")["token"]
+    (data / "notes" / "a1" / "late.txt").write_text("written after the preview")
+    with pytest.raises(LabError) as refused:
+        deletion.confirm(state, "test-notes", "a1", token)
+    assert refused.value.code == "deletion_preview_stale" and refused.value.status == 409
+    assert (data / "notes" / "a1" / "late.txt").exists()
+
+
+def test_forged_and_expired_tokens_are_refused(notes, monkeypatch):
+    state, data, _ = notes
+    token = deletion.preview(state, "test-notes", "a1")["token"]
+    issued, mac = token.split(".")
+    for forged in ("", "nonsense", f"{issued}.{'0' * 64}", f"{int(issued) + 1}.{mac}"):
+        with pytest.raises(LabError):
+            deletion.confirm(state, "test-notes", "a1", forged)
+    now = deletion.time.time()
+    monkeypatch.setattr(deletion.time, "time", lambda: now + deletion.TOKEN_SECONDS + 5)
+    with pytest.raises(LabError) as refused:
+        deletion.confirm(state, "test-notes", "a1", token)
+    assert refused.value.code == "deletion_preview_stale"
+    assert (data / "notes" / "a1").exists()
+
+
+def test_evidence_a_saved_record_points_at_is_refused_with_the_reason(notes):
+    state, data, _ = notes
+    state.users["a1"] = ["run 0123456789ab"]
+    shown = deletion.preview(state, "test-notes", "a1")
+    assert shown["blocked"] is True and shown["items"][0]["used_by"] == ["run 0123456789ab"]
+    with pytest.raises(LabError) as refused:
+        deletion.confirm(state, "test-notes", "a1", shown["token"])
+    assert refused.value.code == "deletion_in_use" and "run 0123456789ab" in refused.value.message
+    assert (data / "notes" / "a1").exists()
+
+
+def test_nothing_is_deleted_while_work_uses_the_record(notes):
+    state, data, _ = notes
+    token = deletion.preview(state, "test-notes", "a1")["token"]
+    state.working = "A search is reading it"
+    with pytest.raises(LabError) as refused:
+        deletion.confirm(state, "test-notes", "a1", token)
+    assert refused.value.code == "deletion_busy" and refused.value.message == "A search is reading it, so this note cannot be deleted now."
+    assert (data / "notes" / "a1").exists()
+
+
+def test_a_link_in_the_records_place_is_never_followed(notes):
+    state, data, outside = notes
+    (data / "notes" / "c3").symlink_to(outside.parent)
+    with pytest.raises(LabError) as refused:
+        deletion.preview(state, "test-notes", "c3")
+    assert refused.value.code == "deletion_not_ours"
+    assert outside.read_text() == "the owner's file"
+
+
+def test_a_link_inside_a_record_is_removed_as_a_link(notes):
+    state, data, outside = notes
+    (data / "notes" / "a1" / "elsewhere").symlink_to(outside)
+    token = deletion.preview(state, "test-notes", "a1")["token"]
+    deletion.confirm(state, "test-notes", "a1", token)
+    assert not (data / "notes" / "a1").exists() and outside.read_text() == "the owner's file"
+
+
+def test_a_linked_folder_on_the_way_is_refused(notes, tmp_path):
+    state, data, _ = notes
+    elsewhere = tmp_path / "elsewhere" / "notes" / "a1"
+    elsewhere.mkdir(parents=True)
+    (elsewhere / "page.txt").write_text("not the lab's")
+    os.rename(data / "notes", tmp_path / "moved")
+    (data / "notes").symlink_to(tmp_path / "elsewhere" / "notes")
+    with pytest.raises(LabError) as refused:
+        deletion.preview(state, "test-notes", "a1")
+    assert refused.value.code == "deletion_not_ours"
+    assert (elsewhere / "page.txt").exists()
+
+
+def test_a_place_outside_the_data_folder_is_refused(notes):
+    state, _, _ = notes
+    for path in (("..", "outside.txt"), ("notes", ".."), ("notes/a1",), ()):
+        with pytest.raises(LabError) as refused:
+            deletion.measure(state.data_dir, deletion.Item("note", "x", "x", path))
+        assert refused.value.code == "deletion_not_ours"
+
+
+def test_an_unknown_record_is_not_found(notes):
+    state, _, _ = notes
+    with pytest.raises(LabError) as missing:
+        deletion.preview(state, "test-notes", "zz")
+    assert missing.value.status == 404
+    with pytest.raises(LabError) as unknown:
+        deletion.preview(state, "no-such-kind", "a1")
+    assert unknown.value.code == "deletion_unknown_kind"
+
+
+def test_the_routes_preview_and_confirm(lab, notes):
+    _, data, _ = notes
+    assert data == lab.data_dir  # both fixtures use the test's own data folder
+    lab.app.state.users = {}
+    lab.app.state.working = None
+    shown = lab.client.get("/api/deletions/test-notes/a1").json()
+    assert shown["bytes"] == 5
+    assert lab.client.post("/api/deletions/test-notes/a1", json={}).status_code == 422
+    assert lab.client.post("/api/deletions/test-notes/a1", json={"token": "x", "more": 1}).status_code == 422
+    done = lab.client.post("/api/deletions/test-notes/a1", json={"token": shown["token"]})
+    assert done.status_code == 200 and done.json()["bytes"] == 5
+    assert not (lab.data_dir / "notes" / "a1").exists()

@@ -1,10 +1,11 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, uploadFile } from "../../api/client";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { type AddSource, ColumnField, columnFrom } from "./SourceFields";
 
-import { TemporaryUploads } from "./TemporaryUploads";
+import { TemporaryUploads, temporaryUploadsKey } from "./TemporaryUploads";
 
 import { ArchiveUpload } from "./ArchiveUpload";
 
@@ -15,6 +16,7 @@ interface Transfer {
 export function UploadSources({ onAdd, onImportPending }: { onAdd: AddSource; onImportPending?: (pending: boolean) => void }) {
   const [files, setFiles] = useState<Transfer[]>([]);
   const removeHelp = useExplained("datasets.upload.remove", "action");
+  const client = useQueryClient();
   const sequence = useRef(0);
   const importing = useRef(new Set<number>());
   const pending = (key: number, value: boolean) => {
@@ -39,7 +41,7 @@ export function UploadSources({ onAdd, onImportPending }: { onAdd: AddSource; on
       const controller = new AbortController();
       active.current.set(key, controller);
       void uploadFile(file, percent => update(key, { percent }), controller.signal)
-        .then(receipt => update(key, { id: receipt.id, name: receipt.name, percent: 100 }))
+        .then(receipt => { update(key, { id: receipt.id, name: receipt.name, percent: 100 }); void client.invalidateQueries({ queryKey: temporaryUploadsKey }); })
         .catch(error => { if (!controller.signal.aborted) update(key, { error }); })
         .finally(() => active.current.delete(key));
     }
@@ -53,7 +55,7 @@ export function UploadSources({ onAdd, onImportPending }: { onAdd: AddSource; on
     setFiles(current => current.filter(file => /\.zip$/i.test(file.name)));
   }
   return <div className="form-panel__form">
-    <TemporaryUploads diagram />
+    <TemporaryUploads diagram list />
     <div className="source-drop" onDragOver={event => event.preventDefault()}
       onDrop={event => { event.preventDefault(); choose(event.dataTransfer.files); }}>
       <p>Choose files or drop files here. Each file can be up to 50 MB. For a ZIP, including a Notion Markdown &amp; CSV export, the lab shows its contents so you can select which files to add.</p>

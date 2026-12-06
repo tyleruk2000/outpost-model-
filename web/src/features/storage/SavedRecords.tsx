@@ -1,0 +1,80 @@
+/**
+ * Saved records that have no row of their own under Stored items: knowledge practice
+ * attempts, thinking runs, embedding corpora, and MiniLM exports, ONNX comparisons and
+ * older development reports. Each group lists what is saved with the size measured now, what
+ * still uses it, and deletes one through the lab's shared deletion question
+ * (components/ConfirmDeletion, server/modellab/deletion_kinds.py).
+ */
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { api } from "../../api/client";
+import { ConfirmDeletion, serverDeletion } from "../../components/ConfirmDeletion";
+import { formatBytes } from "../../components/format";
+import { ErrorState, Loading } from "../../components/StateViews";
+import { storageKey } from "./queries";
+
+/** One row of a deletable kind's catalogue (`GET /api/deletions/<kind>`). */
+export type CatalogueRow = { id: string; name: string; bytes: number; used_by: string[]; draft?: boolean };
+
+const GROUPS = [
+  { kind: "practice-attempt", title: "Knowledge practice attempts", where: "/knowledge/practice", place: "Knowledge, Practice",
+    what: "Each Find passages or Compare local answers in the knowledge practice saves one attempt, so it can be reopened without running a model." },
+  { kind: "thinking-run", title: "Thinking runs", where: "/knowledge/thinking", place: "Knowledge, Thinking on and off",
+    what: "Each run of a question with thinking on or off saves the exact request, the streamed reply and its timings." },
+  { kind: "embedding-corpus", title: "Embedding corpora", where: "/embeddings", place: "Embeddings",
+    what: "Passages, questions and grades saved for training and testing an encoder, with any unsaved grading draft. A corpus a run trained on cannot be deleted while that run exists: the run's record points at it." },
+  { kind: "minilm-file", title: "MiniLM exports, ONNX comparisons and older reports", where: "/embeddings", place: "Embeddings",
+    what: "Files the MiniLM tools saved: inference exports, ONNX comparisons, and development reports a later rerun replaced, which no page can open any more." },
+] as const;
+
+/** "Embedding corpus …" read inside a sentence: "embedding corpus …"; a name such as "MiniLM" keeps its capitals. */
+const sentenceStart = (name: string) => /^[A-Z][a-z]/.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name;
+
+function Group({ group, onDeleted }: { group: (typeof GROUPS)[number]; onDeleted: (words: string) => void }) {
+  const client = useQueryClient();
+  const rows = useQuery({ queryKey: ["storage", "records", group.kind],
+    queryFn: ({ signal }) => api.get<CatalogueRow[]>(`/api/deletions/${group.kind}`, { signal }) });
+  const total = rows.data?.reduce((sum, row) => sum + row.bytes, 0) ?? 0;
+  return <section className="saved-records__group" aria-labelledby={`records-${group.kind}`}>
+    <h3 id={`records-${group.kind}`}>{group.title}</h3>
+    <p className="section__note">{group.what} Made on <Link to={group.where}>{group.place}</Link>.</p>
+    {rows.isPending ? <Loading label={`Measuring ${group.title.toLowerCase()}`} /> : null}
+    {rows.isError ? <ErrorState error={rows.error} retry={() => void rows.refetch()} /> : null}
+    {rows.data?.length === 0 ? <p>None saved now.</p> : null}
+    {rows.data && rows.data.length > 0 ? <>
+      <p><span className="num">{rows.data.length}</span> saved, <span className="num">{formatBytes(total)}</span> measured now.</p>
+      <ul className="saved-records__list">
+        {rows.data.map(row => {
+          const route = serverDeletion(group.kind, row.id);
+          return <li key={row.id} className="saved-records__row">
+            <p><strong>{row.name}</strong> · <span className="num">{formatBytes(row.bytes)}</span>{row.draft ? " · with an unsaved grading draft" : ""}</p>
+            {row.used_by.length > 0 ? <p className="section__note">Used by {row.used_by.join(", ")}.</p> : null}
+            <ConfirmDeletion level={4} label={`Delete: ${row.name}`} title={`Delete ${sentenceStart(row.name)}?`} load={route.load} confirm={route.confirm}
+              onDeleted={(preview, result) => {
+                void client.invalidateQueries({ queryKey: ["storage", "records", group.kind] });
+                void client.invalidateQueries({ queryKey: storageKey, exact: true });
+                const bytes = (result as { bytes?: number }).bytes ?? preview.bytes;
+                onDeleted(`Deleted ${sentenceStart(row.name)}${typeof bytes === "number" ? ` (${formatBytes(bytes)})` : ""}.`);
+              }} />
+          </li>;
+        })}
+      </ul>
+    </> : null}
+  </section>;
+}
+
+export function SavedRecords() {
+  const [deleted, setDeleted] = useState<string | null>(null);
+  const doneLine = useRef<HTMLParagraphElement>(null);
+  // A deleted row is gone: focus the line saying what went.
+  useLayoutEffect(() => { if (deleted) doneLine.current?.focus(); }, [deleted]);
+  return <section className="section storage-card saved-records" aria-labelledby="storage-records">
+    <h2 className="section__title" id="storage-records">Other saved records</h2>
+    <p className="section__note">These are kept in the lab's data folder and are not removed by themselves. Deleting one asks first and lists
+      exactly what goes.</p>
+    {deleted ? <p className="note" role="status" tabIndex={-1} ref={doneLine}>{deleted}</p> : null}
+    {GROUPS.map(group => <Group key={group.kind} group={group} onDeleted={setDeleted} />)}
+  </section>;
+}
