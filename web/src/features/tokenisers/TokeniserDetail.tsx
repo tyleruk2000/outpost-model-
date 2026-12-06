@@ -121,7 +121,7 @@ function Workbench({ tokeniser, dataset, initialText }: {
             </div>}
             {/* An integrity check, not the first thing a learner needs: one action away, after Try it. */}
             <details className="tokeniser-origin__check">
-              <summary>Check the training text still matches the fit</summary>
+              <summary>Check the training text has not changed since fitting</summary>
               <FittingInputCheck key={fittingContext} tokeniser={tokeniser}
                 revision={revision} datasetPrivate={datasetPrivate} />
             </details>

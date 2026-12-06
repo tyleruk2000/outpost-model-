@@ -44,7 +44,7 @@ function inspector() {
 
 /** The fitting check sits in a disclosure after Try it; opening it is the one action a person takes. */
 function openCheck() {
-  const disclosure = screen.getByText("Check the training text still matches the fit").closest("details")!;
+  const disclosure = screen.getByText("Check the training text has not changed since fitting").closest("details")!;
   if (!disclosure.open) act(() => { disclosure.open = true; });
 }
 
@@ -187,7 +187,7 @@ it("drops a late fitting check when the saved vocabulary revision changes", asyn
 it("puts Try it first and keeps the fitting check one action away", async () => {
   mount({ [merges]: { body: { revision: "saved", merges: [] } } });
   const tryIt = await screen.findByRole("heading", { name: "Try it" });
-  const summary = screen.getByText("Check the training text still matches the fit");
+  const summary = screen.getByText("Check the training text has not changed since fitting");
   const disclosure = summary.closest("details")!;
   expect(disclosure).not.toHaveAttribute("open");
   expect(within(disclosure).getByRole("heading", { name: "Saved fitting input" })).toBeInTheDocument();
