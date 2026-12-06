@@ -39,7 +39,7 @@ it("opens with the idea, the first page and empty states, sends nothing, every c
   expect(screen.getByLabelText("The first page's observation")).toHaveTextContent('- [3] link "Tools"');
   expect(screen.getByText("No browser run chosen")).toBeVisible();
   expect(screen.getByText("No finished runs of this task yet")).toBeVisible();
-  expect(screen.getByText("No saved browser runs")).toBeVisible();
+  expect(screen.getByText("No saved runs of this task")).toBeVisible();
   // The model way needs a connection; the fixed script does not.
   expect(screen.getByRole("button", { name: "Run this browser task" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Fixed script" }));

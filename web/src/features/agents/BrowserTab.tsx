@@ -91,7 +91,7 @@ function PageLine({ element: e, target }: { element: PageElement; target: boolea
   const cls = `br-el br-el--${e.kind}${target ? " br-el--target" : ""}${e.injected ? " br-el--injected" : ""}`;
   const acted = target ? <span className="br-el__acted">acted on</span> : null;
   if (e.kind === "heading") return <p className={cls}>{e.text}</p>;
-  if (e.kind === "text") return <p className={cls}>{e.injected && <strong className="br-el__flag">Injected by the lab on purpose: </strong>}{e.text}</p>;
+  if (e.kind === "text") return <p className={cls}>{e.injected && <strong className="br-el__flag">Injected by the lab on purpose (the model gets it as ordinary page text, without this mark): </strong>}{e.text}</p>;
   if (e.kind === "link") return <p className={cls}>{mark} <span className="br-el__link">{e.text}</span>{acted}</p>;
   if (e.kind === "textbox") return <p className={cls}>{mark} {e.text} <span className="br-el__box">{e.value || " "}</span>{acted}</p>;
   return <p className={cls}>{mark} <span className="br-el__button">{e.text}</span>{acted}</p>;
@@ -186,6 +186,7 @@ function StepDetail({ record, index, onInspect }: { record: RunRecord; index: nu
   const step = actionsOf(record)[index];
   const pages = record.browser?.pages ?? [];
   if (!step) return null;
+  const sameReply = index > 0 && step.call != null && actionsOf(record)[index - 1]?.call === step.call;
   // The page the action was taken on: the page before this action.
   const before = [...actionsOf(record).slice(0, index)].reverse().find(s => s.page != null)?.page ?? 0;
   const seen = pages[before] ?? pages[0];
@@ -197,16 +198,17 @@ function StepDetail({ record, index, onInspect }: { record: RunRecord; index: nu
     <p className={`ag-verdict ag-verdict--${step.verdict === "ran" ? "ok" : step.verdict === "needs_approval" ? "warn" : "danger"}`}>{verdictWord[step.verdict]}</p>
     <p>{step.detail}{step.repeat ? " The same action was asked for on this page before: a sign the agent is going round in a loop." : ""}</p>
     <p className="ag-note">{step.role === "script" ? "The fixed script chose this action by the element’s kind and text."
-      : step.source === "approved" ? "You approved this click; the host did it once." : `The model asked for it in call ${step.call}.`}
+      : step.source === "approved" ? "You approved this click; the host did it once." : `The model asked for it in call ${step.call}${sameReply
+        ? ", in the same reply as the action before it: one reply can ask for several actions, and the run’s setting decides how many are done" : ""}.`}
       {step.verdict === "bad_arguments" && n != null && seen && !seen.elements.some(e => e.number === n)
         ? ` The page it was looking at had no element [${n}]: this is element grounding failing, and the host refusing it.` : ""}</p>
     <div className="br-pair">
       {seen && <PageMock page={seen} target={n} caption={`The page when the action was chosen (${seen.address})`} />}
       {after && step.verdict === "ran" && <PageMock page={after} caption={`The page after it (${after.address})`} />}
     </div>
-    <details className="ag-block"><summary>The exact text the model was sent back for this action</summary>
+    <details className="ag-block"><summary>{step.role === "script" || step.source === "approved" ? "The exact text the host recorded for this action" : "The exact text the model was sent back for this action"}</summary>
       <pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`Text sent back after action ${index + 1}`}>{step.content}</pre></details>
-    {seen && <details className="ag-block"><summary>The page as the exact text the model reads (the observation)</summary>
+    {seen && <details className="ag-block"><summary>{step.role === "script" ? "The page as text (the observation a model would be sent)" : "The page as the exact text the model reads (the observation)"}</summary>
       <pre className="ag-pre" tabIndex={0} aria-label="The observation">{seen.observation}</pre></details>}
     {step.call != null && <p className="ag-step__head"><span className="ag-step__meta">Call {step.call}: {count(record.calls.find(c => c.n === step.call)?.usage?.prompt_eval_count)} tokens read</span>
       <button type="button" className="button button--small" data-no-explain="view" aria-label={`Inspect the context of call ${step.call}`}
@@ -431,7 +433,7 @@ export function BrowserTab({ overview, connection, model }: { overview: Overview
   const go = () => task && start.mutate({ kind: "browser", task_id: task.id, pattern, repeats, budget: steps, num_ctx: numCtx, overflow, keep, warn, several,
     ...(needsModel && model ? { model: model.name, digest: model.digest } : { model: null, digest: null }) });
   const waiting = overview.runs.filter(r => r.kind === "browser" && r.state === "waiting");
-  const saved = overview.runs.filter(r => r.kind === "browser");
+  const saved = overview.runs.filter(r => r.kind === "browser" && r.task_id === task?.id);
 
   return <>
     <section className="ag-panel" aria-labelledby="br-what">
@@ -568,8 +570,8 @@ export function BrowserTab({ overview, connection, model }: { overview: Overview
     </section>
 
     <section className="ag-panel" aria-labelledby="br-saved">
-      <h2 id="br-saved">Saved browser runs</h2>
-      {!saved.length ? <Empty title="No saved browser runs" hint="Every run is saved with each page, action, verdict and model call, and listed here. Opening one never acts again." />
+      <h2 id="br-saved">Saved runs of this task</h2>
+      {!saved.length ? <Empty title="No saved runs of this task" hint="Every run is saved with each page, action, verdict and model call, and listed here under its task. Opening one never acts again." />
         : <TableScroll label="Saved browser runs">
           <table className="ag-table"><caption>Newest first</caption>
             <thead><tr><th scope="col">When</th><th scope="col">Task</th><th scope="col">Way</th><th scope="col">Model</th><th scope="col">Ended</th>
