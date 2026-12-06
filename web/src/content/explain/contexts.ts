@@ -187,12 +187,12 @@ export const excerptContexts = {
   },
   unembed: {
     title: "Read token scores from a vector",
-    trigger: "A GPT forward pass reaches its output layer.",
-    input: "The final vector for each position and the output weights.",
+    trigger: "One run of the GPT over its input (a forward pass), in training or while writing a reply, ends at its output layer.",
+    input: "The final vector for each position (its list of numbers after the last block) and the output weights.",
     location: "Output layer of the GPT",
-    operation: "The model applies its configured final normalisation, then projects each vector onto one row per vocabulary token.",
+    operation: "The model rescales each vector to a steady size (the final layer norm, when the model has it on), then scores it against one learned row per vocabulary token (the output projection): multiply the two lists number by number and add up.",
     output: "A score for every possible next token at each position.",
-    next: "During generation the sampler uses the last position’s scores to form probabilities.",
+    next: "When the lab writes a reply, the sampler, the code that picks each next token, turns the last position’s scores into probabilities and picks one.",
     example: "With 100 vocabulary entries, one vector in `resid` produces 100 scores, one for each possible next id.",
   },
   loss: {

@@ -71,7 +71,7 @@ export const entries: Record<StartTopic, ExplainEntry> = {
     title: "From a chat message to next-token odds",
     body: [
       "When you send a message in Chat, the browser sends the conversation to the lab’s Python server. The server lays it out as tokens and asks your saved model to predict what comes next.",
-      "At the bottom of the stack, each token has a vector of width `C`. The code below takes the vectors after the last block, applies layer norm if enabled and turns each one into `V` scores, one per token in the vocabulary. The sampler uses the scores at the last position to choose the next token.",
+      "At the bottom of the stack, each token has a vector of width `C`, a list of `C` numbers. The code below takes the vectors after the last block, rescales each to a steady size (layer norm, when the model has it on) and turns each one into `V` scores, one per token in the vocabulary. The sampler, the code that picks each next token, uses the scores at the last position.",
       "Try opening Walkthrough at the Models layer to see the scores for a real prompt. A document-search app can also look up passages and add them to a prompt before this calculation. The lab’s Chat uses the conversation itself.",
     ].join("\n\n"),
     excerpt: "unembed",
