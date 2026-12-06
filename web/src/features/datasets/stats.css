@@ -104,3 +104,9 @@
   font-size: var(--text-xl);
   font-weight: var(--weight-bold);
 }
+
+/* Statistics tables scroll sideways inside their frame, so a cell keeps each word whole
+   (wrapping only between words) instead of breaking a file name letter by letter. */
+.dataset-stats .data-table td {
+  overflow-wrap: break-word;
+}
