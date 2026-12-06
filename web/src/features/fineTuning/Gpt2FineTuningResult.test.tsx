@@ -84,3 +84,12 @@ it('labels disposable acceptance observations as awaiting independent approval',
  expect(screen.getByText(/Isolated acceptance lab/)).toBeVisible();
  expect(screen.getByText(/await independent review/)).toBeVisible();
 });
+it('shows a failed run’s message and what to do when the model slot is held', async () => {
+ const busy={code:'model_slot_busy',message:'Another local model job, or a process left running by an earlier one, still holds the model slot, so this job could not start. Wait for it to finish, or restart the lab, then try again.',
+  hint:'If the slot is still held after a restart, a process left by an earlier job holds it; restarting the lab does not end that process, and restarting the computer does.'};
+ fakeFetch({'/api/runs?read_only=true':{body:[{...run,status:'failed',error:busy}]}});
+ renderWithApp(<Gpt2SavedRun id={run.id}/>);
+ const alert=await screen.findByRole('alert');
+ expect(alert).toHaveTextContent(busy.message);expect(alert).toHaveTextContent(busy.hint);
+ vi.restoreAllMocks();
+});

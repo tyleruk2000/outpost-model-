@@ -16,8 +16,11 @@ def unavailable(message='Local GPT-2 training requires checked product admission
     return LabError('gpt2_unavailable',message,'Use the dedicated local GPT-2 flow.',status=409)
 
 
-def failure_info():
-    """Bound public failure details; private child diagnostics stay in server logs."""
+def failure_info(error=None):
+    """Bound public failure details; private child diagnostics stay in server logs.
+    A held model slot (the supervisor's ModelSlotBusy) says so, with its fixed text."""
+    if getattr(error,'code',None)=='model_slot_busy':
+        return dict(code='model_slot_busy',message=error.message,hint=error.hint)
     return dict(code='gpt2_training_failed',message='The checked GPT-2 attempt could not finish.',
                 hint='Keep the last committed state. Check current source permission, approval and available space before a new Continue attempt.')
 

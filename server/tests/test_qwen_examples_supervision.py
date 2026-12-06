@@ -151,9 +151,14 @@ def close(self):
                 found[name] = error.errno
         with open(os.path.join(os.environ['TMPDIR'], 'boundary.json'), 'w') as out:
             json.dump(found, out)
-    if variant in ('linger', 'escape'):
+    if variant == 'escape-unsampled':
+        # The worker outlives its close reply by a second, so it is still
+        # alive when the parent's teardown begins.
+        import atexit
+        atexit.register(time.sleep, 1.0)
+    if variant in ('linger', 'escape', 'escape-unsampled'):
         if os.fork() == 0:
-            if variant == 'escape':
+            if variant != 'linger':
                 os.setsid()
             # Give up the inherited lock and every other descriptor: only the
             # process group (or the watchdog's sampling) can still find it.
@@ -563,6 +568,38 @@ def test_descendants_are_killed_before_the_child_is_collected(service, tmp_path,
             assert not _gone(stray)
             settle(job, native)
             assert job.child.successful
+            for _ in range(50):
+                if _gone(stray):
+                    break
+                time.sleep(0.02)
+            assert _gone(stray)
+        assert_jobs_settled(service.data_dir)
+    finally:
+        if stray is not None and not _gone(stray):
+            stray.kill()
+
+
+@needs_macos_sandbox
+def test_setsid_grandchild_no_sample_saw_is_killed_while_the_worker_lives(service, tmp_path, monkeypatch):
+    """Review: descendants were recorded only by watchdog samples. A grandchild
+    that left the group with setsid() and that no sample saw (sampling is
+    switched off here to stand in for the gap between two samples) is still
+    the worker's child while the worker lives, so teardown, which records
+    descendants again on each pass of its wait, now finds and kills it. What
+    can still escape: one created and detached after the last record, or one
+    already re-parented because the worker exited first."""
+    variant = 'escape-unsampled'
+    stray = None
+    try:
+        with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, variant)) as job:
+            native = process.open_preparation(job.child, job.execution, job.files)
+            native.backend._check_health = lambda: None
+            native.run()
+            stray = _stray(job, variant)
+            assert not _gone(stray) and stray.pid == os.getpgid(stray.pid)
+            assert (stray.pid, stray.create_time()) not in native.backend.descendants
+            settle(job, native)
+            assert (stray.pid, stray.create_time()) in native.backend.descendants
             for _ in range(50):
                 if _gone(stray):
                     break

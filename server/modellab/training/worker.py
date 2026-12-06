@@ -1542,7 +1542,7 @@ class TrainingWorker:
         info = error_info(error)
         if self._gpt2_lease is not None and self._gpt2_lease.run_id == run_id:
             from modellab.fine_tuning.gpt2_training import failure_info
-            info = failure_info()
+            info = failure_info(error)
         try:
             self.store.set_status(run_id, "failed", info)
         except Exception:
@@ -1568,7 +1568,7 @@ class TrainingWorker:
             disk_full = self._ran_out_of_disk(run_id, caught)
             if kind.id == "gpt2_lora":
                 from modellab.fine_tuning.gpt2_training import failure_info
-                error = failure_info()
+                error = failure_info(caught)
                 if disk_full is not None:
                     disk_full = {'message':'GPT-2 stopped because checkpoint space is unavailable.',
                                  'detail':'The bounded checkpoint write could not finish.'}

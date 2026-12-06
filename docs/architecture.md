@@ -790,12 +790,35 @@ the standard library).
 
 Teardown, in all four: the parent observes the child's exit with
 `waitid(…, WEXITED | WNOWAIT)`, which does not collect it, so its process ID and
-group ID stay reserved. On every path, including a clean close, it then sends
-SIGKILL to the child's process group and to every descendant the watchdog has
-recorded (each sample, every 125 ms, records the process ID and start time of
-every descendant), and collects the child only once none of them is alive; if that
-cannot be confirmed within two seconds the job is reported as unconfirmed and keeps
-its custody. A grandchild that calls `setsid()` leaves the group: it is killed only
-if a watchdog sample saw it before the child exited. One that is started and leaves
-the group between two samples survives the job. It keeps the inherited native lock
-if it was passed one and did not close it, which stops the next native job from starting.
+group ID stay reserved. Before any signal it checks the same way that the child is
+still its own and not yet collected; a child that another waiter has already
+collected is unknown, because its process ID may now belong to another process, so
+nothing is signalled and the job fails closed and keeps its custody. On every path,
+including a clean close, it then sends SIGKILL to the child's process group and to
+every recorded descendant, and collects the child only once none of them is alive;
+if that cannot be confirmed within two seconds the job is reported as unconfirmed
+and keeps its custody. Descendants (process ID and start time) are recorded by each
+watchdog sample, every 125 ms, and again by teardown, just before it signals and on
+each pass of its wait.
+
+A grandchild that calls `setsid()` leaves the group, but it stays the child's own
+child until the child exits, so it is killed if a watchdog sample saw it or if the
+child was still alive when teardown recorded descendants. What can still escape: a
+grandchild created and detached after the last record, or one already handed to the
+system's first process because the child exited before teardown recorded it. Such a
+process survives the job. It keeps the inherited native lock if it was passed one
+and did not close it, which stops the next native job from starting: that job fails
+with a message saying that another local model job, or a process left by an earlier
+one, still holds the model slot, and what the person can do.
+
+Source locks: each `runtime/*/source-hashes.json` names files and their SHA-256, and
+the identity is the hash of that list. The chat tuning worker's lock
+(`runtime/chat_tuning/source-hashes.json`) covers only the child's code under
+`examples/standard_tools/chat_tuning/` and its `policy.json`; its checker refuses
+any other path. It does not cover the supervisor that starts the child
+(`tuning/chat_process.py`): the measured numerical history in
+`runtime/chat_tuning/numerical-history.json` is bound to that identity, which names
+the code that did the arithmetic. The supervisor is pinned instead by the chat
+evaluator's and the chat device probe's locks, so a change to it changes those two
+identities and leaves the chat tuning identity as it was. The GPT-2 product and
+GPT-2 tuning locks include their supervisors.

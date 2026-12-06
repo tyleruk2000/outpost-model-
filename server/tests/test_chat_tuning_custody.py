@@ -38,6 +38,11 @@ def injected_lifecycle(tmp_path,monkeypatch):
     monkeypatch.setattr(e.EvaluationWorker,'command',fail_probe)
     monkeypatch.setattr(d.DeviceProbe,'command',fail_probe)
     monkeypatch.setattr(p,'signal_owned_group',lambda *a:'ownership_unverified')
+    # The constructors refuse to start below 8 GiB of the machine's available
+    # memory, and the watchdog stops a child under memory pressure. These tests
+    # are about custody, not this Mac's free memory at that moment, so they
+    # state the reading (as test_native_pilot_profile does).
+    monkeypatch.setattr(p.psutil,'virtual_memory',lambda:SimpleNamespace(available=64*1024**3))
     try:yield receipt,identity,saved,children,attempts
     finally:
         for child,wait in children:
@@ -50,6 +55,12 @@ def injected_lifecycle(tmp_path,monkeypatch):
             worker.abort()
         assert all(worker.lock_fd is None for worker in workers), 'Fixture left stale descriptor custody'
         assert all(worker._watchdog_thread is None or not worker._watchdog_thread.is_alive() for worker in workers)
+        # A worker retained by CleanupUnconfirmed never closes its child's pipes;
+        # close them here, or the garbage collector frees their numbers during a
+        # later test (test_replies_are_read_when_pipe_descriptors_exceed_fd_setsize).
+        for child,_ in children:
+            for stream in (child.stdin,child.stdout,child.stderr):
+                if stream is not None:stream.close()
 
 
 def assert_recoverable(error,children):
@@ -63,9 +74,6 @@ def assert_recoverable(error,children):
     assert any('injected original probe failure' in text for text in chain)
 
 
-# The constructor checks the machine's real available memory (8 GiB) before it
-# starts the child; keep the other workers' children out of that measurement.
-@pytest.mark.serial
 @needs_optional_runtime
 def test_evaluation_constructor_failure_retains_child_and_never_starts_tuned(injected_lifecycle,tmp_path):
     receipt,identity,saved,children,attempts=injected_lifecycle
@@ -75,9 +83,6 @@ def test_evaluation_constructor_failure_retains_child_and_never_starts_tuned(inj
     assert_recoverable(caught.value,children)
 
 
-# The constructor checks the machine's real available memory (8 GiB) before it
-# starts the child; keep the other workers' children out of that measurement.
-@pytest.mark.serial
 @needs_measured_mac
 @needs_optional_runtime
 def test_device_constructor_failure_retains_child(injected_lifecycle,tmp_path):
