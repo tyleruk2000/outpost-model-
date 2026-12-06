@@ -4,7 +4,9 @@ A renewed proof registers the kept full checkpoint while it reads it, which move
 the operation generation. Recovery must recognise exactly those registrations as
 its own and still refuse when any other reader appears.
 """
-from threading import Thread
+from contextlib import contextmanager
+from dataclasses import replace
+from threading import Event, Thread
 
 import pytest
 
@@ -181,3 +183,221 @@ def test_recording_attributes_only_the_scoped_threads_own_changes(managed_root):
             assert retention_sources.protected(managed_root, "a" * 12)[0] == 6
     finally:
         host.close()
+
+
+# Follow-up to the independent review of af1e11d. Recovery may need to renew its
+# proof more than once (an earlier renewed proof expired, or its recovery raised
+# retention_write_failed and was retried later). Every renewed proof moves the
+# generation, so a later proof must be able to account for the steps that this
+# Host's earlier verification reads of the same keeper produced.
+
+
+def held_reader(root, source):
+    """A foreign reader on another thread that registers now and releases on demand."""
+    registered, release, done = Event(), Event(), Event()
+
+    def read():
+        with retention_sources.protect(root, (source,)):
+            registered.set()
+            assert release.wait(30)
+        done.set()
+
+    thread = Thread(target=read)
+    retention_host.start_thread(thread)
+    assert registered.wait(10)
+
+    def finish():
+        release.set()
+        thread.join(10)
+        assert done.is_set()
+    return finish
+
+
+def verify_with(root, newest, monkeypatch, during):
+    """Renew the proof, running `during` inside its own recorded read."""
+    with monkeypatch.context() as patch:
+        exchange = retention_continue._exchange
+
+        def hooked(*args, **kwargs):
+            during()
+            return exchange(*args, **kwargs)
+        patch.setattr(retention_continue, "_exchange", hooked)
+        return retention_continue.verify(root, newest)
+
+
+def refused(call):
+    with pytest.raises(LabError) as error:
+        call()
+    assert error.value.code in {"retention_changed", "retention_continuation_unverified"}, error.value.code
+
+
+@contextmanager
+def interrupted(managed_root, tmp_path, monkeypatch, fresh):
+    """Leave a pending full retirement, then yield a recovery runner on the same or a fresh Host."""
+    with stopped_with_older_full(managed_root, tmp_path, monkeypatch, "local") as (lab, _, local, owner, old, newest, snap):
+        worker = lab.app.state.worker
+        with worker._host.active():
+            proof = retention_continue.verify(managed_root, newest)
+            approval = approve_full(worker, local, old, newest)
+            interrupt_before_unlink(monkeypatch, worker, approval, proof)
+            if not fresh:
+                yield (worker._host, approval, lambda recover: worker.storage_operation(old.run_id, recover),
+                       owner, old, newest, snap)
+                return
+    host = retention_host.elect(managed_root)
+    try:
+        with host.active():
+            assert_preserved(managed_root, owner, old, newest, snap)
+            yield host, approval, lambda recover: recover(), owner, old, newest, snap
+    finally:
+        host.close()
+
+
+@pytest.mark.parametrize("fresh", [False, True], ids=["same_host", "fresh_host"])
+def test_a_second_renewed_proof_covers_the_earlier_renewal(managed_root, tmp_path, monkeypatch, fresh):
+    with interrupted(managed_root, tmp_path, monkeypatch, fresh) as (host, approval, run, owner, old, newest, snap):
+        verify_with(managed_root, newest, monkeypatch, lambda: None)  # expired or interrupted attempt
+        second = retention_continue.verify(managed_root, newest)
+        assert run(lambda: retention_retire.recover(managed_root, proof=second))
+        assert_settled(managed_root, owner, old, newest, snap)
+
+
+@pytest.mark.parametrize("fresh", [False, True], ids=["same_host", "fresh_host"])
+def test_a_reader_spanning_the_proof_start_still_refuses(managed_root, tmp_path, monkeypatch, fresh):
+    """A foreign reader that registers before the proof and releases inside it."""
+    with interrupted(managed_root, tmp_path, monkeypatch, fresh) as (host, approval, run, owner, old, newest, snap):
+        finish = held_reader(managed_root, newest)
+        renewed = verify_with(managed_root, newest, monkeypatch, finish)
+        refused(lambda: run(lambda: retention_retire.recover(managed_root, proof=renewed)))
+        assert_preserved(managed_root, owner, old, newest, snap)
+        # A later clean renewal still cannot account for that foreign step.
+        later = retention_continue.verify(managed_root, newest)
+        refused(lambda: run(lambda: retention_retire.recover(managed_root, proof=later)))
+        assert_preserved(managed_root, owner, old, newest, snap)
+
+
+@pytest.mark.parametrize("fresh", [False, True], ids=["same_host", "fresh_host"])
+def test_a_keeper_reader_live_through_recovery(managed_root, tmp_path, monkeypatch, fresh):
+    """Current behaviour, not a regression.
+
+    A foreign reader of the KEEPER opens inside the proof's own read, so its
+    registration moves no generation (the keeper is already held), and it is
+    still live when recovery runs. On the same Host recovery settles: the file
+    being retired is the older full, not the keeper being read, and the code
+    before af1e11d equally accepted a reader of the keeper that started before
+    the approval. On a fresh Host any live use is refused.
+    """
+    with interrupted(managed_root, tmp_path, monkeypatch, fresh) as (host, approval, run, owner, old, newest, snap):
+        box = {}
+        renewed = verify_with(managed_root, newest, monkeypatch,
+                              lambda: box.setdefault("finish", held_reader(managed_root, newest)))
+        try:
+            if fresh:
+                refused(lambda: run(lambda: retention_retire.recover(managed_root, proof=renewed)))
+            else:
+                assert run(lambda: retention_retire.recover(managed_root, proof=renewed))
+        finally:
+            box["finish"]()
+        if fresh:
+            assert_preserved(managed_root, owner, old, newest, snap)
+        else:
+            assert_settled(managed_root, owner, old, newest, snap)
+
+
+def test_a_forged_proof_is_refused(managed_root, tmp_path, monkeypatch):
+    with interrupted(managed_root, tmp_path, monkeypatch, False) as (host, approval, run, owner, old, newest, snap):
+        renewed = retention_continue.verify(managed_root, newest)
+        held_reader(managed_root, snap)()
+        forged = replace(renewed, own_generations=retention_sources.OwnGenerations(host, frozenset(range(10_000))))
+        refused(lambda: run(lambda: retention_retire.recover(managed_root, proof=forged)))
+        assert_preserved(managed_root, owner, old, newest, snap)
+        # Rewriting an issued proof's record in place gains nothing either:
+        # the allowance comes from the Host's own ledger, not from the proof.
+        object.__setattr__(renewed, "own_generations",
+                           retention_sources.OwnGenerations(host, frozenset(range(10_000))))
+        refused(lambda: run(lambda: retention_retire.recover(managed_root, proof=renewed)))
+        assert_preserved(managed_root, owner, old, newest, snap)
+
+
+def test_a_proof_of_another_keeper_does_not_cover_this_one(managed_root, tmp_path, monkeypatch):
+    with interrupted(managed_root, tmp_path, monkeypatch, False) as (host, approval, run, owner, old, newest, snap):
+        other = newest.model_copy(update={"run_id": "b" * 12})
+        remember = retention_continue._remember
+        with monkeypatch.context() as patch:
+            # Record the first renewal's read as if it were of another run's keeper.
+            patch.setattr(retention_continue, "_remember", lambda h, source, values: remember(h, other, values))
+            first = retention_continue.verify(managed_root, newest)
+        assert first.own_generations.values <= retention_continue.own_ledger(host, other)
+        assert not first.own_generations.values & retention_continue.own_ledger(host, newest)
+        second = retention_continue.verify(managed_root, newest)
+        refused(lambda: run(lambda: retention_retire.recover(managed_root, proof=second)))
+        assert_preserved(managed_root, owner, old, newest, snap)
+
+
+def test_the_ledger_refuses_once_its_bound_is_exceeded(managed_root, tmp_path, monkeypatch):
+    with interrupted(managed_root, tmp_path, monkeypatch, False) as (host, approval, run, owner, old, newest, snap):
+        monkeypatch.setattr(retention_continue, "_MAX_OWN_LEDGER", len(retention_continue.own_ledger(host, newest)) + 2)
+        retention_continue.verify(managed_root, newest)
+        assert retention_continue.own_ledger(host, newest) is not None
+        second = retention_continue.verify(managed_root, newest)
+        assert retention_continue.own_ledger(host, newest) is None
+        assert retention_retire._own_generations(host, approval, second) == frozenset()
+        refused(lambda: run(lambda: retention_retire.recover(managed_root, proof=second)))
+        assert_preserved(managed_root, owner, old, newest, snap)
+
+
+def test_the_ledger_bounds_its_keepers(managed_root):
+    from modellab.training.checkpoint_retention import SaveIdentity
+
+    def keeper(index):
+        return SaveIdentity(run_id=f"{index:012x}", format="checkpoint", step=4, version=(1, index, 1, 1, 1))
+
+    host = retention_host.elect(managed_root)
+    try:
+        for index in range(retention_continue._MAX_LEDGER_KEEPERS):
+            retention_continue._remember(host, keeper(index), frozenset({index + 1}))
+        late = keeper(retention_continue._MAX_LEDGER_KEEPERS)
+        retention_continue._remember(host, late, frozenset({999}))
+        assert retention_continue.own_ledger(host, late) is None
+        assert retention_continue.own_ledger(host, keeper(0)) == frozenset({1})
+    finally:
+        host.close()
+
+
+def test_an_expired_proof_gets_no_allowance_from_the_ledger(managed_root, tmp_path, monkeypatch):
+    with interrupted(managed_root, tmp_path, monkeypatch, False) as (host, approval, run, owner, old, newest, snap):
+        retention_continue.verify(managed_root, newest)
+        second = retention_continue.verify(managed_root, newest)
+        ledger = retention_continue.own_ledger(host, newest)
+        assert second.own_generations.values <= ledger
+        assert retention_retire._own_generations(host, approval, second) == ledger
+        expired = second.expires
+        monkeypatch.setattr(retention_retire, "monotonic", lambda: expired)
+        monkeypatch.setattr(retention_continue, "monotonic", lambda: expired)
+        assert retention_retire._own_generations(host, approval, second) == frozenset()
+        refused(lambda: run(lambda: retention_retire.recover(managed_root, proof=second)))
+        assert_preserved(managed_root, owner, old, newest, snap)
+
+
+def test_first_apply_accepts_a_proof_verified_after_the_approval(managed_root, tmp_path, monkeypatch):
+    """Deliberate: the allowance also covers the first apply, and only for the proof's own read."""
+    with stopped_with_older_full(managed_root, tmp_path, monkeypatch, "local") as (lab, _, local, owner, old, newest, snap):
+        worker = lab.app.state.worker
+        with worker._host.active():
+            approval = approve_full(worker, local, old, newest)
+            proof = retention_continue.verify(managed_root, newest)
+            assert retention_sources.protected(managed_root, old.run_id)[0] > approval.operation_generation
+            retire_with_worker_guard(worker, approval, proof)
+            assert not (owner / "checkpoints/step_2.pt").exists()
+            assert step_file_version((owner / "checkpoints/step_4.pt").stat()) == newest.version
+
+
+def test_first_apply_still_refuses_a_foreign_reader_after_the_approval(managed_root, tmp_path, monkeypatch):
+    with stopped_with_older_full(managed_root, tmp_path, monkeypatch, "local") as (lab, _, local, owner, old, newest, snap):
+        worker = lab.app.state.worker
+        with worker._host.active():
+            approval = approve_full(worker, local, old, newest)
+            proof = retention_continue.verify(managed_root, newest)
+            foreign_read(managed_root, snap)
+            refused(lambda: retire_with_worker_guard(worker, approval, proof))
+            assert (owner / "checkpoints/step_2.pt").exists()

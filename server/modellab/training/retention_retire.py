@@ -20,7 +20,8 @@ from modellab import retention_host, retention_runtime, storage
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.settings import read_settings
-from modellab.training import placed_weights, retention_browser, retention_publication, retention_sources
+from modellab.training import (placed_weights, retention_browser, retention_continue, retention_publication,
+                               retention_sources)
 from modellab.training.checkpoint_retention import LimitingPolicy, SaveIdentity, read_policy
 from modellab.training.lesson import is_training_lesson
 from modellab.training.retention_continue import ContinuationProof, _issued
@@ -257,14 +258,21 @@ def _require_current_publication(target, published):
 
 
 def _own_generations(host, approval, proof):
-    """Only a current issued proof of this exact keeper on this Host may account for its own read."""
+    """Only a current issued proof of this exact keeper on this Host may account for own reads.
+
+    Once that proof passes every check, the allowance is the Host's whole ledger
+    for this keeper: every step that the lab's own read-only verification reads
+    of this keeper produced, so a second renewal can cover an earlier one. No
+    foreign reader's step is ever in that ledger.
+    """
     keeper = approval.usable_full
     own = getattr(proof, "own_generations", None)
     if (keeper is None or type(proof) is not ContinuationProof or proof not in _issued
             or proof.source != keeper or monotonic() >= proof.expires
             or own is None or own.host is not host):
         return frozenset()
-    return own.values
+    ledger = retention_continue.own_ledger(host, keeper)
+    return ledger if ledger is not None else frozenset()
 
 
 def _check_protections(host, approval, *, fresh_owner=False, proof=None):
@@ -301,6 +309,10 @@ def _check_owned_publication(target, publication):
 
 
 def _check_approval(host, target, approval, *, fresh_owner=False, proof=None):
+    # Deliberately also on the first apply, not only in recovery: a proof
+    # verified after the approval was recorded moved the generation by its own
+    # read of the keeper, and those steps (and only those, from this Host's
+    # ledger for this keeper) are accepted. Any other reader still refuses.
     _check_protections(host, approval, fresh_owner=fresh_owner, proof=proof)
     publication = approval.published
     _check_owned_publication(target, publication)

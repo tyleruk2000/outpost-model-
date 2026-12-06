@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from time import monotonic
 from typing import Annotated, Literal
-from weakref import WeakSet
+from weakref import WeakKeyDictionary, WeakSet
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -38,6 +38,14 @@ _Rows = Annotated[tuple[_Row, ...], Field(min_length=1, max_length=64)]
 _guard = threading.Lock()
 _running = WeakSet()
 _issued = WeakSet()
+# Per Host, per exact keeper: every operation generation that this Host's own
+# issued verification reads of that keeper produced. Generations count across the
+# whole catalogue, so values are never shared between keepers or runs. Entries go
+# with their Host. A keeper whose record would pass the bound is saturated (None)
+# and gives no allowance again on that Host; keepers past their bound get none.
+_own_ledgers = WeakKeyDictionary()
+_MAX_OWN_LEDGER = 64
+_MAX_LEDGER_KEEPERS = 16
 
 
 class _Record(BaseModel):
@@ -240,6 +248,30 @@ def _observe(data_dir, source, host, confirm_private, check_stop):
         return ContinuationProof(source, manifest.revision, response.next_update, deadline, recheck)
 
 
+def _remember(host, source: SaveIdentity, values):
+    """Add one issued proof's own generation values to its Host's ledger for that keeper."""
+    with _guard:
+        ledger = _own_ledgers.setdefault(host, {})
+        if source not in ledger:
+            if len(ledger) >= _MAX_LEDGER_KEEPERS:
+                return
+            ledger[source] = frozenset()
+        known = ledger[source]
+        if known is None:
+            return
+        merged = known | frozenset(values)
+        ledger[source] = merged if len(merged) <= _MAX_OWN_LEDGER else None
+
+
+def own_ledger(host, source: SaveIdentity):
+    """Return the generations this Host's own reads of this keeper produced, or None once saturated."""
+    with _guard:
+        ledger = _own_ledgers.get(host)
+        if ledger is None or source not in ledger:
+            return frozenset() if ledger is None or len(ledger) < _MAX_LEDGER_KEEPERS else None
+        return ledger[source]
+
+
 def verify(data_dir, source: SaveIdentity, *, confirm_private: bool = False, check_stop=lambda: None) -> ContinuationProof:
     """Verify one exact latest full save in a fresh CPU process with no writes."""
     host = retention_host.current(data_dir)
@@ -254,6 +286,8 @@ def verify(data_dir, source: SaveIdentity, *, confirm_private: bool = False, che
             proof = _observe(data_dir, source, host, confirm_private, check_stop)
         # Sampled after the selected source is released, so the record is complete.
         proof = replace(proof, own_generations=own())
+        if proof.own_generations.host is host:
+            _remember(host, source, proof.own_generations.values)
         _issued.add(proof)
         return proof
     except (LabError, OSError, RuntimeError, KeyError, TypeError, ValueError, OverflowError, RecursionError) as error:

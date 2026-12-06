@@ -7,7 +7,7 @@ Not yet built. Builds on `2026-12-01-checkpoint-retention.md` and the timeline-r
 (`retention_retire`), staging, confirmation (`retention_confirmation.propose/claim`) and the continuation proof
 (`retention_continue.verify`) exist but have no caller. Commit `af1e11d` fixed the renewed-proof defect: a proof
 now records the exact generation values its own read produced (`retention_sources.recording`), and
-`_check_protections` accepts those and no others. That fix is **unreviewed**.
+`_check_protections` accepts those and no others. That fix has since been independently reviewed (see step 1).
 
 **Rules every step keeps.** Delete only what the person previewed and confirmed. Keep-all, an absent policy or a
 malformed policy never deletes. Never loosen a guard. Lock order: worker guard (`storage_operation`) → `host.exclusive()`
@@ -42,6 +42,20 @@ review left open (late resampling of proof inputs, and that the proof came from 
 during the proof, before recovery, or on the same thread at the unlink boundary). *Wrong deletion risk:* an own-generation
 allowance that covers a foreign reader. *Prevented by:* only the values the scoped thread produced count, and only from
 an issued, unexpired proof of the exact keeper on the same Host. Ticket: lab-g3c.11.8.
+
+*Review of `af1e11d` (done).* An independent review found it safe: a foreign reader was still refused in every
+interleaving tried. It found one liveness gap: a second renewed proof on the same Host (or a fresh Host) was refused
+for ever, because a proof could account only for its own steps while the base stayed the approval's generation. That
+happens whenever recovery must renew twice (an earlier renewed proof expired, or its recovery failed with
+`retention_write_failed` and was retried later), and the pending intent then blocked retirements until a restart.
+The follow-up closes it: `retention_continue.verify` adds each issued proof's own values to a ledger held per Host
+and per exact keeper (`own_ledger`; entries go with the Host; at most 64 values per keeper and 16 keepers per Host,
+and past either bound the keeper gets no allowance). `_own_generations` returns that ledger only after the presented
+proof passes every existing check, and ignores the values carried on the proof itself. It also applies, deliberately,
+to the first apply. Regression tests in `test_retention_recovery_proof.py`: a second renewal settles on both Hosts; a
+reader spanning the proof start, a forged or rewritten proof, another keeper's proof, an exceeded bound and an expired
+proof are all refused; a live reader of the keeper itself is documented as current behaviour. This follow-up
+did not address the two open questions above.
 
 **2. Policy writer.** New `training/retention_policy.py`: `write(local, policy, expected_sha256)` writes
 `checkpoint-retention.json` atomically, only under a held claim. Writing Keep-all turns the policy off. Refuse
