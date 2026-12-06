@@ -245,3 +245,18 @@ def test_reset_refuses_nested_mount(lab, monkeypatch):
     monkeypatch.setattr(reset_data.os.path, 'ismount', lambda path: Path(path) == nested or original(path))
     assert lab.client.get('/api/settings/reset-preview').status_code == 409
     assert (nested / 'keep').exists()
+
+
+def test_reset_removes_archived_qwen_preparations(lab):
+    """Finished own-example Qwen preparations are moved to an archive the
+    prior-job guard does not walk; Delete lab data must still remove them."""
+    from modellab.reset_data import COLLECTIONS
+    assert "qwen-prepare-archive" in COLLECTIONS
+    kept = lab.data_dir / "qwen-prepare-archive" / "12345678-1234-4234-8234-123456789abc"
+    (kept / ("qwen-worker-" + "a" * 32) / "output").mkdir(parents=True)
+    record = kept / "composite-terminal.json"
+    record.write_text("{}")
+    record.chmod(0o400)
+    result = reset(lab)
+    assert result.status_code == 200, result.text
+    assert not (lab.data_dir / "qwen-prepare-archive").exists()

@@ -38,6 +38,7 @@ COLLECTIONS = {
     "gpt2-work": "GPT-2 product job and worker records",
     "gpt2-assets": "Owned GPT-2 model copies and admission evidence",
     "gpt2-preparations": "Owned GPT-2 prepared lesson inputs",
+    "qwen-prepare-archive": "Finished own-example Qwen preparation records",
     "minilm-work": "Interrupted MiniLM working files",
     "minilm-exports": "Local MiniLM inference exports",
     "knowledge_bases": "Knowledge-base snapshots, source text, questions and saved answers, and saved thinking runs",

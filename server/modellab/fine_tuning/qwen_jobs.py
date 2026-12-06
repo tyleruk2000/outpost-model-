@@ -24,12 +24,27 @@ from uuid import UUID, uuid4
 
 from modellab import retention_host
 from . import qwen_admission as admission
+from . import qwen_archive as archive
 from . import qwen_constructor as contracts
 from .qwen_custody import CleanupUnconfirmed, OwnerRegistry, PreparationClock, create_owner
 
 IDENTITY = ('asset_revision', 'source_revision', 'runtime_revision', 'guard_revision')
 STATES = frozenset(('queued', 'running', 'completed', 'failed', 'stopped', 'retained'))
 MAX_JOBS = 64
+# Operations a job in this process may still run or settle. The archive sweep
+# never moves one of these; every other queued or settled one may be moved.
+_LIVE_LOCK = threading.Lock()
+_LIVE = set()
+
+
+def live_operations():
+    with _LIVE_LOCK:
+        return frozenset(_LIVE)
+
+
+def _forget(operation_id):
+    with _LIVE_LOCK:
+        _LIVE.discard(operation_id)
 
 
 def _require(condition):
@@ -106,6 +121,9 @@ class PreparationJobs:
             _require(not self._closing and operation_id not in self.jobs and len(self.jobs) < MAX_JOBS)
             # Strong entry before any persistence or dispatch.
             self.jobs[operation_id] = job
+            with _LIVE_LOCK:
+                _require(operation_id not in _LIVE)
+                _LIVE.add(operation_id)
         ticket = None
         try:
             owned = job.stack.enter_context(self.examples.read(
@@ -148,6 +166,7 @@ class PreparationJobs:
             finally:
                 job.state = 'failed'
                 job.outcome = 'failed'
+                _forget(job.operation_id)
                 job.done.set()
 
     def _run(self, job, owned):
@@ -163,6 +182,8 @@ class PreparationJobs:
                     if not job.retained:
                         job.stack.close()
                 finally:
+                    if not job.retained:
+                        _forget(job.operation_id)
                     job.done.set()
 
     def _admitted(self, job, owned):
@@ -189,6 +210,7 @@ class PreparationJobs:
 
     def _with_lease(self, job, owned, lease):
         clock = PreparationClock()
+        self._sweep(job)
         try:
             job.binding = contracts.OperationBinding(lease, owned, job.operation)
             job.admission = admission.close_admission(job.binding)
@@ -228,6 +250,9 @@ class PreparationJobs:
             if job.binding is not None:
                 # Queued-only needs nothing; a closed admission gets the receipt.
                 admission.publish_no_composite(job.binding, witness)
+            # This thread was the operation's only runner: queued or settled
+            # without a composite, it leaves the guard's walk.
+            self._archive(job, allow_queued=True)
             lease.confirm_teardown()
         except BaseException:
             job.retained = True
@@ -260,12 +285,35 @@ class PreparationJobs:
             if job.admission is not None:
                 admission.retire_admission(job.admission)
             self.registry.retire(composite)
+            self._archive(job)
             job.binding.lease.confirm_teardown()
         except BaseException:
             job.retained = True
             raise
         job.state = job.outcome = outcome
         job.preparation_revision = revision if outcome == 'completed' else None
+
+    def _sweep(self, job):
+        """Under the heavy lease: archive earlier settled or dead queued operations."""
+        try:
+            archive.sweep(self.worker.data_dir, live=live_operations() | {job.operation_id})
+        except archive.ArchiveUnconfirmed:
+            job.retained = True
+            raise
+
+    def _archive(self, job, *, allow_queued=False):
+        """Move this settled operation out of the guard's walk (best effort).
+
+        If the move is refused the operation stays settled where it is and the
+        next job's sweep tries again; only an unconfirmed move keeps the lease.
+        """
+        try:
+            archive.archive_operation(self.worker.data_dir, job.operation_id, allow_queued=allow_queued)
+        except archive.ArchiveUnconfirmed:
+            job.retained = True
+            raise
+        except Exception:
+            pass
 
     def _retain(self, job):
         """Unconfirmed cleanup: never return and never release what is held."""

@@ -445,3 +445,36 @@ def test_popen_raising_after_the_marker_is_never_marked_without_popen(service, t
     from modellab.errors import LabError
     with pytest.raises(LabError):
         assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_settled_real_child_is_archived_without_its_staged_copies(service, tmp_path, monkeypatch):
+    """Review M2 and S7: a settled one-role preparation charged 29 guard
+    entries for ever and kept the tokeniser copy, the staged rows and the
+    child's cache. Archived, the guard charges nothing for it and the three
+    folders are empty; the ledger still validates in the archive."""
+    from modellab.fine_tuning import qwen_archive as archive
+    from modellab.tuning import chat_ownership as co
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'omit')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        native.run()
+        settle(job, native)
+        child = job.child.child['name']
+        assert os.listdir(job.path / child / 'model') and os.listdir(job.path / child / 'input')
+        assert archive.archive_operation(service.data_dir, job.binding.operation['operation_id']) == 'composite'
+        kept = service.data_dir / 'qwen-prepare-archive' / job.binding.operation['operation_id']
+        for name in ('input', 'model', 'cache'):
+            assert os.listdir(kept / child / name) == []
+        assert set(os.listdir(kept / child / 'output')) == {'preparation.json', 'close.json'}
+        assert {'startup.json', 'profile.sb', 'launch-plan.json', 'supervisor.json'} <= set(os.listdir(kept / child))
+        result = read_ledger(kept, job.binding.operation, require_admission=True)
+        assert result['outcome'] == 'failed' and result['roles_settled'] == 1
+    seen = {}
+    real = co._Budget
+    class Counting(real):
+        def __init__(self):
+            super().__init__()
+            seen['budget'] = self
+    monkeypatch.setattr(co, '_Budget', Counting)
+    assert_jobs_settled(service.data_dir)
+    assert seen['budget'].entries == 0

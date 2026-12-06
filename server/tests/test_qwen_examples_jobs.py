@@ -62,7 +62,8 @@ def test_known_no_launch_failure_settles_every_scope(examples):
     job = submit(service, examples)
     assert job.done.wait(10)
     assert job.status()['state'] == 'failed' and not job.retained
-    path = examples.data_dir / 'qwen-prepare-work' / job.operation_id
+    # Settled, so moved out of the guard's walk into the archive.
+    path = examples.data_dir / 'qwen-prepare-archive' / job.operation_id
     assert {p.name for p in path.iterdir()} >= {'queued.json', 'admission-closed.json', 'composite-terminal.json',
                                                  'prepare-train-terminal.json'}
     assert service.registry.get(job.operation_id) is None
@@ -124,7 +125,7 @@ def test_failure_after_admission_closes_publishes_the_real_zero_owner_receipt(ex
     monkeypatch.setattr(qwen_jobs, 'create_owner', refuse)
     job = submit(service, examples)
     assert job.done.wait(10) and job.status()['state'] == 'failed'
-    path = examples.data_dir / 'qwen-prepare-work' / job.operation_id
+    path = examples.data_dir / 'qwen-prepare-archive' / job.operation_id
     assert {p.name for p in path.iterdir()} == {'operation.json', 'queued.json', 'admission-closed.json',
                                                  'no-composite-terminal.json'}
     idle(examples)

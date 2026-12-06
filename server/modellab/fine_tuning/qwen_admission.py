@@ -421,8 +421,6 @@ def inspect_operation(path, budget):
             require(canonical(operation) == raw and operation['operation_id'] == path.name)
             with LedgerFiles(path, operation) as files:
                 names = files.names()
-                for _ in names:
-                    budget.entry()
                 wrappers = {}
                 for name in sorted(names & WRAPPERS):
                     value = files.read(name)
@@ -430,6 +428,11 @@ def inspect_operation(path, budget):
                     wrappers[name] = value
                 others = names - WRAPPERS - {OPERATION}
                 state = validate_wrappers(wrappers, operation, composite=bool(others))
+                if state != 'composite':
+                    # read_ledger charges a composite ledger's names itself;
+                    # each name is counted exactly once.
+                    for _ in names:
+                        budget.entry()
                 if state == 'queued':
                     require(names == {OPERATION, QUEUED})
                 elif state == 'settled_without_composite':
