@@ -24,7 +24,7 @@ export function TokensPanel({ inputs, result, position, tokeniserId }: StageProp
     >
       <dl className="facts">
         <div>
-          <dt>Tokens</dt>
+          <dt>Tokens read, of the most it can read</dt>
           <dd className="num">
             {formatCount(tokens.length)} of {formatCount(arch.block_size)}
           </dd>
