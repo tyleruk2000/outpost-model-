@@ -348,7 +348,7 @@ def test_deletion_during_tokeniser_publication(lab, monkeypatch, kind):
         try:
             assert entered.wait(10)
             removed = pool.submit(delete_item, lab.client, "dataset", dataset.id).result(5)
-            assert removed.status_code == 409 and removed.json()["error"]["code"] in ("deletion_busy", "dataset_in_use"), removed.text
+            assert removed.status_code == 409 and removed.json()["error"]["code"] == "deletion_busy", removed.text
             assert "wait" in removed.json()["error"]["hint"].lower()
         finally:
             release.set()
@@ -406,7 +406,7 @@ def test_deletion_during_run_publication(lab, monkeypatch, paired, delete_first)
             if delete_first:
                 assert removed.status_code == 200, removed.text
             else:
-                assert removed.status_code == 409 and removed.json()["error"]["code"] in ("deletion_in_use", "deletion_busy", "dataset_in_use"), removed.text
+                assert removed.status_code == 409 and removed.json()["error"]["code"] == "deletion_busy", removed.text
         finally:
             release.set()
         result = creating.result(10)
@@ -454,7 +454,7 @@ def test_deleting_follows_no_link_out_of_the_data_folder(lab, tmp_path):
     (lab.data_dir / "datasets" / other.id).rename(real)
     (lab.data_dir / "datasets" / other.id).symlink_to(real, target_is_directory=True)
     refused = delete_item(lab.client, "dataset", other.id)
-    assert refused.status_code in (404, 409), refused.text
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "deletion_not_ours"), refused.text
     assert (real / "info.json").is_file() and (lab.data_dir / "datasets" / other.id).is_symlink()
 
 
