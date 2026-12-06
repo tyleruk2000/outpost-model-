@@ -61,6 +61,7 @@ def test_overview_reads_only_and_starts_empty(chat):
     lab, fake = chat
     body = lab.client.get("/api/outpost-chat").json()
     assert body["sets"] == [] and body["runs"] == [] and body["active"] is None
+    assert body["kept_in"].endswith("outpost_chat")
     assert fake.chats == []
 
 

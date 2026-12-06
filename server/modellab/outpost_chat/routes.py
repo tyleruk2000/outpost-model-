@@ -1,5 +1,6 @@
 """Outpost chat through the lab: the context view, case sets and model comparison."""
 
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -85,7 +86,8 @@ def _public_set(record):
 def overview(request: Request):
     service = _service(request)
     return {"sets": service.sets(), "runs": service.runs(), "active": service.active(),
-            "ollama_address": service.address, "outpost_checkout": str(service.checkout)}
+            "ollama_address": service.address, "outpost_checkout": str(service.checkout),
+            "kept_in": str(Path(service.data_dir).resolve() / store.ROOT)}
 
 
 @router.get("/models")

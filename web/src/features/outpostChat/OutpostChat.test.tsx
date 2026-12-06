@@ -6,6 +6,7 @@ import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { RecorderScreen } from "../recorder/RecorderScreen";
 import contextFixture from "./context.test.json";
+import { gaps } from "./CompareView";
 import type { Run } from "./types";
 
 vi.mock("../guides/GuideDiagram", () => ({ GuideDiagram: () => <figure>Offline boundary diagram</figure> }));
@@ -69,7 +70,15 @@ it("shows the context stage loading, then each part with Ollama's count and the 
   expect(reported.closest("div")).toHaveTextContent("555");
   expect(screen.getByText(/everything but the tool definitions/).closest("div")).toHaveTextContent("384");
   expect(screen.getByText(/Their share,\s+171 tokens/)).toBeVisible();
-  expect(screen.getByRole("img", { name: /The prompt takes 555 of 8,192 tokens/ })).toBeVisible();
+  expect(screen.getByText(/the same digest now \(7df6b6e09427…\)/)).toBeVisible();
+  const share = "Tool definitions and the template’s tool instructions (Ollama’s total minus the lab’s count)";
+  expect(screen.getByRole("img", { name: /The prompt takes 555 of 8,192 tokens/ })).toHaveAccessibleName(expect.stringContaining(`${share}: 171`));
+  expect(screen.getByText(`${share} · 171`)).toBeVisible();
+  expect(screen.getByRole("rowheader", { name: share })).toBeVisible();
+  const cut = screen.getByRole("region", { name: "Was anything cut?" });
+  expect(cut).toHaveTextContent("The larger of the lab’s count (384) and Ollama’s (555) is 555 tokens, inside the requested window (8,192)");
+  expect(cut).toHaveTextContent("Ollama does not report whether it cut a prompt");
+  expect(cut).toHaveTextContent("at most 5 passages (24 when the question is limited to chosen documents)");
   const part = screen.getByRole("button", { name: "Passage [1] · Morrow tool library, Return desk" });
   part.focus();
   await userEvent.keyboard("{Enter}");
@@ -161,4 +170,112 @@ it("compare: shows replies side by side, Outpost's verdicts in words, saves a pe
   expect(within(gap).getByRole("link", { name: "Take this gap to tuning" })).toHaveAttribute("href", "/train/chat-tuning");
   expect(screen.getByRole("img", { name: /c1 with qwen3:0.6b: 900 milliseconds, first token at 300 milliseconds/ })).toBeVisible();
   expect(screen.getByRole("link", { name: "exact request c1 qwen3:0.6b" })).toHaveAttribute("href", `${oc}/runs/run1/evidence/1/request`);
+});
+
+const contextRoutes = (view: unknown) => ({ [`${oc}/context/s1/${eid}`]: { body: view },
+  [`${rec}/sessions/s1/exchanges/${eid}/request`]: { body: body("{}") }, [`${rec}/sessions/s1/exchanges/${eid}/response`]: { body: body("{}") } });
+
+it("does not present the counts as a check when the installed model is not the one recorded", async () => {
+  const noTools = { ...contextFixture, check: { state: "match", difference: 0 }, lab_total: 555, tools_derived_tokens: null,
+    model_identity: { state: "different", recorded: "a".repeat(64), installed: "b".repeat(64) } };
+  open(contextRoutes(noTools), "/recorder?session=s1&turn=desk&stage=context");
+  expect(await screen.findByText(/counted with the model now installed under this tag, which is not the one recorded/i)).toBeVisible();
+  expect(screen.queryByText(/The two agree exactly/)).toBeNull();
+});
+
+it("says a request too long to count is too long, and still shows Ollama's total", async () => {
+  const tooLong = { ...contextFixture, counting: { state: "too_long", reason: "This request is too long to count here; Ollama's total is still shown.", tokeniser: null },
+    lab_total: null, lab_outside_tools: null, tools_derived_tokens: null, template_tokens: null, rendered: null, check: { state: "not_counted" },
+    parts: contextFixture.parts.map(p => ({ ...p, tokens: null, token_ids: null })) };
+  open(contextRoutes(tooLong), "/recorder?session=s1&turn=desk&stage=context");
+  expect(await screen.findByText(/too long to count here; Ollama's total is still shown. Ollama reported 555 prompt tokens/)).toBeVisible();
+});
+
+it("compare: sorts gaps into what Outpost's rule found, made-up answers and the person's own grades", () => {
+  const wrong = (index: number, retrieved: boolean) => result(index, "c1", "qwen3:0.6b", "x", verdict("wrong", "wrong", retrieved));
+  const madeUp = result(3, "c1", "qwen3:1.7b", "England", { ...verdict("made-up", "wrong", false)!, retrieved: null });
+  const person = result(4, "c2", "qwen3:1.7b", "One tool.", null);
+  const missed = result(5, "c1", "qwen3:1.7b", "The sources do not say.", verdict("missed", "wrong", true));
+  const notRetrieved = result(6, "c1", "qwen3:1.7b", "The sources do not say.", verdict("not-retrieved", "wrong", false));
+  const found = gaps({ ...run, results: [wrong(1, true), wrong(2, false), madeUp, person, missed, notRetrieved] as Run["results"],
+    person_grades: { "c2|qwen3:1.7b": { grade: "wrong", note: "", at: created } } });
+  expect(found.carried.map(r => r.index)).toEqual([1, 5]);
+  expect(found.madeUp.map(r => r.index)).toEqual([3]);
+  expect(found.personWrong.map(r => r.index)).toEqual([4]);
+});
+
+it("compare: says who graded, the run order, the cache and loading, and deletes a comparison only after its preview", async () => {
+  const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
+    runs: [{ id: "run1", set_id: "set1", set_name: "Desk", created_at: created, state: "complete", models: run.models }],
+    active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o", kept_in: "/data/outpost_chat" };
+  const cached = { ...run, order: "model_by_model" as const, warm_up: false, results: run.results.map(r => r.reply
+    ? { ...r, reply: { ...r.reply, usage: { ...r.reply.usage, prompt_eval_cached_count: 500 } } } : r) };
+  const requests = open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: { ...caseSet,
+      cases: caseSet.cases.map(c => ({ ...c, settings: { ...c.settings, options: { temperature: 0.3 } } })) } }, [`${oc}/runs/run1`]: { body: cached },
+    [`${oc}/runs/run1/delete-preview`]: { body: { id: "run1", set_name: "Desk", created_at: created, models: ["qwen3:0.6b", "qwen3:1.7b"], replies: 4, bytes: 20480 } },
+    [`POST ${oc}/runs/run1/delete`]: { body: { deleted: true } } }, "/recorder?view=compare&set=set1&run=run1");
+  const table = await screen.findByRole("table", { name: "Replies by case and model" });
+  expect(within(table).getAllByText("by the lab’s re-implementation of Outpost’s judge")).toHaveLength(2);
+  expect(within(table).getAllByText("Generated (thinking and reply)")).toHaveLength(4);
+  expect(within(table).getAllByText("Of which reused from Ollama’s cache")[0]!.closest("div")).toHaveTextContent("500");
+  expect(within(table).getAllByText("Includes loading the model:")).toHaveLength(4);
+  expect(screen.getByText(/Run order: model by model. Every case went to qwen3:0.6b, then every case to qwen3:1.7b./)).toBeVisible();
+  expect(screen.getByText(/the recorded temperature is 0.3 and the recorded seed is not set/)).toBeVisible();
+  expect(screen.getByText("/data/outpost_chat")).toBeVisible();
+  expectEveryControlExplained();
+  expect(requests.mock.calls.some(([url]) => String(url).includes("delete"))).toBe(false);
+  await userEvent.click(screen.getByRole("button", { name: "Preview deleting this comparison" }));
+  expect(await screen.findByRole("heading", { name: "Delete this comparison?" })).toBeVisible();
+  expect(screen.getByText(/its 4 replies, your grades and the exact requests and responses kept for it \(20 KiB\)/)).toBeVisible();
+  expect(requests.mock.calls.some(([url, init]) => String(url).endsWith("/delete") && init?.method === "POST")).toBe(false);
+  expectEveryControlExplained();
+  await userEvent.click(screen.getByRole("button", { name: "Delete comparison" }));
+  const deleted = requests.mock.calls.find(([url, init]) => url === `${oc}/runs/run1/delete` && init?.method === "POST");
+  expect(JSON.parse(String(deleted?.[1]?.body))).toEqual({ confirm: true });
+});
+
+it("compare: a case set is deleted with exactly the comparisons its preview listed", async () => {
+  const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
+    runs: [], active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };
+  const requests = open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: caseSet },
+    [`${oc}/sets/set1/delete-preview`]: { body: { id: "set1", name: "Desk", cases: 2, bytes: 8192, runs: [{ id: "run1", created_at: created, models: ["qwen3:0.6b"], bytes: 4096 }] } },
+    [`POST ${oc}/sets/set1/delete`]: { body: { deleted: true } } }, "/recorder?view=compare&set=set1");
+  await userEvent.click(await screen.findByRole("button", { name: "Preview deleting this case set" }));
+  expect(await screen.findByRole("heading", { name: "Delete “Desk”?" })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Keep it" }));
+  expect(screen.queryByRole("heading", { name: "Delete “Desk”?" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Preview deleting this case set" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Delete case set" }));
+  const deleted = requests.mock.calls.find(([url, init]) => url === `${oc}/sets/set1/delete` && init?.method === "POST");
+  expect(JSON.parse(String(deleted?.[1]?.body))).toEqual({ runs: ["run1"] });
+});
+
+it("compare: a rule the lab cannot translate leaves the reply for the person, and says why", async () => {
+  const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
+    runs: [{ id: "run1", set_id: "set1", set_name: "Desk", created_at: created, state: "complete", models: run.models }],
+    active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };
+  const refused = { ...run, results: [{ ...run.results[0]!, outpost_grade: { ...verdict("not-graded", null, false)!, retrieved: null,
+    reason: "One of the rule's patterns uses a back-reference (\\1), which the lab does not translate from JavaScript." } }] } as Run;
+  open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: caseSet }, [`${oc}/runs/run1`]: { body: refused } }, "/recorder?view=compare&set=set1&run=run1");
+  expect(await screen.findByText(/Not graded by Outpost’s rule: One of the rule's patterns uses a back-reference/)).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "Your grade c1 qwen3:0.6b" })).toBeVisible();
+});
+
+it("compare: the warm-up is the person's choice and is sent only when ticked", async () => {
+  const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
+    runs: [], active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };
+  const requests = open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: caseSet },
+    [`${oc}/models`]: { body: { address: "http://127.0.0.1:11434", version: "0.40.16", models: [
+      { name: "qwen3:0.6b", digest: "d", size: 5e8, parameter_size: "0.6B", quantization: "Q4_K_M", family: "qwen3" }] } },
+    [`POST ${oc}/sets/set1/runs`]: { status: 202, body: { id: "run1", state: "running", done: 0, total: 2 } },
+    [`${oc}/runs/run1`]: { body: run } }, "/recorder?view=compare&set=set1");
+  expect(await screen.findByRole("heading", { name: "What is the same and what differs from the recorded request" })).toBeVisible();
+  const box = screen.getByRole("checkbox", { name: "Load each model first" });
+  expect(box).not.toBeChecked();
+  await userEvent.click(screen.getByRole("button", { name: "Find installed models" }));
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Compare model qwen3:0.6b" }));
+  await userEvent.click(box);
+  await userEvent.click(screen.getByRole("button", { name: "Run comparison" }));
+  const started = requests.mock.calls.find(([url, init]) => url === `${oc}/sets/set1/runs` && init?.method === "POST");
+  expect(JSON.parse(String(started?.[1]?.body))).toEqual({ models: ["qwen3:0.6b"], warm_up: true });
 });

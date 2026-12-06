@@ -1134,7 +1134,7 @@ export interface StorageProgress {
 }
 
 export interface StorageItem {
-  type: "run" | "dataset" | "tokeniser" | "upload" | "knowledge";
+  type: "run" | "dataset" | "tokeniser" | "upload" | "knowledge" | "outpost_chat";
   id: string;
   name: string;
   bytes: number | null;

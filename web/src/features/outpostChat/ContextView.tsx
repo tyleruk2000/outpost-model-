@@ -23,6 +23,10 @@ const share = (tokens: number, window: number) => tokens / window < 0.001 ? "und
 
 interface Segment { key: PartKind | "template" | "free"; tokens: number; label: string; colour: string; derived?: boolean }
 
+/** The tool share is Ollama's total minus the lab's count of everything else, so it holds the template's own tool
+ * instructions ("# Tools" … "<tool_call>") as well as the definitions. */
+export const TOOL_SHARE = "Tool definitions and the template’s tool instructions (Ollama’s total minus the lab’s count)";
+
 /** Token totals by kind, in the order the kinds first appear in the request, then the template's own tokens. */
 export function segments(view: View): Segment[] {
   const order: (PartKind | "template")[] = [];
@@ -35,7 +39,8 @@ export function segments(view: View): Segment[] {
   for (const kind of order) {
     const tokens = kind === "tool_definition" ? view.tools_derived_tokens : totals.get(kind);
     if (tokens == null) continue;
-    rows.push({ key: kind, tokens, label: KINDS[kind].name, colour: KINDS[kind].colour, derived: kind === "tool_definition" });
+    const derived = kind === "tool_definition";
+    rows.push({ key: kind, tokens, label: derived ? TOOL_SHARE : KINDS[kind].name, colour: KINDS[kind].colour, derived });
   }
   if (view.template_tokens) rows.push({ key: "template", tokens: view.template_tokens, label: KINDS.template.name, colour: KINDS.template.colour });
   return rows;
@@ -69,7 +74,7 @@ function WindowBar({ view }: { view: View }) {
           return <rect key={row.key} x={x0} y="0" width={width} height="40" style={{ fill: row.colour }} />; }); })()}
     </svg>
     <ul className="oc-legend">{rows.map(row => <li key={row.key}><span className="oc-swatch" style={{ background: row.colour }} aria-hidden="true" />
-      {row.label} · {formatCount(row.tokens)}{row.derived ? " (worked out from Ollama’s total)" : ""}</li>)}
+      {row.label} · {formatCount(row.tokens)}</li>)}
       <li><span className="oc-swatch oc-swatch--free" aria-hidden="true" />Room left · {formatCount(Math.max(0, window - used))}</li>
       {reply != null && <li><span className="oc-swatch oc-swatch--reply" aria-hidden="true" />Reply limit asked for (<code>num_predict</code>) · {formatCount(reply)}</li>}
     </ul>
@@ -80,24 +85,43 @@ function WindowBar({ view }: { view: View }) {
   </figure>;
 }
 
+const short = (digest: string | null) => digest ? `${digest.slice(0, 12)}…` : "none";
+
+/** Whether the lab counted with the model file the recording names. Only then is the count a check of Ollama's. */
+function ModelIdentity({ view }: { view: View }) {
+  const identity = view.model_identity;
+  if (identity.state === "same") return <p className="oc-small">Counted with the model file the recording names: Ollama lists this tag under the
+    same digest now ({short(identity.installed)}) as when the session was recorded.</p>;
+  return <p className="note" role="note">{identity.state === "different"
+    ? <>Counted with the model now installed under this tag, which is not the one recorded (recorded {short(identity.recorded)}, installed now {short(identity.installed)}).</>
+    : identity.state === "not_recorded"
+      ? <>Counted with the model now installed under this tag ({short(identity.installed)}). The recording does not say which model file it used, so the lab cannot tell whether it is the same one.</>
+      : <>Counted with the model now installed under this tag. The lab could not read which digest Ollama lists it under, so it cannot tell whether it is the one recorded ({short(identity.recorded)}).</>}
+    {" "}The two counts below are therefore shown side by side, not as a check of each other.</p>;
+}
+
 function CountCheck({ view }: { view: View }) {
   const reported = view.reported.prompt_eval_count;
+  if (view.counting.state === "too_long") return <p className="oc-note">{view.counting.reason} Ollama reported {n(reported)} prompt tokens for it.
+    Sizes below are in UTF-8 bytes, which are not tokens.</p>;
   if (view.counting.state !== "counted") return <p className="oc-note">Token counts are unavailable for this request: {view.counting.reason} Sizes below are
     in UTF-8 bytes, which are not tokens. Ollama’s own total, when it reported one, is {n(reported)} prompt tokens.</p>;
   const lab = view.check.state === "tools_derived" ? view.lab_outside_tools : view.lab_total;
+  const checked = view.model_identity.state === "same";
   return <div className="oc-check">
+    <ModelIdentity view={view} />
     <dl className="oc-pair">
       <div><dt>Reported by Ollama (<code>prompt_eval_count</code>)</dt><dd>{n(reported)}</dd></div>
       <div><dt>Counted by the lab{view.check.state === "tools_derived" ? ", everything but the tool definitions" : ""}</dt><dd>{n(lab)}</dd></div>
     </dl>
-    {view.check.state === "match" && <p>The two agree exactly. The lab rebuilt the text Ollama made from this request and tokenised it with the
+    {checked && view.check.state === "match" && <p>The two agree exactly. The lab rebuilt the text Ollama made from this request and tokenised it with the
       model’s own tokeniser, so the per-part counts below add up to Ollama’s total.</p>}
-    {view.check.state === "differ" && <p role="alert">The two differ by {n(Math.abs(view.check.difference ?? 0))} tokens. The lab’s rebuilt text is not
+    {checked && view.check.state === "differ" && <p role="alert">The two differ by {n(Math.abs(view.check.difference ?? 0))} tokens. The lab’s rebuilt text is not
       exactly what Ollama made for this request, so read the per-part counts as close, not exact. Ollama’s total is the measured one.</p>}
     {view.check.state === "tools_derived" && <p>This request offered tools. The lab could not rebuild the exact text Ollama writes for a tool list
       (it tried several forms on this Mac and none matched Ollama’s counts), so it does not count the tool definitions itself. Their share,
-      {" "}{n(view.tools_derived_tokens)} tokens, is Ollama’s total minus the lab’s count of everything else. Without tools, the lab’s count matched
-      Ollama’s exactly on every request it was checked against.</p>}
+      {" "}{n(view.tools_derived_tokens)} tokens, is Ollama’s total minus the lab’s count of everything else, so it also holds the template’s own
+      instructions for using tools (the text from “# Tools” to the <code>&lt;tool_call&gt;</code> example).{checked ? " Without tools, the lab’s count matched Ollama’s exactly on every request it was checked against." : ""}</p>}
     {view.check.state === "no_report" && <p>Ollama reported no prompt count for this exchange (it may have stopped early), so the lab’s count cannot be checked.</p>}
     <p className="oc-small">How the lab counts: it reads the tokeniser (every token’s text and the merge list) from the start of the model file Ollama
       runs, {view.counting.tokeniser?.name ? <>“{view.counting.tokeniser.name}”, </> : null}writes out the request with the model’s chat template, splits that
@@ -106,22 +130,33 @@ function CountCheck({ view }: { view: View }) {
   </div>;
 }
 
+/** Outpost's passage limits for chat, read (read only) from Outpost's source; see docs/concepts/context-and-comparison.md. */
+const OUTPOST_LIMITS_READ_AT = "ddee6baf25e923bf90b41a313a6de29c37dd9138";
+
 function Truncation({ view }: { view: View }) {
   const window = view.window.requested_num_ctx;
-  const used = view.reported.prompt_eval_count ?? view.lab_total;
+  const reported = view.reported.prompt_eval_count;
+  const lab = view.lab_total ?? view.lab_outside_tools;
+  const counts = [reported, lab].filter((value): value is number => value != null);
+  const used = counts.length ? Math.max(...counts) : null;
   return <section className="oc-block" aria-labelledby="oc-cut">
     <h4 id="oc-cut">Was anything cut?</h4>
     <ul>
-      <li>{view.truncate === false
-        ? <>The request set <code>truncate: false</code>{view.shift === false ? <> and <code>shift: false</code></> : null}. Outpost’s code says this makes a prompt
-          that does not fit be refused rather than cut; Ollama’s chat API page does not document these fields.</>
-        : <>The request did not set <code>truncate: false</code>, so this evidence does not show what Ollama would do with a prompt longer than the window.</>}</li>
+      <li>Ollama does not report whether it cut a prompt to fit, and its <code>prompt_eval_count</code> is counted after any cutting, so the lab
+        cannot see a cut directly.{" "}{view.truncate === false
+        ? <>This request set <code>truncate: false</code>{view.shift === false ? <> and <code>shift: false</code></> : null}. Outpost’s code says this
+          makes a prompt that does not fit be refused rather than cut; Ollama’s chat API page does not document these fields.</>
+        : <>This request did not set <code>truncate: false</code>, so this evidence does not show what Ollama would do with a prompt longer than the window.</>}</li>
       {window != null && used != null && <li>{used <= window
-        ? <>The prompt ({formatCount(used)} tokens) fits inside the requested window ({formatCount(window)}), leaving {formatCount(window - used)} tokens for the reply.</>
-        : <>The prompt ({formatCount(used)} tokens) is longer than the requested window ({formatCount(window)}).</>}</li>}
-      <li>Before the request was made, Outpost itself chooses what to send: it keeps at most 12 passages and about 6,000 characters of passage text,
-        and can leave older messages of a long conversation out. Anything it left out never reached the recorder, so it cannot be shown here.
-        The saved Outpost answer reports how many earlier messages it omitted.</li>
+        ? <>The larger of the lab’s count ({n(lab)}) and Ollama’s ({n(reported)}) is {formatCount(used)} tokens, inside the requested window
+          ({formatCount(window)}), leaving {formatCount(window - used)} tokens for the reply.{lab == null ? " The lab did not count this request, so this rests on Ollama’s count alone." : ""}</>
+        : <>The larger of the lab’s count ({n(lab)}) and Ollama’s ({n(reported)}) is {formatCount(used)} tokens, longer than the requested window
+          ({formatCount(window)}): part of it may have been cut or the request refused.</>}</li>}
+      <li>Before the request was made, Outpost itself chooses what to send. In chat, Outpost keeps at most 5 passages (24 when the question is limited
+        to chosen documents) and the passage text its <code>answers.contextChars</code> setting allows (6,000 characters by default; the first passage
+        is kept even when it alone is longer). It can also leave older messages of a long conversation out. Anything it left out never reached the
+        recorder, so it cannot be shown here. The saved Outpost answer reports how many earlier messages it omitted. (Read from Outpost’s
+        <code> apps/server/src/modules/chat/run.ts</code> at commit {OUTPOST_LIMITS_READ_AT.slice(0, 12)}; a later Outpost may differ.)</li>
       <li>{view.stop_reason === "length"
         ? <>Ollama stopped the reply at the reply limit (<code>done_reason: length</code>): the answer may be cut short.</>
         : <>Ollama’s reported stop reason: {view.stop_reason ?? "unavailable"}.</>}</li>
@@ -182,13 +217,15 @@ export function ContextPanel({ view }: { view: View }) {
         <caption>Parts of the context, in the order they appear in the request</caption>
         <thead><tr><th scope="col">Part</th><th scope="col">Kind</th><th scope="col">Bytes</th><th scope="col">Tokens (lab)</th><th scope="col">Share of window</th></tr></thead>
         <tbody>{view.parts.map(p => <tr key={p.id} aria-selected={p.id === selected}>
-          <th scope="row"><button type="button" className="oc-link" data-no-explain="selection" aria-pressed={p.id === selected}
+          <th scope="row"><button type="button" className="button button--small oc-part" data-no-explain="selection" aria-pressed={p.id === selected}
             onClick={() => setSelected(p.id)}>{p.label}</button></th>
           <td><span className="oc-swatch" style={{ background: KINDS[p.kind].colour }} aria-hidden="true" />{KINDS[p.kind].name}</td>
           <td>{formatCount(p.bytes)}</td>
           <td>{p.tokens != null ? formatCount(p.tokens) : p.kind === "tool_definition" ? "See tool share" : "Not counted"}</td>
           <td>{p.tokens != null && window ? share(p.tokens, window) : "–"}</td>
         </tr>)}
+          {view.tools_derived_tokens != null && <tr><th scope="row">{TOOL_SHARE}</th><td><span className="oc-swatch" style={{ background: KINDS.tool_definition.colour }} aria-hidden="true" />{KINDS.tool_definition.name}</td>
+            <td>–</td><td>{formatCount(view.tools_derived_tokens)} (derived)</td><td>{window ? share(view.tools_derived_tokens, window) : "–"}</td></tr>}
           {view.template_tokens != null && <tr><th scope="row">Template wrapping</th><td><span className="oc-swatch" style={{ background: KINDS.template.colour }} aria-hidden="true" />{KINDS.template.name}</td>
             <td>–</td><td>{formatCount(view.template_tokens)}</td><td>{window ? share(view.template_tokens, window) : "–"}</td></tr>}
         </tbody>

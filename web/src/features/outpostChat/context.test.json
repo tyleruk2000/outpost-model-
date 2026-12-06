@@ -705,5 +705,10 @@
  "truncate": false,
  "shift": false,
  "source_revision": "2ff2e7f16f9c621bedce2c154d15fdc171b2ce92",
- "recorded_digest": "fixture-digest"
+ "recorded_digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+ "model_identity": {
+  "state": "same",
+  "recorded": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+  "installed": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+ }
 }

@@ -60,6 +60,14 @@ export function StorageItemRow(props: Props) {
     </div>
     {item.error && <ErrorState error={new ApiError({ status: 0, ...item.error })} />}
   </li>;
+  if (item.type === "outpost_chat") return <li className="storage-item">
+    <div className="storage-item__head">
+      <div><h3><Link to="/recorder?view=compare">{item.name}</Link></h3>
+        <p className="section__note">Copies of recorded Outpost requests, which can hold passages from private documents, and the replies to them. Delete a
+          case set or a comparison on the Compare models screen.</p></div>
+      <span className="storage-item__size num">{item.bytes === null ? "Size unknown" : formatBytes(item.bytes)}</span>
+    </div>
+  </li>;
   return <StoredItem {...props} type={item.type} />;
 }
 

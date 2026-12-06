@@ -14,8 +14,10 @@ export interface ContextPart {
 
 export interface ContextView {
   model: string; parts: ContextPart[]; pack_recognised: boolean; think: boolean | null;
-  counting: { state: "counted" | "unavailable"; reason: string | null;
+  counting: { state: "counted" | "unavailable" | "too_long"; reason: string | null;
     tokeniser: { name: string; model_blob: string; template_sha256: string } | null };
+  /** Whether the model file counted with is the one the recording names (by Ollama's listed digest). */
+  model_identity: { state: "same" | "different" | "not_recorded" | "unknown"; recorded: string | null; installed: string | null };
   lab_total: number | null; lab_outside_tools: number | null; tools_derived_tokens: number | null;
   template_tokens: number | null; crossing_tokens: number | null; rendered: string | null;
   spans: { owner: string; start: number; end: number }[] | null;
@@ -27,7 +29,10 @@ export interface ContextView {
 }
 
 export interface Rule { id: string; question: string; answered_by: { document: string; heading: string } | null; why: string | null;
-  says: { regex: string }[]; must_not_say: { regex: string }[] }
+  says: { regex: string }[]; must_not_say: { regex: string }[]; not_graded?: string | null }
+
+/** Outpost's commit and whether its working tree was clean when its questions were read. */
+export interface OutpostGit { commit: string | null; clean: boolean | null; eval_files_changed: boolean | null; error: string | null }
 
 export interface Case {
   id: string; session_id: string; turn_id: string; exchange_id: string; question: string; recorded_model: string;
@@ -39,21 +44,26 @@ export interface Case {
 
 export interface CaseSet {
   id: string; name: string; created_at: string; cases: Case[]; skipped: { session_id: string; turn_id: string; reason: string }[];
-  outpost_questions: { checkout: string; files: Record<string, string> } | null; outpost_questions_note: string | null;
+  outpost_questions: { checkout: string; files: Record<string, string>; git?: OutpostGit } | null; outpost_questions_note: string | null;
 }
 
 export interface SetSummary { id: string; name: string; created_at: string; case_count: number; graded_by_outpost_rule: number; models: string[] }
 export interface Progress { id: string; state: "running" | "stopping" | "complete" | "stopped" | "failed"; done: number; total: number }
 export interface RunSummary { id: string; set_id: string; set_name: string; created_at: string; state: string; models: RunModel[] }
-export interface Overview { sets: SetSummary[]; runs: RunSummary[]; active: Progress | null; ollama_address: string; outpost_checkout: string }
+export interface Overview { sets: SetSummary[]; runs: RunSummary[]; active: Progress | null; ollama_address: string; outpost_checkout: string;
+  /** The folder holding the case sets and comparisons. */
+  kept_in?: string }
 
 export interface Installed { address: string; version: string | null;
   models: { name: string; digest: string; size: number; parameter_size: string | null; quantization: string | null; family: string | null }[] }
 
-export interface RunModel { name: string; digest: string; size: number; parameter_size: string | null; quantization: string | null;
-  memory: { size: number | null; size_vram: number | null; context_length: number | null } | null }
+export interface WarmUp { http_status: number | null; total_ms: number | null; load_duration_ms: number | null;
+  error: { code: string; message: string; hint: string | null } | null }
 
-export type Verdict = "correct" | "correct-uncited" | "missed" | "not-retrieved" | "wrong" | "refused" | "made-up" | "failed";
+export interface RunModel { name: string; digest: string; size: number; parameter_size: string | null; quantization: string | null;
+  memory: { size: number | null; size_vram: number | null; context_length: number | null } | null; warm_up_result?: WarmUp | null }
+
+export type Verdict = "correct" | "correct-uncited" | "missed" | "not-retrieved" | "wrong" | "refused" | "made-up" | "failed" | "not-graded";
 export type Grade = "right" | "wrong" | "declined";
 
 export interface Result {
@@ -64,7 +74,7 @@ export interface Result {
     usage: { prompt_eval_count?: number; eval_count?: number; prompt_eval_cached_count?: number };
     timings_ns: Record<string, number>; first_token_ms: number | null; first_answer_ms: number | null; error: string | null } | null;
   outpost_grade: { verdict: Verdict; grade: Grade | null; question_id: string; retrieved: boolean | null; refused: boolean;
-    faults: { invented: boolean; everything: boolean; after_refusal: boolean; none: boolean }; given: number } | null;
+    faults: { invented: boolean; everything: boolean; after_refusal: boolean; none: boolean }; given: number; reason?: string } | null;
 }
 
 export interface Run {
@@ -72,6 +82,12 @@ export interface Run {
   error: { code: string; message: string; hint: string | null } | null;
   models: RunModel[]; results: Result[]; person_grades: Record<string, { grade: Grade; note: string; at: string }>;
   progress: Progress | null;
+  /** Saved with each comparison: the requests went model by model. Absent on records saved before it was kept. */
+  order?: "model_by_model"; warm_up?: boolean;
 }
 
-export interface OutpostQuestions { questions: Rule[]; titles: Record<string, string>; files: Record<string, string>; checkout: string }
+export interface OutpostQuestions { questions: Rule[]; titles: Record<string, string>; files: Record<string, string>; checkout: string; git?: OutpostGit }
+
+export interface SetDeletionPreview { id: string; name: string; cases: number; bytes: number;
+  runs: { id: string; created_at: string; models: string[]; bytes: number }[] }
+export interface RunDeletionPreview { id: string; set_name: string; created_at: string; models: string[]; replies: number; bytes: number }
