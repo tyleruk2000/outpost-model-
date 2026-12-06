@@ -12,7 +12,7 @@ const glossary = (anchor: string) => guideHref('docs/glossary.md', anchor);
  */
 export function ChatTuningIntro() {
   return <section className='chat-tuning__intro' aria-label='This lesson in plain words'>
-    <p>Qwen3-0.6B is a small chat model already trained by the Qwen team and published on Hugging Face. <Link to={glossary('fine-tuning')}>Fine-tuning</Link> trains an existing model a little further on examples of the behaviour you want: here, answering a question from a supplied passage and citing it.</p>
+    <p>Qwen3-0.6B is a small chat model already trained by the Qwen team and published on Hugging Face. <Link to={glossary('fine-tuning')}>Fine-tuning</Link> trains an existing model a little further on examples of the behaviour you want: here, answering a question from a supplied passage and citing it, or saying that the passage does not give the answer.</p>
     <p>The model’s own weights stay <Link to={glossary('frozen-weights')}>frozen</Link>. Training changes only an <Link to={glossary('lora-low-rank-adaptation')}>adapter (LoRA)</Link>: small extra matrices added beside two weight matrices (the attention query and value projections) in each of the model’s 28 layers, 1,146,880 numbers in all.</p>
     <p><strong>First:</strong> get the model’s files under “The original training model” below, then check a device, prepare the examples and start training.</p>
   </section>;

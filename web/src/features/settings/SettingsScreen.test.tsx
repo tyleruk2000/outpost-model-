@@ -380,6 +380,6 @@ it("offers no sign-out on the lab's own computer or without a token", async () =
 it("says in plain words what an API is before the chat API switch", async () => {
   openSettings();
   const card = (await screen.findByRole("heading", { name: "Local chat API" })).closest("section")!;
-  expect(card).toHaveTextContent("is a fixed set of web addresses that another program can send requests to");
+  expect(card).toHaveTextContent("is an agreed way for one program to ask another to do something");
   expect(screen.getByRole("link", { name: "API" })).toHaveAttribute("href", "/guides/glossary#api-application-programming-interface");
 });
