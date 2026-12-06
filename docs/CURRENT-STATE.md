@@ -15,15 +15,21 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   the first saved row of each source under the same six columns), Tokenisers (character, whole-word, byte-pair), Train
   (Tiny, Small and Medium GPT presets, guided experiments, a short training lesson,
   fine-tuning a saved lab GPT), Runs (live loss, samples, comparison, one step,
-  timeline).
-- **Look inside it.** Explore, the Model microscope, Chat, Follow one example, the
+  timeline). A run's page opens with a summary strip (what was trained, on what, updates
+  done, the first and latest loss beside ln V, held-back loss, status) and the loss
+  curve; every other measurement is a closed tile with its key number that opens in
+  place, and old links into the page open their tile.
+- **Look inside it.** Explore (one panel at a time, chosen from an index grouped under
+  five questions; older addresses still open their panel), the Model microscope (its nine
+  views grouped the same way), Chat, Follow one example, the
   Learning path, the Tiny laboratory, the N-gram lab and **Classic models** (logistic
   regression, decision trees, gradient boosting, k-means and least squares in NumPy on a
   table built from a saved count model's text, beside that count model).
 - **The model tree.** From a finished fine-tune, the **Model tree** screen makes an adapter
   (LoRA, written by hand), merges it into the base, averages two fine-tunes and stores
   8-bit and 4-bit copies, saves each as a safetensors file and measures each on the same
-  held-back text ([the model tree](concepts/model-tree.md)). Which program runs which
+  held-back text ([the model tree](concepts/model-tree.md)). A tree can be deleted on its
+  own, from the screen or from Storage. Which program runs which
   kind of model file: [which tool runs which model](which-tool-runs-which-model.md).
 - **Search.** Embeddings (a scratch encoder trained from nothing) and the Knowledge-base
   lab with word search, the scratch encoder and the lab's own GPT as the answer model.
@@ -51,6 +57,29 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   short line and a help button with the detail, from one shared component
   (`web/src/components/ControlHelp.tsx`). Tests fail when a control has neither an
   entry nor a recorded exemption. See the [settings inventory](settings-inventory.md).
+- **Asks before throwing work away.** Chat's New conversation and checkpoint change,
+  Open and Play back during a reply, GPT-2's Refresh source status and Reveal ranks ask
+  first in the page; the coding lab, the tokeniser lesson and the N-gram lab keep the
+  replaced text and offer to bring it back. Lines before Stop say what stopping loses.
+- **Delete one thing at a time.** A shared preview-then-confirm deletion
+  (`server/modellab/deletion.py`, `components/ConfirmDeletion.tsx`) lists exactly what
+  goes, with sizes and what still uses it, and refuses while work runs or a saved record
+  depends on it. Knowledge practice attempts, thinking runs, temporary uploads, embedding
+  corpora, MiniLM exports, ONNX comparisons, older development reports and model trees
+  use it; Storage lists them under **Other saved records**. Outpost chat and the lab
+  folder on a storage location use its page half.
+- **A Hugging Face dataset from Downloads.** **Downloads and tasks** plans one split of a
+  Hub dataset (its Parquet files, each with its size and published SHA-256, the licence,
+  the total, and whether it fits) and starts the downloads only if the total is still the
+  one shown. Builds do not yet reuse these files; Datasets fetches its own copy.
+- **Own chat examples for Qwen.** Train → Fine-tune → **Own chat examples for Qwen**
+  checks pasted or uploaded examples line by line, shows their chat-template text and
+  saves them, privately by default. Preparing them with the real tokeniser works only in
+  a separate practice lab the owner makes and switches on
+  (`MODELLAB_QWEN_PREPARATION=1`); everywhere else the page lists the reasons. Training
+  on them is not built ([own chat examples for Qwen](own-qwen-examples.md)).
+- **Every environment variable.** [Environment variables](environment-variables.md),
+  generated from the code; a test fails when it is out of date.
 - **One set of limits.** `GET /api/limits` reports every sampling and text limit the
   routes enforce, defined once in `server/modellab/generation_limits.py` and
   `text_limits.py`; the web app's fields read them from there, count text in UTF-8 bytes
@@ -69,8 +98,10 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
 | `examples/standard_tools/.venv` | The [standard-tools](standard-tools.md) GPT-2 example outside the app |
 | An Apple or NVIDIA GPU | Training on `mps` or `cuda`; Explore and Chat always run on the CPU |
 
-In a Docker container, chat tuning, the embedding examples and the standard-tools
-example read files the image does not yet include (ticket `lab-9bu`).
+In a Docker container (Linux), chat tuning, GPT-2 fine-tuning, the ONNX export and the
+Evaluate encoder rerun cannot run: their workers start under macOS `sandbox-exec`. Those
+screens say **Not available on this computer** and why, and the chat lesson's model
+download is turned off ([Docker](docker.md)).
 
 ## Measured on this machine
 
@@ -123,8 +154,24 @@ the code and its tests, not seen.
   their limit** panel: any data folder can preview a run's saved files and what a limit
   would remove. Removing them is off unless the owner enrols the data folder by hand
   ([saved-file limits](saved-file-limits.md)); no agent enrols the owner's.
-- **Your own Qwen chat examples.** The modules are in the tree, tested and not
-  connected: the app registers none of their routes.
+- **Your own Qwen chat examples.** Checking, saving and preparing are connected;
+  training on them is not built. `/api/fine-tuning/qwen/setup` still reports preparation as
+  unavailable even when it is switched on (the field is in a locked file); the page reads
+  the true state from its own preparation status. The page writes the 80-character name
+  limit and the 1 MiB file limit itself rather than reading them from the server.
+- **Deletion, not done yet.** Runs and their snapshots, datasets, tokenisers, n-gram
+  models, recorder sessions, knowledge evidence and Delete lab data keep their own
+  routes. Agents and workflow runs, notes snapshots, Qwen example sets and preparations,
+  and the GPT-2 and Qwen model copies cannot be deleted one at a time (the last three
+  need locked files). Downloads, including Hub ones, are removed from Downloads.
+  Storage counts practice attempts and thinking runs twice: in the knowledge row and
+  again under Other saved records.
+- **Private corpora.** The passage list of a private embedding corpus still shows each
+  passage's first 200 characters without the agreement; the grading view and a whole
+  passage need it. Whether the list should need it too is the owner's decision.
+- **Long pages, left.** The Microscope's playback controls and saved-state card still
+  come before its views; Explore's odds bars start about 1,100 px down at 1440 px; on a
+  phone the run page's summary strip pushes the loss curve below the first screen.
 - **Local GPT-2 fine-tuning.** Its source identity changed this week, so its acceptance
   must be re-run on disposable data and reviewed; the owner then activates it.
 - **The container image** (`lab-9bu`) and sandbox file writes (`lab-hk`).
@@ -136,11 +183,11 @@ the code and its tests, not seen.
   gives no per-process disk counters; see [storage and timing](storage-and-timing.md)),
   and any live link to a notes service (an export is a snapshot, not a sync).
 - **From the beginner review**, proposed and not yet done: a collapsible menu at 390 px;
-  names instead of hex ids in run and tokeniser pickers; one way of numbering positions
-  (Follow and Targets count from 1, the prompt inspector from 0); defining nats and
-  perplexity where they first appear; plain decimals for learning rates; glossary links
-  for the Tiny form's terms; the Evaluate table at 390 px; a "you are here" index for
-  Explore's long page.
+  names instead of hex ids in run and tokeniser pickers; defining nats and perplexity
+  where they first appear; plain decimals for learning rates; glossary links for the Tiny
+  form's terms; the Evaluate table at 390 px. Numbering: layers, heads and neurons count
+  from 0 (DESIGN.md) in Chat, Follow and the encoder study, but Explore's Neurons and
+  Switch off, the run page's Timeline and Follow's token positions still count from 1.
 - **Not seen in a browser by anyone this week:** loading states (too quick to catch),
   the access page in network mode, anything needing Ollama, Docker, MiniLM, Qwen or
   GPT-2 files, and a download in progress.
