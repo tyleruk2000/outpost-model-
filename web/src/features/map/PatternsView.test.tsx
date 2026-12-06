@@ -88,6 +88,7 @@ describe("Map, Patterns tab", () => {
     expect(card.getByText("0.193")).toBeVisible();
     expect(card.getByRole("link", { name: "Open run abcdef123456" })).toHaveAttribute("href", "/runs/abcdef1234567890");
     expect(card.getByText(/^Read from GET \/api\/runs/)).toBeVisible();
+    expect(card.getByText(/^The validation loss is the higher\. .*\(overfitting\)\.$/)).toBeVisible();
   });
 
   it("says while it reads the latest measurement", () => {

@@ -271,6 +271,12 @@
 }
 
 .pattern-flow li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pattern-flow__step {
   padding: var(--space-2) var(--space-3);
   border: var(--line-width) solid var(--line-control);
   border-radius: var(--radius-md);
@@ -279,7 +285,7 @@
 }
 
 .pattern-flow li + li::before {
-  content: "→ ";
+  content: "→" / "";
   color: var(--ink-2);
 }
 
@@ -310,6 +316,16 @@
 .pattern-latest__source {
   color: var(--ink-2);
   font-size: var(--text-sm);
+}
+
+/* Beside a long list, the card stays in view while the list scrolls. */
+@media (min-width: 58.0625rem) {
+  .pattern-card {
+    position: sticky;
+    inset-block-start: var(--space-5);
+    max-block-size: calc(100vh - 2 * var(--space-5));
+    overflow-y: auto;
+  }
 }
 
 @media (max-width: 58rem) {

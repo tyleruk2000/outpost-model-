@@ -24,6 +24,11 @@ import { patterns, STATUS_LABELS, STATUS_MEANINGS, type Pattern, type PatternSta
 const STATUSES: PatternStatus[] = ["runs", "explained", "missing"];
 type Filter = PatternStatus | "all";
 
+/** Text with `code` marked as code, the way the guides write file and field names. */
+function Prose({ text }: { text: string }) {
+  return <>{text.split("`").map((part, index) => index % 2 ? <code key={index}>{part}</code> : part)}</>;
+}
+
 function StatusMark({ status }: { status: PatternStatus }) {
   return <span className={`pattern-status pattern-status--${status}`}>
     <span className="pattern-status__dot" aria-hidden="true" />{STATUS_LABELS[status]}
@@ -62,6 +67,7 @@ function LatestMeasurement({ source }: { source: EvidenceSource }) {
   return <div className="pattern-latest">
     <p className="pattern-latest__title"><strong>{title}</strong>{when ? `, saved ${when}` : ""}</p>
     {bars && <BarList label={bars.label} items={bars.items} format={value => value.toFixed(3)} />}
+    {latest.data.note && <p>{latest.data.note}</p>}
     <dl className="pattern-latest__rows">
       {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
@@ -77,29 +83,29 @@ function PatternCard({ pattern, headingRef }: { pattern: Pattern; headingRef: Re
     <p className="pattern-card__plain">{pattern.plain}</p>
     <p>Its name outside the lab: <GlossaryTerm term={pattern.term} /></p>
     <h3>The problem it solves</h3>
-    <p>{pattern.problem}</p>
+    <p><Prose text={pattern.problem} /></p>
     <h3>The steps</h3>
     <ol className="pattern-flow" aria-label={`Steps of ${pattern.name}`}>
-      {pattern.flow.map(step => <li key={step}>{step}</li>)}
+      {pattern.flow.map(step => <li key={step}><span className="pattern-flow__step">{step}</span></li>)}
     </ol>
     <h3>What it costs</h3>
-    <p>{pattern.tradeOff}</p>
+    <p><Prose text={pattern.tradeOff} /></p>
     <h3>Watch for</h3>
-    <p>{pattern.watch}</p>
+    <p><Prose text={pattern.watch} /></p>
     {pattern.status === "runs" && <>
       <h3>See it working</h3>
       <ul className="pattern-card__links">
         {pattern.where.map(link => <li key={link.href}><Link to={link.href}>{link.label}</Link></li>)}
       </ul>
-      {pattern.needs && <p><strong>Needs: </strong>{pattern.needs}</p>}
+      {pattern.needs && <p><strong>Needs: </strong><Prose text={pattern.needs} /></p>}
       <h3>What that screen measures</h3>
-      <p>{pattern.measures}</p>
+      <p><Prose text={pattern.measures!} /></p>
       <h3>Your latest saved measurement</h3>
-      {pattern.latest ? <LatestMeasurement key={pattern.latest} source={pattern.latest} /> : <p>{pattern.noLatest}</p>}
+      {pattern.latest ? <LatestMeasurement key={pattern.latest} source={pattern.latest} /> : <p><Prose text={pattern.noLatest!} /></p>}
     </>}
     <h3>In the lab, and elsewhere</h3>
-    <p>{pattern.scale}</p>
-    {pattern.outside && <p>{pattern.outside.text} Source: <a href={pattern.outside.source.href} rel="noreferrer">{pattern.outside.source.label}</a> (opens a page outside the lab).</p>}
+    <p><Prose text={pattern.scale} /></p>
+    {pattern.outside && <p><Prose text={pattern.outside.text} /> Source: <a href={pattern.outside.source.href} rel="noreferrer">{pattern.outside.source.label}</a> (opens a page outside the lab).</p>}
     <p>Read more: <Link to={pattern.manual.href}>{pattern.manual.label}</Link></p>
   </section>;
 }

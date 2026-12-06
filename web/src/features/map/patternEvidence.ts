@@ -28,6 +28,8 @@ export interface Latest {
   link: { label: string; href: string };
   /** The route it was read from and the server code that saved it. */
   source: string;
+  /** What to notice in these particular numbers. */
+  note?: string;
   /** Values to draw as bars, when a comparison is the point. */
   bars?: { label: string; items: BarItem[] };
 }
@@ -92,6 +94,9 @@ const readers: Record<EvidenceSource, () => Promise<Latest | null>> = {
       rows: [["Step", formatCount(run.step)], ["Training loss", decimal(train)], ["Validation loss (held back)", decimal(val)],
         ["Validation minus training", decimal(val - train)]],
       source: "GET /api/runs, from the run’s status.json, written by server/modellab/training/loop.py evaluate",
+      note: val < train
+        ? "Here the validation loss is the lower of the two. Both are averages over the same number of random windows, so a small gap either way can come from which windows were drawn."
+        : "The validation loss is the higher. If that gap keeps widening while the training loss falls, the model is learning its training text by heart (overfitting).",
       bars: { label: "Latest evaluation’s losses", items: [{ key: "train", label: "Training loss", value: train }, { key: "val", label: "Validation loss", value: val }] },
     };
   },

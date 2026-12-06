@@ -158,7 +158,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 
 ### Context budget
 
-**Runs here.** A model reads only a limited number of tokens at once, so you decide what fits: instructions, passages, the question and room for the reply.
+**Runs here.** A model can read only so much text at once (counted in tokens, the pieces it reads), so you decide what fits: instructions, passages, the question and room for the reply.
 
 - Real-world name: Context window.
 - Where: Knowledge-base lab (`/knowledge`), What Outpost put in a model’s context (`/recorder?view=captures`).
@@ -264,7 +264,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 
 ### Cost budget
 
-**Not in the lab yet.** Hosted models charge for every token sent and written, so you count tokens to know what a feature will cost.
+**Not in the lab yet.** Hosted models charge for every piece of text (token) sent and written, so you count tokens to know what a feature will cost.
 
 - Real-world name: Token pricing.
 - In the lab: Everything runs on this computer, so there is no bill per request to show.
