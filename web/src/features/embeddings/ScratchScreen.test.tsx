@@ -224,6 +224,27 @@ describe("scratch checkpoint evidence", () => {
     expect(within(screen.getByRole("region", { name: "Ranks at update 12" }))
       .getByText("Checkpoint measurements unavailable at this update.")).toBeVisible();
     expect(screen.queryByText(/Success@3 0/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/What to notice/)).not.toBeInTheDocument();
     expectEveryControlExplained();
+  });
+
+  it("defines cosine and says how far apart the returned scores are at each update", async () => {
+    const user = userEvent.setup();
+    const row = (id: string, rank: number, cosine: number) => ({ passage_id: id, rank, cosine, grade: null, seen_in_update: true, heading_path: [id] });
+    const arm = (step: number, rows: ReturnType<typeof row>[]) => ({ step, revision: `revision-${step}`, observation: null,
+      first_known_answer_rank: 1, invalid_query_reason: null, unranked_count: 0, rows });
+    show(`/embeddings/evaluate?run=${runId}`, {
+      [`POST ${base}/evaluate`]: { body: { run_id: runId, bundle_id: bundleId, query: { ...question, coverage: "complete" },
+        inventory_count: 2, judged_count: 2, known_answer_count: 1, held_back: false,
+        earlier: arm(0, [row("a", 1, 0.9), row("b", 2, 0.88)]), later: arm(12, [row("a", 1, 0.85), row("b", 2, 0.5)]) } },
+    });
+    await user.click(await screen.findByRole("checkbox", { name: "Use this private model" }));
+    await screen.findByRole("option", { name: question.text });
+    await user.selectOptions(screen.getByLabelText("Saved evaluation question"), question.id);
+    await user.click(screen.getByRole("button", { name: "Compare saved ranks" }));
+    expect(await screen.findByText(/What to notice/)).toBeVisible();
+    expect(screen.getByText(/What to notice/).parentElement).toHaveTextContent(
+      "What to notice: among the rows each update returned, the cosines run at update 0 from 0.88 to 0.9 (a spread of 0.02) and at update 12 from 0.5 to 0.85 (a spread of 0.35).");
+    expect(await screen.findByRole("link", { name: "cosine" })).toHaveAttribute("href", expect.stringContaining("glossary"));
   });
 });

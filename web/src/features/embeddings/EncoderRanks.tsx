@@ -3,6 +3,7 @@ import { Explained } from "../../components/ControlHelp";
 import { Link } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { LearningFlow } from "../../components/LearningFlow";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { useRunMetrics } from "../runs/metrics";
@@ -176,7 +177,8 @@ function RankTable({ result, selected, onSelect }: { result: RankReceipt; select
   if (!candidates.length) return <Empty title="No passage rows available" hint="Open the per-update measurements to check the inputs." />;
   const label = "Same passages at two saved updates";
   return <div className="corpus-stack">
-    <p>Compare each passage across the two saves. The rank orders the full cosine scores. The grade is separate evidence about how useful the passage is for this question. Increase Show first results to see more rows, or choose a passage to read its source text.</p>
+    <p>Compare each passage across the two saves. The rank orders the full <GlossaryTerm term="cosine similarity">cosine</GlossaryTerm> scores:
+      how closely the question’s and the passage’s lists of numbers point the same way, at most 1. The grade is separate evidence about how useful the passage is for this question. Increase Show first results to see more rows, or choose a passage to read its source text.</p>
     {(result.earlier.unranked_count > 0 || result.later.unranked_count > 0) &&
       <p>Some passages could not be ranked. Open the per-update measurements to check why.</p>}
     <TableScroll label={label}><table className="data-table scratch-rank-table">
@@ -195,7 +197,22 @@ function RankTable({ result, selected, onSelect }: { result: RankReceipt; select
         </tr>;
       })}</tbody>
     </table></TableScroll>
+    <CosineRange earlier={result.earlier} later={result.later} />
   </div>;
+}
+
+/** What is worth noticing in the table: how far apart the shown scores are at each update. */
+function CosineRange({ earlier, later }: { earlier: RankArm; later: RankArm }) {
+  const range = (arm: RankArm) => {
+    const scores = arm.rows.flatMap(row => row.cosine === null ? [] : [row.cosine]);
+    return scores.length > 1 ? [Math.min(...scores), Math.max(...scores)] as const : undefined;
+  };
+  const [first, second] = [range(earlier), range(later)];
+  if (!first || !second) return null;
+  const words = (arm: RankArm, [low, high]: readonly [number, number]) =>
+    `update ${arm.step} from ${numberReading(low)} to ${numberReading(high)} (a spread of ${numberReading(high - low)})`;
+  return <p className="note"><strong>What to notice:</strong> among the rows each update returned, the cosines run at{" "}
+    {words(earlier, first)} and at {words(later, second)}. A wider spread means the encoder tells these passages further apart for this question; the grades say whether it put the useful ones first.</p>;
 }
 
 function RankReading({ row }: { row: RankRow | undefined }) {
