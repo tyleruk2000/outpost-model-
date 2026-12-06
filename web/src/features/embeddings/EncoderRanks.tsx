@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Explained } from "../../components/ControlHelp";
+import { knowledgeEncoderPath } from "../knowledge/api";
 import { Link } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { LearningFlow } from "../../components/LearningFlow";
@@ -150,9 +151,9 @@ function RankResults({ result }: { result: RankReceipt }) {
     </>}
     <section className="scratch-inset corpus-stack" aria-label="Use the saved encoder in document search">
       <h3>Try this encoder on documents</h3>
-      <p>In Knowledge, prepare a document snapshot from a ready dataset. Under Find passages, choose Saved scratch encoder, select run <strong>{result.run_id.slice(0, 8)}</strong> at saved step <strong>{result.later.step}</strong>, then pin it. Enter the question above to search those documents.</p>
-      <p>Knowledge uses the passages in that snapshot, so its results can differ from this fixed comparison. Read the retrieved text or open Build model input to see what evidence a separate answer model would receive.</p>
-      <Link to="/knowledge">Open Knowledge to try document search</Link>
+      <p>Knowledge searches documents you prepare there from a dataset. This field-station corpus is not a dataset, so Knowledge cannot search it, and its results there are not these ranks.</p>
+      <p>The link opens Knowledge with run <strong>{result.run_id.slice(0, 8)}</strong> at saved step <strong>{result.later.step}</strong> chosen under Find passages. Prepare a snapshot from any ready dataset (with none yet, the <Link to="/knowledge/changed-note">Change a note experiment</Link> imports two short notes), pin the encoder and ask a question about those documents.</p>
+      <Link to={knowledgeEncoderPath(result.run_id, result.later.step)}>Open Knowledge with this encoder chosen</Link>
     </section>
     <details><summary>Per-update rows, source links and measurements</summary>
       <div className="scratch-inputs">

@@ -126,6 +126,18 @@ it("says why a passage must fit a small answer model's window as soon as the mod
     "With a character tokeniser one token is one character, so the passage, the question and the labels around them must fit in 64 characters. Prepare with “Use short passages for small models”, find 1 passage, keep the question to a few words and choose Keep newest tokens when full.");
 });
 
+it("opens with the encoder chosen in Embeddings ready to pin under Find passages, and says what to prepare first", async () => {
+  const user = userEvent.setup();
+  const encoder = "b".repeat(12);
+  mount({}, `/knowledge?encoder=${encoder}&encoder_step=2`);
+  expect(await screen.findByText(/^Opened from Embeddings/)).toHaveTextContent(
+    "Opened from Embeddings with encoder run bbbbbbbb at saved step 2 chosen under Find passages. Prepare a document snapshot first, then pin the encoder there.");
+  await user.click(button(/Find passages stage/));
+  expect(screen.getByRole("combobox", { name: "Search method" })).toHaveValue("scratch_encoder");
+  expect(await screen.findByRole("combobox", { name: "Search encoder run" })).toHaveValue(encoder);
+  expect(screen.getByRole("combobox", { name: "Search encoder saved step" })).toHaveValue("2");
+});
+
 it("says with the real counts how much of a long RAG input the context window cut, and what to compare the replies with", async () => {
   const cutArm = { ...preview.arms[0], passage_windows: [{ chunk_id: ids.chunk, token_start: 0, token_end: 40, first_window: "partial" }],
     context: { ...preview.arms[0]!.context, capacity: 256, input_tokens: 300, effective_first_tokens: 256, omitted_input_tokens: 44 } };

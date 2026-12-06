@@ -218,7 +218,11 @@ describe("scratch checkpoint evidence", () => {
     const paired = screen.getByRole("table", { name: "Same passages at two saved updates" });
     expect(within(paired).getByRole("row", { name: /Example passage/ })).toHaveTextContent(/No saved grade.*Rank 2.*0.5.*Rank 1.*0.7/);
     expect(within(paired).getByRole("row", { name: /Only earlier/ })).toHaveTextContent(/Direct answer.*Rank 1.*0.8.*Outside returned rows/);
-    expect(screen.getByRole("link", { name: "Open Knowledge to try document search" })).toHaveAttribute("href", "/knowledge");
+    const handoff = screen.getByRole("region", { name: "Use the saved encoder in document search" });
+    expect(within(handoff).getByText(/^Knowledge searches documents/)).toHaveTextContent(
+      "Knowledge searches documents you prepare there from a dataset. This field-station corpus is not a dataset, so Knowledge cannot search it, and its results there are not these ranks.");
+    expect(within(handoff).getByRole("link", { name: "Open Knowledge with this encoder chosen" }))
+      .toHaveAttribute("href", `/knowledge?encoder=${runId}&encoder_step=12`);
     await user.click(screen.getByText("Per-update rows, source links and measurements"));
     await user.click(screen.getByText("Measured retrieval at update 12"));
     expect(within(screen.getByRole("region", { name: "Ranks at update 12" }))

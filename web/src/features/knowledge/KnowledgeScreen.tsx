@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
+import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { ChangedNoteLesson } from "./changedNote/ChangedNoteLesson";
 import { PracticeScreen } from "./practice/PracticeScreen";
 import { ThinkingLesson } from "../thinking/ThinkingLesson";
 import { Answers } from "./Answers";
-import { activeJob, catalogueKey, evidenceId, evidenceQuery, knowledgePath, promptSearch, workQuery } from "./api";
+import { activeJob, catalogueKey, encoderHandoff, evidenceId, evidenceQuery, knowledgePath, promptSearch, workQuery } from "./api";
 import { Context } from "./Context";
 import { EvidenceActions, History } from "./History";
 import { Preparation } from "./Preparation";
@@ -74,11 +74,14 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const [params] = useSearchParams();
+  const [handoff] = useState(() => initialSearch ? undefined : encoderHandoff(params));
+  const [setup, writeSetup] = useState(() => handoff ? { ...initialSetup(), retrieval: null } : initialSetup(initialSearch));
   const client = useQueryClient();
   const [stage, selectStage] = useState<Stage>(initialStage);
   const [visited, setVisited] = useState<Stage[]>([initialStage]);
   const [level, selectLevel] = useState<Level>("Beginner");
-  const [setup, writeSetup] = useState(() => initialSetup(initialSearch));
+
   const [model, setModel] = useState<Model | null>(initialComparison?.preview.model ?? null);
   const [snapshotId, setSnapshot] = useState(initialSnapshot ?? "");
   const [searchId, setSearch] = useState(initialSearch?.id ?? "");
@@ -170,6 +173,8 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
       <div><dt>Search</dt><dd>{setup.retrieval ? retrievalTitle[setup.retrieval.kind] : "Choose or pin a method"}</dd></div>
       <div><dt>Answer model</dt><dd>{model ? modelTitle(model) : "Choose a model"}</dd></div>
     </dl>
+    {handoff && <p className="note">Opened from Embeddings with encoder run {handoff.run_id.slice(0, 8)} at saved step {handoff.step} chosen under Find passages.
+      {" "}{snapshot.data ? "Pin the encoder there." : "Prepare a document snapshot first, then pin the encoder there."}</p>}
     <Teaching stage={stage} level={level} onLevel={selectLevel} />
     {jobId && <WorkStatus work={work} showDuration={!preparationTimeInSnapshot} />}
     {snapshot.isError && <ErrorState error={snapshot.error} retry={() => void snapshot.refetch()} />}
@@ -185,7 +190,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     </div>}
     {visited.includes(1) && <div hidden={stage !== 1} className="kb-stack">
       {searchSnapshot.isError && <ErrorState error={searchSnapshot.error} retry={() => void searchSnapshot.refetch()} />}
-      <Retrieval snapshot={snapshot.data} evidenceSnapshot={searchSnapshot.data} search={search.data} setup={setup}
+      <Retrieval initialEncoder={handoff} snapshot={snapshot.data} evidenceSnapshot={searchSnapshot.data} search={search.data} setup={setup}
         current={current} busy={busy} waiting={search.isLoading || searchSnapshot.isLoading} level={level}
         onSetup={onSetup} chosen={confirmed} inspected={inspected} passageHeading={passageHeading} onInspect={setInspected}
         onChoose={ids => { setChosen({ search: searchId, ids }); invalidate(); }} onJob={onJob} onInput={() => goTo(2)} />

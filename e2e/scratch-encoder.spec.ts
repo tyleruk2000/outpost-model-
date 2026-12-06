@@ -314,8 +314,8 @@ async function followIntoKnowledge(page: Page, request: APIRequestContext, compa
 
   const action = (name: string) => page.getByRole("button", { name, exact: true });
   const choice = (name: string) => page.getByRole("combobox", { name, exact: true });
-  await page.getByRole("link", { name: "Open Knowledge to try document search" }).press("Enter");
-  await expect(page).toHaveURL("/knowledge");
+  await page.getByRole("link", { name: "Open Knowledge with this encoder chosen", exact: true }).press("Enter");
+  await expect(page).toHaveURL(`/knowledge?encoder=${comparison.run_id}&encoder_step=${comparison.later.step}`);
   await choice("Ready dataset").selectOption(notes);
   await page.getByLabel("Chunk size (characters)", { exact: true }).fill("256");
   await page.getByLabel("Overlap (characters)", { exact: true }).fill("0");

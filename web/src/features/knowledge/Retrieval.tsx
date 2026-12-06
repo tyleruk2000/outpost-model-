@@ -11,7 +11,7 @@ import { Developer, guide, retrievalTitle, short } from "./Teaching";
 import type { JobStatus, Level, PinnedEncoder, Retrieval as SearchMethod, SearchReceipt, Snapshot } from "./types";
 
 export type SearchSetup = { question: string; retrieval: SearchMethod | null; topK: string; encoderPrivate: boolean };
-type Props = { snapshot?: Snapshot | undefined; evidenceSnapshot?: Snapshot | undefined; search?: SearchReceipt | undefined; setup: SearchSetup; level: Level;
+type Props = { initialEncoder?: { run_id: string; step: number } | undefined; snapshot?: Snapshot | undefined; evidenceSnapshot?: Snapshot | undefined; search?: SearchReceipt | undefined; setup: SearchSetup; level: Level;
   chosen: string[]; inspected: string; current: boolean; busy: boolean; waiting: boolean;
   passageHeading?: Ref<HTMLHeadingElement>;
   onSetup: (setup: SearchSetup) => void; onJob: (job: JobStatus) => void;
@@ -41,9 +41,9 @@ function LocalMiniLM() {
   </div>;
 }
 
-export function Retrieval({ snapshot, evidenceSnapshot, search, setup, level, chosen, inspected, passageHeading, current, busy, waiting, onSetup, onJob,
+export function Retrieval({ initialEncoder, snapshot, evidenceSnapshot, search, setup, level, chosen, inspected, passageHeading, current, busy, waiting, onSetup, onJob,
   onChoose, onInspect, onInput }: Props) {
-  const [method, setMethod] = useState(setup.retrieval?.kind ?? "bm25");
+  const [method, setMethod] = useState(setup.retrieval?.kind ?? (initialEncoder ? "scratch_encoder" : "bm25"));
   const [consent, setConsent] = useState(false);
   const [consentKey, setConsentKey] = useState("");
   const submit = useMutation({ mutationFn: knowledge.search, onSuccess: onJob });
@@ -83,7 +83,7 @@ export function Retrieval({ snapshot, evidenceSnapshot, search, setup, level, ch
         {method === "scratch_encoder" && <>
           <p className="section__note">The saved embedding model compares a list of numbers for the question with one for each passage. It uses the first 64 characters of each. For longer notes, try the shorter passage preset in Prepare documents.</p>
           <ModelPicker purpose="search" disabled={busy || submit.isPending}
-            initial={setup.retrieval?.kind === "scratch_encoder" ? setup.retrieval : undefined}
+            initial={setup.retrieval?.kind === "scratch_encoder" ? setup.retrieval : initialEncoder}
             onChange={() => onSetup({ ...setup, retrieval: null, encoderPrivate: false })}
             onPinned={(encoder: PinnedEncoder) => onSetup({ ...setup, retrieval: { kind: "scratch_encoder", run_id: encoder.run_id,
               step: encoder.step, expected_revision: encoder.revision }, encoderPrivate: encoder.private })} />
