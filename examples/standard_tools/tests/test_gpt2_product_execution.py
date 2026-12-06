@@ -116,13 +116,14 @@ def test_search_walk_refuses_rebound_and_symlink_ancestors(tmp_path):
 def test_checked_file_search_walk_under_unchanged_seatbelt_profile(tmp_path):
     import os,subprocess
     if sys.platform!='darwin' or not hasattr(os,'O_SEARCH'):pytest.skip('Pinned Darwin guard regression')
-    from gpt2_product.supervision import seatbelt_profile
+    from gpt2_product.supervision import seatbelt_profile,interpreter_executables
     helper=Path(api().__file__).resolve();inside=tmp_path/'inside';inside.mkdir()
     allowed=inside/'allowed';allowed.write_bytes(b'authored allowed');outside=tmp_path/'outside';outside.write_bytes(b'authored denied')
     job=tmp_path/'job';job.mkdir();(job/'output').mkdir();(job/'cache').mkdir()
     python=Path(sys.executable)
     profile=tmp_path/'profile.sb';profile.write_text(seatbelt_profile(
-        [helper,allowed,python.parent.parent.resolve(),python.resolve().parent.parent],job))
+        [helper,allowed,python.parent.parent.resolve(),python.resolve().parent.parent],job,
+        executables=interpreter_executables(python)))
     code=r'''
 import os,runpy,sys,json
 m=runpy.run_path(sys.argv[1]);checked=m['checked_file'];original=os.open;directory=[]
@@ -142,7 +143,7 @@ try:
 except OSError as error:result['outside']=type(error).__name__
 print(json.dumps(result))
 '''
-    child=subprocess.run(['/usr/bin/sandbox-exec','-f',str(profile),str(python),'-I','-B','-c',code,str(helper),str(allowed),str(outside)],
+    child=subprocess.run(['/usr/bin/sandbox-exec','-p',profile.read_text(),str(python),'-I','-B','-c',code,str(helper),str(allowed),str(outside)],
                          capture_output=True,text=True,timeout=15)
     assert child.returncode==0,child.stderr
     result=json.loads(child.stdout)

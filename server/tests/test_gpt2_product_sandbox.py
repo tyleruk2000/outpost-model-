@@ -45,7 +45,8 @@ def run(profile, *argv):
 def test_non_ascii_paths_are_written_as_utf8_not_escapes():
     module = supervisor()
     job = Path('/private/tmp') / AWKWARD / 'job'
-    profile = module.seatbelt_profile([job.parent / 'é.py'], job)
+    profile = module.seatbelt_profile([job.parent / 'é.py'], job, executables=[job.parent / 'é python'])
+    assert '(allow process-exec (literal "/private/tmp/café \\"q\\\\ (x)/é python"))' in profile
     assert '\\u' not in profile
     assert '(subpath "/private/tmp/café \\"q\\\\ (x)/job/output")' in profile
     assert '(subpath "/private/tmp/café \\"q\\\\ (x)/é.py") (literal "/private/tmp/café \\"q\\\\ (x)")' in profile
@@ -62,7 +63,9 @@ def test_control_characters_in_any_profile_path_are_refused(bad, where):
     value = good / ('x' + bad + 'y')
     job, roots = (value, [good]) if where == 'job' else (good, [value])
     with pytest.raises(ValueError, match='control character'):
-        module.seatbelt_profile(roots, job)
+        module.seatbelt_profile(roots, job, executables=[good])
+    with pytest.raises(ValueError, match='control character'):
+        module.seatbelt_profile([good], good, executables=[value])
 
 
 @needs_sandbox_exec
@@ -76,7 +79,7 @@ def test_real_sandbox_allows_and_refuses_inside_an_awkward_path(tmp_path):
     source.write_text('pinned\n')
     outside = base / 'outside.txt'
     outside.write_text('private\n')
-    profile = module.seatbelt_profile([job, source], job)
+    profile = module.seatbelt_profile([job, source], job, executables=['/usr/bin/touch', '/bin/cat'])
     assert run(profile, '/usr/bin/touch', job / 'output' / 'written').returncode == 0
     assert (job / 'output' / 'written').is_file()
     assert run(profile, '/usr/bin/touch', job / 'cache' / 'written').returncode == 0

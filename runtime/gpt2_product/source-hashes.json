@@ -5,7 +5,7 @@
   "examples/standard_tools/gpt2_product/execution.py": "7694a038164263cbbc2b2b96976deb2d9671b7c3883abcf9857b6ab7af22ff3f",
   "examples/standard_tools/gpt2_product/preparation.py": "827696d46f8202081cc5ee363dc0dcb784383c464669683228422cb2302d206f",
   "examples/standard_tools/gpt2_product/protocol.py": "5f22adcc60e117a7705404188ff987523976a15568d6fcda3fa8511a329838f5",
-  "examples/standard_tools/gpt2_product/supervision.py": "2004c81015ac471d209ae95c06f67077cd6c2a105c3826064eca02aa2b78d8d8",
+  "examples/standard_tools/gpt2_product/supervision.py": "9006b49c9bd80450074596c0a3ce94bc396d779a71b22af7d7b561a653b3c546",
   "examples/standard_tools/gpt2_product/training.py": "4b4b19d69946f0dc45acbbfba28f40f78f96a4e3c4094abee3c90d75b2007f54",
   "examples/standard_tools/gpt2_product/worker.py": "3fef10bd2f1bd2fca53b2b4c7b4b9054efbb3f2f08e9ab5b4adfdb1be3efcac6",
   "examples/standard_tools/gpt2_tuning/__init__.py": "88d69af94ebf5f255286a4c8e284d7f41faf1ed2654c121c230bb4cd0f12d59c",

@@ -57,15 +57,36 @@ def profile_string(path):
     return json.dumps(text,ensure_ascii=False)
 
 
-def seatbelt_profile(read_roots,job):
+def seatbelt_profile(read_roots,job,*,executables):
+    """The pilot fence plus two rules (each kept only after a real child ran under it).
+
+    No network; no reads under the protected roots except the read roots;
+    writes only to job/output, job/cache and /dev/null; exec only of the
+    pinned interpreter's files (``interpreter_executables``); signals only to
+    the child itself.
+    """
     quote=profile_string
     protected=' '.join(f'(subpath {quote(p)})' for p in
         ('/Users','/Volumes','/private/var/root','/private/var/folders','/private/tmp'))
     reads=' '.join(f'(subpath {quote(str(p))}) (literal {quote(str(p.parent))})' for p in read_roots)
+    runnable=' '.join(f'(literal {quote(str(p))})' for p in sorted(executables))
+    if not runnable:raise ValueError('Sandbox profile needs the interpreter it runs')
     return ('(version 1)\n(allow default)\n(deny network*)\n'
+        f'(deny process-exec)\n(allow process-exec {runnable})\n'
+        '(deny signal)\n(allow signal (target self))\n'
         f'(deny file-read-data {protected})\n(allow file-read-data {reads})\n'
         '(deny file-write*)\n'+f'(allow file-write* (subpath {quote(str(job/"output"))}) '
         f'(subpath {quote(str(job/"cache"))}) (literal "/dev/null"))\n')
+
+
+def interpreter_executables(python):
+    """The venv link, the binary it resolves to, and a framework build's app
+    binary, which that binary re-executes (without it the child cannot start)."""
+    python=Path(python);resolved=python.resolve(strict=True)
+    found=[python,resolved]
+    app=resolved.parent.parent/'Resources/Python.app/Contents/MacOS/Python'
+    if app.is_file():found.append(app)
+    return found
 
 
 REAP_SECONDS=2.
@@ -277,7 +298,7 @@ class ProductWorker:
                 self.input_bytes+=stage_operation(self._job_anchor,self.operation,self._operation_inputs,self.check_stop)
             reads=[self.job,*(ROOT/name for name in SOURCE_FILES),ROOT/'runtime/gpt2_product/source-hashes.json',
                    self.python.parent.parent.resolve(),self.python.resolve().parent.parent]
-            self.profile=seatbelt_profile(reads,self.job);self.profile_revision=hashlib.sha256(self.profile.encode()).hexdigest()
+            self.profile=seatbelt_profile(reads,self.job,executables=interpreter_executables(self.python));self.profile_revision=hashlib.sha256(self.profile.encode()).hexdigest()
             self._job_anchor.write('profile.sb',self.profile.encode())
             launch={'source_revision':self.source_revision,'profile_revision':self.profile_revision,'policy':POLICY,'input_bytes':self.input_bytes}
             if self.operation is not None:launch.update(operation=self.operation,session_budget=self.session_budget.as_dict())
