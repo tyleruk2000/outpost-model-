@@ -66,8 +66,8 @@ A passage ends after a blank line and is at most 100,000 characters
 
 ## How it is done in real work, and how the lab differs
 
-- The Hugging Face `datasets` library reads Parquet, JSON lines and CSV files, and can
-  stream a dataset larger than the disk, reading only the columns asked for
+- The Hugging Face `datasets` library can stream a dataset larger than the free disk
+  space, from Parquet or JSON lines files, and from Parquet read only the columns asked for
   ([Stream](https://huggingface.co/docs/datasets/stream), read 6 December 2026).
 - Apache describes Parquet as "an open source, column-oriented data file format
   designed for efficient data storage and retrieval"

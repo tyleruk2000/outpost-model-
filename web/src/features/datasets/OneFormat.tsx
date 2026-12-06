@@ -80,8 +80,8 @@ export function OneFormat() {
     {content}
     <section className="panel one-format__practice" aria-labelledby={`${flowId}-practice`}>
       <h2 id={`${flowId}-practice`}>How real pipelines do it, and where the lab is smaller</h2>
-      <p>The Hugging Face <code>datasets</code> library reads Parquet, JSON lines and CSV files and can stream a dataset
-        too large for the disk, loading only the columns it asks for (Hugging Face, “Stream”, huggingface.co/docs/datasets/stream).
+      <p>The Hugging Face <code>datasets</code> library can stream a dataset larger than the free disk space, from Parquet or
+        JSON lines files, and from Parquet it can load only the columns it asks for (Hugging Face, “Stream”, huggingface.co/docs/datasets/stream).
         Apache describes Parquet as “an open source, column-oriented data file format designed for efficient data storage and
         retrieval” (parquet.apache.org/docs/overview). The RefinedWeb paper (Penedo and others, 2023, arXiv 2306.01116)
         reports that “properly filtered and deduplicated web data alone can lead to powerful models” and released 600 billion
