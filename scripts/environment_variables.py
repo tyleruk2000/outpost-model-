@@ -52,7 +52,7 @@ VARIABLES: dict[str, tuple[str, str, str, str]] = {
         "The most one dataset (and one download into a dataset) may take, in bytes. Making a dataset, importing and downloading refuse anything larger.",
         "20 GB (20,000,000,000 bytes)", OPERATOR),
     "MODELLAB_CONTAINER": ("Starting the lab",
-        "Set to `1` by `compose.yaml`. With network mode off it allows the listener on `0.0.0.0` inside the container, because Docker publishes the port on the host's own address only; the lab still accepts only local Host and Origin headers.",
+        "Set to `1` by `compose.yaml`. With network mode off it allows the listener on `0.0.0.0` inside the container, because Docker publishes the port on the host's own address only; the lab still accepts only local Host and Origin headers. `GET /api/system` reports it, so screens can say a macOS-only feature is not available in the container.",
         "Unset (a listener on `0.0.0.0` is refused when network mode is off)", "Set by `compose.yaml`; nobody else should set it"),
     "MODELLAB_BACKUP_DIR": ("Starting the lab",
         "Not read by the lab. The backup commands in [Run the lab in Docker](docker.md) write the data archive into this folder.",

@@ -198,6 +198,10 @@ export interface SystemInfo {
   roots: string[];
   version: string;
   cpu_count: number | null;
+  /** `platform.system()`: "Darwin" on macOS, "Linux" in the Docker image (lab-9bu). */
+  operating_system?: string;
+  /** True when `compose.yaml` marked the lab as running in a container (`MODELLAB_CONTAINER=1`). */
+  container?: boolean;
   memory_bytes: number;
   free_disk_bytes: number;
   activity: {

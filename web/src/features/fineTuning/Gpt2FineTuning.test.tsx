@@ -91,3 +91,9 @@ it('with no source listed, shows the setup step itself and links to how to do it
  expect(screen.queryByText(/operator/)).not.toBeInTheDocument();
  expect(screen.getByRole('link',{name:'How to list a GPT-2 folder'})).toHaveAttribute('href','/guides/fine-tune-your-model#configure-an-existing-local-source');
 });
+
+it('on Linux says GPT-2 fine-tuning runs only on macOS, and why (lab-9bu)',async()=>{
+ setup({'/api/system':{body:{device:'cpu',devices:['cpu'],torch_version:'2',threads:1,operating_system:'Linux',container:false}}});
+ expect(await screen.findByRole('heading',{name:'Not available on this computer'})).toBeVisible();
+ expect(screen.getByText(/This lab is running on Linux\. GPT-2 fine-tuning runs only on macOS: .*Apple M2 Max, macOS 15\.6\.1/)).toBeVisible();
+});

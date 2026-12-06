@@ -79,6 +79,24 @@ archive fails, it removes the partial file and leaves the service stopped.
 Keep the archive private when it includes the network access token. Back up
 folders mounted separately using their paths on the host.
 
+## What does not run in the container
+
+The container is Linux. Four optional features start their worker under macOS's
+`sandbox-exec`, which keeps the worker offline, so they cannot run in it:
+
+- **Fine-tune a chat model** and **Fine-tune a local GPT-2 model**: their workers
+  are also pinned to the Mac their numbers were measured on (Apple M2 Max, macOS
+  15.6.1). The chat lesson's model download is turned off, so 1.5 GB is not
+  fetched for nothing.
+- **Check the exported encoder in the worker** (the MiniLM ONNX export).
+- **Rerun the frozen comparison** on Evaluate encoder. The saved comparison still
+  opens.
+
+Each of these screens says "Not available on this computer" and why. The image
+leaves out their files (`runtime/chat_tuning*`, `runtime/embeddings` and
+`examples/standard_tools`), because shipping them would not make the features run.
+Training a GPT and the lessons run on the CPU in the container. Other optional tools (MiniLM, Spark, Ollama) need their own set-up there, as on any computer.
+
 ## Mount a folder of text
 
 Uncomment the bind mount example in [`compose.yaml`](../compose.yaml) and set

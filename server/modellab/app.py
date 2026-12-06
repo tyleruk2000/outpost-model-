@@ -1,6 +1,7 @@
 """The FastAPI application: shared state, error handling and every router."""
 
 import os
+import platform
 import shutil
 import subprocess
 from importlib import metadata
@@ -130,6 +131,9 @@ def system(request: Request, response: Response) -> dict:
         "roots": list(map(str, state.network.roots)),
         "version": software_version(),
         "cpu_count": os.cpu_count(),
+        # Several optional features run only under macOS's sandbox-exec (lab-9bu).
+        "operating_system": platform.system(),
+        "container": os.environ.get("MODELLAB_CONTAINER") == "1",
         "memory_bytes": psutil.virtual_memory().total,
         "free_disk_bytes": shutil.disk_usage(state.data_dir).free,
         "activity": {"active_run": active_run, "queued": queued, "tasks": task_count, "downloads": download_count,

@@ -14,6 +14,7 @@ import type { AssetInfo, JobInfo, PreparationInfo, ScanReceipt, SourceInfo } fro
 import { gpt2Api, waitForPoll } from './gpt2Api';
 import { Gpt2PreparationReadout, Gpt2SavedRun } from './Gpt2FineTuningResult';
 import './gpt2FineTuning.css';
+import { MacOnly } from '../../components/MacOnly';
 
 type Action='scan'|'admit'|'prepare'|'start';
 const labels:Record<Action,string>={scan:'scan',admit:'admission',prepare:'preparation',start:'new run'};
@@ -24,6 +25,7 @@ export function Gpt2FineTuning({navigation}:{navigation?:ReactNode}={}){
  const source=sources.data?.find(s=>s.source_id===sourceId),dataset=datasets.data?.find(d=>d.id===datasetId);
  const refreshHelp=useExplained('fineTuning.gpt2.refresh','action');
  return <Page title="Fine-tune a local GPT-2 model" lede="Keep the original model. Train a separate adapter on your prose, then measure two saved states on the same held-back text.">{navigation}<div className="gpt2-fine-tuning"><Gpt2AcceptanceNotice mode={sources.data?.some(s=>s.activation_mode==='isolated_acceptance')?'isolated_acceptance':undefined}/>
+ <MacOnly feature="GPT-2 fine-tuning" why="its worker runs under macOS’s sandbox-exec, which keeps it offline, and it is pinned to the Mac its numbers were measured on (Apple M2 Max, macOS 15.6.1, in runtime/gpt2_product/policy.json)."/>
  <ol className="gpt2-flow"><li>Scan and admit the original</li><li>Prepare your prose</li><li>Train a new adapter</li><li>Compare saved states</li></ol>
  <p>GPT-2 is an existing pretrained text model whose files may already be on this computer. <Link to={guideHref('docs/glossary.md','fine-tuning')}>Fine-tuning</Link> here keeps its weights <Link to={guideHref('docs/glossary.md','frozen-weights')}>frozen</Link> and trains only an adapter (<Link to={guideHref('docs/glossary.md','lora-low-rank-adaptation')}>LoRA</Link>): small extra matrices beside them. This recipe learns next pieces throughout prose. It is not answer-only chat training. Own Qwen chat examples are still pending. GGUF and Ollama files are not supported.</p>
  <p>No model is downloaded here. <Link to="/guides/fine-tune-your-model">Read the local-model guide</Link>. Selecting a source or dataset does not scan, prepare or train.</p>
