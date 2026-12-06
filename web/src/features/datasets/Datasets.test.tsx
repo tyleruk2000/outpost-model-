@@ -334,6 +334,8 @@ it("offers the built-in sample directly without creating data until the learner 
   const requests = fakeFetch({ "/api/datasets": { body: [] } });
   renderAt("/datasets");
   await user.click(await screen.findByRole("button", { name: "Try the built-in sample" }));
+  // The pressed button is gone with the form open, so focus goes to the form's heading.
+  expect(screen.getByRole("heading", { name: "New dataset" })).toHaveFocus();
   expect(screen.getByLabelText("Name")).toHaveValue("My first dataset");
   expect(screen.getByLabelText("Source type")).toHaveValue("sample");
   expect(screen.getByText(/plain-English guide to being ready for emergencies at home/)).toBeVisible();
@@ -342,6 +344,7 @@ it("offers the built-in sample directly without creating data until the learner 
   expect(requests.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   await user.click(screen.getByRole("button", { name: "New dataset" }));
+  expect(screen.getByRole("heading", { name: "New dataset" })).toHaveFocus();
   expect(screen.getByLabelText("Name")).toHaveValue("");
   expect(screen.queryByRole("list", { name: "Sources in reading order" })).toBeNull();
 });

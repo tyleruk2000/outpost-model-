@@ -108,6 +108,8 @@ function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
 }
 
 function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
+  const pastedTitleId = useId();
+  const pastedTextId = useId();
   const needsMode = kind === "folder" || kind === "outpost" || kind === "export";
   const system = useQuery({ ...systemQuery, enabled: needsMode });
   const [folderReady, setFolderReady] = useState(false);
@@ -167,12 +169,12 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
       Once it is made into a dataset, its Overview shows the exact number of characters and where they were split.</p>}
     {kind === "text" && <>
       <Explained id="datasets.source.title">
-        {control => <label className="field"><span className="field__label">Title</span>
-          <input {...control} className="field__input" name="title" required maxLength={200} /></label>}
+        {control => <div className="field"><span className="field__label"><label htmlFor={pastedTitleId}>Title</label> (required)</span>
+          <input {...control} id={pastedTitleId} className="field__input" name="title" required maxLength={200} /></div>}
       </Explained>
       <Explained id="datasets.source.text">
-        {control => <label className="field"><span className="field__label">Text</span>
-          <textarea {...control} className="field__input" name="text" rows={5} required /></label>}
+        {control => <div className="field"><span className="field__label"><label htmlFor={pastedTextId}>Text</label> (required)</span>
+          <textarea {...control} id={pastedTextId} className="field__input" name="text" rows={5} required /></div>}
       </Explained>
     </>}
     {kind === "site" && <>
