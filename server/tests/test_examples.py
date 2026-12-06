@@ -250,6 +250,7 @@ def test_ngram_worked_example_counts_then_scores_held_back_targets(tmp_path):
 
 def test_ngram_export_reproduces_the_api_in_a_fresh_process(lab, tmp_path):
     import json
+    from shared_deletion import delete_item
     from test_ngram_service import finished, fit, inputs, stream
 
     settings = inputs(lab, private=True, train="é é é é", val="éééé", kind="bpe")
@@ -265,7 +266,7 @@ def test_ngram_export_reproduces_the_api_in_a_fresh_process(lab, tmp_path):
     response = lab.client.get(url + "/export")
     assert response.status_code == 200
     path.write_bytes(response.content)
-    assert lab.client.delete(url).status_code == 200
+    assert delete_item(lab.client, "ngram-model", model_id).status_code == 200
 
     args = ["--model", path, "--prompt-ids", *ids, "--candidate", 32, "--seed", 37,
             "--draws", 6, "--temperature", 0.8, "--top-k", 11, "--lab-data", lab.data_dir]
