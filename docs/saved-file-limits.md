@@ -111,7 +111,17 @@ These are the owner's decisions of 6 December 2026:
   its record; otherwise it keeps both and the panel offers **Finish the interrupted removal**. A full checkpoint's interrupted
   removal waits, with its file kept, until you choose **Check continued training** and
   then **Finish the interrupted removal**. If a file had only been moved aside, it is
-  put back and nothing is removed.
+  put back and nothing is removed. A file put back this way is kept for good: the
+  panel lists it as not recorded by the lab, and no limit removes it. The lab's record
+  of a file is its device, inode, length and modification and change times, with no
+  copy of its contents; moving a file back always changes its change time, so the lab
+  can no longer prove the bytes are the ones it saved. You can still delete the run.
+- **An empty staging folder.** A removal first makes a private folder named
+  `.retire-` followed by 32 letters and digits inside the run's folder, then writes its
+  record. If the lab stops between the two, that folder is left empty. When the lab
+  next starts in an enrolled data folder, it removes such a folder only if it is
+  empty, is the lab's own private folder directly inside a run's folder, and no record
+  names it. Anything else stays where it is.
 - The training lesson's run, Tiny laboratory runs, other kinds of model, archived runs and runs
   whose storage is moving cannot have a limit.
 
