@@ -200,8 +200,10 @@ test("fit, inspect and compare a count model on the same held-back IDs", async (
     expect(portable.header).toMatchObject({ id: model, order: 3, training_tokens: 1620, dataset_private: true });
     expect(portable.rows).toContainEqual([[1, 2], 809, [1, 809]]);
     await press(button("Delete model"));
-    await expect(button("Confirm deletion")).toBeFocused();
-    await page.keyboard.press("Enter");
+    // The shared deletion question: focus moves to it, and it lists the one file that goes.
+    await expect(main.getByRole("region", { name: "Delete this saved model?", exact: true })).toBeFocused();
+    await expect(main.getByText(`ngram/${model}.json`, { exact: true })).toBeVisible();
+    await press(button("Confirm deletion"));
     await expect(page).toHaveURL(/\/ngram$/);
     await expect(main.getByText("Saved model deleted.")).toBeVisible();
     await expect(main.getByRole("combobox", { name: "Saved model", exact: true })).toBeFocused();

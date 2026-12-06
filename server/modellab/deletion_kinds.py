@@ -600,3 +600,43 @@ def _snapshot_catalogue(state) -> list[dict]:
 
 
 register(replace(KINDS["notes-snapshot"], catalogue=_snapshot_catalogue))
+
+
+# ---------------------------------------------------------------- saved n-gram models
+# ngram/<id>.json (ngram/store.py): one file holding the count table and its tokeniser.
+# No saved record reads another model's file, so nothing else can depend on one. A fit,
+# a score or a read working on it holds it (`NgramService.in_use`).
+
+def _ngram_listing(state, model_id: str) -> list[Item]:
+    from modellab.ngram import store
+
+    try:
+        name = store._filename(model_id)
+        header = state.ngram.metadata(model_id)
+        words = "trigram" if header.get("order") == 3 else "bigram"
+        title = f"Saved n-gram model of “{header['dataset_name']}” ({words})"
+    except LabError as error:
+        if error.status == 404:
+            raise _unknown("n-gram model", model_id) from None
+        title = "Saved n-gram model (its header could not be read)"
+    except (KeyError, TypeError, AttributeError):
+        title = "Saved n-gram model (its header could not be read)"
+    return [Item("n-gram model", model_id, title, ("ngram", name))]
+
+
+def _ngram_working(state, model_id: str) -> str | None:
+    # Read without the service's lock: `confirm` holds it (`_ngram_lock`).
+    return "Work is running on this saved model" if state.ngram.in_use(model_id) else None
+
+
+def _ngram_lock(state, model_id: str):
+    return state.ngram.lock
+
+
+def _ngram_removed(state, items: list[Item]) -> None:
+    for item in items:
+        state.ngram.forget(item.id)
+
+
+register(Kind("ngram-model", "n-gram model", _ngram_listing, working=_ngram_working, lock=_ngram_lock,
+              removed=_ngram_removed, staging=(("ngram",),)))
