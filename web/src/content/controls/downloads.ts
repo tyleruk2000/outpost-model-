@@ -172,7 +172,7 @@ export const downloadsControls = {
     short: "Which of the Hub's splits (such as train or test) to download; it is not the lab's own training and validation split.",
     choices: [["A split", "Its Parquet files, all of them, are what Start downloads."]],
     defaultValue: "train",
-    defaultWhy: `${NO_REASON} Observed, not a reason: most Hub datasets have a train split.`,
+    defaultWhy: NO_REASON,
     range: "1 to 200 characters, a split the Hub lists for this configuration.",
     term: "Split",
     notMeasured: "A name, not an amount.",

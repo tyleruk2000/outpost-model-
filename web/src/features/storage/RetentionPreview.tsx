@@ -288,7 +288,7 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
           <FileList files={preview.unfinished_records ?? []} />
           <p>The saved files themselves are complete and the run opens and continues as before. While a marker is there the lab treats this run&apos;s
             storage as unfinished, so it previews no removals for it. Finishing checks that each save is still exactly the file its record describes,
-            then writes the record&apos;s last part and removes the marker. No saved file is removed, moved or changed.</p>
+            then writes its record again in full and removes the marker. No saved file is removed, moved or changed.</p>
           {enrolled && <div className="storage-actions">
             <Explained action="storage.retention.finish_records">
               {control => <button className="button button--small" type="button" {...control} disabled={loading}

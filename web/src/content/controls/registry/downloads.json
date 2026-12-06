@@ -181,7 +181,7 @@
     ]
    ],
    "defaultValue": "train",
-   "defaultWhy": "The code records no reason for this default. Observed, not a reason: most Hub datasets have a train split.",
+   "defaultWhy": "The code records no reason for this default.",
    "range": "1 to 200 characters, a split the Hub lists for this configuration.",
    "term": "Split",
    "notMeasured": "A name, not an amount.",

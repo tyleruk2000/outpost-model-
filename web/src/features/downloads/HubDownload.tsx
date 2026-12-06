@@ -66,8 +66,7 @@ export function HubDownload() {
 
   return <section className="dl-section dl-hub" aria-labelledby="dl-hub-heading">
     <h2 id="dl-hub-heading">Download a Hugging Face dataset</h2>
-    <p>The <GlossaryTerm term="Hugging Face Hub">Hugging Face Hub</GlossaryTerm> keeps public datasets, and converts most of them
-      to <GlossaryTerm term="Parquet">Parquet</GlossaryTerm> files, a column-by-column file format for tables. Name a dataset, one
+    <p>The <GlossaryTerm term="Hugging Face Hub">Hugging Face Hub</GlossaryTerm> keeps public datasets, and for many of them publishes a copy as <GlossaryTerm term="Parquet">Parquet</GlossaryTerm> files, a column-by-column file format for tables. Name a dataset, one
       of its configurations (a version or subset) and a split (such as train), then plan: the lab asks the Hub what the files
       are and how large, and shows the licence before anything is fetched. Nothing is sent until you press a button.</p>
     <form className="dl-settings dl-hub__fields" onSubmit={event => void planIt(event)}>

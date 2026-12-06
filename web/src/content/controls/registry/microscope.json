@@ -397,7 +397,7 @@
    "range": "1 to 8. Each step reads up to the model's own context, so after a full 128-token input a model with a longer context reads 129, 130 and so on. The server refuses a request whose steps add up to more than 600 million estimated multiply-adds, or whose record would pass 2 MiB.",
    "term": "Reply budget",
    "notMeasured": "No timing of generation was recorded.",
-   "source": "server/modellab/inspect/model_prompt_generation.py prepare (MAX_CONTEXT, MAX_MACS); server/modellab/inspect/model_prompt_types.py MAX_NEW_STEPS"
+   "source": "server/modellab/inspect/model_prompt_generation.py prepare (MAX_MACS), finish (MAX_GENERATION_BYTES); server/modellab/inspect/model_prompt_types.py MAX_NEW_STEPS"
   },
   "microscope.generate.seed": {
    "kind": "setting",

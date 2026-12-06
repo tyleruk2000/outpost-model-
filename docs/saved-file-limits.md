@@ -123,8 +123,8 @@ These are the owner's decisions of 6 December 2026:
   panel treats the run's storage as unfinished, so it previews no removals for it. The
   panel lists such saves under **A save's record was left unfinished** and offers
   **Finish the save records**. That checks each save is still exactly the file its
-  record describes (the same device, inode, length and times), then writes the
-  record's last part and removes the marker; a save that no longer matches keeps its
+  record describes (the same device, inode, length and times), then writes its
+  record again in full and removes the marker; a save that no longer matches keeps its
   marker. It never removes, moves or changes a saved file. It is a button, not a
   start-up step, so that you see which saves it names before anything is written.
 - **An empty staging folder.** A removal first makes a private folder named

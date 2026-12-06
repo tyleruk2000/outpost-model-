@@ -256,7 +256,7 @@
   "storage.retention.finish_records": {
    "kind": "action",
    "label": "Finish the save records",
-   "does": "For each save whose ownership record was left unfinished when the lab stopped, checks that the save is still exactly the file its record describes, then writes the record's last part and removes the marker. A save that no longer matches is left with its marker. No saved file is removed, moved or changed.",
+   "does": "For each save whose ownership record was left unfinished when the lab stopped, checks that the save is still exactly the file its record describes, then writes its record again in full and removes the marker. A save that no longer matches is left with its marker. No saved file is removed, moved or changed.",
    "undo": "Nothing to undo: it only completes the lab's own record of a save that already exists.",
    "connectsOut": false,
    "source": "server/modellab/training/retention_preview_routes.py finish_records; server/modellab/training/retention_publication.py reconcile_held"
