@@ -235,3 +235,8 @@
 }
 
 .tensor-selected-row { background-color: var(--surface-sunken); }
+
+.tensor-meaning {
+  margin: 0;
+  max-inline-size: 70ch;
+}

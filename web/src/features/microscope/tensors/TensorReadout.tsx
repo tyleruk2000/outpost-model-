@@ -30,6 +30,20 @@ function coordinates(result: TensorWindow, cell: Pick<HeatCell, "row" | "col">):
   return `Row ${result.window.row + cell.row}, column ${column}`;
 }
 
+/**
+ * What one selected number does in the model, for the matrices whose layout is fixed by the GPT build
+ * (server/modellab/model/gpt.py: nn.Embedding tables and nn.Linear weights, which are stored output × input).
+ */
+export function cellMeaning(result: TensorWindow, cell: Pick<HeatCell, "row" | "col">): string | undefined {
+  if (result.axes.length !== 2 || result.array !== "weight") return undefined;
+  const row = result.window.row + cell.row, column = result.window.column + cell.col;
+  const width = result.tensor.shape[1];
+  if (result.name === "tok_emb.weight") return `Row ${row} is the learned vector for token ID ${row}. Column ${column} is one of its ${width} features: the model reads this number whenever token ID ${row} is in the input.`;
+  if (result.name === "pos_emb.weight") return `Row ${row} is the learned vector added at input position ${row}, counted from 0. Column ${column} is one of its ${width} features.`;
+  if (/\.(qkv|proj|fc)\.weight$/.test(result.name)) return `This layer multiplies an input vector by this matrix. Row ${row} makes output value ${row}; column ${column} is the input feature it multiplies. So this number is how much input feature ${column} adds to output ${row}, before the bias is added.`;
+  return undefined;
+}
+
 export type TensorCell = Pick<HeatCell, "row" | "col">;
 type CellSelection = { selected: TensorCell; choose: (cell: TensorCell) => void };
 
@@ -159,6 +173,7 @@ export function TensorReadout({ result, initialCell, onCell }: { result: TensorW
       {b && <WindowHeatmap selected={selected} choose={choose} title={`B · saved step ${b.source.step}`} result={result} values={b.values} domain={common} revision={b.source.revision} />}
       {delta && differenceDomain && <WindowHeatmap selected={selected} choose={choose} title="Difference · B − A" result={result} values={delta.values} domain={differenceDomain} />}
     </div>
+    {cellMeaning(result, selected) && <p className="tensor-meaning" aria-live="polite"><strong>The selected number.</strong> {cellMeaning(result, selected)}</p>}
     {b && <p className="tensor-muted">B − A subtracts the value in A from B at the same coordinate. It shows the change between these
       saves and can cover several updates. A difference is unavailable when either value is non-finite.</p>}
     <WindowTable result={result} selected={selected} choose={choose} />

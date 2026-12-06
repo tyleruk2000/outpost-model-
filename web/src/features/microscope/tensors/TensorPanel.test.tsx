@@ -6,6 +6,7 @@ import { api } from "../../../api/client";
 import { fakeFetch, jsonResponse, type Routes } from "../../../test/fakes";
 import { MicroscopeSelectionContext, type MicroscopeSelectionPair } from "../selection";
 import { TensorPanel, type TensorWindowDraft } from "./TensorPanel";
+import { cellMeaning } from "./TensorReadout";
 import { expectEveryControlExplained } from "../../../test/explained";
 
 const base = "/api/model-tensors";
@@ -100,6 +101,7 @@ describe("saved tensor panel", () => {
     await user.click(within(table).getByRole("button", { name: "Select row 1, column 0" }));
     expect(within(screen.getByRole("region", { name: "A · saved step 0" })).getByRole("status")).toHaveTextContent("Row 1, column 0 = 2");
     expect(within(screen.getByRole("region", { name: "B · saved step 3" })).getByRole("status")).toHaveTextContent("Row 1, column 0 = 1");
+    expect(screen.getByText(/Row 1 is the learned vector for token ID 1\. Column 0 is one of its 2 features/)).toBeVisible();
     expect(within(table).getByRole("cell", { name: "-3" })).toBeVisible();
     expect(within(table).getAllByRole("columnheader").map(header => header.textContent))
       .toEqual(["Row", "Column", "A", "B", "B − A"]);
@@ -289,4 +291,19 @@ it("discards a finished export when the tensor deadline passed before its timer 
     link.mockRestore();
     vi.unstubAllGlobals();
   }
+});
+
+describe("selected tensor cell meaning", () => {
+  const window = (name: string, array: "weight" | "first_moment" = "weight") => ({
+    name, axes: ["row", "column"], array, window: { row: 2, column: 1, rows: 2, columns: 2 },
+    tensor: { name, shape: [8, 4], dtype: "float32", elements: 32, payload_bytes: 128, aliases: [], role: "" },
+  }) as unknown as Parameters<typeof cellMeaning>[0];
+  it("names the row and column of the embedding tables and linear weights from the GPT build", () => {
+    expect(cellMeaning(window("pos_emb.weight"), { row: 1, col: 0 })).toBe(
+      "Row 3 is the learned vector added at input position 3, counted from 0. Column 1 is one of its 4 features.");
+    expect(cellMeaning(window("blocks.0.mlp.fc.weight"), { row: 0, col: 1 })).toMatch(
+      /Row 2 makes output value 2; column 2 is the input feature it multiplies/);
+    expect(cellMeaning(window("blocks.0.ln_1.weight"), { row: 0, col: 0 })).toBeUndefined();
+    expect(cellMeaning(window("tok_emb.weight", "first_moment"), { row: 0, col: 0 })).toBeUndefined();
+  });
 });
