@@ -79,7 +79,7 @@ test("private authored training data requires consent and preserves the real mas
   expect(evidence.excerpt?.text).toBe(text.slice(0, 96));
   expect(evidence.mask.enabled).toBe(false);
   await expect(panel.getByText("Causal mask off · later inputs are also visible")).toBeVisible();
-  await expect(panel.getByText("Position 1 can read input positions 1–12.")).toBeVisible();
+  await expect(panel.getByText("Position 0 can read input positions 0–11.")).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`run=${run.id}&step=0&view=targets$`));
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain("Buoy seven");
   await consent.press("Space");
@@ -137,16 +137,16 @@ test("real saved steps show native shifted batches, a snapshot window and access
   await info.attach("Native batch comparison", { contentType: "application/json",
     body: JSON.stringify({ native, observed: next }, null, 2) });
   await expect(panel.getByRole("heading", { name: "Batch for update 1" })).toBeVisible();
-  const pos = panel.getByRole("button", { name: "Prediction at position 1", exact: true });
+  const pos = panel.getByRole("button", { name: "Prediction at position 0", exact: true });
   await pos.focus();
   await pos.press("ArrowRight");
-  await expect(panel.getByRole("button", { name: "Prediction at position 2", exact: true })).toBeFocused();
-  await expect(panel.getByText("Position 2 can read input positions 1–2.")).toBeVisible();
-  await panel.getByRole("button", { name: "Row 2", exact: true }).press("Enter");
-  await expect(panel.getByRole("button", { name: "Row 2", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Prediction at position 1", exact: true })).toBeFocused();
+  await expect(panel.getByText("Position 1 can read input positions 0–1.")).toBeVisible();
+  await panel.getByRole("button", { name: "Row 1", exact: true }).press("Enter");
+  await expect(panel.getByRole("button", { name: "Row 1", exact: true })).toHaveAttribute("aria-pressed", "true");
   await panel.getByRole("button", { name: "Next prediction" }).press("Enter");
   await panel.getByRole("button", { name: "Next prediction" }).press("Enter");
-  await expect(panel.getByText("Position 3 can read input positions 1–3.")).toBeVisible();
+  await expect(panel.getByText("Position 2 can read input positions 0–2.")).toBeVisible();
 
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });

@@ -4,6 +4,8 @@ import { visibleText } from "../../../components/TokenStrip";
 import { formatCount } from "../../../components/format";
 import type { TargetData, TargetPiece, TargetRow } from "./targetsApi";
 
+type NumberFrom = 0 | 1;
+
 function readable(piece: TargetPiece): string {
   if (piece.kind === "unknown") return "Unknown";
   if (piece.kind === "partial_utf8") return `Bytes ${piece.bytes_hex ?? ""}`;
@@ -21,7 +23,7 @@ function PieceBlock({ piece, variant, visible, selected }: {
   </span>;
 }
 
-function AccessMatrix({ mask }: { mask: TargetData["mask"] }) {
+function AccessMatrix({ mask, from }: { mask: TargetData["mask"]; from: NumberFrom }) {
   return <details className="targets-disclosure">
     <summary>Causal access matrix</summary>
     <p>Rows are prediction positions. Columns are input positions. A tick means the model can read that input.
@@ -30,9 +32,9 @@ function AccessMatrix({ mask }: { mask: TargetData["mask"] }) {
       <table className="targets-table">
         <caption>Input access by prediction position</caption>
         <thead><tr><th scope="col">Prediction</th>
-          {mask.positions.map(position => <th key={position} scope="col">{position + 1}</th>)}</tr></thead>
+          {mask.positions.map(position => <th key={position} scope="col">{position + from}</th>)}</tr></thead>
         <tbody>{mask.cells.map((cells, index) => <tr key={mask.positions[index]}>
-          <th scope="row">{mask.positions[index]! + 1}</th>
+          <th scope="row">{mask.positions[index]! + from}</th>
           {cells.map((allowed, column) => <td key={mask.positions[column]} data-allowed={allowed}>
             <span aria-label={allowed ? "Can read" : "Masked"}>{allowed ? "✓" : "×"}</span>
           </td>)}
@@ -42,13 +44,13 @@ function AccessMatrix({ mask }: { mask: TargetData["mask"] }) {
   </details>;
 }
 
-function NumericRows({ result }: { result: TargetData }) {
+function NumericRows({ result, from }: { result: TargetData; from: NumberFrom }) {
   const batch = result.mode === "next_batch";
   return <details className="targets-disclosure">
     <summary>Exact IDs and shapes</summary>
     <p>Each displayed X and Y array is {result.shown_shape[0]} × {result.shown_shape[1]}.
       {batch ? ` The full training arrays are ${result.saved_shape[0]} × ${result.saved_shape[1]}.` : ""}
-      {" "}Positions in the table start at 1. Split offsets start at 0.</p>
+      {" "}{from === 0 ? "Positions and offsets start at 0." : "Positions in the table start at 1. Split offsets start at 0."}</p>
     <div className="targets-scroll" role="region" aria-label="Scroll exact input and target IDs" tabIndex={0}>
       <table className="targets-table">
         <caption>Exact input and target IDs</caption>
@@ -57,8 +59,8 @@ function NumericRows({ result }: { result: TargetData }) {
           <th scope="col">Input X ID</th><th scope="col">Target Y ID</th><th scope="col">Expected piece</th></tr></thead>
         <tbody>{result.rows.flatMap((row, rowIndex) => row.inputs.map((id, column) =>
           <tr key={`${rowIndex}:${column}`}>
-            {batch && <td>{row.batch_row! + 1}</td>}
-            <th scope="row">{row.column + column + 1}</th>
+            {batch && <td>{row.batch_row! + from}</td>}
+            <th scope="row">{row.column + column + from}</th>
             {row.stream_start !== null && <td>{row.stream_start + row.column + column}</td>}
             <td>{id}</td><td>{row.targets[column]}</td><td><code>{readable(row.pieces[column + 1]!)}</code></td>
           </tr>,
@@ -68,7 +70,7 @@ function NumericRows({ result }: { result: TargetData }) {
   </details>;
 }
 
-function PredictionStrip({ row, mask, position, onPosition }: { row: TargetRow; mask: TargetData["mask"]; position?: number; onPosition?: (position: number) => void }) {
+function PredictionStrip({ row, mask, position, onPosition, from }: { row: TargetRow; mask: TargetData["mask"]; position?: number; onPosition?: (position: number) => void; from: NumberFrom }) {
   const [localSelected, setLocalSelected] = useState(0);
   const selected = position ?? localSelected;
   const setSelected = onPosition ?? setLocalSelected;
@@ -115,8 +117,8 @@ function PredictionStrip({ row, mask, position, onPosition }: { row: TargetRow; 
       <div className="targets-rail" role="group" aria-label="Prediction positions" onKeyDown={keys} ref={track}>
         {row.inputs.map((id, index) => <button key={`${index}:${id}`} className="targets-position" data-no-explain="selection"
           type="button" data-index={index} tabIndex={index === selected ? 0 : -1} aria-pressed={index === selected}
-          aria-label={`Prediction at position ${mask.positions[index]! + 1}`} onClick={() => setSelected(index)}>
-          <small>{mask.positions[index]! + 1}</small>
+          aria-label={`Prediction at position ${mask.positions[index]! + from}`} onClick={() => setSelected(index)}>
+          <small>{mask.positions[index]! + from}</small>
           <PieceBlock variant="input" piece={row.pieces[index]!} visible={mask.cells[selected]![index]} selected={index === selected} />
           <span className="targets-connector" aria-hidden="true">↓</span>
           <PieceBlock variant="target" piece={row.pieces[index + 1]!} selected={index === selected} />
@@ -124,9 +126,9 @@ function PredictionStrip({ row, mask, position, onPosition }: { row: TargetRow; 
       </div>
     </div>
     <div className="targets-expected" role="status" aria-live="polite">
-      <p>Position {query + 1} can read input {visible === 1 ? "position 1" : `positions 1–${visible}`}.</p>
+      <p>Position {query + from} can read input {visible === 1 ? `position ${from}` : `positions ${from}–${visible - 1 + from}`}.</p>
       {outside > 0 && <p>{outside} readable {outside === 1 ? "input is" : "inputs are"} outside this displayed window.</p>}
-      <p><strong>Expected next piece for position {query + 1}</strong> <code>{readable(expected)}</code> <small>ID {expected.id}</small></p>
+      <p><strong>Expected next piece for position {query + from}</strong> <code>{readable(expected)}</code> <small>ID {expected.id}</small></p>
     </div>
     <p className="targets-muted">␣ space · ↵ line break · ⇥ tab</p>
   </section>;
@@ -200,9 +202,12 @@ const explanations = {
   invalid_sampling: "The saved sampling settings could not produce a batch from this split.",
 } as const;
 
-export function TargetReadout({ result, selectWindow, row: controlledRow, onRow, position, onPosition }: {
+export function TargetReadout({ result, selectWindow, row: controlledRow, onRow, position, onPosition, numberFrom = 1 }: {
   result: TargetData; selectWindow: () => void; row?: number; onRow?: (row: number) => void; position?: number; onPosition?: (position: number) => void;
+  /** The Microscope counts positions and batch rows from 0, like its typed fields and the server. The Follow page counts from 1. */
+  numberFrom?: NumberFrom;
 }) {
+  const from = numberFrom;
   const [localRow, setLocalRow] = useState(0);
   const selectedRow = controlledRow ?? localRow;
   const setSelectedRow = onRow ?? setLocalRow;
@@ -225,14 +230,14 @@ export function TargetReadout({ result, selectWindow, row: controlledRow, onRow,
         </div>
         <div className="targets-controls" role="group" aria-label="Displayed batch rows">
           {result.rows.map((row, index) => <button type="button" className="button button--small" data-no-explain="selection" key={row.batch_row}
-            aria-pressed={index === selectedRow} onClick={() => setSelectedRow(index)}>Row {row.batch_row! + 1}</button>)}
+            aria-pressed={index === selectedRow} onClick={() => setSelectedRow(index)}>Row {row.batch_row! + from}</button>)}
         </div>
         <p className="targets-muted">Selected row starts at token offset {formatCount(active.stream_start!)}.
-          Displayed input positions {active.column + 1}–{active.column + active.inputs.length}.</p>
+          Displayed input positions {active.column + from}–{active.column + active.inputs.length - 1 + from}.</p>
       </div>}
-      <PredictionStrip key={selectedRow} row={active} mask={result.mask} position={position} onPosition={onPosition} />
-      <AccessMatrix mask={result.mask} />
-      <NumericRows result={result} />
+      <PredictionStrip key={selectedRow} row={active} mask={result.mask} position={position} onPosition={onPosition} from={from} />
+      <AccessMatrix mask={result.mask} from={from} />
+      <NumericRows result={result} from={from} />
       <details className="targets-disclosure">
         <summary>{result.mode === "excerpt" ? "Read the decoded example pieces" : "Read the decoded token stream"}</summary>
         <p>This display decodes the shown IDs, including the final target.
