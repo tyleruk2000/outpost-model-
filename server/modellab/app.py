@@ -29,6 +29,7 @@ from modellab.datasets import encoded, export_routes
 from modellab.datasets import routes as datasets_routes
 from modellab.datasets import sources, store
 from modellab.downloads import routes as downloads_routes
+from modellab.downloads import hub_routes as downloads_hub_routes
 from modellab.downloads import service as downloads
 from modellab.embeddings import development_routes, minilm_routes, routes as embeddings_routes
 from modellab.embeddings import export_routes as onnx_routes
@@ -446,6 +447,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(storage_routes.router)
     app.include_router(retention_preview_routes.router)
     app.include_router(locations.router)
+    app.include_router(downloads_hub_routes.router)  # before the routes with a download id
     app.include_router(downloads_routes.router)
     app.include_router(tasks.router)
     app.include_router(recorder_routes.router)

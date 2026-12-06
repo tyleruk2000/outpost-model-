@@ -706,6 +706,46 @@ def _checksums(dataset_id: str, revision: str, config: str, split: str, should_s
     return found
 
 
+def plan_split(dataset_id: str, config: str, split: str) -> dict:
+    """The Parquet files of one split, to download from the Downloads page (lab-52o): each
+    file's URL at the conversion's commit, its size and the SHA-256 the Hub publishes for
+    it, with the dataset's licence. Asks the Hub only; downloads nothing. A gated dataset
+    is refused before its files are listed, as `gather` refuses it."""
+    asked = checked_id(dataset_id)
+    config = _checked_name(config, "configuration")
+    split = _checked_name(split, "split")
+    info = dataset_info(asked)
+    dataset_id = _canonical_id(info, asked)
+    reason = _gated_reason(info)
+    if reason is not None:
+        raise LabError("hub_gated", f"{dataset_id} cannot be fetched. {reason}", f"See {page_url(dataset_id)}.", status=409)
+    script = _has_loading_script(info, dataset_id)
+    _check_choice(dataset_id, _splits(dataset_id, script), config, split)
+    try:
+        conversion: str | None = _conversion_revision(dataset_id)
+    except LabError:
+        conversion = None  # the files are then named by the branch, and their digests are not known
+    listing, partial = _parquet_listing(dataset_id, script, config=config)
+    files = [file for file in listing if file.get("config") == config and file.get("split") == split]
+    if not files:
+        raise LabError("hub_no_parquet", _no_conversion(dataset_id, script), "Choose another dataset.", status=409)
+    for file in files:
+        file["url"], file["commit"] = _at_revision(file["url"], dataset_id, conversion)
+    checksums = _checksums(dataset_id, conversion, config, split) if conversion else {}
+    planned = []
+    for index, file in enumerate(files):
+        path = unquote(urlsplit(file["url"]).path)
+        planned.append({"url": file["url"], "file_name": safe_file_name(f"{dataset_id.replace('/', '-')}-{config}-{split}-{index:04d}.parquet", "hub"),
+                        "bytes": file["size"], "sha256": checksums.get(path)})  # fmt: skip
+    licence = _licence(info)
+    return {
+        "dataset_id": dataset_id, "renamed_from": asked if dataset_id != asked else None, "config": config, "split": split,
+        "url": page_url(dataset_id), "revision": conversion, "licence": licence,
+        "licence_note": None if licence else "The dataset's card states no licence.", "partial": partial,
+        "files": planned, "total_bytes": sum(file["bytes"] for file in planned),
+    }  # fmt: skip
+
+
 def _download_needed(dataset_id: str, source, files: list[dict], confirmed: int | None = None) -> LabError:
     total = sum(file["size"] for file in files)
     if confirmed is not None:
