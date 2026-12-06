@@ -97,10 +97,11 @@ export function EditionPanel({ edition, previous, canPublish, onDraft, onPublish
       {datasetId ? <Explained action="knowledge.note.preview_imported">
         {control => <button {...control} className="button" disabled={!!action.busy || (!!selected?.private && !consent) || !selected}
           onClick={() => void preview()}>Preview imported edition</button>}
-      </Explained> : <Explained action="knowledge.note.preview">
+      </Explained> : <><p className="section__note">Importing makes a new public dataset from these lesson notes. It stays in Datasets, with the rest of your datasets, until you delete it there.</p>
+      <Explained action="knowledge.note.preview">
         {control => <button {...control} className="button" disabled={!!action.busy}
           onClick={() => void preview()}>Import lesson notes and preview</button>}
-      </Explained>}
+      </Explained></>}
     </>}
     {draft && <>
       <p>Draft dataset <code>{draft.dataset.id}</code> · {draft.totals.records} source records · {draft.totals.chunks} searchable passages.

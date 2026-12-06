@@ -887,7 +887,7 @@ export const knowledgeControls = {
     kind: "setting",
     label: "I agree to save the local search and answer evidence and send selected text to this local Ollama when I generate.",
     short: "Agreement to save this arm's search and answers in the lab and to pass the question and found passages to Ollama on the lab computer.",
-    choices: [["Ticked", "Search, preview and generate can run."], ["Not ticked", "None of them can run, even for public notes."]],
+    choices: [["Ticked", "Search, preview and generate can run."], ["Not ticked", "None of them can run, even for public notes, because the lab marks every saved answer attempt private (server/modellab/knowledge/workflow.py): a question and its generated replies may contain private information."]],
     defaultValue: "Not ticked",
     defaultWhy: `${NO_REASON} Observed, not a reason: every arm of this lesson starts with it unticked.`,
     range: "On or off for this arm. Changing it clears the input preview.",

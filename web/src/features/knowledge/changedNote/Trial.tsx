@@ -112,6 +112,8 @@ export function Trial({ label, snapshot, model, asked, onFinish }: {
       {control => <label className="kb-check"><input {...control} type="checkbox" checked={consent} disabled={locked} onChange={agree} />
         I agree to use any private source or model in this arm and save its local search and answer evidence.</label>}
     </Explained>}
+    {/* server/modellab/knowledge/workflow.py marks every answer preview private ("Saved questions and generated replies may contain private information."). */}
+    {model.kind !== "ollama" && <p className="section__note">This is needed even for public notes: the lab marks every saved answer attempt private, because a question and the replies generated from it may contain private information.</p>}
     {!search && (label === "Stale index" ? <Explained action="knowledge.note.search_old">
       {control => <button {...control} className="button button--primary" disabled={locked || !consent} onClick={() => void runSearch()}>Search the old snapshot</button>}
     </Explained> : <Explained action="knowledge.note.search">

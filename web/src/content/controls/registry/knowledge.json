@@ -1077,7 +1077,7 @@
     ],
     [
      "Not ticked",
-     "None of them can run, even for public notes."
+     "None of them can run, even for public notes, because the lab marks every saved answer attempt private (server/modellab/knowledge/workflow.py): a question and its generated replies may contain private information."
     ]
    ],
    "defaultValue": "Not ticked",

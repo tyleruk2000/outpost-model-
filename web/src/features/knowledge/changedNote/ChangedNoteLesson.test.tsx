@@ -57,6 +57,8 @@ function fakeLab() {
 const click = async (name: string) => fireEvent.click(await screen.findByRole("button",{name}));
 async function trial(label: string, generate: boolean) {
   const region = within(await screen.findByRole("region",{ name:label }));
+  // The box is needed even for these public notes, and the arm says why.
+  expect(region.getByText("This is needed even for public notes: the lab marks every saved answer attempt private, because a question and the replies generated from it may contain private information.")).toBeVisible();
   fireEvent.click(region.getByRole("checkbox"));
   fireEvent.click(region.getByRole("button",{name:label === "Stale index" ? "Search the old snapshot" : "Search this snapshot"}));
   if (generate) {
@@ -72,6 +74,7 @@ it("keeps the original publication through a failed refresh and saves distinct s
   const {calls,sources} = fakeLab();
   renderWithApp(<ChangedNoteLesson />);
   expect(calls.mock.calls.filter(([,init])=>init?.method === "POST")).toHaveLength(0);
+  expect(await screen.findByText("Importing makes a new public dataset from these lesson notes. It stays in Datasets, with the rest of your datasets, until you delete it there.")).toBeVisible();
   await click("Import lesson notes and preview"); await click("Publish original edition");
   await screen.findByRole("option",{name:/Practice/});
   fireEvent.change(await screen.findByLabelText("Answer model run"),{target:{value:model.run_id}});
