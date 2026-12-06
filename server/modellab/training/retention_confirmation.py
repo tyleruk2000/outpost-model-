@@ -167,9 +167,12 @@ def claim(data_dir, run_id: str, token: str):
     if not isinstance(token, str) or not _TOKEN.fullmatch(token):
         raise _changed()
     with _pending_lock:
-        proposal = _active_proposals(host, monotonic()).pop(token, None)
-    if proposal is None or proposal.run_id != run_id:
-        raise _changed()
+        active = _active_proposals(host, monotonic())
+        proposal = active.get(token)
+        # A token sent for another run is refused without using it up.
+        if proposal is None or proposal.run_id != run_id:
+            raise _changed()
+        del active[token]
     # The caller holds the worker guard. Keep the current exact plan and its
     # independent-reader fence for the entire eventual policy operation.
     with host.exclusive(), storage.transfer_lock:

@@ -195,3 +195,14 @@ def test_a_full_disk_stops_with_a_truthful_recoverable_state(managed_root, tmp_p
         assert retention_retire.pending(managed_root, run_id)
         _, again = retention_confirmation.propose(managed_root, run_id, POLICY)
         refused_untouched(worker, managed_root, run_id, again, "retention_retirement_pending")
+
+
+def test_a_token_sent_for_another_run_is_not_used_up(managed_root, tmp_path):
+    with finished_run(managed_root, tmp_path) as (lab, worker, run_id, local, owner):
+        _, token = retention_confirmation.propose(managed_root, run_id, POLICY)
+        with pytest.raises(LabError) as problem:
+            with retention_confirmation.claim(managed_root, "another-run", token):
+                pytest.fail("A token was claimed for another run.")
+        assert problem.value.code == "retention_confirmation_changed"
+        outcome = retention_apply.apply(worker, run_id, token)
+        assert outcome.stopped is None and len(outcome.removed) == 2
