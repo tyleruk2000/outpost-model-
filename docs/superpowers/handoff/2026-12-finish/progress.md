@@ -88,6 +88,7 @@ Asked once, answered by the owner in the session.
 | --- | --- |
 | Section 3 build order | Thinking models; Outpost chat through the lab; data sources and one format; engineering patterns tab; agents lab; models that are not neural networks; notes against retrieval; Hub models and the model tree; browser agent last. |
 | A second local Ollama model | Yes; the agent chooses one small model with a permissive licence and records its licence and size here before pulling. |
+| Second local Ollama model chosen | `qwen3:1.7b`: licence Apache License 2.0 (read on https://ollama.com/library/qwen3:1.7b, 6 December 2026), download 1.4 GB (Q4_K_M) per that page. Chosen because it is the same Qwen3 family as `qwen3:0.6b`, with the same tokeniser and chat template, so a comparison changes model size and little else, and the lab's token counts apply to both; it offers tools and thinking, as Outpost uses. `lfm3:1.7b`, which the design suggested, exists but is under the LFM Open License v1.0, not a plain permissive licence. |
 | Hosted API (for example Claude) in any lab feature | No. Everything stays local. |
 | Gated Hub models | A read token typed for one download, held in memory only; licence and access terms shown first. |
 | NAS timing lesson | The lab writes only inside a lab-owned folder on the NAS location the owner picks. |
