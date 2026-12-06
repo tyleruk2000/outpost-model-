@@ -35,6 +35,7 @@ export interface NavItem {
 
 export const navItems: NavItem[] = [
   { path: "/start", label: "Start here", group: "start", utility: true },
+  { path: "/courses", label: "Courses", group: "start", utility: true, relatedPaths: ["/courses/:courseId", "/courses/:courseId/*"] },
   { path: "/learn", label: "Learning path", group: "start", utility: true, relatedPaths: ["/learn/*"] },
   { path: "/tiny-laboratory", label: "Tiny laboratory", group: "start", utility: true },
   { path: "/guides", label: "Guides", group: "start", utility: true, relatedPaths: ["/guides/:slug", "/guides/source/*"] },

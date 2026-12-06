@@ -201,7 +201,26 @@
       {
        "id": "checklist",
        "kind": "read",
-       "check": null
+       "check": null,
+       "checklist": [
+        {
+         "name": "dataset_ready",
+         "params": {}
+        },
+        {
+         "name": "tokeniser_ready",
+         "params": {
+          "type": "bpe",
+          "vocab_size": 300
+         }
+        },
+        {
+         "name": "run_finished",
+         "params": {
+          "min_steps": 24
+         }
+        }
+       ]
       },
       {
        "id": "train-own",

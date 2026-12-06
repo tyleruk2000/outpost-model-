@@ -46,11 +46,20 @@ def test_the_manifest_names_three_courses_with_unique_ids_and_only_registered_ch
                     checks.CHECKS[step["check"]["name"]].validate(step["check"]["params"])
                 else:
                     assert step.get("check") is None
+                for ref in step.get("checklist", []):
+                    assert ref["name"] in checks.CHECKS, ref
+                    checks.CHECKS[ref["name"]].validate(ref["params"])
 
 
-def test_every_registered_check_is_tested_here():
-    # Each check has its own test below; this list must name them all.
-    assert set(checks.CHECKS) == TESTED_CHECKS
+def test_every_registered_check_is_tested():
+    # Each check has its own test in a test_courses*.py module, which names it in its TESTED_CHECKS.
+    import importlib
+    from pathlib import Path
+
+    tested = set()
+    for path in sorted(Path(__file__).parent.glob("test_courses*.py")):
+        tested |= getattr(importlib.import_module(path.stem), "TESTED_CHECKS", set())
+    assert set(checks.CHECKS) == tested
 
 
 def test_every_fact_an_authored_answer_relies_on_matches_the_code():
@@ -171,6 +180,20 @@ def test_a_doit_is_done_only_when_the_server_check_passes(lab):
     checked = lab.client.post(f"/api/courses/{course}/{lesson}/{step}/check").json()
     assert checked["passed"] is True
     assert post(lab, course, lesson, step, "done").json()["steps"][f"{lesson}/{step}"]["done"] is True
+
+
+def test_a_checklist_line_is_checked_by_its_index(lab):
+    for course in manifest.courses():
+        for lesson in course["lessons"]:
+            for step in lesson["steps"]:
+                if step.get("checklist"):
+                    url = f"/api/courses/{course['id']}/{lesson['id']}/{step['id']}/check"
+                    first = lab.client.post(url + "?item=0").json()
+                    assert first["passed"] is False and first["says"]
+                    assert lab.client.post(url + f"?item={len(step['checklist'])}").status_code == 422
+                    assert lab.client.post(url).status_code == 422
+                    return
+    raise AssertionError("no checklist step")
 
 
 def test_a_damaged_progress_file_is_reported_not_overwritten(lab):

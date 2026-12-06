@@ -9,4 +9,4 @@ export function courseById(id: string | undefined): Course | undefined {
 }
 
 /** The course the start screen and the first-steps strip follow. */
-export const FIRST_COURSE = writesCourse;
+export const FIRST_COURSE: Course = writesCourse;

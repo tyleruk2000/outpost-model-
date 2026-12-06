@@ -1,0 +1,568 @@
+/* Courses: the catalogue, a course's lessons, and a lesson's one step per screen. Tokens only. */
+
+.course-list,
+.course-lessons,
+.course-end__list,
+.course-marks,
+.course-checklist,
+.course-continue__results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4);
+}
+
+.course-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  overflow-wrap: anywhere;
+}
+
+.course-card h2 {
+  font-size: var(--text-lg);
+}
+
+.course-card__number,
+.course-card__progress,
+.course-note,
+.course-step__position {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.course-note {
+  max-inline-size: var(--measure);
+}
+
+.course-card__bar {
+  inline-size: 100%;
+  block-size: var(--space-2);
+  accent-color: var(--section-accent);
+}
+
+.course-card__actions,
+.course-end__actions,
+.course-exercise__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* A course's lessons: a numbered row each, Done, Next, Started or Later in words. */
+.course-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.course-section h2 {
+  font-size: var(--text-lg);
+}
+
+.course-lessons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-inline-size: calc(var(--measure) + var(--space-8));
+}
+
+.course-lesson-row {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  min-inline-size: 0;
+}
+
+.course-lesson-row[data-state="next"] {
+  border-color: var(--section-accent);
+  background: var(--surface-selected);
+}
+
+.course-lesson-row__number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  border: var(--line-width) solid var(--line-control);
+  border-radius: var(--radius-round);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.course-lesson-row[data-state="done"] .course-lesson-row__number {
+  border-color: var(--status-ok);
+  background: var(--status-ok-wash);
+  color: var(--status-ok-ink);
+}
+
+.course-lesson-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.course-lesson-row__state,
+.course-lesson-row__line {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.course-lesson-row[data-state="done"] .course-lesson-row__state {
+  color: var(--status-ok-ink);
+}
+
+/* A lesson: the step marks, then one step. */
+.course-lesson {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-inline-size: calc(var(--measure) + var(--space-8));
+}
+
+.course-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.course-marks__mark {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--target-min);
+  block-size: var(--target-min);
+  border: var(--line-width) solid var(--line-control);
+  border-radius: var(--radius-round);
+  background: var(--surface-panel);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.course-marks__mark[data-state="done"] {
+  border-color: var(--status-ok);
+  background: var(--status-ok-wash);
+  color: var(--status-ok-ink);
+}
+
+.course-marks__mark[data-state="current"] {
+  border-color: var(--section-accent);
+  border-width: var(--focus-width);
+  background: var(--surface-selected);
+  color: var(--accent-ink);
+  font-weight: var(--weight-bold);
+}
+
+.course-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.course-step__position {
+  margin: 0;
+}
+
+.course-step__done {
+  color: var(--status-ok-ink);
+}
+
+.course-step__title {
+  font-size: var(--text-xl);
+}
+
+.course-step__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-lg);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+
+.course-step__text p {
+  margin: 0;
+}
+
+.course-step__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+/* Widgets. */
+.course-widget {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.course-widget figcaption,
+.course-widget__note,
+.course-feedback__source,
+.course-exercise__note,
+.course-exercise__how {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.course-characters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-characters__piece {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-inline-size: var(--space-6);
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-width) solid var(--token-border);
+  border-radius: var(--radius-sm);
+  background: var(--token-tint-a);
+  font-family: var(--font-mono);
+}
+
+.course-characters__piece:nth-child(even) {
+  background: var(--token-tint-b);
+}
+
+.course-characters__piece[data-space="true"] {
+  border-style: dashed;
+}
+
+.course-characters__name {
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+}
+
+.course-token {
+  font-family: var(--font-mono);
+  white-space: pre;
+}
+
+.course-odds__temperatures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.course-facts {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.course-facts div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.course-facts dt {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.course-facts dd {
+  margin: 0;
+}
+
+.course-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.course-checklist__item {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  overflow-wrap: anywhere;
+}
+
+.course-checklist__item[data-state="done"] .course-checklist__mark,
+.course-checklist__item[data-state="done"] .course-checklist__state {
+  color: var(--status-ok-ink);
+}
+
+.course-continue__results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.course-continue__results li {
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  overflow-wrap: anywhere;
+}
+
+.course-continue__label {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.course-continue__text {
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+}
+
+.course-continue__new {
+  background: var(--section-wash);
+  color: var(--ink-1);
+}
+
+/* Exercises: options as buttons that stay pressed, then Check, then feedback. */
+.course-exercise {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.course-exercise__prompt {
+  margin: 0;
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.course-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.course-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-block-size: var(--target-min);
+  padding: var(--space-2) var(--space-4);
+  border: var(--line-width) solid var(--line-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  color: var(--ink-1);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.course-option:hover {
+  background: var(--surface-hover);
+}
+
+.course-option[aria-pressed="true"] {
+  border-color: var(--section-accent);
+  background: var(--surface-selected);
+  color: var(--accent-ink);
+  font-weight: var(--weight-bold);
+}
+
+.course-option:disabled {
+  cursor: default;
+}
+
+.course-option__box {
+  flex: none;
+}
+
+.course-order {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-order__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.course-order__number {
+  flex: none;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.course-order__text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.course-order__place {
+  color: var(--status-ok-ink);
+  font-size: var(--text-sm);
+}
+
+.course-order__moves {
+  flex: none;
+  display: flex;
+  gap: var(--space-1);
+}
+
+.course-fill__row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.course-fill__input {
+  inline-size: min(100%, 14rem);
+}
+
+.course-fill__unit {
+  color: var(--ink-2);
+}
+
+.course-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.course-hint__text {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.course-missing {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) dashed var(--line-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+/* Feedback: a word and a mark that say right or not, then why. Never colour alone. */
+.course-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--line-width) solid var(--status-info);
+  border-radius: var(--radius-md);
+  background: var(--status-info-wash);
+  overflow-wrap: anywhere;
+}
+
+.course-feedback[data-verdict="right"] {
+  border-color: var(--status-ok);
+  background: var(--status-ok-wash);
+}
+
+.course-feedback[data-verdict="wrong"] {
+  border-color: var(--status-warn);
+  background: var(--status-warn-wash);
+}
+
+.course-feedback__title {
+  margin: 0;
+  font-weight: var(--weight-bold);
+}
+
+.course-feedback[data-verdict="right"] .course-feedback__title {
+  color: var(--status-ok-ink);
+}
+
+.course-feedback[data-verdict="wrong"] .course-feedback__title {
+  color: var(--status-warn-ink);
+}
+
+.course-feedback__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.course-feedback__body p {
+  margin: 0;
+}
+
+.course-feedback__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+.course-feedback__save {
+  margin: 0;
+  color: var(--status-danger-ink);
+}
+
+/* The end of a lesson. */
+.course-end {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--section-line);
+  border-radius: var(--radius-md);
+  background: var(--section-surface);
+}
+
+.course-end h2 {
+  font-size: var(--text-xl);
+}
+
+.course-end h3 {
+  font-size: var(--text-lg);
+}
+
+.course-end__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-5);
+  list-style: disc;
+}

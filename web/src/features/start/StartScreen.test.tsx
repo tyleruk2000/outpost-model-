@@ -10,6 +10,17 @@ import { fakeEventSource, fakeFetch, type Routes } from "../../test/fakes";
 import { testQueryClient } from "../../test/render";
 import { expectEveryControlExplained } from "../../test/explained";
 import { journeySteps, visitFor } from "./journey";
+import { FIRST_COURSE } from "../../content/courses";
+import { lessonsOf } from "../../content/courses/types";
+
+/** Course progress with every step of the first `lessons` lessons done, last on the last of them. */
+function progressThrough(lessons: number) {
+  const done = lessonsOf(FIRST_COURSE).slice(0, lessons).map(({ lesson }) => lesson);
+  const steps = Object.fromEntries(done.flatMap(lesson => lesson.steps.map(step => [`${lesson.id}/${step.id}`, { done: true, missed: false, at: CREATED }])));
+  const last = done.at(-1);
+  return { courses: { [FIRST_COURSE.id]: { course: FIRST_COURSE.id, steps, updated_at: last ? CREATED : null,
+    last: last ? { lesson: last.id, step: last.steps.at(-1)!.id, at: CREATED } : null } } };
+}
 
 const CREATED = "2026-12-06T10:00:00+00:00";
 const dataset: DatasetInfo = {
@@ -26,8 +37,9 @@ const run = {
 
 const never = () => new Promise<Response>(() => undefined);
 
-function open(path: string, lab: { datasets?: unknown; tokenisers?: unknown; runs?: unknown } = {}, extra: Routes = {}) {
+function open(path: string, lab: { datasets?: unknown; tokenisers?: unknown; runs?: unknown; progress?: unknown } = {}, extra: Routes = {}) {
   fakeFetch({
+    "/api/courses/progress": { body: lab.progress ?? progressThrough(0) },
     "/api/system": { body: { device: "cpu", devices: ["cpu"], threads: 1, torch_version: "2", data_dir: "/tmp/lab", machine: "here" } },
     "/api/datasets": { body: lab.datasets ?? [] },
     "/api/tokenisers": { body: lab.tokenisers ?? [] },
@@ -46,15 +58,20 @@ beforeEach(() => {
 });
 
 describe("the front door", () => {
-  it("opens the start screen at / while the lab is empty, with one start action", async () => {
+  it("opens the start screen at / while the lab is empty, with one start action: the guided course", async () => {
     const router = open("/");
     expect(await screen.findByRole("heading", { name: "Start here", level: 1 })).toBeVisible();
     expect(router.state.location.pathname).toBe("/start");
     const main = screen.getByRole("main");
-    expect(within(main).getAllByRole("link", { name: "Start here" })).toHaveLength(1);
-    expect(within(main).getByRole("link", { name: "Start here" })).toHaveAttribute("href", "/datasets?new=sample");
+    await within(main).findByRole("link", { name: "Take the guided course" });
+    expect(within(main).getAllByRole("link", { name: "Take the guided course" })).toHaveLength(1);
+    expect(within(main).getByRole("link", { name: "Take the guided course" })).toHaveAttribute("href", "/courses/how-a-language-model-writes/text-to-tokens");
+    expect(main.querySelectorAll(".button--primary")).toHaveLength(1);
     expect(within(main).getByRole("heading", { name: "Your first step" })).toBeVisible();
+    // Six lessons: the first is next, the other five later; the six first things are listed under their lessons.
     expect(within(main).getAllByText("Later")).toHaveLength(5);
+    expect(within(main).getAllByText("Next")).toHaveLength(1);
+    expect(within(main).getAllByText(/not yet/)).toHaveLength(6);
     expectEveryControlExplained();
     await expectGlossaryAtFirstUseSoon();
   });
@@ -69,28 +86,42 @@ describe("the front door", () => {
     expect(await screen.findByText("Reading what the lab holds…")).toBeVisible();
   });
 
+  it("says what went wrong when the course progress cannot be read", async () => {
+    open("/start", {}, { "/api/courses/progress": { status: 409, body: { error: { code: "course_progress_damaged", message: "The saved progress could not be read." } } } });
+    expect(await screen.findByText("The saved progress could not be read.")).toBeVisible();
+  });
+
   it("says what went wrong when a list fails", async () => {
     open("/start", {}, { "/api/runs": { status: 500, body: { error: { code: "server_error", message: "The runs list failed." } } } });
     expect(await screen.findByText("The runs list failed.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 
-  it("names the next step from what the lab holds and follows the learner with a strip", async () => {
+  it("continues the course where the learner left off, marks what the lab holds, and follows the learner with a strip", async () => {
     const user = userEvent.setup();
-    const router = open("/start", { datasets: [dataset], tokenisers: [tokeniser] });
+    const router = open("/start", { datasets: [dataset], tokenisers: [tokeniser], progress: progressThrough(2) });
     const main = screen.getByRole("main");
-    expect(await within(main).findByRole("heading", { name: "Step 3 of 6: train your first model" })).toBeVisible();
-    expect(within(main).getByRole("link", { name: "Open the short training experiment" })).toHaveAttribute("href", "/train/lesson");
+    expect(await within(main).findByRole("heading", { name: "Carry on with the guided course" })).toBeVisible();
+    expect(within(main).getByRole("link", { name: "Continue: Guessing the next token, step 1" })).toHaveAttribute("href", "/courses/how-a-language-model-writes/next-token");
     expect(within(main).getAllByText("Done")).toHaveLength(2);
-    // The strip is not shown on the start screen itself, which lists every step.
-    expect(screen.queryByRole("navigation", { name: "First steps" })).toBeNull();
+    // The dataset and tokeniser the lab holds are marked done under the lesson that makes them.
+    expect(within(main).getAllByRole("link", { name: "done, open it" })).toHaveLength(2);
+    // The strip is not shown on the start screen itself, which lists every lesson.
+    expect(screen.queryByRole("navigation", { name: "Guided course" })).toBeNull();
     await user.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Tokenisers" }));
-    const strip = await screen.findByRole("navigation", { name: "First steps" });
-    expect(strip).toHaveTextContent("Step 3 of 6");
-    expect(within(strip).getByRole("link", { name: "Open the short training experiment" })).toHaveAttribute("href", "/train/lesson");
+    const strip = await screen.findByRole("navigation", { name: "Guided course" });
+    expect(strip).toHaveTextContent("Guided course, lesson 3 of 6: (2 finished)Guessing the next token. Next: Back to the lesson, step 1");
+    expect(within(strip).getByRole("link", { name: "Back to the lesson, step 1" })).toHaveAttribute("href", "/courses/how-a-language-model-writes/next-token");
     await user.click(within(strip).getByRole("button", { name: "Hide steps" }));
-    expect(screen.queryByRole("navigation", { name: "First steps" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Guided course" })).toBeNull();
     expect(router.state.location.pathname).toBe("/tokenisers");
+  });
+
+  it("says when the guided course is finished and points to the next course", async () => {
+    open("/start", { datasets: [dataset], tokenisers: [tokeniser], progress: progressThrough(6) });
+    const main = screen.getByRole("main");
+    expect(await within(main).findByRole("heading", { name: "Guided course finished" })).toBeVisible();
+    expect(within(main).getByRole("link", { name: "Choose the next course" })).toHaveAttribute("href", "/courses");
   });
 });
 

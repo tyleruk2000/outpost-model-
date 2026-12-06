@@ -28,7 +28,8 @@ export function stepStrings(step: Step): StepString[] {
   return strings;
 }
 
-const COMMON: Terms = FIRST_USE_TERMS.flatMap(({ term, words }) => words.map(word => [word, term] as const));
+/** Every first-use word with its glossary entry, for course text shown outside a step (lesson summaries). */
+export const COMMON: Terms = FIRST_USE_TERMS.flatMap(({ term, words }) => words.map(word => [word, term] as const));
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const wholeWord = (word: string) => new RegExp(`(?<![\\p{L}\\p{N}_-])${escape(word)}(?![\\p{L}\\p{N}_-])`, "iu");
 

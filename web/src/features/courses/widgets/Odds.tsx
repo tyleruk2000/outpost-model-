@@ -1,0 +1,56 @@
+/**
+ * The newest run's next-token chances after a prompt, as bars: the model's own chances
+ * (`odds.raw`), or, at another temperature, the chances the lab would pick from
+ * (`odds.adjusted`), from `POST /api/inspect` on the run's latest saved step.
+ */
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import type { Candidate, RunInfo } from "../../../api/types";
+import { BarList } from "../../../components/BarList";
+import { ErrorState, Loading } from "../../../components/StateViews";
+import { odds } from "../labData";
+
+/** A token's text as a learner can read it: quoted, with a new line shown as ↵. */
+export const shownToken = (text: string) => `“${text.replace(/\n/g, "↵")}”`;
+
+export const percent = (value: number) => value >= 0.1 ? `${(value * 100).toFixed(1)}%` : value >= 0.001 ? `${(value * 100).toFixed(2)}%` : `${(value * 100).toPrecision(2)}%`;
+
+/** Which saved step of the run the lab reads: its latest. */
+export function savedAt(run: RunInfo): string {
+  const saved = (run.steps_available ?? run.checkpoints).at(-1);
+  return saved === undefined ? "" : `From your newest run, as saved after update ${saved.toLocaleString("en-GB")}.`;
+}
+
+export function oddsQuery(run: RunInfo, prompt: string, temperature: number) {
+  return {
+    queryKey: ["courses", "odds", run.id, run.step, prompt, temperature] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => odds(run, prompt, temperature, signal),
+    staleTime: Infinity,
+    retry: false,
+  };
+}
+
+/** Candidates at temperature 1 are the model's own chances; at any other temperature, the reshaped ones. */
+export const chancesAt = (result: { odds?: { raw: Candidate[]; adjusted: Candidate[] } }, temperature: number) =>
+  (temperature === 1 ? result.odds?.raw : result.odds?.adjusted) ?? [];
+
+export function OddsBars({ candidates, count = 10, label }: { candidates: Candidate[]; count?: number; label: string }) {
+  return <BarList label={label} max={1} format={percent}
+    items={candidates.slice(0, count).map(candidate => ({ key: candidate.id, label: <span className="course-token">{shownToken(candidate.text)}</span>, value: candidate.prob }))} />;
+}
+
+export function OddsWidget({ run, prompt, temperatures }: { run: RunInfo; prompt: string; temperatures?: readonly number[] }) {
+  const [temperature, setTemperature] = useState(temperatures?.includes(1) ? 1 : temperatures?.[0] ?? 1);
+  const result = useQuery(oddsQuery(run, prompt, temperature));
+  return <figure className="course-widget course-odds">
+    <figcaption>Your model's ten likeliest next tokens after {shownToken(prompt)}{temperatures ? `, at temperature ${temperature}` : ""}.
+      {" "}{savedAt(run)}</figcaption>
+    {temperatures && <div className="course-odds__temperatures" role="group" aria-label="Temperature">
+      {temperatures.map(value => <button key={value} type="button" className="button button--small" data-no-explain="view"
+        aria-pressed={value === temperature} onClick={() => setTemperature(value)}>{value}</button>)}
+    </div>}
+    {result.isPending ? <Loading label="Asking your model" /> : result.isError ? <ErrorState error={result.error} retry={() => void result.refetch()} />
+      : <OddsBars candidates={chancesAt(result.data, temperature)} label={`Next-token chances at temperature ${temperature}`} />}
+    {result.data && <p className="course-widget__note">The bars show 10 of {result.data.arch.vocab_size.toLocaleString("en-GB")} chances; all of them add up to 1.</p>}
+  </figure>;
+}

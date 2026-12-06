@@ -18,7 +18,8 @@ export function courseManifest() {
       steps: lesson.steps.map(step => {
         for (const fact of step.facts ?? []) facts.add(fact);
         if (step.exercise?.kind === "fill" && step.exercise.answer.kind === "number" && step.exercise.answer.fact) facts.add(step.exercise.answer.fact);
-        return { id: step.id, kind: stepKind(step), check: step.exercise?.kind === "doit" ? step.exercise.check : null };
+        const checklist = step.widget?.kind === "checklist" ? { checklist: step.widget.items.map(item => item.check) } : {};
+        return { id: step.id, kind: stepKind(step), check: step.exercise?.kind === "doit" ? step.exercise.check : null, ...checklist };
       }),
     })),
   }));

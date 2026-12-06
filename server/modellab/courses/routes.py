@@ -32,12 +32,17 @@ class StepResult(BaseModel):
     review: bool = False
 
 
-def _check(request: Request, course_id: str, lesson_id: str, step_id: str) -> dict:
+def _check(request: Request, course_id: str, lesson_id: str, step_id: str, item: int | None = None) -> dict:
     step = manifest.step(course_id, lesson_id, step_id)
-    if step["kind"] != "doit":
-        raise LabError("course_step_not_checked", "This step has nothing for the lab to check.", "Answer it in the lesson.", status=422)
-    check = checks.CHECKS[step["check"]["name"]]
-    return check.run(request.app.state, check.validate(step["check"]["params"]))
+    if item is None:
+        ref = step.get("check") if step["kind"] == "doit" else None
+    else:
+        listed = step.get("checklist") or []
+        ref = listed[item] if 0 <= item < len(listed) else None
+    if ref is None:
+        raise LabError("course_step_not_checked", "This step has nothing for the lab to check there.", "Open the lesson again.", status=422)
+    check = checks.CHECKS[ref["name"]]
+    return check.run(request.app.state, check.validate(ref["params"]))
 
 
 @router.post("/{course_id}/steps")
@@ -52,6 +57,6 @@ def record_step(course_id: str, body: StepResult, request: Request) -> dict:
 
 
 @router.post("/{course_id}/{lesson_id}/{step_id}/check")
-def check_step(course_id: str, lesson_id: str, step_id: str, request: Request) -> dict:
-    """Run a do-it step's check against what the lab holds now. Records nothing."""
-    return _check(request, course_id, lesson_id, step_id)
+def check_step(course_id: str, lesson_id: str, step_id: str, request: Request, item: int | None = None) -> dict:
+    """Run a do-it step's check (or line `item` of its checklist) against what the lab holds now. Records nothing."""
+    return _check(request, course_id, lesson_id, step_id, item)
