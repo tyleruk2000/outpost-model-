@@ -93,3 +93,39 @@ test("Explore's odds bars start in the first screen at 1440 px", async ({ page, 
     await expect(page.getByRole("heading", { name: "5. Look inside one saved model", exact: true })).toBeAttached();
   }
 });
+
+// A lesson step on a phone (390 x 844): the app's header keeps to one row on a lesson, so
+// the step's title, its text and its exercise's own button are in the first screen; the
+// Menu and the skip link still work. Light and dark.
+test("a lesson step and its exercise fit the first screen on a phone, with the menu and skip link kept", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const steps = [
+    { path: "/courses/how-a-language-model-writes/text-to-tokens?step=2", title: "Bigger pieces for common text", control: { role: "button" as const, name: "Check" } },
+    { path: "/courses/how-a-model-learns/loss-and-ln-v?step=1", title: "A penalty for each prediction", control: { role: "button" as const, name: "Check" } },
+    { path: "/courses/how-a-language-model-writes/text-to-tokens?step=1", title: "A model reads pieces, not words", control: { role: "textbox" as const, name: "Your answer" } },
+  ];
+  for (const theme of ["light", "dark"] as const) for (const step of steps) {
+    await page.goto(step.path);
+    await page.evaluate(theme => localStorage.setItem("modellab.theme", theme), theme);
+    await page.reload();
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { name: step.title, level: 2 })).toBeInViewport();
+    const control = main.getByRole(step.control.role, { name: step.control.name, exact: true });
+    await expect(control).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const box = (await control.boundingBox())!;
+    expect(box.y + box.height, `${step.path} ${theme}`).toBeLessThanOrEqual(844);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
+  // The menu still opens, and the skip link still reaches the screen.
+  const menu = page.getByRole("button", { name: /^Menu/ });
+  await expect(menu).toBeInViewport();
+  await menu.press("Enter");
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Courses", exact: true })).toBeVisible();
+  await page.reload();
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to the screen", exact: true });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+});
