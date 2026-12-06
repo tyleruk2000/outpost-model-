@@ -27,7 +27,8 @@ export const FORM_TITLE: Record<Form, string> = { direct: "Answer only", steps: 
 const FORM_LINE: Record<Form, string> = {
   direct: "The question, then the answer straight away.",
   steps: "The question, the column addition written out (units first, then tens with the carry), then the answer.",
-  filler: "The control: as many dots as the steps have characters, so the line is just as long but the middle says nothing.",
+  filler: "The control: as many dots as the steps have characters, so the line is just as long but the middle holds no working. "
+    + "Only the number of dots varies, from 14 to 16: one more when the units carry and one more when the sum reaches 100.",
 };
 
 /** A share as a whole percentage, written with the shared number formatting. */

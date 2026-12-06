@@ -145,7 +145,7 @@ for the same problems, one problem per line:
 |---|---|---|
 | Answer only | `47+38: so 85` | The model must produce the sum straight after the question. |
 | Worked steps, then answer | `47+38: 7+8=15, 4+3+1=8 so 85` | Column addition, units first, then tens with the carry. |
-| Dots, then answer | `47+38: ............... so 85` | The control: as long as the steps, with nothing in them. |
+| Dots, then answer | `47+38: ............... so 85` | The control: as long as the steps, with no working in them. Only the number of dots varies (14 to 16: one more when the units carry, one more when the sum reaches 100). |
 
 Three fresh copies of the lab's Tiny GPT (2 layers, width 64, 105,472 parameters with a vocabulary
 of 19 characters and the unknown token) are trained, one on each text, with the Train form's Tiny

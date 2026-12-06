@@ -14,8 +14,9 @@ texts hold the same problems, one per line, written three ways:
   then the tens digits plus the carry. Nye and others (2021) call such text a
   "scratchpad" and trained models on it for long addition.
 - ``filler``: ``47+38: ............... so 85``, with exactly as many dots as the steps
-  line has characters of working. The control: as long as the steps, with nothing in it,
-  so a difference between ``steps`` and ``filler`` comes from what the steps say, not
+  line has characters of working. The control: as long as the steps, with no working in it
+  (only the number of dots varies, 14 to 16: one more when the units carry, one more when
+  the sum reaches 100), so a difference between ``steps`` and ``filler`` comes from what the steps say, not
   from the model having more positions to work in.
 
 Every arm trains the same model for the same number of updates on batches of the same
