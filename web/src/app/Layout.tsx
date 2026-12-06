@@ -8,7 +8,7 @@
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, Outlet, useLocation, useMatch } from "react-router";
 import { queriesToRefresh, useLiveConnection, useLiveEvents } from "../api/events";
 import { activeRun, readOnlyRunsQuery, runsQuery, systemQuery } from "../api/queries";
@@ -197,6 +197,10 @@ function LabLayout() {
   const microscope = useMatch("/microscope");
   const chat = useMatch("/chat");
   const recordedExplore = useMatch("/explore");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  // Choosing a screen closes the phone's menu, so the new screen is what shows.
+  useLayoutEffect(() => setMenuOpen(false), [pathname]);
   const readOnly = ngram !== null || microscope !== null || ((chat !== null || recordedExplore !== null) && new URLSearchParams(search).has("reply"));
   return (
     <div className="shell">
@@ -221,6 +225,29 @@ function LabLayout() {
         <ThemeSwitch />
       </header>
       <nav className="shell__nav" aria-label="Main">
+        {/* On a phone the menu would fill the first screen, so it folds behind this
+            button; on a wider screen the button is hidden and the menu always shows. */}
+        <button
+          ref={menuButton}
+          type="button"
+          className="shell__menu-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="shell-menu"
+          onClick={() => setMenuOpen(open => !open)}
+        >
+          <span className="shell__menu-word">Menu</span>
+          <span className="shell__menu-current" aria-hidden="true" data-section-accent={current?.accent ?? "utility"} data-current={current?.label ?? ""} />
+        </button>
+        <div
+          id="shell-menu"
+          className="shell__menu"
+          data-open={menuOpen ? "true" : "false"}
+          onKeyDown={event => {
+            if (event.key !== "Escape" || !menuOpen) return;
+            setMenuOpen(false);
+            menuButton.current?.focus();
+          }}
+        >
         <div>
         <p className="shell__nav-caption">Numbered: the six steps of making and using a model, in order.</p>
         <ol className="nav-list">
@@ -245,6 +272,7 @@ function LabLayout() {
             <span className="shell__data-path">{system.data.data_dir}</span>
           </p>
         ) : null}
+        </div>
       </nav>
       <main className="shell__main" id="main" tabIndex={-1} data-section-accent={current?.accent ?? "utility"}>
         <LessonGuard />
