@@ -155,10 +155,21 @@ def _validate_index(value,identity):
     return value
 
 
-def _evidence(value,identity,operation_id):
-    _exact(value,('version','run_id','operation_id','source_revision','guard_revision','profile_revision','pid','process_created_at',
-                 'child_exit_confirmed','return_code','lock_released','watchdog_joined','constructor_complete','stop_reason','session_budget','supervisor_revision'))
-    if type(value['version']) is not int or value['version']!=1 or value['run_id']!=identity['run_id'] or value['operation_id']!=operation_id:
+_GUARD_KEYS=('outside_read_refused','outside_write_refused','network_refused')
+
+
+def _evidence(value,identity,operation_id,*,fresh=False):
+    """Version 2 records the child's confirmed sandbox check (`guard`); version 1,
+    written before that was recorded, is still read back but never newly published."""
+    fields=('version','run_id','operation_id','source_revision','guard_revision','profile_revision','pid','process_created_at',
+            'child_exit_confirmed','return_code','lock_released','watchdog_joined','constructor_complete','stop_reason','session_budget','supervisor_revision')
+    version=value.get('version') if isinstance(value,dict) else None
+    if type(version) is not int or version not in ((2,) if fresh else (1,2)):raise ValueError('Settlement operation differs')
+    _exact(value,fields+(('guard',) if version==2 else ()))
+    if version==2:
+        guard=value['guard'];_exact(guard,_GUARD_KEYS)
+        if any(guard[key] is not True for key in _GUARD_KEYS):raise ValueError('Segment sandbox check differs')
+    if value['run_id']!=identity['run_id'] or value['operation_id']!=operation_id:
         raise ValueError('Settlement operation differs')
     if value['source_revision']!=identity['source_revision'] or value['guard_revision']!=identity['guard_revision']:
         raise ValueError('Settlement execution differs')
@@ -344,7 +355,7 @@ def publish_checkpoint(store,run,*,operation_id,source_file,saved_receipt,exit_r
         if canonical(exit_receipt.identity)!=canonical(identity):raise ValueError('Settlement training identity differs')
         evidence=exit_receipt.require_clean(run.id,operation_id,identity['source_revision'],identity['guard_revision'])
         if canonical(exit_receipt.identity)!=canonical(identity):raise ValueError('Settlement training identity changed')
-        return _evidence(evidence,identity,operation_id)
+        return _evidence(evidence,identity,operation_id,fresh=True)
     body={'run_id':run.id,'operation_id':operation_id,'step':source_file.step,'sha256':source_file.sha256,
           'length':source_file.length,'identity_revision':digest(identity)}
     record={**body,'revision':digest(body)};item=_record(record,identity)

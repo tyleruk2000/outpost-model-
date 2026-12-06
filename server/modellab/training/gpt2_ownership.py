@@ -191,8 +191,15 @@ class SegmentSettlement:
         if (type(owner.process.pid) is not int or owner.process.pid <= 0
                 or type(owner.creation_time) not in (int, float) or not math.isfinite(owner.creation_time) or owner.creation_time <= 0):
             raise RuntimeError('GPT-2 process identity differs')
+        # The child's own sandbox check (ProductWorker.probe, taken before any work):
+        # every refusal must be exactly True, as for admission, preparation and comparison.
+        probe = getattr(owner, 'probe', None)
+        guard = probe.get('guard') if isinstance(probe, dict) else None
+        if (not isinstance(guard, dict) or set(guard) != {'outside_read_refused', 'outside_write_refused', 'network_refused'}
+                or any(value is not True for value in guard.values())):
+            raise RuntimeError('GPT-2 segment sandbox check was not confirmed')
         lease.assert_active()
-        return {'version': 1, 'pid': owner.process.pid, 'process_created_at': owner.creation_time,
+        return {'version': 2, 'guard': dict(guard), 'pid': owner.process.pid, 'process_created_at': owner.creation_time,
                 'lock_released': True, 'watchdog_joined': True, 'constructor_complete': True,
                 'child_exit_confirmed': True, 'return_code': 0, 'stop_reason': None,
                 'run_id': run_id, 'operation_id': operation_id, 'source_revision': source_revision,

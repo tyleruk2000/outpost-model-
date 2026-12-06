@@ -291,6 +291,10 @@ class Gpt2Training:
                     lease=self.lease,check_stop=self.pause_health,operation=operation,inputs=inputs,session_budget=self.budget,attempt_storage=self.attempt_storage,
                     within_running_attempt=getattr(self,'_admitted',False))
                 self._worker=worker
+                guard=worker.probe.get('guard') if isinstance(getattr(worker,'probe',None),dict) else None
+                if (not isinstance(guard,dict) or set(guard)!={'outside_read_refused','outside_write_refused','network_refused'}
+                        or any(value is not True for value in guard.values())):
+                    raise unavailable('Training sandbox check was not confirmed.')
                 worker.command('inspect',{})
                 opened=worker.command('open' if self.step is None else 'restore',{})
                 expected_step=0 if self.step is None else self.step
