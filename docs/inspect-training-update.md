@@ -293,7 +293,9 @@ changes. Terminal exports are files you deliberately keep.
 - [Capture calculation](../server/modellab/inspect/model_debugger_capture.py)
   calls the native training and evaluation operations and collects their values.
 - [Process supervisor](../server/modellab/inspect/model_debugger_process.py)
-  starts the separate calculation, bounds communication and stops its child.
+  starts the separate calculation through the shared
+  [bounded child exchange](../server/modellab/child_exchange.py), which bounds
+  communication and stops its child.
 - [Temporary job service](../server/modellab/inspect/model_debugger_jobs.py)
   manages preparation, cancellation and the consume-once result.
 - [HTTP routes](../server/modellab/inspect/model_debugger_routes.py) are used by

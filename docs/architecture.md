@@ -827,3 +827,33 @@ the code that did the arithmetic. The supervisor is pinned instead by the chat
 evaluator's and the chat device probe's locks, so a change to it changes those two
 identities and leaves the chat tuning identity as it was. The GPT-2 product and
 GPT-2 tuning locks include their supervisors.
+
+## Helper children with one bounded exchange
+
+Four smaller helpers are not sandboxed or source-locked: the training debugger's
+capture (`inspect/model_debugger_process.py`), the continuation proof for a kept full
+save (`training/retention_continue.py`), the embedding projections
+(`inspect/model_projections_process.py`) and the MiniLM search
+(`knowledge/minilm_process.py`). Each starts one child, writes it one request, reads
+one reply and stops it, all through `exchange` in `modellab/child_exchange.py`:
+
+- the request has a size limit, checked before the child starts, and so has the
+  reply; a reply past its limit stops the child;
+- the deadline covers the whole exchange, and the caller's stop check runs at least
+  every 50 ms; a stop that arrives as the child finishes discards the reply;
+- the child gets a new session and a minimal environment that sets
+  `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS` and
+  `VECLIB_MAXIMUM_THREADS` to 1 (`THREAD_LIMITS`); the lab's own workers also get
+  `PYTHONPATH` set to the installed server source, and they start with `-B -P` so the
+  working directory cannot choose the code. The child's error output is discarded;
+- the child's exit is observed with `waitid(…, WNOWAIT)`, which does not collect it.
+  On every path, including the caller's stop check raising, the parent sends SIGTERM
+  to the child's process group, waits up to 0.25 s, sends SIGKILL to the group, then
+  collects the child and closes both pipes. A child that something else has already
+  collected is not signalled, because its process ID may belong to another process.
+
+Each caller turns the exchange's failure kinds (could not start, pipe error, deadline,
+size limit, non-zero exit) into its own error codes. The continuation proof keeps the
+debugger's framing and `debugger_*` codes. The MiniLM sessions in
+`embeddings/optional.py` hold one child for many commands, so they use their own
+loop and reap; they share only `THREAD_LIMITS`.
