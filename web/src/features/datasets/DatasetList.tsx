@@ -96,6 +96,7 @@ export function DatasetList() {
     </>}>
       <p><Link to="/tiny-laboratory">Start with a tiny model</Link> · Try a complete built-in training experiment without preparing a dataset first.</p>
       <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
+      <p><Link to="/datasets/one-format">One format for every source</Link> · See a row from each of your sources land in the same six columns, and why.</p>
       {draft ? (
         <NewDatasetForm initialUpload={draft === "upload"} startWithSample={draft === "sample"}
           onCreated={(dataset) => {

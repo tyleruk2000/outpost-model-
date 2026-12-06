@@ -1,0 +1,9 @@
+.one-format__idea p, .one-format__practice p { max-inline-size: var(--measure); }
+.one-format__flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-2); list-style: none; margin: var(--space-3) 0 0; padding: 0; counter-reset: step; }
+.one-format__step { display: grid; gap: var(--space-1); align-content: start; padding: var(--space-3); border: 1px solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-sunken); font-size: var(--text-sm); }
+.one-format__step span { color: var(--ink-2); }
+.one-format__step--row { background: var(--surface-selected); border-color: var(--line-control); }
+.one-format__mono { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.one-format__text { margin: var(--space-3) 0 0; padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); white-space: pre-wrap; overflow-wrap: anywhere; max-inline-size: var(--measure); }
+.one-format__rows td, .one-format__rows th { vertical-align: top; }
+.one-format__cell { min-inline-size: 14rem; white-space: pre-wrap; overflow-wrap: anywhere; }

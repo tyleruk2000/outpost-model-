@@ -27,7 +27,7 @@ export const entries: Record<StartTopic, ExplainEntry> = {
     title: "What becomes training text",
     excerpt: "dataset_reader",
     body: [
-      "For an EPUB book, the lab follows the reading order stored in the book. For DOCX and ODT documents, it extracts text from document paragraphs. For a CSV table or a JSON-lines file, it reads the field you choose. Choosing a title gives the model different text from choosing the whole article.",
+      "For an EPUB book, the lab follows the reading order stored in the book. For DOCX and ODT documents, it extracts text from document paragraphs. For a table (CSV, JSON lines, a JSON array of records or Parquet), it reads the one column you choose and ignores the rest. Choosing a title gives the model different text from choosing the whole article.",
       "Read the preview before training. It shows the beginning of the extracted text. If it begins with a licence notice, those words are part of the source too.",
       "For a website, check its terms and copyright before fetching pages. A site allowing a crawler to read a page does not give permission to reuse its writing.",
     ].join("\n\n"),

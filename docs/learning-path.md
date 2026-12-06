@@ -59,6 +59,8 @@ already have read text while the model itself has received no weight updates.
 
 **Try it.** Open your dataset. Read the preview and the two character totals. A character is a letter, punctuation mark, space or other text character; it is a measure of text length, not intelligence. Check skipped files too: the prepared dataset might not contain everything you selected.
 
+**One format for every source.** Whatever the source, a page, a table, your notes or a Hugging Face dataset, the lab saves each passage as a row with the same six columns. In [Datasets → One format for every source](http://127.0.0.1:8321/datasets/one-format), see one saved row from each of your sources side by side. Read [One training format](concepts/one-training-format.md).
+
 **Build it yourself.** Write a reader for one format first. Keep the source name beside the extracted text, define and record the split rule, save the prepared examples and inspect them before training. Add formats and cleaning only when you can verify their output. The lab’s dataset reader and split code are shown in the page’s explanations.
 
 **Check your understanding.** Which measurement changes the weights: training or validation? Training. Validation reports a check; choosing settings after looking at validation results can still influence the wider experiment.

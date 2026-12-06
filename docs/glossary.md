@@ -663,6 +663,10 @@ button that says so. Source: Hugging Face Hub documentation, Datasets Overview
 
 A setting chosen before a training run. Width sets part of the model's size. Learning rate controls the size of the adjustments training makes. See [parameters](concepts/parameters.md).
 
+### I/O-bound (input/output-bound)
+
+Said of work that waits on reading or writing storage, or a network, more than on calculation. A training run is I/O-bound when preparing its batches takes longer than computing with them; a faster processor then barely helps. The lab measures the time spent preparing batches when phase timing is on. See [storage and training time](storage-and-timing.md).
+
 ### Image (container image)
 
 The packaged application files used to start a container, including its dependencies. An image is separate from the lab's datasets and trained model weights stored in its data volume. See [Docker](docker.md).
@@ -1192,6 +1196,10 @@ values; some other parameters start from fixed defaults such as zero biases.
 The checkpoint lets you inspect those actual starting values and continue training
 from them. It takes additional disk space. Older runs without a saved step 0 do
 not acquire one retrospectively. See [one training step](concepts/one-training-step.md).
+
+### Schema
+
+The fixed list of columns a table has, with the type of each, such as text or whole number. Every dataset the lab saves has the same schema: `text`, `source`, `doc`, `doc_index`, `position` and `chars` (`server/modellab/datasets/records.py`), so one reader serves every source. See [one training format](concepts/one-training-format.md).
 
 ### Seed (`seed`)
 

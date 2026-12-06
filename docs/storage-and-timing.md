@@ -180,6 +180,11 @@ bytes from memory pages the operating system kept. Logical bytes and the
 phase chart cannot tell you how many bytes physically crossed a disk or
 network link.
 
+A physical count was looked for and not built. On the owner's Mac, psutil 7.2.2 has no
+per-process I/O counters (`Process.io_counters` is missing on macOS; checked on 6 December
+2026). Its machine-wide disk counters add up every program's reads, so they cannot
+separate one training run's reads from the rest of the machine.
+
 **Try it.** Measure the local folder and a second available location, then
 train with the same dataset, model, batch, seed, evaluation and save settings.
 Change only the training token location. In Runs or Compare, start with
@@ -188,6 +193,25 @@ each run has timing data. A percentage can grow simply because another
 phase got shorter. To compare saves instead, hold the token location
 fixed and change where checkpoints go. Use [GPU infrastructure](concepts/gpu-infrastructure.md)
 to connect these results to memory and processor work.
+
+**The guided pair.** **Train → Guided experiments → Local disk against the NAS** runs
+that comparison for you: two runs of one recipe, the baseline reading its token file
+from the lab data folder and the variant from the location you choose. On a network
+drive, preparing batches can take longer than computing the step: training then waits
+on storage (it is *I/O-bound*) rather than on the processor. The screen shows your own
+two runs; nothing is filled in in advance. In this repository the pair was run only
+between two folders on one local disk (6 December 2026), never on a NAS, so no NAS
+result is recorded here.
+
+**What is written on the other drive, and removing it.** The lab writes on a location
+only inside one folder of its own, `.modellab-` followed by the location's id, made
+when the location is first chosen for output and marked with a file the lab checks.
+On **Storage**, **Preview removal of the lab folder** lists that folder's files and
+bytes by kind and which saved runs or datasets still use the location, reading nothing
+else on the drive. **Remove the lab folder** then deletes that folder alone. It is
+refused while a run or dataset still uses the location (delete those first), if the
+folder changed since the preview, or if it lacks the lab's mark
+(`locations.remove_owned`). The location stays registered.
 
 ## Read it
 
