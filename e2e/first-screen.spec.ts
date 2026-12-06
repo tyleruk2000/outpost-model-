@@ -1,16 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { type APIRequestContext, type APIResponse, expect, test } from "@playwright/test";
 
-// The run page on a phone (390 x 844): the summary strip is compact, so the top of the
-// loss chart is in the first screen without scrolling; the rest of the facts are one
-// disclosure away; nothing scrolls sideways. Light and dark.
-test("the run page's loss chart starts in the first screen on a phone", async ({ page, request }) => {
-  const json = async (response: Promise<import("@playwright/test").APIResponse>) => {
-    const answer = await response;
-    expect(answer.ok(), await answer.text()).toBeTruthy();
-    return answer.json();
-  };
+// A page's first picture is in its first screen, before any scroll.
+
+async function json(response: Promise<APIResponse>) {
+  const answer = await response;
+  expect(answer.ok(), await answer.text()).toBeTruthy();
+  return answer.json();
+}
+
+/** A small finished GPT run on authored text, trained on the CPU (about 2 s). */
+async function smallRun(request: APIRequestContext): Promise<{ id: string }> {
   const text = Array.from({ length: 30 }, (_, index) => `Line ${index}: the hen planted the wheat and the cat slept.`).join("\n");
-  const dataset = await json(request.post("/api/datasets", { data: { name: "Phone hen story", sources: [{ type: "text", title: "Hen", text }] } }));
+  const dataset = await json(request.post("/api/datasets", { data: { name: `First screen hen story ${Date.now()}`, sources: [{ type: "text", title: "Hen", text }] } }));
   await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
   const tokeniser = await json(request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } }));
   await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
@@ -20,7 +21,14 @@ test("the run page's loss chart starts in the first screen on a phone", async ({
     warmup_steps: 0, weight_decay: 0.1, grad_clip: 1, sampling: "random", sample_prompt: "The", seed: 91,
   } } }));
   await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  return run;
+}
 
+// The run page on a phone (390 x 844): the summary strip is compact, so the top of the
+// loss chart is in the first screen without scrolling; the rest of the facts are one
+// disclosure away; nothing scrolls sideways. Light and dark.
+test("the run page's loss chart starts in the first screen on a phone", async ({ page, request }) => {
+  const run = await smallRun(request);
   await page.setViewportSize({ width: 390, height: 844 });
   for (const theme of ["light", "dark"] as const) {
     await page.goto(`/runs/${run.id}`);
@@ -44,5 +52,24 @@ test("the run page's loss chart starts in the first screen on a phone", async ({
     await expect(strip.getByText("Trained", { exact: true })).toBeVisible();
     await expect(strip).toContainText("A uniform guess over");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
+});
+
+// Explore at 1440 x 900: the first panel (Next-token odds) shows its bars in the first
+// screen; the step's lesson follows the panels and is still on the page.
+test("Explore's odds bars start in the first screen at 1440 px", async ({ page, request }) => {
+  const run = await smallRun(request);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const theme of ["light", "dark"] as const) {
+    await page.goto(`/explore?run=${run.id}&step=6`);
+    await page.evaluate(theme => localStorage.setItem("modellab.theme", theme), theme);
+    await page.reload();
+    const bars = page.getByRole("list", { name: /^The likeliest next tokens after / });
+    await expect(bars).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    // At least the first two bars are in the first screen.
+    expect((await bars.boundingBox())!.y + 60).toBeLessThanOrEqual(900);
+    await expect(page.getByRole("listbox", { name: "Tokens of the prompt", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "5. Look inside one saved model", exact: true })).toBeAttached();
   }
 });

@@ -228,6 +228,10 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
   const keep = (section: Section, element: ReactNode) =>
     drawn(section) ? <div key={section} className="explore-stage__panel" hidden={section !== current}>{element}</div> : null;
 
+  // The prompt's tokens sit in the prompt's own card, under the text they are cut from;
+  // the Pipeline follows the card. Together with the lesson moving below the panels
+  // (ExploreScreen), this brings the first panel's picture into the first screen.
+  let strip: ReactNode = null;
   let top: ReactNode = null;
   let stageBody: ReactNode;
   let chosen: ReactNode = null;
@@ -242,8 +246,7 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
     for (const index of result.unknown) marks[index] = "unknown";
     const shared = { inputs, position, result, onSelectPosition: choose };
     chosen = <ChosenToken tokens={result.tokens} position={position} onSelectPosition={choose} />;
-    top = (
-      <>
+    strip = (
         <div className={ready ? "explore-strip" : "explore-strip explore-strip--stale"} aria-busy={!ready}>
           {moment ? (
             <p className="explore-strip__moment">
@@ -257,9 +260,8 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
           ) : null}
           <TokenStrip tokens={result.tokens} marks={marks} selected={position} onSelect={choose} explain="explore.prompt.token" label="Tokens of the prompt" />
         </div>
-        <Pipeline arch={result.arch} panels={panels} current={current} onGo={(section) => go(section)} />
-      </>
     );
+    top = <Pipeline arch={result.arch} panels={panels} current={current} onGo={(section) => go(section)} />;
     const regular: Partial<Record<Section, ReactNode>> = ready ? {
       tokens: panels.includes("tokens") ? <TokensPanel {...shared} tokeniserId={typeof run.config.tokeniser_id === "string" ? run.config.tokeniser_id : null} /> : null,
       embeddings: panels.includes("embeddings") ? <EmbeddingsPanel {...shared} /> : null,
@@ -380,7 +382,10 @@ export function ExploreView({ run, runs, params }: ExploreViewProps) {
     <div className="explore">
       <div className="explore-controls">
         {pickers}
-        {form}
+        <div className="explore-controls__prompt">
+          {form}
+          {strip}
+        </div>
       </div>
       {top}
       <div className="explore-layout">

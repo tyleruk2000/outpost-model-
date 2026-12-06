@@ -72,6 +72,25 @@
   border-radius: var(--radius-md);
 }
 
+/* Under the prompt, in its card: no card of its own. */
+.explore-controls__prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.explore-controls__prompt > .explore-strip {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+/* The prompt is usually a few words: two lines tall, and it can be pulled taller. */
+.prompt-form__box {
+  min-block-size: calc(2 * var(--control-height));
+}
+
 .explore-strip--stale {
   opacity: 0.6;
 }

@@ -11,6 +11,7 @@ import { Link, Navigate, useSearchParams } from "react-router";
 import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import type { RunInfo } from "../../api/types";
 import { runsQuery } from "../../api/queries";
+import { LearningGuide } from "../../components/LearningGuide";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
@@ -41,12 +42,17 @@ function PromptExplore() {
     const step = run ? chooseStep(run, params.step) ?? undefined : undefined;
     const architecture = run?.kind === "gpt" && step !== undefined && savedSteps(run).includes(step) && !archiveOffline(run)
       ? microscopeSearch({ runId: run.id, step, view: "architecture" }) : undefined;
-    return <Page title={TITLE} guide="explore" lede={LEDE}
+    // The step's lesson comes after the panels here, not before them as on other steps:
+    // the Pipeline row already draws the same stages with this prompt's real numbers,
+    // and the first panel's picture should be in the first screen (at 1440 x 900 the
+    // lesson first pushed the odds bars to about 1,165 px).
+    return <Page title={TITLE} lede={LEDE}
       actions={<>
         {architecture && <Link className="button" to={`/microscope?${architecture}`}>Open model architecture</Link>}
         <Link className="button" to={microscopePath(run?.id, step)}>Open in Model microscope</Link>
       </>}>
       {content}
+      <LearningGuide topic="explore" />
     </Page>;
   };
 
