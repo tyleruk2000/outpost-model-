@@ -588,8 +588,11 @@ def test_live_segment_child_finds_only_the_live_worker_of_the_named_segment(tmp_
     jobs=[job('gpt2-worker-settled',restore_step=1,settled=True),job('gpt2-worker-other-step',restore_step=2),
           job('gpt2-worker-other-run',restore_step=1,run_id='run_b'),job('gpt2-worker-compare',restore_step=1,mode='compare'),
           job('gpt2-worker-live',restore_step=1)]
-    children=[subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)',str(folder),'gpt2_product/worker.py'])
-              for folder in jobs]
+    # The live job's command line spells its parent differently (as /tmp is /private/tmp):
+    # it must still be found, by the job folder's name.
+    spelled=[str(folder) for folder in jobs[:-1]]+['/elsewhere/spelling/'+jobs[-1].name]
+    children=[subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)',path,'gpt2_product/worker.py'])
+              for path in spelled]
     try:
         time.sleep(.2)
         child,found=a._live_segment_child(work,'run_a',operation,1)
@@ -611,3 +614,107 @@ def test_the_deadline_stage_expects_the_reason_and_the_kept_step_the_screen_show
     with pytest.raises(ValueError):a.expected_deadline_error({},budget)
     with pytest.raises(ValueError):a.expected_deadline_error(prefix,{**budget,'deadline_monotonic':100.})
 
+
+
+def deadline_work(tmp_path,monkeypatch):
+    """A deadline stage whose settled pause snapshots one step fewer than the quiet pause."""
+    from types import SimpleNamespace
+    import time
+    a=module();case=tmp_path/'case';case.mkdir();journal=a.Journal(case,{},lambda:None)
+    identity={'run_id':'b'*12,'lineage_revision':'c'*64,'goal':40,'preparation_revision':'d'*64}
+    config={'steps':40,'seed':42,'learning_rate':.005,'gpt2_product':{'identity':identity,'start_operation_id':'op'}}
+    run={'id':'b'*12,'kind':'gpt2_lora','status':'running','config':config}
+    control={**run,'id':'e'*12,'status':'finished','step':40,'total_steps':40,'checkpoints':list(range(41)),
+             'config':{**config,'gpt2_product':{**config['gpt2_product'],'identity':{**identity,'run_id':'e'*12}}}}
+    early={'0':{'revision':'r0'}};quiet={'0':{'revision':'r0'},'1':{'revision':'r1'}}
+    ended=float(int(time.monotonic())-1);budget={'session_id':'a'*32,'started_monotonic':ended-900.,'deadline_monotonic':ended}
+    calls=[]
+    monkeypatch.setattr(a,'_settled_pause',lambda *args:(calls.append('settled'),(run,early,{'budget':budget}))[1])
+    monkeypatch.setattr(a,'_quiet_pause',lambda *args:(calls.append('quiet'),(run,quiet,{'budget':budget},{}))[1])
+    def terminal(work,binding,before):
+        calls.append(('terminal',before))
+        return {**run,'status':'failed','error':a.expected_deadline_error(quiet,budget)},quiet
+    monkeypatch.setattr(a,'_terminal',terminal)
+    work=SimpleNamespace(journal=journal,check=lambda:None,run=lambda run_id:control if run_id=='e'*12 else run,
+        api=SimpleNamespace(call=lambda method,path,body=None:run),args=SimpleNamespace(control_run='e'*12,preparation_id='p'))
+    return a,work,calls,quiet
+
+
+def test_deadline_stage_snapshots_after_the_pause_is_quiet(tmp_path,monkeypatch):
+    a,work,calls,quiet=deadline_work(tmp_path,monkeypatch)
+    a.deadline_case(work)
+    assert calls[:2]==['settled','quiet'] and calls[2]==('terminal',quiet)
+    assert work.journal.latest('deadline-wait')['prefix']==quiet
+    assert work.journal.latest('deadline-observed')['prefix']==quiet
+
+
+def finish_work(tmp_path,monkeypatch,outcomes):
+    """A finish stage whose Continues end with the given (status, code, committed) outcomes."""
+    from functools import partial
+    from types import SimpleNamespace
+    a=module();case=tmp_path/'case';case.mkdir();journal=a.Journal(case,{},lambda:None)
+    binding={'run_id':'b'*12,'lineage_revision':'c'*64}
+    journal.append('fault-run',binding);journal.append('deadline-observed',{'prefix':{'0':{'revision':'r0'}}})
+    journal.append('resource-observed',{});journal.append('corrupt-restored',{'original':{}})
+    posted=[];seen=[]
+    def call(method,path,body=None):
+        intents=[r['value'] for r in journal.records if r['event']=='finish-continue-intent']
+        assert intents[-1]['request']==body, 'each request is durable before it is sent'
+        posted.append(body)
+    remaining=list(outcomes)
+    def terminal(work,binding,before):
+        seen.append(before);status,code,committed=remaining.pop(0)
+        after={str(step):{'revision':'r'+str(step)} for step in range(committed)}
+        run={'id':'b'*12,'status':status,'step':committed-1,'total_steps':40,'checkpoints':list(range(committed)),
+             'error':None if code is None else {'code':code,'message':'m','hint':'h'}}
+        return run,after
+    monkeypatch.setattr(a,'_terminal',terminal)
+    monkeypatch.setattr(a.base,'named_tensors',lambda path:{'t':path.name})
+    monkeypatch.setattr(a.base,'checkpoint_parts',lambda path:({'__metadata__':{}},b''))
+    monkeypatch.setattr(a.base,'comparable_metadata',lambda metadata:{})
+    control={'id':'e'*12,'status':'finished','step':40,'total_steps':40,'checkpoints':list(range(41))}
+    work=SimpleNamespace(journal=journal,data=tmp_path,api=SimpleNamespace(call=call),run=lambda run_id:control,
+        args=SimpleNamespace(control_run='e'*12))
+    work.continue_run=partial(a.Workspace.continue_run,work)
+    return a,work,posted,seen
+
+
+def test_finish_continues_again_after_a_memory_stop_or_deadline_that_made_progress(tmp_path,monkeypatch):
+    a,work,posted,seen=finish_work(tmp_path,monkeypatch,[('failed','gpt2_memory_stopped',22),('failed','gpt2_deadline',35),('finished',None,41)])
+    a.finish_case(work)
+    assert len(posted)==3 and len({body['operation_id'] for body in posted})==3
+    assert [len(before) for before in seen]==[1,22,35]
+    outcomes=[r['value'] for r in work.journal.records if r['event']=='finish-continue-outcome']
+    assert [o['retryable'] for o in outcomes]==[True,True,False] and outcomes[-1]['status']=='finished'
+    assert work.journal.latest('goal40-observed')['operations']==[body['operation_id'] for body in posted]
+
+
+@pytest.mark.parametrize('outcomes',[
+    [('failed','gpt2_memory_stopped',1)],                     # no progress
+    [('failed','gpt2_storage_stopped',20)],                   # another cause
+    [('stopped',None,20)],                                    # not a failure
+    [('failed','gpt2_deadline',10),('failed','gpt2_deadline',20),('failed','gpt2_deadline',30)],  # bound reached
+])
+def test_finish_refuses_another_continue_without_progress_for_another_cause_or_past_the_bound(tmp_path,monkeypatch,outcomes):
+    a,work,posted,seen=finish_work(tmp_path,monkeypatch,outcomes)
+    with pytest.raises(ValueError):a.finish_case(work)
+    assert len(posted)==len(outcomes)<=a.FINISH_CONTINUES and work.journal.latest('goal40-observed') is None
+
+
+def test_a_further_continue_needs_the_previous_outcome_recorded_as_retryable(tmp_path):
+    from types import SimpleNamespace
+    a=module();journal=a.Journal(tmp_path,{},lambda:None);posted=[]
+    work=SimpleNamespace(journal=journal,api=SimpleNamespace(call=lambda method,path,body:posted.append(body)))
+    binding={'run_id':'a'*12,'lineage_revision':'b'*64}
+    with pytest.raises(ValueError):a.Workspace.continue_run(work,binding,stage='finish',again=True)
+    first=a.Workspace.continue_run(work,binding,stage='finish')
+    with pytest.raises(ValueError):a.Workspace.continue_run(work,binding,stage='finish',again=True)
+    journal.append('finish-continue-outcome',{'operation_id':first,'retryable':False})
+    with pytest.raises(ValueError):a.Workspace.continue_run(work,binding,stage='finish',again=True)
+    journal.append('finish-continue-outcome',{'operation_id':'another','retryable':True})
+    with pytest.raises(ValueError):a.Workspace.continue_run(work,binding,stage='finish',again=True)
+    journal.append('finish-continue-outcome',{'operation_id':first,'retryable':True})
+    second=a.Workspace.continue_run(work,binding,stage='finish',again=True)
+    assert second!=first and len(posted)==2
+    with pytest.raises(ValueError):a.Workspace.continue_run(work,binding,stage='resource',again=True)
+    with pytest.raises(ValueError):a.Workspace.continue_run(work,binding,stage='finish',again=True)
