@@ -56,9 +56,11 @@ export interface LineChartProps {
   /** Horizontal dashed lines at these y values, labelled (a baseline, a limit). */
   references?: ChartReference[];
   /**
-   * Write the references' labels in a gutter to the right of the plot, beside the end
-   * of each line, instead of on the plot: for a dense series that would hide them.
-   * Keep the labels short; labels that would overlap are moved apart.
+   * Where the references' labels go. By default (true) they sit in a gutter to the right
+   * of the plot, beside the end of each line, so they never cover the data: the gutter is
+   * as wide as the longest label needs, up to about a fifth of the chart, and a longer
+   * label wraps onto more lines. Labels that would overlap are moved apart. False writes
+   * them on the plot, at the left under each line.
    */
   referenceLabelsAside?: boolean;
   height?: number;
@@ -77,20 +79,60 @@ export interface LineChartProps {
 }
 
 const MARGIN = { top: 12, right: 16, bottom: 34, left: 52 };
-/** The gutter added on the right for reference labels written beside the plot, in pixels. */
-const ASIDE_GUTTER = 96;
-/** The least vertical distance between two labels in the gutter, in pixels. */
+/** The height of one line of a label in the gutter, in pixels: the least distance between two labels. */
 const ASIDE_SPACING = 12;
+/**
+ * The width of one character of a gutter label, in pixels. The labels are set in the
+ * monospaced face at `--text-xs` (11 px), whose characters are about 0.6 em wide, so a
+ * label's width follows from its length without measuring it in the browser.
+ */
+const ASIDE_CHAR = 7;
+/** Space between the plot and the gutter's text, in pixels. */
+const ASIDE_GAP = 6;
+/** The gutter's least and greatest share of the chart's width. */
+const ASIDE_MIN = 48;
+const ASIDE_SHARE = 0.22;
 
-/** The y of each label in the gutter: at its line, moved down where it would overlap the one above. */
-export function asideLabelYs(ys: number[]): number[] {
+/** `label` broken at spaces into lines of at most `chars` characters (a longer word keeps its own line). */
+export function wrapLabel(label: string, chars: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of label.split(/\s+/).filter(Boolean)) {
+    if (line && line.length + 1 + word.length > chars) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/** The gutter's width for these labels on a chart `width` pixels wide, and the characters per line it holds. */
+export function asideGutter(labels: string[], width: number): { gutter: number; chars: number } {
+  if (labels.length === 0) return { gutter: 0, chars: 0 };
+  const longest = Math.max(...labels.map(label => label.length));
+  const limit = Math.max(ASIDE_MIN, Math.floor(width * ASIDE_SHARE));
+  const longestWord = Math.max(...labels.flatMap(label => label.split(/\s+/).map(word => word.length)));
+  const chars = Math.max(longestWord, Math.min(longest, Math.floor((limit - ASIDE_GAP) / ASIDE_CHAR)));
+  return { gutter: ASIDE_GAP + chars * ASIDE_CHAR, chars };
+}
+
+/**
+ * The y of each label in the gutter: at its line, moved down where it would overlap the
+ * one above. `lines` gives each label's number of lines (one when left out).
+ */
+export function asideLabelYs(ys: number[], lines: number[] = []): number[] {
   const order = ys.map((y, index) => ({ y, index })).sort((a, b) => a.y - b.y);
   const placed = new Array<number>(ys.length);
   let last = Number.NEGATIVE_INFINITY;
+  let lastLines = 1;
   for (const { y, index } of order) {
-    const at = Math.max(y, last + ASIDE_SPACING);
+    const at = Math.max(y, last + ASIDE_SPACING * lastLines);
     placed[index] = at;
     last = at;
+    lastLines = lines[index] ?? 1;
   }
   return placed;
 }
@@ -164,7 +206,7 @@ export function LineChart({
   selectedMarkers = NO_MARKERS,
   labelMarkers = true,
   references = [],
-  referenceLabelsAside = false,
+  referenceLabelsAside = true,
   height = 220,
   formatX = defaultFormatX,
   formatY = formatValue,
@@ -179,7 +221,9 @@ export function LineChart({
   const cursor = pointed ?? selectedX ?? null;
   const controlledSelection = selectedX !== undefined && onReadX !== undefined;
   const titleId = useId();
-  const right = MARGIN.right + (referenceLabelsAside && references.length > 0 ? ASIDE_GUTTER : 0);
+  const asideReferences = referenceLabelsAside ? references.filter((reference) => !logY || reference.y > 0) : [];
+  const aside = asideGutter(asideReferences.map((reference) => reference.label), width);
+  const right = MARGIN.right + aside.gutter;
   const plotWidth = Math.max(40, width - MARGIN.left - right);
   const plotHeight = Math.max(40, height - MARGIN.top - MARGIN.bottom);
   const name = `${yLabel} against ${xLabel.toLowerCase()}`;
@@ -405,15 +449,24 @@ export function LineChart({
                   : null}
               </g>
             ))}
-            {referenceLabelsAside
+            {asideReferences.length > 0
               ? (() => {
-                  const kept = references.filter((reference) => !logY || reference.y > 0);
-                  const ys = asideLabelYs(kept.map((reference) => toY(reference.y)));
-                  return kept.map((reference, index) => (
-                    <text key={`a${reference.y}`} className="chart__reference-aside" x={plotWidth + 6} y={(ys[index] ?? 0).toFixed(1)} dominantBaseline="middle">
-                      {reference.label}
-                    </text>
-                  ));
+                  const wrapped = asideReferences.map((reference) => wrapLabel(reference.label, aside.chars));
+                  const ys = asideLabelYs(asideReferences.map((reference) => toY(reference.y)), wrapped.map((lines) => lines.length));
+                  return asideReferences.map((reference, index) => {
+                    const lines = wrapped[index] ?? [reference.label];
+                    const x = plotWidth + ASIDE_GAP;
+                    return (
+                      <text key={`a${reference.y}`} className="chart__reference-aside" x={x} y={(ys[index] ?? 0).toFixed(1)} dominantBaseline="middle">
+                        {lines.length === 1
+                          ? reference.label
+                          : lines.map((line, at) => (
+                              // A trailing space keeps the label's text whole for anything that reads it.
+                              <tspan key={at} x={x} dy={at === 0 ? 0 : ASIDE_SPACING}>{at < lines.length - 1 ? `${line} ` : line}</tspan>
+                            ))}
+                      </text>
+                    );
+                  });
                 })()
               : null}
             {cursor !== null ? (

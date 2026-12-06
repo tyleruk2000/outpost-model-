@@ -125,6 +125,35 @@ describe("LineChart", () => {
     expect(Math.abs((a ?? 0) - (b ?? 0))).toBeGreaterThanOrEqual(12);
   });
 
+  it("writes reference labels beside the plot by default, so they never cover a line", () => {
+    const { container } = render(
+      <LineChart series={[training]} xLabel="Step" yLabel="Loss" references={[{ y: 4.56, label: "ln 30 = 3.40" }]} />,
+    );
+    expect(container.querySelectorAll(".chart__reference text")).toHaveLength(0);
+    const label = container.querySelector(".chart__reference-aside");
+    expect(label).toHaveTextContent("ln 30 = 3.40");
+    const plotWidth = Number(container.querySelector(".chart__overlay")?.getAttribute("width"));
+    expect(Number(label?.getAttribute("x"))).toBeGreaterThan(plotWidth);
+  });
+
+  it("sizes the gutter to its longest label, and wraps a label too long for a narrow chart", () => {
+    const short = render(<LineChart series={[training]} xLabel="Step" yLabel="Loss" references={[{ y: 4, label: "ln 30" }]} />);
+    const shortPlot = Number(short.container.querySelector(".chart__overlay")?.getAttribute("width"));
+    short.unmount();
+    const long = render(<LineChart series={[training]} xLabel="Step" yLabel="Loss"
+      references={[{ y: 4, label: "Configured clipping limit 1" }]} />);
+    const longPlot = Number(long.container.querySelector(".chart__overlay")?.getAttribute("width"));
+    // A longer label takes more room from the plot, measured from its characters.
+    expect(longPlot).toBeLessThan(shortPlot);
+    const width = Number(long.container.querySelector("svg.chart__svg")?.getAttribute("width"));
+    // The gutter never takes more than about a fifth of the chart: a longer label wraps.
+    expect(width - longPlot - 52 - 16).toBeLessThanOrEqual(Math.ceil(width / 4));
+    const lines = [...long.container.querySelectorAll(".chart__reference-aside tspan")].map(line => line.textContent);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(long.container.querySelector(".chart__reference-aside")?.textContent).toBe("Configured clipping limit 1");
+  });
+
   it("puts ticks at powers of ten on a log scale", () => {
     const wide = { name: "Learning rate", points: [{ x: 1, y: 0.0001 }, { x: 2, y: 0.1 }] };
     const { container } = render(<LineChart series={[wide]} xLabel="Step" yLabel="Learning rate" logY />);
