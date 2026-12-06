@@ -4,6 +4,8 @@
  * order is one action away.
  */
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
+import { GlossedText } from "../../../components/GlossedText";
+import { COMMON } from "../../../content/courses/strings";
 import { CheckButton, Feedback, Hint, type ExerciseContext } from "./shared";
 
 /** A fixed starting order that is never the answer: the items sorted by a simple hash of their text. */
@@ -55,7 +57,7 @@ export function Order({ items, context }: { items: readonly string[]; context: E
     <ol className="course-order">
       {order.map((item, index) => <li key={item} className="course-order__item">
         <span className="course-order__number" aria-hidden="true">{index + 1}</span>
-        <span className="course-order__text">{item}
+        <span className="course-order__text"><GlossedText text={item} terms={COMMON} />
           {checked && checked.order[index] === item && items[index] === item && <span className="course-order__place"> · in place</span>}</span>
         <span className="course-order__moves">
           <button type="button" className="button button--small" data-no-explain="selection" aria-label={`Move “${item}” up`} disabled={index === 0}

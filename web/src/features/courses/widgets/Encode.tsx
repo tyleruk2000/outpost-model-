@@ -11,8 +11,8 @@ export function Encode({ tokeniser, text: start }: { tokeniser: TokeniserInfo; t
     const timer = window.setTimeout(() => setSettled(text), 250);
     return () => window.clearTimeout(timer);
   }, [text]);
-  return <div className="course-widget course-encode">
-    <p className="course-widget__note">Your {TOKENISER_TYPES[tokeniser.type] ?? tokeniser.type} tokeniser, with a vocabulary of {tokeniser.vocab_size.toLocaleString("en-GB")}.</p>
+  return <figure className="course-widget course-encode">
+    <figcaption>Your {TOKENISER_TYPES[tokeniser.type] ?? tokeniser.type} tokeniser, with a vocabulary of {tokeniser.vocab_size.toLocaleString("en-GB")}.</figcaption>
     <EncodeBox tokeniser={tokeniser} text={text} settledText={settled} onTextChange={setText} />
-  </div>;
+  </figure>;
 }

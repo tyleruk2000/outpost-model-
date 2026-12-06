@@ -7,7 +7,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLayoutEffect, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
+import { GlossedText } from "../../components/GlossedText";
 import { Page } from "../../components/Page";
+import { COMMON } from "../../content/courses/strings";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { courseById } from "../../content/courses";
 import { lessonsOf, type Course, type Lesson } from "../../content/courses/types";
@@ -111,7 +113,7 @@ export function LessonScreen() {
         <Link className="button button--primary" to={lessonHref(course, lesson, last ? "end" : index + 1)}>{last ? "Finish the lesson" : "Next"}</Link>
       </>} />;
   }
-  return <Page title={lesson.title} lede={<><Link to={`/courses/${course.id}`}>{course.title}</Link> · {section.title} · Lesson {number} of {lessons.length}</>}>
+  return <Page title={lesson.title} lede={<><Link to={`/courses/${course.id}`}>{course.title}</Link> · <GlossedText text={section.title} terms={COMMON} /> · Lesson {number} of {lessons.length}</>}>
     <div className="course-lesson">
       <StepMarks course={course} lesson={lesson} current={end ? "end" : index} progress={record} />
       {body}
