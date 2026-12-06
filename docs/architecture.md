@@ -697,8 +697,8 @@ view, choose, page or navigate are listed with a reason in `exempt/<feature>.jso
 drift tests fail on a control with neither: `controls.test.ts` in the web app, and
 `server/tests/test_controls_registry.py`, which also checks each Train field's entry
 against the server's own settings through the generated `registry/<feature>.json`.
-[The registry's rules](../web/src/content/controls/README.md) ·
-[settings inventory](settings-inventory.md)
+The rules for adding an entry are in `web/src/content/controls/README.md`; the
+[settings inventory](settings-inventory.md) counts them.
 
 ## Code in the tree that the app does not use yet
 
