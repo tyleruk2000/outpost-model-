@@ -111,11 +111,25 @@ class PreparationJobs:
         self.jobs = {}
         self._lock = threading.Lock()
         self._closing = False
+        self.reconcile()
+
+    def reconcile(self):
+        """Clear crash debris that provably never had an owner (see qwen_archive).
+
+        Runs when the service starts and before each admission, so debris that
+        would make the prior-job guard refuse every heavy lease is resolved
+        first. Anything it cannot prove stays refused.
+        """
+        try:
+            return archive.reconcile(self.worker)
+        except Exception:
+            return None
 
     def submit(self, *, examples_id, examples_revision, confirm_private, operation_id):
         """Admit one preparation; returns its job once the thread has started."""
         _require(type(operation_id) is str and str(UUID(operation_id)) == operation_id)
         _require(type(confirm_private) is bool)
+        self.reconcile()
         job = PreparationJob(self, operation_id)
         with self._lock:
             _require(not self._closing and operation_id not in self.jobs and len(self.jobs) < MAX_JOBS)

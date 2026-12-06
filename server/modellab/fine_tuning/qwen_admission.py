@@ -13,6 +13,10 @@ Three strict wrapper records sit beside the accepted constructor ledger in
   scheduler's real sealed ``NoNativeWitness`` and can exist only when no composite
   was ever registered.
 
+* ``reconciled-without-composite.json``: written only by crash reconciliation
+  (``qwen_archive.reconcile``) for a closed admission whose claim never became
+  durable, so no owner or child can exist.
+
 Nothing here kills, reconciles or deletes anything, launches a process or grants
 current permission. The guard reports recorded custody only; an unknown entry,
 a missing terminal or a contradiction refuses.
@@ -33,7 +37,8 @@ OPERATION = 'operation.json'
 QUEUED = 'queued.json'
 CLOSED = 'admission-closed.json'
 NO_COMPOSITE = 'no-composite-terminal.json'
-WRAPPERS = frozenset((QUEUED, CLOSED, NO_COMPOSITE))
+RECONCILED = 'reconciled-without-composite.json'
+WRAPPERS = frozenset((QUEUED, CLOSED, NO_COMPOSITE, RECONCILED))
 ISSUER = 'modellab-qwen-prepare-admission-v1'
 SCHEDULER_ISSUER = 'modellab-scheduler-custody-v1'
 MAX_OPERATIONS = 1024
@@ -90,6 +95,22 @@ def no_composite_record(operation, queued, closed, witness):
                 composite_registered=False, witness=witness, issuer=ISSUER)
 
 
+def reconciled_record(operation, queued, closed):
+    """After a crash: a closed admission whose composite claim never became durable.
+
+    No native child can exist without a durable claim (the claim precedes every
+    child folder, binding and launch marker in the same folder), and the record
+    is written only when no heavy lease or registered admission exists in this
+    process (``qwen_archive.reconcile``). It is never a scheduler witness.
+    """
+    op = validate_operation(operation)
+    validate_closed(closed, op, queued)
+    return dict(version=1, kind='qwen_examples_prepare_reconciled', operation_id=op['operation_id'],
+                operation_revision=digest(op), request_revision=op['request_revision'],
+                generation=op['generation'], queued_sha256=digest(queued), admission_sha256=digest(closed),
+                composite_registered=False, reason='no_durable_claim', issuer=ISSUER)
+
+
 def validate_queued(value, operation):
     return _same(value, queued_record(operation))
 
@@ -117,6 +138,10 @@ def validate_wrappers(records, operation, *, composite):
         require(not composite and NO_COMPOSITE not in records)
         return 'queued'
     closed = validate_closed(records[CLOSED], op, queued)
+    if RECONCILED in records:
+        require(not composite and NO_COMPOSITE not in records)
+        _same(records[RECONCILED], reconciled_record(op, queued, closed))
+        return 'reconciled'
     if NO_COMPOSITE in records:
         require(not composite)
         validate_no_composite(records[NO_COMPOSITE], op, queued, closed)
@@ -173,10 +198,13 @@ def publish_operation(data_dir, operation):
         names = os.listdir(root.fd)
         require(op['operation_id'] not in names and len(names) < MAX_OPERATIONS)
         staging = '.staging-' + uuid4().hex
-        os.mkdir(staging, 0o700, dir_fd=root.fd)
-        made = os.stat(staging, dir_fd=root.fd, follow_symlinks=False)
+        with _LOCK:
+            _STAGING.add(staging)
         published = False
+        made = None
         try:
+            os.mkdir(staging, 0o700, dir_fd=root.fd)
+            made = os.stat(staging, dir_fd=root.fd, follow_symlinks=False)
             with HeldDirectory(root.path / staging) as folder:
                 require(stamp(os.fstat(folder.fd))[:2] == stamp(made)[:2])
                 _write_new(folder.fd, OPERATION, raw)
@@ -189,8 +217,12 @@ def publish_operation(data_dir, operation):
             os.fsync(root.fd)
             root.recheck()
         finally:
-            if not published:
-                _remove_staging(root, staging, made)
+            try:
+                if not published and made is not None:
+                    _remove_staging(root, staging, made)
+            finally:
+                with _LOCK:
+                    _STAGING.discard(staging)
     return Path(data_dir) / ROOT_NAME / op['operation_id']
 
 
@@ -237,6 +269,8 @@ class Admission:
 
 _LOCK = threading.Lock()
 _ADMITTED = {}
+# Staging folders publish_operation is writing now; reconciliation skips them.
+_STAGING = set()
 
 
 def close_admission(binding):
@@ -437,6 +471,8 @@ def inspect_operation(path, budget):
                     require(names == {OPERATION, QUEUED})
                 elif state == 'settled_without_composite':
                     require(names == {OPERATION, QUEUED, CLOSED, NO_COMPOSITE})
+                elif state == 'reconciled':
+                    require(names == {OPERATION, QUEUED, CLOSED, RECONCILED})
                 elif state == 'admission_closed':
                     # Closed admission without a composite or zero-owner
                     # receipt: an owner may have been registered. Refuse.

@@ -20,7 +20,7 @@ NAMES=frozenset(('operation.json','composite.json','composite-terminal.json','re
 # Admission records written by the job service beside the constructor ledger.
 # They are validated separately (qwen_admission) and never passed to the pure
 # constructor validator.
-ADMISSION=frozenset(('queued.json','admission-closed.json','no-composite-terminal.json'))
+ADMISSION=frozenset(('queued.json','admission-closed.json','no-composite-terminal.json','reconciled-without-composite.json'))
 NAMES=NAMES|ADMISSION
 
 

@@ -32,6 +32,7 @@ Nothing here launches, signals or reads private rows.
 """
 import os
 from pathlib import Path
+import re
 import stat
 from uuid import UUID
 
@@ -44,6 +45,8 @@ SETTLED = frozenset(('settled_without_composite', 'reconciled', 'composite'))
 SCRUBBED = ('input', 'model', 'cache')
 MAX_SCRUB_ENTRIES = 65536
 MAX_SCRUB_DEPTH = 32
+STAGING = re.compile('\\.staging-[0-9a-f]{32}')
+TEMPORARY = re.compile('\\.ledger-[0-9a-f]{32}')
 
 
 class ArchiveUnconfirmed(RuntimeError):
@@ -191,3 +194,140 @@ def sweep(data_dir, *, live):
         except (OSError, ValueError, KeyError, RuntimeError):
             continue
     return moved
+
+
+# Crash reconciliation (review S3) ---------------------------------------------
+#
+# Three shapes can only be left by a crash and provably never had an owner,
+# because no claim was durable when they were made:
+#
+# * a ``.staging-*`` folder in qwen-prepare-work holding only operation.json,
+#   queued.json and temporary records: it was never published;
+# * a ``.ledger-*`` temporary record beside a queued or closed admission with
+#   no constructor record: the rename that would publish it never happened;
+# * a closed admission with no constructor record: the composite claim (which
+#   precedes every child folder, binding and launch marker) never became
+#   durable. It gets ``reconciled-without-composite.json``.
+#
+# Reconciliation runs only while this process holds no heavy lease, no queued
+# run and no registered admission, under the worker's condition so no lease can
+# be issued meanwhile; publish_operation's live staging folders are skipped.
+# Every other shape stays refused for manual inspection.
+
+
+def _plain_record(fd, name):
+    node = os.stat(name, dir_fd=fd, follow_symlinks=False)
+    return (stat.S_ISREG(node.st_mode) and node.st_nlink == 1 and node.st_uid == os.getuid()
+            and node.st_size <= admission.MAX_RECORD_BYTES)
+
+
+def _remove_staging(root, name):
+    fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root.fd)
+    try:
+        node = os.fstat(fd)
+        if node.st_uid != os.getuid():
+            return False
+        entries = os.listdir(fd)
+        if len(entries) > 8 or any(not (entry in (admission.OPERATION, admission.QUEUED)
+                                        or TEMPORARY.fullmatch(entry)) for entry in entries):
+            return False
+        if not all(_plain_record(fd, entry) for entry in entries):
+            return False
+        for entry in entries:
+            os.unlink(entry, dir_fd=fd)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    os.rmdir(name, dir_fd=root.fd)
+    os.fsync(root.fd)
+    return True
+
+
+def _operation_record(fd, name):
+    from .qwen_constructor import validate_operation
+    from .qwen_ledger_io import decode
+    from .qwen_contracts import canonical
+    record = os.open(admission.OPERATION, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+    try:
+        node = os.fstat(record)
+        _require(stat.S_ISREG(node.st_mode) and node.st_nlink == 1 and node.st_uid == os.getuid()
+                 and stat.S_IMODE(node.st_mode) == 0o400 and 0 < node.st_size <= admission.MAX_RECORD_BYTES)
+        raw = os.pread(record, admission.MAX_RECORD_BYTES + 1, 0)
+        _require(len(raw) == node.st_size)
+    finally:
+        os.close(record)
+    operation = validate_operation(decode(raw))
+    _require(canonical(operation) == raw and operation['operation_id'] == name)
+    return operation
+
+
+def _reconcile_operation(root, name):
+    from .qwen_ledger_io import LedgerFiles
+    done = []
+    base = {admission.OPERATION, admission.QUEUED}
+    with HeldDirectory(root.path / name) as held:
+        node = os.fstat(held.fd)
+        if node.st_uid != os.getuid() or stat.S_IMODE(node.st_mode) != 0o700:
+            return done
+        entries = set(os.listdir(held.fd))
+        temporary = {entry for entry in entries if TEMPORARY.fullmatch(entry)}
+        rest = entries - temporary
+        if len(entries) > 16 or rest not in (base, base | {admission.CLOSED}):
+            return done
+        if rest == base and not temporary:
+            return done
+        if not all(_plain_record(held.fd, entry) for entry in temporary):
+            return done
+        operation = _operation_record(held.fd, name)
+        with LedgerFiles(held.path, operation) as store:
+            _require(store.names() == entries)
+            records = {entry: store.read(entry) for entry in rest - {admission.OPERATION}}
+            state = admission.validate_wrappers(records, operation, composite=False)
+            _require(state in ('queued', 'admission_closed'))
+            for entry in sorted(temporary):
+                os.unlink(entry, dir_fd=held.fd)
+            if temporary:
+                os.fsync(held.fd)
+                done.append((name, 'removed_temporary'))
+            if state == 'admission_closed':
+                value = admission.reconciled_record(operation, records[admission.QUEUED],
+                                                    records[admission.CLOSED])
+                store.write(admission.RECONCILED, value)
+                _require(store.names() == rest | {admission.RECONCILED})
+                done.append((name, 'reconciled_without_composite'))
+        held.recheck()
+    return done
+
+
+def reconcile(worker):
+    """Clear crash debris that provably never had an owner. Returns what was
+    done, or None when this process holds work that rules it out."""
+    with worker._changed:
+        if worker._busy():
+            return None
+        with admission._LOCK:
+            staging = set(admission._STAGING)
+            if any(item.binding.worker is worker for item in admission._ADMITTED.values()):
+                return None
+        data_path = Path(os.path.realpath(worker.data_dir))
+        try:
+            node = os.stat(data_path / admission.ROOT_NAME, follow_symlinks=False)
+        except FileNotFoundError:
+            return []
+        _require(stat.S_ISDIR(node.st_mode))
+        done = []
+        with HeldDirectory(data_path) as data, _private_root(data, admission.ROOT_NAME, create=False) as root:
+            names = sorted(os.listdir(root.fd))
+            _require(len(names) <= admission.MAX_OPERATIONS + 64)
+            for name in names:
+                try:
+                    if STAGING.fullmatch(name):
+                        if name not in staging and _remove_staging(root, name):
+                            done.append((name, 'removed_staging'))
+                    elif _uuid(name):
+                        done.extend(_reconcile_operation(root, name))
+                except (OSError, ValueError, KeyError):
+                    # Anything unexpected stays exactly where the guard refuses it.
+                    continue
+            root.recheck()
+        return done

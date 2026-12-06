@@ -109,7 +109,9 @@ def test_thread_start_failure_retires_the_ticket_and_leaves_a_permitted_queued_r
 
 def test_guard_refusal_means_the_lease_never_yields(examples):
     (examples.data_dir / 'qwen-prepare-work').mkdir(mode=0o700)
-    (examples.data_dir / 'qwen-prepare-work' / ('.staging-' + 'a' * 32)).mkdir(mode=0o700)
+    # Staging debris that is not provably ownerless (an unexpected folder in
+    # it) survives reconciliation, so the guard still refuses.
+    (examples.data_dir / 'qwen-prepare-work' / ('.staging-' + 'a' * 32) / 'unexpected').mkdir(mode=0o700, parents=True)
     service = jobs(examples)
     job = submit(service, examples)
     assert job.done.wait(10) and job.status()['state'] == 'failed'
