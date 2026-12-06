@@ -122,7 +122,7 @@ it("lists every real vote and the majority", async () => {
 });
 
 it("keeps a real approval waiting, focuses it, and writes only when approved", async () => {
-  const approved = { ...approval, state: "complete", ended: "answer", approval: { ...approval.approval!, state: "approved" },
+  const approved = { ...approval, state: "complete", ended: "approved", approval: { ...approval.approval!, state: "approved" },
     check: { passed: false, reasons: ["The answer does not contain 42."], rule: "Passes when the answer contains the number 42." } };
   const posted: unknown[] = [];
   fakeFetch({ [base]: { body: overview }, [`${base}/runs/${approval.id}`]: { body: approval },
@@ -178,4 +178,32 @@ it("opened on the approval workflow, sets Repeats to 1 and shows only that workf
   draw("/agents/workflows?workflow=approval");
   expect(await screen.findByRole("spinbutton", { name: "Repeats" })).toHaveValue(1);
   expect(screen.getByRole("heading", { name: "The code that does it: Human approval point" })).toBeVisible();
+});
+
+it("follows the opened run with the choosers, so the comparison is for the run's own task", async () => {
+  opened(routing);
+  draw(`/agents/workflows?run=${routing.id}`);
+  await screen.findByText(/^Misroute: chose/);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Routing" })).toHaveAttribute("aria-pressed", "true"));
+  const chooser = screen.getByRole("combobox", { name: "Task for this workflow" });
+  expect(chooser).toHaveValue(routing.task.id);
+  const title = overview.workflow_tasks.find(t => t.id === routing.task.id)!.title;
+  expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === `The task: ${title}, the task of the run shown above.`)).toBeVisible();
+});
+
+it("lists an approved run as approved and written, not as an answer", async () => {
+  const waitingRow = overview.runs.find(r => r.pattern === "approval")!;
+  const runs = overview.runs.map(r => r.id === waitingRow.id ? { ...r, state: "complete", ended: "approved", approval: "approved", totals: r.totals } : r);
+  fakeFetch({ [base]: { body: { ...overview, runs } } });
+  draw();
+  const table = await screen.findByRole("table", { name: "Newest first" });
+  expect(within(table).getByText("You approved it; the line was written")).toBeVisible();
+});
+
+it("explains the call budget as it applies to a workflow's named calls", async () => {
+  fakeFetch({ [base]: { body: { ...overview, runs: [], runs_total: 0 } } });
+  draw();
+  const field = await screen.findByRole("spinbutton", { name: "Model calls allowed per role" });
+  expect(field).toHaveAttribute("data-explain", "agents.workflow.budget");
+  expect(document.querySelector('[data-help-for="agents.workflow.budget"]')).toHaveTextContent(/each vote, the generator, the evaluator/);
 });

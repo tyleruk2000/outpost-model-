@@ -322,6 +322,14 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
     if (call) next.set("call", String(call)); else next.delete("call");
     return next;
   });
+  // The choosers follow the run on screen, so the comparison below is always for the task of the run being shown.
+  const opened = run.data?.kind === "workflow" && run.data.id === runId ? run.data : undefined;
+  useEffect(() => {
+    if (!opened || running) return;
+    const id = opened.pattern as WorkflowId;
+    if (WORKFLOW_ORDER.includes(id)) choosePattern(id);
+    if (tasksFor(id).some(t => t.id === opened.task.id)) setTask(opened.task.id);
+  }, [opened?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const watched = useRef(false);
   if (active && running) watched.current = true;
   const last = active && !running && watched.current ? active.run_ids.at(-1) : undefined;
@@ -402,7 +410,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
           <div><dt>Why it is here</dt><dd>{task.why}</dd></div>
         </dl>}
       </>}
-      <SettingsFields value={settings} onChange={setSettings} overview={overview} disabled={running} />
+      <SettingsFields value={settings} onChange={setSettings} overview={overview} disabled={running} workflow />
       <div className="ag-fields">
         {pattern === "votes" && <Explained id="agents.workflow.votes">
           {control => <label className="field"><span className="field__label">Votes</span>
@@ -442,6 +450,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
 
     <section className="ag-panel" aria-labelledby="ag-wf-compare">
       <h2 id="ag-wf-compare">6. Compare on this task: one call, workflows and agents</h2>
+      {task && <p className="ag-note">The task: <strong>{task.title}</strong>{opened && opened.task.id === task.id ? ", the task of the run shown above" : ""}.</p>}
       {task && <Compare overview={overview} taskId={task.id} onShow={r => r.kind === "workflow" ? show(r.id)
         : navigate(r.kind === "team" ? `/agents/team?run=${r.id}` : `/agents?task=${r.task_id}&run=${r.id}`)} />}
       <p className="ag-note">Agent patterns run on the <Link to={`/agents?task=${task?.id ?? ""}`}>Patterns and context</Link> tab, and the team on{" "}

@@ -62,6 +62,7 @@ END_REASONS.update({
     "no_majority": "No answer was given by more than half of the votes.",
     "rounds": "The evaluator approved no draft within the rounds allowed; the last draft is the answer.",
     "rejected": "You rejected the action, so nothing was written.",
+    "approved": "You approved the action; the code wrote the line to the run's notes file once.",
 })
 
 
@@ -509,7 +510,7 @@ def decide(data_dir, record: dict, approve: bool) -> dict:
                                 "verdict": "ran", "result": f"Wrote 1 line to {NOTE_FILE}.", "content": content})
         stages.append({"id": "write", "label": "The code writes the line", "kind": "tool", "state": "done", "calls": [],
                        "input": line, "output": f"{NOTE_FILE} now holds: {line}", "detail": "", "started_ms": None, "ended_ms": None})
-        record.update(state="complete", ended="answer", ended_detail=END_REASONS["answer"])
+        record.update(state="complete", ended="approved", ended_detail=END_REASONS["approved"])
     else:
         record.update(state="complete", ended="rejected", ended_detail=END_REASONS["rejected"])
     result = check_task(record["task"], line)
@@ -555,9 +556,21 @@ def execute(run: Run, task: dict) -> None:
                 item.update(state="stopped" if end.reason == "stopped" else "failed", detail=item["detail"] or end.detail,
                             ended_ms=run.clock())
     record["answer"] = answer
-    record["check"] = check_task(task, answer)
+    record["check"] = check_answer(record, task, answer)
     record["totals"] = totals(record, run.clock())
     run.save()
+
+
+def check_answer(record: dict, task: dict, answer: str | None) -> dict:
+    """The task's rule, applied to what the workflow decided.
+
+    For votes the answer reads like "39 (3 of 5 votes)", which contains 3 and 5 as well as
+    the voted value; a known answer of 3 or 5 would pass on the tally alone. So the rule
+    is applied to the voted value itself."""
+    majority = (record.get("workflow") or {}).get("majority")
+    if record["pattern"] == "votes" and answer is not None and majority and majority.get("value") is not None:
+        return check_task(task, f"{majority['value']:g}")
+    return check_task(task, answer)
 
 
 def totals(record: dict, wall_ms: float) -> dict:

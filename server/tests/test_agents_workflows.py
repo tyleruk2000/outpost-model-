@@ -196,6 +196,17 @@ def test_votes_send_different_seeds_and_take_the_majority(agents):
     assert record["answer"] == "39 (3 of 5 votes)" and record["check"]["passed"]
 
 
+def test_votes_are_checked_on_the_voted_value_not_on_the_tally_text(agents):
+    """"39 (3 of 5 votes)" contains 3 and 5; a task whose known answer is 3 must not pass on the tally."""
+    task = {"id": "t", "check": {"number": 3}}
+    record = {"pattern": "votes", "workflow": {"majority": {"value": 39, "count": 3, "of": 5}}}
+    assert workflows.check_task(task, "39 (3 of 5 votes)")["passed"]  # The weakness the old check had.
+    assert not workflows.check_answer(record, task, "39 (3 of 5 votes)")["passed"]
+    record["workflow"]["majority"]["value"] = 3
+    assert workflows.check_answer(record, task, "3 (3 of 5 votes)")["passed"]
+    assert not workflows.check_answer(record, {"id": "t", "check": {"number": 5}}, "3 (3 of 5 votes)")["passed"]
+
+
 def test_votes_without_a_majority_give_no_answer(agents):
     lab, fake = agents
     said = iter(["Answer: 39", "Answer: 36", "Answer: 40"])
@@ -260,6 +271,9 @@ def test_approval_waits_survives_a_reread_and_writes_only_after_approval(agents)
     assert lab.client.get("/api/agents").json()["runs"][0]["approval"] == "waiting"
     decided = lab.client.post(f"/api/agents/runs/{record['id']}/approval", json={"approve": True}).json()
     assert decided["state"] == "complete" and decided["check"]["passed"] and decided["approval"]["state"] == "approved"
+    # The ending says what happened: approved and written, not "gave an answer".
+    assert decided["ended"] == "approved" and "notes file once" in decided["ended_detail"]
+    assert lab.client.get("/api/agents").json()["end_reasons"]["approved"] == decided["ended_detail"]
     assert lab.client.get(f"/api/agents/runs/{record['id']}/note").json() == {
         "text": "Greenhouses A and B need 42 litres of water a day.\n"}
     # Replay never runs the tool again.

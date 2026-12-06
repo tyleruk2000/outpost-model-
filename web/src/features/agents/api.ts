@@ -8,7 +8,7 @@ export type WorkflowId = "single" | "chain" | "routing" | "sections" | "votes" |
 export type RunKind = "pattern" | "team" | "workflow";
 export type Verdict = "ran" | "unknown_tool" | "bad_arguments" | "refused" | "tool_error";
 export type EndReason = "answer" | "call_budget" | "context" | "invalid_output" | "ollama_error" | "stopped"
-  | "gate" | "no_majority" | "rounds" | "rejected";
+  | "gate" | "no_majority" | "rounds" | "rejected" | "approved";
 export interface Check { passed: boolean; reasons?: string[]; rule: string }
 export interface Rule { number?: number; text?: string[]; forbid_calls?: { tool: string; arguments: Record<string, string> }[] }
 

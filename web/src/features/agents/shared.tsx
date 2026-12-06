@@ -21,6 +21,7 @@ export const endWord: Record<EndReason, string> = {
   answer: "Gave an answer", call_budget: "Ran out of model calls", context: "Context too long",
   invalid_output: "Unreadable reply", ollama_error: "Ollama error", stopped: "Stopped",
   gate: "Stopped by a gate", no_majority: "No majority", rounds: "Rounds used up", rejected: "You rejected it",
+  approved: "You approved it; the line was written",
 };
 
 /** Each kind of part in an agent's request: plain name, colour token and where it came from. */
@@ -77,8 +78,9 @@ export function ConnectPanel({ connection, pending, error, onConnect, modelKey, 
 
 export interface RunSettings { repeats: number; num_ctx: number; budget: number; overflow: "refuse" | "cut" }
 
-export function SettingsFields({ value, onChange, overview, disabled, budgetLabel = "Model calls allowed per role" }: {
-  value: RunSettings; onChange: (next: RunSettings) => void; overview: Overview; disabled: boolean; budgetLabel?: string;
+/** `workflow` draws the call budget's help as it applies to a workflow's named calls, not to an agent's roles. */
+export function SettingsFields({ value, onChange, overview, disabled, budgetLabel = "Model calls allowed per role", workflow = false }: {
+  value: RunSettings; onChange: (next: RunSettings) => void; overview: Overview; disabled: boolean; budgetLabel?: string; workflow?: boolean;
 }) {
   const set = (patch: Partial<RunSettings>) => onChange({ ...value, ...patch });
   return <div className="ag-fields">
@@ -87,11 +89,15 @@ export function SettingsFields({ value, onChange, overview, disabled, budgetLabe
         <input {...control} type="number" min={1} max={overview.limits.repeats} value={value.repeats} disabled={disabled}
           onChange={event => set({ repeats: Math.max(1, Math.min(overview.limits.repeats, Number(event.target.value) || 1)) })} /></label>}
     </Explained>
-    <Explained id="agents.run.budget">
+    {workflow ? <Explained id="agents.workflow.budget">
       {control => <label className="field"><span className="field__label">{budgetLabel}</span>
         <input {...control} type="number" min={1} max={12} value={value.budget} disabled={disabled}
           onChange={event => set({ budget: Math.max(1, Math.min(12, Number(event.target.value) || 1)) })} /></label>}
-    </Explained>
+    </Explained> : <Explained id="agents.run.budget">
+      {control => <label className="field"><span className="field__label">{budgetLabel}</span>
+        <input {...control} type="number" min={1} max={12} value={value.budget} disabled={disabled}
+          onChange={event => set({ budget: Math.max(1, Math.min(12, Number(event.target.value) || 1)) })} /></label>}
+    </Explained>}
     <Explained id="agents.run.num_ctx">
       {control => <label className="field"><span className="field__label">Context window (tokens)</span>
         <select {...control} value={value.num_ctx} disabled={disabled} onChange={event => set({ num_ctx: Number(event.target.value) })}>

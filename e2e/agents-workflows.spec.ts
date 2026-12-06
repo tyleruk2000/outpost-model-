@@ -29,7 +29,7 @@ async function guard(page: Page, baseURL: string, saved = false) {
     }
     if (path.endsWith("/approval")) {
       const a = evidence.approval;
-      return route.fulfill({ json: { ...a, state: "complete", ended: "answer", approval: { ...a.approval, state: "approved" },
+      return route.fulfill({ json: { ...a, state: "complete", ended: "approved", approval: { ...a.approval, state: "approved" },
         check: { passed: false, reasons: [], rule: "Passes when the answer contains the number 42." } } });
     }
     if (path.endsWith("/note")) return route.fulfill({ json: { text: `${evidence.approval.approval.arguments.line}\n` } });
