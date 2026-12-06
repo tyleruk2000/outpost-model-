@@ -1,0 +1,69 @@
+{
+ "model": "qwen3:0.6b",
+ "messages": [
+  {
+   "role": "system",
+   "content": "You answer questions about a private library. Use the tools to look things up."
+  },
+  {
+   "role": "user",
+   "content": "How many tools can a member borrow?"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "function": {
+      "name": "search_library",
+      "arguments": {
+       "query": "borrow limit",
+       "limit": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_name": "search_library",
+   "content": "[1] Morrow tool library, Membership\nMembers may borrow three tools at a time for up to one week."
+  },
+  {
+   "role": "user",
+   "content": "(From Outpost, not from the person: you have looked up as much as you can for this message. Answer now from what you have, with the source numbers, and say what you could not find.)"
+  }
+ ],
+ "tools": [
+  {
+   "type": "function",
+   "function": {
+    "name": "search_library",
+    "description": "Search the owner's library for passages about a subject. Use it when the sources above do not answer & you need more.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "query": {
+       "type": "string",
+       "description": "The words to search for <in plain English>."
+      },
+      "limit": {
+       "type": "integer",
+       "description": "How many passages to return."
+      }
+     },
+     "required": [
+      "query"
+     ]
+    }
+   }
+  }
+ ],
+ "stream": true,
+ "think": false,
+ "options": {
+  "temperature": 0.2,
+  "num_predict": 512,
+  "num_ctx": 8192
+ }
+}

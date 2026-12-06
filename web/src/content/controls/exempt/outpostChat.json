@@ -1,0 +1,6 @@
+{
+ "web/src/features/outpostChat/CompareView.tsx :: CompareView :: button :: {r.created_at} · {r.models.map(m => m.name).join(\", \")} · {r.state}": { "count": 1, "reason": "selection", "why": "Chooses which saved comparison to show; it changes only the page address and reads the saved record." },
+ "web/src/features/outpostChat/ContextView.tsx :: ContextPanel :: button :: {p.label}": { "count": 1, "reason": "selection", "why": "Chooses which part of the request to show in full; nothing is sent." },
+ "web/src/features/outpostChat/CompareView.tsx :: DeleteSet :: button :: Keep it": { "count": 1, "reason": "disclosure", "why": "Closes the deletion preview without deleting anything." },
+ "web/src/features/outpostChat/CompareView.tsx :: DeleteRun :: button :: Keep it": { "count": 1, "reason": "disclosure", "why": "Closes the deletion preview without deleting anything." }
+}

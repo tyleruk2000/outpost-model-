@@ -13,7 +13,7 @@ export interface SpacePart {
   archived: number;
 }
 
-const groups: Record<Exclude<SpaceKind, "run" | "knowledge">, string> = {
+const groups: Record<Exclude<SpaceKind, "run" | "knowledge" | "outpost_chat">, string> = {
   dataset: "Datasets", tokeniser: "Tokenisers", upload: "Uploads",
 };
 
@@ -36,8 +36,8 @@ export function spaceShares(items: StorageItem[], runs: RunInfo[] | undefined) {
     if (item.type === "run") {
       parts.push({ key: "run:" + item.id, kind: "run", label: runLabel(item, runs?.find((run) => run.id === item.id)),
         bytes: item.bytes, archived: Math.min(item.archived_bytes ?? 0, item.bytes) });
-    } else if (item.type === "knowledge") {
-      parts.push({ key: "knowledge", kind: "knowledge", label: item.name, bytes: item.bytes, archived: 0 });
+    } else if (item.type === "knowledge" || item.type === "outpost_chat") {
+      parts.push({ key: item.type, kind: item.type, label: item.name, bytes: item.bytes, archived: 0 });
     } else {
       const group = grouped.get(item.type) ?? { kind: item.type, bytes: 0, count: 0 };
       grouped.set(item.type, { ...group, bytes: group.bytes + item.bytes, count: group.count + 1 });

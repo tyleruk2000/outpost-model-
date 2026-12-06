@@ -1134,7 +1134,7 @@ export interface StorageProgress {
 }
 
 export interface StorageItem {
-  type: "run" | "dataset" | "tokeniser" | "upload" | "knowledge";
+  type: "run" | "dataset" | "tokeniser" | "upload" | "knowledge" | "outpost_chat";
   id: string;
   name: string;
   bytes: number | null;
@@ -1654,7 +1654,13 @@ export type ExcerptName =
   | "timeline_align"
   | "hardware_sample"
   | "thinking_template"
-  | "thinking_run";
+  | "thinking_run"
+  | "outpost_byte_table"
+  | "outpost_bpe"
+  | "outpost_template"
+  | "outpost_context_count"
+  | "outpost_judge"
+  | "outpost_replay";
 
 /** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
 export interface TraceRequest {

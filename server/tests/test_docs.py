@@ -40,6 +40,7 @@ CONCEPTS = [
     "kv-cache",
     "context",
     "thinking-models",
+    "context-and-comparison",
 ]
 
 # Every Markdown file a reader of the repository is pointed to.

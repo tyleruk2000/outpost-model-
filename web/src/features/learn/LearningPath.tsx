@@ -150,6 +150,7 @@ export function LearningPath() {
       {lesson.id === "text-and-tokenisation" && <TokeniserLesson />}
       {destination && <Link className="button" to={destination.href}>{destination.label}</Link>}
       {lesson.id === "build-a-real-document-assistant" && <Link className="button" to="/embeddings">Prepare a corpus for document search</Link>}
+      {lesson.id === "build-a-real-document-assistant" && <Link className="button" to="/recorder?view=compare">See what a real assistant sends a model, and compare models</Link>}
       {lesson.id === "embeddings" && <Link className="button" to="/guides/embedding-training">Follow a whole passage through a search encoder</Link>}
       {reading && <details className="learning-lesson__reading">
         <summary>Read the full lesson and try the exercises</summary>

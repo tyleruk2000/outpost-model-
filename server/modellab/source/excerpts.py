@@ -66,6 +66,12 @@ TITLES: dict[str, str] = {
     "timeline_align": "Turning a map frame to match the reference",
     "thinking_template": "Finding the lines of a chat template that switch thinking",
     "thinking_run": "Timing a reply and keeping each streamed piece",
+    "outpost_byte_table": "Giving every byte a printable stand-in",
+    "outpost_bpe": "Encoding text with the model's own merges",
+    "outpost_template": "Writing out the Qwen3 chat template, part by part",
+    "outpost_context_count": "Crediting each token to the part it came from",
+    "outpost_judge": "Judging a reply by Outpost's own rules",
+    "outpost_replay": "Replaying a saved request with only the model changed",
 }
 
 REQUIRED: list[str] = list(TITLES)

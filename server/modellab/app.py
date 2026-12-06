@@ -17,6 +17,8 @@ from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 
 from modellab.recorder import routes as recorder_routes
+from modellab.outpost_chat import routes as outpost_chat_routes
+from modellab.outpost_chat.replay import OutpostChat
 from modellab.recorder.service import RecorderService
 from modellab.fine_tuning import gpt2_routes, gpt2_services, gpt2_run_routes
 from modellab import access, events, reset_data, retention_host, settings, storage_routes, tasks
@@ -337,6 +339,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.prompt_work = PromptWork(data_dir)
     app.state.token_frequency_jobs = make_frequency_jobs(data_dir)
     app.state.recorder = RecorderService(data_dir, app.state.bus)
+    app.state.outpost_chat = OutpostChat(data_dir, app.state.recorder)
     roots = network.roots if network.enabled else None
     if not network.enabled and allowed_storage_folders is not None:
         roots = tuple(Path(path).resolve() for path in allowed_storage_folders)
@@ -430,6 +433,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(downloads_routes.router)
     app.include_router(tasks.router)
     app.include_router(recorder_routes.router)
+    app.include_router(outpost_chat_routes.router)
     app.include_router(coding_runner_router)
     # The OpenAI-compatible API, before the web app, so no /v1 path is ever given its page.
     app.include_router(openai_routes.router)
