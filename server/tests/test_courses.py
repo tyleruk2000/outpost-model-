@@ -7,6 +7,7 @@ content test (`web/src/content/courses/courses.test.ts`); these tests read the r
 
 import json
 import math
+import re
 
 import pytest
 
@@ -156,6 +157,9 @@ def test_progress_starts_empty_and_records_right_wrong_and_review(lab):
     key = f"{lesson}/{step}"
     assert wrong["steps"][key]["done"] is False and wrong["steps"][key]["missed"] is True
     assert wrong["last"]["lesson"] == lesson and wrong["last"]["step"] == step
+    # Kept to the millisecond, so the strip at the top can tell which course was used last
+    # when two are opened within one second.
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+00:00", wrong["updated_at"]), wrong["updated_at"]
     right = post(lab, course, lesson, step, "right").json()
     # Answered right after a wrong answer: done, and still to review.
     assert right["steps"][key] == {**right["steps"][key], "done": True, "missed": True}

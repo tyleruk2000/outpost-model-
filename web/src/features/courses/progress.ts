@@ -54,14 +54,14 @@ export function courseFinished(course: Course, progress: CourseProgress | undefi
 
 /**
  * The course the strip at the top follows: the unfinished course the person last worked
- * in (by its progress's last change), else the first unfinished course in Courses' order;
+ * in (by its progress's last change, kept to the millisecond), else the first unfinished course in Courses' order;
  * undefined once every course is finished.
  */
 export function followedCourse(every: Record<string, CourseProgress> | undefined, courses: readonly Course[] = COURSES): Course | undefined {
   const open = courses.filter(course => !courseFinished(course, every?.[course.id]));
   const started = open.filter(course => every?.[course.id]?.updated_at);
-  const latest = started.reduce<Course | undefined>((best, course) =>
-    !best || every![course.id]!.updated_at! > every![best.id]!.updated_at! ? course : best, undefined);
+  const when = (course: Course) => Date.parse(every![course.id]!.updated_at!);
+  const latest = started.reduce<Course | undefined>((best, course) => !best || when(course) > when(best) ? course : best, undefined);
   return latest ?? open[0];
 }
 

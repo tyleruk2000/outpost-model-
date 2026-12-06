@@ -26,7 +26,7 @@ LOCK = threading.Lock()
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
 def empty(course_id: str) -> dict:
