@@ -182,21 +182,37 @@ def _options(settings):
     return options
 
 
-def _chat_payload(model, prompt, options, identity):
+def _no_thinking() -> LabError:
+    return LabError("ollama_no_thinking", "This Ollama model does not list the thinking capability.",
+                    "Choose a model whose capabilities include thinking, or run it with thinking off.", 422)
+
+
+def _chat_payload(model, prompt, options, identity, think=None):
     payload = {"model": model, "messages": prompt, "stream": True, "options": options}
-    if "thinking" in identity.get("capabilities", ()) and (identity.get("architecture") or "").startswith("qwen"):
-        payload["think"] = False
+    thinking_model = "thinking" in identity.get("capabilities", ())
+    if think is None:
+        # The knowledge-base lab's choice: a thinking Qwen answers without its thinking section.
+        if thinking_model and (identity.get("architecture") or "").startswith("qwen"):
+            payload["think"] = False
+    elif think and not thinking_model:
+        raise _no_thinking()
+    else:
+        # Sent as asked. Ollama's `think` field: true or false; left out, the model's default.
+        payload["think"] = bool(think)
     selected = (identity.get("version"), identity.get("digest", "").removeprefix("sha256:"))
     if selected in CHECKED_CONTEXT_GUARDS:
         payload.update(truncate=False, shift=False)
     return payload
 
 
-def chat_payload(model, messages, settings, identity) -> dict:
-    """Preview the exact chat JSON from the selected model's observed metadata, offline."""
+def chat_payload(model, messages, settings, identity, *, think=None) -> dict:
+    """Preview the exact chat JSON from the selected model's observed metadata, offline.
+
+    `think` None keeps the knowledge-base lab's choice; True or False is sent as Ollama's
+    `think` field, and True is refused for a model without the thinking capability."""
     if not _local_tag(model):
         raise _invalid_model()
-    return _chat_payload(model, _prompt(messages), _options(settings), identity)
+    return _chat_payload(model, _prompt(messages), _options(settings), identity, think)
 
 
 def _terminal(frame):
@@ -295,8 +311,11 @@ class OllamaProvider:
         return run(target, read, check_stop, transport=self._transport)
 
     def generate(self, model, digest, messages, settings, *, check_stop=None, on_piece=None, deadline=None,
-                 expected_payload=None, expected_identity=None) -> dict:
-        """Stream one actual chat call and recheck its tag before returning completed evidence."""
+                 expected_payload=None, expected_identity=None, think=None, on_request=None) -> dict:
+        """Stream one actual chat call and recheck its tag before returning completed evidence.
+
+        `think` is passed to the payload as in `chat_payload`. `on_request` is called once,
+        immediately before the chat request is sent, so a caller can time the reply alone."""
         if not self._local_only_attested:
             raise LabError("ollama_local_only", "Ollama generation requires local-only configuration.",
                            "Disable cloud features in your daemon and set MODELLAB_OLLAMA_LOCAL_ONLY=1 before starting the lab.", 403)
@@ -310,7 +329,7 @@ class OllamaProvider:
             await _verify_tag(client, model, digest)
             details = await _model_metadata(client, model, digest)
             identity = {**details, "kind": "ollama", "version": version, "endpoint": target}
-            payload = _chat_payload(model, prompt, options, identity)
+            payload = _chat_payload(model, prompt, options, identity, think)
             if (expected_identity is not None and expected_identity != identity
                     or expected_payload is not None and expected_payload != payload):
                 raise LabError("ollama_preview_changed", "The Ollama model or submitted input changed after the preview.",
@@ -318,6 +337,8 @@ class OllamaProvider:
             await _verify_tag(client, model, digest)
             if check_stop is not None:
                 check_stop()
+            if on_request is not None:
+                on_request()
             output, thinking, (metrics, reason, truncation) = await _generate(client, model, payload, check_stop, on_piece)
             await _verify_tag(client, model, digest)
             return {
