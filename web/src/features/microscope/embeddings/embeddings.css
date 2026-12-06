@@ -161,6 +161,15 @@
   cursor: pointer;
 }
 
+.embedding-plot__label {
+  fill: var(--ink-1);
+  font: var(--text-xs) var(--font-mono);
+  paint-order: stroke;
+  stroke: var(--surface-sunken);
+  stroke-width: 3;
+  pointer-events: none;
+}
+
 .embedding-plot__hit {
   fill: transparent;
 }

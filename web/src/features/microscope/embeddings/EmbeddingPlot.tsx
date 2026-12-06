@@ -8,6 +8,8 @@ export { homeCamera, moveCamera, type Camera, type Dimension } from "./plotCamer
 const plotWidth = 320;
 const plotHeight = 256;
 const plotRadius = 100;
+/** Up to this many points carry their piece as a visible label; more would overlap into noise. */
+export const labelledPoints = 40;
 
 export function CameraControls({ camera, dimension, onChange }: {
   camera: Camera; dimension: Dimension; onChange: (camera: Camera) => void;
@@ -24,6 +26,10 @@ export function CameraControls({ camera, dimension, onChange }: {
       {control => <button {...control} className="button button--small" type="button" onClick={() => onChange(homeCamera)}>Reset camera</button>}
     </Explained>
   </div>;
+}
+
+function shortLabel(label: string) {
+  return [...label].length > 7 ? `${[...label].slice(0, 6).join("")}…` : label;
 }
 
 export function EmbeddingPlot({ frame, label, dimension, radius, visible, pieces, selected, groups, activeAxes, camera, controlsId,
@@ -88,6 +94,8 @@ export function EmbeddingPlot({ frame, label, dimension, radius, visible, pieces
         {second && <path className="embedding-plot__second" d="M0 -8 L8 0 L0 8 L-8 0 Z" />}
         <circle r={selected === id ? 4 : 2.8} className="embedding-plot__point" />
         {selected === id && <circle r={7} className="embedding-plot__ring" />}
+        {points.length <= labelledPoints && <text className="embedding-plot__label" x={5} y={-4} aria-hidden="true">
+          {shortLabel(pieceLabel(pieces[id]!))}</text>}
       </g>;
     })}
   </svg>;

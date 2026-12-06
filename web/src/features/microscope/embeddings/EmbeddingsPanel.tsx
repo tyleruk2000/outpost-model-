@@ -40,6 +40,20 @@ function formatAxis(value: number): string {
   return value === 0 ? "0" : Number(value.toPrecision(5)).toString();
 }
 
+/** A plain reading of the map beside it, in terms of the selected save (server: inspect/model_projections_math.py). */
+function MapReading({ width, dimension, spread }: { width: number; dimension: Dimension; spread: number | null }) {
+  const directions = dimension === 2 ? "two directions, PC 1 and PC 2," : "three directions, PC 1 to PC 3,";
+  const kept = spread === null ? undefined : (spread * 100).toLocaleString("en-GB", { maximumFractionDigits: 2 });
+  return <p className="embeddings-caption embeddings-reading">
+    <strong>How to read this map.</strong> Each dot is one token: its row of {formatCount(width)} learned numbers,
+    {" "}flattened onto the {directions} along which the reference save’s rows differ most.
+    {kept !== undefined && <> These directions keep {kept}% of this save’s spread around the reference average; the rest
+      {" "}lies in directions the picture leaves out.</>}
+    {" "}Dots close together have similar rows along these directions only. A position has no meaning of its own,
+    {" "}and a cluster is not proof that the model treats those pieces alike.
+  </p>;
+}
+
 function displaySpread(spread: Spread): string {
   return spread.fraction === null
     ? "No spread around this frame’s mean"
@@ -284,6 +298,7 @@ function EmbeddingEvidence({ receipt, pair, title, service, openTensorRow, pause
     <p id={graphHelp} className="embeddings-caption">{cameraHelp} The numeric table gives each point without the camera.</p>
     <CameraControls dimension={dimension} camera={camera} onChange={setCamera} />
     {charts(graphHelp)}
+    <MapReading width={receipt.shape[1]} dimension={dimension} spread={(dimension === 2 ? activeFrame.spread_2d : activeFrame.spread_3d).fraction} />
     <p className="embeddings-caption">{formatCount(visible.length)} of {formatCount(receipt.shape[0])} fitted IDs shown.
       {receipt.shape[0] > basePoints && " Base points are evenly spaced by ID. Selected and grouped IDs are added."}
       {" "}{radius > 0 ? `Common radius ${formatAxis(radius)}.` : "The projected values are all zero. The chart uses a one-unit view."}
