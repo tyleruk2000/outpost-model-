@@ -1,0 +1,34 @@
+import { expect, test } from "@playwright/test";
+import { record, savedComparison } from "./learn-lookup-fixture";
+
+test("opening Learn or look up trains nothing and shows the notes and questions", async ({ page }) => {
+  const posts: string[] = [];
+  page.on("request", request => { if (request.method() === "POST") posts.push(request.url()); });
+  await page.goto("/knowledge/learn-or-look-up");
+  await expect(page.getByRole("heading", { name: "Learn the notes or look them up" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "The seven fixed questions" })).toBeVisible();
+  await expect(page.getByText("No comparison yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run the comparison", exact: true })).toBeEnabled();
+  expect(posts).toEqual([]);
+});
+
+test("a saved comparison's answer opens by keyboard with its exact input in view and focused", async ({ page }) => {
+  await savedComparison(page);
+  await page.goto("/knowledge/learn-or-look-up");
+  const first = page.getByRole("table", { name: "Answers against snapshot 1" });
+  await expect(first).toBeVisible();
+  const cell = first.getByRole("button", { name: /^B\. Base model alone, Which city is Falcon in\?/ });
+  await cell.focus();
+  await page.keyboard.press("Enter");
+  await expect(cell).toHaveAttribute("aria-pressed", "true");
+  const detail = page.getByRole("region", { name: /^B\. Base model alone: “Which city is Falcon in\?”/ });
+  await expect(detail).toBeFocused();
+  await expect(detail).toBeInViewport();
+  const row = record.before.find((item: { arm: string; question_id: string }) => item.arm === "base" && item.question_id === "city");
+  await expect(detail.getByLabel("The exact input text")).toHaveText(row.prompt + row.answer.output);
+});
+
+test("Storage lists saved learn-or-look-up comparisons for deletion", async ({ page }) => {
+  await page.goto("/storage");
+  await expect(page.getByRole("heading", { name: "Learn-or-look-up comparisons" })).toBeVisible();
+});

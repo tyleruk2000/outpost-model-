@@ -15,6 +15,7 @@ import { countModel } from "./classic-fixture";
 import { exportZip } from "./notes-fixture";
 import { models, seedCaptures } from "./outpost-chat-fixture";
 import { digest, fake } from "./thinking-fixture";
+import { savedComparison } from "./learn-lookup-fixture";
 import * as workflows from "./workflows-fixture";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { overflow, widenText, WIDER } from "./widen-text";
@@ -514,5 +515,21 @@ test("keeps the n-gram set-aside note and the not-available-here state within 39
   await page.goto("/train/chat-tuning");
   await expect(main.getByRole("heading", { name: "Not available on this computer" }).first()).toBeVisible();
   await check("chat tuning not available on this computer");
+  expect(wide).toEqual([]);
+});
+
+test("keeps Learn or look up within 390 px when text is wider, before a run and with a saved comparison", async ({ page }) => {
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.goto("/knowledge/learn-or-look-up");
+  await expect(page.getByText("No comparison yet")).toBeVisible();
+  await check("/knowledge/learn-or-look-up, no comparison yet");
+  await savedComparison(page);
+  await page.goto("/knowledge/learn-or-look-up");
+  await expect(page.getByRole("table", { name: "Answers against snapshot 2" })).toBeVisible();
+  await page.getByText("Every setting the run uses").click();
+  await page.getByText("Training loss of each model").click();
+  await check("/knowledge/learn-or-look-up, a saved comparison with its details open");
   expect(wide).toEqual([]);
 });
