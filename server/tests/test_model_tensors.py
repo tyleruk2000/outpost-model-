@@ -414,3 +414,22 @@ def test_tensor_routes_cap_body_and_require_an_explicit_revision(fixture):
     response = inspect(lab, "catalogue", primary=primary, padding="x" * 1024)
     error(response, 413, "model_state_request_too_large")
     assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_vocabulary_names_every_row_id_of_the_pinned_save_and_respects_private_consent(fixture):
+    lab, run_id = fixture
+    primary = source(fixture)
+    response = inspect(lab, "vocabulary", primary=primary)
+    assert response.status_code == 200, response.text
+    assert response.headers["Cache-Control"] == "no-store"
+    result = response.json()
+    assert result["source"] == dict(run_id=run_id, step=0, revision=primary["expected_revision"], format="checkpoint")
+    vocab = payload(fixture)["model"]["tok_emb.weight"].shape[0]
+    assert [piece["id"] for piece in result["pieces"]] == list(range(vocab))
+    expected = lab.client.get(f"/api/runs/{run_id}/vocab", params={"step": 0}).json()
+    assert [piece["text"] for piece in result["pieces"]] == [token["text"] for token in expected]
+    assert {piece["kind"] for piece in result["pieces"]} <= {"piece", "unknown", "partial_utf8"}
+    error(inspect(lab, "vocabulary", primary={**primary, "confirm_private": False}), 403, "private_training_data")
+    error(inspect(lab, "vocabulary", primary={**primary, "expected_revision": "0" * 64}), 409,
+          inspect(lab, "window", primary={**primary, "expected_revision": "0" * 64}, name="tok_emb.weight",
+                  row=0, column=0, rows=1, columns=1).json()["error"]["code"])

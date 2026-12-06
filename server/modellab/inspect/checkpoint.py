@@ -162,6 +162,12 @@ class Observation:
             raise ValueError("Choose a bounded window within a named parameter.")
         return tuple(weight.view(-1)[start:start + count].tolist())
 
+    def frozen_tokeniser(self):
+        """The saved tokeniser this observation was verified with, rebuilt within the same bounds."""
+        if self._frozen_tokeniser is None:
+            raise RuntimeError("This checkpoint observation has closed.")
+        return checked_tokeniser(self._frozen_tokeniser)
+
     def tensor_catalogue(self) -> tuple[tensors.TensorInfo, ...]:
         """One immutable row per unique parameter, including its exact native aliases."""
         if self._weights is None:

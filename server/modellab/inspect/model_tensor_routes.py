@@ -14,6 +14,8 @@ from modellab.errors import LabError
 from modellab.inspect.checkpoint import Manifest, Observation, OptimiserUnavailable, Source, StateRequest, admission
 from modellab.inspect.checkpoint_optimiser import OptimiserInfo
 from modellab.inspect.checkpoint_tensors import MAX_WINDOW, ArrayKind, Axes, Cell, InvalidWindow, Statistics, TensorInfo, TensorWindow, Window
+from modellab.inspect.model_prompt_forward import _piece
+from modellab.inspect.model_prompt_types import Piece
 from modellab.inspect.model_state_routes import ModelStateRoute
 
 router = APIRouter(route_class=ModelStateRoute)
@@ -170,6 +172,27 @@ async def catalogue(body: CatalogueRequest, request: Request) -> Catalogue:
     with admission() as observe:
         result, = await run_in_threadpool(observe, request.app.state.data_dir, (body.primary.source(include_optimiser=True),),
                                           lambda view: Catalogue(view.manifest, view.tensor_catalogue(), view.optimiser_info()))
+    return result
+
+
+@dataclass(frozen=True)
+class Vocabulary:
+    source: Identity
+    pieces: tuple[Piece, ...]
+
+
+@router.post("/api/model-tensors/vocabulary")
+async def vocabulary(body: CatalogueRequest, request: Request) -> Vocabulary:
+    """The piece for every token ID of this verified save, in ID order: the rows of tok_emb.weight."""
+    def read(view: Observation) -> Vocabulary:
+        manifest = view.manifest
+        tokeniser = view.frozen_tokeniser()
+        size = manifest.architecture.vocab_size
+        return Vocabulary(Identity(manifest.run_id, manifest.step, manifest.revision, manifest.format),
+                          tuple(_piece(tokeniser, token) for token in range(size)))
+
+    with admission() as observe:
+        result, = await run_in_threadpool(observe, request.app.state.data_dir, (body.primary.source(),), read)
     return result
 
 
