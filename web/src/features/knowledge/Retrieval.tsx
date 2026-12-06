@@ -1,5 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState, type Ref } from "react";
+import { useLimits } from "../../api/limits";
+import { describedBy } from "../../components/GenerationSettings";
+import { fitsTextLimit, TextLimitNote } from "../../components/TextLimitNote";
+import { useId, useState, type Ref } from "react";
 import { Link } from "react-router";
 import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -51,7 +54,10 @@ export function Retrieval({ initialEncoder, snapshot, evidenceSnapshot, search, 
   const confirmed = consent && consentKey === key;
   const needsConsent = snapshot?.private || setup.encoderPrivate;
   const topK = Number(setup.topK);
-  const canSearch = snapshot && setup.retrieval && setup.question.trim().length > 0 && Array.from(setup.question).length <= 2048 &&
+  // The route counts the question's characters and UTF-8 bytes (`GET /api/limits`), so the page counts the same.
+  const questionLimit = useLimits().data?.text.knowledge_question;
+  const questionCount = useId();
+  const canSearch = snapshot && setup.retrieval && setup.question.trim().length > 0 && !!questionLimit && fitsTextLimit(setup.question, questionLimit) &&
     Number.isInteger(topK) && topK >= 1 && topK <= 10 && (!needsConsent || confirmed);
   const request = snapshot && setup.retrieval ? { snapshot_id: snapshot.id, question: setup.question,
     retrieval: setup.retrieval, top_k: topK, confirm_private: confirmed } : undefined;
@@ -63,8 +69,11 @@ export function Retrieval({ initialEncoder, snapshot, evidenceSnapshot, search, 
         <Empty title="Choose a saved snapshot first" hint="Prepare documents or open an existing snapshot from saved evidence." />}
       <form className="kb-stack" onSubmit={event => { event.preventDefault(); if (request && canSearch && !busy) submit.mutate(request); }}>
         <Explained id="knowledge.search.question">
-          {control => <label>Question<textarea {...control} rows={3} value={setup.question} disabled={busy || submit.isPending}
-            onChange={event => onSetup({ ...setup, question: event.target.value })} /></label>}
+          {control => <><label>Question<textarea {...control} rows={3} value={setup.question} disabled={busy || submit.isPending}
+            aria-invalid={!!questionLimit && !fitsTextLimit(setup.question, questionLimit) || undefined}
+            aria-describedby={describedBy(control, questionLimit && questionCount)}
+            onChange={event => onSetup({ ...setup, question: event.target.value })} /></label>
+            {questionLimit && <TextLimitNote id={questionCount} text={setup.question} limit={questionLimit} />}</>}
         </Explained>
         <div className="kb-fields">
           <Explained id="knowledge.search.method">

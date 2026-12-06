@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { queryWrapper } from "../../../test/render";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -21,7 +22,8 @@ function setup(selection: MicroscopeSelectionPair | null, routes: Routes = {}) {
       <ArchitecturePanel onReopen={onReopen} onPrivateRefusal={onPrivateRefusal} />
     </MicroscopeSelectionContext.Provider>
   </MemoryRouter>;
-  const view = render(contents(selection));
+  // The panel reads the server's limits (`GET /api/limits`), which the test client holds.
+  const view = render(contents(selection), { wrapper: queryWrapper() });
   return { ...view, fetch, onReopen, onPrivateRefusal, replace: (pair: MicroscopeSelectionPair | null) => view.rerender(contents(pair)) };
 }
 

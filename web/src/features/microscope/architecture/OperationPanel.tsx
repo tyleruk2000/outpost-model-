@@ -1,4 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
+import { useLimits } from "../../../api/limits";
+import { describedBy } from "../../../components/GenerationSettings";
+import { fitsTextLimit, TextLimitNote } from "../../../components/TextLimitNote";
 import { Link, useSearchParams } from "react-router";
 import { ApiError } from "../../../api/client";
 import { Explained } from "../../../components/ControlHelp";
@@ -56,6 +59,8 @@ export function OperationPanel({ node, build, pair, draft, prompt, recorded, onD
   const { operations, layer, pinnedHead } = operationChoices(node);
   const preferred = operations[0]!;
   const id = useId();
+  // The route counts UTF-8 bytes (`GET /api/limits`), so the page counts the same.
+  const textLimit = useLimits().data?.text.prompt;
   const [address] = useSearchParams();
   const reply = readChatHandoffKey(address);
   const [state, setState] = useState(() => initial(node, preferred, pinnedHead ?? prompt?.head ?? 0, prompt, draft?.current, recorded));
@@ -161,8 +166,10 @@ export function OperationPanel({ node, build, pair, draft, prompt, recorded, onD
     }
   }
 
+  const textOver = !recorded && !retained && !!textLimit && !fitsTextLimit(state.text, textLimit);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (textOver) return;
     void run(0);
   }
 
@@ -183,10 +190,12 @@ export function OperationPanel({ node, build, pair, draft, prompt, recorded, onD
               onClick={() => { setExpired(false); edit({ retained: undefined, position: "", key: "0" }); }}>Use different input</button>}
           </Explained></>
         : <Explained id="microscope.operation.text">
-          {control => <label className="field"><span className="field__label">Input text</span>
-            <textarea {...control} className="field__input" required rows={2} maxLength={4096} value={state.text}
+          {control => <><label className="field"><span className="field__label">Input text</span>
+            <textarea {...control} className="field__input" required rows={2} value={state.text}
+              aria-invalid={textOver || undefined} aria-describedby={describedBy(control, textLimit && `${id}-count`)}
               onChange={event => { setExpired(false); edit({ text: event.target.value }); }} />
-          </label>}
+          </label>
+          {textLimit && <TextLimitNote id={`${id}-count`} text={state.text} limit={textLimit} />}</>}
         </Explained>}
       {!recorded && !retained && <Explained id="microscope.operation.suffix">
         {control => <div>
@@ -259,7 +268,7 @@ export function OperationPanel({ node, build, pair, draft, prompt, recorded, onD
       <p>Calculate with fixed saved weights. Dropout passes through during this evaluation, including at saved drop rate {build.dropout}.</p>
       <div className="prompt-actions">
         <Explained action="microscope.operation.calculate">
-          {control => <button {...control} className="button button--primary" type="submit" disabled={pending || !valid || (!retained && !state.text.trim())}>Calculate this cell</button>}
+          {control => <button {...control} className="button button--primary" type="submit" disabled={pending || !valid || textOver || (!retained && !state.text.trim())}>Calculate this cell</button>}
         </Explained>
         {pending && <Explained action="microscope.operation.stop">
           {control => <button {...control} className="button" type="button" onClick={cancel}>Stop reading</button>}

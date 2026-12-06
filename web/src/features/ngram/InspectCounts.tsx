@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useLimits } from "../../api/limits";
+import { EXACT_IN_A_BROWSER, FieldProblem, describedBy } from "../../components/GenerationSettings";
+import { checkNumber, formatLimit } from "../../components/limits";
+import { fitsTextLimit, TextLimitNote } from "../../components/TextLimitNote";
+import { WithLimits } from "../../components/WithLimits";
 import { api, streamPost } from "../../api/client";
 import { VisualReading } from "../../components/VisualReading";
 import { BarList } from "../../components/BarList";
@@ -10,6 +15,9 @@ import { ErrorState } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { TokenStrip, visibleText } from "../../components/TokenStrip";
 import { modelPath, percentage, type ContinuationEvent, type Draw, type Inspection, type Limits, type Model } from "./api";
+
+/** A check's problem, or null when the value is one the server takes. */
+const checked = (result: ReturnType<typeof checkNumber>) => result.ok ? null : result.problem;
 
 /** How many times, in words for one: "once", "2 times". */
 const times = (count: number) => count === 1 ? "once" : `${count} times`;
@@ -105,10 +113,20 @@ export function InspectCounts({ model, limits }: { model: Model; limits: Limits 
     setMode(undefined); setFailure(undefined); setStatus(""); setResult(undefined);
     setTranscript(undefined); setDraws([]); setPrompt(text);
   }
-  const fitsPrompt = prompt.length > 0 && new TextEncoder().encode(prompt).length <= limits.max_prompt_bytes;
+  const promptLimit = { bytes: limits.max_prompt_bytes, characters: null };
+  const fitsPrompt = prompt.length > 0 && fitsTextLimit(prompt, promptLimit);
   const validCandidate = candidate === "" || (Number.isInteger(Number(candidate)) && +candidate >= 0 && +candidate < model.vocab_size);
-  const validSampling = seed !== "" && Number.isSafeInteger(+seed) && temperature !== "" && Number.isFinite(+temperature) && +temperature >= 0 &&
-    Number.isInteger(+topK) && +topK >= 0 && +topK <= model.vocab_size && Number.isInteger(+budget) && +budget >= 1 && +budget <= limits.max_new_tokens;
+  // Each sampling field checked against the server's N-gram limits (`GET /api/limits`).
+  const ngram = useLimits().data?.generation.ngram;
+  const problems = ngram ? {
+    seed: checked(checkNumber(seed, ngram.seed, { name: "seed", pageMaximum: EXACT_IN_A_BROWSER, pageMinimum: { ...EXACT_IN_A_BROWSER, value: -EXACT_IN_A_BROWSER.value } })),
+    temperature: checked(checkNumber(temperature, ngram.temperature, { name: "temperature" })),
+    topK: topK.trim() === "" ? null : checked(checkNumber(topK, ngram.top_k, { name: "top-k" })),
+    budget: checked(checkNumber(budget, ngram.max_new_tokens, { name: "number of new tokens" })),
+  } : null;
+  const validSampling = problems !== null && Object.values(problems).every(problem => problem === null);
+  const keepsEvery = ngram?.top_k_beyond_vocabulary && topK.trim() !== "" && problems?.topK === null && +topK >= model.vocab_size;
+  const ids = { prompt: useId(), seed: useId(), temperature: useId(), topK: useId(), topKNote: useId(), budget: useId() };
 
   async function inspect(draw?: Draw) {
     work.current?.abort();
@@ -169,8 +187,10 @@ export function InspectCounts({ model, limits }: { model: Model; limits: Limits 
     <section className="ngram-section" aria-labelledby="counts-heading"><h2 id="counts-heading">Fitted counts</h2>
       <p>A lookup reads one saved row. Enter the start of some text and ask which token might follow. This model uses up to {model.order - 1} preceding {model.order === 2 ? "token" : "tokens"}.</p>
       {model.order === 3 && <p>A one-token prompt uses the saved one-token row. An unseen two-token history gives every token an equal chance, even if its last token has a familiar row.</p>}
-      <Explained id="ngram.counts.prompt">{control => <label>Prompt<textarea {...control} value={prompt} onChange={e => edit(e.target.value)} rows={3} /></label>}</Explained>
-      <p>{prompt.length === 0 ? "Enter some text to look up a history." : !fitsPrompt ? `Shorten the prompt to ${limits.max_prompt_bytes.toLocaleString()} UTF-8 bytes.` : transcript ? "Further lookups and draws use the exact IDs of your completed text. Editing the prompt starts a new sequence." : "The model reads the tokens of your prompt directly."}</p>
+      <Explained id="ngram.counts.prompt">{control => <div className="field"><label htmlFor={ids.prompt}>Prompt</label><textarea {...control} id={ids.prompt} value={prompt} onChange={e => edit(e.target.value)} rows={3}
+        aria-invalid={prompt.length > 0 && !fitsPrompt || undefined} aria-describedby={describedBy(control, `${ids.prompt}-count`)} />
+        <TextLimitNote id={`${ids.prompt}-count`} text={prompt} limit={promptLimit} /></div>}</Explained>
+      <p>{prompt.length === 0 ? "Enter some text to look up a history." : !fitsPrompt ? `Shorten the prompt to ${formatLimit(limits.max_prompt_bytes)} UTF-8 bytes.` : transcript ? "Further lookups and draws use the exact IDs of your completed text. Editing the prompt starts a new sequence." : "The model reads the tokens of your prompt directly."}</p>
       <Explained id="ngram.counts.candidate">{control => <label>Candidate token ID<input {...control} type="number" min="0" max={model.vocab_size - 1} value={candidate} onChange={e => { setCandidate(e.target.value); setResult(undefined); setFailure(undefined); }} disabled={!!mode} /></label>}</Explained>
       <p>Leave blank for the likeliest token, or enter any ID from 0 to {model.vocab_size - 1}, including one absent from the chart.</p>
       <Explained action="ngram.counts.inspect">{control => <button {...control} className="button" disabled={!fitsPrompt || !validCandidate || !!mode} onClick={() => void inspect()}>Inspect counts</button>}</Explained>
@@ -182,12 +202,24 @@ export function InspectCounts({ model, limits }: { model: Model; limits: Limits 
     </section>
     <section className="ngram-section" aria-labelledby="continue-heading"><h2 id="continue-heading">Continue the text</h2>
       <p>Draw a next token, append its ID, then use the new ending as the next history. This repeats patterns in the training text. Following instructions would require different training.</p>
-      <fieldset className="ngram-fields" disabled={!!mode}><legend>Sampling controls</legend>
-        <Explained id="ngram.draw.seed">{control => <label>Seed<input {...control} type="number" step="1" value={seed} onChange={e => setSeed(e.target.value)} /></label>}</Explained>
-        <Explained id="ngram.draw.temperature">{control => <label>Temperature<input {...control} type="number" min="0" step="any" value={temperature} onChange={e => setTemperature(e.target.value)} /></label>}</Explained>
-        <Explained id="ngram.draw.top_k">{control => <label>Top-k<input {...control} type="number" min="0" max={model.vocab_size} value={topK} onChange={e => setTopK(e.target.value)} /></label>}</Explained>
-        <Explained id="ngram.draw.new_tokens">{control => <label>New tokens<input {...control} type="number" min="1" max={limits.max_new_tokens} value={budget} onChange={e => setBudget(e.target.value)} /></label>}</Explained>
-      </fieldset>
+      <WithLimits>{({ generation: { ngram: bounds } }) => <fieldset className="ngram-fields" disabled={!!mode}><legend>Sampling controls</legend>
+        <Explained id="ngram.draw.seed">{control => <div className="field"><label htmlFor={ids.seed}>Seed</label><input {...control} id={ids.seed} type="number" step="1" value={seed} onChange={e => setSeed(e.target.value)}
+          aria-invalid={!!problems?.seed || undefined} aria-describedby={describedBy(control, problems?.seed && `${ids.seed}-problem`)} />
+          <FieldProblem id={`${ids.seed}-problem`} problem={problems?.seed ?? null} /></div>}</Explained>
+        <Explained id="ngram.draw.temperature">{control => <div className="field"><label htmlFor={ids.temperature}>Temperature</label><input {...control} id={ids.temperature} type="number" min={Number(bounds.temperature.minimum)}
+          max={bounds.temperature.maximum === null ? undefined : Number(bounds.temperature.maximum)} step="any" value={temperature} onChange={e => setTemperature(e.target.value)}
+          aria-invalid={!!problems?.temperature || undefined} aria-describedby={describedBy(control, problems?.temperature && `${ids.temperature}-problem`)} />
+          <FieldProblem id={`${ids.temperature}-problem`} problem={problems?.temperature ?? null} /></div>}</Explained>
+        <Explained id="ngram.draw.top_k">{control => <div className="field"><label htmlFor={ids.topK}>Top-k</label><input {...control} id={ids.topK} type="number" min={Number(bounds.top_k.minimum)}
+          max={bounds.top_k.maximum === null ? undefined : Number(bounds.top_k.maximum)} value={topK} onChange={e => setTopK(e.target.value)}
+          aria-invalid={!!problems?.topK || undefined} aria-describedby={describedBy(control, problems?.topK && `${ids.topK}-problem`, keepsEvery && ids.topKNote)} />
+          <FieldProblem id={`${ids.topK}-problem`} problem={problems?.topK ?? null} />
+          {keepsEvery && <span className="field__help" id={ids.topKNote}>This model has {formatLimit(model.vocab_size)} tokens, so this keeps every token, as blank does.</span>}</div>}</Explained>
+        <Explained id="ngram.draw.new_tokens">{control => <div className="field"><label htmlFor={ids.budget}>New tokens</label><input {...control} id={ids.budget} type="number" min={Number(bounds.max_new_tokens.minimum)}
+          max={bounds.max_new_tokens.maximum === null ? undefined : Number(bounds.max_new_tokens.maximum)} value={budget} onChange={e => setBudget(e.target.value)}
+          aria-invalid={!!problems?.budget || undefined} aria-describedby={describedBy(control, problems?.budget && `${ids.budget}-problem`)} />
+          <FieldProblem id={`${ids.budget}-problem`} problem={problems?.budget ?? null} /></div>}</Explained>
+      </fieldset>}</WithLimits>
       <p>At temperature 1 the draw uses the fitted chances unless top-k removes candidates. Lower temperatures favour likely tokens. Zero chooses a likeliest token. Leave top-k blank to keep all candidates. Each request starts its own sequence of random draws from the seed.</p>
       <p>The request limit is {limits.max_new_tokens.toLocaleString()} new tokens per request, bounding CPU work and the stream size. Try 1 first to see one decision. These controls leave the table and its held-back score unchanged.</p>
       <fieldset disabled={!!mode} className="ngram-consent">{consent.notice}</fieldset>

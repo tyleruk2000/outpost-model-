@@ -1,4 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
+import { useLimits } from "../../../api/limits";
+import { describedBy } from "../../../components/GenerationSettings";
+import { fitsTextLimit, TextLimitNote } from "../../../components/TextLimitNote";
 import { Link } from "react-router";
 import { ApiError } from "../../../api/client";
 import { Explained } from "../../../components/ControlHelp";
@@ -49,6 +52,10 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
   const candidate = playback ?? playbackDraft?.current;
   const remembered = candidate && candidate.expires > Date.now() ? candidate : undefined;
   const [text, setText] = useState(remembered?.text ?? "");
+  // The route counts UTF-8 bytes (`GET /api/limits`), so the page counts the same.
+  const textLimit = useLimits().data?.text.prompt;
+  const textOver = !!textLimit && !fitsTextLimit(text, textLimit);
+  const countId = useId();
   const [kind, setKind] = useState<Kind>(remembered?.kind ?? initialView);
   const [position, setPosition] = useState(remembered?.position ?? "");
   const [layer, setLayer] = useState(remembered?.layer ?? 0);
@@ -175,11 +182,12 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
   }
 
   return <>
-    <form className="prompt-form" onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); void follow(); }}>
+    <form className="prompt-form" onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (!textOver) void follow(); }}>
       {!recorded && <Explained id="microscope.prompt.text">
-        {control => <label className="field">
+        {control => <><label className="field">
           <span className="field__label">Text for the model</span>
-          <textarea {...control} className="field__input" required maxLength={4096} rows={3} value={text}
+          <textarea {...control} className="field__input" required rows={3} value={text}
+            aria-invalid={textOver || undefined} aria-describedby={describedBy(control, textLimit && countId)}
             onChange={event => {
               clear();
               setSelected(undefined);
@@ -187,7 +195,8 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
               setRetained(undefined);
               setExpires(Date.now() + lifetime);
             }} />
-        </label>}
+        </label>
+        {textLimit && <TextLimitNote id={countId} text={text} limit={textLimit} />}</>}
       </Explained>}
       <div className="prompt-fields">
         <Explained id="microscope.prompt.kind">
@@ -242,7 +251,7 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
       </Explained>}
       <div className="prompt-actions">
         <Explained action="microscope.prompt.follow">
-          {control => <button {...control} className="button button--primary" type="submit" disabled={state.kind === "working"}>
+          {control => <button {...control} className="button button--primary" type="submit" disabled={state.kind === "working" || (!recorded && textOver)}>
             {recorded ? "Calculate recorded input" : "Follow the input"}
           </button>}
         </Explained>
