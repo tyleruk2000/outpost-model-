@@ -54,12 +54,12 @@ export const appRoutes: RouteObject[] = [
           },
           {
             path: "guides/:slug",
-            lazy: async () => ({ Component: (await import("../features/guides/Guides")).GuideReader }),
+            lazy: async () => ({ Component: (await import("../features/guides/GuideReader")).GuideReader }),
             HydrateFallback: () => <Loading label="Loading the guide" />,
           },
           {
             path: "guides/source/*",
-            lazy: async () => ({ Component: (await import("../features/guides/Guides")).GuideSource }),
+            lazy: async () => ({ Component: (await import("../features/guides/GuideReader")).GuideSource }),
             HydrateFallback: () => <Loading label="Loading the source" />,
           },
           {
