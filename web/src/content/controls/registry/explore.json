@@ -24,7 +24,7 @@
   "explore.checkpoint.run": {
    "kind": "setting",
    "label": "Run",
-   "short": "Chooses the trained run whose saved weights this screen reads. Each run is listed with the dataset it learned from (when its record names one), its shape and its status.",
+   "short": "Chooses the trained run whose saved weights this screen reads. Each run is listed by the dataset it learned from and its tokeniser type (when the records name them), then its shape, its status and its short id.",
    "choices": [
     [
      "Run",
