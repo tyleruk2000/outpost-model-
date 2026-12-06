@@ -222,3 +222,22 @@ def test_minilm_missing_runtime(tmp_path):
     with pytest.raises(LabError) as caught:
         _exchange([str(tmp_path / "missing-python")], b"{}", lambda: None, timeout=5)
     assert caught.value.code == "knowledge_minilm_runtime"
+
+
+def test_minilm_pipe_failure_is_a_worker_error(monkeypatch):
+    # Changed on purpose when the copies were shared: before, a raw OSError escaped the search.
+    from modellab import child_exchange
+    spawn = subprocess.Popen
+
+    def broken(*_args):
+        raise OSError("read failed")
+
+    def spawn_then_break_reads(program, **options):
+        child = spawn(program, **options)
+        monkeypatch.setattr(child_exchange.os, "read", broken)
+        return child
+
+    monkeypatch.setattr(subprocess, "Popen", spawn_then_break_reads)
+    with pytest.raises(LabError) as caught:
+        minilm(ECHO)
+    assert caught.value.code == "knowledge_minilm_worker"
