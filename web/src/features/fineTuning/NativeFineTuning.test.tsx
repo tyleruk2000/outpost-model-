@@ -183,3 +183,27 @@ it('states the fine-tuning recipe beside the settings: no warm-up, cosine to a t
  expect(screen.getByText(/^The recipe has no warm-up: the first update uses almost the full learning rate/)).toHaveTextContent(
   `The recipe has no warm-up: the first update uses almost the full learning rate, which then falls smoothly, fastest in the middle, to a tenth of it at the last update (a cosine schedule). Each batch holds ${f.preview_response.recipe.batch_size} windows: the parent run's batch size, capped at 8. Weight decay and gradient clipping are the parent run's own settings.`);
 });
+it('with nothing in the address, preselects the newest saved model, its latest save and a different ready dataset',async()=>{
+ const older={...parent,id:'bbbbbbbbbbbb',created_at:'2026-01-01T00:00:00Z',checkpoints:[3],config:{dataset_id:dataset.id}};
+ const newer={...parent,created_at:'2026-02-01T00:00:00Z',checkpoints:[0,1],config:{dataset_id:dataset.id}};
+ setup({'/api/runs?read_only=true':{body:[older,newer]},'/api/datasets':{body:[
+  {...dataset,created_at:'2026-01-01T00:00:00Z'},{...dataset,id:'aaaaaaaaaaaa',name:'Other notes',created_at:'2025-01-01T00:00:00Z'}]}},'/train/fine-tune');
+ await waitFor(()=>expect(screen.getByLabelText('Parent run')).toHaveValue(newer.id));
+ expect(screen.getByLabelText('Saved step')).toHaveValue('1');
+ expect(screen.getByLabelText('New dataset')).toHaveValue('aaaaaaaaaaaa');
+ expect(screen.getByRole('button',{name:'Preview new text'})).toBeEnabled();
+});
+it('a link that names a parent run is kept as it is',async()=>{
+ setup({},`/train/fine-tune?run=${parent.id}`);
+ expect(await screen.findByLabelText('Parent run')).toHaveValue(parent.id);
+ expect(screen.getByLabelText('Saved step')).toHaveValue('');
+});
+it('when the only ready dataset is the one the model learnt from, says how to make another',async()=>{
+ const own={...parent,created_at:'2026-02-01T00:00:00Z',checkpoints:[1],config:{dataset_id:dataset.id}};
+ setup({'/api/runs?read_only=true':{body:[own]},'/api/datasets':{body:[dataset]}},'/train/fine-tune');
+ await waitFor(()=>expect(screen.getByLabelText('Parent run')).toHaveValue(own.id));
+ const note=screen.getByText(/the only ready dataset is the one this model learnt from/i,{selector:'p'});
+ expect(note).toHaveTextContent(/press New dataset, choose Paste text/);
+ expect(within(note).getByRole('link',{name:'Datasets'})).toHaveAttribute('href','/datasets');
+ expect(screen.getByRole('button',{name:'Preview new text'})).toBeDisabled();
+});

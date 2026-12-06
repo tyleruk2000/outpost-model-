@@ -1,10 +1,11 @@
-import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { readOnlyRunsQuery } from '../../api/queries';
 import type { DatasetInfo, RunInfo } from '../../api/types';
 import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
+import { newest } from '../../components/newest';
 import { Page } from '../../components/Page';
 import { Loading, Empty, ErrorState } from '../../components/StateViews';
 import { TableScroll } from '../../components/TableScroll';
@@ -40,7 +41,23 @@ export function NativeFineTuning({navigation}:{navigation?:ReactNode}={}) {
  const preferred=choices.find(s=>String(s.step)===step);
  const choice:SaveChoice|undefined=params.get('format')==='snapshot'&&run?.snapshots?.includes(Number(step))&&step!=='' ? {step:Number(step),format:'snapshot'} : preferred&&(!params.has('format')||preferred.format===params.get('format'))?preferred:undefined;
  function change(key:string,value:string) {const next=new URLSearchParams(params);next.delete('child');next.set(key,value);if(key==='run'){next.delete('step');next.delete('format');}if(key==='step'){const save=choices.find(s=>String(s.step)===value);if(save)next.set('format',save.format);}setParams(next);}
+ // With nothing chosen in the address, start from the newest saved model, its latest save
+ // and the newest ready dataset it was not trained on, so one model and two texts need no
+ // choosing. A link that names a run keeps its own choices.
+ useLayoutEffect(()=>{
+  if(params.has('run')||params.has('child')||!runs.data||!datasets.data) return;
+  const parentRun=newest(runs.data.filter(r=>r.kind==='gpt'&&savedChoices(r).length>0));
+  if(!parentRun) return;
+  const save=savedChoices(parentRun).at(-1)!;
+  const own=(parentRun.config as {dataset_id?:unknown}).dataset_id;
+  const text=newest(datasets.data.filter(d=>datasetIsUsable(d)&&d.id!==own));
+  const next=new URLSearchParams(params);next.set('run',parentRun.id);next.set('step',String(save.step));next.set('format',save.format);
+  if(text&&!params.has('dataset'))next.set('dataset',text.id);
+  setParams(next,{replace:true});
+ },[params,runs.data,datasets.data,setParams]);
  const unavailable=!run ? 'Choose an available saved run.' : run.kind!=='gpt' ? 'Only saved lab GPT models are supported here. Encoder models cannot use this recipe.' : !choice ? 'Choose an available exact saved step.' : archiveOffline(run)||run.checkpoint_location_connected===false||run.checkpoint_operation_pending ? 'Reconnect the saved weights and finish any storage operation before previewing.' : !dataset||!datasetIsUsable(dataset) ? 'Choose a ready, connected dataset.' : undefined;
+ const parentText=run?(run.config as {dataset_id?:unknown}).dataset_id:undefined;
+ const onlyOwnText=!!run&&!dataset&&!!datasets.data?.some(d=>datasetIsUsable(d))&&!datasets.data.some(d=>datasetIsUsable(d)&&d.id!==parentText);
  return <Page title="Fine-tune a saved model" lede="Keep the model you have. Teach a separate copy with new text, then compare its saved steps.">
  {navigation}
  <div className="native-fine-tuning">
@@ -61,13 +78,13 @@ export function NativeFineTuning({navigation}:{navigation?:ReactNode}={}) {
  <Explained id="fineTuning.native.dataset">{control=><label className="field"><span className="field__label">New dataset</span><select className="field__input" {...control} value={datasetId} onChange={e=>change('dataset',e.target.value)}><option value="">Choose new text</option>{datasetId&&!dataset&&<option value={datasetId}>Requested dataset unavailable</option>}{datasets.data.map(d=><option key={d.id} value={d.id} disabled={!datasetIsUsable(d)}>{d.name}{d.private?' · private':''}{!datasetIsUsable(d)?' · unavailable':''}</option>)}</select></label>}</Explained>
  </div>
  {locked?<Empty title="Access required" hint="Unlock the lab before previewing or starting."/>:<Preparation key={JSON.stringify([runId,step,choice?.format,datasetId,unavailable,run&&runPrivacyWarning(run),dataset?.private,sessionGeneration()])}
- run={run} choice={choice} dataset={dataset} unavailable={unavailable} onStarted={id=>{const next=new URLSearchParams(params);next.set('child',id);setParams(next);}}/>}
+ run={run} choice={choice} dataset={dataset} unavailable={unavailable} onlyOwnText={onlyOwnText} onStarted={id=>{const next=new URLSearchParams(params);next.set('child',id);setParams(next);}}/>}
  </>}
  {params.get('child')&&<NativeFineTuningResult key={params.get('child')} id={params.get('child')!}/>}
  </div></Page>;
 }
 
-function Preparation({run,choice,dataset,unavailable,onStarted}:{run?:RunInfo;choice?:SaveChoice;dataset?:DatasetInfo;unavailable?:string;onStarted:(id:string)=>void}) {
+function Preparation({run,choice,dataset,unavailable,onlyOwnText=false,onStarted}:{run?:RunInfo;choice?:SaveChoice;dataset?:DatasetInfo;unavailable?:string;onlyOwnText?:boolean;onStarted:(id:string)=>void}) {
  const [prepared,setPrepared]=useState<{selection:NativeSelection;result:NativePreview}>();
  const [error,setError]=useState<unknown>();const [busy,setBusy]=useState(false);const [refused,setRefused]=useState(false);
  const [previewConsent,setPreviewConsent]=useState(false),[startConsent,setStartConsent]=useState(false);
@@ -105,7 +122,7 @@ function Preparation({run,choice,dataset,unavailable,onStarted}:{run?:RunInfo;ch
  finally{if(authorised())setBusy(false);}
  }
  return <section className="section native-stack" aria-label="Prepare a new learning run">
- {unavailable&&<p role="status">{unavailable}</p>}
+ {unavailable&&<p role="status">{unavailable}{onlyOwnText&&<> The only ready dataset is the one this model learnt from, and fine-tuning needs different text. To make one: in <Link to="/datasets">Datasets</Link>, press New dataset, choose Paste text and paste a few paragraphs of different writing, press Make dataset, then choose it here as New dataset.</>}</p>}
  {privateSource&&<><label className="choice"><input type="checkbox" checked={previewConsent} disabled={busy} data-explain="fineTuning.native.preview_private" aria-describedby={previewConsentHelp.help.describedId} onChange={e=>{setPreviewConsent(e.target.checked);setPrepared(undefined);setStartConsent(false);}}/>Allow private text for this preview</label><ControlHelp {...previewConsentHelp.help}/></>}
  {privateSource&&<p>The parent or new text is private. Preview reads the selected weights and text. A child inherits privacy and may repeat private writing.</p>}
  <button className="button" data-action="fineTuning.native.preview" aria-describedby={previewHelp.help.describedId} disabled={busy||!!unavailable||(privateSource&&!previewConsent)} onClick={()=>void operate(false)}>Preview new text</button><ControlHelp {...previewHelp.help}/>
