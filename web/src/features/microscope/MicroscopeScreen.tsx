@@ -51,7 +51,7 @@ const viewLabels = {
   "token-frequencies": "Token frequencies", embeddings: "Embedding maps", debugger: "Training debugger",
   prompt: "Prompt inspector", metrics: "Training measurements",
 };
-/** One plain sentence per view, shown under the view buttons, so a newcomer can tell which to open. */
+/** One plain sentence per view, shown under the view index for the open view, so a newcomer can tell what it shows. */
 export const viewBlurbs: Record<NonNullable<MicroscopeRoute["view"]> | "stages", string> = {
   stages: "The nine stages from saved text to a weight update, with what goes in and comes out of each.",
   architecture: "How this model is built: its layers and parts with their sizes, as a map you can open piece by piece.",
