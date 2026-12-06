@@ -89,3 +89,10 @@ it("explains an unknown source path and links back to Guides", () => {
   expect(screen.queryByText(/Read this file from the Model lab checkout/)).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Guide contents" })).toHaveAttribute("href", "/guides");
 });
+
+it("points a newcomer to the learning path and the ordered concept guides before the full list", () => {
+  open("/guides");
+  const start = screen.getByText(/New to AI\?/);
+  expect(within(start).getByRole("link", { name: "Learning path" })).toHaveAttribute("href", "/learn");
+  expect(within(start).getByRole("link", { name: "Concept guides" })).toHaveAttribute("href", guideHref("docs/concepts/README.md"));
+});

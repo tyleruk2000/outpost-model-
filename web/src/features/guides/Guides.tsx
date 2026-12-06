@@ -24,6 +24,7 @@ export function Guides() {
   const count = results.reduce((sum, group) => sum + group.entries.length, 0);
 
   return <Page title="Guides" lede="Read the walkthrough, explanations, experiments and reference guides without leaving the lab.">
+    <p className="guides-start">New to AI? Start with the <Link to="/learn">Learning path</Link>, then read the <Link to={guideHref("docs/concepts/README.md")}>Concept guides</Link>: they list the ideas in the order each builds on the last.</p>
     <div className="guides-search">
       <Explained id="guides.contents.search">
         {control => <label className="field">
