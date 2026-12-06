@@ -128,7 +128,7 @@ function Rows({ answer }: { answer: OneFormatAnswer }) {
     </section>}
     <section className="panel" aria-labelledby="one-format-rows">
       <h2 id="one-format-rows">One row from each source</h2>
-      <p>{first.length.toLocaleString("en-GB")} rows from {kinds.size} kinds of source, each the first row its source gave in the
+      <p>{first.length.toLocaleString("en-GB")} {first.length === 1 ? "row" : "rows"} from {kinds.size} {kinds.size === 1 ? "kind" : "kinds"} of source, each the first row its source gave in the
         dataset&apos;s training file. The columns are the same for every one. Only the values differ. Long passages are cut
         here after {SHOWN_CHARS} characters; open a dataset to read the rest.</p>
       <TableScroll label="One saved row per source">

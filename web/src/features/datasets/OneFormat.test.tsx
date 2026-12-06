@@ -32,6 +32,12 @@ it("lines up a real row from each source under the same six columns", async () =
   expect(screen.getByRole("list", { name: "From a source to a training batch" })).toBeVisible();
 });
 
+it("says kind and row in the singular when there is one", async () => {
+  fakeFetch({ "/api/datasets/one-format": { body: { ...answer, datasets: [answer.datasets[1]] } } });
+  renderWithApp(<OneFormat />);
+  expect(await screen.findByText(/^1 row from 1 kind of source,/)).toBeVisible();
+});
+
 it("shows loading, then an empty state that points back to datasets", async () => {
   fakeFetch({ "/api/datasets/one-format": { body: { columns: [], same_columns: true, datasets: [] } } });
   renderWithApp(<OneFormat />);
