@@ -1,0 +1,32 @@
+{
+ "web/src/features/agents/Evaluation.tsx :: Evaluation :: button :: {`Show the newest run of ${title(g.pattern)} with ${g.model}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens the newest saved run of that row in the step-by-step view. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/PatternsTab.tsx :: PatternsTab :: button :: {`Show run ${r.id.slice(0, 8)}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens that saved run in the step-by-step view. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/TeamTab.tsx :: TeamTab :: button :: {`Show team run ${r.id.slice(0, 8)}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens that saved team run. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/TeamTab.tsx :: Timeline :: button :: {`Call ${c.n}, ${role}, ${ms(c.started_ms)} to ${ms(c.ended_ms)}. Inspect its context.`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens what was in that call's context, read from its saved request. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/Trajectory.tsx :: CallRow :: button :: {`Inspect the context of call ${call.n}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens what was in that call's context, read from its saved request. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/ContextInspector.tsx :: ContextInspector :: button :: {partName(p)}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Shows that part's exact text and tokens below the table. Reads the saved run only; nothing is run or sent to Ollama."
+ }
+}

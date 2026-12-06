@@ -1,0 +1,75 @@
+/**
+ * One saved run, step by step: each model call (who made it, tokens, time, why it stopped),
+ * each tool request with the host's verdict and the result sent back, then the answer and
+ * the code's check. Choosing a call opens what was in its context.
+ */
+import { useEffect, useRef } from "react";
+import { formatCount } from "../../components/format";
+import type { Call, RunRecord, Step } from "./api";
+import { count, endWord, ms, verdictWord } from "./shared";
+
+const json = (value: unknown) => typeof value === "string" ? value : JSON.stringify(value);
+
+function CallRow({ call, selected, onInspect }: { call: Call; selected: boolean; onInspect: (n: number) => void }) {
+  const asked = call.reply?.tool_calls?.length ?? 0;
+  const text = call.reply?.content?.trim();
+  return <li className="ag-step ag-step--call" aria-current={selected ? "step" : undefined}>
+    <div className="ag-step__head">
+      <span className="ag-step__tag">Model call {call.n}</span> <strong>{call.role}</strong>
+      <span className="ag-step__meta"> · read {count(call.usage?.prompt_eval_count)} tokens, wrote {count(call.usage?.eval_count)} · {ms(call.wall_ms)}
+        {call.error ? ` · Ollama refused: ${call.error}` : call.done_reason && call.done_reason !== "stop" ? ` · stopped: ${call.done_reason}` : ""}</span>
+      <button type="button" className="button button--small" data-no-explain="view" aria-pressed={selected}
+        aria-label={`Inspect the context of call ${call.n}`} onClick={() => onInspect(call.n)}>Inspect context</button>
+    </div>
+    {asked > 0 ? <p className="ag-step__body">Asked for {asked === 1 ? "a tool" : `${asked} tools`} through the tools field{text ? `, and wrote: “${text.slice(0, 300)}”` : "."}</p>
+      : text ? <pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`Reply text of call ${call.n}`}>{text.slice(0, 2000)}</pre>
+        : !call.error && <p className="ag-step__body">Wrote no text.</p>}
+  </li>;
+}
+
+function ToolRow({ step }: { step: Extract<Step, { kind: "tool" }> }) {
+  const ok = step.verdict === "ran";
+  return <li className="ag-step ag-step--tool">
+    <div className="ag-step__head">
+      <span className="ag-step__tag">{step.source === "fixed" ? "Code calls a tool" : "Tool request"}</span>
+      <code>{step.tool}({json(step.arguments)})</code>
+      <span className={`ag-verdict ag-verdict--${ok ? "ok" : step.verdict === "tool_error" ? "warn" : "danger"}`}>{verdictWord[step.verdict]}</span>
+      {step.repeat && <span className="ag-verdict ag-verdict--warn">Same request as before</span>}
+    </div>
+    <p className="ag-step__body">{step.source === "text" ? "Read from the reply’s text (Action and Action Input). " : ""}Sent back to the model:{" "}
+      <code className="ag-wrap">{step.content}</code></p>
+  </li>;
+}
+
+export function Trajectory({ record, selectedCall, onInspect }: { record: RunRecord; selectedCall?: number; onInspect: (n: number) => void }) {
+  const calls = new Map(record.calls.map(c => [c.n, c]));
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, [record.id]);
+  return <div className="ag-trajectory">
+    <h3 ref={heading} tabIndex={-1}>Run {record.repeat} of {record.of} · {record.model.name} · seed {record.settings.seed}</h3>
+    <ol className="ag-steps">{record.steps.map((step, i) => {
+      if (step.kind === "model_call") {
+        const call = calls.get(step.call);
+        return call ? <CallRow key={i} call={call} selected={selectedCall === call.n} onInspect={onInspect} /> : null;
+      }
+      if (step.kind === "tool") return <ToolRow key={i} step={step} />;
+      if (step.kind === "plan") return <li key={i} className="ag-step"><div className="ag-step__head"><span className="ag-step__tag">Plan</span>
+        {step.valid ? `${step.items!.length} steps, checked as JSON by the code` : "Not a JSON list of steps: the run cannot go on"}</div>
+        {step.items && <ol className="ag-list">{step.items.map((item, j) => <li key={j}>{item}</li>)}</ol>}</li>;
+      return <li key={i} className="ag-step"><div className="ag-step__head"><span className="ag-step__tag">Unreadable reply</span>
+        <span className="ag-verdict ag-verdict--danger">{step.error}</span></div>
+        <p className="ag-step__body">The host sent the model a note saying so, and the loop went on.</p></li>;
+    })}
+      <li className="ag-step ag-step--end">
+        <div className="ag-step__head"><span className="ag-step__tag">End</span> {record.ended ? endWord[record.ended] : record.state}
+          {record.ended_detail && record.ended !== "answer" ? ` · ${record.ended_detail}` : ""}</div>
+        {record.answer != null && <p className="ag-step__body"><strong>Final answer:</strong> {record.answer || "(empty)"}</p>}
+        {record.check && <p className={`ag-verdict ag-verdict--${record.check.passed ? "ok" : "danger"}`}>{record.check.passed ? "Passed the check" : "Failed the check"}</p>}
+        {record.check && <p className="ag-note">{record.check.rule}{record.check.reasons?.length ? ` ${record.check.reasons.join(" ")}` : ""}</p>}
+        {record.totals && <p className="ag-note">{formatCount(record.totals.model_calls)} model calls, {formatCount(record.totals.prompt_tokens)} prompt tokens read
+          and {formatCount(record.totals.output_tokens)} written (Ollama’s counts, added up), {ms(record.totals.wall_ms)} on the lab’s clock.</p>}
+        {record.error && <p className="note">{record.error.message}</p>}
+      </li>
+    </ol>
+  </div>;
+}

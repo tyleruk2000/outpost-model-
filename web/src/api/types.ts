@@ -1660,7 +1660,16 @@ export type ExcerptName =
   | "outpost_template"
   | "outpost_context_count"
   | "outpost_judge"
-  | "outpost_replay";
+  | "outpost_replay"
+  | "agents_calculator"
+  | "agents_host_check"
+  | "agents_check"
+  | "agents_chat_call"
+  | "agents_run_call"
+  | "agents_tool_loop"
+  | "agents_react"
+  | "agents_team"
+  | "agents_context";
 
 /** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
 export interface TraceRequest {
