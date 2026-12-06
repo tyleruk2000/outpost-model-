@@ -219,7 +219,7 @@ Each grade goes into a **grading draft** that the lab keeps on this computer
 (`embedding_corpora/drafts/`), so closing the page loses nothing that was
 saved. Beside the passages, the lab's server reports what the trainer would get
 from the draft, counted with the trainer's own rule in
-[`corpus.py`](../server/modellab/embeddings/corpus.py) `_eligible`: a training
+`server/modellab/embeddings/corpus.py` (`_eligible`): a training
 question needs a passage graded 2 or 3 from its own family and a passage
 graded 0 from another Train family. A grade 0 does not count when its family
 holds a passage graded 2 or 3, when the families are flagged as near matches,
@@ -229,7 +229,7 @@ or when its text nearly copies an answer.
 writes a new private version. The version you started from is not changed, so
 a run trained on it still points at the grades it learned from. Saved
 question wording cannot be changed here; add a new question instead. The code
-is in [`grading.py`](../server/modellab/embeddings/grading.py).
+is in `server/modellab/embeddings/grading.py`.
 
 The file of grades a search evaluation uses is often called
 [qrels](glossary.md#qrels-relevance-judgements), a name from TREC. TREC treats
