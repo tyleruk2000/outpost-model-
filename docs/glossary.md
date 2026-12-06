@@ -1231,6 +1231,12 @@ The most new tokens a single reply may write. Chat can end sooner at a newline,
 when you press Stop or when the request fails. The context window separately limits
 the input to each prediction. See [Chat and generation](chat-and-generation.md#context-and-reply-budget).
 
+### Reproduce by hand (reproducing a number)
+
+Recomputing a number the lab shows with your own program, from the same saved files,
+and checking that you get the same value. It is how you know a screen is not making a
+number up. See [reproduce the lab's numbers by hand](reproduce-by-hand.md).
+
 ### Residual stream (residual connections, No residual connections, `use_residual`)
 
 Each token's running vector, shape `(T, C)`, from the embeddings to the end; every block
