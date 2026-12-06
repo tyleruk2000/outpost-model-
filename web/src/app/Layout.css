@@ -490,3 +490,20 @@
   font-size: var(--text-xs);
   color: var(--ink-3);
 }
+
+/* On a phone the menu sits above every page, so what it adds pushes each page's first
+   actions down: the caption keeps to one line, and the theme's short line uses the
+   full width (two lines, not three beside the switch). */
+@media (max-width: 48rem) {
+  .shell__nav-caption {
+    margin-block-end: var(--space-1);
+  }
+
+  .theme-control {
+    flex: 1 1 100%;
+  }
+
+  .theme-control .control-help {
+    max-inline-size: none;
+  }
+}

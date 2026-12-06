@@ -222,7 +222,7 @@ function LabLayout() {
       </header>
       <nav className="shell__nav" aria-label="Main">
         <div>
-        <p className="shell__nav-caption">Numbered: the six steps of making and using a model, in order. The rest are tools.</p>
+        <p className="shell__nav-caption">Numbered: the six steps of making and using a model, in order.</p>
         <ol className="nav-list">
           {navItems.map((item, index) => (
             <li key={item.path}>

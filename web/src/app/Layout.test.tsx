@@ -204,7 +204,7 @@ describe("Layout", () => {
     const { glossaryAnchor } = await import("../features/guides/guideGlossary");
     expect(glossaryAnchor("Device")).toBe("device-device");
     expect(screen.getByText("Computer")).toBeVisible();
-    expect(screen.getByText("Numbered: the six steps of making and using a model, in order. The rest are tools.")).toBeVisible();
+    expect(screen.getByText("Numbered: the six steps of making and using a model, in order.")).toBeVisible();
   });
 
   it("says when no run is training", async () => {
