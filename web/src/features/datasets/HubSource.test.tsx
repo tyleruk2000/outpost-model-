@@ -235,6 +235,7 @@ describe("Hub sources", () => {
     renderWithApp(<NewDatasetForm onCreated={() => {}} onCancel={() => {}} />);
     await userEvent.selectOptions(screen.getByLabelText("Source type"), "sample");
     await userEvent.click(screen.getByRole("button", { name: "Add source" }));
+    await userEvent.click(screen.getByText(/^Advanced: split processor/));
     const spark = await screen.findByRole("radio", { name: "Apache Spark (local)" });
     await userEvent.click(spark);
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Stories");

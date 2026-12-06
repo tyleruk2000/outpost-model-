@@ -110,8 +110,13 @@ describe("Downloads and tasks", () => {
     const user = userEvent.setup();
     const slots = await screen.findByLabelText("Downloads at once");
     const rate = screen.getByLabelText("Shared speed limit (kB/s)");
-    expect(slots).toHaveAccessibleDescription(/transfer slots.*wait in the queue/i);
-    expect(rate).toHaveAccessibleDescription(/combined rate.*active transfers/i);
+    expect(slots).toHaveAccessibleDescription(/transfer slots.*starts the next waiting download/i);
+    expect(rate).toHaveAccessibleDescription(/cap on the combined rate of every running download/i);
+    // Each control's own help says what it does once; no second sentence repeats it.
+    expect(screen.queryByText(/This sets the number of transfer slots|The limit caps the combined rate|write their partial and checked files here/)).toBeNull();
+    // Blank means no limit: the empty field says so.
+    expect(rate).toHaveAttribute("placeholder", "No limit");
+    expect(screen.getByRole("link", { name: "Storage" })).toHaveAttribute("href", "/storage");
     expectEveryControlExplained();
     await user.selectOptions(slots, "3");
     await user.type(rate, "32");

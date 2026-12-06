@@ -20,6 +20,34 @@ export interface NewDatasetFormProps {
   onCancel: () => void;
 }
 
+/** How each plain-text source is named in the explanation's "Where this fits". */
+const PLAIN_TEXT_SOURCES: Partial<Record<DatasetSource["type"], string>> = {
+  sample: "the built-in sample",
+  text: "pasted text",
+  outpost_mcp: "passages from Outpost",
+};
+
+/**
+ * When every source added is plain text (the built-in sample, pasted text or an Outpost
+ * passage), the explanation says so instead of talking about a file such as a CSV.
+ * Each is saved or kept as a plain-text file and read as text, with no format or column
+ * to choose (`server/modellab/datasets/builds.py`, `_gather`; `extract.py`, `extract` and `decode_text`).
+ */
+export function plainTextContext(sources: DatasetSource[]) {
+  if (!sources.length || !sources.every(source => source.type in PLAIN_TEXT_SOURCES)) return undefined;
+  const names = [...new Set(sources.map(source => PLAIN_TEXT_SOURCES[source.type]!))];
+  const listed = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  const only = names.length === 1 ? sources[0]!.type : null;
+  return {
+    trigger: `You make a dataset from ${listed}.`,
+    input: only === "sample" ? "The bytes of sample.txt, a plain-text file that comes with the lab."
+      : only === "text" ? "The text you pasted, saved first as a plain-text file."
+      : "Each source as a plain-text file. The lab saves pasted text and passages as files first.",
+    operation: "The Python reader reads it as plain text, turning its bytes into characters.",
+    example: "For `kind = \"text\"`, the reader decodes the bytes as UTF-8, unless the file starts with a byte-order mark that names another encoding.",
+  };
+}
+
 export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, startWithSample = false }: NewDatasetFormProps) {
   const client = useQueryClient();
   const [uploadRecovery, setUploadRecovery] = useState(false);
@@ -114,9 +142,14 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
         <span className="visually-hidden" role="status">{lastAction}</span>
         {sources.some(source => source.type === "upload" || source.type === "outpost_mcp") && <p className="field__help">Uploaded sources remain temporary until the dataset is saved. An unfinished draft may need its sources imported again after a restart.</p>}
         <DatasetCleaning />
-        <DatasetProcessor processor={processor} onChange={setProcessor} limits={spark?.limits}
-          issue={sparkIssue} issueId={processorIssueId}
-          recheck={showRecheck ? { run: recheckSpark, pending: processors.isFetching } : undefined} />
+        {/* Optional depth: the usual Python split needs no choice, so a first form
+            does not open with Spark, UTF-8 and MiB. */}
+        <details className="dataset-builder__advanced">
+          <summary>Advanced: split processor, {processor === "spark" ? "Apache Spark" : "Python"}</summary>
+          <DatasetProcessor processor={processor} onChange={setProcessor} limits={spark?.limits}
+            issue={sparkIssue} issueId={processorIssueId}
+            recheck={showRecheck ? { run: recheckSpark, pending: processors.isFetching } : undefined} />
+        </details>
         <Explained id="datasets.new.private">
           {control => <label className="choice"><input {...control} type="checkbox" name="private" checked={privacyChoice ?? privateByDefault}
             onChange={event => setPrivacyChoice(event.target.checked)} />Mark this dataset private</label>}
@@ -155,6 +188,6 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
         </div>}
       </form>
     </fieldset>
-    <ExplainPanel topic="datasets_sources" />
+    <ExplainPanel topic="datasets_sources" fitted={plainTextContext(sources)} />
   </section>;
 }

@@ -9,6 +9,7 @@ import { exactText } from "../../components/TokenStrip";
 import { VisualReading } from "../../components/VisualReading";
 import { DatasetSearch } from "./DatasetSearch";
 import { heldBack } from "./queries";
+import { CountsToTokeniser } from "./StatsTokenisers";
 import "./stats.css";
 
 const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 2 });
@@ -154,6 +155,7 @@ export function Stats({ dataset }: { dataset: DatasetInfo }) {
       empty="Format shares were not recorded for this dataset."
       cells={row => [row.format, count(row.chars), percent.format(row.share)]} />
     {stats ? <Frequencies stats={stats} /> : null}
+    {stats ? <CountsToTokeniser dataset={dataset} stats={stats} /> : null}
     <section className="section">
       <h3 className="section__title">Line and file lengths</h3>
       <p className="section__note">These charts group cleaned text by length before splitting. Across is the length in characters. A taller bar means more lines or files in that range, scaled separately in each chart. Line lengths exclude the newline character. Use the ranges to see whether the preparation kept mostly short or long text.</p>

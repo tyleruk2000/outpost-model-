@@ -1,12 +1,15 @@
 import { onlineManager } from "@tanstack/react-query";
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { DatasetInfo } from "../../api/types";
 import { fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { expectEveryControlExplained } from "../../test/explained";
 import { Stats } from "./Stats";
+
+/** The search requests among everything fetched (the tokeniser section fetches too). */
+const searches = (fetch: { mock: { calls: unknown[][] } }) => fetch.mock.calls.filter(([url]) => String(url).endsWith("/search"));
 
 const sample: DatasetInfo = {
   id: "abc", name: "Notes", private: true, source_dir: null, created_at: "", preview: "",
@@ -49,7 +52,7 @@ it("does not claim an exact word share for approximate counts", () => {
 });
 
 it("searches private text only on submit, continues a partial search, and shows the actual context", async () => {
-  const calls = fakeFetch({ "POST /api/datasets/abc/search": init => {
+  const calls = fakeFetch({ "/api/tokenisers": { body: [] }, "POST /api/datasets/abc/search": init => {
     const body = JSON.parse(String(init?.body));
     expect(body.query).toBe("café");
     return { body: body.cursor ? { count: 1, next: null, matches: [
@@ -58,7 +61,7 @@ it("searches private text only on submit, continues a partial search, and shows 
   } });
   renderWithApp(<Stats dataset={sample} />);
   await userEvent.type(screen.getByRole("textbox", { name: "Word or phrase" }), "café");
-  expect(calls).not.toHaveBeenCalled();
+  expect(searches(calls)).toHaveLength(0);
   await userEvent.click(screen.getByRole("button", { name: "Search text" }));
   expectEveryControlExplained();
   await userEvent.click(await screen.findByRole("button", { name: "Search next part" }));
@@ -77,7 +80,7 @@ it("names missing measurements on an older dataset", () => {
 
 it("keeps the submitted split and phrase with the results, and shows a failed search with a retry", async () => {
   let tries = 0;
-  fakeFetch({ "POST /api/datasets/abc/search": init => {
+  fakeFetch({ "/api/tokenisers": { body: [] }, "POST /api/datasets/abc/search": init => {
     expect(JSON.parse(String(init?.body))).toEqual({ query: "missing", split: "val" });
     return ++tries === 1 ? { status: 409, body: { error: { code: "search_busy", message: "Two searches are already reading text.", hint: "Try again in a moment." } } } :
       { body: { count: 0, matches: [], next: null, position_unit: "character" } };
@@ -138,14 +141,70 @@ it("qualifies older counts when the manifest never recorded whether long words w
 });
 
 it("searches the local text immediately while the browser reports no internet connection", async () => {
-  const fetch = fakeFetch({ "POST /api/datasets/abc/search": { body: { count: 0, matches: [], next: null, position_unit: "character" } } });
+  const fetch = fakeFetch({ "/api/tokenisers": { body: [] }, "POST /api/datasets/abc/search": { body: { count: 0, matches: [], next: null, position_unit: "character" } } });
   renderWithApp(<Stats dataset={sample} />);
   act(() => onlineManager.setOnline(false));
   try {
     await userEvent.type(screen.getByRole("textbox", { name: "Word or phrase" }), "offline{Enter}");
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(searches(fetch)).toHaveLength(1);
     expect(await screen.findByRole("status")).toHaveTextContent("Search complete.");
   } finally {
     act(() => onlineManager.setOnline(true));
   }
+});
+
+describe("From these counts to a tokeniser", () => {
+  const made = (id: string, type: string, vocab_size: number, dataset_id = "abc") =>
+    ({ id, type, dataset_id, vocab_size, status: "ready", created_at: "", error: null });
+  const stats = { ...sample.stats!, top_words: [["the", 5], ["café", 2]] as [string, number][] };
+
+  it("compares the distinct characters with a character tokeniser's vocabulary, and shows how byte-pair cuts the commonest words", async () => {
+    const encoded: string[] = [];
+    fakeFetch({
+      "/api/tokenisers": { body: [made("other0000000", "char", 99, "elsewhere"), made("bpe000000001", "bpe", 300), made("chr000000001", "char", 11)] },
+      "/api/tokenisers/chr000000001/vocab": { body: [{ id: 0, text: "\ufffd" }, { id: 1, text: "a" }] },
+      "POST /api/tokenisers/bpe000000001/encode": init => {
+        const { text } = JSON.parse(String(init?.body));
+        encoded.push(text);
+        return { body: text === " the" ? { tokens: [{ id: 260, text: " the" }], unknown: [] }
+          : { tokens: [{ id: 270, text: " caf" }, { id: 195, text: "é" }], unknown: [] } };
+      },
+    });
+    renderWithApp(<Stats dataset={{ ...sample, stats }} />);
+    const section = within(await screen.findByRole("region", { name: "From these counts to a tokeniser" }));
+    expect(await section.findByText(/^ids in character tokeniser/)).toHaveTextContent("11 ids in character tokeniser chr000");
+    expect(section.getByText(/distinct characters$/)).toHaveTextContent("10 distinct characters");
+    const vocabulary = await section.findByRole("list", { name: "The character tokeniser's vocabulary" });
+    expect(vocabulary).toHaveTextContent("a");
+    expect(section.getByText(/The two totals match: the training text the tokeniser read holds as many distinct characters as these counts/)).toBeVisible();
+    expect(section.getByRole("link", { name: "vocabulary" })).toHaveAttribute("href", expect.stringContaining("glossary"));
+    const words = await section.findByRole("list", { name: "The commonest words cut by byte-pair tokeniser bpe000" });
+    expect(await within(words).findByText("1 token")).toBeVisible();
+    expect(await within(words).findByText("2 tokens")).toBeVisible();
+    expect(section.getByText("1 of these 2 commonest words is a single token.")).toBeVisible();
+    expect(encoded.sort()).toEqual([" café", " the"]);
+  });
+
+  it("says how many counted characters have no id when the training text lacks some", async () => {
+    fakeFetch({ "/api/tokenisers": { body: [made("chr000000001", "char", 8)] }, "/api/tokenisers/chr000000001/vocab": { body: [] } });
+    renderWithApp(<Stats dataset={{ ...sample, stats }} />);
+    expect(await screen.findByText(/holds 3 fewer distinct characters than these counts, so at least 3 of the characters counted here have no id of their own/)).toBeVisible();
+  });
+
+  it("points to making a tokeniser when none has been made from this dataset", async () => {
+    fakeFetch({ "/api/tokenisers": { body: [made("other0000000", "char", 99, "elsewhere")] } });
+    renderWithApp(<Stats dataset={{ ...sample, stats }} />);
+    expect(await screen.findByText(/No character or byte-pair tokeniser has been made from this dataset yet/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Make one on Tokenisers" })).toHaveAttribute("href", "/tokenisers?dataset=abc");
+  });
+
+  it("shows a failed tokeniser list with a retry", async () => {
+    let tries = 0;
+    fakeFetch({ "/api/tokenisers": () => ++tries === 1 ? { status: 500, body: { error: { code: "boom", message: "The list failed.", hint: null } } } : { body: [] } });
+    renderWithApp(<Stats dataset={{ ...sample, stats }} />);
+    const section = within(await screen.findByRole("region", { name: "From these counts to a tokeniser" }));
+    expect(await section.findByText("The list failed.")).toBeVisible();
+    await userEvent.click(section.getByRole("button", { name: "Try again" }));
+    expect(await section.findByText(/No character or byte-pair tokeniser/)).toBeVisible();
+  });
 });

@@ -207,6 +207,43 @@ describe("Layout", () => {
     expect(screen.getByText("Numbered: the six steps of making and using a model, in order.")).toBeVisible();
   });
 
+  it("folds the menu behind a button that a phone shows, closing it on Escape or on choosing a screen", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [] } });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<p>Example screen</p>} />
+        </Route>
+      </Routes>,
+      { path: "/datasets" },
+    );
+    await screen.findByText("mps");
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    const toggle = within(nav).getByRole("button", { name: "Menu" });
+    const panel = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
+    expect(panel).not.toBeNull();
+    expect(panel).toContainElement(within(nav).getByRole("link", { name: "Datasets" }));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(panel).toHaveAttribute("data-open", "false");
+    // The screen's name shows beside the word, so the closed menu still says where you are.
+    expect(toggle.querySelector("[data-current]")).toHaveAttribute("data-current", "Datasets");
+
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(panel).toHaveAttribute("data-open", "true");
+    const train = within(nav).getByRole("link", { name: "Train" });
+    train.focus();
+    await userEvent.keyboard("{Escape}");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveFocus();
+
+    await userEvent.click(toggle);
+    await userEvent.click(within(nav).getByRole("link", { name: "Runs" }));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle.querySelector("[data-current]")).toHaveAttribute("data-current", "Runs");
+  });
+
   it("says when no run is training", async () => {
     fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [run({})] } });
     renderLayout();

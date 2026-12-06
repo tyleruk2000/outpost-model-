@@ -697,3 +697,34 @@ it("identifies missing upload rows and retains recovery until a replacement is a
     { type: "upload", id: "upload-2" }, { type: "upload", id: "upload-3" },
   ] });
 });
+
+describe("The sources explanation fits the sources added", () => {
+  const whereItFits = async () => (await screen.findByText("Where this fits")).closest("figure") as HTMLElement;
+
+  it("talks about a file such as CSV only until plain-text sources are the whole draft", async () => {
+    open();
+    expect(await whereItFits()).toHaveTextContent("a document such as a CSV file");
+    await choose("sample");
+    await add();
+    const figure = await whereItFits();
+    expect(figure).toHaveTextContent("You make a dataset from the built-in sample.");
+    expect(figure).toHaveTextContent("sample.txt, a plain-text file that comes with the lab");
+    expect(figure).not.toHaveTextContent(/CSV|column/);
+    // The worked example fits too: it reads plain text, not a CSV column.
+    expect(screen.getByText(/the reader decodes the bytes as UTF-8/)).toBeInTheDocument();
+    expect(screen.queryByText(/text_column = "caption"/)).toBeNull();
+  });
+
+  it("names every plain-text source in reading order, and falls back for a file", async () => {
+    open();
+    await choose("sample");
+    await add();
+    await choose("text");
+    await type("Title", "Notes");
+    await type("Text", "Some words.");
+    await add();
+    expect(await whereItFits()).toHaveTextContent("You make a dataset from the built-in sample and pasted text.");
+    await userEvent.click(screen.getByRole("button", { name: "Remove Built-in sample" }));
+    expect(await whereItFits()).toHaveTextContent("You make a dataset from pasted text.");
+  });
+});

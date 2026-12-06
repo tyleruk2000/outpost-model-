@@ -400,7 +400,8 @@
 /* Narrow screens (a phone) ------------------------------------------------------ */
 
 /*
- * One column: the header, the navigation as a row of links, then the screen. Nothing
+ * One column: the header, the navigation (folded behind its Menu button, its links
+ * wrapping in rows when open), then the screen. Nothing
  * may be wider than the window, so the page never scrolls sideways: the header's
  * figures wrap onto a line of their own and the links wrap too. The header scrolls
  * away with the page instead of sticking; `--header-height` is 0 there (tokens.css),
@@ -505,5 +506,75 @@
 
   .theme-control .control-help {
     max-inline-size: none;
+  }
+}
+
+/* The menu's disclosure. On a wide screen the button is hidden and the menu always
+   shows; on a phone the menu folds behind the button, which names the screen you are on. */
+.shell__menu {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex: 1 1 auto;
+}
+
+.shell__menu-toggle {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .shell__menu-toggle {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    inline-size: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: var(--line-width) solid var(--line-control);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+    color: var(--ink-1);
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .shell__menu-toggle:hover {
+    background: var(--surface-hover);
+  }
+
+  /* A small chevron drawn with borders: points down when shut, up when open. */
+  .shell__menu-word::after {
+    content: "";
+    display: inline-block;
+    inline-size: var(--space-2);
+    block-size: var(--space-2);
+    margin-inline-start: var(--space-2);
+    border-inline-end: calc(2 * var(--line-width)) solid currentColor;
+    border-block-end: calc(2 * var(--line-width)) solid currentColor;
+    transform: translateY(-25%) rotate(45deg);
+  }
+
+  .shell__menu-toggle[aria-expanded="true"] .shell__menu-word::after {
+    transform: translateY(25%) rotate(-135deg);
+  }
+
+  .shell__menu-current {
+    margin-inline-start: auto;
+    color: var(--section-accent);
+    font-size: var(--text-sm);
+  }
+
+  .shell__menu-current::after {
+    content: attr(data-current);
+  }
+
+  .shell__menu[data-open="false"] {
+    display: none;
+  }
+
+  .shell__menu[data-open="true"] {
+    padding-block-start: var(--space-2);
   }
 }

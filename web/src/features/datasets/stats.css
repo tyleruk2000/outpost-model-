@@ -44,3 +44,69 @@
   color: var(--ink-1);
   font-weight: var(--weight-bold);
 }
+
+/* From these counts to a tokeniser: each common word, its count, and its pieces. */
+.counts-to-tokeniser__part {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.counts-to-tokeniser__part h4 {
+  margin: 0;
+}
+
+.counts-to-tokeniser__words {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.counts-to-tokeniser__words > li {
+  display: contents;
+}
+
+.counts-to-tokeniser__word {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.counts-to-tokeniser__count,
+.counts-to-tokeniser__tally {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.counts-to-tokeniser__pieces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* The two measured numbers, the counts' and the tokeniser's, side by side. */
+.counts-to-tokeniser__sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+
+.counts-to-tokeniser__sum .num {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+}
+
+/* Statistics tables scroll sideways inside their frame, so a cell keeps each word whole
+   (wrapping only between words) instead of breaking a file name letter by letter. */
+.dataset-stats .data-table td {
+  overflow-wrap: break-word;
+}

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 import { api } from "../../api/client";
 import type { DownloadLists, DownloadSettings } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
@@ -46,12 +47,11 @@ function SettingsForm({ settings }: { settings: DownloadSettings }) {
     </Explained>
     {locations.isPending && <p role="status">Loading download locations…</p>}
     {locations.isError && <p className="dl-meta">Could not read download locations. <button className="button" type="button" data-no-explain="view" onClick={() => void locations.refetch()}>Try locations again</button></p>}
-    <p className="dl-meta">New downloads write their partial and checked files here. Existing transfers keep their original location.
-      Add a mounted drive on Storage to list it here.</p>
+    <p className="dl-meta">To list another drive here, add it on <Link to="/storage">Storage</Link>.</p>
     <Explained id="downloads.settings.concurrency">
       {control => <label className="field"><span className="field__label">Downloads at once</span>
         <select {...control} className="field__input num" value={concurrency ?? settings.concurrency} disabled={change.isPending}
-          aria-describedby={`download-slots-help ${control["aria-describedby"]}`} onChange={(event) => setConcurrency(Number(event.target.value))}>
+          onChange={(event) => setConcurrency(Number(event.target.value))}>
           {Array.from({ length: 8 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}
         </select>
       </label>}
@@ -59,14 +59,12 @@ function SettingsForm({ settings }: { settings: DownloadSettings }) {
     <Explained id="downloads.settings.rate">
       {control => <label className="field"><span className="field__label">Shared speed limit (kB/s)</span>
         <input {...control} className="field__input num" type="number" min="16" step="0.001" value={rateText} disabled={change.isPending}
-          aria-describedby={`download-rate-help ${control["aria-describedby"]}`} onChange={(event) => setRate(event.target.value)} />
+          placeholder="No limit" onChange={(event) => setRate(event.target.value)} />
       </label>}
     </Explained>
     <Explained action="downloads.settings.save">
       {control => <button type="submit" className="button" {...control} disabled={!dirty || change.isPending}>Save settings</button>}
     </Explained>
-    <p className="dl-meta" id="download-slots-help">This sets the number of transfer slots. Extra downloads wait in the queue until a slot opens.</p>
-    <p className="dl-meta" id="download-rate-help">The limit caps the combined rate of all active transfers. Leave it blank for unlimited speed, or enter at least 16 kB/s.</p>
     {change.isError && <ErrorState error={change.error} />}
     {change.isSuccess && !dirty && <p role="status">Download settings saved.</p>}
   </form>;
