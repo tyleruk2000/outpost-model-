@@ -84,8 +84,8 @@ test("one verified example stays connected through captured arithmetic and infer
   await expect(loss.getByRole("row", { name: /Chance/ })).toContainText(formatProbability(record.prediction.target_probability));
   const position = record.probe.position;
   const recordingSummary = page.locator("p").filter({ has: page.getByText("Displayed recording:", { exact: true }) });
-  await expect(recordingSummary).toContainText(`position ${position + 1} (stored index ${position})`, { timeout: 2_000 });
-  await expect(loss.getByRole("row", { name: `Position ${position + 1} loss`, exact: false }))
+  await expect(recordingSummary).toContainText(`position ${position}, weight`, { timeout: 2_000 });
+  await expect(loss.getByRole("row", { name: `Position ${position} loss`, exact: false }))
     .toContainText(formatValue(record.loss.per_position[record.probe.batch_row]![position]!));
   await expect(loss.getByRole("row", { name: /Batch mean/ })).toContainText(`${formatValue(record.loss.mean_nats)} nats per token`);
   const readOnly = posts.length;
