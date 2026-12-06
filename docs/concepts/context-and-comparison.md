@@ -142,8 +142,12 @@ from the code (`replay.py`):
   `prompt_eval_cached_count`, which the screen shows. A reply where loading is a quarter
   or more of its time is marked "includes loading the model" (the same rule as the
   thinking lesson). The person can choose to send each model one loading request first
-  (no messages, the first case's options); it is off by default, and when chosen it is
-  saved with the comparison, with its exact bytes.
+  (the first case's request without its messages and tools); it is off by default, and when chosen it is
+  saved with the comparison, with its exact bytes. On the owner's Mac with Ollama 0.40.16
+  (6 December 2026) and `qwen3:1.7b`, the first case after such a loading request
+  reported a `load_duration` of 4 ms; after a loading request that left out the case's
+  `truncate` and `shift`, it reported 832 ms, so the lab keeps every field but the
+  messages and tools.
 
 Starting a comparison needs `MODELLAB_OLLAMA_LOCAL_ONLY=1`. That setting is the
 operator's own statement that their Ollama keeps requests on this machine; the lab does

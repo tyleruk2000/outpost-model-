@@ -76,7 +76,7 @@ function WindowBar({ view }: { view: View }) {
     <ul className="oc-legend">{rows.map(row => <li key={row.key}><span className="oc-swatch" style={{ background: row.colour }} aria-hidden="true" />
       {row.label} · {formatCount(row.tokens)}</li>)}
       <li><span className="oc-swatch oc-swatch--free" aria-hidden="true" />Room left · {formatCount(Math.max(0, window - used))}</li>
-      {reply != null && <li><span className="oc-swatch oc-swatch--reply" aria-hidden="true" />Reply limit asked for (<code>num_predict</code>) · {formatCount(reply)}</li>}
+      {reply != null && <li><span className="oc-swatch oc-swatch--reply" aria-hidden="true" />Reply limit asked for, <code>num_predict</code> · {formatCount(reply)}</li>}
     </ul>
     <p>The whole bar is {windowSource}. The coloured run is the prompt: {formatCount(used)} tokens, {percent}% of the window
       {view.reported.prompt_eval_count != null ? ", as Ollama reported it" : ", as the lab counted it"}. The parts are grouped by kind in the order
@@ -213,7 +213,7 @@ export function ContextPanel({ view }: { view: View }) {
         activations and whether Ollama reused cached work are not in this evidence. A passage being in the context does not show the model used it.</>} />
     <Truncation view={view} />
     <TableScroll label="Parts of the context">
-      <table className="oc-table">
+      <table className="oc-table oc-table--parts">
         <caption>Parts of the context, in the order they appear in the request</caption>
         <thead><tr><th scope="col">Part</th><th scope="col">Kind</th><th scope="col">Bytes</th><th scope="col">Tokens (lab)</th><th scope="col">Share of window</th></tr></thead>
         <tbody>{view.parts.map(p => <tr key={p.id} aria-selected={p.id === selected}>

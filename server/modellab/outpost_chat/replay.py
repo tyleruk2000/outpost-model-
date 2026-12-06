@@ -335,14 +335,15 @@ class OutpostChat:
                                          "context_length": row.get("context_length")}
 
     def _warm_up(self, record, case, n, model) -> dict:
-        """Ask Ollama to load the model before timing, with the first case's options and no
-        messages (Ollama's way to load a model without generating). Only when the person
-        chose it; the exact bytes both ways are kept as evidence."""
+        """Ask Ollama to load the model before timing: the first case's request with no
+        messages and no tools (Ollama's way to load a model without generating). Every other
+        field is kept, because on Ollama 0.40.16 a loading request without the case's
+        ``truncate`` and ``shift`` was followed by a second load on the first case (measured
+        on the owner's Mac, 6 December 2026). Only when the person chose it; the exact bytes
+        both ways are kept as evidence."""
         saved = json.loads(base64.b64decode(case["request_base64"]))
-        body = {"model": model, "messages": [], "stream": False}
-        for key in ("options", "keep_alive"):
-            if key in saved:
-                body[key] = saved[key]
+        body = {key: value for key, value in saved.items() if key not in ("messages", "tools", "format")}
+        body.update(model=model, messages=[], stream=False)
         raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         store.save_evidence(self.data_dir, record["id"], f"warmup-{n}.request", raw)
         result = {"http_status": None, "total_ms": None, "load_duration_ms": None, "error": None}

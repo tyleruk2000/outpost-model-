@@ -227,7 +227,9 @@ def test_a_warm_up_is_sent_only_when_asked_and_kept_as_evidence(chat):
     assert record["warm_up"] is True
     warm = fake.chats[0]
     assert warm["messages"] == [] and warm["model"] == "qwen3:0.6b"
-    assert warm["options"] == request("grounded_request")["options"]
+    saved = request("grounded_request")
+    assert warm["options"] == saved["options"] and "tools" not in warm and warm["stream"] is False
+    assert {k: warm[k] for k in ("truncate", "shift")} == {"truncate": saved["truncate"], "shift": saved["shift"]}
     assert len(fake.chats) == 2 and record["results"][0]["index"] == 1
     model = record["models"][0]
     assert model["warm_up_result"]["http_status"] == 200 and model["warm_up_result"]["total_ms"] is not None

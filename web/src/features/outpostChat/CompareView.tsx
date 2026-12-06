@@ -158,7 +158,7 @@ function SameAndDifferent({ set }: { set: CaseSet }) {
     <dl className="oc-same">
       <dt>The same</dt>
       <dd>Every field of the saved request except <code>model</code>: the messages (system prompt, passages, earlier turns, question), the tools, the
-        options (including <code>num_ctx</code> and <code>num_predict</code>), <code>think</code>, <code>stream</code> and, when set, <code>truncate</code>,
+        options (including <code>num_ctx</code> and <code>num_predict</code>), <code>think</code>, <code>stream</code> and, when set, <code>truncate</code>,{" "}
         <code>shift</code> and <code>keep_alive</code>.</dd>
       <dt>The model</dt>
       <dd>The request’s <code>model</code> field is replaced with each chosen model’s tag.</dd>
@@ -333,6 +333,7 @@ function Cell({ run, result, helpIds }: { run: Run; result: Result; helpIds: str
       <div><dt>Of which reused from Ollama’s cache</dt><dd>{reply?.usage.prompt_eval_cached_count != null ? count(reply.usage.prompt_eval_cached_count) : "Not reported"}</dd></div>
       <div><dt>Generated (thinking and reply)</dt><dd>{count(reply?.usage.eval_count)}</dd></div>
       <div><dt>First token</dt><dd>{ms(reply?.first_token_ms)}</dd></div>
+      <div><dt>First answer text</dt><dd>{ms(reply?.first_answer_ms)}</dd></div>
       <div><dt>Total</dt><dd>{ms(result.total_ms)}</dd></div>
       <div><dt>Loading</dt><dd>{ms(loadNs != null ? loadNs / 1e6 : null)}</dd></div>
     </dl>
@@ -435,7 +436,7 @@ function Results({ run, set, focus, onDeleted }: { run: Run; set: CaseSet; focus
       <p>{run.order === "model_by_model"
         ? `Run order: model by model. Every case went to ${run.models.map(m => m.name).join(", then every case to ")}.`
         : <>This comparison was saved before the lab recorded its run order; the lab has always sent the requests model by model.</>}
-        {" "}{run.warm_up ? "Before its first case, each model was sent a loading request with no messages (you chose this); its figures are in the models table."
+        {" "}{run.warm_up ? "Before its first case, each model was sent a loading request: the first case’s request without its messages and tools (you chose this); its figures are in the models table."
           : "No loading request was sent first, so a model’s first case may include loading it."} Later cases to the same model can reuse prompt work
         Ollama kept from the case before (the shared system prompt, for example); Ollama reports this as the cached part of the prompt.</p>
       {run.state === "running" && <>
@@ -451,7 +452,8 @@ function Results({ run, set, focus, onDeleted }: { run: Run; set: CaseSet; focus
         why={<>With the request fixed, a difference between columns comes from the model or from sampling: the recorded
           {sampling(set).temperature.length === 1 ? " temperature is " : " temperatures are "}{sampling(set).temperature.join(", ")} and the recorded
           {sampling(set).seed.length === 1 ? " seed is " : " seeds are "}{sampling(set).seed.join(", ")}.</>}
-        notice={<>Compare “First token” with “Total”: a reply that thinks first spends most of its time before any answer text.</>}
+        notice={<>Compare “First token” with “First answer text”: the first token can be thinking text, so the gap between them is time the model spent
+          thinking before any answer text.</>}
         source={<>Saved replay records for this comparison, with the exact bytes sent and received (the evidence links). Prompt and generated counts are
           Ollama’s <code>prompt_eval_count</code> and <code>eval_count</code>; times are the lab’s clock from sending the request.</>}
         limits={<>One run per case and model: not enough to say one model is better in general. Outpost’s rules match patterns in the reply text; they cannot
@@ -478,7 +480,7 @@ function Results({ run, set, focus, onDeleted }: { run: Run; set: CaseSet; focus
             <td>{bytes(m.size)}</td><td>{m.memory ? `${bytes(m.memory.size)} (context ${count(m.memory.context_length)})` : "Not reported"}</td>
             <td><code>{m.digest.slice(0, 12)}</code></td>
             {run.warm_up && <td>{m.warm_up_result ? <>{m.warm_up_result.error ? m.warm_up_result.error.message : `HTTP ${m.warm_up_result.http_status ?? "unknown"}`},
-              {" "}{ms(m.warm_up_result.total_ms)}, of which loading {ms(m.warm_up_result.load_duration_ms)}<br />
+              {" "}{ms(m.warm_up_result.total_ms)}{m.warm_up_result.load_duration_ms != null ? `, of which loading ${ms(m.warm_up_result.load_duration_ms)}` : " (Ollama reported no loading time for it)"}<br />
               <a data-action="outpostChat.results.warm_up_request" aria-describedby={`oc-evidence-${run.id}-warm`} href={`${root}/runs/${encodeURIComponent(run.id)}/warm-up/${i + 1}/request`}
                 target="_blank" rel="noreferrer" aria-label={`exact loading request ${m.name}`}>exact loading request</a></> : "Not sent"}</td>}</tr>)}</tbody>
         </table>

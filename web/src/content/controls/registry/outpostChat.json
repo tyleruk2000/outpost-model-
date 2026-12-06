@@ -130,7 +130,7 @@
   "outpostChat.run.warm_up": {
    "kind": "setting",
    "label": "Load each model first",
-   "short": "Before a model's first case, sends it one request with no messages and the first case's options, so Ollama loads the model before any reply is timed.",
+   "short": "Before a model's first case, sends it the first case's request without its messages and tools, so Ollama loads the model with the same settings before any reply is timed.",
    "choices": [
     [
      "Ticked",
@@ -143,7 +143,7 @@
    ],
    "defaultValue": "Not ticked",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: unticked, the lab sends only the recorded requests.",
-   "range": "Ticked or not (server/modellab/outpost_chat/routes.py NewRun.warm_up). The loading request is Ollama's chat route with an empty message list.",
+   "range": "Ticked or not (server/modellab/outpost_chat/routes.py NewRun.warm_up). The loading request is Ollama's chat route with an empty message list and the first case's other fields.",
    "term": null,
    "noTermReason": "The lab's own name; some people call this warming up a model.",
    "notMeasured": "A choice, not an amount; the loading request's own time is shown with the comparison.",
