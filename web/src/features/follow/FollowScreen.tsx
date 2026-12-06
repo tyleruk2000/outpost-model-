@@ -26,7 +26,7 @@ import { ProbeControls, lessonProbe } from "./ProbeControls";
 import { StageEvidence } from "./StageEvidence";
 import { ReadingModes } from "../learning/ReadingModes";
 import { ReadingPlayback } from "../learning/ReadingPlayback";
-import { TrainingExample } from "../learning/TrainingExample";
+import { TrainingExample, pieceName } from "../learning/TrainingExample";
 import { ArchitectureEvidence } from "./ArchitectureEvidence";
 import type { TargetData } from "../microscope/targets/targetsApi";
 import { stages } from "./stages";
@@ -290,7 +290,10 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
         <Explained id="follow.lesson.detail">{control => <label>Detail <select {...control} value={lesson.depth} onChange={event => changeLesson({ depth: event.target.value as Lesson["depth"] })}>
           <option value="beginner">Beginner · what, why and how</option><option value="technical">Technical · actual numbers</option><option value="developer">Developer · source and manual commands</option></select></label>}</Explained>
         <Explained id="follow.lesson.position">{control => <label>Prediction position <select {...control} disabled={!!busy} value={lesson.position} onChange={event => selectLessonInput({ position: Number(event.target.value) })}>
-          {lesson.targets.rows[lesson.row]!.inputs.map((id, i) => <option key={i} value={i}>{i} · ID {id}</option>)}</select></label>}</Explained>
+          {lesson.targets.rows[lesson.row]!.inputs.map((id, i) => {
+            const piece = lesson.targets.rows[lesson.row]!.pieces[i];
+            return <option key={i} value={i}>{i + 1} · {piece ? pieceName(piece) : "piece"} · ID {id}</option>;
+          })}</select></label>}</Explained>
       </div>
       <div className="follow-workspace"><nav aria-label="Follow the data stages"><ol className="follow-stations">
         {stages.map((entry, index) => <li key={entry.title}><button type="button" data-no-explain="navigation" aria-current={index === lesson.stage ? "step" : undefined}
@@ -298,9 +301,10 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
         <article className="follow-stage"><p>Stage {lesson.stage + 1} of {stages.length}</p><h2 ref={heading} tabIndex={-1}>{current.title}</h2>
           <p className="follow-what">{current.what}</p>
           <LearningFlow label="Input, operation and output" steps={[
-            { label: "Input", detail: current.input, why: "This is the evidence this stage consumes.", visual: "text" },
-            { label: current.title, detail: "Read the operation below, then follow its actual values.", why: current.why, visual: current.visual },
-            { label: "Output", detail: current.output, why: "The next stage uses this result.", visual: "scores" },
+            { label: "Input", detail: current.input, why: "", visual: "text" },
+            { label: current.title, detail: "", why: current.why, visual: current.visual },
+            { label: "Output", detail: current.output, why: "", visual: "scores",
+              next: lesson.stage < stages.length - 1 ? `${stages[lesson.stage + 1]!.title} (stage ${lesson.stage + 2}).` : "This is the last stage." },
           ]} />
           <details open={lesson.depth !== "beginner"}><summary>How this operation works</summary><p>{current.how}</p></details>
           <p><strong>What changes? </strong>{current.change}</p>
@@ -336,7 +340,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
             <Link to="/guides/inspect-training-update">Run and inspect an isolated update from your terminal</Link><br />
             <Link to="/guides/source/server/modellab/model/gpt.py">Read the native GPT implementation</Link></div>}
           <Link to={`/guides/${current.guide}`}>Read the detailed lesson</Link>
-          <ReadingPlayback index={lesson.stage} count={stages.length} move={stage => changeLesson({stage})} />
+          <ReadingPlayback unit="stage" index={lesson.stage} count={stages.length} move={stage => changeLesson({stage})} />
           <nav className="follow-actions" aria-label="Move through this example"><button className="button" data-no-explain="navigation" disabled={lesson.stage === 0} onClick={() => visit(lesson.stage - 1)}>Previous stage</button>
             <button className="button button--primary" data-no-explain="navigation" disabled={lesson.stage === stages.length - 1} onClick={() => visit(lesson.stage + 1)}>Next stage</button></nav>
         </article></div>

@@ -162,6 +162,8 @@ it("keeps the verified occurrence and original deadline through all three readin
   expect(readLesson()?.expires).toEqual(deadline);
   expect(readLesson()?.position).toBe(1);
   expect(screen.getByLabelText("Selected piece").textContent).toBe("a");
+  // The selector counts from 1, like the position buttons above it.
+  expect(screen.getByRole("combobox", { name: "Prediction position" })).toHaveDisplayValue('2 · "a" · ID 2');
   expect(fetch.mock.calls.length).toBe(calls);
 });
 
@@ -248,6 +250,11 @@ it("explains where a chosen window starts and identifies the reproduced next bat
     "Reproduced batch for update 1 from saved step 0",
   );
   await user.click(screen.getByRole("button", { name: "7. Look up a token vector" }));
+  // The flow says this stage's own reason and what comes next, not the same filler on every stage.
+  const flow = screen.getByRole("figure", { name: "Input, operation and output" });
+  expect(flow).not.toHaveTextContent(/evidence this stage consumes|Read the operation below|The next stage uses this result/);
+  expect(flow).toHaveTextContent("A dictionary number alone offers no useful pattern");
+  expect(flow).toHaveTextContent("Next: Add position information (stage 8).");
   expect(screen.getByRole("button", { name: "Capture one isolated update" })).toHaveAccessibleDescription(/one update on a temporary copy/);
   expect(screen.getByRole("button", { name: "Calculate this prediction" })).toHaveAccessibleDescription(/uses the saved weights in evaluation mode/);
   expectEveryControlExplained();

@@ -22,6 +22,13 @@ it("marks the exact repeated occurrence and reveals the final target with its or
   expect(within(passage).getByLabelText("Expected next piece").textContent).toBe("\n");
 });
 
+it("counts positions from 1 everywhere a person reads them", () => {
+  render(<TrainingExample {...props} />);
+  expect(screen.getByRole("button", { name: "Position 3, token 1" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText(/^Position 3 reads/)).toHaveTextContent('Position 3 reads "a" (ID 1).');
+  expect(screen.queryByText(/zero-based/)).toBeNull();
+});
+
 it("keeps partial byte pieces separate from a full Unicode decode", () => {
   render(<TrainingExample {...props} position={0} decoded="éa" pieces={[
     {id:1,text:"c3",kind:"partial_utf8"}, {id:2,text:"a9",kind:"partial_utf8"},
@@ -30,6 +37,15 @@ it("keeps partial byte pieces separate from a full Unicode decode", () => {
   expect(screen.getByLabelText("Decoded training window")).toHaveTextContent("éa");
   expect(screen.getByLabelText("Decoded training window").querySelector("mark")).toBeNull();
   expect(screen.getByText(/byte fragments/)).toBeVisible();
+});
+
+it("names the pages it turns: stages on Follow, lessons elsewhere", () => {
+  render(<ReadingPlayback index={0} count={3} move={vi.fn()} unit="stage" />);
+  expectEveryControlExplained();
+  expect(screen.getByRole("group", { name: "Stage playback" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Play stages" })).toBeVisible();
+  expect(screen.getByLabelText("Time per stage")).toBeVisible();
+  expect(screen.queryByText(/lesson/i)).toBeNull();
 });
 
 it("explains the playback pace and buttons, and plays only through open lessons", () => {
