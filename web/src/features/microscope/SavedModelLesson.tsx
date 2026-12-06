@@ -7,6 +7,7 @@ import { pieceName } from "../learning/TrainingExample";
 import type { ModelManifest } from "./modelState";
 import type { PromptObservation } from "./prompt/promptApi";
 import { lessons } from "./lessons";
+import { StageExample } from "./StageExample";
 import { microscopeSearch, type StageId } from "./paths";
 import "../follow/follow.css";
 
@@ -28,6 +29,7 @@ export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {man
       ]}/>
       <p><strong>These counts come from this saved model’s configuration.</strong> This diagram explains the route; it is not a recording of a new calculation.</p>
       <p><strong>{lesson.title}: why this stage exists.</strong> {lesson.what} {lesson.why}</p>
+      <StageExample stage={stage} manifest={m} prompt={prompt} />
       {piece && prompt && <VisualReading
         what={<>For {pieceName(piece)} at position {input!.position}, ID {piece.id} selects row {piece.id} of the saved token table.</>}
         how="The row is a list of numerical features. The first coordinate below is one cell of that list, not the token’s meaning or a probability."
