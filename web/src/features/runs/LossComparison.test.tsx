@@ -30,3 +30,17 @@ it("says the tokeniser is loading, not unavailable, while its query is in flight
   expect(screen.getByText("First recorded batch loss")).toBeInTheDocument();
   expect(screen.queryByText(/a little above or below/)).toBeNull();
 });
+
+it("turns the latest validation loss back into a probability and a perplexity that can be checked by hand", async () => {
+  const { glossaryAnchor } = await import("../guides/guideGlossary");
+  const { guideHref } = await import("../guides/guideSlugs");
+  const later = { ...evaluation, step: 120, val_loss: 1.67697 } as RunEvalRow;
+  render(<MemoryRouter><LossComparison steps={[step]} evals={[evaluation, later]} vocabSize={30} /></MemoryRouter>);
+  const byHand = screen.getByRole("heading", { name: "Turn the loss back into a chance" }).parentElement!;
+  expect(byHand).toHaveTextContent("At step 120 the validation loss was 1.677. Undo the minus and the log: e−1.677 = 0.187, or 18.7%.");
+  expect(byHand).toHaveTextContent("A uniform guess gives each of the 30 tokens 1/30 = 0.033.");
+  expect(byHand).toHaveTextContent("e1.677 = 5.35 is the perplexity");
+  expect(byHand).toHaveTextContent("about 5.3 tokens");
+  expect(screen.getByRole("link", { name: "perplexity" })).toHaveAttribute("href", guideHref("docs/glossary.md", glossaryAnchor("perplexity")));
+  expect(screen.getByRole("link", { name: "geometric mean" })).toHaveAttribute("href", guideHref("docs/glossary.md", glossaryAnchor("geometric mean")));
+});

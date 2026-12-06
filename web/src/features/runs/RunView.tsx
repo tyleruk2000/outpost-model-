@@ -34,7 +34,7 @@ import { WhereTimeGoes } from "./WhereTimeGoes";
 import { Hardware } from "./Hardware";
 import { LayerStats } from "./LayerStats";
 import { useRunMetrics } from "./metrics";
-import { describeShape, isActive, runQuery, shortId } from "./queries";
+import { describeShape, isActive, runQuery, shortId, trainedOnName } from "./queries";
 import { latestSavedEvaluation, LearningRateChart, LossChart, SpeedCharts } from "./RunCharts";
 import { LayerGradientsChart } from "./LayerGradientsChart";
 import { LossComparison } from "./LossComparison";
@@ -153,9 +153,12 @@ export function RunView() {
   const evidence = info.kind === "embedding" ? inputEvidence(info) : undefined;
   const minilm = miniLMInput(info);
   const shape = describeShape(config);
+  const datasetName = encoder ? null : trainedOnName(config);
   const lede = (
     <>
       <span className="run-lede__id">{info.id}</span> · {encoder ? (info.kind === "minilm" ? "MiniLM encoder · " : "Scratch encoder · ") : shape ? `${shape} · ` : ""}started {formatDate(info.created_at)}
+      {datasetName && <> · trained on {typeof config.dataset_id === "string"
+        ? <Link to={`/datasets/${encodeURIComponent(config.dataset_id)}`}>{datasetName}</Link> : datasetName}</>}
     </>
   );
 

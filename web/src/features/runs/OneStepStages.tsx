@@ -91,7 +91,10 @@ export function BatchStage({ result }: { result: OneStepResult }) {
 }
 
 export function ForwardStage({ result, vocab }: { result: OneStepResult; vocab: number | null }) {
-  const [chosen, setChosen] = useState<{ window: number; position: number } | null>(null);
+  // The first target starts chosen, so the worked sum (loss = −ln of its probability)
+  // is on screen with real numbers before anything is pressed.
+  const [chosen, setChosen] = useState<{ window: number; position: number } | null>(
+    () => (result.batch[0]?.targets.length ?? 0) > 0 ? { window: 0, position: 0 } : null);
   // One explanation for every window's strip, drawn once after them.
   const targetHelp = useExplained("runs.one_step.target");
   const rows = result.forward.per_position;

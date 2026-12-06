@@ -30,8 +30,9 @@ import { evaluateEncoderPath } from "../embeddings/scratchLinks";
 import { archiveOffline } from "../storage/ArchiveNotice";
 import { switchesOn } from "../train/form";
 import { experimentPath, kindsQuery } from "../train/queries";
+import { guideHref } from "../guides/guideSlugs";
 import { ordinal } from "../train/queue";
-import { comparePath, describeShape, formatLoss } from "./queries";
+import { comparePath, describeShape, formatLoss, trainedOnName } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
 import { useNarrowScreen } from "./useNarrowScreen";
 
@@ -85,6 +86,13 @@ function ChooseBox({ run, chosen, onChoose, helpId }: Pick<RowProps, "run" | "ch
   </>;
 }
 
+/** What the run learnt from, so runs are told apart by more than their ids. */
+function TrainedOn({ run }: { run: RunInfo }) {
+  const name = isEncoderRun(run) ? null : trainedOnName(run.config);
+  if (!name) return null;
+  return <span className="run-row__experiment">Trained on {name}</span>;
+}
+
 function Experiment({ run }: { run: RunInfo }) {
   if (!run.experiment) return null;
   return (
@@ -121,7 +129,7 @@ function Model({ run, removed }: Pick<RowProps, "run" | "removed">) {
   if (run.kind === "chat_tuning") return <>Qwen3 adapter lesson</>;
   if (isEncoderRun(run)) {
     const label = inputEvidence(run)?.corpus_label ?? miniLMInput(run)?.corpus_label;
-    return <>{run.kind === "minilm" ? "MiniLM encoder" : "Scratch encoder"}{label && <span className="data-table__meta">{label}</span>}</>;
+    return <>{run.kind === "minilm" ? "MiniLM encoder" : "Scratch encoder"}{label && <> · <span className="data-table__meta">{label}</span></>}</>;
   }
   return (
     <>
@@ -145,6 +153,7 @@ function RunRow({ run, removed, chosen, onChoose, helpId }: RowProps) {
       </td>
       <th scope="row" className="data-table__mono">
         <Link to={run.id} id={runNameId(run)} data-run-focus={`open-${run.id}`}>{run.id}</Link>
+        <TrainedOn run={run} />
         <Experiment run={run} />
       </th>
       <td>
@@ -177,6 +186,7 @@ function RunItem({ run, removed, chosen, onChoose, helpId }: RowProps) {
         </Link>
         <Status run={run} />
       </div>
+      <TrainedOn run={run} />
       <Experiment run={run} />
       <dl className="run-item__facts">
         <div>
@@ -272,6 +282,12 @@ export function RunList() {
           </span>
         </div>
         {runs.data.some(run => !isEncoderRun(run)) && <ControlHelp {...compareHelp.help} />}
+        {runs.data.some(run => run.last_val_loss !== null) &&
+          <p className="note run-list__loss-note">
+            <strong>Validation loss</strong> is the run's average penalty for its next-token guesses on held-back text, which it never trains on
+            {" "}(<Link to={guideHref("docs/glossary.md", "loss")}>loss</Link>, in <Link to={guideHref("docs/glossary.md", "nat-nats")}>nats</Link> per token). Lower is better, but only
+            between runs trained on the same dataset with the same tokeniser: a different text or a different way of cutting it into tokens changes what is being guessed.
+          </p>}
         <div ref={list} tabIndex={-1} role="group" aria-label="Run list">
           {narrow ? (
             <ul className="run-items" aria-label="Training runs">

@@ -181,6 +181,9 @@ describe("One step", () => {
     renderAt(`/runs/${RUN}/one-step?step=200&seed=1`);
     const strip = await screen.findByRole("listbox", { name: "Targets shaded by their loss in window 1" });
     expectEveryControlExplained();
+    // Before anything is pressed, the first target is read out with its real numbers.
+    const first = fromCheckpoint.forward.per_position[0]?.[0] ?? 0;
+    expect(screen.getByText(/Window 1, position 1/)).toHaveTextContent(first.toFixed(3));
     const loss = fromCheckpoint.forward.per_position[0]?.[3] ?? 0;
     await userEvent.click(within(strip).getAllByRole("option")[3] as HTMLElement);
     expect(screen.getByText(/Window 1, position 4/)).toHaveTextContent(loss.toFixed(3));

@@ -98,6 +98,18 @@ export function formatLoss(value: number): string {
   return losses.format(value);
 }
 
+/**
+ * The name of the dataset a run trained on, from the record the server keeps in its
+ * config (`datasets/provenance.py` `trained_on`); null for a run made before that
+ * record, or a kind without it.
+ */
+export function trainedOnName(config: Record<string, unknown>): string | null {
+  const record = config.trained_on;
+  if (typeof record !== "object" || record === null) return null;
+  const name = (record as { dataset_name?: unknown }).dataset_name;
+  return typeof name === "string" && name.trim() !== "" ? name : null;
+}
+
 /** The model's shape in a few words, from a GPT run's settings; empty for a kind without them. */
 export function describeShape(config: Record<string, unknown>): string {
   const { n_layer: layers, n_embd: width, block_size: context } = config;

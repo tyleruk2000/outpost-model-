@@ -149,6 +149,25 @@ describe("Runs list", () => {
     expect(paths.some((path) => path.includes("/metrics"))).toBe(false);
   });
 
+  it("names what each run trained on and says when validation losses can be compared", async () => {
+    const trained = run({ config: { ...run().config, trained_on: { dataset_id: "dddddddddddd", dataset_name: "Review hen story" } } });
+    fakeFetch(routes({ "/api/runs": { body: [trained, run({ id: "fedcba987654", last_val_loss: null })] } }));
+    renderAt("/runs");
+    const row = (await screen.findByRole("link", { name: RUN_ID })).closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("Trained on Review hen story");
+    // A run made before the record was kept says nothing rather than guessing.
+    expect(screen.getByRole("link", { name: "fedcba987654" }).closest("tr")).not.toHaveTextContent("Trained on");
+    expect(screen.getByText(/only between runs trained on the same dataset with the same tokeniser/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "loss" })).toHaveAttribute("href", "/guides/glossary#loss");
+    expect(screen.getByRole("link", { name: "nats" })).toHaveAttribute("href", "/guides/glossary#nat-nats");
+  });
+
+  it("names the run's dataset under its title, linked", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ config: { ...run().config, trained_on: { dataset_id: "dddddddddddd", dataset_name: "Review hen story" } } }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByRole("link", { name: "Review hen story" })).toHaveAttribute("href", "/datasets/dddddddddddd");
+  });
+
   it("marks an archived run in the list even when its archive is disconnected", async () => {
     fakeFetch(routes({ "/api/runs": { body: [run({ status: "finished", archived: true, archive_connected: false })] } }));
     renderAt("/runs");
