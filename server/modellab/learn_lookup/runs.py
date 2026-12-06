@@ -196,6 +196,7 @@ def compare(recipe: arms.Recipe, *, check_stop, stage) -> dict:
     tok = arms.tokeniser([practice, notes[1], notes[2]])
     vocab = tok.vocab_size
 
+    # [excerpt: learn_lookup_arms]
     stage("base", 0, recipe.base_steps)
     base = arms.new_model(recipe, vocab, recipe.seed)
     initial, _ = arms.weights_digest(base)
@@ -234,6 +235,7 @@ def compare(recipe: arms.Recipe, *, check_stop, stage) -> dict:
     after = (_answers("trained", trained, tok, recipe, 2, retrieve=False, check_stop=check_stop)
              + _answers("retrieval", base, tok, recipe, 2, retrieve=True, check_stop=check_stop)
              + _answers("retrained", retrained, tok, recipe, 2, retrieve=False, check_stop=check_stop))
+    # [/excerpt]
     stage("saving")
     base_after, _ = arms.weights_digest(base)
     return {

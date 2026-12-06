@@ -1682,6 +1682,7 @@ export type ExcerptName =
   | "hardware_sample"
   | "thinking_template"
   | "thinking_run"
+  | "learn_lookup_arms"
   | "outpost_byte_table"
   | "outpost_bpe"
   | "outpost_template"

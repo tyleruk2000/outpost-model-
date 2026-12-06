@@ -82,6 +82,7 @@ TITLES: dict[str, str] = {
     "timeline_align": "Turning a map frame to match the reference",
     "thinking_template": "Finding the lines of a chat template that switch thinking",
     "thinking_run": "Timing a reply and keeping each streamed piece",
+    "learn_lookup_arms": "Training on the notes against looking them up, on the same questions",
     "outpost_byte_table": "Giving every byte a printable stand-in",
     "outpost_bpe": "Encoding text with the model's own merges",
     "outpost_template": "Writing out the Qwen3 chat template, part by part",
