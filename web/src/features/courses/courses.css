@@ -611,7 +611,5 @@
 
 .course-details > summary {
   cursor: pointer;
-  min-block-size: var(--target-min);
-  display: flex;
-  align-items: center;
+  padding-block: var(--space-3);
 }
