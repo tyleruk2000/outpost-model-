@@ -119,11 +119,24 @@ intent, after the intent, after the move, after the receipt, after the unlink, a
 the app starts on that root. Expect exactly one file gone or none, with the stage either settled or kept. A changed
 policy or protection at start-up keeps the staged bytes. Ticket: lab-g3c.11.8.
 
-**7. Destination reservations.** `training/worker.py`: run a physical check before each write and hold an in-flight
+**7. Destination reservations. Not built: not needed under D1 (decided 6 December 2026, see below).**
+`training/worker.py`: run a physical check before each write and hold an in-flight
 reservation for the estimated bytes (`GPTKind.step_bytes`) while the file is published. The existing
 `_checkpoint_reservation` and download headroom must not count those bytes twice. Planned removals never count as free
 space. Tests: inject ENOSPC and EDQUOT before the write and at rename. Expect the existing low-disk stop, the earlier
 state still recoverable, and no deletion. Ticket: lab-g3c.11.2.
+
+*Why it is not built.* The step was written while a save could still trigger automatic pruning, which would have
+measured free space and released bytes while a save was in flight; the reservation kept that accounting honest. With
+D1 nothing removes files on the timer of a save, and an apply is refused while a run trains (`run_in_progress`), so
+no retention code measures or frees space while a save is written. What remains is already in `worker.py`: the
+low-disk guard warns below three checkpoints of free space and stops the run, with its own save, below two; downloads
+keep three checkpoints of headroom through `checkpoint_bytes_ahead` and `_checkpoint_reservation`, counted once; and a
+save that still meets ENOSPC or EDQUOT ends the run as stopped with `disk_low`, its partial file removed and the
+earlier saves intact (`_ran_out_of_disk`, `remove_partial_saves`, tested in `test_initial_checkpoint.py`). A free-space
+check before each write would only turn that clear stop into an earlier one, and `worker.py` is pinned by the GPT-2
+product's source lock, so touching it costs a re-acceptance. If automatic removal is ever designed, this step comes
+back with it.
 
 **8. Publication invalidation.** After a committed removal: `retention_browser.invalidate`,
 `registry.forget_adapters(run_id)`, and a `run.checkpoint_removed` bus event published after the critical section.
@@ -235,8 +248,14 @@ what was done (6 December 2026, not yet independently reviewed):
 What remains from this review:
 
 - A local run's restored file keeps its old ownership receipt (which names the old change time), so it counts as
-  unregistered and retention keeps it for good. Re-registering it would infer authorship from the file, which
-  `retention_publication` deliberately never does; it needs its own decision.
+  unregistered and retention keeps it for good. *Decided 6 December 2026: it stays kept.* The receipt records the
+  file's version (device, inode, length, modification and change times) and no content hash. A rename always changes
+  the change time, and the change time is what shows that a same-user process did not rewrite the bytes and reset the
+  modification time; the staging folder is private, but another process with the lab's own credentials is outside
+  that guarantee. So after a restore nothing on record proves the bytes are the ones the lab saved, and
+  re-registering would infer authorship from the file, which `retention_publication` never does. Keeping it errs
+  towards never deleting; the person can still delete the run. Recording a content hash before the move would
+  allow re-registration, at the cost of reading the whole file in the removal path; not built.
 - A crash inside the restore, after the file is back but before the record is cleared, leaves a record that no longer
   matches the file's change time: it is kept for inspection and blocks later removals until cleared by hand. Nothing
   is lost. A safe way out (clear a record whose file is back with only its change time different) is not built.
@@ -270,8 +289,12 @@ and at rename. Nothing in steps 8 to 13 depends on it, because no removal is eve
   spec now removes exactly the confirmed snapshots.
 - **Step 12.** `test_retention_sigkill.py`: SIGKILL in a child process at seven boundaries plus a full
   checkpoint's intent. Found: a kill after the staging directory is made but before the intent is written leaves
-  an empty `.retire-*` directory; start-up does not remove it and it blocks nothing. Removing it would be a new
-  start-up deletion path and needs its own decision. A file put back after `after_move` stays unregistered
-  (already listed above).
+  an empty `.retire-*` directory. *Decided 6 December 2026 and built:* start-up
+  (`retention_retire.remove_abandoned_stages`, after `settle_at_startup`) removes such a folder only when it is
+  exactly `.retire-<32 hex>`, directly in `runs/<run id>/` of the enrolled data folder, a private 0700 directory of
+  the lab's user (not a link or a file), empty, and not the one a removal record names; an unreadable record keeps
+  every folder, and named locations are not scanned. It uses `rmdir` on the held handle (`rmdir_opened`), which
+  cannot remove a non-empty folder. Tests: `test_retention_abandoned_stage.py`; the SIGKILL matrix now ends clean.
+  A file put back after `after_move` stays unregistered (decided above).
 - **Step 13.** `docs/saved-file-limits.md` (registered in Guides), glossary entries, the enrolment set-up notes.
   Remaining: the whole-batch independent review and the full gates.

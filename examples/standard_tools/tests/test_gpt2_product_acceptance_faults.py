@@ -357,3 +357,218 @@ def test_fault_sampler_does_not_claim_empty_sample_as_exit_proof(tmp_path):
     from types import SimpleNamespace
     a=module();sampler=a.EvidenceSampler(tmp_path,tmp_path,SimpleNamespace(process=None),lambda:None)
     with pytest.raises(ValueError,match='No sampled'):sampler.require_recorded_exits()
+
+
+# Storage stage: "no launch" comes from constructor terminals, receipts and samples.
+
+def owner_files(folder,owner,*,outcome='registered_without_launch',launched=False,return_code=None,child=None,terminal=True):
+    folder.mkdir(parents=True,exist_ok=True)
+    (folder/f'constructor-{owner}.json').write_text(json.dumps({'owner_id':owner}))
+    if terminal:
+        (folder/f'constructor-{owner}-terminal.json').write_text(json.dumps({'outcome':outcome,'launch_attempted':launched,
+            'return_code':return_code,'constructor_finished':True,'child':None if child is None else {'name':child}}))
+
+
+def samples(path,rows):
+    path.write_text(''.join(json.dumps({'monotonic':when,'processes':[{'pid':pid,'created_at':created,'server':server}
+        for pid,created,server in procs]})+'\n' for when,procs in rows))
+
+
+def test_no_launch_proof_accepts_a_never_launched_owner_with_its_receipt(tmp_path):
+    a=module();operation=tmp_path/'op';owner_files(operation,'1'*32,return_code=0,outcome='child_exited',launched=True,child='gpt2-worker-old')
+    (operation/'gpt2-worker-old').mkdir();(operation/'gpt2-worker-old/supervisor.json').write_text('{}')
+    before=a.operation_state(operation);assert a.state_settled(before)
+    owner_files(operation,'2'*32,child='gpt2-worker-new');(operation/'gpt2-worker-new').mkdir()
+    (operation/'gpt2-worker-new/launch.json').write_text('{}')  # written before the last storage check, by design
+    (operation/'gpt2-worker-new/supervisor.json').write_text(json.dumps({'return_code':None,'child_exit_confirmed':False,'signal_outcome':None}))
+    samples(tmp_path/'s.jsonl',[(1.,[(10,1.,True),(20,.5,False)]),(3.,[(10,1.,True)]),(4.,[(10,1.,True)])])
+    proof=a.require_no_launch_after(operation,before,tmp_path/'s.jsonl',2.)
+    assert [item['owner_id'] for item in proof['new_owners']]==['2'*32] and proof['new_jobs']==['gpt2-worker-new']
+    assert proof['samples_after']==2
+
+
+def test_no_launch_proof_accepts_a_refusal_before_any_constructor(tmp_path):
+    a=module();operation=tmp_path/'op';operation.mkdir()
+    before=a.operation_state(operation)
+    samples(tmp_path/'s.jsonl',[(1.,[(10,1.,True)]),(3.,[(10,1.,True)])])
+    assert a.require_no_launch_after(operation,before,tmp_path/'s.jsonl',2.)['new_owners']==[]
+
+
+@pytest.mark.parametrize('fault',['launched','unsettled','orphan_job','new_process','no_samples','receipt_child'])
+def test_no_launch_proof_refuses_any_sign_of_a_launch(tmp_path,fault):
+    a=module();operation=tmp_path/'op';operation.mkdir();before=a.operation_state(operation)
+    rows=[(1.,[(10,1.,True)]),(3.,[(10,1.,True)])]
+    if fault=='launched':owner_files(operation,'3'*32,outcome='child_exited',launched=True,return_code=0)
+    if fault=='unsettled':owner_files(operation,'3'*32,terminal=False)
+    if fault=='orphan_job':(operation/'gpt2-worker-x').mkdir()
+    if fault=='new_process':rows.append((4.,[(10,1.,True),(30,3.5,False)]))
+    if fault=='no_samples':rows=rows[:1]
+    if fault=='receipt_child':
+        owner_files(operation,'3'*32,child='gpt2-worker-y');(operation/'gpt2-worker-y').mkdir()
+        (operation/'gpt2-worker-y/supervisor.json').write_text(json.dumps({'return_code':0,'child_exit_confirmed':True,'signal_outcome':None}))
+    samples(tmp_path/'s.jsonl',rows)
+    with pytest.raises(ValueError):a.require_no_launch_after(operation,before,tmp_path/'s.jsonl',2.)
+
+
+def test_quiet_pause_waits_until_owners_settle_and_nothing_changes(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    a=module();data=tmp_path/'data';operation=data/'gpt2-work'/'op';operation.mkdir(parents=True)
+    owner_files(operation,'4'*32,terminal=False)
+    (tmp_path/'case').mkdir();journal=a.Journal(tmp_path/'case',{},lambda:None)
+    polls=[0]
+    def run(run_id):
+        polls[0]+=1
+        if polls[0]==3:owner_files(operation,'4'*32)  # the in-flight segment settles
+        return {'id':'a'*12,'status':'paused','checkpoints':[0]}
+    work=SimpleNamespace(data=data,journal=journal,run=run,check_run=lambda *args:None,prefix=lambda run:{'0':{}})
+    monkeypatch.setattr(a,'closed_attempt',lambda *args:{'jobs':[]})
+    run_value,prefix,attempt,state=a._quiet_pause(work,{'run_id':'a'*12},'op',quiet=.3,timeout=5)
+    assert polls[0]>=5 and state=={'owners':{'4'*32:True},'jobs':{}}
+    assert journal.latest('paused-quiet')['operation_state']==state
+
+
+def test_quiet_pause_refuses_a_run_that_left_the_pause(tmp_path):
+    from types import SimpleNamespace
+    a=module();data=tmp_path/'data';(data/'gpt2-work'/'op').mkdir(parents=True)
+    work=SimpleNamespace(data=data,journal=None,run=lambda run_id:{'status':'running','checkpoints':[0]},check_run=lambda *args:None)
+    with pytest.raises(ValueError):a._quiet_pause(work,{'run_id':'a'*12},'op',quiet=.1,timeout=2)
+
+
+def resource_work(tmp_path,monkeypatch,*,error_code='gpt2_storage_stopped',launched=False):
+    from types import SimpleNamespace
+    a=module();data=tmp_path/'data';operation=data/'gpt2-work'/'op';job=operation/'gpt2-worker-old';(job/'output').mkdir(parents=True)
+    case=tmp_path/'case';case.mkdir();journal=a.Journal(case,{},lambda:None)
+    binding={'run_id':'a'*12,'lineage_revision':'b'*64};prefix={'0':{'revision':'c'}}
+    journal.append('fault-run',binding);journal.append('deadline-observed',{'prefix':prefix})
+    state=a.operation_state(operation)
+    monkeypatch.setattr(a,'_settled_pause',lambda *args:None)
+    monkeypatch.setattr(a,'_quiet_pause',lambda *args:({'id':'a'*12},prefix,{'jobs':[{'job':'gpt2-work/op/gpt2-worker-old'}]},state))
+    sampler=SimpleNamespace(path=tmp_path/'s.jsonl')
+    def call(method,path,body=None):
+        if path.endswith('/resume'):
+            pads=list((job/'output').glob('acceptance-resource-pad-*'))
+            assert len(pads)==1 and pads[0].stat().st_size==1024**3+1
+            if launched:owner_files(operation,'5'*32,outcome='child_exited',launched=True,return_code=0)
+            import time
+            samples(sampler.path,[(time.monotonic()-100,[(1,1.,True)]),(time.monotonic()+1,[(1,1.,True)])])
+        if path=='/api/system':return {'activity':{'busy':False}}
+    terminal={'status':'failed','error':{'code':error_code,'message':'m','hint':'h'}}
+    monkeypatch.setattr(a,'_terminal',lambda work,binding,before:(terminal,before))
+    work=SimpleNamespace(journal=journal,data=data,sampler=sampler,check=lambda:None,api=SimpleNamespace(call=call),
+        run=lambda run_id:{'status':'failed'},continue_run=lambda binding,stage:'op')
+    return a,work,job
+
+
+def test_resource_stage_records_no_launch_from_terminals_receipts_and_samples(tmp_path,monkeypatch):
+    a,work,job=resource_work(tmp_path,monkeypatch)
+    a.resource_case(work)
+    observed=work.journal.latest('resource-observed')
+    assert observed['error']['code']=='gpt2_storage_stopped' and observed['no_launch']['new_owners']==[]
+    assert work.journal.latest('pad-removed') and not list((job/'output').iterdir())
+
+
+@pytest.mark.parametrize('fault',['launched','other_error'])
+def test_resource_stage_fails_on_a_launch_or_a_different_cause(tmp_path,monkeypatch,fault):
+    a,work,job=resource_work(tmp_path,monkeypatch,launched=fault=='launched',
+                             error_code='gpt2_training_failed' if fault=='other_error' else 'gpt2_storage_stopped')
+    with pytest.raises(ValueError):a.resource_case(work)
+    assert work.journal.latest('resource-observed') is None
+
+
+def test_corrupt_stage_accepts_the_resource_record_the_runner_now_writes(tmp_path,monkeypatch):
+    a,work,job=resource_work(tmp_path,monkeypatch)
+    a.resource_case(work)
+    from types import SimpleNamespace
+    class Entered(RuntimeError):pass
+    def run(run_id):raise Entered
+    with pytest.raises(Entered):a.corrupt_case(SimpleNamespace(journal=work.journal,run=run))
+
+
+def test_forced_stage_helpers_see_a_killed_group_as_gone(tmp_path):
+    import os,signal,subprocess,sys,psutil
+    a=module()
+    child=subprocess.Popen([sys.executable,'-c','import subprocess,sys,time;subprocess.Popen([sys.executable,"-c","import time;time.sleep(30)"]);time.sleep(30)'],start_new_session=True)
+    try:
+        import time
+        deadline=time.monotonic()+5
+        while not psutil.Process(child.pid).children() and time.monotonic()<deadline:time.sleep(.02)
+        created=psutil.Process(child.pid).create_time();grand=psutil.Process(child.pid).children()[0]
+        grand_identity=(grand.pid,grand.create_time())
+        assert a.identity_alive(child.pid,created) and not a.group_gone(child.pid)
+        os.killpg(child.pid,signal.SIGKILL);child.wait(5)
+        deadline=time.monotonic()+5
+        while a.identity_alive(*grand_identity) and time.monotonic()<deadline:time.sleep(.02)
+        assert not a.identity_alive(child.pid,created) and not a.identity_alive(*grand_identity) and a.group_gone(child.pid)
+    finally:
+        if child.poll() is None:child.kill();child.wait()
+
+
+def test_forced_stage_is_a_fresh_stage_and_needs_a_preparation(tmp_path):
+    a=module();journal=a.Journal(tmp_path,{},lambda:None)
+    a.require_fresh_stage(journal,'forced')
+    journal.append('forced-start-intent',{'operation_id':'x'})
+    with pytest.raises(ValueError):a.require_fresh_stage(journal,'forced')
+    with pytest.raises(SystemExit):a.main(['forced','--execute','--workspace',str(tmp_path),'--installation',str(tmp_path),
+        '--python','/python','--case','c','--control-run','a'*12])
+
+
+def forced_work(tmp_path,monkeypatch,*,kill=True,return_code=-9):
+    import os,signal,subprocess,sys,time
+    from types import SimpleNamespace
+    a=module();data=tmp_path/'data';operation=data/'gpt2-work'/'00000000-0000-4000-8000-000000000001'
+    job=operation/'gpt2-worker-live';(job/'output').mkdir(parents=True)
+    case=tmp_path/'case';case.mkdir();journal=a.Journal(case,{},lambda:None)
+    identity={'run_id':'b'*12,'lineage_revision':'c'*64,'goal':40,'preparation_revision':'d'*64}
+    config={'steps':40,'seed':42,'learning_rate':.005,'gpt2_product':{'identity':identity,'start_operation_id':operation.name}}
+    run={'id':'b'*12,'kind':'gpt2_lora','status':'running','config':config}
+    control={**run,'id':'e'*12,'status':'finished','step':40,'total_steps':40,'checkpoints':list(range(41)),
+             'config':{**config,'gpt2_product':{**config['gpt2_product'],'identity':{**identity,'run_id':'e'*12}}}}
+    child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(60)'],start_new_session=True)
+    import psutil
+    handle=psutil.Process(child.pid)
+    monkeypatch.setattr(a,'_live_segment_child',lambda work,run_id,op,step:(handle,job))
+    monkeypatch.setattr(a,'FORCED_CHILD_AGE',0.)
+    monkeypatch.setattr(a,'probe_native_lock',lambda path:{'acquired_nonblocking':True})
+    state={'status':'running'}
+    def terminal(work,binding,before):
+        pads=list((job/'output').glob('acceptance-resource-pad-*'))
+        assert len(pads)==1
+        if kill:os.killpg(child.pid,signal.SIGKILL);child.wait(5)
+        (job/'supervisor.json').write_text(json.dumps({'signal_outcome':'delivered','return_code':return_code,'child_exit_confirmed':True,
+            'stop_reason':'ValueError','stage_observations':[{'command':'probe'},{'command':'inspect'}]}))
+        owner_files(operation,'6'*32,outcome='child_exited',launched=True,return_code=return_code,child=job.name)
+        state['status']='failed'
+        return {'id':'b'*12,'status':'failed','config':config},before
+    monkeypatch.setattr(a,'_terminal',terminal)
+    def call(method,path,body=None):
+        if method=='POST' and path.endswith('/runs'):
+            assert journal.latest('forced-start-intent')==body
+            return run
+        if path=='/api/system':return {'activity':{'busy':False}}
+    def get(run_id):
+        return control if run_id=='e'*12 else {**run,'status':state['status']}
+    work=SimpleNamespace(journal=journal,data=data,check=lambda:None,api=SimpleNamespace(call=call),run=get,check_run=lambda *args:None,
+        prefix=lambda run:{'0':{'revision':'r'}},args=SimpleNamespace(control_run='e'*12,preparation_id='p'))
+    return a,work,job,child
+
+
+def test_forced_stage_records_a_delivered_sigkill_with_the_server_up(tmp_path,monkeypatch):
+    a,work,job,child=forced_work(tmp_path,monkeypatch)
+    try:
+        a.forced_case(work)
+        observed=work.journal.latest('forced-observed')
+        assert observed['interrupted_command']=='restore' and observed['process_group_gone'] is True
+        assert observed['supervisor']['signal_outcome']=='delivered' and work.journal.latest('forced-pad-removed')
+        assert not list((job/'output').iterdir())
+    finally:
+        if child.poll() is None:child.kill();child.wait()
+
+
+@pytest.mark.parametrize('fault',['alive','graceful'])
+def test_forced_stage_refuses_a_live_child_or_a_graceful_exit(tmp_path,monkeypatch,fault):
+    a,work,job,child=forced_work(tmp_path,monkeypatch,kill=fault!='alive',return_code=0 if fault=='graceful' else -9)
+    try:
+        with pytest.raises(ValueError):a.forced_case(work)
+        assert work.journal.latest('forced-observed') is None
+    finally:
+        if child.poll() is None:child.kill();child.wait()

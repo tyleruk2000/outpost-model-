@@ -89,16 +89,10 @@ def test_sigkill_at_each_boundary_then_start_up_leaves_one_file_gone_or_none(man
         expected = {key: value for key, value in before.items() if not (gone and key == "snapshots/step_2.pt")}
         # Exactly the one confirmed file is affected, and every other save is byte for byte as it was.
         assert after == expected
-        leftovers = list(owner.glob(".retire-*"))
-        if boundary == "before_intent":
-            # Found by this test: the private staging directory is made before the intent
-            # is recorded, so a kill in between leaves it behind, empty. No bytes are in it,
-            # start-up does not remove it (it has no record saying it may), and it does not
-            # stop the next removal. Clearing it would be a new start-up deletion path, so it
-            # is reported rather than changed here.
-            assert len(leftovers) == 1 and list(leftovers[0].iterdir()) == []
-        else:
-            assert leftovers == []
+        # The private staging directory is made before the intent is recorded, so a kill
+        # in between (before_intent) leaves it behind, empty. Start-up now removes such a
+        # folder (empty, the lab's own, and named by no record), so every case ends clean.
+        assert list(owner.glob(".retire-*")) == []
         with restarted.app.state.worker._host.active():
             view, token = retention_confirmation.propose(managed_root, run_id, POLICY)
             outcome = retention_apply.apply(restarted.app.state.worker, run_id, token)

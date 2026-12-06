@@ -274,3 +274,39 @@ def test_polling_isolation_rechecks_marker_without_rescanning_sources(tmp_path,i
             marker=isolated_root.parent/'acceptance.json'
             raw=marker.read_bytes();marker.unlink();marker.write_bytes(raw)
             with pytest.raises((ValueError,OSError)):check()
+
+
+# The activation steps tell the owner these rules; they are enforced, not just written down.
+
+def test_approval_receipt_with_a_second_hard_link_is_refused(tmp_path):
+    import os
+    executor,_,_,path=installation(tmp_path)
+    raw,_=executor._approval()
+    assert raw==path.read_bytes()
+    os.link(path,tmp_path/'second-name.json')
+    with pytest.raises(ValueError,match='bound'):executor._approval()
+
+
+def test_approval_receipt_with_a_duplicate_key_is_refused(tmp_path):
+    executor,_,_,path=installation(tmp_path)
+    text=path.read_text()
+    path.write_text(text[:-1]+',"policy_sha256":"'+'0'*64+'"}')
+    with pytest.raises(ValueError,match='Duplicate'):executor._approval()
+
+
+@pytest.mark.parametrize('mode',[0o620,0o602])
+def test_approval_receipt_writable_by_others_is_refused(tmp_path,mode):
+    executor,_,_,path=installation(tmp_path)
+    path.chmod(mode)
+    with pytest.raises(ValueError,match='Untrusted'):executor._approval()
+
+
+def test_approval_receipt_digests_must_be_integers_one_and_forty(tmp_path):
+    executor,_,_,path=installation(tmp_path)
+    value=json.loads(path.read_text())
+    numbers={key:item for key,item in value.items() if type(item) is int}
+    assert numbers, 'the example receipt carries integer fields'
+    for key in numbers:
+        changed=dict(value);changed[key]=str(value[key])
+        path.write_text(json.dumps(changed))
+        with pytest.raises(ValueError):executor._approval()

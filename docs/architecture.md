@@ -749,6 +749,30 @@ checkpoint and journal identities through the final index write. All segments in
 an attempt share one absolute deadline; Continue retains the original goal and
 restores the latest committed state.
 
+Memory, storage and time limits for a GPT-2 attempt (the numbers are in
+`runtime/gpt2_product/policy.json`; the rule is the owner's decision of 6 December 2026):
+
+- **Free memory to open or continue: 8 GiB** (`minimum_parent_available_bytes_before_open`).
+  It is checked for the first segment of each Start or Continue attempt: before its
+  child is launched, and again before that child's `inspect` and `open` or `restore`.
+  Scan, admission, preparation and comparison children are held to it the same way.
+- **Free memory while running: 4 GiB** (`parent_available_stop_below_bytes`). Every
+  later segment of the attempt, from its launch through `restore`, `update` and `save`,
+  and every `update` and `save` of the first one, is held only to this limit. It is
+  checked before each command and by the watchdog every 125 ms; below it the child's
+  group is killed, nothing from that segment is published and the committed states stay.
+- **Storage:** 6 GiB free on the volume, plus the segment's reserve, before a segment
+  starts, and 4 GiB while it copies its inputs and runs. The attempt's working files
+  and the run's saved states together at most 2 GiB, the working files at most 1 GiB:
+  reserved before each segment copies its inputs, checked again just before launch,
+  and by the watchdog.
+- **Time:** one 900-second budget for the whole attempt, and a limit for each command.
+
+The supervisor puts a bounded reason with these numbers on the error it raises, the
+attempt adds its last committed step, and the run's error says which limit ended it,
+for example "Stopped: free memory fell below 4 GiB. Saved states up to step 21 are
+kept." with "Close other apps, then Continue." Anything else shows the general message.
+
 Comparison opens exact child-zero and selected saves in sequential native children.
 It measures the same held-back targets and fixed prompt IDs, then returns bounded
 loss and probability observations. The provider retains its checked inputs through
@@ -763,7 +787,10 @@ tuning (`examples/standard_tools/gpt2_tuning/supervision.py`), chat tuning
 (`tuning/chat_process.py`, with the chat evaluator and the chat device probe built
 on it) and own-Qwen preparation (`examples/standard_tools/qwen_examples/supervision.py`)
 each start their child with the pinned optional interpreter under macOS
-`sandbox-exec`, in a new session, with no inherited environment. The profile text is
+`sandbox-exec`, in a new session, with no inherited environment. The GPT-2 product
+child runs as `python -I -B worker.py <job>`: `-I` ignores the environment and the
+user's site folder, and `-B` stops it trying to write `__pycache__`, which its profile
+refuses (it compiles its eight modules, about 25 ms, on each launch). The profile text is
 passed inline (`-p`); `profile.sb` in the job folder is a record of it, not what is
 applied. Paths in the profile are written as UTF-8 with only `"` and `\` escaped,
 and a path with a control character is refused before launch. (Until 6 December
