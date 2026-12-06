@@ -10,8 +10,10 @@ import { fakeEventSource, fakeFetch, type Routes } from "../../test/fakes";
 import { testQueryClient } from "../../test/render";
 import { expectEveryControlExplained } from "../../test/explained";
 import { journeySteps, visitFor } from "./journey";
-import { FIRST_COURSE } from "../../content/courses";
-import { lessonsOf } from "../../content/courses/types";
+import { COURSES, FIRST_COURSE } from "../../content/courses";
+import { lessonsOf, type Course } from "../../content/courses/types";
+import type { CourseProgress } from "../courses/api";
+import { followedCourse } from "../courses/progress";
 
 /** Course progress with every step of the first `lessons` lessons done, last on the last of them. */
 function progressThrough(lessons: number) {
@@ -110,7 +112,7 @@ describe("the front door", () => {
     expect(screen.queryByRole("navigation", { name: "Guided course" })).toBeNull();
     await user.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Tokenisers" }));
     const strip = await screen.findByRole("navigation", { name: "Guided course" });
-    expect(strip).toHaveTextContent("Guided course, lesson 3 of 6: (2 finished)Guessing the next token. Next: Back to the lesson, step 1");
+    expect(strip).toHaveTextContent("How a language model writes, lesson 3 of 6: (2 finished)Guessing the next token. Next: Back to the lesson, step 1");
     expect(within(strip).getByRole("link", { name: "Back to the lesson, step 1" })).toHaveAttribute("href", "/courses/how-a-language-model-writes/next-token");
     await user.click(within(strip).getByRole("button", { name: "Hide steps" }));
     expect(screen.queryByRole("navigation", { name: "Guided course" })).toBeNull();
@@ -122,6 +124,46 @@ describe("the front door", () => {
     const main = screen.getByRole("main");
     expect(await within(main).findByRole("heading", { name: "Guided course finished" })).toBeVisible();
     expect(within(main).getByRole("link", { name: "Choose the next course" })).toHaveAttribute("href", "/courses");
+  });
+});
+
+describe("the strip at the top", () => {
+  const [first, second, third] = COURSES as [Course, Course, Course];
+  /** Every step of `course` done, or only its first step, last changed at `at`. */
+  function record(course: Course, all: boolean, at: string): CourseProgress {
+    const lessons = lessonsOf(course).map(({ lesson }) => lesson);
+    const steps = Object.fromEntries((all ? lessons : lessons.slice(0, 1)).flatMap(lesson => (all ? lesson.steps : lesson.steps.slice(0, 1))
+      .map(step => [`${lesson.id}/${step.id}`, { done: true, missed: false, at }])));
+    return { course: course.id, steps, last: { lesson: lessons[0]!.id, step: lessons[0]!.steps[0]!.id, at }, updated_at: at };
+  }
+
+  it("follows the unfinished course the person last worked in, else the first unfinished one", () => {
+    expect(followedCourse({})).toBe(first);
+    expect(followedCourse({ [first.id]: record(first, false, "2026-12-06T10:00:00+00:00"), [third.id]: record(third, false, "2026-12-06T11:00:00+00:00") })).toBe(third);
+    expect(followedCourse({ [first.id]: record(first, true, "2026-12-06T12:00:00+00:00") })).toBe(second);
+    expect(followedCourse({ [first.id]: record(first, true, CREATED), [second.id]: record(second, true, CREATED), [third.id]: record(third, true, CREATED) })).toBeUndefined();
+  });
+
+  it("names the course the person is in, and links to its own lesson", async () => {
+    const user = userEvent.setup();
+    open("/start", { datasets: [dataset], progress: { courses: { ...progressThrough(1).courses, [second.id]: record(second, false, "2026-12-06T11:00:00+00:00") } } });
+    await screen.findByRole("heading", { name: "Carry on with the guided course" });
+    await user.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Tokenisers" }));
+    const strip = await screen.findByRole("navigation", { name: "Guided course" });
+    const lesson = lessonsOf(second)[0]!.lesson;
+    expect(strip).toHaveTextContent(`${second.title}, lesson 1 of ${lessonsOf(second).length}: (0 finished)${lesson.title}. Next: Back to the lesson, step 2`);
+    expect(within(strip).getByRole("link", { name: "Back to the lesson, step 2" })).toHaveAttribute("href", `/courses/${second.id}/${lesson.id}?step=2`);
+    expect(within(strip).getByRole("link", { name: "All lessons" })).toHaveAttribute("href", `/courses/${second.id}`);
+  });
+
+  it("says when every course is finished", async () => {
+    const user = userEvent.setup();
+    open("/start", { datasets: [dataset], progress: { courses: Object.fromEntries(COURSES.map(course => [course.id, record(course, true, CREATED)])) } });
+    await screen.findByRole("heading", { name: "Guided course finished" });
+    await user.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Tokenisers" }));
+    const strip = await screen.findByRole("navigation", { name: "Guided course" });
+    expect(strip).toHaveTextContent("Every course finished. Open Courses to review your answers.");
+    expect(within(strip).getByRole("link", { name: "Open Courses" })).toHaveAttribute("href", "/courses");
   });
 });
 

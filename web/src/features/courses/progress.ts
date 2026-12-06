@@ -3,6 +3,7 @@
  * lesson and per course, where to continue, and which exercises wait for review.
  */
 import { lessonsOf, stepKind, type Course, type Lesson } from "../../content/courses/types";
+import { COURSES } from "../../content/courses";
 import { stepKey, type CourseProgress } from "./api";
 
 export const ANSWERED_KINDS = new Set(["choose", "several", "order", "fill"]);
@@ -44,6 +45,24 @@ export function continuePlace(course: Course, progress: CourseProgress | undefin
   const after = from < 0 ? undefined : [...all.slice(from), ...all.slice(0, from)].find(entry => !entry.done);
   const found = after ?? all.find(entry => !entry.done);
   return found ? { lesson: found.lesson, step: found.step } : null;
+}
+
+/** Whether every step of every lesson of the course is done. */
+export function courseFinished(course: Course, progress: CourseProgress | undefined): boolean {
+  return lessonsOf(course).every(({ lesson }) => lessonFinished(lesson, progress));
+}
+
+/**
+ * The course the strip at the top follows: the unfinished course the person last worked
+ * in (by its progress's last change), else the first unfinished course in Courses' order;
+ * undefined once every course is finished.
+ */
+export function followedCourse(every: Record<string, CourseProgress> | undefined, courses: readonly Course[] = COURSES): Course | undefined {
+  const open = courses.filter(course => !courseFinished(course, every?.[course.id]));
+  const started = open.filter(course => every?.[course.id]?.updated_at);
+  const latest = started.reduce<Course | undefined>((best, course) =>
+    !best || every![course.id]!.updated_at! > every![best.id]!.updated_at! ? course : best, undefined);
+  return latest ?? open[0];
 }
 
 /** The answered exercises marked wrong and not yet answered right in review, in course order. */
