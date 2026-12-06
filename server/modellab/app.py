@@ -398,8 +398,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(access.router)
     # Outermost, so it covers every route: the API, the event stream and the web app's files.
     app.add_middleware(TrustedHostMiddleware, allowed=network.hosts if allowed_hosts is None else allowed_hosts)
-    # Outside that, so its refusals carry them too: no other site may frame the lab.
-    app.add_middleware(SecurityHeadersMiddleware)
+    # Around the whole stack, so refusals and the server's own unexpected-error replies
+    # (rendered outside every added middleware) carry them too: no other site may frame the lab.
+    build_stack = app.build_middleware_stack
+    app.build_middleware_stack = lambda: SecurityHeadersMiddleware(build_stack())
     # Background work does not survive a restart; say so instead of showing it as running.
     fail_interrupted_training(data_dir)
     # Uploads are kept only until a dataset is made from them (it keeps its own copy).

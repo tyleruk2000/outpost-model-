@@ -105,3 +105,23 @@ def test_a_lookup_that_connects_out_needs_the_labs_own_page(lab, monkeypatch, pa
     allowed = lab.client.get(path, headers=PAGE)
     assert allowed.status_code == 200
     assert len(calls) == (0 if "coding-runner" in path else 1)
+
+
+def test_an_unexpected_server_error_forbids_framing_too(tmp_path):
+    # Starlette renders an unhandled exception outside every added middleware, so the
+    # headers are added around the whole stack (`app.create_app`).
+    from fastapi.testclient import TestClient
+
+    from modellab.app import create_app
+
+    app = create_app(tmp_path / "data", allowed_hosts=["testserver"])
+
+    @app.get("/api/test-unexpected-failure")
+    def failure():
+        raise RuntimeError("an unexpected failure")
+
+    app.router.routes.insert(0, app.router.routes.pop())
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.get("/api/test-unexpected-failure")
+    assert response.status_code == 500
+    _framing_refused(response)
