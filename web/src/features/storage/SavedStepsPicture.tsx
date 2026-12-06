@@ -80,7 +80,7 @@ export function LimitMeter({ preview }: { preview: Preview }) {
       {goneWidth > 0 && <rect className="limit-meter__gone" x={keptWidth} y={1} width={Math.max(0, goneWidth - 1)} height={22} />}
       <rect className="limit-meter__limit" x={limitX} y={0} width={2} height={24} />
     </svg>
-    <figcaption className="section__note">Filled: {size(kept)} kept. Dashed: {size(gone)} would be removed. The dark mark is the limit, {size(policy.limit_bytes)}.
+    <figcaption className="section__note">Filled: {size(kept)} kept. Dashed: {size(gone)} would be removed. The upright mark is the limit, {size(policy.limit_bytes)}.
       {preview.protected_excess_bytes != null && preview.protected_excess_bytes > 0 &&
         ` The files that must be kept already go ${size(preview.protected_excess_bytes)} over it, so the limit cannot be met.`}</figcaption>
   </figure>;

@@ -78,6 +78,19 @@ describe("Saved files and their limit", () => {
     expect(posts(requests).map(([address]) => address)).toEqual([`${base}/preview`]);
   });
 
+  it("gives the one true reason every file is kept when a limit cannot apply here", async () => {
+    // The server's shape on an unenrolled lab (`retention_preview.py` `_as_preview`): every file "unsupported",
+    // and so the newest save is not eligible either. The table names the cause, not its consequences.
+    const unsupported = files.map(entry => ({ ...entry, eligible: false,
+      protected: ["unsupported", "publication_unsettled", ...entry.protected] }));
+    show({ [`POST ${base}/preview`]: { body: { ...view(undefined, { enrolled: false, supports_policy: false }), entries: unsupported } } });
+    const { panel } = await openPanel();
+    const table = within(panel.getByRole("region", { name: "Saved files" }));
+    expect(table.getAllByRole("cell", { name: "No limit can apply to this run here, so every file is kept" })).toHaveLength(3);
+    expect(table.queryByText(/newest save could not be confirmed/)).toBeNull();
+    expect(panel.queryByRole("textbox", { name: "Proposed limit in bytes" })).toBeNull();
+  });
+
   it("previews, checks, names exactly what will go, then removes it and shows the measured result", async () => {
     const applied = { policy: { version: 1, mode: "limit_bytes", limit_bytes: 280_000, keep_initial: true, keep_final: true },
       removed: [{ format: "snapshot", step: 2, bytes: 66_355 }], removed_bytes: 66_355, not_removed: [], stopped: null };
@@ -94,7 +107,7 @@ describe("Saved files and their limit", () => {
     expect(await panel.findByRole("img", { name: /Snapshot at step 2, 66,355 bytes, remove/ })).toBeVisible();
     expect(panel.getByRole("img", { name: "276,813 bytes kept and 66,355 bytes removed, against a limit of 280,000 bytes." })).toBeVisible();
     await user.click(panel.getByRole("button", { name: "Check continued training" }));
-    expect(await panel.findByText(/Checked: the full checkpoint at step 3 continues training exactly/)).toBeVisible();
+    expect(await panel.findByText(/Checked: the full checkpoint at step 3 passed\. Held for/)).toBeVisible();
     expectEveryControlExplained();
     await user.click(panel.getByRole("button", { name: "Review removal" }));
     const question = await panel.findByRole("heading", { name: "Remove 1 file, 66,355 bytes?" });

@@ -31,17 +31,18 @@ function SavedFileTable({ entries }: { entries: SavedFile[] }) {
     <TableScroll label="Saved files">
       <table className="data-table retention-table">
         <caption className="visually-hidden">Saved files, in step order</caption>
-        <thead><tr><th scope="col">Step</th><th scope="col">Kind</th><th scope="col" className="data-table__num">Size</th>
-          <th scope="col">Size is</th><th scope="col">Would be</th><th scope="col">Why</th></tr></thead>
+        <thead><tr><th scope="col">Step</th><th scope="col">Kind</th><th scope="col">Would be</th>
+          <th scope="col" className="data-table__num">Size</th><th scope="col">Size is</th><th scope="col">Why</th></tr></thead>
         <tbody>
           {rows.slice(0, shown).map(file => {
             const { word, why } = decision(file);
             return <tr key={`${file.format}-${file.step}`}>
               <td className="data-table__num">{count(file.step)}</td>
               <td>{kindName(file.format)}</td>
+              {/* Kept or removed comes before the sizes, so a phone shows it without scrolling the table. */}
+              <td className="retention-table__word">{word === "Remove" ? <strong>Removed</strong> : "Kept"}</td>
               <td className="data-table__num">{file.bytes == null ? "Unknown" : size(file.bytes)}</td>
               <td>{file.byte_source === "measured" ? "Measured now" : file.byte_source === "recorded" ? "Last recorded" : "Unknown"}</td>
-              <td className="retention-table__word">{word === "Remove" ? <strong>Removed</strong> : "Kept"}</td>
               <td>{why}</td>
             </tr>;
           })}
@@ -252,8 +253,8 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
         {preview.interrupted_removal && <div className="note retention-interrupted" role="group" aria-labelledby={id + "-interrupted"}>
           <h5 id={id + "-interrupted"}>A removal was interrupted</h5>
           <p>{preview.interrupted_removal === "snapshot"
-            ? "The lab stopped while removing a snapshot of this run and kept it at start-up because something about it had changed. Its bytes are set aside, not gone."
-            : "The lab stopped while removing a full checkpoint of this run. Its file is kept until you finish: first Check continued training, then Finish the interrupted removal."}
+            ? "A removal of a snapshot of this run did not finish, and the lab could not finish it on its own, because something about the file or its record had changed. The lab keeps the record and does not guess."
+            : "A removal of a full checkpoint of this run did not finish. The lab never finishes it on its own: first Check continued training, then Finish the interrupted removal."}
             {" "}Until it is finished, no other removal can start.</p>
           {enrolled && <div className="storage-actions">
             <Explained action="storage.retention.settle">
@@ -322,12 +323,13 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
           {finished
             ? <p>This run is finished, so all of its full checkpoints are kept. Only its snapshots can be removed.</p>
             : <>
-              <p>A full checkpoint is what training continues from. The lab keeps every one of them until it has proved, in a
-                fresh process on the CPU, that the newest full checkpoint continues training exactly as the run would have.
+              <p>A full checkpoint is what training continues from. The lab keeps every one of them until it has checked, in a
+                fresh process on the CPU, that the newest full checkpoint holds everything needed to carry on and that the next
+                training update made from it gives finite numbers.
                 The lab holds a passed check for 60 seconds. A run that trains on a graphics
                 processor (MPS or CUDA) keeps all of its full checkpoints, because the check runs on the CPU only.</p>
               {checked
-                ? <p role="status">Checked: the full checkpoint at step {count(checked.step)} continues training exactly. Held for {count(checked.expires_in_seconds)} seconds from now: preview the limit again to see what it allows.</p>
+                ? <p role="status">Checked: the full checkpoint at step {count(checked.step)} passed. Held for {count(checked.expires_in_seconds)} seconds from when it passed: preview the limit again to see what it allows.</p>
                 : <div className="storage-actions">
                   <Explained action="storage.retention.check">
                     {control => <button className="button button--small" type="button" {...control} disabled={loading}

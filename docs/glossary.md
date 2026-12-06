@@ -246,8 +246,9 @@ lab's side is `server/modellab/training/checkpoint_retention.py`. See
 
 ### Continued-training check (continuation check)
 
-The lab's proof, run in a fresh process on the CPU, that a run's newest full
-checkpoint continues training exactly as the run would have. Until it passes, a
+The lab's test, run in a fresh process on the CPU, that a run's newest full
+checkpoint holds everything needed to carry training on and that the next training
+update made from it, on the exact next batch, gives finite numbers. Until it passes, a
 saved-file limit keeps every full checkpoint. See [Saved-file limits](saved-file-limits.md).
 
 ### Checkpoint revision

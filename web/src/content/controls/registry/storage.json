@@ -192,7 +192,7 @@
   "storage.retention.check": {
    "kind": "action",
    "label": "Check continued training",
-   "does": "Starts a fresh process on the CPU that loads the run's newest full checkpoint and its training inputs and proves that the next update would come out exactly as it would have. The proof is held in memory for 60 seconds; while it lasts, older full checkpoints can be marked for removal. It reads files only. Refused for a finished run, a run that trained on MPS or CUDA, a run that is training, and a lab whose data folder is not enrolled.",
+   "does": "Starts a fresh process on the CPU that loads the run's newest full checkpoint, checks that it holds everything needed to carry on and that its training inputs are unchanged, and makes the next training update from it on the exact next batch, checking every number stays finite. The proof is held in memory for 60 seconds; while it lasts, older full checkpoints can be marked for removal. It reads files only. Refused for a finished run, a run that trained on MPS or CUDA, a run that is training, and a lab whose data folder is not enrolled.",
    "undo": "Nothing is changed. The proof is forgotten after 60 seconds or when the lab stops.",
    "connectsOut": false,
    "source": "server/modellab/training/retention_check.py check; server/modellab/training/retention_continue.py verify"

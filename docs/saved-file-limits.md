@@ -62,8 +62,7 @@ limit of 1,000,000 bytes and both keep choices on:
 
 1. Without a check, every full checkpoint is kept (1,669,501 bytes, already over the
    limit), so only snapshots could go.
-2. **Check continued training** proved that the step 71 checkpoint continues
-   training exactly. Now only step 71 (newest) and step 0 (starting save) had to be
+2. **Check continued training** passed for the step 71 checkpoint. Now only step 71 (newest) and step 0 (starting save) had to be
    kept: 520,870 bytes, leaving 479,130.
 3. Newest first: snapshot 70 fits (126,735), checkpoint 60 does not (382,877),
    snapshot 50 fits, checkpoint 40 does not, snapshot 30 fits, checkpoint 20 does
@@ -80,9 +79,12 @@ limit of 1,000,000 bytes and both keep choices on:
 2. Type a **Proposed limit in bytes** and choose **Preview this limit**. Nothing is
    removed or recorded.
 3. To let older full checkpoints go, choose **Check continued training**. It starts a
-   fresh process on the CPU that loads the newest full checkpoint and its training
-   inputs and checks that the next update would come out exactly as the run's would
-   have. The lab holds a passed check for 60 seconds. Preview again to see what it allows.
+   fresh process on the CPU that loads the newest full checkpoint, checks that it holds
+   everything carrying on needs (the weights, the optimiser's running averages at that
+   step, where the random batches had got to) and that its training inputs are
+   unchanged, then makes the next training update from it on the exact next batch and
+   checks every number stays finite. It does not compare that update with one the run
+   made, because the run has not made it yet. The lab holds a passed check for 60 seconds. Preview again to see what it allows.
 4. **Review removal** asks for a fresh preview and holds exactly its list for 60
    seconds. The question names every file and the total. If the list differs from
    your last preview, it says so.
@@ -105,11 +107,12 @@ These are the owner's decisions of 6 December 2026:
   runs on the CPU only and could not prove the same result. The lab judges this from
   the run's own hardware records, not from today's machine.
 - **Interrupted removals.** If the lab stops part-way through removing a snapshot, it
-  finishes that one removal when it next starts. A full checkpoint's interrupted
+  finishes that one removal when it next starts, if it can still verify the file and
+  its record; otherwise it keeps both and the panel offers **Finish the interrupted removal**. A full checkpoint's interrupted
   removal waits, with its file kept, until you choose **Check continued training** and
   then **Finish the interrupted removal**. If a file had only been moved aside, it is
   put back and nothing is removed.
-- Strict lessons, Tiny laboratory runs, other kinds of model, archived runs and runs
+- The training lesson's run, Tiny laboratory runs, other kinds of model, archived runs and runs
   whose storage is moving cannot have a limit.
 
 ## Switch it on

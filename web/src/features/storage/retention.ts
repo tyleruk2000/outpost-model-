@@ -63,14 +63,17 @@ export const protectionText: Record<string, string> = {
   offline: "Its storage location is disconnected",
   unresolved: "The file differs from the lab’s record",
   unverifiable: "The file could not be checked",
-  unsupported: "This kind of file is outside the limit",
+  // Set on every file when this run cannot have a limit here: the data folder is not enrolled,
+  // the run is a lesson, a Tiny laboratory run or another kind, or its storage is not settled
+  // (`retention_preview.py` `_as_preview`).
+  unsupported: "No limit can apply to this run here, so every file is kept",
   placement_unsettled: "The run’s storage is being moved, or is archived",
   inventory_unmeasured: "Not every file could be measured, so nothing is removed",
-  publication_unsettled: "The newest save is not finished",
+  publication_unsettled: "The newest save could not be confirmed as written by the lab, readable and measured, so every file is kept",
   published: "The newest save",
   latest_full: "The newest full checkpoint: training continues from it",
-  usable_full: "Checked: training continues exactly from it",
-  continuation_unverified: "A full checkpoint is kept until “Check continued training” has proved a newer one",
+  usable_full: "Checked: training can carry on from it",
+  continuation_unverified: "A full checkpoint is kept until “Check continued training” has passed for the newest one",
   initial: "The starting save (Keep the starting save is on)",
   final: "The finished run’s final checkpoint (Keep the final full checkpoint is on)",
   operation: "Open in the lab right now",
@@ -81,6 +84,8 @@ export const reasonText = (reason: string) => protectionText[reason] ?? "Kept fo
 /** Why a file the planner did not protect is still kept: it fits in what the limit leaves. */
 export function decision(file: SavedFile): { word: "Remove" | "Keep"; why: string } {
   if (file.would_remove) return { word: "Remove", why: "Does not fit in what the limit leaves after the kept files" };
+  // "unsupported" alone keeps every file; the reasons that follow from it would only repeat it.
+  if (file.protected.includes("unsupported")) return { word: "Keep", why: reasonText("unsupported") };
   if (file.protected.length) return { word: "Keep", why: file.protected.map(reasonText).join(". ") };
   return { word: "Keep", why: "Fits within the limit" };
 }
