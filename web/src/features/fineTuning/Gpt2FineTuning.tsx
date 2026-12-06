@@ -3,6 +3,7 @@ import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'r
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
+import { AskFirst } from '../../components/AskFirst';
 import { Page } from '../../components/Page';
 import { guideHref } from '../guides/guideSlugs';
 import { Loading, Empty, ErrorState } from '../../components/StateViews';
@@ -17,12 +18,17 @@ import './gpt2FineTuning.css';
 
 type Action='scan'|'admit'|'prepare'|'start';
 const labels:Record<Action,string>={scan:'scan',admit:'admission',prepare:'preparation',start:'new run'};
+/** "scan and admission": the results a refresh would clear, in the order they are made. */
+function listed(names:string[]):string{return names.length<2?names.join(''):`${names.slice(0,-1).join(', ')} and ${names[names.length-1]}`;}
 export function Gpt2FineTuning({navigation}:{navigation?:ReactNode}={}){
  const [params,setParams]=useSearchParams();const savedRun=params.get('gpt2_run');
  const locked=useAccessRequired();const sources=useQuery({queryKey:['gpt2-sources'],queryFn:({signal})=>gpt2Api.sources(signal),staleTime:0});
  const datasets=useQuery(datasetsQuery);const [sourceId,setSourceId]=useState(''),[datasetId,setDatasetId]=useState(''),[visit,setVisit]=useState(0);
  const source=sources.data?.find(s=>s.source_id===sourceId),dataset=datasets.data?.find(d=>d.id===datasetId);
  const refreshHelp=useExplained('fineTuning.gpt2.refresh','action');
+ // What a refresh would clear from Operations, so it can ask first; empty when nothing is held.
+ const [holding,setHolding]=useState<{results:string[];waiting:boolean}>({results:[],waiting:false}),[asking,setAsking]=useState(false);
+ const refresh=()=>{setAsking(false);setVisit(v=>v+1);void sources.refetch();void datasets.refetch();};
  return <Page title="Fine-tune a local GPT-2 model" lede="Keep the original model. Train a separate adapter on your prose, then measure two saved states on the same held-back text.">{navigation}<div className="gpt2-fine-tuning"><Gpt2AcceptanceNotice mode={sources.data?.some(s=>s.activation_mode==='isolated_acceptance')?'isolated_acceptance':undefined}/>
  <ol className="gpt2-flow"><li>Scan and admit the original</li><li>Prepare your prose</li><li>Train a new adapter</li><li>Compare saved states</li></ol>
  <p>GPT-2 is an existing pretrained text model whose files may already be on this computer. <Link to={guideHref('docs/glossary.md','fine-tuning')}>Fine-tuning</Link> here keeps its weights <Link to={guideHref('docs/glossary.md','frozen-weights')}>frozen</Link> and trains only an adapter (<Link to={guideHref('docs/glossary.md','lora-low-rank-adaptation')}>LoRA</Link>): small extra matrices beside them. This recipe learns next pieces throughout prose. It is not answer-only chat training. Own Qwen chat examples are still pending. GGUF and Ollama files are not supported.</p>
@@ -32,18 +38,24 @@ export function Gpt2FineTuning({navigation}:{navigation?:ReactNode}={}){
  {!datasets.data.length&&<Empty title="No prose dataset yet" action={<Link to="/datasets">Make a dataset</Link>}/>}
  <div className="gpt2-fields"><Explained id="fineTuning.gpt2.source">{control=><label className="field"><span className="field__label">Local model source</span><select className="field__input" {...control} value={sourceId} onChange={e=>setSourceId(e.target.value)}><option value="">Choose a local source</option>{sources.data.map(s=><option key={s.source_id} value={s.source_id}>{s.display_name}{s.effective_private?' · private':''}</option>)}</select></label>}</Explained>
  <Explained id="fineTuning.gpt2.dataset">{control=><label className="field"><span className="field__label">Prose dataset</span><select className="field__input" {...control} value={datasetId} onChange={e=>setDatasetId(e.target.value)}><option value="">Choose prose</option>{datasets.data.map(d=><option key={d.id} value={d.id} disabled={!datasetIsUsable(d)||!d.fingerprint}>{d.name}{d.private?' · private':''}{!datasetIsUsable(d)||!d.fingerprint?' · unavailable':''}</option>)}</select></label>}</Explained></div>
- <button className="button" data-action="fineTuning.gpt2.refresh" aria-describedby={refreshHelp.help.describedId} onClick={()=>{setVisit(v=>v+1);void sources.refetch();void datasets.refetch();}}>Refresh source status</button><ControlHelp {...refreshHelp.help}/>
- {locked?<Empty title="Access required" hint="Unlock the lab before reading or starting private work."/>:<Operations key={JSON.stringify([source,dataset?.id,dataset?.fingerprint,dataset?.private,dataset?.status,dataset?.source_availability?.connected,visit,sessionGeneration()])} source={source} dataset={dataset} onStarted={id=>{const next=new URLSearchParams(params);next.set('gpt2_run',id);setParams(next);}}/>}
+ <button className="button" data-action="fineTuning.gpt2.refresh" aria-describedby={refreshHelp.help.describedId} onClick={()=>{if(holding.results.length||holding.waiting)setAsking(true);else refresh();}}>Refresh source status</button><ControlHelp {...refreshHelp.help}/>
+ {asking&&<AskFirst title="Clear this page’s results?" onKeep={()=>setAsking(false)} confirm={<Explained action="fineTuning.gpt2.refresh_confirm">{control=><button {...control} type="button" className="button" onClick={refresh}>Clear and refresh</button>}</Explained>}>
+  <p>Refreshing reads the sources and datasets again. {holding.results.length?<>The {listed(holding.results)} results on this page are cleared, so {holding.results.length===1?'that step':'those steps'} must be pressed again. </>:null}{holding.waiting?<>This page stops waiting for the running job; that does not stop the work on the server. </>:null}</p>
+  <p>Nothing on the server changes: an admitted model stays admitted.</p>
+ </AskFirst>}
+ {locked?<Empty title="Access required" hint="Unlock the lab before reading or starting private work."/>:<Operations key={JSON.stringify([source,dataset?.id,dataset?.fingerprint,dataset?.private,dataset?.status,dataset?.source_availability?.connected,visit,sessionGeneration()])} source={source} dataset={dataset} onHolding={setHolding} onStarted={id=>{const next=new URLSearchParams(params);next.set('gpt2_run',id);setParams(next);}}/>}
  </>}
  {savedRun&&<Gpt2SavedRun key={savedRun} id={savedRun}/>}
  </div></Page>;
 }
 
-function Operations({source,dataset,onStarted}:{source?:SourceInfo;dataset?:DatasetInfo;onStarted:(id:string)=>void}){
+function Operations({source,dataset,onStarted,onHolding}:{source?:SourceInfo;dataset?:DatasetInfo;onStarted:(id:string)=>void;onHolding?:(held:{results:string[];waiting:boolean})=>void}){
  const [scan,setScan]=useState<ScanReceipt>(),[asset,setAsset]=useState<AssetInfo>(),[prepared,setPrepared]=useState<PreparationInfo>();
  const [consent,setConsent]=useState<Partial<Record<Action,boolean>>>({});const [busy,setBusy]=useState(false),[job,setJob]=useState<JobInfo>(),[error,setError]=useState<unknown>(),[child,setChild]=useState<string>();
  const [steps,setSteps]=useState('3'),[rate,setRate]=useState('0.005'),[seed,setSeed]=useState('42');
  const childLink=useRef<HTMLAnchorElement|null>(null);
+ // Tells the page what a refresh would clear, so it can ask before clearing it.
+ useEffect(()=>{onHolding?.({results:[scan&&'scan',asset&&'admission',prepared&&'preparation'].filter((name):name is string=>!!name),waiting:busy});},[scan,asset,prepared,busy,onHolding]);
  useEffect(()=>{if(child)childLink.current?.focus();},[child]);
  const active=useRef<AbortController|null>(null),mounted=useRef(true),operation=useRef<{key:string;id:string}|undefined>(undefined);const stopping=useRef(false),activeConfirmation=useRef(false);const generation=sessionGeneration();
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;active.current?.abort();};},[]);
