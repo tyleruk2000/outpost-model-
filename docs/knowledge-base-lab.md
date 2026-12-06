@@ -79,7 +79,7 @@ passages into the results. In this lab the size is 32–2,000 code points and
 overlap is at most half the size. **Use short passages for small models**
 sets a maximum of 44 characters per chunk with no shared characters. On the
 built-in sample that makes 480 chunks; 42 makes 506, and 41 or less, or 44 with
-4 shared characters, passes the 512-chunk limit. The scratch encoder keeps the
+4 shared characters, goes over the 512-chunk limit. The scratch encoder keeps the
 first 64 code points, so these short chunks fit that limit. A Tiny GPT with a
 64-token context and a character tokeniser reads 64 characters: with **Keep
 newest tokens when full**, one such passage, its `[1] ` label and line break,

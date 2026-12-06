@@ -186,7 +186,7 @@ button.kb-rank-node {
 }
 
 /* What the diagram's three columns are, above it (RankMovement). */
-.kb-rank-terms { display: grid; grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; }
+.kb-rank-terms { max-inline-size: var(--measure); display: grid; grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; }
 .kb-rank-terms dt { font-weight: var(--weight-bold); }
 .kb-rank-terms dd { margin: 0; }
 @media (max-width: 44rem) { .kb-rank-terms { grid-template-columns: minmax(0, 1fr); } .kb-rank-terms dd { margin-block-end: var(--space-3); } }

@@ -240,7 +240,7 @@ describe("scratch checkpoint evidence", () => {
       .toEqual(["Saved grade", "Update 0", "Update 12"]);
     const handoff = screen.getByRole("region", { name: "Use the saved encoder in document search" });
     expect(within(handoff).getByText(/^Knowledge searches documents/)).toHaveTextContent(
-      "Knowledge searches documents you prepare there from a dataset. This field-station corpus is not a dataset, so Knowledge cannot search it, and its results there are not these ranks.");
+      "Knowledge searches documents you prepare there from a dataset. This field-station corpus is not a dataset, so Knowledge cannot search it, and the encoder’s ranks there can differ from these.");
     expect(within(handoff).getByRole("link", { name: "Open Knowledge with this encoder chosen" }))
       .toHaveAttribute("href", `/knowledge?encoder=${runId}&encoder_step=12`);
     await user.click(screen.getByText("Per-update rows, source links and measurements"));

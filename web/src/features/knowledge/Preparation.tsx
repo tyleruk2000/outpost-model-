@@ -14,8 +14,8 @@ const boundary: Record<Chunk["boundary"], string> = {
   paragraph: "Paragraph break", whitespace: "Whitespace", hard_limit: "Size limit", record_end: "End of record",
 };
 
-/** Measured on the built-in sample (server/modellab/datasets/sample.txt): 44/0 makes 480 chunks; 42/0 makes 506,
- * 41/0 and anything with overlap below 44 characters passes the 512-chunk limit (server/modellab/knowledge/limits.py). */
+/** Measured on the built-in sample (server/modellab/datasets/sample.txt): 44/0 makes 480 chunks; 42/0 makes 506;
+ * 41/0, 44/4 and 48/8 go over the 512-chunk limit (server/modellab/knowledge/limits.py). */
 export const shortPassages = { size: 44, overlap: 0, sampleChunks: 480 } as const;
 
 type Props = {

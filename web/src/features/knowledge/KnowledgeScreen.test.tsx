@@ -149,9 +149,9 @@ it("says why a passage must fit a small answer model's window as soon as the mod
   await user.selectOptions(screen.getByLabelText("Answer model saved step"), "0");
   await user.click(button("Pin answer model"));
   const note = await screen.findByText(/^This model reads 64 tokens at a time/);
-  expect(note).toHaveTextContent("This model reads 64 tokens at a time: its context window. A passage can help only if all of it is inside the window when the model predicts the first reply token.");
+  expect(note).toHaveTextContent("This model reads 64 tokens at a time: its context window. The lab counts a passage as supplied only if all of it is inside that window when the model predicts the first reply token, and refuses the comparison if none is.");
   expect(screen.getByText(/^With a character tokeniser/)).toHaveTextContent(
-    "With a character tokeniser one token is one character, so the passage, the question and the labels around them must fit in 64 characters. Prepare with “Use short passages for small models”, find 1 passage, keep the question to a few words and choose Keep newest tokens when full.");
+    "With a character tokeniser one token is one character, so the passage, the question and the labels around them must fit in 64 characters. Prepare with “Use short passages for small models”, set Top passages to 1, keep the question to a few words and choose Keep newest tokens when full.");
 });
 
 it("opens with the encoder chosen in Embeddings ready to pin under Find passages, and says what to prepare first", async () => {

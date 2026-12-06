@@ -395,7 +395,7 @@
 .kb-cut-key::before { content: ""; display: inline-block; inline-size: var(--space-4); block-size: var(--space-3); margin-inline-end: var(--space-2); border-radius: var(--radius-sm); vertical-align: middle; }
 .kb-cut-key--one::before { background: var(--series-1); }
 .kb-cut-key--two::before { background: var(--series-2); }
-.kb-cut-key--shared::before { background: var(--accent-wash); outline: var(--line-width) solid var(--accent); }
+.kb-cut-key--shared::before { background: var(--accent-wash); outline: var(--line-width) dashed var(--ink-1); }
 .kb-cut-texts { display: grid; gap: var(--space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .kb-cut-text { margin: 0; padding: var(--space-3) var(--space-4); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--text-sm);
   background: var(--surface-panel); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-md); }

@@ -58,5 +58,5 @@ test("defines fusion, reranking, MiniLM and Qwen in plain words where the diagra
   expect(definition("Reordered shortlist")).toHaveTextContent(
     "Reranking scores only those 5 again, here by counting the pairs of neighbouring words each shares with the question, and sorts them by that count. Ties keep the fused order.");
   expect(definition("Answer input")).toHaveTextContent(
-    "The passages put in the input of Qwen3-0.6B, a small pretrained chat model run locally through Ollama, which wrote the answer from them. There is room for at most two.");
+    "The passages for the input of Qwen3-0.6B, a small pretrained chat model run locally through Ollama, which wrote the answer from them. There is room for at most two.");
 });

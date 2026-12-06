@@ -203,7 +203,7 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
 /** Why a passage must fit: shown once the pinned step's context length is known (server/modellab/knowledge/native.py _arm). */
 function ContextWindowNote({ capacity }: { capacity: number }) {
   return <div className="kb-stack">
-    <p>This model reads {capacity} tokens at a time: its <GlossaryTerm term="context window">context window</GlossaryTerm>. A passage can help only if all of it is inside the window when the model predicts the first reply token.</p>
-    {capacity < 128 && <p className="section__note">With a character tokeniser one token is one character, so the passage, the question and the labels around them must fit in {capacity} characters. Prepare with “Use short passages for small models”, find 1 passage, keep the question to a few words and choose Keep newest tokens when full.</p>}
+    <p>This model reads {capacity} tokens at a time: its <GlossaryTerm term="context window">context window</GlossaryTerm>. The lab counts a passage as supplied only if all of it is inside that window when the model predicts the first reply token, and refuses the comparison if none is.</p>
+    {capacity < 128 && <p className="section__note">With a character tokeniser one token is one character, so the passage, the question and the labels around them must fit in {capacity} characters. Prepare with “Use short passages for small models”, set Top passages to 1, keep the question to a few words and choose Keep newest tokens when full.</p>}
   </div>;
 }

@@ -151,7 +151,7 @@ function RankResults({ result }: { result: RankReceipt }) {
     </>}
     <section className="scratch-inset corpus-stack" aria-label="Use the saved encoder in document search">
       <h3>Try this encoder on documents</h3>
-      <p>Knowledge searches documents you prepare there from a dataset. This field-station corpus is not a dataset, so Knowledge cannot search it, and its results there are not these ranks.</p>
+      <p>Knowledge searches documents you prepare there from a dataset. This field-station corpus is not a dataset, so Knowledge cannot search it, and the encoder’s ranks there can differ from these.</p>
       <p>The link opens Knowledge with run <strong>{result.run_id.slice(0, 8)}</strong> at saved step <strong>{result.later.step}</strong> chosen under Find passages. Prepare a snapshot from any ready dataset (with none yet, the <Link to="/knowledge/changed-note">Change a note experiment</Link> imports two short notes), pin the encoder and ask a question about those documents.</p>
       <Link to={knowledgeEncoderPath(result.run_id, result.later.step)}>Open Knowledge with this encoder chosen</Link>
     </section>

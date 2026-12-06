@@ -71,7 +71,7 @@ function PassageDiagram({ paths, supportingIds, context }: {
       <dd><GlossaryTerm term="Reranking" /> scores only those {shortlistSize} again, here by counting the pairs of neighbouring words each shares with
         the question, and sorts them by that count. Ties keep the fused order.</dd>
       <dt>Answer input</dt>
-      <dd>The passages put in the input of <GlossaryTerm term="Qwen">Qwen3-0.6B</GlossaryTerm>, a small pretrained chat model run locally
+      <dd>The passages for the input of <GlossaryTerm term="Qwen">Qwen3-0.6B</GlossaryTerm>, a small pretrained chat model run locally
         through Ollama{context === "supplied" ? ", which wrote the answer from them" : ""}. There is room for at most {answerPassageLimit === 2 ? "two" : answerPassageLimit}.</dd>
     </dl></div>
     <p className="kb-rank-key">Each line follows one passage. Read rank from top to bottom. The outlined path shows its source below.</p>
