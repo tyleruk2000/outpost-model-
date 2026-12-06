@@ -84,3 +84,10 @@ it('defines fine-tuning, frozen weights and LoRA where the local GPT-2 page firs
  expect(screen.getByRole('link',{name:'LoRA'})).toHaveAttribute('href','/guides/glossary#lora-low-rank-adaptation');
  expect(screen.getByRole('link',{name:'frozen'})).toHaveAttribute('href','/guides/glossary#frozen-weights');
 });
+it('with no source listed, shows the setup step itself and links to how to do it',async()=>{
+ setup({'/api/fine-tuning/gpt2/sources':{body:[]}});
+ expect(await screen.findByText('No configured local model sources')).toBeVisible();
+ expect(screen.getByText(/write a short JSON file naming it/)).toHaveTextContent('MODELLAB_GPT2_SOURCES_FILE');
+ expect(screen.queryByText(/operator/)).not.toBeInTheDocument();
+ expect(screen.getByRole('link',{name:'How to list a GPT-2 folder'})).toHaveAttribute('href','/guides/fine-tune-your-model#configure-an-existing-local-source');
+});

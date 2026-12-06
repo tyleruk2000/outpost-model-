@@ -20,7 +20,7 @@ export default function ChatTuning({navigation}:{navigation?:ReactNode}){
  return <Page title='Fine-tune a chat model' lede='Can a small existing model learn to answer from a supplied passage? Follow one authored example into a real adapter update, then read saved held-back replies.'>
  {navigation}<div className='chat-tuning'>
  <ChatTuningIntro/>
- <LearningStages hasRun={!!selection.run}/>
+ <LearningStages hasRun={!!selection.run} inspect={selection.mode==='inspect'}/>
  <nav className='train-tabs' aria-label='Lesson depth'>{(['learn','explore','inspect'] as const).map(mode=><Link key={mode} className='train-tabs__tab' aria-current={selection.mode===mode?'page':undefined} to={'/train/chat-tuning?'+lessonSearch(params,{mode})}>{mode.charAt(0).toUpperCase()+mode.slice(1)}</Link>)}</nav>
  <p>Learn follows the reason for each step. Explore separates the saved model parts. Inspect reads the exact recorded numbers. Changing depth or selection does not train or generate.</p>
  {!selection.valid?<Empty title='Invalid lesson selection' hint='Run IDs must be 12 lowercase hexadecimal characters; steps 0–40 and positions 0–127 must be whole numbers. The requested URL has been preserved.' action={<Link to='/train/chat-tuning'>Open lesson setup</Link>}/>:<>
@@ -30,20 +30,34 @@ export default function ChatTuning({navigation}:{navigation?:ReactNode}){
  </div></Page>;
 }
 
+/**
+ * The six stages, in a learner's words (goesIn, happens, next), with the exact inputs and
+ * where the numbers come from kept for Inspect. Facts: server/modellab/tuning/chat_lesson_contract.py
+ * (RECIPE save_steps 0, 1, 4, 8, 12; training uses the four train rows and never a held-back row),
+ * server/modellab/fine_tuning/qwen_preparation.py (answer-only labels).
+ */
 const stages = [
- {name:'Source passage', inputs:'The public authored passage and its source marker.', provenance:'Authored teaching text, not a model observation.', next:'The user message combines this passage with the question.', target:'chat-tuning-source', link:'Read the authored source'},
- {name:'Chat messages', inputs:'The system instruction, passage, question and reference answer.', provenance:'Authored messages before preparation; exact template pieces are available only after the local tokeniser prepares them.', next:'Preparation records input IDs, byte sources and answer labels.', target:'chat-tuning-messages', link:'Read the message inputs'},
- {name:'Answer targets', inputs:'Prepared token positions and the unshifted answer-only label vector.', provenance:'Measured local tokenisation with each token’s UTF-8 source intersections. Probabilities require a saved update; authored text alone supplies none.', next:'The prediction at j − 1 is scored against label j, then the optimiser receives the gradient.', target:'chat-tuning-targets', link:'Read the prepared target evidence'},
- {name:'Adapter update', inputs:'The selected saved step’s answer targets and frozen base with its adapter.', provenance:'Saved gradient, clipping and AdamW operands are measured in the training child. Only the nominated captured step has coordinate evidence.', next:'The completed adapter and optimiser state become a verified save.', target:'chat-tuning-update', link:'Read the saved update evidence'},
- {name:'Saved model', inputs:'The exact original base identity and the selected complete adapter checkpoint.', provenance:'Verified safetensors state and recorded identities. Counts and file bytes come only from saved native observations and completed-file receipts; missing records remain unavailable.', next:'Continue restores the latest verified save; the evaluator independently reopens the final adapter.', target:'chat-tuning-saved', link:'Read the saved model evidence'},
- {name:'Held-back reply', inputs:'The same held-back passage and question, supplied to independently reopened base and tuned arms.', provenance:'Saved actual replies, input bytes/IDs, operational statuses and separate rubric judgements. An absent or failed result supplies no invented reply.', next:'Compare the recorded outcomes; completion alone does not prove improvement.', target:'chat-tuning-replies', link:'Read the held-back comparison'},
+ {name:'Source passage', goesIn:'A short passage written for this lesson, with a marker the answer can cite.', happens:'Nothing is measured yet: this is text a person wrote.', next:'The passage and a question become the user’s message.',
+  inputs:'The public authored passage and its source marker.', provenance:'Authored teaching text, not a model observation.', target:'chat-tuning-source', link:'Read the authored source'},
+ {name:'Chat messages', goesIn:'An instruction for the model, the passage with the question, and the answer we want it to give.', happens:'The chat template joins the messages into one sequence, and the model’s tokeniser cuts it into pieces (tokens).', next:'Each piece is marked as answer or context.',
+  inputs:'The system instruction, passage, question and reference answer.', provenance:'Authored messages before preparation; exact template pieces are available only after the local tokeniser prepares them.', target:'chat-tuning-messages', link:'Read the message inputs'},
+ {name:'Answer targets', goesIn:'The pieces of one joined example.', happens:'Only the answer pieces and the end marker get a target. Every other piece is context the model reads but is not scored on.', next:'At each answer piece, the model’s prediction from the piece before it is scored against that piece.',
+  inputs:'Prepared token positions and the unshifted answer-only label vector.', provenance:'Measured local tokenisation with each token’s UTF-8 source intersections. Probabilities require a saved update; authored text alone supplies none.', target:'chat-tuning-targets', link:'Read the prepared target evidence'},
+ {name:'Adapter update', goesIn:'The score (the loss) on the answer pieces.', happens:'The gradient says which way to move each adapter number, and the AdamW optimiser moves them a little. The model’s own weights stay frozen.', next:'The adapter is saved at step 0 (before any update) and after updates 1, 4, 8 and 12.',
+  inputs:'The selected saved step’s answer targets and frozen base with its adapter.', provenance:'Saved gradient, clipping and AdamW operands are measured in the training child. Only the nominated captured step has coordinate evidence.', target:'chat-tuning-update', link:'Read the saved update evidence'},
+ {name:'Saved model', goesIn:'The original Qwen3-0.6B, unchanged, and a saved adapter.', happens:'Loading the two together gives the tuned model.', next:'The tuned model and the original each answer questions held back from training.',
+  inputs:'The exact original base identity and the selected complete adapter checkpoint.', provenance:'Verified safetensors state and recorded identities. Counts and file bytes come only from saved native observations and completed-file receipts; missing records remain unavailable.', target:'chat-tuning-saved', link:'Read the saved model evidence'},
+ {name:'Held-back reply', goesIn:'Passages and questions the training never used.', happens:'The original model and the tuned model each reply to the same ones, and both replies are saved.', next:'You compare the replies. Finishing training does not by itself show that the tuned model is better.',
+  inputs:'The same held-back passage and question, supplied to independently reopened base and tuned arms.', provenance:'Saved actual replies, input bytes/IDs, operational statuses and separate rubric judgements. An absent or failed result supplies no invented reply.', target:'chat-tuning-replies', link:'Read the held-back comparison'},
 ] as const;
-function LearningStages({hasRun}:{hasRun:boolean}) {
+function LearningStages({hasRun,inspect}:{hasRun:boolean;inspect:boolean}) {
  const [index,setIndex]=useState(0);const stage=stages[index]!;const needsRun=index>=3;
  return <>
   <ol className='chat-tuning__flow' aria-label='From source to saved reply'>{stages.map((s,i)=><li key={s.name}><button type='button' className='chat-tuning__stage' data-no-explain='view' aria-pressed={index===i} aria-controls='chat-tuning-stage-reading' onClick={()=>setIndex(i)}>{s.name}</button></li>)}</ol>
   <section id='chat-tuning-stage-reading' className='chat-tuning__panel' aria-label='Selected learning stage'>
-   <h2>{stage.name}</h2><dl><dt>Inputs</dt><dd>{stage.inputs}</dd><dt>Where the numbers come from</dt><dd>{stage.provenance}</dd><dt>What uses the result next</dt><dd>{stage.next}</dd></dl>
+   <h2>{stage.name}</h2><dl><dt>What goes in</dt><dd>{stage.goesIn}</dd><dt>What happens</dt><dd>{stage.happens}</dd><dt>What comes next</dt><dd>{stage.next}</dd>
+   {inspect&&<><dt>Exact inputs</dt><dd>{stage.inputs}</dd><dt>Where the numbers come from</dt><dd>{stage.provenance}</dd></>}</dl>
+   {!inspect&&<p className='section__note'>Inspect shows where each number comes from.</p>}
    {needsRun&&!hasRun?<p>Saved evidence for this stage is unavailable until you start and select a lesson run.</p>:<a href={'#'+stage.target}>{stage.link}</a>}
   </section>
  </>;

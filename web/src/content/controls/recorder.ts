@@ -149,7 +149,8 @@ export const recorderControls = {
   "recorder.setup.download": {
     kind: "action",
     label: "Download Qwen3 0.6B and Ollama",
-    does: "Connects out: downloads the official Ollama Docker image (by a fixed digest) from Docker Hub unless Docker already has it, and the qwen3:0.6b model from Ollama's model registry (registry.ollama.ai), then checks each model file's size and SHA-256 digest, and stores them in the local model folder. The same button reads \"Check or restore Qwen3 and Ollama\" when it is verified, and \"Retry model download\" after a failure or cancel.",
+    does: "Connects out to download Ollama and the Qwen3 0.6B model, checks every model file against its expected size and digest, and keeps the files in the local model folder.",
+    technical: "Downloads the official Ollama Docker image (by a fixed digest) from Docker Hub unless Docker already has it, and the qwen3:0.6b model from Ollama's model registry (registry.ollama.ai), then checks each model file's size and SHA-256 digest. The same button reads \"Check or restore Qwen3 and Ollama\" when it is verified, and \"Retry model download\" after a failure or cancel.",
     undo: "Not from the lab: the model files stay in the shared model folder after Stop setup and after a lab data reset. Ollama's own tools can remove them.",
     connectsOut: "Docker Hub for the ollama/ollama image (skipped when Docker already has it), and Ollama's model registry (registry.ollama.ai) for qwen3:0.6b, from a temporary Ollama container on Docker's bridge network.",
     source: "server/modellab/recorder/model_assets.py install, MODEL, IMAGE_RELEASE",
@@ -165,7 +166,8 @@ export const recorderControls = {
   "recorder.setup.prepare": {
     kind: "action",
     label: "Prepare",
-    does: "Builds two Docker images on this computer: Outpost, from an archive of the pinned commit of the local Outpost checkout (edits not committed are left out), and the recorder helper, with no network. Building Outpost can connect out: its Dockerfile at the pinned commit downloads the node:26-bookworm-slim image from Docker Hub and installs pnpm and Outpost's packages from the npm registry, unless Docker has them cached. Refused while a session runs.",
+    does: "Builds Outpost and the recorder helper as Docker images on this computer. Building Outpost can connect out for parts Docker has not cached. Refused while a session runs.",
+    technical: "Outpost is built from an archive of the pinned commit of the local Outpost checkout (edits not committed are left out); the recorder helper builds with no network. Building Outpost can connect out: its Dockerfile at the pinned commit downloads the node:26-bookworm-slim image from Docker Hub and installs pnpm and Outpost's packages from the npm registry, unless Docker has them cached.",
     undo: "The images stay in Docker until removed with Docker's own tools.",
     connectsOut: "It can: building the Outpost image downloads what its Dockerfile names and Docker has not cached (the node:26-bookworm-slim image from Docker Hub, pnpm and Outpost's packages from the npm registry). The helper image builds with no network from a base image Docker must already have.",
     source: "server/modellab/recorder/runtime.py prepare, _build",
@@ -173,7 +175,8 @@ export const recorderControls = {
   "recorder.setup.start": {
     kind: "action",
     label: "Start",
-    does: "Starts isolated Outpost and Ollama containers, with image pulling disabled and the model folder read-only, checks the model tag exists, configures Outpost (answers through the recorder, the tools choice, semantic search and OCR off) and creates a new capture, then runs the same isolation check as Check (including the attempted probes to 1.1.1.1) and Outpost's own one-word setup request to the model, which is recorded.",
+    does: "Starts Outpost and Ollama in isolated containers and opens a new capture. It confirms the isolation, as Check does, then records Outpost's one-word setup request to the model.",
+    technical: "The containers start with image pulling disabled and the model folder read-only. Start checks the model tag exists, configures Outpost (answers through the recorder, the tools choice, semantic search and OCR off), then runs the same isolation check as Check, including the attempted HTTP and DNS probes to 1.1.1.1.",
     undo: "Stop setup removes the containers and the disposable Outpost library. The capture stays.",
     connectsOut: "It tries to: the HTTP and DNS probes to 1.1.1.1 test that the isolation blocks them. They are sent only after the check finds nothing but loopback and no route out (server/modellab/recorder/worker.py egress), so they cannot leave this computer; if it finds more, it stops with an error before probing.",
     source: "server/modellab/recorder/runtime.py start, _check, _outpost (\"test\")",
@@ -181,7 +184,8 @@ export const recorderControls = {
   "recorder.setup.check": {
     kind: "action",
     label: "Check",
-    does: "Checks the running session's network layout, then from inside each isolated network tries an HTTP request and a DNS query to 1.1.1.1, Outpost's direct route to Ollama and the relay, and that the model's digest is unchanged. The reading is saved in the capture.",
+    does: "From inside the isolated networks, tests again that a public internet address and Outpost's direct route to Ollama are blocked, and that the model is unchanged. The capture keeps the reading.",
+    technical: "It first reads the running session's network layout. Then, from inside each isolated network, it tries an HTTP request and a DNS query to 1.1.1.1, Outpost's direct route to Ollama and the relay, and compares the model's digest with the one recorded at Start.",
     undo: "A new Check replaces the current reading; the capture keeps the latest one.",
     connectsOut: "It tries to: the HTTP and DNS probes to 1.1.1.1 test that the isolation blocks them. They are sent only after the check finds nothing but loopback and no route out (server/modellab/recorder/worker.py egress), so they cannot leave this computer; if it finds more, it stops with an error before probing.",
     source: "server/modellab/recorder/runtime.py _check; server/modellab/recorder/worker.py (the public probes)",

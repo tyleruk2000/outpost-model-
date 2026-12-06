@@ -13,6 +13,7 @@ import { accessRequired, sessionGeneration, useAccessRequired } from '../access/
 import { datasetsQuery, datasetIsUsable } from '../datasets/queries';
 import { observeStep } from '../microscope/modelState';
 import { savedChoices, type SaveChoice } from '../runs/savedComparison';
+import { shortId, trainedOnName } from '../runs/queries';
 import { archiveOffline } from '../storage/ArchiveNotice';
 import { guideHref } from '../guides/guideSlugs';
 import { previewNative, startNative, type NativePreview, type NativeSelection } from './nativeApi';
@@ -21,12 +22,19 @@ import './fineTuning.css';
 
 const glossary=(anchor:string)=>guideHref('docs/glossary.md',anchor);
 const count=(value:number)=>value.toLocaleString('en-GB');
+/** A parent run as a person can recognise it: the text it trained on, how far it got, and its short id. */
+function parentRunLabel(run:RunInfo):string {
+ const name=trainedOnName(run.config)??(run.experiment?`Guided experiment ${run.experiment.name}`:'Text not recorded');
+ const steps=run.step===run.total_steps?`${count(run.step)} steps`:`step ${count(run.step)} of ${count(run.total_steps)}`;
+ return `${name} · ${steps} · ${shortId(run.id)}`;
+}
 
 export function NativeFineTuning({navigation}:{navigation?:ReactNode}={}) {
  const runs=useQuery(readOnlyRunsQuery), datasets=useQuery(datasetsQuery);
  const [params,setParams]=useSearchParams();
  const locked=useAccessRequired();
  const runId=params.get('run')??'', datasetId=params.get('dataset')??'', step=params.get('step')??'';
+ const gptRuns=runs.data?.filter(r=>r.kind==='gpt')??[];
  const run=runs.data?.find(r=>r.id===runId), dataset=datasets.data?.find(d=>d.id===datasetId);
  const choices=run?savedChoices(run):[];
  const preferred=choices.find(s=>String(s.step)===step);
@@ -38,17 +46,17 @@ export function NativeFineTuning({navigation}:{navigation?:ReactNode}={}) {
  <div className="native-fine-tuning">
  <p className="native-intro"><Link to={glossary('fine-tuning')}>Fine-tuning</Link> means training a model that has already learnt something, starting from its saved <Link to={glossary('parameter-weight')}>weights</Link> (the numbers it learnt) instead of random ones. The lab copies one save of a run you trained into a new child run and trains that copy on new text. The original run is not changed. <strong>First:</strong> choose a parent run, one of its saves and the new text, then press Preview new text.</p>
  <ol className="native-flow" aria-label="What this page does with your choices">
-  <li><strong>Parent save</strong><span>{run&&choice?<>run <code>{run.id}</code>, step {choice.step}</>:'Choose a run and a save below.'}</span></li>
+  <li><strong>Parent save</strong><span>{run&&choice?<>{trainedOnName(run.config)??'run'} (<code>{shortId(run.id)}</code>), step {choice.step}</>:'Choose a run and a save below.'}</span></li>
   <li><strong>New text</strong><span>{dataset?<>{dataset.name}, cut into pieces by the parent’s own dictionary</>:'Choose the new text below.'}</span></li>
   <li><strong>Child run</strong><span>Copies those weights and trains them with a fresh optimiser.</span></li>
   <li><strong>Child saves</strong><span>Step 0 is the parent’s weights. Later saves show what the new text changed.</span></li>
  </ol>
  <p>A fresh <Link to={glossary('adamw')}>AdamW optimiser</Link> is the rule that decides how far each weight moves after each batch; fresh means it has no memory of the parent’s earlier updates. <Link to="/runs">Continue in Runs</Link> is different: it resumes an existing run with its own training state. To start from random weights instead, use <Link to="/train">A run of your own</Link>. To fine-tune a model you did not train here, use Supported local pretrained model (GPT-2) or the Fine-tune a chat model tab (Qwen3-0.6B, authored examples only).</p>
  {runs.isPending||datasets.isPending ? <Loading label="Loading saved models and datasets"/> : runs.isError||datasets.isError ? <ErrorState error={runs.error??datasets.error} retry={()=>{void runs.refetch();void datasets.refetch();}}/> : <>
- {!runs.data.length && <Empty title="No saved model yet" hint="Fine-tuning needs a model to start from. Train a lab GPT first; the steps it saves appear here." action={<Link to="/train">Train a model</Link>}/>}
+ {!gptRuns.length && <Empty title="No saved model yet" hint="Fine-tuning needs a model to start from. Train a lab GPT first; the steps it saves appear here." action={<Link to="/train">Train a model</Link>}/>}
  {!datasets.data.length && <Empty title="No new text yet" action={<Link to="/datasets">Make a dataset</Link>}/>}
  <div className="native-fields">
- <Explained id="fineTuning.native.parent_run">{control=><label className="field"><span className="field__label">Parent run</span><select className="field__input" {...control} value={runId} onChange={e=>change('run',e.target.value)}><option value="">Choose a saved run</option>{runId&&!run&&<option value={runId}>Requested run unavailable</option>}{runs.data.map(r=><option key={r.id} value={r.id}>{r.id} · {r.kind}</option>)}</select></label>}</Explained>
+ <Explained id="fineTuning.native.parent_run">{control=><label className="field"><span className="field__label">Parent run</span><select className="field__input" {...control} value={runId} onChange={e=>change('run',e.target.value)}><option value="">Choose a saved run</option>{runId&&!gptRuns.some(r=>r.id===runId)&&<option value={runId}>Requested run unavailable</option>}{gptRuns.map(r=><option key={r.id} value={r.id}>{parentRunLabel(r)}</option>)}</select></label>}</Explained>
  <Explained id="fineTuning.native.saved_step">{control=><label className="field"><span className="field__label">Saved step</span><select className="field__input" {...control} value={step} onChange={e=>change('step',e.target.value)}><option value="">Choose a saved step</option>{step&&!choice&&<option value={step}>Requested step unavailable</option>}{choices.map(s=><option key={s.step} value={s.step}>Step {s.step} · {choice?.step===s.step?choice.format:s.format}</option>)}</select></label>}</Explained>
  <Explained id="fineTuning.native.dataset">{control=><label className="field"><span className="field__label">New dataset</span><select className="field__input" {...control} value={datasetId} onChange={e=>change('dataset',e.target.value)}><option value="">Choose new text</option>{datasetId&&!dataset&&<option value={datasetId}>Requested dataset unavailable</option>}{datasets.data.map(d=><option key={d.id} value={d.id} disabled={!datasetIsUsable(d)}>{d.name}{d.private?' · private':''}{!datasetIsUsable(d)?' · unavailable':''}</option>)}</select></label>}</Explained>
  </div>

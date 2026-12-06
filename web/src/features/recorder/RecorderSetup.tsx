@@ -97,8 +97,8 @@ export function RecorderSetup({ status, busy, submit }: { status: RecorderStatus
       </div>
     </section>}
     <section className="rec-section"><h2>Set up the isolated instance</h2>
-      <p>Prepare builds the Outpost and recorder helper images on the lab machine. This explicit step can download build dependencies.
-        Start requires <Link to={guideHref("docs/glossary.md", "docker")}>Docker</Link> (a tool that runs programs in sealed containers), a locally installed Linux Ollama image and model weights, including the full model tag. Start never pulls a model.</p>
+      <p>Needs <Link to={guideHref("docs/glossary.md", "docker")}>Docker</Link> (a tool that runs programs in sealed containers).
+        Prepare builds the programs; Start runs them with a model already installed and never downloads one.</p>
       {missing.length > 0 && <p>Missing prepared images: {missing.join(", ")}. Choose Prepare to build them.</p>}
       <Facts rows={[["Runtime", stateLabel(runtime.state)], ["Outpost source revision", setup.source_revision], ["Capture folder", setup.capture_root]]} />
       {active && <><Facts rows={[["Running model tag", active.metadata.model], ["Model digest", active.metadata.model_digest]]} />
@@ -125,7 +125,6 @@ export function RecorderSetup({ status, busy, submit }: { status: RecorderStatus
           {control => <button className="button" {...control} disabled={busy || runtime.state === "stopped"} onClick={() => submit(root + "/stop", runtime.session_id ? { session_id: runtime.session_id } : {})}>Stop setup</button>}
         </Explained>
       </div>
-      <p>Stop setup removes the temporary Outpost instance and its library. Saved captures remain available to inspect.</p>
       {runtime.error && <p role="alert">{runtime.error}</p>}
     </section>
     <section className="rec-section">

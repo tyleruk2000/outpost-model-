@@ -1,0 +1,64 @@
+import { screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { fakeEventSource, fakeFetch } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { StorageScreen } from "./StorageScreen";
+import { spaceShares } from "./space";
+
+const items = [
+  { type: "run", id: "aaaaaaaaaaaa", name: "GPT run", bytes: 6_000_000, archived: true, archived_bytes: 2_000_000 },
+  { type: "run", id: "bbbbbbbbbbbb", name: "embedding run", bytes: 3_000_000, archived: false, archived_bytes: 0 },
+  { type: "dataset", id: "d1", name: "Hen story", bytes: 600_000, archived: false },
+  { type: "dataset", id: "d2", name: "Notes", bytes: 400_000, archived: false },
+  { type: "tokeniser", id: "t1", name: "Character tokeniser", bytes: 0, archived: false },
+  { type: "run", id: "cccccccccccc", name: "Run", bytes: null, archived: null },
+] as const;
+const runs = [{ id: "aaaaaaaaaaaa", status: "finished", kind: "gpt", config: { trained_on: { dataset_name: "Hen story" } } }];
+
+describe("where the space goes", () => {
+  beforeEach(fakeEventSource);
+
+  it("makes one share per run and one per other kind, largest first, from the recorded sizes", () => {
+    const shares = spaceShares([...items], runs as never);
+    expect(shares.total).toBe(10_000_000);
+    expect(shares.unmeasured).toBe(1);
+    expect(shares.parts.map((part) => [part.label, part.bytes, part.archived])).toEqual([
+      ["Run on Hen story · aaaaaa", 6_000_000, 2_000_000],
+      ["Embedding run · bbbbbb", 3_000_000, 0],
+      ["Datasets (2)", 1_000_000, 0],
+      ["Tokenisers (1)", 0, 0],
+    ]);
+  });
+
+  it("draws the shares as one bar with a written list beside it", async () => {
+    fakeFetch({ "/api/storage": { body: { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items, archive: null, transfers: [] } },
+      "/api/runs": { body: runs } });
+    renderWithApp(<StorageScreen />);
+    const figure = await screen.findByRole("figure", { name: /Where the space goes/ });
+    const picture = await within(figure).findByRole("img", { name: /Run on Hen story · aaaaaa 6\.0 MB, 60%/ });
+    expect(picture.querySelectorAll("rect[data-part]")).toHaveLength(4);
+    const list = within(figure).getByRole("list");
+    expect(list).toHaveTextContent("Run on Hen story · aaaaaa6.0 MB · 60% · 2.0 MB of it in the archive");
+    expect(list).toHaveTextContent("Datasets (2)1.0 MB · 10%");
+    expect(figure).toHaveTextContent("Runs hold 90% of the 10 MB the lab has recorded.");
+    expect(figure).toHaveTextContent("1 item could not be measured and is left out.");
+  });
+
+  it("is not drawn while nothing is stored", async () => {
+    fakeFetch({ "/api/storage": { body: { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [], archive: null, transfers: [] } } });
+    renderWithApp(<StorageScreen />);
+    await screen.findByText("No stored items");
+    expect(screen.queryByRole("figure", { name: /Where the space goes/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("stored run rows", () => {
+  beforeEach(fakeEventSource);
+  it("say which text each run trained on, so two runs can be told apart", async () => {
+    fakeFetch({ "/api/storage": { body: { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [items[0]], archive: null, transfers: [] } },
+      "/api/runs": { body: runs } });
+    renderWithApp(<StorageScreen />);
+    const row = await screen.findByRole("group", { name: "GPT run" });
+    expect(await within(row).findByText(/trained on Hen story/)).toBeVisible();
+  });
+});

@@ -6,7 +6,7 @@ import type { RunInfo, StorageItem, StorageProgress } from "../../api/types";
 import { formatBytes } from "../../components/format";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
-import { isActive } from "../runs/queries";
+import { isActive, trainedOnName } from "../runs/queries";
 import { storageKey } from "./queries";
 import { RetentionPreview } from "./RetentionPreview";
 
@@ -95,12 +95,14 @@ function StoredItem({ item, type, run, connected, reading, onDeleted }: Props & 
   const unavailable = Boolean(item.error) || (isRun && (!run || active || missingArchive || run.checkpoint_location_connected === false));
   const blocked = busy || unavailable;
   const archivedBytes = item.archived_bytes ?? 0;
+  const trainedOn = run?.config ? trainedOnName(run.config) : null;
 
   return <li className="storage-item"><div role="group" aria-labelledby={titleId}>
     <div className="storage-item__head">
       <div>
         <h3 id={titleId}>{isRun && !item.error ? <Link to={"/runs/" + encodeURIComponent(item.id)}>{item.name}</Link> : item.name}</h3>
         <p className="section__note">{names[type]}{item.name !== item.id && <> · <code>{item.id}</code></>}
+          {trainedOn && <> · trained on {trainedOn}</>}
           {item.archived && " · Archived"}
           {run?.checkpoint_location_connected != null && <> · Saved weights on {String(run.config.checkpoint_location_name ?? "the chosen location")} ({run.checkpoint_location_connected ? "connected" : "disconnected"})</>}</p>
       </div>
