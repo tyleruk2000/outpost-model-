@@ -93,7 +93,7 @@ export const ngramControls = {
     down: "Chances stay closer to the raw counts. A token never seen after a history gets very little, so one such target in the held-back text costs a large loss.",
     defaultValue: "1",
     defaultWhy: `${NO_REASON} Observed, not a reason: the server's default is also 1 (server/modellab/ngram/routes.py Fit), and the screen says "Start with 1".`,
-    range: "Any number above 0. The box accepts 0, but Fit counts stays unavailable at 0 or below and the server refuses it. An amount whose total alpha × V is not a finite number is refused, and one so small that a chance rounds to zero is refused after counting.",
+    range: "Any number above 0. At 0 or below the box is marked invalid, says why, and Fit counts stays unavailable; the server refuses it too. An amount whose total alpha × V is not a finite number is refused, and one so small that a chance rounds to zero is refused after counting.",
     term: "Smoothing",
     notMeasured: "The guide works one row by hand at alpha 1 and 2, but no held-back score has been recorded for different amounts.",
     source: "server/modellab/ngram/core.py _alpha, CountModel.inspect, fit_counts",

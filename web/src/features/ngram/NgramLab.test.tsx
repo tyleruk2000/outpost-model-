@@ -464,3 +464,16 @@ it("sets continued text aside when the prompt is edited or reset, and brings it 
   expect(screen.getByLabelText("Decoded text")).toHaveTextContent("ab");
   expectEveryControlExplained();
 });
+it("says at once that a smoothing amount of 0 or less is refused, and keeps Fit counts unavailable", async () => {
+  mount({}, "/ngram");
+  const box = await screen.findByLabelText("Smoothing amount");
+  expect(box).not.toHaveAttribute("min", "0");
+  await userEvent.clear(box);
+  await userEvent.type(box, "0");
+  expect(box).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByText("Choose an amount above 0: with 0, a token never seen after a history would get no chance at all, and the lab refuses it.")).toBeVisible();
+  expect(button("Fit counts")).toBeDisabled();
+  await userEvent.clear(box);
+  await userEvent.type(box, "0.5");
+  expect(box).not.toHaveAttribute("aria-invalid");
+});
