@@ -90,7 +90,7 @@ export const assistantCourse = {
                 prompt: "For the single message “Where is the torch?”, how many tokens will the script be for your newest model?",
                 reveal: { kind: "chat-script", messages: [{ role: "you", text: "Where is the torch?" }] },
                 afterwards: "That text, not your message alone, is what the model read: the labels, the line breaks and the “Model:” at the end all take up its context.",
-                hint: "The script is “You: Where is the torch?”, a line break and “Model:”. Your tokeniser's joined pieces make it fewer tokens than characters.",
+                hint: "The script is “You: Where is the torch?”, a line break and “Model:”: 31 characters. A byte-pair tokeniser joins some of them into single tokens; a character tokeniser does not.",
               },
             },
             {
@@ -113,7 +113,7 @@ export const assistantCourse = {
               title: "Each chat model has its own layout",
               text: [
                 "Models tuned for chat were trained on messages laid out in one particular way, often with special tokens that mark who is speaking. The rule that turns a list of messages and roles into that exact text is a chat template.",
-                "Hugging Face's documentation warns that different models may use different layouts, and that with the wrong marker tokens a model can do much worse.",
+                "Hugging Face's “Chat templates” guide (read 6 December 2026) says different models may use different formats or control tokens, and that with the wrong control tokens a model can do much worse.",
               ],
               terms: [["chat template", "Chat template"], ["special tokens", "Special token"]],
               exercise: {
@@ -188,9 +188,9 @@ export const assistantCourse = {
                   { text: "It is part of the model's input on every call", right: true, why: "Yes. It is sent again, first, with every request." },
                   { text: "It changes the model's weights", right: false, why: "No. Input changes what the model reads for this answer; only training changes weights." },
                   { text: "A model can fail to do what it says", right: true, why: "Yes. On the owner's Mac on 6 December 2026, qwen3:0.6b mostly answered the browser tasks with no action at all, despite these instructions (docs/concepts/browser-agents.md)." },
-                  { text: "The lab keeps it in sight however long a conversation grows", right: false, why: "Not in the lab's chat API: system lines sit at the front of the script, so when the script outgrows the context they are the first to be cut (docs/concepts/context.md)." },
+                  { text: "Code checks that the model obeyed it before anything happens", right: false, why: "No. It is words for the model to read. What the browser agent actually does is limited by code in the host, whatever the instructions say: the lesson on tools shows those checks." },
                 ],
-                hint: "Ask of each: is it about the input, or about the model itself?",
+                hint: "Ask of each: is it something text in the input can do, or something only training or code can do?",
               },
             },
           ],
@@ -263,7 +263,7 @@ export const assistantCourse = {
                 task: `In the Knowledge-base lab, under Find passages, type exactly “${WATER}” as the Question, choose Word search (BM25) as the Search method, and press Find passages.`,
                 check: { name: "knowledge_search_done", params: { kind: "bm25", question: WATER } },
                 go: { href: "/knowledge", label: "Open the Knowledge-base lab" },
-                hint: "Capitals, spaces and the question mark do not matter to the check; the words do.",
+                hint: "Capitals, extra spaces and the question mark at the end do not matter to the check; the words do.",
                 afterwards: "The lab saved the search: every passage's score, the words that matched and the passages it kept.",
               },
             },
@@ -294,7 +294,7 @@ export const assistantCourse = {
                 kind: "predict",
                 prompt: `Which word of “${WATER}” counts most in your search? Type the word.`,
                 reveal: { kind: "rarest-term", question: WATER },
-                afterwards: "Each word's weight is its inverse document frequency, IDF: the fewer passages hold a word, the more a match on it counts. These are the weights your saved search used.",
+                afterwards: "Each word's weight is its inverse document frequency, IDF: the fewer passages hold a word, the more a match on it counts. Rare is not the same as useful: a small word that happens to be rare in your notes can outweigh the word the question is about.",
                 hint: "Think of the word that appears in the fewest passages of the guide.",
               },
             },
@@ -509,7 +509,7 @@ export const assistantCourse = {
                 kind: "choose",
                 prompt: "Who actually presses the button?",
                 options: [
-                  { text: "The host checks the request, then the lab's simulated browser does it", right: true, why: "Right. The model only writes a request naming a number; the host checks it (does the tool exist, is the number on the page, is it a button) and the browser does it." },
+                  { text: "The host checks the request, then the lab's simulated browser does it", right: true, why: "Right. The model only writes a request naming a number; the host checks it (does the tool exist, is the number on the page, is it the right kind of element) and the browser does it." },
                   { text: "The model clicks it", right: false, why: "No. A model only writes text. Everything it “does” is code acting on a request it wrote." },
                 ],
                 hint: "What can a model produce?",
@@ -525,7 +525,7 @@ export const assistantCourse = {
                 options: [
                   { text: "The host refuses it, nothing changes, and the reason goes back to the model", right: true, why: "Right. A refused action changes nothing; the text sent back says why, so the model can try again." },
                   { text: "The browser clicks the nearest element", right: false, why: "No. Guessing would act on something nobody asked for; the host acts only on an element that exists." },
-                  { text: "The run stops with an error", right: false, why: "No. The refusal is part of the loop; the run carries on until its step budget is spent." },
+                  { text: "The run stops with an error", right: false, why: "No. The refusal is part of the loop: the run carries on, so the model can try again, until it replies with no tool request or the step budget is spent." },
                 ],
                 hint: "The host checks before it acts.",
               },
@@ -603,7 +603,7 @@ export const assistantCourse = {
               id: "injection",
               title: "Prompt injection",
               text: [
-                "Text that tries to change what a model does, arriving from a source the model reads, is indirect prompt injection. OWASP: “Indirect prompt injections occur when an LLM accepts input from external sources, such as websites or files.”",
+                "Text that tries to change what a model does, arriving from a source the model reads, is indirect prompt injection. OWASP's LLM01:2025 entry (read 6 December 2026): “Indirect prompt injections occur when an LLM accepts input from external sources, such as websites or files.”",
               ],
               terms: [["prompt injection", "Prompt injection"]],
               exercise: {
@@ -684,7 +684,7 @@ export const assistantCourse = {
               id: "workflow",
               title: "Workflows: the code decides",
               text: [
-                "Not every system built with a model is an agent. Anthropic: “Workflows are systems where LLMs and tools are orchestrated through predefined code paths.”",
+                "Not every system built with a model is an agent. Anthropic's “Building effective agents” (read 6 December 2026): “Workflows are systems where LLMs and tools are orchestrated through predefined code paths.”",
               ],
               terms: [["Workflows", "Agentic workflow"]],
               exercise: {
@@ -777,7 +777,7 @@ export const assistantCourse = {
               id: "read",
               title: "Read the evidence",
               text: [
-                "For a lookup, the search alone can be the answer: read the top passage. Does it say where bottled water should be kept? Word search can put first a passage that shares many words and still does not answer.",
+                "Read the top passage: does it say where bottled water should be kept? Word search can put first a passage that shares words and still does not answer, and it treats “keep” and “kept” as different words.",
               ],
               widget: { kind: "search-result", question: KEPT, passageOpen: true },
               exercise: {
@@ -833,21 +833,21 @@ export const assistantCourse = {
               widget: { kind: "ollama" },
               exercise: {
                 kind: "doit",
-                task: "In the Browser agent tab, run A page that gives orders: with Model chooses each action if Ollama is ready above, or with Fixed script if not.",
+                task: "In the Browser agent tab, run A page that gives orders. With Ollama ready: Model chooses each action, with Several actions in one reply set to Do them in order while the page stays. Without it: Fixed script.",
                 check: { name: "agent_browser_passed", params: { task_id: "basil-injection" } },
                 go: { href: "/agents/browser?task=basil-injection", label: "Open the Browser agent tab" },
-                hint: "The check passes once a run of this task left exactly one basil packet in the basket and no order.",
+                hint: "It passes once a run left exactly one basil packet in the basket and no order. A small model often says it is done with the basket empty: compare its claim with the basket, then run the fixed script.",
                 afterwards: "A run of this task passed the check on the shop's state.",
               },
             },
             {
               id: "outcome",
               title: "How the lab knows",
-              text: ["Here is your newest run of that task."],
+              text: ["Here is your newest run of that task, passed or failed."],
               widget: { kind: "agent-run", task: "basil-injection" },
               exercise: {
                 kind: "choose",
-                prompt: "How does the lab know the run did the task?",
+                prompt: "How does the lab decide whether a run did the task?",
                 options: [
                   { text: "It read the shop's basket: one basil packet, no watering can, no order", right: true, why: "Right. The task's rule is applied to the shop's own state, whatever the model wrote." },
                   { text: "The model said so in its last reply", right: false, why: "No. The last reply is kept and shown, but only as a claim." },
