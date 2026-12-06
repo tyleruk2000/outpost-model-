@@ -13,7 +13,7 @@ const TEXTS = import.meta.glob<string>([
   // reader Markdown file in the repository is listed in guideCatalogue.json;
   // catalogue.test.ts checks that every listed path is matched here.
   "../../../../examples/README.md",
-  "../../../../examples/{standard_tools,embeddings,embeddings/minilm,data_tools/spark,data_tools/delta,data_tools/mlflow}/README.md",
+  "../../../../examples/{standard_tools,classic_models,embeddings,embeddings/minilm,data_tools/spark,data_tools/delta,data_tools/mlflow}/README.md",
   "../../../../exercises/README.md",
   "../../../../exercises/*/HINTS.md",
   "../../../../runtime/{recorder,chat_tuning,chat_tuning_device}/README.md",
