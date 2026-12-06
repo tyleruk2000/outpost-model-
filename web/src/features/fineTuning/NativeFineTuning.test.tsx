@@ -169,3 +169,10 @@ it('an empty catalogue of GPT runs shows the empty state even when encoder runs 
  setup({'/api/runs?read_only=true':{body:[{...parent,kind:'embedding'}]}},'/train/fine-tune');
  expect(await screen.findByText('No saved model yet')).toBeVisible();
 });
+it('states the fine-tuning recipe beside the settings: no warm-up, cosine to a tenth, capped batch, parent decay and clipping',async()=>{
+ setup(); const user=userEvent.setup();
+ await user.click(await screen.findByRole('button',{name:'Preview new text'}));
+ await screen.findByRole('table',{name:'Training input and next pieces'});
+ expect(screen.getByText(/^The recipe has no warm-up: the first update uses almost the full learning rate/)).toHaveTextContent(
+  `The recipe has no warm-up: the first update uses almost the full learning rate, which then falls along half a cosine to a tenth of it at the last update. Each batch holds ${f.preview_response.recipe.batch_size} windows: the parent run's batch size, capped at 8. Weight decay and gradient clipping are the parent run's own settings.`);
+});
