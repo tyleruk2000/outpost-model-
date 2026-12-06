@@ -280,7 +280,23 @@ describe("embedding corpus preparation", () => {
     const inspector = await screen.findByRole("region", { name: "Passage inspector" });
     expect(within(inspector).getByRole("heading")).toHaveFocus();
     expect(fetch.mock.calls.some(([url]) => String(url).endsWith(`/passages/${first.id}?confirm_private=true`))).toBe(true);
+    // The corpus's record already says it is private, so the passage is never asked for unconfirmed.
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith(`/passages/${first.id}`))).toBe(false);
     expectEveryControlExplained();
+  });
+
+  it("still asks when the server refuses a passage the page did not know was private", async () => {
+    const user = userEvent.setup();
+    renderCorpus({
+      [`POST ${corpus}/exact-lookup`]: { body: { bundle_id: id, mode: "exact_id", matches: [first] } },
+      [`${corpus}/passages/${first.id}`]: { status: 403, body: { error: { code: "embedding_private_confirmation",
+        message: "This corpus is private: its full passage text is shown only after you confirm.", hint: "Tick the box." } } },
+    });
+    await user.click(await screen.findByRole("button", { name: "BRINE-410" }));
+    await user.keyboard("{Enter}");
+    const rows = await screen.findByRole("list", { name: "Exact lookup matches" });
+    await user.click(within(rows).getByRole("button", { name: "Prime the brine pump" }));
+    expect(await screen.findByRole("checkbox", { name: "Show this private corpus's passages in full on this screen." })).toHaveFocus();
   });
 
   it("drops a deferred preview when the byte limit changes and requires another preview after a stale save", async () => {

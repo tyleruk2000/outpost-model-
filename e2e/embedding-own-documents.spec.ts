@@ -87,6 +87,10 @@ test("follows a private Markdown passage into training and a held-back rank back
     await expect(page).toHaveURL(`/embeddings/${prepared.bundle_id}`);
     await expect(page.getByText(/No saved questions or grades/)).toBeVisible();
     await page.getByRole("button", { name: "Moving seedlings" }).press("Enter");
+    // A local corpus is private: the server sends a passage in full only after the agreement (lab-ynf).
+    const agree = page.getByRole("checkbox", { name: "Show this private corpus's passages in full on this screen.", exact: true });
+    await expect(agree).toBeFocused();
+    await page.keyboard.press("Space");
     await expect(page.getByRole("region", { name: "Passage inspector" }).locator("mark")).toHaveText(note.seedlings);
     const readiness = page.getByRole("region", { name: "What these saved passages can do" });
     await readiness.getByText("Search with an existing model or train a GPT", { exact: true }).press("Enter");
@@ -178,6 +182,9 @@ test("follows a private Markdown passage into training and a held-back rank back
     const comparison = page.getByRole("region", { name: "Measured rank comparison" });
     await expect(comparison.getByRole("heading", { name: finalQuestion })).toBeFocused();
     await comparison.getByRole("button", { name: "Read passage: Reserve cabinet" }).press("Enter");
+    // The passage is read in full only with the corpus's own agreement, asked here too; once it
+    // is given the passage replaces the question.
+    await comparison.getByRole("checkbox", { name: "Show this private corpus's passages in full on this screen.", exact: true }).press("Space");
     await expect(comparison.getByRole("region", { name: "Passage inspector" }).locator("mark")).toHaveText(note.cabinet);
     const link = comparison.getByRole("link", { name: "Inspect this score at update 2" });
     await capture(page, comparison.getByRole("region", { name: "Same passages at two saved updates" }), info, "ranks");

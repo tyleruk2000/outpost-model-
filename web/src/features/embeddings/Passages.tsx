@@ -149,14 +149,21 @@ export function PassageInspector({ passage, focus = false }: { passage: PassageD
 export function SavedPassage({ bundleId, selected }: { bundleId: string; selected: string }) {
   const [confirmed, setConfirmed] = useState(false);
   const box = useRef<HTMLInputElement>(null);
+  // The corpus's own record says whether it is private (the corpus page has usually read it
+  // already), so a private passage is not asked for before the agreement only to be refused.
+  const corpus = useQuery({
+    ...volatileReads, queryKey: ["embedding-bundle", bundleId],
+    queryFn: ({ signal }) => corpusApi.detail(bundleId, signal),
+  });
+  const knownPrivate = corpus.data?.private === true && !confirmed;
   const query = useQuery({
     queryKey: ["embedding-passage", bundleId, selected, confirmed], ...volatileReads,
     queryFn: ({ signal }) => corpusApi.passage(bundleId, selected, confirmed, signal),
+    enabled: !corpus.isPending && !knownPrivate,
   });
-  const asking = query.isError && query.error instanceof ApiError && query.error.code === PRIVATE_REFUSAL;
+  const asking = knownPrivate || (query.isError && query.error instanceof ApiError && query.error.code === PRIVATE_REFUSAL);
   // The person asked for this passage: the question takes the focus before paint.
   useLayoutEffect(() => { if (asking) box.current?.focus(); }, [asking]);
-  if (query.isPending) return <Loading label="Opening the passage" />;
   if (asking) return <div className="corpus-inspector">
     <p>This corpus is private: it was made from your own files. Its passages are shown in full only after you agree.</p>
     <Explained id="embeddings.passage.private_ack">{control => <label className="corpus-check">
@@ -164,6 +171,7 @@ export function SavedPassage({ bundleId, selected }: { bundleId: string; selecte
       Show this private corpus's passages in full on this screen.
     </label>}</Explained>
   </div>;
+  if (query.isPending) return <Loading label="Opening the passage" />;
   if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
   return <PassageInspector passage={query.data} focus />;
 }
