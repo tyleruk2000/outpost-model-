@@ -40,7 +40,11 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   Its **Durable steps** lesson runs the prompt chain with a journal saved after every
   model call and a write to the run's notes: interrupt it at a chosen point, resume it
   with or without the journal, and see which calls were replayed and whether the write
-  happened once. Three guides go with it: [agentic workflows](concepts/agentic-workflows.md),
+  happened once. Its **Browser agent** tab gives a goal on a small authored shop and
+  shows the page as the model reads it, each action with the host's verdict, the approval
+  point before an order, and the outcome checked on the shop's own state; the browser is
+  simulated over authored pages, with no network, and a fixed script runs without a model
+  ([browser agents](concepts/browser-agents.md)). Three guides go with it: [agentic workflows](concepts/agentic-workflows.md),
   [designing an agentic workload](concepts/designing-an-agentic-workload.md) and
   [what runs this in real work](concepts/what-runs-this-in-real-work.md).
 - **A pipeline as a graph.** [The Airflow example](airflow-pipeline.md)
@@ -176,7 +180,9 @@ the code and its tests, not seen.
   must be re-run on disposable data and reviewed; the owner then activates it.
 - **The container image** (`lab-9bu`) and sandbox file writes (`lab-hk`).
 - **The next projects**, in the owner's order: Outpost chat through the lab, notes
-  against retrieval, Hub models, and a browser agent. Built and merged on 6 December:
+  against retrieval and Hub models. The browser agent is built as a simulated browser over
+  authored pages; a real browser (Playwright, a new download) and any public-internet task
+  are not built. Built and merged on 6 December:
   more data sources (Parquet and JSON tables, Notion export snapshots, the One format
   lesson), the Engineering patterns tab, the Agents lab and Classic models. Still
   missing from data sources: a count of the bytes actually read from the drive (macOS
