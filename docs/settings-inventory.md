@@ -2568,17 +2568,27 @@ The gap lists above describe the app before the registry. Every control now has 
 at the point of use, so those gaps (no default reason, limits unstated, no real name,
 undo and connecting out unsaid) are closed in the help text. Writing the entries from the
 code turned up behaviour the help now states but the code still does; these are product
-questions, not explanation gaps, and none is fixed yet:
+questions, not explanation gaps. The limits were brought together on 6 December, as the first two points say; the rest is not fixed yet:
 
-- **Limits that differ between copies of one setting.** The knowledge lab's temperature
-  allows 0 to 2 while Chat, Explore and the OpenAI-compatible route allow up to 100; the
-  N-gram temperature has no maximum. Top-k is capped at the vocabulary only in Step
-  through. Seed ceilings differ between Chat, Step through, the encoder forms (2^53 − 1)
-  and the server (2^62). Text boxes count characters where the server counts UTF-8 bytes
-  (4,096 for the microscope and saved-model prompts, 256 for the GPT-2 prompt).
+- **Limits, as of 6 December 2026.** Each generation route validates with one
+  definition per kind of model (`server/modellab/generation_limits.py`), and text fields
+  with `server/modellab/text_limits.py`. `GET /api/limits` reports both, and the web app
+  reads its fields' limits from there, so a field and the server's check cannot disagree.
+  Where copies of one setting still differ, the difference is a named record beside the
+  limit, with its reason: the Knowledge lab's temperature is 0 to 2 (what Ollama takes)
+  where the lab's own GPT takes 0 to 100; the microscope's sample mode; the N-gram seed,
+  which takes any 64-bit pattern. Text fields count UTF-8 bytes as the server does: 4,096
+  for the microscope and saved-model prompts, 256 for the GPT-2 comparison prompt (defined
+  in the locked `fine_tuning/gpt2_contracts.py` and read from there), 65,536 for text sent
+  to a tokeniser, 1,024 for the training lesson's prompt, and 100 characters for a
+  dataset's name. A reopened Chat reply file is checked against the GPT reply limit from
+  the server. The agents lab's model calls per role (1 to 12) comes from its own overview,
+  and its four context sizes are a named choice within Ollama's shared range.
 - **Fields that accept what the server refuses.** N-gram smoothing shows a minimum of 0,
-  which is refused. A coding-lab breakpoint on the empty last line passes the page and is
-  refused by the server. Out-of-range sampling values are clamped silently as typed.
+  which is refused. Chat and Explore's sampling fields now refuse an out-of-range value
+  with a message instead of clamping it as typed, and a coding-lab breakpoint is counted
+  against the lines as the runner counts them (Python's `splitlines`), so the empty line
+  after a final line break is refused on the page too.
 - **Effects that are now stated but may be unwanted.** Continue from a step drops later
   loss rows and snapshots; changing or clearing the archive folder strands archived runs
   until it is set again; chat tuning saves only at steps 0, 1, 4, 8 and 12; each Tiny

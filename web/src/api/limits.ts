@@ -59,6 +59,9 @@ export interface Limits {
     gpt2_compare_prompt: TextLimit;
     encoder_text: TextLimit;
     embeddings_lookup: TextLimit;
+    tokeniser_text: TextLimit;
+    dataset_name: TextLimit;
+    training_lesson_prompt: TextLimit;
   };
 }
 

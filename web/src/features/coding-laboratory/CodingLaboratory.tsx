@@ -8,6 +8,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
 import { PythonEditor } from "./PythonEditor";
 import "./coding.css";
+import { pythonLineCount } from "./lines";
 
 type Value = { text: string } | { shape: number[]; dtype: string; values: (number | boolean | string)[] };
 type Paused = { kind: "paused"; line: number; function: string; locals: Record<string, Value> };
@@ -199,7 +200,7 @@ export function CodingLaboratory({ localRunner = false }: { localRunner?: boolea
   }
 
   function toggle(value: number) {
-    if (!Number.isInteger(value) || value < 1 || value > source.split("\n").length) {
+    if (!Number.isInteger(value) || value < 1 || value > pythonLineCount(source)) {
       setError("Choose a line inside this file.");
       return;
     }

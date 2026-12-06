@@ -56,6 +56,19 @@ KNOWLEDGE_QUESTION = TextLimit(8 * 1024, 2048)
 # pin. `CompareRequest` and `gpt2_comparison.py` both use it.
 GPT2_COMPARE_PROMPT = TextLimit(MAX_COMPARE_PROMPT, MAX_COMPARE_PROMPT)
 
+# Text cut into tokens by a saved tokeniser (`tokenisers/routes.py EncodeRequest`), sent
+# again each time typing pauses. Measured on the owner's Mac (Apple M2 Max) on 6 December
+# 2026, encoding, building the reply and writing its JSON: 64 KiB took 0.16 to 0.22 s
+# with a peak of 5 to 15 MiB and a reply of 0.6 to 1.6 MiB (byte-pair 2,048, word and
+# character tokenisers); 1 MiB took 2.8 to 4.3 s, a peak of 86 to 239 MiB and a reply
+# of 9 to 25 MiB. Time and memory grow in proportion to the text.
+TOKENISER_TEXT = TextLimit(64 * 1024)
+# A dataset's name (`datasets/routes.py NewDataset`): 100 characters, as a storage
+# location's name (`locations.py`); 400 bytes holds any 100 characters.
+DATASET_NAME = TextLimit(400, 100)
+# The prompt of the training lesson's comparison (`inspect/training_lesson.py`).
+TRAINING_LESSON_PROMPT = TextLimit(1024)
+
 # Text read by a scratch encoder (`embeddings/scratch_inspect.py TextInput`).
 ENCODER_TEXT = TextLimit(1024)
 # An exact lookup in a passage bundle (`embeddings/routes.py`).
@@ -68,6 +81,9 @@ FIELDS: dict[str, TextLimit] = {
     "gpt2_compare_prompt": GPT2_COMPARE_PROMPT,
     "encoder_text": ENCODER_TEXT,
     "embeddings_lookup": EMBEDDINGS_LOOKUP,
+    "tokeniser_text": TOKENISER_TEXT,
+    "dataset_name": DATASET_NAME,
+    "training_lesson_prompt": TRAINING_LESSON_PROMPT,
 }
 
 

@@ -1,13 +1,15 @@
 """HTTP routes for tokenisers."""
 
 from dataclasses import asdict
+from typing import Annotated
 
 from fastapi import APIRouter, Request
 from modellab.retention_host import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
 from modellab.errors import LabError
+from modellab.text_limits import TOKENISER_TEXT, within_bytes
 from modellab.tokenisers.base import Token, TokeniserType
 from modellab.tokenisers.bpe import BPETokeniser, Merge
 from modellab.tokenisers.compare import compare_saved
@@ -28,10 +30,16 @@ class NewTokeniser(BaseModel):
     vocab_size: int | None = None
 
 
-class EncodeRequest(BaseModel):
-    """The text to cut into tokens."""
+def _tokeniser_text(text: str) -> str:
+    if not within_bytes(text, TOKENISER_TEXT.bytes):
+        raise ValueError(f"Keep the text to {TOKENISER_TEXT.bytes:,} UTF-8 bytes.")
+    return text
 
-    text: str
+
+class EncodeRequest(BaseModel):
+    """The text to cut into tokens, at most TOKENISER_TEXT bytes (`text_limits.py`)."""
+
+    text: Annotated[str, AfterValidator(_tokeniser_text)]
 
 
 class FittingCheck(BaseModel):

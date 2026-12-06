@@ -214,3 +214,18 @@ it("shows what the bundled program printed when it was last run on this machine,
   const bars = output.getByRole("list", { name: "Chances for the character after the final space, after the update" });
   expect(within(bars).getAllByRole("listitem").map(item => item.textContent)).toEqual(["a24.7%", "c24.8%", "t24.9%", "space25.6%"]);
 });
+
+it("refuses a breakpoint on the empty line after a final newline, as the server does", async () => {
+  const user = userEvent.setup();
+  const fetch = vi.fn().mockImplementation(async () => Response.json({ ready: true }));
+  vi.stubGlobal("fetch", fetch);
+  render(<CodingLaboratory localRunner />);
+  await user.upload(screen.getByLabelText("Open Python file"), new File(["a = 1\nprint(a)\n"], "lesson.py"));
+  await screen.findByText(/Static walkthrough of the original bundled example/);
+  fireEvent.change(screen.getByLabelText("Breakpoint line"), { target: { value: "3" } });
+  await user.click(screen.getByRole("button", { name: "Toggle breakpoint" }));
+  expect(screen.getByText("Choose a line inside this file.")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Breakpoint line"), { target: { value: "2" } });
+  await user.click(screen.getByRole("button", { name: "Toggle breakpoint" }));
+  expect(screen.queryByText("Choose a line inside this file.")).not.toBeInTheDocument();
+});

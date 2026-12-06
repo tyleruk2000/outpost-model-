@@ -2,9 +2,10 @@ import { screen, within } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { beforeEach, expect, it } from "vitest";
 import type { RunInfo, RunMetrics } from "../../api/types";
-import { fakeEventSource, fakeFetch } from "../../test/fakes";
+import { limitsQuery } from "../../api/limits";
+import { fakeEventSource, fakeFetch, LIMITS } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
-import { renderWithApp } from "../../test/render";
+import { renderWithApp, testQueryClient } from "../../test/render";
 import { RunView } from "./RunView";
 
 const RUN = "585858585858";
@@ -34,4 +35,20 @@ it("explains the two checkpoints, the text and the compare button of a training 
   expect(within(form).getByRole("combobox", { name: "Later checkpoint" })).toHaveValue("24");
   expect(within(form).getByRole("textbox", { name: "Text to continue" })).toHaveAccessibleDescription(/0 of 1024 bytes/);
   expectEveryControlExplained();
+});
+
+it("reads the prompt's byte limit from the server's limits", async () => {
+  const client = testQueryClient();
+  client.setQueryData(limitsQuery.queryKey, { ...LIMITS, text: { ...LIMITS.text, training_lesson_prompt: { bytes: 10, characters: null } } });
+  fakeFetch({
+    "/api/kinds": { body: [] },
+    [`/api/runs/${RUN}`]: { body: run },
+    [`/api/runs/${RUN}/metrics`]: { body: metrics },
+    [`/api/runs/${RUN}/hardware`]: { body: [] },
+  });
+  renderWithApp(<Routes><Route path="/runs/:id" element={<RunView />} /></Routes>, { path: `/runs/${RUN}`, client });
+  const form = await screen.findByRole("region", { name: "From saved starting weights to trained weights" });
+  const box = within(form).getByRole("textbox", { name: "Text to continue" });
+  await screen.findByText(/0 of 10 bytes/);
+  expect(box).toHaveAccessibleDescription(/0 of 10 bytes/);
 });

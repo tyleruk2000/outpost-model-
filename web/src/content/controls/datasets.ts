@@ -51,7 +51,7 @@ export const datasetsControls = {
     choices: [["Any text", "Shown wherever the dataset is listed. It changes nothing about the text read."]],
     defaultValue: "Empty, or \"My first dataset\" with the built-in sample",
     defaultWhy: NO_REASON,
-    range: "At least one character after trimming spaces; the server sets no maximum (NewDataset in server/modellab/datasets/routes.py).",
+    range: "At least one character after trimming spaces, and at most 100 characters (and 400 UTF-8 bytes, which any 100 characters fit). Over 100, the count below the box says by how much, Make dataset does nothing, and the server refuses it too (NewDataset in server/modellab/datasets/routes.py, DATASET_NAME in server/modellab/text_limits.py).",
     term: "Dataset",
     notMeasured: "A label, not an amount.",
     source: NEW_DATASET,

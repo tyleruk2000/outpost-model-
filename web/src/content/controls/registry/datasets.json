@@ -12,7 +12,7 @@
    ],
    "defaultValue": "Empty, or \"My first dataset\" with the built-in sample",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "At least one character after trimming spaces; the server sets no maximum (NewDataset in server/modellab/datasets/routes.py).",
+   "range": "At least one character after trimming spaces, and at most 100 characters (and 400 UTF-8 bytes, which any 100 characters fit). Over 100, the count below the box says by how much, Make dataset does nothing, and the server refuses it too (NewDataset in server/modellab/datasets/routes.py, DATASET_NAME in server/modellab/text_limits.py).",
    "term": "Dataset",
    "notMeasured": "A label, not an amount.",
    "source": "server/modellab/datasets/routes.py new_dataset; server/modellab/datasets/builds.py"

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -128,6 +128,29 @@ describe("Datasets list", () => {
     await userEvent.click(screen.getByRole("button", { name: "Make dataset" }));
     expect(await screen.findByRole("link", { name: "My docs" })).toBeInTheDocument();
     expect(posted).toEqual({ name: "My docs", sources: [{ type: "folder", path: "/home/me/outpost/docs" }] });
+  });
+
+  it("says when a name is over the server's limit, and does not send it", async () => {
+    let posted = false;
+    fakeFetch({
+      "/api/datasets": { body: [] },
+      "/api/system": { body: { network: false, roots: [] } },
+      "/api/source/dataset_reader": { body: excerpt },
+      "/api/datasets/default-source": { body: { path: "/home/me/outpost/docs", exists: true } },
+      "/api/source/dataset_split": { body: excerpt },
+      "POST /api/datasets": () => { posted = true; return { body: dataset() }; },
+    });
+    renderAt("/datasets");
+    await userEvent.click(await screen.findByRole("button", { name: "New dataset" }));
+    await screen.findByDisplayValue("/home/me/outpost/docs");
+    const name = screen.getByRole("textbox", { name: "Name" });
+    fireEvent.change(name, { target: { value: "a".repeat(101) } });
+    expect(await screen.findByText(/Shorten it by 1 character: the server takes up to 100 characters/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Add source" }));
+    await userEvent.click(screen.getByRole("button", { name: "Make dataset" }));
+    expect(posted).toBe(false);
+    fireEvent.change(name, { target: { value: "a".repeat(100) } });
+    await waitFor(() => expect(screen.queryByText(/Shorten it by/)).not.toBeInTheDocument());
   });
 
   it("says how to get the default folder when it is missing, and can use the built-in sample", async () => {

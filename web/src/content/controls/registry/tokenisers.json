@@ -97,7 +97,7 @@
    "down": "Shorter text gives fewer pieces; an empty box sends nothing.",
    "defaultValue": "The first plain sentence of the dataset's preview, or \"The quick brown fox jumps over the lazy dog.\"",
    "defaultWhy": "The code says it is there \"so it is never blank\", and uses the fixed sentence when the dataset is private, unusable or has no sentence to offer (web/src/features/tokenisers/sampleText.ts, TokeniserDetail.tsx).",
-   "range": "Any text; nothing is refused. Typing never refits the tokeniser and never asks a model for anything.",
+   "range": "Up to 65,536 UTF-8 bytes; the count below the box is in bytes. Longer text is not sent: the box says by how much it is over and shows no tokens, and the server refuses it too (TOKENISER_TEXT in server/modellab/text_limits.py). Typing never refits the tokeniser and never asks a model for anything.",
    "term": "Tokeniser",
    "measured": {
     "live": "The characters, tokens and characters per token for your text"

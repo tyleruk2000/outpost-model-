@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api, ApiError } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { RunInfo, RunMetrics } from "../../api/types";
+import { useLimits } from "../../api/limits";
 import { Explained } from "../../components/ControlHelp";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
@@ -15,7 +16,6 @@ import { TrainingLessonEvidence } from "./TrainingLessonEvidence";
 import type { LessonComparison } from "./trainingLessonModel";
 import "../train/trainingLesson.css";
 
-const PROMPT_LIMIT = 1024;
 const planned = [0, 12, 24];
 
 type Selection = { earlier: number; later: number | null; locked: boolean };
@@ -64,7 +64,10 @@ export function TrainingLessonResult({ run, metrics }: { run: RunInfo; metrics: 
   const invalidOrder = later !== null && earlier >= later;
   const [draft, setDraft] = useState("");
   const bytes = new TextEncoder().encode(draft).byteLength;
-  const tooLong = bytes > PROMPT_LIMIT;
+  // The server's limit (`GET /api/limits`, `text_limits.TRAINING_LESSON_PROMPT`); unknown while it loads.
+  const promptLimits = useLimits();
+  const promptLimit = promptLimits.data?.text.training_lesson_prompt.bytes;
+  const tooLong = promptLimit === undefined || bytes > promptLimit;
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const request = useRef<AbortController | null>(null);
   const compareButton = useRef<HTMLButtonElement>(null);
@@ -220,7 +223,8 @@ export function TrainingLessonResult({ run, metrics }: { run: RunInfo; metrics: 
             onChange={event => { clear(); setDraft(event.target.value); }} />
         </label>}
       </Explained>
-      <p id={helpId} className="field__help">{bytes} of {PROMPT_LIMIT} bytes. {tooLong ? "Shorten the text to compare." : "Try the phrase you chose before training. Spaces count and some characters take several bytes."}</p>
+      <p id={helpId} className="field__help">{promptLimit === undefined ? (promptLimits.isError ? "The server's limit for this text could not be read; reload the page to compare." : "Reading the server's limit for this text…")
+        : <>{bytes} of {promptLimit} bytes. </>}{promptLimit === undefined ? null : tooLong ? "Shorten the text to compare." : "Try the phrase you chose before training. Spaces count and some characters take several bytes."}</p>
       {consent.notice}
       <div className="training-lesson__actions">
         <Explained action="runs.lesson.compare">

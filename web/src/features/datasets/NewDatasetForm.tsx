@@ -2,9 +2,12 @@ import { ControlHelp, Explained, useExplained } from "../../components/ControlHe
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
+import { useLimits } from "../../api/limits";
 import type { DatasetInfo, DatasetProcessor as Processor, DatasetProcessors, DatasetSource, NewDataset } from "../../api/types";
 import { ExplainPanel } from "../../components/ExplainPanel";
+import { describedBy } from "../../components/GenerationSettings";
 import { ErrorState } from "../../components/StateViews";
+import { fitsTextLimit, TextLimitNote } from "../../components/TextLimitNote";
 import { cleaningFrom, DatasetCleaning } from "./DatasetCleaning";
 import { DatasetProcessor, datasetProcessorsQuery, sparkSetupIssue, sparkSourceIssue } from "./DatasetProcessor";
 import { validateHubSource } from "./HubSource";
@@ -73,6 +76,10 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
   const missing = !entries.length
     ? (name.trim() ? "Add a source." : "Enter a dataset name and add a source.")
     : (name.trim() ? "" : "Enter a dataset name.");
+  // The server's limit on a name (`GET /api/limits`); the server checks it too.
+  const nameLimit = useLimits().data?.text.dataset_name;
+  const nameLimitId = useId();
+  const nameOver = nameLimit !== undefined && !fitsTextLimit(name.trim(), nameLimit);
   const [lastAction, setLastAction] = useState("");
   const removeHelp = useExplained("datasets.new.remove_source", "action");
   const create = useMutation({
@@ -96,7 +103,7 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
   });
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (missing || blockedSpark || create.isPending || importPending) return;
+    if (missing || nameOver || blockedSpark || create.isPending || importPending) return;
     const form = new FormData(event.currentTarget);
     const cleaning = cleaningFrom(form);
     create.mutate({ name: name.trim(), sources, ...(processor === "spark" ? { processor } : {}),
@@ -124,7 +131,9 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
         <Explained id="datasets.new.name">
           {control => <div className="field"><span className="field__label"><label htmlFor={nameId}>Name</label> (required)</span>
             <input {...control} className="field__input" id={nameId} type="text" value={name} placeholder="Enter a dataset name" required
-              onChange={event => setName(event.target.value)} /></div>}
+              aria-invalid={nameOver || undefined} aria-describedby={describedBy(control, nameLimit && nameLimitId)}
+              onChange={event => setName(event.target.value)} />
+            {nameLimit && <TextLimitNote id={nameLimitId} text={name.trim()} limit={nameLimit} />}</div>}
         </Explained>
         <h3>Sources in reading order</h3>
         <p className="field__help">You can mix your files, pasted text and Hugging Face sources in this list. Switching source tabs keeps what you have added. The lab combines the selected text; it does not balance the amount from each source.</p>

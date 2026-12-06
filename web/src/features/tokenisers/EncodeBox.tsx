@@ -6,9 +6,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState, type Ref } from "react";
 import { Link } from "react-router";
+import { useLimits } from "../../api/limits";
 import type { TokeniserInfo } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
 import { charCount, formatCount, formatRatio } from "../../components/format";
+import { describedBy } from "../../components/GenerationSettings";
+import { fitsTextLimit, TextLimitNote } from "../../components/TextLimitNote";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, type TokenMark, TokenStrip } from "../../components/TokenStrip";
 import { encodeQuery, originEncodeQuery, type Encoded, type RevisionEncoded } from "./queries";
@@ -51,13 +54,18 @@ export interface EncodeBoxProps {
 
 export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef, starterLabel, origin }: EncodeBoxProps) {
   const boxId = useId();
+  // The server takes at most this many bytes (`GET /api/limits`): longer text is not sent.
+  const limits = useLimits();
+  const textLimit = limits.data?.text.tokeniser_text;
+  const sendable = (value: string) => textLimit !== undefined && fitsTextLimit(value, textLimit);
   const encoded = useQuery<Encoded>(origin
-    ? { ...originEncodeQuery(tokeniser.id, text, boxId, origin.read), enabled: text === settledText && text !== "", placeholderData: keepPreviousData }
-    : { ...encodeQuery(tokeniser.id, settledText), enabled: settledText !== "", placeholderData: keepPreviousData });
+    ? { ...originEncodeQuery(tokeniser.id, text, boxId, origin.read), enabled: text === settledText && text !== "" && sendable(text), placeholderData: keepPreviousData }
+    : { ...encodeQuery(tokeniser.id, settledText), enabled: settledText !== "" && sendable(settledText), placeholderData: keepPreviousData });
   // The chosen token belongs to the text it was chosen in: once the answer for new text
   // arrives, index i would be a different token, so the choice lapses.
   const [selection, setSelection] = useState<{ text: string; index: number } | null>(null);
-  const data = settledText === "" ? undefined : encoded.data;
+  const asked = origin ? text : settledText;
+  const data = settledText === "" || !sendable(asked) ? undefined : encoded.data;
   // Still showing the answer for earlier text: typing has not paused, or the new answer is on its way.
   const updating = data !== undefined && (text !== data.text || encoded.isPlaceholderData);
   const ownPick = origin?.selection?.encoded === data ? origin?.selection : undefined;
@@ -75,7 +83,10 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
   const chars = data ? charCount(data.text) : 0;
 
   let result;
-  if ((origin ? text : settledText) === "") result = <p className="section__note">Type some text to see its tokens.</p>;
+  if (asked === "") result = <p className="section__note">Type some text to see its tokens.</p>;
+  else if (limits.isError) result = <ErrorState error={limits.error} retry={() => void limits.refetch()} />;
+  else if (!textLimit) result = <Loading label="Reading the server's limits" />;
+  else if (!sendable(asked)) result = <p className="section__note">This text is longer than the server takes, so it has not been sent. Shorten it to see its tokens.</p>;
   else if (encoded.isError) result = <ErrorState error={encoded.error} retry={() => void encoded.refetch()} />;
   else if (!data) result = <Loading label="Cutting the text into tokens" />;
   else
@@ -162,7 +173,7 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
       <p className="section__note">Try “hello heloo”. Compare the two spellings and look for the space. Choose a piece to see its ID. Identical pieces share an ID.</p>
       </>}
       <Explained id="tokenisers.detail.text" live={data ? <p>{formatCount(chars)} characters became {formatCount(tokens.length)} tokens{tokens.length > 0 ? `, ${formatRatio(chars / tokens.length)} characters per token` : ""}, measured on this computer for the text in the box.</p> : undefined}>
-      {control => <label className="field">
+      {control => <><label className="field">
         <span className="field__label">Text to tokenise</span>
         <textarea
           {...control}
@@ -171,9 +182,11 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
           value={text}
           rows={3}
           spellCheck={false}
+          aria-describedby={describedBy(control, textLimit && `${boxId}-limit`)}
           onChange={(event) => onTextChange(event.target.value)}
         />
-      </label>}
+      </label>
+      {textLimit && <TextLimitNote id={`${boxId}-limit`} text={text} limit={textLimit} />}</>}
       </Explained>
       {result}
     </section>

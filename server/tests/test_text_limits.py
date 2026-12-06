@@ -60,3 +60,33 @@ def test_the_gpt2_comparison_prompt_limit_is_the_locked_contract_s_own():
 def test_a_prompt_at_the_byte_limit_is_within_it(text):
     assert text_limits.within_bytes(text, text_limits.PROMPT.bytes)
     assert not text_limits.within_bytes(text + "a", text_limits.PROMPT.bytes)
+
+
+def test_the_tokeniser_encode_route_takes_at_most_its_advertised_bytes(lab, tmp_path):
+    from test_tokenisers_char import dataset_of
+    dataset_id = dataset_of(lab, tmp_path, "ab" * 50)
+    tokeniser = lab.client.post("/api/tokenisers", json={"dataset_id": dataset_id, "type": "char", "vocab_size": None}).json()
+    limit = lab.client.get("/api/limits").json()["text"]["tokeniser_text"]
+    assert limit == {"bytes": text_limits.TOKENISER_TEXT.bytes, "characters": None} and limit["bytes"] == 64 * 1024
+    path = f"/api/tokenisers/{tokeniser['id']}/encode"
+    at = KANA * (limit["bytes"] // 3) + "a" * (limit["bytes"] % 3)
+    assert lab.client.post(path, json={"text": at}).status_code == 200
+    over = lab.client.post(path, json={"text": at + "a"})
+    assert over.status_code == 422 and over.json()["error"]["code"] == "invalid_request"
+
+
+def test_a_dataset_name_has_an_advertised_maximum(lab):
+    limit = lab.client.get("/api/limits").json()["text"]["dataset_name"]
+    assert limit == {"bytes": text_limits.DATASET_NAME.bytes, "characters": text_limits.DATASET_NAME.characters}
+    from modellab.datasets.routes import NewDataset
+    assert NewDataset(name=EMOJI * limit["characters"]).name
+    with pytest.raises(ValidationError):
+        NewDataset(name="a" * (limit["characters"] + 1))
+    over = lab.client.post("/api/datasets", json={"name": "a" * (limit["characters"] + 1)})
+    assert over.status_code == 422
+
+
+def test_the_training_lesson_prompt_limit_is_the_shared_one():
+    from modellab.inspect import training_lesson
+    assert training_lesson.MAX_PROMPT_BYTES == text_limits.TRAINING_LESSON_PROMPT.bytes == 1024
+    assert text_limits.advertised()["training_lesson_prompt"] == {"bytes": 1024, "characters": None}

@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query, Request, Response
 from modellab.retention_host import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_validator
 
 from modellab.config import REPO_ROOT
 from modellab.datasets import hub, notes_snapshots, one_format, outpost_mcp_routes, pages, pipeline, search, spark
@@ -25,6 +25,7 @@ from modellab.datasets.store import (
 )
 from modellab.datasets.uploads import receive_upload
 from modellab.errors import LabError
+from modellab.text_limits import DATASET_NAME, within_bytes
 
 router = APIRouter()
 router.include_router(outpost_mcp_routes.router)
@@ -34,11 +35,19 @@ router.include_router(one_format.router)
 DEFAULT_SOURCE = REPO_ROOT.parent / "outpost" / "docs"
 
 
+def _dataset_name(name: str) -> str:
+    if not within_bytes(name, DATASET_NAME.bytes):
+        raise ValueError(f"Keep the name to {DATASET_NAME.bytes} UTF-8 bytes.")
+    return name
+
+
 class NewDataset(BaseModel):
     """A dataset to make: from `sources` in order, or (the older form) from the folder
     `source_dir`, or the built-in sample when neither is given."""
 
-    name: str = Field(min_length=1)
+    # At most DATASET_NAME (`text_limits.py`): its characters, and its bytes.
+    name: Annotated[str, Field(min_length=1, max_length=DATASET_NAME.characters),
+                    AfterValidator(_dataset_name)]
     sources: list[Source] | None = Field(default=None, min_length=1)
     source_dir: str | None = None
     private: bool = Field(default=False, strict=True)

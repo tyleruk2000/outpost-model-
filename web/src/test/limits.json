@@ -172,6 +172,18 @@
   "embeddings_lookup": {
    "bytes": 128,
    "characters": null
+  },
+  "tokeniser_text": {
+   "bytes": 65536,
+   "characters": null
+  },
+  "dataset_name": {
+   "bytes": 400,
+   "characters": 100
+  },
+  "training_lesson_prompt": {
+   "bytes": 1024,
+   "characters": null
   }
  }
 }

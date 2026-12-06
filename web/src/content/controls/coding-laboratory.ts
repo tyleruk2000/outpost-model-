@@ -84,7 +84,7 @@ export const codingLaboratoryControls = {
     down: "An earlier line, down to line 1.",
     defaultValue: "1",
     defaultWhy: `${NO_REASON}`,
-    range: "A whole number from 1 to the number of lines in the editor, and at most 32 breakpoints; the page refuses anything else (\"Choose a line inside this file.\", \"Use up to 32 breakpoints.\"). A line with no Python statement (blank, a comment) is accepted here but makes Debug stop with \"Line N has no executable Python statement.\" A breakpoint on the empty line after a final line break is accepted here but refused by the runner (\"Check the session, source and breakpoints.\"). Editing the code clears every breakpoint.",
+    range: "A whole number from 1 to the number of lines in the editor, and at most 32 breakpoints; the page refuses anything else (\"Choose a line inside this file.\", \"Use up to 32 breakpoints.\"). A line with no Python statement (blank, a comment) is accepted here but makes Debug stop with \"Line N has no executable Python statement.\" Lines are counted as the runner counts them (Python's splitlines), so the empty line after a final line break is not a line and is refused here. Editing the code clears every breakpoint.",
     term: "Breakpoint",
     notMeasured: "A position in the file, not an amount.",
     source: "web/src/features/coding-laboratory/CodingLaboratory.tsx toggle; server/modellab/coding_laboratory/commands.py fields; runtime/coding-laboratory/worker.py main",

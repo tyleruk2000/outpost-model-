@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -330,6 +330,32 @@ describe("Tokeniser detail", () => {
     expect(screen.getByText(/characters per token/)).toHaveTextContent("4 characters · 4 tokens · 1.00 characters per token · 1 unknown");
     // The counts are announced as they change.
     expect(screen.getByText(/characters per token/)).toHaveAttribute("aria-live", "polite");
+  });
+
+  it("does not send text over the server's byte limit, and says by how much it is over", async () => {
+    const encodeBodies: string[] = [];
+    fakeFetch({
+      ...excerpts,
+      "/api/tokenisers/cccccccccccc": { body: tokeniser() },
+      "/api/datasets/dddddddddddd": { body: dataset },
+      "/api/tokenisers/cccccccccccc/vocab?with_revision=true": { body: { revision: "saved", tokens: [{ id: 0, text: "�" }] } },
+      "/api/tokenisers/cccccccccccc/merges?with_revision=true": { body: { revision: "saved", merges: [] } },
+      "POST /api/tokenisers/cccccccccccc/encode?with_revision=true": (init) => {
+        const { text } = JSON.parse(String(init?.body)) as { text: string };
+        encodeBodies.push(text);
+        return { body: { revision: "saved", tokens: [], unknown: [] } };
+      },
+    });
+    renderAt("/tokenisers/cccccccccccc");
+    const box = await screen.findByRole("textbox", { name: "Text to tokenise" });
+    await waitFor(() => expect(encodeBodies.length).toBeGreaterThan(0));
+    const sent = encodeBodies.length;
+    // 21,846 three-byte characters: 65,538 bytes, two over the 65,536 the server takes.
+    fireEvent.change(box, { target: { value: "あ".repeat(21_846) } });
+    expect(await screen.findByText(/Shorten it by 2 bytes: the server takes up to 65,536 bytes/)).toBeVisible();
+    expect(box).toHaveAccessibleDescription(/65,538 of 65,536 bytes/);
+    await new Promise(resolve => setTimeout(resolve, 600));
+    expect(encodeBodies).toHaveLength(sent);
   });
 
   it("lets a choice lapse when the text's new tokens arrive, and says it is updating meanwhile", async () => {

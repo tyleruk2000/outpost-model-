@@ -17,13 +17,14 @@ from modellab.errors import LabError
 from modellab.kinds.gpt_kind import GPTAdapter, checkpoint_changed, load_verified_gpt
 from modellab.model.gpt import PRESETS
 from modellab.model.sampling import Candidate, adjust, candidates
+from modellab.text_limits import TRAINING_LESSON_PROMPT
 from modellab.tokenisers.bpe import MAX_VOCAB_SIZE
 from modellab.tokenisers.prompt import prompt_ids
 from modellab.training.lesson import OBSERVATION_VERSION, is_training_lesson, lesson_evaluation_recipe
 from modellab.training.loop import SAMPLE_SEED, SAMPLE_TEMPERATURE, SAMPLE_TOKENS, step_file_version
 from modellab.training.runs import RunInfo, RunStore, require_full_checkpoint
 
-MAX_PROMPT_BYTES = 1024
+MAX_PROMPT_BYTES = TRAINING_LESSON_PROMPT.bytes
 # A full Tiny checkpoint holds weights and AdamW's averages. At the supported
 # vocabulary ceiling these fit with room for the tokeniser and save metadata.
 MAX_CHECKPOINT_BYTES = 16 * 1024 * 1024
