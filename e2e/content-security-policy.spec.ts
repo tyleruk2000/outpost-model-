@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { type AddressInfo } from "node:net";
 import { createServer } from "node:http";
 import { type APIRequestContext, type APIResponse, type Page, expect, test } from "@playwright/test";
@@ -78,6 +79,47 @@ test("no screen reports a Content-Security-Policy violation", async ({ page, req
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(menu).toBeFocused();
   expect(violations, "after the phone menu").toEqual([]);
+});
+
+test("the chat lesson's export section and its import preview report no violation", async ({ page, baseURL }) => {
+  // A saved chat lesson run needs the Qwen bundle, so, as in chat-tuning-export.spec.ts,
+  // the run's reads are the web tests' recorded replies and the export status is the one
+  // the server returned for a real export. Preview is answered here; Import is never sent.
+  const read = (name: string) => JSON.parse(readFileSync(new URL(`../web/src/features/tuning/${name}`, import.meta.url), "utf-8"));
+  const f = read("contractExamples.test.json"), real = read("exportStatus.test.json");
+  const id: string = f.run_evidence.run_id;
+  const exportPath = `/api/chat-tuning/runs/${id}/steps/1/export`;
+  const answers: Record<string, unknown> = {
+    [`/api/chat-tuning/runs/${id}`]: { ...f.run_evidence, saved_steps: [0, 1] },
+    [`/api/chat-tuning/runs/${id}/steps/1`]: f.step_evidence,
+    [`/api/chat-tuning/runs/${id}/comparison`]: f.comparison_pending,
+    [`/api/runs/${id}`]: { id, kind: "chat_tuning", status: "finished", step: 12, checkpoints: [0, 1], config: {}, snapshots: [], error: null },
+    [exportPath]: { ...real, step: 1 },
+  };
+  const plan = { name: real.ollama.name, exists: false, host: "127.0.0.1:11434", gguf: "/x/merged-f16.gguf", bytes: 1198182240,
+    sha256: real.convert.files["merged-f16.gguf"].sha256, remove: "ollama rm " + real.ollama.name, modelfile: "FROM ../gguf/merged-f16.gguf\n" };
+  const writes: string[] = [];
+  await page.route("**/api/**", async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== new URL(baseURL!).origin) return route.abort();
+    if (route.request().method() === "POST") {
+      writes.push(url.pathname);
+      return url.pathname === exportPath + "/ollama-preview" ? route.fulfill({ json: plan }) : route.abort();
+    }
+    return url.pathname in answers ? route.fulfill({ json: answers[url.pathname] }) : route.continue();
+  });
+  const violations = await watch(page);
+  const response = await page.goto(`/train/chat-tuning?run=${id}&step=1`);
+  expect(response?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+  const section = page.getByRole("region", { name: "Export step 1 to Ollama" });
+  await expect(section.getByText("Verified for Ollama.")).toBeVisible();
+  await section.getByRole("button", { name: "Preview import", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Import preview" })).toBeVisible();
+  await page.getByRole("region", { name: "Import preview" }).getByText("The Modelfile it will use").click();
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+  await page.waitForTimeout(300);
+  expect(violations).toEqual([]);
+  expect(writes).toEqual([exportPath + "/ollama-preview"]);
 });
 
 test("a page on another site cannot show the lab in a frame", async ({ page, baseURL }) => {
