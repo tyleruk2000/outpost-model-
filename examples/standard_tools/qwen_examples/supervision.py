@@ -11,7 +11,9 @@ durable launch marker (nothing fallible after it); Popen under ``sandbox-exec`` 
 pinned interpreter in isolated mode; retain the process group and creation time;
 start the watchdog; send ``probe`` and require the sandbox's refusals.
 
-Teardown (``finish``) reaps only our own unreaped child, joins the watchdog,
+Teardown (``finish``) waits for our own child's exit without collecting it,
+SIGKILLs its process group and every descendant the watchdog saw, collects it
+only once none is alive, joins the watchdog,
 closes the pipes, releases the lock and checks no descendant still holds it,
 checks the sentinel was not changed, and only then writes the supervisor
 receipt. A marker followed by no Popen call settles as ``marked_without_popen``.
@@ -73,6 +75,7 @@ SENTINEL = 'outside-sentinel'
 SENTINEL_BYTES = b'own-Qwen preparation boundary sentinel\n'
 REAP_SECONDS = 2.0
 JOIN_SECONDS = 3.0
+MAX_DESCENDANTS = 256
 MAX_STDERR = 65536
 FD_ROLES = ('startup', 'job', 'input', 'output', 'model', 'native_lock')
 
@@ -227,6 +230,9 @@ class NativeSupervisor:
         self.cleanup_failed = False
         self.samples = 0
         self.peak_rss = 0
+        # (pid, creation time) of every descendant the watchdog has seen, so a
+        # descendant that left the process group can still be signalled.
+        self.descendants = set()
         self._state = threading.RLock()
         self._lifecycle = threading.RLock()
         self._command = threading.Lock()
@@ -462,15 +468,33 @@ class NativeSupervisor:
         if psutil.virtual_memory().available < self.policy['parent_available_stop_below_bytes']:
             raise RuntimeError('parent_memory_pressure')
         with self._lifecycle:
-            if self.process.poll() is not None:
+            if self.reaped:
+                return
+            # Observe the exit without collecting it: while the child stays
+            # uncollected its PID and process-group ID cannot be reused.
+            exited = self._exited()
+            try:
+                process = psutil.Process(self.process.pid)
+                children = process.children(recursive=True)
+            except psutil.NoSuchProcess:
+                children = []
+            seen = set()
+            for descendant in children:
+                try:
+                    seen.add((descendant.pid, descendant.create_time()))
+                except psutil.NoSuchProcess:
+                    pass
+            self.descendants |= seen
+            if len(self.descendants) > MAX_DESCENDANTS:
+                raise RuntimeError('too_many_descendants')
+            if exited:
                 with self._state:
                     if not self.close_acknowledged:
                         raise RuntimeError('native_exit_before_close')
                 return
             try:
-                process = psutil.Process(self.process.pid)
                 rss = process.memory_info().rss
-                for descendant in process.children(recursive=True):
+                for descendant in children:
                     try:
                         rss += descendant.memory_info().rss
                     except psutil.NoSuchProcess:
@@ -488,21 +512,69 @@ class NativeSupervisor:
             if self.failure is None:
                 self.failure = type(error).__name__
 
+    def _exited(self):
+        """Whether our child has exited, without collecting it (WNOWAIT)."""
+        if self.reaped or self.process.returncode is not None:
+            return True
+        try:
+            result = os.waitid(os.P_PID, self.process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+        except ChildProcessError:
+            return True
+        return result is not None
+
     def _kill(self):
-        """Signal only our own unreaped child's process group."""
+        """SIGKILL our own uncollected child's process group and every
+        descendant the watchdog has seen, even after the child itself exited.
+
+        The child leads its own session (start_new_session), so its group ID is
+        its PID; a session leader cannot change group, and while the child is
+        uncollected neither number can be reused. A zombie leader still lets
+        the signal reach the rest of its group.
+        """
         with self._lifecycle:
             process = self.process
-            if process is None or process.returncode is not None or process.poll() is not None:
+            if process is None or self.reaped or process.returncode is not None:
                 return
-            # Unreaped, so the PID (and the group it leads) cannot be reused yet.
             try:
                 if self.creation_time is not None and psutil.Process(process.pid).create_time() != self.creation_time:
                     return
-                if os.getpgid(process.pid) != process.pid:
-                    return
-                os.killpg(process.pid, signal.SIGKILL)
-            except (ProcessLookupError, psutil.NoSuchProcess):
+            except psutil.NoSuchProcess:
                 pass
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                # Nothing left but the uncollected leader; _group_alive confirms.
+                pass
+            self._kill_descendants()
+
+    def _kill_descendants(self):
+        for pid, created in sorted(self.descendants):
+            try:
+                found = psutil.Process(pid)
+                if found.create_time() == created and found.status() != psutil.STATUS_ZOMBIE:
+                    found.kill()
+            except psutil.NoSuchProcess:
+                pass
+
+    def _group_alive(self):
+        """Any live process still in our group, or any seen descendant alive."""
+        leader = self.process.pid
+        for pid in psutil.pids():
+            if pid == leader:
+                continue
+            try:
+                if os.getpgid(pid) == leader and psutil.Process(pid).status() != psutil.STATUS_ZOMBIE:
+                    return True
+            except (ProcessLookupError, PermissionError, psutil.NoSuchProcess):
+                continue
+        for pid, created in self.descendants:
+            try:
+                found = psutil.Process(pid)
+                if found.create_time() == created and found.status() != psutil.STATUS_ZOMBIE:
+                    return True
+            except psutil.NoSuchProcess:
+                continue
+        return False
 
     # Teardown ---------------------------------------------------------------
 
@@ -552,11 +624,24 @@ class NativeSupervisor:
                         acknowledged = self.close_acknowledged and self.failure is None
                     if not acknowledged:
                         self._kill()
-                    try:
-                        self.process.wait(timeout=REAP_SECONDS)
-                    except subprocess.TimeoutExpired:
+                    deadline = time.monotonic() + REAP_SECONDS
+                    while not self._exited():
+                        if time.monotonic() >= deadline:
+                            self._kill()
+                            return False
+                        time.sleep(0.02)
+                    # The child has exited but is not collected, so its group
+                    # is still ours: signal it on every path, then collect only
+                    # once nothing in the group or seen below it is alive.
+                    deadline = time.monotonic() + REAP_SECONDS
+                    while True:
                         self._kill()
-                        return False
+                        if not self._group_alive():
+                            break
+                        if time.monotonic() >= deadline:
+                            return False
+                        time.sleep(0.02)
+                    self.process.wait(timeout=REAP_SECONDS)
                     self.reaped = True
             self.watch_stop.set()
             if not self.watchdog_joined:

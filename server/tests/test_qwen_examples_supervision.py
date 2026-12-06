@@ -127,6 +127,19 @@ def close(self):
             os.setsid()
             time.sleep(1.5)
             os._exit(0)
+    if variant in ('linger', 'escape'):
+        if os.fork() == 0:
+            if variant == 'escape':
+                os.setsid()
+            # Give up the inherited lock and every other descriptor: only the
+            # process group (or the watchdog's sampling) can still find it.
+            with open(os.path.join(os.environ['TMPDIR'], variant + '.pid'), 'w') as out:
+                out.write(str(os.getpid()))
+            os.closerange(3, 65536)
+            time.sleep(30)
+            os._exit(0)
+        if variant == 'escape':
+            time.sleep(0.6)
     return result
 def probe(self):
     if variant == 'bad-probe':
@@ -284,6 +297,10 @@ def test_whole_attempt_deadline_kills_the_owned_group(service, tmp_path, monkeyp
 def test_descendant_holding_the_inherited_lock_delays_settlement(service, tmp_path, monkeypatch):
     with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'grandchild')) as job:
         native = process.open_preparation(job.child, job.execution, job.files)
+        # Whether or not the watchdog happened to see this short-lived
+        # descendant, it is not killed here: the inherited lock it holds (or,
+        # once seen, its being alive) must delay settlement until it exits.
+        native.backend._kill_descendants = lambda: None
         native.run()
         with pytest.raises(CleanupUnconfirmed):
             native.finish_after_launch()
@@ -478,3 +495,62 @@ def test_settled_real_child_is_archived_without_its_staged_copies(service, tmp_p
     monkeypatch.setattr(co, '_Budget', Counting)
     assert_jobs_settled(service.data_dir)
     assert seen['budget'].entries == 0
+
+
+def _stray(job, variant):
+    import psutil
+    path = Path(job.files.path) / 'cache' / (variant + '.pid')
+    for _ in range(100):
+        if path.is_file() and path.read_text():
+            break
+        time.sleep(0.02)
+    pid = int(path.read_text())
+    return psutil.Process(pid)
+
+
+def _gone(process):
+    import psutil
+    try:
+        return process.status() == psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return True
+
+
+@pytest.mark.parametrize('variant', ['linger', 'escape'])
+@needs_macos_sandbox
+def test_descendants_are_killed_before_the_child_is_collected(service, tmp_path, monkeypatch, variant):
+    """Review S1: the watchdog collected the child's exit, so the group was
+    never signalled. A grandchild that stays in the group without the lock, or
+    one that leaves it with setsid() while the watchdog watches, is now killed
+    before the child is collected and settlement waits until it has gone."""
+    stray = None
+    try:
+        with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, variant)) as job:
+            native = process.open_preparation(job.child, job.execution, job.files)
+            native.run()
+            stray = _stray(job, variant)
+            assert not _gone(stray)
+            settle(job, native)
+            assert job.child.successful
+            for _ in range(50):
+                if _gone(stray):
+                    break
+                time.sleep(0.02)
+            assert _gone(stray)
+        assert_jobs_settled(service.data_dir)
+    finally:
+        if stray is not None and not _gone(stray):
+            stray.kill()
+
+
+@needs_macos_sandbox
+def test_watchdog_does_not_collect_the_childs_exit(service, tmp_path, monkeypatch):
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'exit-early')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        with pytest.raises(ValueError, match='worker_failed'):
+            native.run()
+        time.sleep(0.4)
+        # Several watchdog samples later the exit is still uncollected.
+        assert native.backend.process.returncode is None and not native.backend.reaped
+        settle(job, native)
+        assert job.child.terminal['return_code'] == 3
