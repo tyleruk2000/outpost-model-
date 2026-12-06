@@ -14,6 +14,7 @@ const guideLabels = {
   explore: "Read how to explore one checkpoint",
   chat: "Read how Chat generates a reply",
   map: "Read the application stack guide",
+  patterns: "Read the engineering patterns guide",
   downloads: "Read the downloads and tasks guide",
   storage: "Read the storage and training time guide",
   resources: "Read about the tools by topic",

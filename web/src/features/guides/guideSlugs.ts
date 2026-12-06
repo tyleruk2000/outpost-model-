@@ -18,6 +18,7 @@ export const guideForScreen = {
   downloads: guideHref("docs/downloads-and-tasks.md"),
   storage: guideHref("docs/storage-and-timing.md"),
   map: guideHref("docs/the-stack.md"),
+  patterns: guideHref("docs/engineering-patterns.md"),
   resources: guideHref("docs/resources.md"),
   guides: "/guides",
 } as const;

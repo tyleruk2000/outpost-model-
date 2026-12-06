@@ -1,14 +1,32 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
 import { layers, modelsLayer } from "./layers";
+import { PatternsView } from "./PatternsView";
 import "./map.css";
 
+const VIEWS = [["stack", "Application layers", "/map"], ["patterns", "Engineering patterns", "/map?view=patterns"]] as const;
+
 export function MapScreen() {
+  const [params] = useSearchParams();
+  const view = params.get("view") === "patterns" ? "patterns" : "stack";
+  return (
+    <Page title="Map" guide={view === "patterns" ? "patterns" : "map"} lede={view === "patterns"
+      ? "The ideas AI systems are commonly built from, and what this lab does with each: runs here, explained only, or not in the lab yet."
+      : "A chat app is more than its model. Each block shows one part’s responsibility, from the browser at the top to the model at the bottom. The check mark shows which part you are reading. This drawing describes the application’s structure."}>
+      <nav className="map-views" aria-label="Map views">
+        {VIEWS.map(([id, label, to]) => <Link key={id} className="button" to={to} aria-current={view === id ? "page" : undefined}>{label}</Link>)}
+      </nav>
+      {view === "patterns" ? <><PatternsView /><ExplainPanel topic="engineering_patterns" /></> : <StackView />}
+    </Page>
+  );
+}
+
+function StackView() {
   const [selected, select] = useState(modelsLayer);
   return (
-    <Page title="Map" guide="map" lede="A chat app is more than its model. Each block shows one part’s responsibility, from the browser at the top to the model at the bottom. The check mark shows which part you are reading. This drawing describes the application’s structure.">
+    <>
       <div className="stack-map">
         <svg className="stack-map__diagram" viewBox="0 0 320 288" role="group" aria-label="Application layers">
           {layers.map((layer, index) => (
@@ -52,6 +70,6 @@ export function MapScreen() {
         </section>
       </div>
       <ExplainPanel topic="application_stack" />
-    </Page>
+    </>
   );
 }

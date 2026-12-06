@@ -76,6 +76,15 @@ export const entries: Record<StartTopic, ExplainEntry> = {
     ].join("\n\n"),
     excerpt: "unembed",
   },
+  engineering_patterns: {
+    title: "How to read a pattern’s card",
+    body: [
+      "Each card starts with the idea in plain words and the problem it solves, then its steps, what it costs and what to watch for. Its name outside the lab links to the glossary.",
+      "**Runs here** means a screen in the lab does it. The card links to that screen, says what the screen measures and, where the screen saves its results, shows your latest saved one, read from the same route the screen reads. Nothing is started or downloaded by opening a card. Where nothing is saved yet, the card says which screen would make one.",
+      "**Explained only** means a guide describes it but no screen does it. **Not in the lab yet** means nothing does. A sentence about practice outside the lab always names its source.",
+      "Try choosing **Held-back evaluation** after a training run: the bars compare the run’s latest training loss with its validation loss on text it never trained on.",
+    ].join("\n\n"),
+  },
   resources: {
     title: "Where to look next",
     body: "Choose a topic that matches what you are trying in the lab. Each checked entry suggests something to look for there and explains when the other tool can help. Its date records when someone read the linked page. Opening a link takes you to that tool’s own site.",

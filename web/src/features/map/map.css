@@ -100,3 +100,236 @@
     gap: var(--space-4);
   }
 }
+
+/* The two views of the Map, as links in a row with the shared selected state. */
+.map-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* The Patterns tab. */
+.patterns {
+  display: grid;
+  gap: var(--space-5);
+  min-inline-size: 0;
+}
+
+.patterns__intro,
+.patterns__note {
+  max-inline-size: var(--measure);
+}
+
+.patterns__note {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.patterns-coverage {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.patterns-coverage h2,
+.pattern-card h2 {
+  font-size: var(--text-xl);
+}
+
+.patterns__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.patterns__list {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.patterns__filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.patterns__table th[scope="row"] {
+  font-weight: var(--weight-regular);
+  text-align: start;
+}
+
+.patterns__row-button {
+  display: block;
+  min-block-size: var(--control-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.patterns__row-button[aria-pressed="true"] {
+  color: var(--ink-1);
+  text-decoration: none;
+}
+
+.patterns__row-button[aria-pressed="true"]::before {
+  content: "▸ ";
+  color: var(--accent-ink);
+}
+
+.patterns__table tr:has(.patterns__row-button[aria-pressed="true"]) {
+  background: var(--surface-selected);
+}
+
+.patterns__problem {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.pattern-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.pattern-status__dot {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-radius: var(--radius-round);
+  background: var(--status-idle);
+}
+
+.pattern-status--runs .pattern-status__dot {
+  background: var(--status-ok);
+}
+
+.pattern-status--explained .pattern-status__dot {
+  background: var(--status-info);
+}
+
+.pattern-card {
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  min-inline-size: 0;
+  scroll-margin-block-start: var(--space-5);
+}
+
+.pattern-card h3 {
+  margin-block: var(--space-4) var(--space-1);
+  font-size: var(--text-md);
+}
+
+.pattern-card p {
+  max-inline-size: var(--measure);
+  overflow-wrap: anywhere;
+}
+
+.pattern-card__plain {
+  font-size: var(--text-lg);
+}
+
+.pattern-card__meaning {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.pattern-card__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+/* The steps as boxes joined by arrows; they wrap onto new lines on a narrow screen. */
+.pattern-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0;
+  margin: var(--space-2) 0 0;
+  list-style: none;
+}
+
+.pattern-flow li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pattern-flow__step {
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--line-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-size: var(--text-sm);
+}
+
+.pattern-flow li + li::before {
+  content: "→" / "";
+  color: var(--ink-2);
+}
+
+.pattern-latest {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.pattern-latest__rows {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.pattern-latest__rows div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-block-end: var(--line-width) solid var(--line-1);
+}
+
+.pattern-latest__rows dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pattern-latest__source {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+/* Beside a long list, the card stays in view while the list scrolls. */
+@media (min-width: 58.0625rem) {
+  .pattern-card {
+    position: sticky;
+    inset-block-start: var(--space-5);
+    max-block-size: calc(100vh - 2 * var(--space-5));
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 58rem) {
+  .patterns__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

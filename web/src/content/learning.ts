@@ -72,6 +72,14 @@ export const learningSteps = {
     notice: "In Knowledge-base lab, a question can find passages in a saved snapshot. The passage encoder makes a vector for a question or passage. The GPT looks up a different kind of vector for each token it reads.",
     real: "Build a small flow from question to answer first. Add search, evaluation and permissions as needed. You do not have to train your own model to build the application around it.",
   },
+  patterns: {
+    title: "The ideas AI systems are built from",
+    what: "Real AI systems reuse the same few ideas, called patterns: test on held-back text, look things up before answering, keep work for reuse, measure the wait. This tab lists them and marks what this lab does with each.",
+    example: "Retrieval before generation looks up passages and adds them to the question. Its card links to the Knowledge-base lab, where each answer shows which passages went into the model’s input.",
+    try: "Choose a row to open its card, then follow See it working to the screen where it runs. Use the filter to read the gaps on their own.",
+    notice: "A status says whether the lab does a pattern, not how fully. The lab’s versions are small and run on this computer; each card says how they differ from larger systems.",
+    real: "Before adding a pattern to a system, measure what it costs and what it gains on your own data, as each linked screen does here.",
+  },
   downloads: {
     title: "See where incoming data has got to",
     what: "A download copies data from a remote source to your machine. These tasks track that transfer and related preparation. Downloading data does not train a model.",

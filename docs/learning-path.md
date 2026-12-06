@@ -220,7 +220,7 @@ manual finder, then compare search, cited answers and tool lookups.
 
 **Build it in small stages.** First send one question to an existing local model and display its reply. Then add a fixed passage. Then replace that fixed passage with search results. Add source links and tests for missing evidence. Only then add tool selection, conversation history and comparisons between models. Measure accuracy, response time, memory use and failures throughout.
 
-**What is available here today.** The lab can train, inspect and serve its own small text model. The Outpost URL/MCP chat integration is separate unfinished work. The Map page distinguishes implemented parts from planned ones. Enabling MCP on Outpost alone does not connect this Chat to it.
+**What is available here today.** The lab can train, inspect and serve its own small text model. The Outpost URL/MCP chat integration is separate unfinished work. The Map page distinguishes implemented parts from planned ones. Its [Engineering patterns](http://127.0.0.1:8321/map?view=patterns) tab lists the common patterns these systems are built from (held-back evaluation, retrieval, caching, batching, guardrails and others), marks each as running here, explained only or not in the lab yet, and links to the screen where each one runs. Read [engineering patterns](engineering-patterns.md). Enabling MCP on Outpost alone does not connect this Chat to it.
 
 **Check your understanding.** Does calling an MCP tool change the model’s weights? No. The returned information can be supplied as context for a response; that is not training.
 
