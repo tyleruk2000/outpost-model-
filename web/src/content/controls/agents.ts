@@ -166,7 +166,7 @@ export const agentsControls = {
       ["Prompt chaining", "Three calls in order (list the numbers, write the arithmetic, write the sentence), each checked by a gate in code that can stop the run."],
       ["Routing", "One call names a route; the code sends the question to that route's prompt with only that route's notes."],
       ["Parallel sections", "The three-question task split by the code into its parts; one call per part, sent together; the code joins them."],
-      ["Parallel votes", "The same call three or five times with seeds 100k+1 onwards, sent together; the code takes the number more than half agree on."],
+      ["Parallel votes", "The same call three or five times, each with its own seed (101, 102 and on for repeat 1; 201, 202 and on for repeat 2), sent together; the code takes the number more than half agree on."],
       ["Evaluator and optimiser", "A generator call drafts, an evaluator call approves or gives feedback, for at most the rounds set; the code grades each verdict."],
       ["Human approval point", "One call writes a line, a gate checks it, then the run waits for you before the code writes it to the run's notes.txt."],
     ],
@@ -219,7 +219,7 @@ export const agentsControls = {
   "agents.workflow.fault": {
     kind: "setting",
     label: "Break a step on purpose",
-    short: "Replaces one intermediate output with a wrong one the lab wrote, so you can watch whether the gate or the evaluator catches it; the step is labelled as altered.",
+    short: "Replaces one intermediate output with a wrong one the lab wrote, so you can watch whether the gate or the evaluator catches it; the step is labelled as injected by the lab, here, in the saved run and in the comparison.",
     choices: [
       ["Off", "Every output is the model's own."],
       ["On", "Prompt chaining: call 1's list of numbers is replaced with one where a number is changed. Evaluator and optimiser: the first draft is written by the lab, wrong, and no call is made for it."],

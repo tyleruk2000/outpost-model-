@@ -62,7 +62,10 @@ export function parallelTimes(calls: Call[], prefix: string) {
   const busy = mine.reduce((t, c) => t + (c.ended_ms! - c.started_ms), 0);
   const reported = mine.every(c => c.timings_ns?.prompt_eval_duration != null && c.timings_ns?.eval_duration != null);
   const working = reported ? mine.reduce((t, c) => t + (c.timings_ns!.prompt_eval_duration! + c.timings_ns!.eval_duration!) / 1e6, 0) : null;
-  return { calls: mine.length, span, busy, working, together: working != null && working > span * 1.1 };
+  // Each call's working time lies inside its own request, which lies inside the span; so if the working times
+  // added up exceed the span, at least two of them overlapped. Within a tenth of the span is too close to call.
+  const together = working == null ? null : working > span * 1.1 ? true : working <= span ? false : null;
+  return { calls: mine.length, span, busy, working, together };
 }
 
 function ParallelBars({ times }: { times: NonNullable<ReturnType<typeof parallelTimes>> }) {
@@ -80,7 +83,8 @@ function ParallelBars({ times }: { times: NonNullable<ReturnType<typeof parallel
     </dl>
     <p className="ag-note">{times.working == null ? "Ollama did not report its working time for every call, so whether it computed them at once is not known."
       : times.together ? "Ollama’s working time added up is longer than the whole stage, so it must have computed some calls at the same time."
-        : "Ollama’s working time fits inside the stage, so these numbers do not show Ollama computing the calls at the same time: the lab sent them together, and they may have waited for each other in Ollama’s queue."}
+        : times.together === false ? "Ollama’s working time fits inside the stage, so these numbers do not show Ollama computing the calls at the same time: the lab sent them together, and they may have waited for each other in Ollama’s queue."
+          : "Ollama’s working time added up is only slightly longer than the stage (by less than a tenth), too close to the lab’s own timing to say whether it computed any calls at the same time."}
       {" "}Ollama decides how many requests one model works on at once (its <code>OLLAMA_NUM_PARALLEL</code> setting); the lab does not change it.</p>
   </figure>;
 }
@@ -94,7 +98,7 @@ function StageDetail({ stages, record, onInspect }: { stages: Stage[]; record: R
       <div className="ag-step__head"><h4 id={`ag-stage-${stage.id}`}>{stage.label}</h4>
         <span className={`ag-verdict ag-verdict--${stage.state === "done" ? "ok" : stage.state === "running" ? "warn" : "danger"}`}>
           {stage.state === "running" && record.state === "waiting" ? "Waiting for you" : STATE_WORD[stage.state === "done" ? "done" : stage.state === "running" ? "running" : stage.state === "stopped" ? "stopped" : "failed"]}</span></div>
-      {stage.altered && <p className="note">{stage.altered}</p>}
+      {stage.altered && <p className="note"><strong>Injected by the lab, wrong on purpose.</strong> {stage.altered}</p>}
       {stage.detail && <p className="ag-step__body">{stage.detail}</p>}
       <p className="ag-step__meta">{mine.length ? `${mine.length} model call${mine.length > 1 ? "s" : ""}: read ${formatCount(read)} tokens, wrote ${formatCount(wrote)} (Ollama’s counts)` : "No model call: code only"}
         {stage.started_ms != null && stage.ended_ms != null ? ` · ${ms(stage.ended_ms - stage.started_ms)} on the lab’s clock` : ""}</p>
@@ -156,7 +160,7 @@ function Findings({ record, overview }: { record: RunRecord; overview: Overview 
     </table></TableScroll>}
     {flow.votes && <TableScroll label="Votes"><table className="ag-table"><caption>Each vote’s final number{flow.majority ? `; the majority needs more than ${Math.floor(flow.majority.of / 2)} of ${flow.majority.of}` : ""}</caption>
       <thead><tr><th scope="col">Vote</th><th scope="col">Seed</th><th scope="col">Its number</th><th scope="col">Right on its own?</th></tr></thead>
-      <tbody>{flow.votes.map(v => <tr key={v.index}><th scope="row">{v.index}</th><td className="data-table__num">{record.settings.seed * 100 + v.index}</td>
+      <tbody>{flow.votes.map(v => <tr key={v.index}><th scope="row">{v.index}</th><td className="data-table__num">{v.seed ?? record.settings.seed * 100 + v.index}</td>
         <td className="data-table__num">{v.value ?? "—"}</td><td>{v.passed ? "Right" : "Wrong"}</td></tr>)}</tbody>
     </table></TableScroll>}
     {flow.rounds && flow.rounds.length > 0 && <TableScroll label="Rounds"><table className="ag-table"><caption>The evaluator graded by the code, round by round</caption>
@@ -197,7 +201,8 @@ function WorkflowRun({ record, overview, onInspect, callN }: { record: RunRecord
       <div className="ag-stack">
         <WorkflowDiagram pattern={pattern} record={record} routes={routes} selected={selected} onSelect={choose} />
         <ol className="ag-list ag-note" aria-label="The steps of this run in words">{plan.nodes.map(n => { const s = nodeState(n, record);
-          return <li key={n.id}>{n.label}: {STATE_WORD[s.state]}{s.stages.length > 1 ? ` (${s.stages.length} times)` : ""}</li>; })}</ol>
+          return <li key={n.id}>{n.label}: {STATE_WORD[s.state]}{s.stages.length > 1 ? ` (${s.stages.length} times)` : ""}
+            {s.stages.some(x => x.altered) ? ", with an output injected by the lab, wrong on purpose" : ""}</li>; })}</ol>
       </div>
       <div ref={detail} tabIndex={-1} className="ag-stack ag-flowrun__detail" aria-live="polite" aria-label="The chosen step">
         {chosen && <StageDetail stages={nodeState(chosen, record).stages} record={record} onInspect={onInspect} />}
@@ -221,7 +226,14 @@ function WorkflowRun({ record, overview, onInspect, callN }: { record: RunRecord
   </div>;
 }
 
-interface Row { key: string; kind: RunSummary["kind"]; title: string; model: string; runs: RunSummary[]; passed: number; calls: number; tokens: number; time: number }
+interface Row { key: string; kind: RunSummary["kind"]; title: string; model: string; setup: string; runs: RunSummary[]; passed: number; calls: number; tokens: number; time: number }
+
+/** The settings that change the work, beyond the way and the model: runs that differ in any of them are never pooled. */
+function setupOf(r: RunSummary): string {
+  const s = r.settings;
+  return [`context ${formatCount(s.num_ctx)}`, `${s.budget} calls per role`, s.overflow === "cut" ? "oldest cut" : "too long refused",
+    r.kind === "team" && r.judge_model && r.judge_model !== r.model ? `judge ${r.judge_model}` : ""].filter(Boolean).join(" · ");
+}
 
 /** Finished runs on one task from every tab, one row per kind, pattern, model and setting that changes the work. */
 export function compareRuns(overview: Overview, taskId: string): Row[] {
@@ -231,15 +243,17 @@ export function compareRuns(overview: Overview, taskId: string): Row[] {
   for (const r of overview.runs) {
     if (r.task_id !== taskId || !r.totals || r.state === "running" || r.state === "waiting") continue;
     const extra = r.kind === "workflow" ? `${r.fault ? " (a step broken on purpose)" : ""}${r.pattern === "votes" ? `, ${r.settings.votes} votes` : ""}${r.pattern === "evaluator" ? `, up to ${r.settings.rounds} rounds` : ""}` : "";
-    const key = `${r.kind}|${r.pattern}|${r.model}|${extra}`;
-    const row = rows.get(key) ?? { key, kind: r.kind, title: title(r) + extra, model: r.model, runs: [], passed: 0, calls: 0, tokens: 0, time: 0 };
+    const setup = setupOf(r);
+    const key = `${r.kind}|${r.pattern}|${r.model}|${extra}|${setup}`;
+    const row = rows.get(key) ?? { key, kind: r.kind, title: title(r) + extra, model: r.model, setup, runs: [], passed: 0, calls: 0, tokens: 0, time: 0 };
     row.runs.push(r);
     row.passed += r.passed ? 1 : 0;
     row.calls += r.totals.model_calls; row.tokens += r.totals.prompt_tokens + r.totals.output_tokens; row.time += r.totals.wall_ms;
     rows.set(key, row);
   }
   const order = { workflow: 0, pattern: 1, team: 2 };
-  return [...rows.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.title.localeCompare(b.title) || a.model.localeCompare(b.model));
+  return [...rows.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.title.localeCompare(b.title) || a.model.localeCompare(b.model)
+    || a.setup.localeCompare(b.setup));
 }
 
 const KIND_WORD = { workflow: "Workflow", pattern: "Agent pattern", team: "Orchestrator-workers" };
@@ -252,17 +266,17 @@ function Compare({ overview, taskId, onShow }: { overview: Overview; taskId: str
   const topTokens = Math.max(...rows.map(r => mean(r, r.tokens)), 1);
   return <>
     <VisualReading
-      what={<>Every finished run on this task, from all three tabs, one row per way of doing it and model. Each dot is one run: filled if it passed the code’s check.</>}
+      what={<>Every finished run on this task, from all three tabs, one row per way of doing it, model and settings. Each dot is one run: filled if it passed the code’s check.</>}
       how={<>Compare pass rates first, then what each way cost: model calls, tokens (the bar is the mean, to scale across rows) and time, all means over the row’s runs.</>}
       why={<>The source’s advice is to add steps only when they measurably help. This table is that measurement on your machine, with your models.</>}
       source={<>Each run’s saved record: the code’s check, Ollama’s token counts added over every call, and the lab’s clock from the run’s start to its end.</>}
-      limits={<>A handful of runs is not a benchmark, and rows with one run say little. The check reads the answer’s text; an approval run’s time leaves out the wait for you.</>} />
+      limits={<>A handful of runs is not a benchmark, and rows with one run say little. Runs with different settings (shown under the model) are kept in separate rows, and a run with a step broken on purpose is never pooled with the model’s own. The check reads the answer’s text; an approval run’s time leaves out the wait for you.</>} />
     <TableScroll label="Ways of doing this task compared">
       <table className="ag-table"><caption>Workflows, agent patterns and the team on the same task</caption>
         <thead><tr><th scope="col">Kind</th><th scope="col">Way</th><th scope="col">Model</th><th scope="col">Passed</th><th scope="col">Model calls</th>
           <th scope="col">Tokens</th><th scope="col">Time</th><th scope="col">Newest run</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.key}>
-          <td>{KIND_WORD[row.kind]}</td><th scope="row">{row.title}</th><td>{row.model}</td>
+          <td>{KIND_WORD[row.kind]}</td><th scope="row">{row.title}</th><td>{row.model}<br /><span className="ag-note">{row.setup}</span></td>
           <td><svg className="ag-dots" width={row.runs.length * 18} height={14} role="img" aria-label={`${row.passed} of ${row.runs.length} runs passed`}>
             {row.runs.map((r, i) => <circle key={r.id} cx={i * 18 + 7} cy={7} r={6} className={r.passed ? "ag-dot ag-dot--pass" : "ag-dot ag-dot--fail"} />)}</svg> {row.passed} of {row.runs.length}</td>
           <td className="data-table__num">{(Math.round(mean(row, row.calls) * 10) / 10).toLocaleString("en-GB")}</td>
@@ -347,7 +361,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
         </div>}
       </Explained>
       <p className="ag-note">Orchestrator-workers, where a model decides the parts at run time, already runs on the{" "}
-        <Link to="/agents/team">Planner, workers and judge</Link> tab. The difference from parallel sections, in the source’s words: {ORCHESTRATOR_QUOTE}</p>
+        <Link to="/agents/team">Planner, workers and judge</Link> tab. The difference from parallelisation, such as parallel sections, in the source’s words: {ORCHESTRATOR_QUOTE}</p>
       <div className="ag-pattern">
         <div className="ag-stack">
           <h3>{overview.workflows[pattern].title}</h3>

@@ -127,7 +127,7 @@ export function WorkflowDiagram({ pattern, record, votes, routes, selected, onSe
         const { state, stages } = states.get(n.id)!;
         const rounds = n.id === "draft" || n.id === "review" ? stages.length : 0;
         const altered = stages.some(s => s.altered);
-        const word = STATE_WORD[state] + (rounds > 1 ? ` · ${rounds} rounds` : "") + (altered ? " · altered" : "");
+        const word = STATE_WORD[state] + (rounds > 1 ? ` · ${rounds} rounds` : "") + (altered ? " · injected" : "");
         const text = lines(n.label);
         const can = !!onSelect && n.kind !== "check" && stages.length > 0;
         return <g key={n.id} className={`ag-node ag-node--${state} ag-node--${n.kind}`} aria-current={selected === n.id ? "step" : undefined}

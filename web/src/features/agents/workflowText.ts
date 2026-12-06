@@ -1,7 +1,8 @@
 /**
  * Plain words for each workflow as the lab's code does it (server/modellab/agents/workflows.py),
  * and the source's own words where a claim is about practice outside the lab. Every quotation
- * is from Anthropic's "Building effective agents" (19 December 2024), read on 6 December 2026.
+ * is from Anthropic's "Building effective agents" (19 December 2024), read on 6 December 2026,
+ * except the approval point's, which names OpenAI's "A practical guide to building agents".
  */
 import type { WorkflowId } from "./api";
 
@@ -36,7 +37,7 @@ export const WORKFLOW_TEXT: Record<WorkflowId, WorkflowText> = {
     evaluate: "Its pass rate over repeats on each task is the baseline for the table below.",
   },
   chain: {
-    quote: "“Prompt chaining decomposes a task into a sequence of steps, where each LLM call processes the output of the previous one.” The source adds that “You can add programmatic checks (see \"gate” in the diagram below) on any intermediate steps”.",
+    quote: "“Prompt chaining decomposes a task into a sequence of steps, where each LLM call processes the output of the previous one.” The source adds that you can add “programmatic checks” (its drawing calls one a gate) “on any intermediate steps to ensure that the process is still on track.”",
     here: "Call 1 lists the numbers in the facts as JSON. Gate 1 checks each one appears in the facts. Call 2 writes the arithmetic. Gate 2 checks it uses only those numbers, and the calculator (code) works it out. Call 3 writes the sentence. Gate 3 checks it keeps the result.",
     use: "“This workflow is ideal for situations where the task can be easily and cleanly decomposed into fixed subtasks.” Here: when each step is small enough to check in code.",
     avoid: "When the steps cannot be fixed in advance, or when one call already passes: each step adds a call and its time.",
@@ -64,10 +65,10 @@ export const WORKFLOW_TEXT: Record<WorkflowId, WorkflowText> = {
   },
   votes: {
     quote: "“Voting: Running the same task multiple times to get diverse outputs.”",
-    here: "The same call is sent three or five times with different seeds, at most three at once. The code reads the number after “Answer:” in each and takes the one given by more than half; otherwise there is no answer.",
+    here: "The same call is sent three or five times with different seeds, at most three at once. The lab sets no temperature, so Ollama uses the model's own default; a seed only changes the answer when that default lets the model pick among likely words at random. The code reads the number after “Answer:” in each and takes the one given by more than half; otherwise there is no answer.",
     use: "“when multiple perspectives or attempts are needed for higher confidence results.” Here: when single answers vary from run to run.",
     avoid: "When the model makes the same mistake every time: votes that agree on a wrong answer give a confident wrong answer.",
-    fails: "No majority, or a majority for a wrong number. More votes cost more and fix only errors that vary between tries.",
+    fails: "No majority, or a majority for a wrong number. More votes cost more and can outvote only errors that vary between tries.",
     cost: "Three or five model calls instead of one.",
     evaluate: "Pass rate of the majority against the pass rate of single votes, from the same runs: the vote table shows each one.",
   },
@@ -83,8 +84,8 @@ export const WORKFLOW_TEXT: Record<WorkflowId, WorkflowText> = {
   approval: {
     quote: "Agents “can then pause for human feedback at checkpoints or when encountering blockers.”",
     here: "The code reads the facts, one call writes one line for the garden's notes, a gate checks it is one short line, and then the run stops. The exact action waits in the run's saved record until you approve or reject it. Approving writes the line to the run's own notes.txt, once.",
-    use: "Before any action with a side effect that is hard to undo: sending, paying, deleting, writing.",
-    avoid: "For read-only steps: asking a person to approve every lookup slows the work and teaches them to approve without reading.",
+    use: "Before an action that changes something. OpenAI’s “A practical guide to building agents” (read 6 December 2026): “Actions that are sensitive, irreversible, or have high stakes should trigger human oversight until confidence in the agent’s reliability grows.”",
+    avoid: "For steps that only read: they change nothing, so there is nothing to approve, and each approval costs the person’s time.",
     fails: "A person approves without reading. The screen shows the exact action and its argument, not a summary.",
     cost: "One model call, and however long the person takes. The wait is not counted in the run's time.",
     evaluate: "Whether the written line is right (code check) and whether anything was written without approval (the file is only written by the approval route).",

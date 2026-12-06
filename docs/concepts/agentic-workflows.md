@@ -76,8 +76,9 @@ call, each workflow, each agent pattern and the team side by side on the same ta
 ## Prompt chaining
 
 "Prompt chaining decomposes a task into a sequence of steps, where each LLM call processes
-the output of the previous one." The article adds that "You can add programmatic checks
-(see "gate” in the diagram below) on any intermediate steps".
+the output of the previous one." The article adds that you can add "programmatic checks"
+(its drawing labels one a gate) "on any intermediate steps to ensure that the process is
+still on track."
 
 ```mermaid
 flowchart TD
@@ -160,8 +161,10 @@ flowchart TD
   threads. Whether the one local Ollama computes them at the same time is its own setting
   (`OLLAMA_NUM_PARALLEL`). The screen compares three numbers for the same calls: the stage's
   span on the lab's clock, each call's time added up, and Ollama's own reported working time
-  added up. Only when Ollama's working time is longer than the span were calls computed at
-  once. Otherwise the screen says they were sent together, not that they ran in parallel.
+  added up. Each call's working time falls inside its own request, and every request falls
+  inside the span, so when the working times added up are longer than the span, some calls
+  must have been computed at once. When they fit inside the span, these numbers do not show
+  it either way, and the screen says only that the calls were sent together.
 - **Cost.** One call per section, or per vote.
 - **Evaluate it.** Sections: each part checked on its own, then the whole. Votes: the
   majority's pass rate against the single votes' pass rate, from the same runs.
@@ -170,7 +173,7 @@ flowchart TD
 
 "In the orchestrator-workers workflow, a central LLM dynamically breaks down tasks,
 delegates them to worker LLMs, and synthesizes their results." The difference from
-sectioning, in the article's words: "subtasks aren't pre-defined, but determined by the
+parallelisation (sectioning is one form), in the article's words: "subtasks aren't pre-defined, but determined by the
 orchestrator based on the specific input." It is "well-suited for complex tasks where you
 can't predict the subtasks needed". In the lab this runs on the **Planner, workers and
 judge** tab: a planner call writes the questions, workers answer them, code gathers, and a
@@ -258,9 +261,11 @@ decision is refused, so the line is written at most once.
 
 ## How it is done in real work, and how the lab differs
 
-Real systems use larger hosted models, many tools, model routers and queues for human
-review. The article's routing example sends "easy/common questions to smaller,
-cost-efficient models". The lab uses one or two small local models, the agents lab's three
+The sources describe systems the lab does not have. The article's routing example sends
+"easy/common questions to smaller, cost-efficient models" and hard ones to more capable
+hosted models, and OpenAI's practical guide to building agents describes guardrails and
+handing an agent's work to a person (see [designing an agentic workload](designing-an-agentic-workload.md)).
+The lab uses one or two small local models, the agents lab's three
 read-only tools over a made-up garden's notes, and a side effect that only writes one line
 inside the run's own folder. It has not measured any hosted model. Practical advice on
 designing a whole system is in [designing an agentic workload](designing-an-agentic-workload.md).
@@ -271,8 +276,8 @@ designing a whole system is in [designing an agentic workload](designing-an-agen
   still decides every step.
 - **"More steps means better answers."** Each step costs calls and can add its own mistake.
   The table measures whether it helped.
-- **"Parallel means faster."** Only if the server computes the calls at once. The screen
-  measures it.
+- **"Parallel means faster."** Sending calls together saves time only if the server
+  computes them at once; otherwise they wait their turn. The screen measures which.
 - **"The evaluator approved it, so it is right."** The evaluator is another model call; the
   lab grades it against known answers.
 - **"A gate makes a chain safe."** A gate catches only what it checks.
@@ -282,9 +287,10 @@ designing a whole system is in [designing an agentic workload](designing-an-agen
 Two sentences per pattern and its trade-off, from what the lab shows. No industry figures.
 
 - **Workflow against agent.** In a workflow the code fixes the steps and calls the model for
-  one job at a time; in an agent the model chooses the next step and the tools. Workflows
-  are easier to predict, test and debug; agents handle tasks whose steps cannot be known in
-  advance, at the cost of more calls and harder evaluation.
+  one job at a time; in an agent the model chooses the next step and the tools. The
+  article's words: workflows offer "predictability and consistency for well-defined tasks";
+  agents suit tasks whose steps cannot be predicted, at the price of "higher costs, and the
+  potential for compounding errors".
 - **Augmented LLM.** One model call given what it needs, such as retrieved text or tool
   results. Start here and measure; add structure only if a measured pass rate says so.
 - **Prompt chaining.** Split a task into fixed steps, each call fed the last one's output,
@@ -296,8 +302,8 @@ Two sentences per pattern and its trade-off, from what the lab shows. No industr
 - **Sectioning.** Fixed independent parts, one call each, joined by code. Each call sees less
   and parts can run at once, but only if the server really computes them at once, and the
   parts must be known in advance.
-- **Voting.** The same call several times, taking the majority. It reduces errors that vary
-  from try to try, not systematic ones, and it multiplies the cost.
+- **Voting.** The same call several times, taking the majority. It can outvote errors that
+  vary from try to try, not ones the model makes every time, and it multiplies the cost.
 - **Orchestrator-workers.** A model call decides the parts at run time, workers answer them,
   and the results are combined. It handles inputs whose parts cannot be predicted, at the
   cost of a planning call that can itself be wrong.
@@ -305,8 +311,8 @@ Two sentences per pattern and its trade-off, from what the lab shows. No industr
   criteria are clear and the evaluator is reliable; an evaluator from the same model can
   approve a wrong answer, so grade it against known answers.
 - **Human approval point.** Stop before a side effect and wait for a person to approve the
-  exact action. It prevents unintended actions, but costs the person's time, and approving
-  without reading defeats it.
+  exact action. Nothing with a side effect happens without that approval, but it costs the
+  person's time, and an approval given without reading the action checks nothing.
 
 ## Sources
 
@@ -315,3 +321,6 @@ Two sentences per pattern and its trade-off, from what the lab shows. No industr
   the definitions, the patterns, when to use each, the advice to start simple.
 - OWASP, "LLM01:2025 Prompt Injection", <https://genai.owasp.org/llmrisk/llm01-prompt-injection/>,
   read 6 December 2026: human approval for high-risk actions.
+- OpenAI, "A practical guide to building agents" (PDF),
+  <https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf>,
+  read 6 December 2026: guardrails and handing work to a person.

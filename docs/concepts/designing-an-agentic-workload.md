@@ -35,8 +35,9 @@ flowchart TD
 ## 1. Scope the task and its success measure first
 
 Write down what a right answer is before building anything, in a form code can check.
-OpenAI's guide lists three signs a task suits an agent: "Complex decision-making",
-"Difficult-to-maintain rules" and "Heavy reliance on unstructured data", and adds: "Before
+OpenAI's guide says to prioritise work that has resisted automation, especially three
+kinds: "Complex decision-making", "Difficult-to-maintain rules" and "Heavy reliance on
+unstructured data", and adds: "Before
 committing to building an agent, validate that your use case can meet these criteria
 clearly. Otherwise, a deterministic solution may suffice." In this lab every task has a
 known answer and a rule in code (`server/modellab/agents/tasks.py` `check`), shown beside
@@ -57,7 +58,8 @@ Write rules that fail the wrong answers you can imagine.
 
 Start with one call and add structure only when a measurement says so: Anthropic recommends
 "finding the simplest solution possible, and only increasing complexity when needed", and
-OpenAI's "general recommendation is to maximize a single agent’s capabilities first". If the
+OpenAI, on one agent against several, says its "general recommendation is to maximize a
+single agent’s capabilities first". If the
 steps can be written down in advance, a workflow is easier to test; if not, an agent. The
 [decision guide](agentic-workflows.md#start-with-the-simplest-thing-that-works) draws this.
 In this lab the comparison table on the Workflows tab measures each choice on the same task.
@@ -77,10 +79,12 @@ expected parameters"); clients find tools with `tools/list` and call one with `t
   changed the tool to always require absolute filepaths". In this lab, `lookup_note` and
   `read_file` declare their only allowed values as an `enum`, and the host still checks them
   (`server/modellab/agents/tools.py` `run_tool`).
-- **Errors the model can act on.** MCP reports a failed tool run "in tool results with
-  `isError: true`" rather than as a protocol failure. In this lab every refusal goes back to
-  the model as the tool result, in words: "There is no tool called 'run_shell'. The tools are:
-  calculate, lookup_note, read_file."
+- **Errors the model can act on.** MCP has two kinds: protocol errors (standard JSON-RPC
+  errors, for example for an unknown tool or invalid arguments) and tool execution errors,
+  "Reported in tool results with `isError: true`", for example an API failure. In this lab
+  every refusal, an unknown tool included, goes back to the model as the tool result, in
+  words: "There is no tool called 'run_shell'. The tools are: calculate, lookup_note,
+  read_file."
 
 ## 5. Manage what goes into the context
 
@@ -137,11 +141,13 @@ output. Replay reads those files; it never calls the model or a tool again.
 
 ## 10. Failure handling, retries and idempotency
 
-Agents should get "ground truth" from the environment at each step and include "stopping
-conditions (such as a maximum number of iterations) to maintain control" (Anthropic).
-OpenAI: "Exceeding failure thresholds: Set limits on agent retries or actions." A tool with
-a side effect also has to be safe when a request is sent twice, for example after a timeout:
-an **idempotent** action has the same effect done once or twice. In this lab a gate's
+Anthropic: it is "crucial" for agents to gain "ground truth" from the environment at each
+step, and "common to include stopping conditions (such as a maximum number of iterations) to
+maintain control".
+OpenAI names it as one of two triggers for handing over to a person: "Exceeding failure
+thresholds: Set limits on agent retries or actions." A request can also arrive twice, for
+example from a double press or a client that tries again after a timeout. An **idempotent**
+action has the same effect done once or twice. In this lab a gate's
 failure ends a workflow with its reason; the call budget ends a loop; and the approval route
 refuses a second decision on the same run, so the line is written at most once.
 

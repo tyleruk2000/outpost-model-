@@ -98,7 +98,7 @@ it("grades a real evaluator round by round against the code", async () => {
     expect(r.code_passed).toBe(true);
   }
   // The first draft was written by the lab on purpose; the drawing says so.
-  expect(screen.getByRole("button", { name: /^Generator writes a draft: .* · altered\. Show its details\.$/ })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Generator writes a draft: .* · injected\. Show its details\.$/ })).toBeInTheDocument();
 }, 10000);
 
 it("measures whether real parallel calls were computed at the same time", async () => {
@@ -151,4 +151,24 @@ it("compares workflows with the agent patterns and the team on the same task", (
   expect(rows.some(r => r.title.includes("(a step broken on purpose)"))).toBe(true);
   // A run still waiting for approval is not counted.
   expect(compareRuns(overview, "record-water")).toEqual([]);
+});
+
+it("never pools runs made with different settings, and says what each row's settings were", () => {
+  const base = overview.runs.find(r => r.state === "complete" && r.task_id === "water-needed" && !r.fault)!;
+  const wider = { ...base, id: "y".repeat(32), settings: { ...base.settings, num_ctx: base.settings.num_ctx * 2 } };
+  const rows = compareRuns({ ...overview, runs: [base, wider] }, "water-needed");
+  expect(rows).toHaveLength(2);
+  expect(new Set(rows.map(r => r.setup)).size).toBe(2);
+  expect(rows.every(r => r.runs.length === 1)).toBe(true);
+});
+
+it("claims calls were computed at once only when Ollama's working time exceeds the stage", () => {
+  const call = (n: number, start: number, end: number, work: number) => ({ ...sections.calls[0]!, n, role: `section ${n}`, started_ms: start, ended_ms: end,
+    timings_ns: { ...sections.calls[0]!.timings_ns, prompt_eval_duration: 0, eval_duration: work * 1e6 } });
+  // Three calls in a 100 ms stage, each worked on for 60 ms: 180 ms of work cannot fit unless some overlapped.
+  expect(parallelTimes([call(1, 0, 100, 60), call(2, 0, 100, 60), call(3, 0, 100, 60)], "section")!.together).toBe(true);
+  // 90 ms of work in a 100 ms stage: it fits, so nothing is shown.
+  expect(parallelTimes([call(1, 0, 100, 30), call(2, 0, 100, 30), call(3, 0, 100, 30)], "section")!.together).toBe(false);
+  // 105 ms in 100 ms: too close to call.
+  expect(parallelTimes([call(1, 0, 100, 35), call(2, 0, 100, 35), call(3, 0, 100, 35)], "section")!.together).toBeNull();
 });

@@ -203,7 +203,7 @@
     ],
     [
      "Parallel votes",
-     "The same call three or five times with seeds 100k+1 onwards, sent together; the code takes the number more than half agree on."
+     "The same call three or five times, each with its own seed (101, 102 and on for repeat 1; 201, 202 and on for repeat 2), sent together; the code takes the number more than half agree on."
     ],
     [
      "Evaluator and optimiser",
@@ -268,7 +268,7 @@
   "agents.workflow.fault": {
    "kind": "setting",
    "label": "Break a step on purpose",
-   "short": "Replaces one intermediate output with a wrong one the lab wrote, so you can watch whether the gate or the evaluator catches it; the step is labelled as altered.",
+   "short": "Replaces one intermediate output with a wrong one the lab wrote, so you can watch whether the gate or the evaluator catches it; the step is labelled as injected by the lab, here, in the saved run and in the comparison.",
    "choices": [
     [
      "Off",

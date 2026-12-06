@@ -79,7 +79,7 @@ export interface Workflow {
   pattern: WorkflowId; stages: Stage[];
   route?: { chosen: string | null; expected: string | null; right: boolean };
   sections?: { index: number; question: string; answer: string | null; passed: boolean }[];
-  votes?: { index: number; value: number | null; passed: boolean }[];
+  votes?: { index: number; seed?: number; value: number | null; passed: boolean }[];
   majority?: { value: number | null; count: number; of: number };
   rounds?: { round: number; draft: string; approved: boolean | null; feedback: string; code_passed: boolean; agree: boolean | null }[];
 }
