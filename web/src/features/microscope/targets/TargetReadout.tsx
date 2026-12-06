@@ -132,6 +132,13 @@ function PredictionStrip({ row, mask, position, onPosition }: { row: TargetRow; 
   </section>;
 }
 
+/** What encoding the excerpt on its own can change, by tokeniser kind (see server/modellab/tokenisers). */
+const edgeNote = {
+  char: "A character tokeniser gives one ID per character, so the excerpt is split exactly as in the full split.",
+  word: "A word cut at the excerpt’s start or end can become a different piece from the full split.",
+  bpe: "Byte-pair rules can cut an excerpt differently from the full split.",
+} as const;
+
 function PreparedExcerpt({ result }: { result: TargetData }) {
   const excerpt = result.excerpt!;
   const separators = excerpt.origins.filter(origin => origin.kind === "separator");
@@ -143,7 +150,7 @@ function PreparedExcerpt({ result }: { result: TargetData }) {
     {separators.length > 0 && <p>{separators.length === 1 ? "Document separator" : "Document separators"} in the excerpt at zero-based
       {" "}character {separators.length === 1 ? "offset" : "offsets"} {separators.map(origin => origin.start).join(", ")}.</p>}
     {excerpt.encoded_tokens > 0 && <p>{formatCount(excerpt.encoded_tokens)} encoded {excerpt.encoded_tokens === 1 ? "piece" : "pieces"}.
-      Byte-pair rules can cut an excerpt differently from the full split.</p>}
+      {" "}{edgeNote[result.tokeniser.type]}</p>}
     {excerpt.origins.some(origin => origin.kind === "document") && <details className="targets-disclosure">
       <summary>Prepared document positions</summary>
       <ul>{excerpt.origins.filter(origin => origin.kind === "document").map(origin =>

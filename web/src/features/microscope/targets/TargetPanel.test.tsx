@@ -43,6 +43,8 @@ describe("training data and targets", () => {
     expect(fetch).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Read excerpt" }));
     expect(await screen.findByText("The current split matches the run’s recorded text hash.")).toBeVisible();
+    expect(screen.getByText(/A character tokeniser gives one ID per character/)).toBeVisible();
+    expect(screen.queryByText(/Byte-pair rules/)).not.toBeInTheDocument();
     const first = screen.getByRole("button", { name: "Prediction at position 1" });
     expect(first).toHaveAttribute("aria-pressed", "true");
     first.focus();
