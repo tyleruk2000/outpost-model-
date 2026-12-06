@@ -159,8 +159,10 @@ steps model also checks every written step against the real column addition. The
 the same functions a Train run uses.
 
 **What happened on the lab's Mac.** Recorded on 6 December 2026 on an Apple Silicon Mac
-(macOS 15.6.1, Python 3.15.2, PyTorch 2.15.0), on the CPU, by
-`scripts/record_steps_training.py`: 4,000 updates per model, seeds 0, 1 and 2. The result
+(macOS 15.6.1, Python 3.15.2, PyTorch 2.15.0), on the CPU with PyTorch's default of 8
+threads there, by `scripts/record_steps_training.py`: 4,000 updates per model, seeds 0, 1
+and 2. A second agent ran seed 0's three models again the same day with 8 threads and got
+exactly the same checks. The result
 is saved in `server/modellab/thinking/steps_recorded.json`, and the exercise shows it
 beside your own runs.
 
@@ -181,9 +183,14 @@ beside your own runs.
 - Each model took 93 to 216 seconds to train; the spread comes from other work running on
   the Mac at the same time, so the times are not a benchmark.
 
-A run of your own may differ: another machine, another PyTorch version or fewer updates
-can give other numbers, and with 1,000 updates the answer-only model may get almost none
-right. The exercise shows your own result as measured.
+A run of your own may differ: another machine, another PyTorch version, another number of
+CPU threads or fewer updates can give other numbers, and with 1,000 updates the answer-only
+model may get almost none right. The thread count matters even on the same computer: it
+changes the order in which numbers are added, and the tiny rounding differences grow during
+training. Seed 0's steps model with 1,000 updates got 169 of 200 right with one thread and
+174 with eight, on the same Mac. The lab itself uses half the computer's processors unless
+`MODELLAB_THREADS` says otherwise, so a run in the lab is not expected to repeat the recorded
+numbers exactly. The exercise shows your own result as measured, with its thread count.
 
 **What this does not show.** It is the same idea at toy scale, not a repeat of the study:
 a model of about a hundred thousand parameters trained from nothing, 2-digit sums only,

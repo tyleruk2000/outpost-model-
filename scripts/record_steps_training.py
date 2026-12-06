@@ -38,6 +38,7 @@ def main() -> None:
         "recorded_at": datetime.now(UTC).date().isoformat(),
         "machine": f"{platform.system()} {platform.release()}, {platform.machine()} ({platform.mac_ver()[0] or 'not macOS'})",
         "python": platform.python_version(), "torch": torch.__version__, "device": "cpu",
+        "threads": torch.get_num_threads(),  # another thread count can give other numbers for the same seed
         "steps": STEPS, "seeds": list(SEEDS), "settings": steps.train_settings(), "arms": arms,
     }
     out = SERVER / "modellab" / "thinking" / "steps_recorded.json"

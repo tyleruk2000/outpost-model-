@@ -33,7 +33,11 @@ the character tokeniser, batch cutting, AdamW and one training step
 the Train form's defaults for the Tiny preset (learning rate, batch, warm-up, weight
 decay, clipping, dropout). Train's queue is not used: it trains one dataset per run and
 scores loss on held-back text, while this needs three texts, repeat seeds and an answer
-check by generation. Runs on the CPU, so a seed gives the same result each time here.
+check by generation. Runs on the CPU, so a seed gives the same result each time on the
+same computer with the same number of CPU threads. Another thread count adds the same
+numbers in another order, and the small rounding differences grow during training: seed 0's
+steps model, 1,000 updates, gave 169 of 200 right with one thread and 174 with eight
+(measured on the lab's Mac, 6 December 2026). So each record keeps its thread count.
 
 Sources (opened 6 December 2026): Nye and others, "Show Your Work: Scratchpads for
 Intermediate Computation with Language Models", https://arxiv.org/abs/2112.00114.

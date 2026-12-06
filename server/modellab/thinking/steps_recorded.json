@@ -4,6 +4,7 @@
  "python": "3.15.2",
  "torch": "2.15.0",
  "device": "cpu",
+ "threads": 8,
  "steps": 4000,
  "seeds": [
   0,

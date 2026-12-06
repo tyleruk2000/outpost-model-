@@ -101,6 +101,7 @@ def test_the_recorded_result_is_the_one_the_guide_quotes():
     recorded = json.loads(steps_runs_file().read_text(encoding="utf-8"))
     guide = (Path(__file__).resolve().parents[2] / "docs" / "concepts" / "thinking-models.md").read_text(encoding="utf-8")
     assert recorded["steps"] == 4000 and recorded["seeds"] == [0, 1, 2] and recorded["device"] == "cpu"
+    assert recorded["threads"] == 8 and "default of 8\nthreads" in guide  # another thread count gives other numbers
     assert recorded["recorded_at"] == "2026-12-06" and recorded["torch"] in guide and recorded["python"] in guide
     for form, title in (("direct", "Answer only"), ("steps", "Worked steps, then answer"), ("filler", "Dots, then answer")):
         arms = [arm for arm in recorded["arms"] if arm["form"] == form]

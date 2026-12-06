@@ -15,7 +15,7 @@ const overview: StepsOverview = {
   held_pairs: 300, checked: 200, examples: fixture.examples as StepsOverview["examples"], recorded: null, runs: [], runs_total: 0, active: null,
 };
 const row = { id: record.id!, created_at: record.created_at!, steps: 20, seeds: [0, 1], right: { direct: 0, steps: 0, filler: 0 } };
-const recorded = { ...record, id: undefined, created_at: undefined, recorded_at: "2026-12-06", machine: "Darwin 24.6.0, arm64 (15.6.1)", python: "3.15.2" };
+const recorded = { ...record, id: undefined, created_at: undefined, recorded_at: "2026-12-06", machine: "Darwin 24.6.0, arm64 (15.6.1)", python: "3.15.2", threads: 8 };
 
 it("shows a loading state while the exercise opens", () => {
   fakeFetch({ [base]: () => new Promise(() => {}) });
@@ -60,6 +60,8 @@ it("labels the recorded result with its machine and date", async () => {
   fakeFetch({ [base]: { body: { ...overview, recorded } } });
   renderWithApp(<StepsLesson />);
   expect(await screen.findByText(/Recorded on 2026-12-06 on Darwin 24\.6\.0, arm64 \(15\.6\.1\), Python 3\.15\.2/)).toBeVisible();
+  expect(screen.getByText(/on the CPU with 8 threads, by scripts\/record_steps_training\.py/)).toBeVisible();
+  expect(screen.getByText(/the same seed can give different numbers with another\s+thread count/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Recorded on the lab’s Mac" })).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(screen.getByRole("button", { name: "Your runs" }));
   expect(screen.getByText("You have not trained it yet")).toBeVisible();

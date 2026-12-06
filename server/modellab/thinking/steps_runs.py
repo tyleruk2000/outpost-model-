@@ -186,7 +186,7 @@ class StepsRuns:
                 arms.append(result)
                 self._update(job_id, done=[*self._get(job_id)["done"], {"form": form, "seed": seed, **result["final"]}])
             record = {"version": VERSION, "id": uuid4().hex, "created_at": _now(), "steps": updates,
-                      "seeds": list(range(seeds)), "device": "cpu", "torch": torch.__version__,
+                      "seeds": list(range(seeds)), "device": "cpu", "threads": torch.get_num_threads(), "torch": torch.__version__,
                       "settings": steps.train_settings(), "arms": arms}
             return save(self.data_dir, record)
         # [/excerpt: steps_run]

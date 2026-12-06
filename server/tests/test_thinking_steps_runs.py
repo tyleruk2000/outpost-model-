@@ -46,6 +46,8 @@ def test_a_run_trains_each_form_for_each_seed_and_saves_one_verified_record(lab,
     record = lab.client.get(f"/api/thinking/steps/runs/{job['run_id']}").json()
     assert record["steps"] == 8 and record["seeds"] == [0, 1] and len(record["arms"]) == 6
     assert all(arm["tokens_seen"] == 8 * 32 * 64 for arm in record["arms"])
+    import torch
+    assert record["threads"] == torch.get_num_threads()  # the same seed can differ with another thread count
     [row] = lab.client.get("/api/thinking/steps").json()["runs"]
     assert row["id"] == job["run_id"] and set(row["right"]) == set(steps.FORMS)
     # A changed record is refused, not shown.

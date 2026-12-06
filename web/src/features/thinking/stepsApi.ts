@@ -29,7 +29,7 @@ export interface Settings {
 /** A finished run: saved by the person, or the fixed one recorded on the machine the lab was built on. */
 export interface StepsRecord {
   id?: string; created_at?: string; recorded_at?: string; machine?: string; python?: string; torch: string;
-  device: string; steps: number; seeds: number[]; settings: Settings; arms: Arm[];
+  device: string; threads?: number; steps: number; seeds: number[]; settings: Settings; arms: Arm[];
 }
 
 export interface RunRow { id: string; created_at: string; steps: number; seeds: number[]; right: Record<Form, number | null> }

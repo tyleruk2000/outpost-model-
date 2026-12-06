@@ -172,10 +172,13 @@ function Result({ record, recorded }: { record: StepsRecord; recorded: boolean }
   const range = (form: Form) => seeds <= 1 ? "one seed" : pct(summary[form].low) === pct(summary[form].high)
     ? `the same in all ${formatCount(seeds)} seeds` : `${pct(summary[form].low)} to ${pct(summary[form].high)} over ${formatCount(seeds)} seeds`;
   const seen = (form: Form) => record.arms.find(arm => arm.form === form);
+  const threads = record.threads ? ` with ${formatCount(record.threads)} thread${record.threads === 1 ? "" : "s"}` : "";
   return <div className="kb-stack">
     <p className="section__note">{recorded
-      ? `Recorded on ${record.recorded_at} on ${record.machine}, Python ${record.python}, PyTorch ${record.torch}, on the CPU, by scripts/record_steps_training.py: not on this computer unless it is that one.`
-      : `Trained on this computer’s CPU${record.created_at ? ` on ${formatDate(record.created_at)}` : ""}, PyTorch ${record.torch}.`}
+      ? `Recorded on ${record.recorded_at} on ${record.machine}, Python ${record.python}, PyTorch ${record.torch}, on the CPU${threads}, by scripts/record_steps_training.py: not on this computer unless it is that one.`
+      : `Trained on this computer’s CPU${record.created_at ? ` on ${formatDate(record.created_at)}` : ""}${threads}, PyTorch ${record.torch}.`}
+      {" "}The number of CPU threads changes the order in which numbers are added, so the same seed can give different numbers with another
+      thread count, even on the same computer.
       {" "}Each model: {formatCount(record.steps)} updates of {formatCount(record.settings.batch_size)} windows of{" "}
       {formatCount(record.settings.block_size)} characters, learning rate {formatLearningRate(record.settings.learning_rate)}, the Train form’s Tiny settings.
       {" "}Training took {formatCount(Math.min(...record.arms.map(arm => Math.round(arm.train_seconds))))} to{" "}
@@ -271,7 +274,7 @@ function TrainPanel({ overview, job, jobError, onStarted }: { overview: StepsOve
   return <section className="kb-panel" aria-labelledby="steps-train">
     <h2 id="steps-train">3. Train it yourself</h2>
     <p className="section__note">Trains three fresh models for each seed, one after another, on this computer’s CPU. Nothing is downloaded and
-      nothing leaves the computer. While it trains, the knowledge-base lab’s other jobs wait. Only the results are saved, not the models.</p>
+      nothing leaves the computer. While it trains, the knowledge-base lab is busy: its other work, such as a thinking run, is refused until this finishes or you stop it. Only the results are saved, not the models.</p>
     <div className="steps-settings">
       <Explained id="thinking.steps.seeds">
         {control => <label className="field"><span className="field__label">Seeds</span>
