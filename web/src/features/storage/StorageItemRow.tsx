@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, ApiError } from "../../api/client";
 import type { RunInfo, StorageItem, StorageProgress } from "../../api/types";
+import { ConfirmDeletion, serverDeletion } from "../../components/ConfirmDeletion";
 import { formatBytes } from "../../components/format";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
@@ -79,6 +80,15 @@ export function StorageItemRow(props: Props) {
   return <StoredItem {...props} type={item.type} />;
 }
 
+/** A stored item whose deletion goes through the shared preview and confirmation
+ * (server: its kind in `deletion_kinds.py`): what goes, measured now, and what still uses it. */
+function SharedDeletion({ item, kind, unavailable, onDeleted }: { item: StorageItem; kind: "tokeniser"; unavailable: string | null; onDeleted: () => void }) {
+  const route = serverDeletion(kind, item.id);
+  return <ConfirmDeletion level={4} title={`Delete this ${kind}?`} load={route.load} confirm={route.confirm} unavailable={unavailable}
+    keeps={kind === "tokeniser" ? <p>The dataset it was fitted on is kept. A saved n-gram model keeps its own copy of the tokeniser.</p> : null}
+    onDeleted={onDeleted} />;
+}
+
 function StoredItem({ item, type, run, connected, reading, onDeleted }: Props & { type: keyof typeof folders }) {
   const client = useQueryClient();
   const titleId = useId();
@@ -138,10 +148,12 @@ function StoredItem({ item, type, run, connected, reading, onDeleted }: Props & 
           {control => <button className="button button--small" type="button" {...control} disabled={unavailable || !connected || asking} aria-disabled={busy || undefined}
             onClick={() => { if (!busy) change.mutate("archive"); }}>Archive</button>}
         </Explained>)}
-      <Explained action="storage.item.ask_delete">
-        {control => <button ref={opener} className="button button--small" type="button" {...control} disabled={blocked} aria-expanded={asking}
-          onClick={() => { change.reset(); setAsking(true); }}>Delete</button>}
-      </Explained>
+      {type === "tokeniser" ? <SharedDeletion item={item} kind="tokeniser" unavailable={item.error ? "Its record could not be read; see the error below." : blocked ? "Wait for the work on it to finish." : null}
+        onDeleted={() => { onDeleted(item.name); void client.invalidateQueries({ queryKey: [folders[type]] }); void client.invalidateQueries({ queryKey: storageKey }); }} />
+        : <Explained action="storage.item.ask_delete">
+          {control => <button ref={opener} className="button button--small" type="button" {...control} disabled={blocked} aria-expanded={asking}
+            onClick={() => { change.reset(); setAsking(true); }}>Delete</button>}
+        </Explained>}
     </div>
     {item.error && <ErrorState error={new ApiError({ status: 0, ...item.error })} />}
     {missingArchive && <p className="section__note">Connect the archive containing this run to restore or delete it.</p>}

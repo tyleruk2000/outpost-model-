@@ -640,3 +640,63 @@ def _ngram_removed(state, items: list[Item]) -> None:
 
 register(Kind("ngram-model", "n-gram model", _ngram_listing, working=_ngram_working, lock=_ngram_lock,
               removed=_ngram_removed, staging=(("ngram",),)))
+
+
+# ---------------------------------------------------------------- tokenisers
+# tokenisers/<id>/ (tokenisers/store.py). A run names its tokeniser in its settings
+# (`RunStore.runs_using_tokeniser`, which refuses with `run_references_unknown` when a run's
+# settings cannot be read), so a tokeniser a run uses is kept. An n-gram model holds its own
+# copy of the tokeniser, so it does not depend on this folder. Removal is the tokenisers'
+# own receipted one (`staged_delete`), the same as the older DELETE route's.
+
+_TOKENISER_WORDS = {"char": "Character", "bpe": "BPE"}
+
+
+def _tokeniser_listing(state, tokeniser_id: str) -> list[Item]:
+    from modellab.datasets.store import read_dataset
+    from modellab.tokenisers.store import get_tokeniser
+    from modellab.training.runs import RunStore
+
+    if not re.fullmatch(r"[0-9a-f]{12}", tokeniser_id):
+        raise _unknown("tokeniser", tokeniser_id)
+    try:
+        info = get_tokeniser(state.data_dir, tokeniser_id)
+    except LabError as error:
+        if error.status == 404:
+            raise _unknown("tokeniser", tokeniser_id) from None
+        name = f"Tokeniser {tokeniser_id} (its record could not be read)"
+    else:
+        try:
+            source = f"“{read_dataset(state.data_dir, info.dataset_id).name}”"
+        except LabError:
+            source = f"dataset {info.dataset_id}, which is gone"
+        name = f"{_TOKENISER_WORDS.get(info.type, info.type)} tokeniser {tokeniser_id}, fitted on {source}"
+    users = tuple(f"run {run_id}" for run_id in RunStore(state.data_dir).runs_using_tokeniser(tokeniser_id))
+    return [Item("tokeniser", tokeniser_id, name, ("tokenisers", tokeniser_id), used_by=users)]
+
+
+def _tokeniser_working(state, tokeniser_id: str) -> str | None:
+    from modellab.tokenisers.store import get_tokeniser
+
+    try:
+        training = get_tokeniser(state.data_dir, tokeniser_id).status == "training"
+    except LabError:
+        return None
+    return "This tokeniser is still training" if training else None
+
+
+def _tokeniser_lock(state, tokeniser_id: str):
+    # The worker's lock: no run is created naming the tokeniser while it is listed and removed.
+    return state.worker._changed
+
+
+def _tokeniser_delete(state, items: list[Item]) -> None:
+    from modellab.staged_delete import finish_delete, stage_delete
+    from modellab.storage_routes import _item_folder
+
+    for item in items:
+        finish_delete(stage_delete(_item_folder(state.data_dir, "tokeniser", item.id)))
+
+
+register(Kind("tokeniser", "tokeniser", _tokeniser_listing, working=_tokeniser_working, lock=_tokeniser_lock,
+              delete=_tokeniser_delete, staging=(("tokenisers",),)))

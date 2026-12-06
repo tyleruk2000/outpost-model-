@@ -277,6 +277,10 @@ class Kind:
     - `catalogue(state)` optionally lists the records of this kind, for pages that have
       no list of their own.
     - `removed(state, items)` optionally runs after the files are gone (to tell the page).
+    - `delete(state, items)` optionally removes the items in place of `remove`, for a
+      kind that already has its own receipted removal (the tokenisers' `staged_delete`,
+      finished at start-up). It runs at the same point: under the same locks, after the
+      same checks, on exactly the listing the token was checked against.
     - `staging` names every folder (under the data folder) its items are removed from,
       so `sweep` can finish a removal there that was cut short; a `*` part stands for
       every plain folder at that level (`("notes", "*", "snapshots")`).
@@ -289,6 +293,7 @@ class Kind:
     catalogue: Callable[[Any], list[dict]] | None = None
     removed: Callable[[Any, list[Item]], None] | None = None
     staging: tuple[tuple[str, ...], ...] = ()
+    delete: Callable[[Any, list[Item]], None] | None = None
 
 
 KINDS: dict[str, Kind] = {}
@@ -356,7 +361,10 @@ def confirm(state: Any, name: str, item_id: str, token: str) -> dict:
         if users:
             raise LabError("deletion_in_use", f"This {kind.noun} is evidence that {', '.join(users)} depends on.",
                            "Delete what uses it first, or keep it.", status=409)
-        remove(state.data_dir, items)
+        if kind.delete is not None:
+            kind.delete(state, items)
+        else:
+            remove(state.data_dir, items)
     if kind.removed is not None:
         kind.removed(state, items)
     return {"deleted": [item.public() for item in items], "files": sum(item.files for item in items),

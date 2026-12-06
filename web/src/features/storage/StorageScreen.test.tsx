@@ -258,6 +258,28 @@ describe("Storage", () => {
     expect(await row.findByText("Keep its training text.")).toBeVisible();
     expect(confirm).toHaveFocus();
   });
+  it("deletes a tokeniser through the shared preview, which names a run that uses it", async () => {
+    const user = userEvent.setup();
+    let deleted = false;
+    const tokeniser = { type: "tokeniser", id: "0123456789ab", name: "char tokeniser", bytes: 300, archived: false };
+    const listing = (usedBy: string[]) => ({ body: { items: [{ id: tokeniser.id, kind: "tokeniser", name: "Character tokeniser 0123456789ab, fitted on “Sample”",
+      path: "tokenisers/0123456789ab", files: 2, bytes: 300, used_by: usedBy }], files: 2, bytes: 300, used_by: [], working: null, token: "1.t", finished: [] } });
+    let users = ["run fedcba987654"];
+    const requests = open({ "/api/storage": () => ({ body: { ...storage, items: deleted ? [] : [tokeniser] } }),
+      "/api/deletions/tokeniser/0123456789ab": () => listing(users),
+      "POST /api/deletions/tokeniser/0123456789ab": () => { deleted = true; return { body: { deleted: [], files: 2, bytes: 300 } }; } });
+    const row = within(await screen.findByRole("group", { name: tokeniser.name }));
+    await user.click(row.getByRole("button", { name: "Delete" }));
+    const question = await row.findByRole("region", { name: "Delete this tokeniser?" });
+    expect(within(question).getByText(/^Still used by run fedcba987654\./)).toBeVisible();
+    expect(within(question).getByRole("button", { name: "Delete what is listed" })).toBeDisabled();
+    await user.click(within(question).getByRole("button", { name: "Keep it" }));
+    users = [];
+    await user.click(row.getByRole("button", { name: "Delete" }));
+    await user.click(within(await row.findByRole("region", { name: "Delete this tokeniser?" })).getByRole("button", { name: "Delete what is listed" }));
+    await waitFor(() => expect(screen.queryByRole("group", { name: tokeniser.name })).toBeNull());
+    expect(requests.mock.calls.every(([, init]) => init?.method !== "DELETE")).toBe(true);
+  });
   it("confirms deletion, restores focus on Escape and removes the row after success", async () => {
     const user = userEvent.setup();
     let deleted = false;
