@@ -2086,6 +2086,51 @@ Multiply each coordinate of one vector by the matching coordinate of the other,
 then add the products. For unit-length vectors the result is cosine similarity.
 See [passage encoding](embedding-training.md).
 
+### Hidden row (hidden state)
+
+The list of numbers a model holds for one input position while it works. In
+the scratch encoder each retained piece has one hidden row of 32 numbers, and
+the encoder averages the rows that hold text to make one vector. See
+[passage encoding](embedding-training.md).
+
+### Content mask (padding mask)
+
+A list of true-or-false marks, one per input slot, saying which slots hold real
+text. The scratch encoder gives padded slots no attention and leaves them out
+of its average (`server/modellab/model/encoder.py`). It is a different rule from
+the causal mask, which hides later positions. See [passage encoding](embedding-training.md).
+
+### Final split
+
+In the embedding workspace, the share of a corpus kept for a separate later
+check. Its questions guide neither weight updates nor development choices, and
+the lab opens a Final question only after a run has finished or stopped. In
+the authored example it is still authored teaching evidence, not an independent
+test. See [prepare search data](embedding-lab.md).
+
+### Next-token prediction (next-token training)
+
+Training a model to predict each next token of a text from the tokens before
+it, by comparing its predicted probabilities with the token that came next.
+The lab's GPT trains this way; the scratch encoder trains on questions and
+graded passages instead. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### MiniLM (all-MiniLM-L6-v2)
+
+The small pretrained sentence encoder the lab can run on this computer once its
+files are in place: `sentence-transformers/all-MiniLM-L6-v2`, pinned to one
+revision, Apache-2.0 licence (`server/modellab/knowledge/minilm_types.py`). It
+reads text in groups of up to 256 positions and returns 384 numbers per text.
+Knowledge can search with it and Train can adapt it. See
+[knowledge-base lab](knowledge-base-lab.md).
+
+### Qwen (Qwen3-0.6B)
+
+The pretrained chat model this lab pins for two lessons: `Qwen/Qwen3-0.6B`,
+which **Fine-tune a chat model** downloads from Hugging Face when you ask, and a
+local Ollama copy named `qwen3:0.6b`, which wrote the recorded replies in **Try
+RAG patterns**. See [chat model fine-tuning](chat-model-fine-tuning.md).
+
 ### Positive probability mass
 
 The sum of the shares assigned to all known useful candidates in a particular

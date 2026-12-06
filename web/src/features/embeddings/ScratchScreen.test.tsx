@@ -86,6 +86,22 @@ describe("scratch checkpoint evidence", () => {
     expect(within(attention).getByRole("img", { name: /^Colour scale, stretched to show small values/ })).toBeVisible();
   });
 
+  it("defines hidden row, attention head, padding, mask, coordinate and unit length in the flow where Inspect first uses them", async () => {
+    const user = userEvent.setup();
+    show(`/embeddings/inspect?run=${runId}&step=24`, {});
+    await user.click(await screen.findByRole("checkbox", { name: "Use this private model" }));
+    const flow = await screen.findByRole("figure", { name: "How the encoder reads one text" });
+    expect([...flow.querySelectorAll("li > span:not([class])")].map(item => item.textContent)).toEqual([
+      "Each retained piece gets a hidden row: a list of 32 numbers the encoder works on for that position.",
+      "One layer with two attention heads: two separate calculations of how much each position draws on the others.",
+      "Average the rows that hold text. Padding, the empty slots that make inputs the same length, is left out by a mask that marks which slots hold text.",
+      "A vector of 32 coordinates (one number each), scaled to length 1.",
+    ]);
+    for (const name of ["hidden row", "attention heads", "Padding", "mask", "coordinates", "scaled to length 1"]) {
+      expect(await within(flow).findByRole("link", { name })).toHaveAttribute("href", expect.stringContaining("glossary"));
+    }
+  });
+
   it("keeps an explicitly unsaved step unavailable instead of using another checkpoint", async () => {
     const fetch = show(`/embeddings/inspect?run=${runId}&step=17`, {});
     expect(await screen.findByText(/Update 17 is unavailable/)).toBeVisible();
@@ -218,7 +234,15 @@ describe("scratch checkpoint evidence", () => {
     const paired = screen.getByRole("table", { name: "Same passages at two saved updates" });
     expect(within(paired).getByRole("row", { name: /Example passage/ })).toHaveTextContent(/No saved grade.*Rank 2.*0.5.*Rank 1.*0.7/);
     expect(within(paired).getByRole("row", { name: /Only earlier/ })).toHaveTextContent(/Direct answer.*Rank 1.*0.8.*Outside returned rows/);
-    expect(screen.getByRole("link", { name: "Open Knowledge to try document search" })).toHaveAttribute("href", "/knowledge");
+    // At narrow widths each row is drawn as a card, and each value carries its column's name (scratch.css).
+    expect(within(paired).getByRole("row", { name: /Example passage/ }).classList).toContain("scratch-rank-card");
+    expect([...within(paired).getByRole("row", { name: /Example passage/ }).querySelectorAll("td")].map(cell => cell.dataset.label))
+      .toEqual(["Saved grade", "Update 0", "Update 12"]);
+    const handoff = screen.getByRole("region", { name: "Use the saved encoder in document search" });
+    expect(within(handoff).getByText(/^Knowledge searches documents/)).toHaveTextContent(
+      "Knowledge searches documents you prepare there from a dataset. This field-station corpus is not a dataset, so Knowledge cannot search it, and the encoder’s ranks there can differ from these.");
+    expect(within(handoff).getByRole("link", { name: "Open Knowledge with this encoder chosen" }))
+      .toHaveAttribute("href", `/knowledge?encoder=${runId}&encoder_step=12`);
     await user.click(screen.getByText("Per-update rows, source links and measurements"));
     await user.click(screen.getByText("Measured retrieval at update 12"));
     expect(within(screen.getByRole("region", { name: "Ranks at update 12" }))

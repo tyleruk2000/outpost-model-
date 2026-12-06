@@ -1,3 +1,4 @@
+import { GlossaryTerm } from "../../../components/GlossaryTerm";
 import { useId, useState } from "react";
 
 type Note = { id: string; title: string; text: string; start: number; end: number };
@@ -61,6 +62,18 @@ function PassageDiagram({ paths, supportingIds, context }: {
   return <figure className="kb-rank-figure" aria-labelledby={title}>
     <figcaption id={title}>Passage movement from fusion to answer</figcaption>
     <p>Reordering tries to move better matches to the front. The two-passage limit keeps the model input short.</p>
+    <div role="group" aria-label="What the three columns are"><dl className="kb-rank-terms">
+      <dt>Fused shortlist</dt>
+      <dd><GlossaryTerm term="reciprocal rank fusion">Fusion</GlossaryTerm> combines two rankings of the same passages: word search and{" "}
+        <GlossaryTerm term="MiniLM" />, a small pretrained encoder that runs on this computer and turns text into numbers. Each passage adds a share
+        from each ranking, larger the nearer it is to the top; the {shortlistSize} highest totals form the shortlist.</dd>
+      <dt>Reordered shortlist</dt>
+      <dd><GlossaryTerm term="Reranking" /> scores only those {shortlistSize} again, here by counting the pairs of neighbouring words each shares with
+        the question, and sorts them by that count. Ties keep the fused order.</dd>
+      <dt>Answer input</dt>
+      <dd>The passages for the input of <GlossaryTerm term="Qwen">Qwen3-0.6B</GlossaryTerm>, a small pretrained chat model run locally
+        through Ollama{context === "supplied" ? ", which wrote the answer from them" : ""}. There is room for at most {answerPassageLimit === 2 ? "two" : answerPassageLimit}.</dd>
+    </dl></div>
     <p className="kb-rank-key">Each line follows one passage. Read rank from top to bottom. The outlined path shows its source below.</p>
     <p className="kb-rank-mobile">Scroll within the diagram to see all three columns.</p>
     <div className="kb-rank-scroll" role="region" aria-label="Scrollable passage ranks" tabIndex={0}>

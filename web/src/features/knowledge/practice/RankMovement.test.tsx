@@ -47,3 +47,16 @@ test("refuses to draw measured ranks when a branch is unavailable or the passage
   expect(screen.getByText(/different shortlist/i)).toBeVisible();
   expect(screen.queryByRole("figure")).not.toBeInTheDocument();
 });
+
+test("defines fusion, reranking, MiniLM and Qwen in plain words where the diagram first uses them", () => {
+  render(<RankMovement inventory={inventory} fused={fused} reranked={reranked} supportingIds={["relay"]}
+    context={{ kind: "supplied", ids: ["board", "timer"] }} />);
+  const terms = screen.getByRole("group", { name: "What the three columns are" });
+  const definition = (term: string) => within(terms).getByText(term, { selector: "dt" }).nextElementSibling;
+  expect(definition("Fused shortlist")).toHaveTextContent(
+    "Fusion combines two rankings of the same passages: word search and MiniLM, a small pretrained encoder that runs on this computer and turns text into numbers. Each passage adds a share from each ranking, larger the nearer it is to the top; the 5 highest totals form the shortlist.");
+  expect(definition("Reordered shortlist")).toHaveTextContent(
+    "Reranking scores only those 5 again, here by counting the pairs of neighbouring words each shares with the question, and sorts them by that count. Ties keep the fused order.");
+  expect(definition("Answer input")).toHaveTextContent(
+    "The passages for the input of Qwen3-0.6B, a small pretrained chat model run locally through Ollama, which wrote the answer from them. There is room for at most two.");
+});

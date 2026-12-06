@@ -63,8 +63,8 @@ export const knowledgeControls = {
   },
   "knowledge.prepare.short_preset": {
     kind: "action",
-    label: "Use shorter passages for the scratch embedding model",
-    does: "Sets Chunk size to 48 and Overlap to 8, so each passage fits in the 64 characters the scratch encoder reads. It previews and saves nothing.",
+    label: "Use short passages for small models",
+    does: "Sets Chunk size to 44 and Overlap to 0. On the built-in sample that makes 480 passages, inside the 512 limit; each fits in the 64 characters the scratch encoder reads and leaves room for a short question in a 64-token character-level Tiny GPT. It previews and saves nothing.",
     undo: "Type the earlier values back. Nothing is saved until you save a snapshot.",
     connectsOut: false,
     source: "web/src/features/knowledge/Preparation.tsx Preparation",

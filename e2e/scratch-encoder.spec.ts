@@ -236,10 +236,10 @@ test("trains the real field-station encoder and follows one real vector, update 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).click();
     const rankScroll = ranking.getByRole("region", { name: label, exact: true });
-    await expect(rankScroll).toHaveAttribute("tabindex", "0");
-    await rankScroll.focus();
-    await rankScroll.press("ArrowRight");
-    await expect.poll(() => rankScroll.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+    // At phone width each passage is a card with both updates in view, so nothing scrolls sideways.
+    await expect.poll(() => rankScroll.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    await expect(rankScroll).not.toHaveAttribute("tabindex", "0");
+    expect(await directRow.locator("td").last().evaluate(cell => cell.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
     await fitsPhone(page);
     await screenshot(rankScroll, info, `encoder-ranking-phone-${theme.toLowerCase()}`);
   }
@@ -314,8 +314,8 @@ async function followIntoKnowledge(page: Page, request: APIRequestContext, compa
 
   const action = (name: string) => page.getByRole("button", { name, exact: true });
   const choice = (name: string) => page.getByRole("combobox", { name, exact: true });
-  await page.getByRole("link", { name: "Open Knowledge to try document search" }).press("Enter");
-  await expect(page).toHaveURL("/knowledge");
+  await page.getByRole("link", { name: "Open Knowledge with this encoder chosen", exact: true }).press("Enter");
+  await expect(page).toHaveURL(`/knowledge?encoder=${comparison.run_id}&encoder_step=${comparison.later.step}`);
   await choice("Ready dataset").selectOption(notes);
   await page.getByLabel("Chunk size (characters)", { exact: true }).fill("256");
   await page.getByLabel("Overlap (characters)", { exact: true }).fill("0");

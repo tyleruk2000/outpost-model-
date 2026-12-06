@@ -4,6 +4,7 @@ import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { Heatmap } from "../../components/Heatmap";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
@@ -61,10 +62,10 @@ export function EncoderStudy({ run, bundle, step, confirmed, permission, rankIns
   return <div className="corpus-stack">
     <p><strong>Why open saved weights?</strong> You can follow the measured numbers from the text to the vector without changing the weights.</p>
     <LearningFlow label="How the encoder reads one text" steps={[
-      { visual: "pieces", label: "Read pieces", detail: "One numbered row for each retained piece.", why: "The numbers let the same encoder read questions and passages." },
-      { visual: "layers", label: "Mix positions", detail: "One layer, two attention heads.", why: "A piece can draw on surrounding text, including later pieces." },
-      { visual: "compare", label: "Combine rows", detail: "Average the rows that contain text.", why: "Different lengths become lists of the same size." },
-      { visual: "scores", label: "Set the length to one", detail: "A vector with 32 coordinates.", why: "The score can compare direction." },
+      { visual: "pieces", label: "Read pieces", detail: <>Each retained piece gets a <GlossaryTerm term="hidden row" />: a list of 32 numbers the encoder works on for that position.</>, why: "The numbers let the same encoder read questions and passages." },
+      { visual: "layers", label: "Mix positions", detail: <>One layer with two <GlossaryTerm term="attention heads" />: two separate calculations of how much each position draws on the others.</>, why: "A piece can draw on surrounding text, including later pieces." },
+      { visual: "compare", label: "Combine rows", detail: <>Average the rows that hold text. <GlossaryTerm term="padding">Padding</GlossaryTerm>, the empty slots that make inputs the same length, is left out by a <GlossaryTerm term="content mask">mask</GlossaryTerm> that marks which slots hold text.</>, why: "Different lengths become lists of the same size." },
+      { visual: "scores", label: "Set the length to one", detail: <>A vector of 32 <GlossaryTerm term="coordinate">coordinates</GlossaryTerm> (one number each), <GlossaryTerm term="L2 normalisation">scaled to length 1</GlossaryTerm>.</>, why: "The score can compare direction." },
     ]} />
     <form className="corpus-stack" onSubmit={submit}>
       {rankInspection && primary.kind === "query" && primary.id === rankInspection.question &&

@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import "./LearningFlow.css";
 
 /** Small schematics. The adjacent text supplies each stage's accessible description. */
@@ -19,7 +19,7 @@ const diagrams = {
   inspect: <><circle cx="19" cy="13" r="9"/><path d="m26 20 10 9M15 13h8"/></>,
 } as const;
 
-export interface FlowStep { label: string; detail: string; why: string; visual?: keyof typeof diagrams; /** Where the result goes, shown after "Next:". */ next?: string }
+export interface FlowStep { label: string; detail: ReactNode; why: string; visual?: keyof typeof diagrams; /** Where the result goes, shown after "Next:". */ next?: string }
 
 /** A reading-order diagram which also works without colour or a wide screen. */
 export function LearningFlow({ label, steps }: { label: string; steps: readonly FlowStep[] }) {

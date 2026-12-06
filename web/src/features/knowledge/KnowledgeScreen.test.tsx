@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import { expect, it } from "vitest";
 import { fakeFetch, type Routes as Replies } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
@@ -13,6 +13,11 @@ const saved = (collection: string, id: string) => base + "/" + collection + "/" 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const requestBody = (init?: RequestInit) => JSON.parse(String(init?.body));
 const ollama = { kind: "ollama", model: "qwen:test", digest };
+
+function Address() {
+  const location = useLocation();
+  return <output aria-label="Address">{location.pathname + location.search}</output>;
+}
 
 function mount(replies: Replies = {}, path = "/knowledge") {
   const net = fakeFetch({
@@ -27,7 +32,7 @@ function mount(replies: Replies = {}, path = "/knowledge") {
     ] },
     ...replies,
   });
-  renderWithApp(<Routes><Route path="/knowledge/*" element={<KnowledgeScreen />} /></Routes>, { path });
+  renderWithApp(<><Routes><Route path="/knowledge/*" element={<KnowledgeScreen />} /></Routes><Address /></>, { path });
   return net;
 }
 
@@ -99,17 +104,86 @@ it("previews and saves a snapshot, retrieves the same question, pins a saved ste
   expect(requestBody(posts[5]?.[1])).toEqual({ ...requestBody(posts[4]?.[1]), expected_prompt_digest: preview.digest });
 });
 
-it("explains the small embedding model preset in characters before preparing anything", async () => {
+it("offers a measured short-passage preset that fits small models, in characters, before preparing anything", async () => {
   const user = userEvent.setup();
   const net = mount();
   await screen.findByLabelText("Ready dataset");
-  const preset = button("Use shorter passages for the scratch embedding model");
-  expect(preset).toHaveAccessibleDescription(/48 characters.*8.*up to 64/);
+  const preset = button("Use short passages for small models");
+  expect(preset).toHaveAccessibleDescription(/Chunk size to 44 and Overlap to 0.*built-in sample.*480 passages.*512.*64 characters.*64-token/);
   await user.click(preset);
-  expect(screen.getByLabelText("Chunk size (characters)")).toHaveValue(48);
-  expect(screen.getByLabelText("Overlap (characters)")).toHaveValue(8);
+  expect(screen.getByLabelText("Chunk size (characters)")).toHaveValue(44);
+  expect(screen.getByLabelText("Overlap (characters)")).toHaveValue(0);
   expect(screen.getByText(/512 KiB.*128 records.*512 passages/)).toBeVisible();
   expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+});
+
+it("draws the first two passages these settings would cut from the chosen dataset, with the shared characters marked, before any preview", async () => {
+  const user = userEvent.setup();
+  const text = "Falcon uses three servers. Its coordinator is Mira. The handbook is stored in the local archive.";
+  const net = mount({ [`/api/datasets/${datasetId}/sample?split=train&chars=4096`]: { body: { dataset_id: datasetId, split: "train", text, truncated: false } } });
+  await screen.findByRole("option", { name: "Falcon notes" });
+  await user.selectOptions(screen.getByLabelText("Ready dataset"), datasetId);
+  let picture = await screen.findByRole("region", { name: "How these settings cut your text" });
+  expect(await within(picture).findByText(/shorter than one passage/)).toBeVisible();
+  await user.clear(screen.getByLabelText("Chunk size (characters)"));
+  await user.type(screen.getByLabelText("Chunk size (characters)"), "44");
+  await user.clear(screen.getByLabelText("Overlap (characters)"));
+  await user.type(screen.getByLabelText("Overlap (characters)"), "8");
+  picture = screen.getByRole("region", { name: "How these settings cut your text" });
+  expect(within(picture).getByRole("img")).toHaveAccessibleName("Passage 1 covers characters 0 to 43 and passage 2 covers 35 to 78; 8 characters are in both");
+  expect(within(picture).getByText(/^Passage 1: characters/)).toHaveTextContent(
+    "Passage 1: characters 0–43, cut at a word break. Passage 2 starts 8 characters before that cut and runs to 78. The 8 marked characters, “dinator ”, are in both.");
+  expect(within(picture).getAllByText("dinator")).toHaveLength(2);
+  await user.click(button("Use short passages for small models"));
+  expect(within(picture).getByText(/^Passage 1: characters/)).toHaveTextContent(
+    "Passage 1: characters 0–43, cut at a word break. Passage 2 starts at that cut and runs to 82, so no characters repeat.");
+  expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+});
+
+it("says why a passage must fit a small answer model's window as soon as the model is pinned", async () => {
+  const user = userEvent.setup();
+  mount({ ["POST " + base + "/models/pin"]: { body: { ...model, revision: digest, architecture: { block_size: 64 } } } },
+    "/knowledge/searches/" + ids.search);
+  await user.click(await screen.findByRole("button", { name: /Build model input stage/ }));
+  await user.selectOptions(await screen.findByLabelText("Answer model run"), model.run_id);
+  await user.selectOptions(screen.getByLabelText("Answer model saved step"), "0");
+  await user.click(button("Pin answer model"));
+  const note = await screen.findByText(/^This model reads 64 tokens at a time/);
+  expect(note).toHaveTextContent("This model reads 64 tokens at a time: its context window. The lab counts a passage as supplied only if all of it is inside that window when the model predicts the first reply token, and refuses the comparison if none is.");
+  expect(screen.getByText(/^With a character tokeniser/)).toHaveTextContent(
+    "With a character tokeniser one token is one character, so the passage, the question and the labels around them must fit in 64 characters. Prepare with “Use short passages for small models”, set Top passages to 1, keep the question to a few words and choose Keep newest tokens when full.");
+});
+
+it("opens with the encoder chosen in Embeddings ready to pin under Find passages, and says what to prepare first", async () => {
+  const user = userEvent.setup();
+  const encoder = "b".repeat(12);
+  mount({}, `/knowledge?encoder=${encoder}&encoder_step=2`);
+  expect(await screen.findByText(/^Opened from Embeddings/)).toHaveTextContent(
+    "Opened from Embeddings with encoder run bbbbbbbb at saved step 2 chosen under Find passages. Prepare a document snapshot first, then pin the encoder there.");
+  await user.click(button(/Find passages stage/));
+  expect(screen.getByRole("combobox", { name: "Search method" })).toHaveValue("scratch_encoder");
+  expect(await screen.findByRole("combobox", { name: "Search encoder run" })).toHaveValue(encoder);
+  expect(screen.getByRole("combobox", { name: "Search encoder saved step" })).toHaveValue("2");
+});
+
+it("keeps a saved snapshot in the address, so a reload or a shared link opens the same documents", async () => {
+  const user = userEvent.setup();
+  mount({
+    ["POST " + base + "/preview"]: { body: snapshot },
+    ["POST " + base + "/prepare"]: { body: job("prepare", "complete", ids.snapshot) },
+  });
+  await screen.findByRole("option", { name: "Falcon notes" });
+  await user.selectOptions(screen.getByLabelText("Ready dataset"), datasetId);
+  await user.click(button("Preview document snapshot"));
+  await user.click(await screen.findByRole("button", { name: "Save document snapshot" }));
+  await waitFor(() => expect(screen.getByRole("status", { name: "Address" })).toHaveTextContent(`/knowledge?snapshot=${ids.snapshot}`));
+});
+
+it("opens the snapshot named in the address", async () => {
+  mount({}, `/knowledge?snapshot=${ids.snapshot}`);
+  const evidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
+  expect(within(evidence).getByRole("heading", { name: "Saved snapshot" })).toBeVisible();
+  expect(screen.getByText("Documents").nextElementSibling).toHaveTextContent(snapshot.dataset.name);
 });
 
 it("says with the real counts how much of a long RAG input the context window cut, and what to compare the replies with", async () => {

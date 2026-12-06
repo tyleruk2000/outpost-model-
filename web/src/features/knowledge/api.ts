@@ -10,6 +10,14 @@ const base = "/api/knowledge";
 const path = (collection: Collection | "work", id: string) => `${base}/${collection}/${encodeURIComponent(id)}`;
 export const knowledgePath = (collection: Collection | "work", id: string) => `/knowledge/${collection}/${encodeURIComponent(id)}`;
 export const evidenceId = (id: string) => /^[a-f0-9]{32}$/.test(id);
+/** Knowledge with a saved scratch encoder chosen under Find passages (read by `encoderHandoff`). */
+export const knowledgeEncoderPath = (runId: string, step: number) =>
+  `/knowledge?${new URLSearchParams({ encoder: runId, encoder_step: String(step) })}`;
+export function encoderHandoff(params: URLSearchParams): { run_id: string; step: number } | undefined {
+  const runId = params.get("encoder") ?? "";
+  const step = Number(params.get("encoder_step") ?? "");
+  return /^[a-f0-9]{12}$/.test(runId) && params.get("encoder_step") && Number.isInteger(step) && step >= 0 ? { run_id: runId, step } : undefined;
+}
 type Signal = { signal: AbortSignal };
 type PreviewRequest = { dataset_id: string; recipe: Recipe; confirm_private: boolean };
 type SearchRequest = { snapshot_id: string; question: string; retrieval: Retrieval; top_k: number; confirm_private: boolean };

@@ -1,3 +1,4 @@
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Explained } from "../../components/ControlHelp";
 import { useId, useState } from "react";
@@ -40,7 +41,7 @@ export function Grades({ bundle, compare, initialQuestion = "", initialPassage =
 
   return <section className="corpus-panel" aria-labelledby="corpus-grades">
     <h2 id="corpus-grades">Questions and grades</h2>
-    <p>A <b>query</b> is a question or search text. A <b>relevance grade</b> records how much a passage helps answer it.</p>
+    <p>A <b>query</b> is a question or search text. A <GlossaryTerm term="relevance grade" /> records how much a passage helps answer it, from 0 (irrelevant) to 3 (a direct answer).</p>
     <p><b>Why record grades?</b> Later, we can check whether a search finds the passages that help and count more than one correct answer.</p>
     {!bundle.counts.queries ? <Empty title="No saved questions or grades" hint="These passages are ready to inspect. To add labels, import a JSONL file that names this corpus ID." /> : <>
       <p className="corpus-muted">{bundle.counts.queries} saved {bundle.counts.queries === 1 ? "question" : "questions"} · {bundle.counts.judgements} {bundle.counts.judgements === 1 ? "judgement" : "judgements"} · {bundle.counts.eligible_training_queries} ready for training</p>

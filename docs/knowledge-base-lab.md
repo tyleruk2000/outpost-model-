@@ -76,10 +76,24 @@ chunks. A cut can move back to an earlier paragraph or word boundary. A long
 unbroken run of text may need a cut at the limit. Shared text helps keep a
 short rule and its qualifier together. It can also bring near-duplicate
 passages into the results. In this lab the size is 32–2,000 code points and
-overlap is at most half the size. **Use shorter passages for the scratch
-embedding model** sets a maximum of 48 characters per chunk with 8 shared characters.
-The scratch encoder keeps the first 64 code points, so these short chunks fit
-that limit. Unfamiliar characters can still become unknown tokens; fitting the
+overlap is at most half the size. **Use short passages for small models**
+sets a maximum of 44 characters per chunk with no shared characters. On the
+built-in sample that makes 480 chunks; 42 makes 506, and 41 or less, or 44 with
+4 shared characters, goes over the 512-chunk limit. The scratch encoder keeps the
+first 64 code points, so these short chunks fit that limit. A Tiny GPT with a
+64-token context and a character tokeniser reads 64 characters: with **Keep
+newest tokens when full**, one such passage, its `[1] ` label and line break,
+`Q: `, the question, a line break and `A:` must all be among the newest 64,
+which leaves room for a question of about 9 characters beside a full
+44-character passage (measured: “Stopcock?” fits, “Where is the torch?” does not).
+
+Before any preview, **How these settings cut your text** draws the first two
+passages the chosen size and overlap would cut from the opening of the
+dataset's training text (up to 4,096 characters read through
+`GET /api/datasets/{id}/sample`), with the shared characters marked. It applies
+the server's cutting rule in the browser (`web/src/features/knowledge/cutPassages.ts`,
+tested against `chunks.py _cut`); if the first document ends sooner, the saved
+passage ends there. Unfamiliar characters can still become unknown tokens; fitting the
 length limit does not mean every character has a learned vocabulary entry.
 
 The snapshot binds its text, provenance and recipe to a content digest.

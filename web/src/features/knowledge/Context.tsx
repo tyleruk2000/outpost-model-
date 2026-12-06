@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { type ChangeEvent, useState } from "react";
 import { Explained } from "../../components/ControlHelp";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { knowledge } from "./api";
 import { ModelPicker } from "./ModelPicker";
@@ -85,6 +86,7 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
         }} />
         {model?.kind === "native" && <p role="status">Pinned {modelTitle(model)} · Revision <code>{short(model.expected_revision)}</code>
           {capacity && ` · ${capacity} context tokens`}</p>}
+        {model?.kind === "native" && capacity && <ContextWindowNote capacity={capacity} />}
       </> : <>
         <p className="section__note">Connect to the Ollama service configured by the operator on this lab machine. Only installed local models are listed.</p>
         <div className="kb-actions">{connection ? <Explained action="knowledge.input.refresh">
@@ -195,5 +197,13 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
       <div className="kb-head"><h2>Reviewed model input</h2><span>{reviewed.generation.max_new_tokens} new tokens per answer</span></div>
       <PromptEvidence key={reviewed.digest} preview={reviewed} level={level} inspected={inspected} search={search} onInspect={onInspect} />
     </section>}
+  </div>;
+}
+
+/** Why a passage must fit: shown once the pinned step's context length is known (server/modellab/knowledge/native.py _arm). */
+function ContextWindowNote({ capacity }: { capacity: number }) {
+  return <div className="kb-stack">
+    <p>This model reads {capacity} tokens at a time: its <GlossaryTerm term="context window">context window</GlossaryTerm>. The lab counts a passage as supplied only if all of it is inside that window when the model predicts the first reply token, and refuses the comparison if none is.</p>
+    {capacity < 128 && <p className="section__note">With a character tokeniser one token is one character, so the passage, the question and the labels around them must fit in {capacity} characters. Prepare with “Use short passages for small models”, set Top passages to 1, keep the question to a few words and choose Keep newest tokens when full.</p>}
   </div>;
 }

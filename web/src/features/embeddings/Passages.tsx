@@ -1,3 +1,4 @@
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Explained } from "../../components/ControlHelp";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
@@ -159,7 +160,10 @@ export function Sources({ bundle, initialPassage = "" }: { bundle: Detail; initi
 
   return <section className="corpus-panel" aria-labelledby="corpus-sources">
     <h2 id="corpus-sources">Sources and passages</h2>
-    <p><b>Why split the sources?</b> A family groups related documents and questions, such as a manual and its checklist. Keep each family together so held-back examples give training a separate check.</p>
+    <p><b>Why split the sources?</b> A <GlossaryTerm term="source family">family</GlossaryTerm> groups related documents and questions, such as a manual and its checklist.
+      Each family goes whole into one <GlossaryTerm term="split" />, a share of the corpus with one job: Train examples change the weights,{" "}
+      <GlossaryTerm term="validation split">Validation</GlossaryTerm> checks choices during development, and <GlossaryTerm term="final split">Final</GlossaryTerm> is
+      kept for a separate later check. Keeping families whole means held-back examples are not near copies of practice ones.</p>
     <SplitChart splits={bundle.splits} />
     <div className="corpus-fields">
       <SplitSelect value={split} onChange={value => { setSplit(value); setFamily(""); setSource(""); setSelected(""); }} />
