@@ -417,3 +417,19 @@ it("reads a fit time in milliseconds and names histories as the rest of the page
   expect(seconds(0.003612374886870384)).toBe("3.6 ms");
   expect(seconds(2.5)).toBe("2.50 s");
 });
+
+it("puts an open model before the fit form", async () => {
+  mount();
+  const saved = await screen.findByRole("heading", { name: "Saved count models" });
+  const fit = screen.getByRole("heading", { name: "Fit a count table" });
+  expect(saved.compareDocumentPosition(fit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const links = within(screen.getByRole("navigation", { name: "Lesson sections" })).getAllByRole("link").map(link => link.textContent);
+  expect(links).toEqual(["Saved models", "Look up counts", "Draw tokens", "Test predictions", "Fit a model"]);
+});
+
+it("puts the fit form first when no model is open", async () => {
+  mount({}, "/ngram");
+  const fit = await screen.findByRole("heading", { name: "Fit a count table" });
+  const saved = screen.getByRole("heading", { name: "Saved count models" });
+  expect(fit.compareDocumentPosition(saved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
