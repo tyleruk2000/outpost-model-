@@ -106,7 +106,7 @@ export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, ch
       <Link to={guideHref("docs/follow-a-chat-decision.md")}>Guide to this Chat decision</Link>
     </div>
     <p className="field__help">
-      Opening a reply elsewhere from this page, with these buttons or the ones beside the conversation, keeps a frozen copy of this conversation in
+      The buttons that open this reply elsewhere, here, in the conversation and in Candidates, keep a frozen copy of this conversation in
       this tab’s memory for up to <span className="num">{formatCount(CHAT_HANDOFF_MS / 60_000)}</span> minutes, so Back returns to it.
     </p>
     <OriginalReplyText message={message} prompt={reply.prompt} reply={replyText(reply)} status={reply.status}

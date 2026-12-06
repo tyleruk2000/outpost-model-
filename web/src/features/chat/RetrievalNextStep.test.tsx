@@ -13,7 +13,8 @@ describe("RetrievalNextStep", () => {
     expect(within(next).getByRole("link", { name: "Open the Knowledge-base lab" })).toHaveAttribute("href", "/knowledge");
     // The model being chatted with can answer there too: its run is named.
     expect(next).toHaveTextContent("Answer model run");
-    expect(next).toHaveTextContent("2be5ec");
+    // The same eight characters the Answer model run list shows (knowledge/Teaching.tsx short).
+    expect(next).toHaveTextContent("listed with 2be5ecaa under Answer model run");
   });
 
   it("does not offer the run where the Knowledge-base lab cannot use it", () => {

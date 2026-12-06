@@ -375,8 +375,8 @@ export const excerptTopicNotes: Partial<Record<ExplainTopic, string>> = {
  * The excerpt's title, location and worked example stay, since they describe the code. */
 export const topicContexts: Partial<Record<ExplainTopic, Partial<ExcerptContext>>> = {
   embeddings: {
-    input: "The prompt’s token IDs.",
-    operation: "PyTorch takes the row of the token table numbered by each token’s ID. It is a lookup: the same token always gets the same row.",
+    input: "The prompt’s token ids.",
+    operation: "PyTorch takes the row of the token table numbered by each token’s id. It is a lookup: the same token always gets the same row.",
     output: "One learned list of numbers per token, as long as the model is wide.",
     next: "The position row is added to it when the model has position embeddings, and the sum enters the first block.",
   },
@@ -400,7 +400,7 @@ export const topicContexts: Partial<Record<ExplainTopic, Partial<ExcerptContext>
     next: "After the last block the lens is the model’s real output, which the odds panel shows.",
   },
   attribution: {
-    trigger: "Explore runs your prompt and you choose a candidate token.",
+    trigger: "Explore runs your prompt at the chosen token. The candidate is the likeliest next token until you choose another.",
     input: "The parts that add up to the final stream at the chosen token: the embeddings, every head, each layer’s attention bias and each MLP.",
     operation: "The server holds the final norm’s scale at its real value, normalises each part with it, and projects it onto the candidate’s row of the unembedding.",
     output: "One score per part for that candidate. With the norm’s bias they add up to the real score.",

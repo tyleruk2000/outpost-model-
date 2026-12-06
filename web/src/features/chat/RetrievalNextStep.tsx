@@ -28,15 +28,15 @@ export function RetrievalNextStep({ runId, kind }: { runId: string; kind: string
       </ol>
       <p>
         This model only continues text like its training text: it cannot look anything up. <GlossaryTerm term="Retrieval" /> finds passages of your own
-        documents that match a question and puts them in the model's input. The Knowledge-base lab does that, and shows the same model's answer
-        twice: without the passages (Model only) and with them (Model with RAG).
+        documents that match a question, and the ones you choose go into the model's input. The Knowledge-base lab does that with a saved GPT or a
+        local Ollama model, and can show that model's answer without the passages (Model only) and with them (Model with RAG).
       </p>
       <p className="chat-next__action">
         <Link to="/knowledge">Open the Knowledge-base lab</Link>
         {kind === "gpt" ? (
           <span>
             {" "}
-            To ask the model you are chatting with, choose the run whose id begins <code>{runId.slice(0, 6)}</code> under Answer model run.
+            To ask the model you are chatting with, choose the run listed with <code>{runId.slice(0, 8)}</code> under Answer model run.
           </span>
         ) : null}
       </p>
