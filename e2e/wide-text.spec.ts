@@ -296,6 +296,14 @@ test("keeps the Workflows tab and its durable steps lesson within 390 px when te
   await page.getByRole("button", { name: "Resume", exact: true }).press("Enter");
   await expect(page.getByRole("list", { name: "Steps of attempt 2" })).toContainText("Replayed from the journal");
   await check("/agents/workflows, the durable run resumed");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+
+  await workflows.serveDurable(page, baseURL!, { leftRunning: true });
+  await page.goto(`/agents/workflows?run=${workflows.durable.interrupted.id}`);
+  await expect(page.getByText(/The lab stopped while this run was going/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+  await expect(page.getByText("Left running when the lab stopped: Resume on its page")).toBeAttached();
+  await check("/agents/workflows, a durable run a stopped lab left running");
   expect(wide).toEqual([]);
 });
 

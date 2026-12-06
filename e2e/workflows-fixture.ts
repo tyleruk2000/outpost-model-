@@ -43,21 +43,25 @@ export async function guard(page: Page, baseURL: string, saved = false) {
 }
 
 /** The durable steps run, interrupted after its write; Resume answers with the resumed run. Returns the Resume bodies. */
-export async function serveDurable(page: Page, baseURL: string) {
+/** The durable runs, served from the recorded evidence. With `leftRunning`, the interrupted run is served as
+ * a stopped lab leaves it: saved as running, which the server marks `left_running` in the run and the list. */
+export async function serveDurable(page: Page, baseURL: string, { leftRunning = false } = {}) {
   const origin = new URL(baseURL).origin;
   const posted: string[] = [];
   let resumed = false;
+  const interrupted = leftRunning ? { ...durable.interrupted, state: "running", ended: null, ended_detail: null, left_running: true } : durable.interrupted;
+  const runs = leftRunning ? durable.runs.map(r => r.id === durable.interrupted.id ? { ...r, state: "running", ended: null, left_running: true } : r) : durable.runs;
   await page.context().route("**/*", route => new URL(route.request().url()).origin === origin ? route.fallback() : route.abort());
   await page.route(url => url.pathname.startsWith(root), async route => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
     const id = durable.interrupted.id;
-    if (path === root) return route.fulfill({ json: { ...evidence.overview, runs: durable.runs, limits: durable.limits,
+    if (path === root) return route.fulfill({ json: { ...evidence.overview, runs, limits: durable.limits,
       workflows: durable.workflows, workflow_tasks: durable.workflow_tasks, active: null } });
     if (path === `${root}/runs/${id}/resume`) { posted.push(req.postData() ?? ""); resumed = true;
       return route.fulfill({ status: 202, json: { group: "g", kind: "workflow", task_id: "water-needed", pattern: "durable", model: "qwen3:0.6b",
         state: "complete", done: 1, total: 1, run_ids: [id], error: null, current: null } }); }
-    if (path === `${root}/runs/${id}`) return route.fulfill({ json: resumed ? durable.resumed : durable.interrupted });
+    if (path === `${root}/runs/${id}`) return route.fulfill({ json: resumed ? durable.resumed : interrupted });
     if (path === `${root}/runs/${id}/notes`) return route.fulfill({ json: durable.notes });
     return route.fallback();
   });
