@@ -6,3 +6,8 @@
 .learning-source, .learning-pieces small { color:var(--ink-2); }
 .learning-example select { max-width:100%; margin-inline-end:.5rem; }
 @media (max-width: 36rem) { .learning-pieces { max-height:7.5rem; overflow:auto; padding:.2rem; } }
+/* Each reading mode with its plain words beside it (ReadingModes). */
+.reading-modes--explained { display:block; }
+.reading-modes__list { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap:var(--space-3) var(--space-5); margin:0; padding:0; list-style:none; }
+.reading-modes__mode { display:flex; align-items:flex-start; gap:var(--space-3); min-inline-size:0; }
+.reading-modes__mode .learning-source { min-inline-size:0; overflow-wrap:anywhere; }

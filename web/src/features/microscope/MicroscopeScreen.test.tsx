@@ -186,6 +186,8 @@ describe("the microscope route", () => {
     const user = userEvent.setup();
     const { router } = setup(route, [run()]);
     expect(await screen.findByRole("heading", { name: "Finished model — saved step 6" })).toBeVisible();
+    // Arriving without a step folds the file's details behind one button (7 Dec 2026).
+    await user.click(screen.getByRole("button", { name: "Play through saved steps and check this save" }));
     expect(within(summary()).getByText("120,006 bytes")).toBeVisible();
     expectEveryControlExplained();
     const help = screen.getByRole("button", { name: "Help with unique parameters" });
@@ -203,6 +205,47 @@ describe("the microscope route", () => {
     expect(await screen.findByRole("heading", { name: "Before training — saved step 0" })).toBeVisible();
     await act(() => router.navigate(1));
     expect(await screen.findByRole("heading", { name: "Saved step 3" })).toBeVisible();
+  });
+
+  it("folds playback and the save's file details behind one button when the address names no step", async () => {
+    const user = userEvent.setup();
+    setup(route, [run()]);
+    // The save's name stays in view; playback, the file's facts and Verify wait behind one button.
+    expect(await screen.findByRole("heading", { name: "Finished model — saved step 6" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Saved-step playback" })).not.toBeInTheDocument();
+    expect(within(summary()).queryByText("120,006 bytes")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Verify saved state again" })).not.toBeInTheDocument();
+    const more = screen.getByRole("button", { name: "Play through saved steps and check this save" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await user.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(more).toHaveFocus();
+    expect(screen.getByRole("region", { name: "Saved-step playback" })).toBeVisible();
+    expect(within(summary()).getByText("120,006 bytes")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Verify saved state again" })).toBeVisible();
+    // It stays open while the person moves to another save.
+    await user.selectOptions(primary(), "3");
+    expect(await screen.findByRole("heading", { name: "Saved step 3" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Saved-step playback" })).toBeVisible();
+  });
+
+  it("shows playback and the save's details at once when the address names a saved step", async () => {
+    setup(`${route}&step=3`, [run()]);
+    expect(await screen.findByRole("heading", { name: "Saved step 3" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Saved-step playback" })).toBeVisible();
+    expect(within(summary()).getByText("120,003 bytes")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Play through saved steps and check this save" }))
+      .toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("says what Learn, Explore and Inspect each show, at the point of choice", async () => {
+    setup(`${route}&step=6`, [run()]);
+    const modes = await screen.findByRole("group", { name: "How to read this model" });
+    expect(modes).toHaveTextContent(/Three ways to read the same save/);
+    for (const [name, words] of [["Learn", /idea first/], ["Explore", /how the parts connect/i], ["Inspect", /exact saved numbers/]] as const) {
+      const button = within(modes).getByRole("button", { name });
+      expect(button.closest("li")).toHaveTextContent(words);
+    }
   });
 
   it.each(["untrusted words", "9007199254740993", "-1", "7"])("refuses exact unavailable or invalid URL step %s", async step => {

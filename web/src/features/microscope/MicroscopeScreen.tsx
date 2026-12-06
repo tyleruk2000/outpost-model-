@@ -2,6 +2,7 @@ import { systemQuery } from "../../api/queries";
 import { SavedSourceProtection, uniqueProtectionSources, type ProtectionSource } from "./SavedSourceProtection";
 import { isEncoderRun } from "../embeddings/minilmApi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { formatCount } from "../../components/format";
 import { lazy, Suspense, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
 import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
@@ -45,6 +46,15 @@ import { useSavedPlayback, type PlaybackFrame, type PlaybackPosition, type Playb
 import "./microscope.css";
 
 const TITLE = "Model microscope";
+// What each reading mode shows on this screen (SavedModelLesson.tsx and the `hidden`
+// view below): Learn and Explore explain; Inspect also opens the view chosen above.
+const MODES_INTRO = "Three ways to read the same save. Switching changes only what is explained and shown; nothing is run again.";
+const MODE_WORDS = {
+  Learn: "The idea first: what the chosen stage does and why, drawn with this save's own sizes, with a link to a real training example.",
+  Explore: "How the parts connect: what goes into the chosen stage and what comes out, through this model's layers and heads.",
+  Inspect: "The exact saved numbers: the save's identity and settings, and the detailed view chosen above. Anything not recorded says so.",
+} as const;
+
 const LEDE = "See inside a model you trained. Choose a run and one of its saved steps: a copy of the model’s weights, the numbers training adjusts, at one moment. Then pick a view below; Model stages is the place to start.";
 const viewLabels = {
   architecture: "Architecture", tensors: "Saved tensors", targets: "Training data and targets",
@@ -244,6 +254,12 @@ interface SelectedProps {
   manualStep?: RefObject<((step: number) => void) | null>;
   reopenSelection: (step: number) => void;
   comparisonMatches: boolean;
+  /**
+   * Whether playback and the save's file details are shown, and its setter. Folded
+   * when the person arrived without naming a step (from the menu): a newcomer starts
+   * with the stages, not the file. Absent for a recorded Chat point, which shows them.
+   */
+  saveTools?: { open: boolean; setOpen: (open: boolean) => void };
 }
 
 function PanelReady() {
@@ -253,13 +269,16 @@ function PanelReady() {
 
 function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice, comparisonUnavailable, stage, view, requestedTensor,
   requestedTensorRow, openTensorRow, onStage, pins, confirmed, onPrivateRefusal, entry, frameNavigation,
-  move, manualStep, reopenSelection, comparisonMatches, recorded, authorise }: SelectedProps & {
+  move, manualStep, reopenSelection, comparisonMatches, recorded, authorise, saveTools }: SelectedProps & {
   confirmed: boolean;
   onPrivateRefusal: (value: boolean) => void;
   recorded?: ChatHandoff;
   authorise?: () => boolean;
 }) {
   const [readingChoice, setReadingChoice] = useState<{view:typeof view;mode:ReadingMode}>();
+  const saveToolsId = useId();
+  const saveToolsOpen = saveTools?.open ?? true;
+  const setSaveToolsOpen = saveTools?.setOpen ?? (() => undefined);
   const readingMode = readingChoice && readingChoice.view === view ? readingChoice.mode : view ? "Inspect" : "Learn";
   const [panelState, setPanelState] = useState<{ id: string; status: PlaybackReadiness }>();
   const [projectionFrames, setProjectionFrames] = useState<readonly PlaybackFrame[]>();
@@ -540,7 +559,16 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
   return <MicroscopeSelectionContext.Provider value={selection}>
     {protectionSources && <SavedSourceProtection key={JSON.stringify([entry, view, protectionSources])}
       sources={protectionSources} authorise={authorise} />}
-    {!recorded && <SavedPlayback frames={frameLabels} step={step} playing={playback.playing} notice={notice}
+    {!recorded && saveTools && <div className="microscope-save-tools">
+      <button type="button" className="button button--small" aria-expanded={saveTools.open} aria-controls={saveToolsId}
+        onClick={() => setSaveToolsOpen(!saveToolsOpen)}>Play through saved steps and check this save</button>
+      <span className="learning-source">
+        {saveTools.open ? "Step through this run's saves in order, or read and verify this save's file."
+          : `This run has ${formatCount(frameLabels.length)} ${frameLabels.length === 1 ? "save" : "saves"}. Playback, the file's size and a fresh check are here; none is needed to start.`}
+      </span>
+    </div>}
+    <div id={saveToolsId} className="microscope-save-tools__body">
+    {!recorded && (!saveTools || saveTools.open) && <SavedPlayback frames={frameLabels} step={step} playing={playback.playing} notice={notice}
       playDisabled={readiness !== "ready" || (view === "embeddings" && projectionSteps.length < 2)}
       onStep={chooseStep} toggle={pauseOrPlay} />}
     {playback.error !== undefined && <ErrorState error={playback.error} />}
@@ -549,10 +577,12 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
       ? "Waiting for an earlier saved model read to finish" : "Checking selected saved step"} />}
     {primaryResult && "error" in primaryResult &&
       <ObservationError error={primaryResult.error} step={step} retry={verifyAgain} reopen={recorded ? undefined : reopen} />}
-    {primary && <SavedState run={run} manifest={primary.manifest} onRefresh={checkingComparison || view ? undefined : () => {
+    {primary && <SavedState run={run} manifest={primary.manifest} folded={!!saveTools && !saveTools.open && !recorded}
+      onRefresh={checkingComparison || view ? undefined : () => {
       playback.pause();
       verifyAgain();
     }} />}
+    </div>
     {checkingComparison && <Loading label={waitingFor === "comparison"
       ? "Waiting for an earlier saved model read to finish" : "Checking comparison step"} />}
     {compare !== undefined && comparisonResult && "error" in comparisonResult && <>
@@ -560,7 +590,8 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
       <ObservationError error={comparisonResult.error} step={compare} retry={verifyAgain} reopen={reopen} />
     </>}
     {!recorded && canInspectSave && <>
-      <ReadingModes mode={readingMode} change={mode=>{playback.pause();setReadingChoice({view,mode});}} />
+      <ReadingModes mode={readingMode} change={mode=>{playback.pause();setReadingChoice({view,mode});}}
+        intro={MODES_INTRO} purposes={MODE_WORDS} />
       <SavedModelLesson manifest={primary.manifest} comparison={comparison?.manifest} mode={readingMode} stage={stage}
         prompt={promptDraft.current && promptDraft.current.expires > Date.now() &&
           promptDraft.current.observation?.source === JSON.stringify([selection?.primary,selection?.comparison])
@@ -694,6 +725,8 @@ export function MicroscopeScreen() {
 
 function SavedMicroscope() {
   const [search, setSearch] = useSearchParams();
+  // Read once, before the address is completed: did the person ask for a saved step?
+  const [saveToolsOpen, setSaveToolsOpen] = useState(() => search.has("step"));
   const location = useLocation();
   const navigationType = useNavigationType();
   const screenId = useId();
@@ -811,7 +844,7 @@ function SavedMicroscope() {
             comparisonUnavailable={comparisonUnavailable} stage={stage} view={view} requestedTensor={requested.tensor}
             onStage={onStage} pins={pins} requestedTensorRow={requestedTensorRow} onClearTensorRow={clearTensorRow}
             openTensorRow={openTensorRow} entry={entry} frameNavigation={frameNavigation} comparisonMatches={comparisonMatches}
-            manualStep={manualStep} move={moveStep}
+            manualStep={manualStep} move={moveStep} saveTools={{ open: saveToolsOpen, setOpen: setSaveToolsOpen }}
             reopenSelection={step => change(selection, { reopen: step })} />
             : <Empty title="Saved history entry expired" hint="Reopen this step to check the currently available file."
               action={<Explained action="microscope.saved.reopen">

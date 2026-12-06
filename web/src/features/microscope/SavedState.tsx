@@ -24,7 +24,8 @@ function StateFact({ label, value, explanation }: { label: string; value: string
   </div>;
 }
 
-export function SavedState({ run, manifest, onRefresh }: { run: RunInfo; manifest: ModelManifest; onRefresh?: () => void }) {
+/** `folded`: only the save's name and what it is; the facts, Verify and the link wait behind the screen's button. */
+export function SavedState({ run, manifest, onRefresh, folded = false }: { run: RunInfo; manifest: ModelManifest; onRefresh?: () => void; folded?: boolean }) {
   const arch = manifest.architecture;
   const steps = [...new Set([...run.checkpoints, ...(run.snapshots ?? [])])].sort((a, b) => a - b);
   const trained = manifest.step === 0 ? steps.at(-1) : manifest.step;
@@ -37,11 +38,11 @@ export function SavedState({ run, manifest, onRefresh }: { run: RunInfo; manifes
         <p>{manifest.step === 0 ? "These are the weights the run saved before its first update."
           : "These are the weights saved after the selected number of training updates."}</p>
       </div>
-      {onRefresh && <Explained action="microscope.saved.verify">
+      {onRefresh && !folded && <Explained action="microscope.saved.verify">
         {control => <button {...control} type="button" className="button button--small" onClick={onRefresh}>Verify saved state again</button>}
       </Explained>}
     </div>
-    <dl className="microscope-state__facts">
+    {!folded && <><dl className="microscope-state__facts">
       <StateFact label="Saved format" value={format(manifest)}
         explanation="A full checkpoint stores the weights and extra training state, such as optimiser statistics. A snapshot keeps the model for inspection and prediction." />
       <StateFact label="File size" value={bytes(manifest.file_bytes)}
@@ -51,7 +52,7 @@ export function SavedState({ run, manifest, onRefresh }: { run: RunInfo; manifes
       <StateFact label="Weight data" value={bytes(arch.parameter_bytes)}
         explanation="The bytes used by the saved parameter values alone, four per value. Running the model also takes memory for temporary calculations and other data." />
     </dl>
-    {initialPair && <p><Link to={`/microscope?${initialPair}`}>Compare starting weights with step {trained}</Link></p>}
+    {initialPair && <p><Link to={`/microscope?${initialPair}`}>Compare starting weights with step {trained}</Link></p>}</>}
   </section>;
 }
 
