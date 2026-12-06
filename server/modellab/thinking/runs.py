@@ -18,13 +18,14 @@ from modellab.errors import LabError
 from modellab.knowledge.ollama import chat_payload
 from modellab.knowledge.types import canonical_bytes, content_digest
 
-from .checks import check_answer
+from .checks import check_answer, describe
 from .questions import question as find_question
 from .template import render_prompt
 
 VERSION = 1
 MAX_RECORD_BYTES = 8 * 1024 * 1024
-MAX_LISTED = 200
+MAX_LISTED = 200  # The most saved runs one overview request lists.
+LISTED = 50  # How many it lists when the request does not say.
 MAX_JOBS = 16
 # The same settings for every run, so the only change between two runs is the think field.
 # 2,048 output tokens is the stop the design recommends; 4,096 is the window the lab asks
@@ -139,6 +140,13 @@ def load(data_dir, run_id: str) -> dict:
     return {**record, "digest": digest}
 
 
+def verdict(check: dict | None) -> str | None:
+    """The check's verdict; a record saved before verdicts existed has only right or wrong."""
+    if not check:
+        return None
+    return check.get("verdict") or ("right" if check["right"] else "wrong")
+
+
 def summary(record: dict) -> dict:
     """The fields the run list shows."""
     metrics = (record.get("reply") or {}).get("metrics") or {}
@@ -146,28 +154,67 @@ def summary(record: dict) -> dict:
         "id": record["id"], "created_at": record["created_at"], "state": record["state"],
         "question_id": record["question"]["id"], "think": record["think"],
         "model": record["model"]["model"], "digest": record["model"]["digest"],
-        "right": record["check"]["right"] if record.get("check") else None,
+        "right": record["check"]["right"] if record.get("check") else None, "verdict": verdict(record.get("check")),
         "eval_count": metrics.get("eval_count"), "prompt_eval_count": metrics.get("prompt_eval_count"),
+        "load_duration": metrics.get("load_duration"),
+        "prompt_eval_cached_count": metrics.get("prompt_eval_cached_count"),
         "done_reason": (record.get("reply") or {}).get("done_reason"),
         **{key: record["timing"][key] for key in ("wall_ms", "first_answer_ms", "thinking_pieces", "answer_pieces")},
     }
 
 
-def saved_runs(data_dir) -> list[dict]:
-    """Summaries of the saved runs, newest first. A damaged record is left out."""
+# Summaries already read and verified, by data folder and file name, with the file's size
+# and modification time. A record is written once, so an unchanged size and time means the
+# summary still holds and the file is not read and digested again on the next listing.
+_SUMMARIES: dict[tuple[str, str], tuple[tuple[int, int], dict]] = {}
+_SUMMARIES_LOCK = threading.Lock()
+
+
+def saved_runs(data_dir, limit: int = LISTED) -> tuple[list[dict], int]:
+    """The newest `limit` saved run summaries, newest first, and how many are saved.
+
+    A damaged record is left out. Listing still looks at every file's size and time; only
+    a new or changed record is read and verified."""
     try:
         with _store(data_dir) as folder:
-            names = [name for name in folder.names() if name.endswith(".json")]
+            stamps = {}
+            for name in folder.names():
+                node = folder.lstat(name) if name.endswith(".json") else None
+                if node is not None:
+                    stamps[name] = (node.st_size, node.st_mtime_ns)
     except FileNotFoundError:
-        return []
+        return [], 0
+    root = str(data_dir)
     found = []
-    for name in names:
+    with _SUMMARIES_LOCK:
+        for key in [key for key in _SUMMARIES if key[0] == root and key[1] not in stamps]:
+            del _SUMMARIES[key]
+        known = {name: _SUMMARIES.get((root, name)) for name in stamps}
+    for name, stamp in stamps.items():
+        cached = known[name]
+        if cached is not None and cached[0] == stamp:
+            found.append(cached[1])
+            continue
         try:
-            found.append(summary(load(data_dir, name.removesuffix(".json"))))
+            item = summary(load(data_dir, name.removesuffix(".json")))
         except LabError:
             continue
+        with _SUMMARIES_LOCK:
+            _SUMMARIES[(root, name)] = (stamp, item)
+        found.append(item)
     found.sort(key=lambda item: item["created_at"], reverse=True)
-    return found[:MAX_LISTED]
+    return [dict(item) for item in found[:limit]], len(found)
+
+
+def disk_bytes(data_dir) -> int | None:
+    """Bytes of the saved run records, or None when the folder cannot be read."""
+    try:
+        with _store(data_dir) as folder:
+            return sum(folder.size(name) or 0 for name in folder.names() if name.endswith(".json"))
+    except FileNotFoundError:
+        return 0
+    except (LabError, OSError):
+        return None
 
 
 def _identity(identity: dict) -> dict:
@@ -192,7 +239,7 @@ def ask(data_dir, provider, question_id: str, model: str, digest: str, think: bo
         # The provider refuses to send if the model or payload changed since `describe`.
         result = provider.generate(model, digest, messages, SETTINGS, think=think, check_stop=check_stop,
                                    on_piece=timer.piece, on_request=timer.request_sent,
-                                   expected_payload=payload, expected_identity=identity)
+                                   expected_payload=payload, expected_identity=identity, report_cached=True)
     except Exception as error:
         finished = perf_counter()
         if not timer.pieces:
@@ -209,9 +256,16 @@ def ask(data_dir, provider, question_id: str, model: str, digest: str, think: bo
         reply={"thinking": result["thinking"], "content": result["output"],
                "done_reason": result["done_reason"], "metrics": result["metrics"]},
         pieces=timer.pieces, timing=timer.summary(finished),
-        check=check_answer(item, result["output"]),
+        check=_cut_off(item) if result["done_reason"] == "length" else check_answer(item, result["output"]),
     )
     return save(data_dir, record)
+
+
+def _cut_off(item: dict) -> dict:
+    """No verdict for a reply Ollama stopped at the output limit: the answer may be unfinished."""
+    return {"verdict": "cut_off", "right": None, "found": None, "how": None,
+            "reason": "Ollama stopped the reply at the output limit (done_reason \"length\"), so the answer may be "
+                      "unfinished. It was not checked.", "rule": describe(item["check"])}
 
 
 class ThinkingRuns:

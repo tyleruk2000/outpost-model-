@@ -4,7 +4,7 @@ Ollama builds the model's input text from the chat template (a Go template) and 
 return that text. `mark_lines` finds the template lines that decide thinking, for any
 model. `render_prompt` writes out the input only for the template it was checked against:
 the installed `qwen3:0.6b` template, whose rendered text gave the same `prompt_eval_count`
-as the chat request when sent to Ollama in raw mode (see docs/thinking-models.md).
+as the chat request when sent to Ollama in raw mode (see docs/concepts/thinking-models.md).
 """
 
 import re

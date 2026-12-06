@@ -13,6 +13,7 @@ from modellab.errors import LabError
 from modellab.hardware import folder_bytes
 from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
 from modellab.storage import archive_status
+from modellab.thinking.runs import disk_bytes as thinking_bytes
 from modellab.tokenisers.store import get_tokeniser
 
 router = APIRouter()
@@ -116,8 +117,10 @@ def _inventory(state) -> list[dict]:
                 # A damaged or just-deleted item does not hide its neighbours.
                 continue
     knowledge_bytes = state.knowledge.store.disk_bytes()
+    thinking = thinking_bytes(state.data_dir)
+    knowledge_bytes = None if knowledge_bytes is None or thinking is None else knowledge_bytes + thinking
     if knowledge_bytes != 0:
-        items.append({"type": "knowledge", "id": "knowledge_bases", "name": "Knowledge-base evidence",
+        items.append({"type": "knowledge", "id": "knowledge_bases", "name": "Knowledge-base evidence and thinking runs",
                       "bytes": knowledge_bytes, "archived": False})
     return items
 

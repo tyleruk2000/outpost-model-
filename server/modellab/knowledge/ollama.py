@@ -20,6 +20,9 @@ CHECKED_CONTEXT_GUARDS = {
     ("0.40.16", "6f76d4346c34ba89df6e137fb661b4bb4daf322c1151b6ef0dfda981070a851f"),
 }
 METRICS = ("prompt_eval_count", "eval_count", "total_duration", "load_duration", "prompt_eval_duration", "eval_duration")
+# Prompt tokens Ollama read from its cache rather than computing again, part of
+# prompt_eval_count. Seen in Ollama 0.40.16's chat reply; kept only for callers that ask.
+CACHED_METRIC = "prompt_eval_cached_count"
 TAG_PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"
 NAMESPACE = r"[A-Za-z0-9][A-Za-z0-9_-]*"
 MODEL_TAG = re.compile(rf"(?:registry\.ollama\.ai/)?(?:{NAMESPACE}/)?{TAG_PART}:{TAG_PART}")
@@ -215,8 +218,8 @@ def chat_payload(model, messages, settings, identity, *, think=None) -> dict:
     return _chat_payload(model, _prompt(messages), _options(settings), identity, think)
 
 
-def _terminal(frame):
-    metrics = {key: frame.get(key) for key in METRICS}
+def _terminal(frame, report_cached=False):
+    metrics = {key: frame.get(key) for key in METRICS + ((CACHED_METRIC,) if report_cached else ())}
     if any(value is not None and (type(value) is not int or not 0 <= value <= 2**53 - 1) for value in metrics.values()):
         raise reply_error()
     reason = frame.get("done_reason")
@@ -227,7 +230,7 @@ def _terminal(frame):
     return metrics, reason, truncation
 
 
-async def _generate(client, model, payload, check_stop, on_piece):
+async def _generate(client, model, payload, check_stop, on_piece, report_cached=False):
     answer, thinking = [], []
     size = 0
     terminal = None
@@ -259,7 +262,7 @@ async def _generate(client, model, payload, check_stop, on_piece):
                 if on_piece is not None:
                     on_piece({"content": content, "thinking": thought})
             if frame["done"]:
-                terminal = _terminal(frame)
+                terminal = _terminal(frame, report_cached)
     if terminal is None:
         raise reply_error()
     return "".join(answer), "".join(thinking), terminal
@@ -311,11 +314,13 @@ class OllamaProvider:
         return run(target, read, check_stop, transport=self._transport)
 
     def generate(self, model, digest, messages, settings, *, check_stop=None, on_piece=None, deadline=None,
-                 expected_payload=None, expected_identity=None, think=None, on_request=None) -> dict:
+                 expected_payload=None, expected_identity=None, think=None, on_request=None,
+                 report_cached=False) -> dict:
         """Stream one actual chat call and recheck its tag before returning completed evidence.
 
         `think` is passed to the payload as in `chat_payload`. `on_request` is called once,
-        immediately before the chat request is sent, so a caller can time the reply alone."""
+        immediately before the chat request is sent, so a caller can time the reply alone.
+        `report_cached` adds Ollama's `prompt_eval_cached_count` (None when not reported)."""
         if not self._local_only_attested:
             raise LabError("ollama_local_only", "Ollama generation requires local-only configuration.",
                            "Disable cloud features in your daemon and set MODELLAB_OLLAMA_LOCAL_ONLY=1 before starting the lab.", 403)
@@ -339,7 +344,8 @@ class OllamaProvider:
                 check_stop()
             if on_request is not None:
                 on_request()
-            output, thinking, (metrics, reason, truncation) = await _generate(client, model, payload, check_stop, on_piece)
+            output, thinking, (metrics, reason, truncation) = await _generate(client, model, payload, check_stop, on_piece,
+                                                                        report_cached)
             await _verify_tag(client, model, digest)
             return {
                 "payload": payload,

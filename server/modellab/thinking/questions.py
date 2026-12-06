@@ -6,12 +6,16 @@ from pathlib import Path
 
 from modellab.errors import LabError
 
+from .checks import describe
+
 _FILE = Path(__file__).with_name("questions.json")
 
 
 @cache
 def _load() -> tuple[dict, ...]:
-    return tuple(json.loads(_FILE.read_text(encoding="utf-8"))["questions"])
+    items = json.loads(_FILE.read_text(encoding="utf-8"))["questions"]
+    # The rule shown is written by the checker from the same settings it applies.
+    return tuple({**item, "check": {**item["check"], "rule": describe(item["check"])}} for item in items)
 
 
 def questions() -> list[dict]:

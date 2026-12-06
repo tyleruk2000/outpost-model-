@@ -27,33 +27,89 @@ def test_an_unknown_question_is_refused():
         question("no-such-question")
 
 
-@pytest.mark.parametrize(("answer", "right", "found"), [
-    ("408", True, "408"), ("**408**", True, "408"), ("17 × 24 = 408.", True, "408"),
-    ("The answer is 1,408", False, "1408"), ("408 or maybe 418", False, "418"), ("", False, None),
-    ("I am not sure.", False, None),
+def verdict(question_id, answer):
+    result = check_answer(question(question_id), answer)
+    return result["verdict"], result["found"]
+
+
+@pytest.mark.parametrize(("answer", "expected"), [
+    # Plain and formatted answers.
+    ("408", ("right", "408")), ("**408**", ("right", "408")), ("17 × 24 = 408.", ("right", "408")),
+    ("The answer is 408.", ("right", "408")), ("Answer: 408", ("right", "408")),
+    ("17 × 24 is 340 + 68.\n**Answer:** 408", ("right", "408")), ("\\boxed{408}", ("right", "408")),
+    ("408.0", ("right", "408.0")),
+    # Wrong answers stay wrong.
+    ("418", ("wrong", "418")), ("The answer is 1,408", ("wrong", "1,408")), ("17 × 24 = 418", ("wrong", "418")),
+    ("Answer: 418 (not 408)", ("wrong", "418")),
+    # Nothing the rule can read: could not check, never a silent wrong.
+    ("", ("unchecked", None)), ("I am not sure.", ("unchecked", None)),
+    ("Four hundred and eight.", ("unchecked", None)),
+    ("17 × 24 = 340 + 68 = 408 or 418", ("unchecked", None)),
 ])
-def test_last_number_check(answer, right, found):
-    result = check_answer(question("multiply"), answer)
-    assert (result["right"], result["found"]) == (right, found)
+def test_number_check_on_the_multiplication(answer, expected):
+    assert verdict("multiply", answer) == expected
 
 
-@pytest.mark.parametrize(("answer", "right"), [("3", True), ("Three.", True), ("There are 2.", False)])
-def test_number_words_count_as_numbers(answer, right):
-    assert check_answer(question("letters"), answer)["right"] is right
-
-
-@pytest.mark.parametrize(("answer", "right", "found"), [
-    ("Cara", True, "Cara"), ("cara is the shortest", True, "Cara"),
-    ("Ben", False, "Ben"), ("Cara, not Ben", False, "Cara, Ben"), ("Nobody", False, None),
+@pytest.mark.parametrize(("answer", "expected"), [
+    ("8", ("right", "8")), ("£8", ("right", "8")), ("£8.00", ("right", "8.00")),
+    ("£8 for 12 pens", ("right", "8")), ("12 pens are 4 packs, and 4 × £2 = £8.", ("right", "8")),
+    ("6", ("wrong", "6")), ("£6 for 12 pens", ("wrong", "6")), ("8.5", ("wrong", "8.5")),
+    # A documented limit: an answer that starts with another number is judged on that number.
+    ("12 pens cost £8", ("wrong", "12")),
 ])
-def test_names_check_wants_the_right_name_alone(answer, right, found):
-    result = check_answer(question("shortest"), answer)
-    assert (result["right"], result["found"]) == (right, found)
+def test_number_check_on_the_pens(answer, expected):
+    assert verdict("pens", answer) == expected
 
 
-def test_word_check_reads_whole_words_only():
-    assert check_answer(question("capital"), "Paris")["right"] is True
-    assert check_answer(question("capital"), "Parisian")["right"] is False
+@pytest.mark.parametrize(("answer", "expected"), [
+    ("3", ("right", "3")), ("3 (positions 3, 8, 9)", ("right", "3")), ("There are 3 r's.", ("right", "3")),
+    ("There are 2.", ("wrong", "2")), ("2 (positions 3, 8)", ("wrong", "2")),
+    # Number words are not read, so the verdict is could not check rather than wrong.
+    ("Three.", ("unchecked", None)), ("twenty-four", ("unchecked", None)),
+])
+def test_number_check_on_the_letter_count(answer, expected):
+    assert verdict("letters", answer) == expected
+
+
+def test_could_not_check_says_why():
+    result = check_answer(question("multiply"), "Three.")
+    assert result["verdict"] == "unchecked" and result["right"] is None
+    assert "digits" in result["reason"]
+
+
+@pytest.mark.parametrize(("answer", "expected"), [
+    ("Cara", ("right", "Cara")), ("cara is the shortest", ("right", "Cara")),
+    ("Cara is shorter than Ben.", ("right", "Cara")), ("Cara, not Ben", ("right", "Cara")),
+    ("Ben is taller than Cara, so the answer is:\n**Cara**", ("right", "Cara")),
+    ("Ben", ("wrong", "Ben")), ("Anna is the shortest; Ben and Cara are taller.", ("wrong", "Anna")),
+    ("Nobody", ("unchecked", None)), ("The shortest is Cara, then Ben.", ("unchecked", None)),
+    # A documented limit: an answer that starts with another name is judged on that name.
+    ("Ben is taller than Cara, so Cara is the shortest.", ("wrong", "Ben")),
+])
+def test_names_check(answer, expected):
+    assert verdict("shortest", answer) == expected
+
+
+@pytest.mark.parametrize(("answer", "expected"), [
+    ("Paris", ("right", "Paris")), ("The capital of France is Paris.", ("right", "Paris")),
+    ("Parisian", ("wrong", None)), ("Lyon", ("wrong", None)), ("", ("unchecked", None)),
+])
+def test_word_check_reads_whole_words_only(answer, expected):
+    assert verdict("capital", answer) == expected
+
+
+def test_a_marked_final_answer_is_read_in_place_of_the_whole_text():
+    result = check_answer(question("pens"), "12 ÷ 3 = 4 packs.\nFinal answer: £8")
+    assert (result["verdict"], result["found"]) == ("right", "8")
+    assert "marked" in result["how"]
+
+
+def test_the_rule_shown_is_written_by_the_code_that_applies_it():
+    from modellab.thinking.checks import describe
+    for item in questions():
+        assert item["check"]["rule"] == describe(item["check"])
+    assert "could not check" in describe(question("pens")["check"])
+    assert "number words" in describe(question("pens")["check"]).lower()
 
 
 def test_every_line_that_switches_thinking_is_marked():

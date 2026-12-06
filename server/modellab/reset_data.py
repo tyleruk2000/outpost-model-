@@ -40,7 +40,7 @@ COLLECTIONS = {
     "gpt2-preparations": "Owned GPT-2 prepared lesson inputs",
     "minilm-work": "Interrupted MiniLM working files",
     "minilm-exports": "Local MiniLM inference exports",
-    "knowledge_bases": "Knowledge-base snapshots, source text, questions and saved answers",
+    "knowledge_bases": "Knowledge-base snapshots, source text, questions and saved answers, and saved thinking runs",
     "uploads": "Uploaded copies",
     "downloads": "Downloads, partial files, history and download settings",
     "settings.json": "Lab settings, including storage location connections, the archive connection and chat API switch",

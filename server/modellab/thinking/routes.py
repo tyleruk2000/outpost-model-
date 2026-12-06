@@ -5,12 +5,12 @@ Nothing here contacts Ollama except Connect and a run, each started by the perso
 
 from typing import Annotated
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .questions import questions
-from .runs import SETTINGS, ThinkingRuns, load, saved_runs
+from .runs import LISTED, MAX_LISTED, SETTINGS, ThinkingRuns, load, saved_runs
 from .template import MARKS, mark_lines, render_prompt
 
 router = APIRouter(prefix="/api/thinking")
@@ -31,9 +31,10 @@ def _runs(request: Request) -> ThinkingRuns:
 
 
 @router.get("")
-def overview(request: Request):
-    """The fixed questions and settings, saved runs and any run in progress. No model call."""
-    return {"questions": questions(), "settings": SETTINGS, "runs": saved_runs(request.app.state.data_dir),
+def overview(request: Request, runs: Annotated[int, Query(ge=1, le=MAX_LISTED)] = LISTED):
+    """The fixed questions and settings, the newest `runs` saved runs and any run in progress. No model call."""
+    listed, total = saved_runs(request.app.state.data_dir, runs)
+    return {"questions": questions(), "settings": SETTINGS, "runs": listed, "runs_total": total,
             "active": _runs(request).active(),
             "marks": {name: meaning for name, (_, meaning) in MARKS.items()}}
 

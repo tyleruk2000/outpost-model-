@@ -105,8 +105,67 @@ def test_a_run_without_thinking_sends_think_false_and_renders_the_empty_block(la
     record = lab.client.get(f"/api/thinking/runs/{job['run_id']}").json()
     assert daemon.payload["think"] is False
     assert record["rendered_prompt"].endswith("<|im_start|>assistant\n<think>\n\n</think>\n\n")
-    assert record["check"] == {"right": False, "found": "418", "rule": record["question"]["check"]["rule"]}
+    assert record["check"]["verdict"] == "wrong" and record["check"]["found"] == "418"
+    assert record["check"]["rule"] == record["question"]["check"]["rule"]
     assert record["timing"]["first_thinking_ms"] is None
+
+
+def test_a_reply_cut_off_at_the_output_limit_is_not_given_a_verdict(lab, monkeypatch):
+    daemon = OllamaReply(show=dict(REAL_SHOW), chat=[frame(thinking="17 × 24 is"), frame(content="34"),
+                                                     frame(done=True, done_reason="length", eval_count=2048)])
+    use(lab, monkeypatch, daemon)
+    record = lab.client.get(f"/api/thinking/runs/{run(lab)['run_id']}").json()
+    assert record["check"]["verdict"] == "cut_off" and record["check"]["right"] is None
+    assert "output limit" in record["check"]["reason"]
+    listed = lab.client.get("/api/thinking").json()["runs"][0]
+    assert listed["verdict"] == "cut_off" and listed["right"] is None
+
+
+def test_loading_time_and_the_cached_prompt_count_are_kept_when_ollama_reports_them(lab, monkeypatch):
+    reply = [frame(content="408"), frame(done=True, done_reason="stop", eval_count=2, prompt_eval_count=24,
+                                         prompt_eval_cached_count=20, load_duration=700_000_000)]
+    daemon = OllamaReply(show=dict(REAL_SHOW), chat=reply)
+    use(lab, monkeypatch, daemon)
+    record = lab.client.get(f"/api/thinking/runs/{run(lab, think=False)['run_id']}").json()
+    assert record["reply"]["metrics"]["prompt_eval_cached_count"] == 20
+    listed = lab.client.get("/api/thinking").json()["runs"][0]
+    assert listed["load_duration"] == 700_000_000 and listed["prompt_eval_cached_count"] == 20
+
+
+def test_the_cached_prompt_count_is_none_when_ollama_does_not_report_it(lab, monkeypatch):
+    daemon = OllamaReply(show=dict(REAL_SHOW), chat=THINKING_REPLY)
+    use(lab, monkeypatch, daemon)
+    record = lab.client.get(f"/api/thinking/runs/{run(lab)['run_id']}").json()
+    assert record["reply"]["metrics"]["prompt_eval_cached_count"] is None
+
+
+def test_saved_runs_are_listed_a_page_at_a_time_newest_first(lab, monkeypatch):
+    from modellab.thinking import runs as runs_module
+    daemon = OllamaReply(show=dict(REAL_SHOW), chat=THINKING_REPLY)
+    use(lab, monkeypatch, daemon)
+    made = [run(lab)["run_id"] for _ in range(3)]
+    first = lab.client.get("/api/thinking", params={"runs": 2}).json()
+    assert [item["id"] for item in first["runs"]] == made[::-1][:2] and first["runs_total"] == 3
+    assert [item["id"] for item in lab.client.get("/api/thinking").json()["runs"]] == made[::-1]
+    assert lab.client.get("/api/thinking", params={"runs": 0}).status_code == 422
+    assert lab.client.get("/api/thinking", params={"runs": runs_module.MAX_LISTED + 1}).status_code == 422
+    # An unchanged record is not read and verified again on the next listing.
+    loads = []
+    real_load = runs_module.load
+    monkeypatch.setattr(runs_module, "load", lambda *args: loads.append(args) or real_load(*args))
+    lab.client.get("/api/thinking")
+    assert loads == []
+
+
+def test_storage_and_the_data_reset_name_saved_thinking_runs(lab, monkeypatch):
+    from modellab.reset_data import COLLECTIONS
+    daemon = OllamaReply(show=dict(REAL_SHOW), chat=THINKING_REPLY)
+    use(lab, monkeypatch, daemon)
+    run_id = run(lab)["run_id"]
+    size = (lab.data_dir / "knowledge_bases" / "thinking" / f"{run_id}.json").stat().st_size
+    items = [item for item in lab.client.get("/api/storage").json()["items"] if item["id"] == "knowledge_bases"]
+    assert len(items) == 1 and "thinking runs" in items[0]["name"] and items[0]["bytes"] == size
+    assert "thinking runs" in COLLECTIONS["knowledge_bases"]
 
 
 def test_without_the_local_only_setting_nothing_is_sent_and_the_reason_is_given(lab, monkeypatch):
