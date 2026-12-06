@@ -7,7 +7,7 @@ import pytest
 from modellab.outpost_chat import context as ctx
 from modellab.outpost_chat.template import QWEN3_TEMPLATE_SHA256, go_json, render
 from modellab.outpost_chat.tokeniser import Tokeniser, Unsupported, byte_table, read_metadata
-from outpost_chat_fakes import gguf, ollama_store, request, tiny_settings
+from outpost_chat_fakes import gguf, listed_digest, ollama_store, request, tiny_settings
 
 REV = ctx.OUTPOST_REVISION
 
@@ -134,3 +134,23 @@ def test_the_fixture_template_is_the_checked_one():
     import hashlib
     from outpost_chat_fakes import TEMPLATE
     assert hashlib.sha256(TEMPLATE).hexdigest() == QWEN3_TEMPLATE_SHA256
+
+
+@pytest.mark.parametrize("v2", [False, True])
+def test_the_counted_model_file_is_compared_with_the_one_the_recording_names(tmp_path, v2):
+    store = ollama_store(tmp_path, v2=v2)
+    body = {"model": "fixture:tiny", "messages": [{"role": "user", "content": "the"}]}
+    digest = listed_digest(store)
+    same = ctx.describe(body, REV, store, {}, digest)
+    assert same["model_identity"] == {"state": "same", "recorded": digest, "installed": digest}
+    assert ctx.describe(body, REV, store, {}, "sha256:" + digest)["model_identity"]["state"] == "same"
+    assert ctx.describe(body, REV, store, {}, "0" * 64)["model_identity"]["state"] == "different"
+    assert ctx.describe(body, REV, store, {}, None)["model_identity"]["state"] == "not_recorded"
+
+
+def test_a_manifest_link_to_anything_but_a_checked_blob_is_refused(tmp_path):
+    store = ollama_store(tmp_path, v2=True)
+    link = tmp_path / "manifests-v2" / "ollama.com" / "library" / "fixture" / "tiny"
+    link.unlink()
+    link.symlink_to("/etc/hosts")
+    assert ctx.model_files(store, "fixture:tiny")["state"] == "unreadable"

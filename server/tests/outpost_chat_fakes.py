@@ -51,8 +51,10 @@ def tiny_settings(**over) -> dict:
     return settings
 
 
-def ollama_store(root: Path, tag="fixture:tiny", template: bytes = TEMPLATE, settings=None) -> Path:
-    """Write an Ollama-style model folder with one tag: manifest, model blob and template blob."""
+def ollama_store(root: Path, tag="fixture:tiny", template: bytes = TEMPLATE, settings=None, v2=False) -> Path:
+    """Write an Ollama-style model folder with one tag: manifest, model blob and template blob.
+
+    With ``v2``, the manifest is also kept as a blob linked from ``manifests-v2``, as Ollama 0.40 does."""
     name, _, version = tag.partition(":")
     blobs = root / "blobs"
     blobs.mkdir(parents=True, exist_ok=True)
@@ -64,8 +66,21 @@ def ollama_store(root: Path, tag="fixture:tiny", template: bytes = TEMPLATE, set
         layers.append({"mediaType": f"application/vnd.ollama.image.{media}", "digest": digest, "size": len(data)})
     folder = root / "manifests" / "registry.ollama.ai" / "library" / name
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / version).write_text(json.dumps({"schemaVersion": 2, "layers": layers}))
+    manifest = json.dumps({"schemaVersion": 2, "layers": layers}).encode()
+    (folder / version).write_bytes(manifest)
+    if v2:
+        digest = hashlib.sha256(manifest).hexdigest()
+        (blobs / f"sha256-{digest}").write_bytes(manifest)
+        linked = root / "manifests-v2" / "ollama.com" / "library" / name
+        linked.mkdir(parents=True, exist_ok=True)
+        (linked / version).symlink_to(f"../../../../blobs/sha256-{digest}")
     return root
+
+
+def listed_digest(root: Path, tag="fixture:tiny") -> str:
+    """The digest Ollama would list for the fixture tag: the SHA-256 of its manifest."""
+    name, _, version = tag.partition(":")
+    return hashlib.sha256((root / "manifests" / "registry.ollama.ai" / "library" / name / version).read_bytes()).hexdigest()
 
 
 def request(name: str) -> dict:

@@ -21,7 +21,7 @@ import threading
 from pathlib import Path
 
 from .template import QWEN3_TEMPLATE_SHA256, render
-from .tokeniser import Tokeniser, Unsupported, read_metadata
+from .tokeniser import TooLong, Tokeniser, Unsupported, read_metadata
 
 # Outpost's own wording at the pinned revision (apps/server/src/modules/retrieval/prompt.ts,
 # apps/server/src/modules/chat/run.ts). The pack is recognised only for this revision.
@@ -162,6 +162,7 @@ _CACHE: dict[str, Tokeniser] = {}
 _LOCK = threading.Lock()
 TAG = re.compile(r"(?:(?P<ns>[A-Za-z0-9][A-Za-z0-9_-]*)/)?(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*):(?P<tag>[A-Za-z0-9][A-Za-z0-9._-]*)")
 MAX_MANIFEST = 64 * 1024
+MAX_TOKENISERS = 4
 
 
 def _read_small(path: Path, limit: int) -> bytes:
@@ -175,6 +176,44 @@ def _read_small(path: Path, limit: int) -> bytes:
     return data
 
 
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+BLOB_NAME = re.compile(r"sha256-([0-9a-f]{64})")
+
+
+def _blob(model_root: Path, digest) -> Path:
+    """The path of a blob named by a checked digest; anything else is refused before a path is built."""
+    if not isinstance(digest, str) or not DIGEST.fullmatch(digest):
+        raise ValueError("A manifest digest is not a SHA-256 digest.")
+    return Path(model_root) / "blobs" / digest.replace(":", "-")
+
+
+def _manifest(model_root: Path, match) -> tuple[bytes, str | None]:
+    """The tag's manifest bytes and the digest Ollama lists the tag under, when known.
+
+    Ollama 0.40 keeps each manifest as a blob, linked from ``manifests-v2/ollama.com/...``;
+    the link's target names the digest that ``ollama list`` shows. Older stores have only
+    ``manifests/registry.ollama.ai/...``. Both are read without following links into
+    anything but a checked blob name."""
+    namespace = match["ns"] or "library"
+    v2 = Path(model_root) / "manifests-v2" / "ollama.com" / namespace / match["name"] / match["tag"]
+    try:
+        target = os.readlink(v2)
+    except FileNotFoundError:
+        target = None
+    except OSError:
+        target = None  # not a link: fall back to the older folder
+    if target is not None:
+        named = BLOB_NAME.fullmatch(Path(target).name)
+        if not named:
+            raise ValueError("The manifest link does not name a blob.")
+        raw = _read_small(_blob(model_root, f"sha256:{named[1]}"), MAX_MANIFEST)
+        if hashlib.sha256(raw).hexdigest() != named[1]:
+            raise ValueError("The manifest blob does not match its name.")
+        return raw, named[1]
+    legacy = Path(model_root) / "manifests" / "registry.ollama.ai" / namespace / match["name"] / match["tag"]
+    return _read_small(legacy, MAX_MANIFEST), None
+
+
 def model_files(model_root: Path, model: str) -> dict:
     """Locate a tag's model and template blobs in the Ollama store, reading only small files.
 
@@ -182,31 +221,36 @@ def model_files(model_root: Path, model: str) -> dict:
     match = TAG.fullmatch(model or "")
     if not match:
         return {"state": "missing", "reason": "The request names no model tag the lab can look up."}
-    manifest = Path(model_root) / "manifests" / "registry.ollama.ai" / (match["ns"] or "library") / match["name"] / match["tag"]
     try:
-        document = json.loads(_read_small(manifest, MAX_MANIFEST))
+        raw, listed = _manifest(model_root, match)
+        document = json.loads(raw)
         layers = {layer["mediaType"].rsplit(".", 1)[-1]: layer["digest"] for layer in document["layers"]}
+        model_blob = layers.get("model")
+        _blob(model_root, model_blob)
+        if "template" in layers:
+            _blob(model_root, layers["template"])
+        if listed is None:
+            # An older store: the digest Ollama lists is the SHA-256 of the manifest file.
+            listed = hashlib.sha256(raw).hexdigest()
     except FileNotFoundError:
         return {"state": "missing", "reason": f"{model} is not installed in the Ollama model folder {model_root}."}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {"state": "unreadable", "reason": "The model's Ollama manifest could not be read."}
     template = None
     if "template" in layers:
-        blob = Path(model_root) / "blobs" / layers["template"].replace(":", "-")
         try:
-            template = hashlib.sha256(_read_small(blob, MAX_MANIFEST)).hexdigest()
+            template = hashlib.sha256(_read_small(_blob(model_root, layers["template"]), MAX_MANIFEST)).hexdigest()
         except (OSError, ValueError):
             template = None
-    return {"state": "found", "model_blob": layers.get("model"), "template_sha256": template,
-            "manifest_digest": hashlib.sha256(_read_small(manifest, MAX_MANIFEST)).hexdigest()}
+    return {"state": "found", "model_blob": model_blob, "template_sha256": template, "installed_digest": listed}
 
 
 def tokeniser_for(model_root: Path, blob_digest: str) -> Tokeniser:
     """Read (once per blob) the tokeniser settings from the start of a GGUF model blob."""
+    path = _blob(model_root, blob_digest)
     with _LOCK:
         if blob_digest in _CACHE:
             return _CACHE[blob_digest]
-    path = Path(model_root) / "blobs" / blob_digest.replace(":", "-")
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb", buffering=1024 * 1024) as f:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
@@ -214,7 +258,24 @@ def tokeniser_for(model_root: Path, blob_digest: str) -> Tokeniser:
         tokeniser = Tokeniser.from_metadata(read_metadata(f))
     with _LOCK:
         _CACHE[blob_digest] = tokeniser
+        while len(_CACHE) > MAX_TOKENISERS:
+            _CACHE.pop(next(iter(_CACHE)))
     return tokeniser
+
+
+def identity(recorded, installed) -> dict:
+    """Whether the model file counted with is the one the recording names.
+
+    The recorder keeps the digest Ollama listed for the tag when the session started."""
+    clean = (lambda d: d.removeprefix("sha256:") if isinstance(d, str) else None)
+    recorded, installed = clean(recorded), clean(installed)
+    if not recorded:
+        state = "not_recorded"
+    elif not installed:
+        state = "unknown"
+    else:
+        state = "same" if recorded == installed else "different"
+    return {"state": state, "recorded": recorded, "installed": installed}
 
 
 def _think(body: dict):
@@ -265,7 +326,7 @@ def count(body: dict, tokeniser: Tokeniser, split_result: dict) -> dict:
 # [/excerpt: outpost_context_count]
 
 
-def describe(body: dict, revision: str, model_root: Path, reported: dict | None = None) -> dict:
+def describe(body: dict, revision: str, model_root: Path, reported: dict | None = None, recorded_digest=None) -> dict:
     """Everything the context view shows for one request: parts, sizes, counts and the window."""
     result = split(body, revision)
     model = body.get("model") if isinstance(body.get("model"), str) else ""
@@ -276,6 +337,7 @@ def describe(body: dict, revision: str, model_root: Path, reported: dict | None 
     counts = None
     trained_ctx = None
     files = model_files(model_root, model)
+    model_identity = identity(recorded_digest, files.get("installed_digest"))
     if files["state"] != "found":
         counting["reason"] = files["reason"]
     elif files["template_sha256"] != QWEN3_TEMPLATE_SHA256:
@@ -291,7 +353,10 @@ def describe(body: dict, revision: str, model_root: Path, reported: dict | None 
                                       "template_sha256": files["template_sha256"]}}
         except Unsupported as error:
             counting["reason"] = str(error)
-        except (OSError, ValueError, KeyError):
+        except TooLong:
+            counting = {"state": "too_long", "tokeniser": None,
+                        "reason": "This request is too long to count here; Ollama's total is still shown."}
+        except (OSError, ValueError, KeyError, TypeError, IndexError, RecursionError):
             counting["reason"] = "The model file's tokeniser settings could not be read."
     has_tools = any(p["kind"] == "tool_definition" for p in result["parts"])
     for part in result["parts"]:
@@ -313,7 +378,7 @@ def describe(body: dict, revision: str, model_root: Path, reported: dict | None 
                  "difference": counts["total"] - prompt_eval}
     return {
         "model": model, "parts": result["parts"], "pack_recognised": result["pack_recognised"],
-        "think": _think(body), "counting": counting,
+        "think": _think(body), "counting": counting, "model_identity": model_identity,
         "lab_total": counts["total"] if counts and not has_tools else None,
         "lab_outside_tools": counts["outside_tools"] if counts else None,
         "tools_derived_tokens": tools_derived,

@@ -168,7 +168,8 @@ class OutpostChat:
         except ValueError:
             raise LabError("outpost_chat_unreadable", "This saved request is not a complete chat request.",
                            "A partial capture can stop partway through the body. Read the raw bytes instead.", 422) from None
-        described = describe(body, capture["metadata"].get("source_revision", ""), self.model_root, exchange.get("usage"))
+        described = describe(body, capture["metadata"].get("source_revision", ""), self.model_root, exchange.get("usage"),
+                             capture["metadata"].get("model_digest"))
         described.update(request_bytes=len(raw), request_sha256=store.sha256(raw), exchange_state=exchange["state"],
                          stop_reason=exchange.get("stop_reason"), truncate=body.get("truncate"), shift=body.get("shift"),
                          source_revision=capture["metadata"].get("source_revision"),
