@@ -143,7 +143,7 @@ The model folder's file hashes were the same before and after. The run took abou
 twice the original's 1.5 GB, because FP32 uses four bytes a number where the
 original file uses two. Two runs gave the same merged file, byte for byte. The full
 receipt is
-[merge-parity-receipt.json](superpowers/handoff/2026-12-06-qwen-train-export/merge-parity-receipt.json).
+`docs/superpowers/handoff/2026-12-06-qwen-train-export/merge-parity-receipt.json`.
 
 To repeat it, find the verified bundle folder (`chat-tuning-assets/78c18f…` in the
 lab's data folder) and a finished lesson run's `checkpoints/step_12.pt`, then from
