@@ -346,8 +346,10 @@ export const writesCourse = {
               title: "Knowing nothing, in numbers",
               text: [
                 "A model that has learned nothing would share its chances equally among all V tokens.",
+                "Your run's page draws its loss at each update: how far its chances were from the real next tokens.",
               ],
-              terms: [["V", "Vocabulary"]],
+              terms: [["V", "Vocabulary"], ["loss", "Loss"]],
+              widget: { kind: "run-link", view: "page", label: "See your run's loss on its page" },
               exercise: {
                 kind: "fill",
                 prompt: "For your tokeniser, what chance would each token get? Give a decimal or a fraction such as 1/300.",
@@ -378,7 +380,8 @@ export const writesCourse = {
             {
               id: "where-from",
               title: "Where the chances come from",
-              text: ["Nothing outside your lab took part in that prediction."],
+              text: ["Nothing outside your lab took part in that prediction. Explore shows the same chances, and what happens inside the model on the way to them."],
+              widget: { kind: "run-link", view: "explore", label: "Look inside your model in Explore" },
               exercise: {
                 kind: "choose",
                 prompt: "Where did your model's chances come from?",
@@ -651,7 +654,8 @@ export const writesCourse = {
             {
               id: "why-fragments",
               title: "Reading what it wrote",
-              text: ["Your model learned from one short guide and nothing else."],
+              text: ["Your model learned from one short guide and nothing else. Chat writes with the same loop: it lays your message out as a script (“You: …”, then “Model:”) and lets your model continue it."],
+              widget: { kind: "run-link", view: "chat", label: "Chat with your model" },
               exercise: {
                 kind: "choose",
                 prompt: "Why are some of its words broken or made up?",

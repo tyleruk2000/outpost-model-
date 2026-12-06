@@ -104,7 +104,7 @@ export type Widget =
   /** The newest run's losses: training loss per update, validation loss per evaluation, and ln V. */
   | { kind: "loss" }
   /** A link to one of the newest run's own screens. */
-  | { kind: "run-link"; view: "page" | "one-step"; label: string }
+  | { kind: "run-link"; view: "page" | "one-step" | "explore" | "chat"; label: string }
   /** Authored text to paste into a new dataset, with a button that copies it. */
   | { kind: "paste-text"; title: string; text: string }
   /** The newest model tree's models and their held-back losses. */

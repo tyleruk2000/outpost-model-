@@ -345,6 +345,20 @@ describe("a lesson step", () => {
     expect(screen.getByText(/A score can be any number, even below 0/)).toBeVisible();
   });
 
+  it("links to the run page, Explore and Chat on the learner's own run, so the start screen's six things can all be done in the course", async () => {
+    lab();
+    for (const [path, name, href] of [
+      [`/courses/${COURSE}/next-token?step=4`, "See your run's loss on its page", `/runs/${run.id}`],
+      [`/courses/${COURSE}/next-token?step=6`, "Look inside your model in Explore", `/explore?run=${run.id}`],
+      [`/courses/${COURSE}/build-continue?step=4`, "Chat with your model", `/chat?run=${run.id}`],
+    ] as const) {
+      const router = open(path);
+      expect(await screen.findByRole("link", { name })).toHaveAttribute("href", href);
+      router.dispose();
+      document.body.innerHTML = "";
+    }
+  });
+
   it("ends a lesson with what is still to do and the next lesson", async () => {
     const user = userEvent.setup();
     lab();
