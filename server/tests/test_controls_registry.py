@@ -159,13 +159,14 @@ def test_generation_entries_give_the_servers_limits():
     """A registry range is prose; this fails when it no longer gives the server's limit."""
     explained = _explained()
     problems = []
-    for name, limit in _generation_entries().items():
-        entry = explained.get(name.strip())
+    for name, limits in _generation_entries().items():
+        entry = explained.get(name)
         if entry is None:
-            problems.append(f"{name.strip()}: no entry")
+            problems.append(f"{name}: no entry")
             continue
-        text = entry["range"].replace("−", "-")  # a minus sign, as the prose writes it
-        for value in (limit.minimum, limit.maximum):
+        text = entry["range"].replace("\u2212", "-")  # a minus sign, as the prose writes it
+        bounds = [bound for limit in (limits if isinstance(limits, list) else [limits]) for bound in (limit.minimum, limit.maximum)]
+        for value in bounds:
             if value is None:
                 continue
             written = re.escape(_number(value))
