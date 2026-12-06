@@ -1,4 +1,6 @@
 import { useId } from "react";
+import { GlossedText } from "./GlossedText";
+import { FIRST_USE_TERMS } from "../content/firstUseTerms";
 import { Link } from "react-router";
 import { learningSteps, type LearningStep, type LearningTopic } from "../content/learning";
 import "./LearningGuide.css";
@@ -28,17 +30,21 @@ const compactLabels: Partial<Record<LearningTopic, string>> = {
 };
 
 /** Core lessons stay visible; support-page background opens beside the useful controls. */
+
+/** Every first-use word, linked where it first appears in a guide's lines. */
+const GUIDE_TERMS = FIRST_USE_TERMS.flatMap(({ term, words }) => words.map(word => [word, term] as const));
+
 export function LearningGuide({ topic }: { topic: LearningTopic }) {
   const guide: LearningStep = learningSteps[topic];
   const title = useId();
   const overview = <div className="learning-guide__overview">
     <div className="learning-guide__intro">
       <h2 id={title}>{guide.title}</h2>
-      <p>{introductions[topic] ?? guide.what}</p>
+      <p><GlossedText text={introductions[topic] ?? guide.what} terms={GUIDE_TERMS} /></p>
     </div>
     <LearningFlow label="Follow the steps" steps={learningFlows[topic]} />
   </div>;
-  const action = <p className="learning-guide__action"><strong>Try this first.</strong> {firstActions[topic]}</p>;
+  const action = <p className="learning-guide__action"><strong>Try this first.</strong> <GlossedText text={firstActions[topic]} terms={GUIDE_TERMS} /></p>;
   const example = <div className="learning-guide__detail">
     {guide.why && <><p>{guide.what}</p><p><strong>Why this step matters.</strong> {guide.why}</p></>}
     <p><strong>For example.</strong> {guide.example}</p>

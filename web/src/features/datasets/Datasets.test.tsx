@@ -127,6 +127,8 @@ describe("Datasets list", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add source" }));
     await userEvent.click(screen.getByRole("button", { name: "Make dataset" }));
     expect(await screen.findByRole("link", { name: "My docs" })).toBeInTheDocument();
+    // The form that had focus is gone; focus is on the new row's link.
+    await waitFor(() => expect(screen.getByRole("link", { name: "My docs" })).toHaveFocus());
     expect(posted).toEqual({ name: "My docs", sources: [{ type: "folder", path: "/home/me/outpost/docs" }] });
   });
 
@@ -334,6 +336,8 @@ it("offers the built-in sample directly without creating data until the learner 
   const requests = fakeFetch({ "/api/datasets": { body: [] } });
   renderAt("/datasets");
   await user.click(await screen.findByRole("button", { name: "Try the built-in sample" }));
+  // The pressed button is gone with the form open, so focus goes to the form's heading.
+  expect(screen.getByRole("heading", { name: "New dataset" })).toHaveFocus();
   expect(screen.getByLabelText("Name")).toHaveValue("My first dataset");
   expect(screen.getByLabelText("Source type")).toHaveValue("sample");
   expect(screen.getByText(/plain-English guide to being ready for emergencies at home/)).toBeVisible();
@@ -342,6 +346,7 @@ it("offers the built-in sample directly without creating data until the learner 
   expect(requests.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   await user.click(screen.getByRole("button", { name: "New dataset" }));
+  expect(screen.getByRole("heading", { name: "New dataset" })).toHaveFocus();
   expect(screen.getByLabelText("Name")).toHaveValue("");
   expect(screen.queryByRole("list", { name: "Sources in reading order" })).toBeNull();
 });

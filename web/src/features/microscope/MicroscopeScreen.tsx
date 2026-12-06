@@ -1,4 +1,5 @@
 import { systemQuery } from "../../api/queries";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { SavedSourceProtection, uniqueProtectionSources, type ProtectionSource } from "./SavedSourceProtection";
 import { isEncoderRun } from "../embeddings/minilmApi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,7 +17,7 @@ import { authoriseChatHandoff, promptFromChat, revokeChatHandoff, type ChatHando
 import { matchesRecordedChatConsent } from "../chat/RecordedChatConsent";
 import { accessRequired, sessionGeneration, useAccessRequired } from "../access/session";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
-import { savedSteps } from "../explore/state";
+import { chooseRun, savedSteps } from "../explore/state";
 import { RUN_STATUS_LABELS, shortId } from "../runs/queries";
 import { archiveOffline } from "../storage/ArchiveNotice";
 import type { SavedSource as EmbeddingSource } from "./embeddings/embeddingsApi";
@@ -51,7 +52,7 @@ const TITLE = "Model microscope";
 const MODES_INTRO = "Three ways to read the same save. Switching changes only what is explained and shown; nothing is run again.";
 const MODE_WORDS = {
   Learn: "The idea first: what the chosen stage does and why, drawn with this save's own sizes, with a link to a real training example.",
-  Explore: "How the parts connect: what goes into the chosen stage and what comes out, through this model's layers and heads.",
+  Explore: <>How the parts connect: what goes into the chosen stage and what comes out, through this model's layers and <GlossaryTerm term="Attention heads">heads</GlossaryTerm>.</>,
   Inspect: "The exact saved numbers: the save's identity and settings, and the detailed view chosen above. Anything not recorded says so.",
 } as const;
 
@@ -736,7 +737,12 @@ function SavedMicroscope() {
   const manualStep = useRef<((step: number) => void) | null>(null);
   const rowLink = useRef<TensorRowLink | undefined>(undefined);
   const [, updateRowLink] = useState(0);
-  const requested = readMicroscopeRoute(search);
+  const asked = readMicroscopeRoute(search);
+  // With no run in the address, open the newest GPT run with saved weights, as Explore
+  // and Chat do, so a learner with a trained model never meets an empty-looking page.
+  const newest = asked.runId === undefined && catalogue.data
+    ? chooseRun(catalogue.data.filter(item => item.kind === "gpt"), null) : undefined;
+  const requested = newest ? { ...asked, runId: newest.id } : asked;
   const run = catalogue.data?.find(item => item.id === requested.runId);
   const steps = run ? savedSteps(run) : [];
   // Record the newest available save as soon as one is chosen by default. Later

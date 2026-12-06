@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useParams } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -89,7 +90,7 @@ const comparison = () => within(form()).getByRole("button", { name: "Compare sav
 const shown = () => screen.getByRole("region", { name: "Comparison evidence" });
 const prompt = () => within(form()).getByRole("textbox", { name: "Text to continue" });
 
-beforeEach(fakeEventSource);
+beforeEach(() => { fakeEventSource(); sessionStorage.clear(); });
 
 it("starts one real lesson with the selected saved IDs and opens the admitted run", async () => {
   const admission = deferred();
@@ -101,6 +102,7 @@ it("starts one real lesson with the selected saved IDs and opens the admitted ru
   expect(screen.getByLabelText("Saved dataset")).toHaveValue(DATA);
   expect(screen.getByLabelText("Saved tokeniser")).toHaveValue(TOK);
   expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon();
   expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
   fireEvent.click(start);
   fireEvent.click(start);
@@ -109,6 +111,24 @@ it("starts one real lesson with the selected saved IDs and opens the admitted ru
   expect(requests).toEqual([{ dataset_id: DATA, tokeniser_id: TOK }]);
   admission.send(run({ status: "queued", queue_position: 1 }));
   expect(await screen.findByText(`Admitted run ${RUN}`)).toBeInTheDocument();
+});
+
+it("preselects the newest ready dataset and tokeniser and carries the learner's phrase to the run page", async () => {
+  sessionStorage.clear();
+  fakeFetch(routes({
+    "/api/datasets": { body: [dataset, { ...dataset, id: OTHER, name: "Older notes", created_at: "2026-11-01T12:00:00+00:00" }] },
+    [START]: { body: run({ status: "queued", queue_position: 1 }) },
+  }));
+  view("/train/lesson");
+  const start = await screen.findByRole("button", { name: "Start short training run" });
+  expect(screen.getByLabelText("Saved dataset")).toHaveValue(DATA);
+  expect(screen.getByLabelText("Saved tokeniser")).toHaveValue(TOK);
+  expect(start).toBeEnabled();
+  fireEvent.change(screen.getByRole("textbox", { name: "Your phrase (optional)" }), { target: { value: "The red hen" } });
+  expectEveryControlExplained();
+  fireEvent.click(start);
+  expect(await within(await screen.findByRole("region", { name: "From saved starting weights to trained weights" }))
+    .findByRole("textbox", { name: "Text to continue" })).toHaveValue("The red hen");
 });
 
 it("shows loading, empty and unready inputs without inventing a lesson tokeniser", async () => {

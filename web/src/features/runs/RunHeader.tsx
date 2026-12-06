@@ -7,6 +7,7 @@
  * each with the run as it now is; a refusal is shown here, beside the controls.
  */
 
+import { GlossedText } from "../../components/GlossedText";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -107,7 +108,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
     onClick: () => action.mutate(name),
   });
 
-  const about = <p className="run-header__note">This run is one training attempt created on Train. A step updates the weights once; the progress count shows updates completed, not a percentage of knowledge learned. Pause waits between updates; Resume carries on. Stop ends the attempt and saves a checkpoint when possible.</p>;
+  const about = <p className="run-header__note"><GlossedText text={"This run is one training attempt created on Train. A step updates the weights once; the progress count shows updates completed, not a percentage of knowledge learned. Pause waits between updates; Resume carries on. Stop ends the attempt and saves a checkpoint when possible."} terms={[["checkpoint", "Checkpoint"], ["weights", "Parameter"], ["step", "Step"]]} /></p>;
   return (
     <section className="run-header" aria-label="Run status">
       <ArchiveNotice run={run} restore />

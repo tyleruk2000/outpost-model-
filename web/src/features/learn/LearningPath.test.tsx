@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { fakeFetch } from "../../test/fakes";
@@ -20,7 +20,10 @@ describe("learning path", () => {
     expect(screen.getByRole("heading", { name: "Start here", level: 2 })).toBeVisible();
     const flow = screen.getByRole("figure", { name: "The idea in pictures" });
     expect(flow.querySelectorAll("li svg[aria-hidden=true]")).toHaveLength(4);
-    expect(screen.getByRole("link", { name: "Try this in Datasets" })).toBeVisible();
+    // Changed on purpose: lesson 1 and the first box both lead to the one start screen.
+    expect(screen.getByRole("link", { name: "Try this on the start screen" })).toHaveAttribute("href", "/start");
+    expect(within(screen.getByRole("region", { name: "Choose your starting point" })).getByRole("link", { name: "Start here" }))
+      .toHaveAttribute("href", "/start");
     const reading = screen.getByText("What this lab teaches.");
     expect(reading).not.toBeVisible();
     await userEvent.click(screen.getByText("Read the full lesson and try the exercises"));

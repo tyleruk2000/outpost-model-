@@ -12,7 +12,7 @@ Open the [Learning path](http://127.0.0.1:8321/learn) for diagrams and hands-on 
 
 **The journey.** Datasets collects text. Tokenisers turns it into numbered pieces. Train starts an experiment that adjusts a model. Runs records the experiment and saves versions of the model. Explore opens a saved version. Chat uses one to produce text. You can revisit any step.
 
-**Try this first.** In Datasets, choose New dataset → Source type: Built-in sample → Add source. Give it a name and press Make dataset. Open the new row and read where the text came from. You have prepared examples; you have not trained a model yet.
+**Try this first.** Press **Start here** on the start screen (or, in Datasets, press **Try the built-in sample**), then **Make dataset**. Open the new row and read where the text came from. You have prepared examples; you have not trained a model yet.
 
 **Check your understanding.** Does importing a book teach a model the contents? No: importing prepares data. Training is a later process. Searching a book for passages is another operation again.
 
@@ -163,6 +163,28 @@ Then open [Classic models](http://127.0.0.1:8321/classic) and choose that count 
 
 **Check your understanding.** Is chatting another training step? Not in this lab. Chat uses the saved weights; training changes them.
 
+## Follow one prediction and its training history
+
+After you have saved a small model, open [Follow a prediction](follow-a-prediction.md).
+Enter a short input, read its actual IDs, then compare its chances before and
+after training. Attention and activation diagrams follow the calculation inside
+those same saved weights. The guide's terminal programme prints actual arrays;
+its offline programme rebuilds the chances from the raw scores.
+
+Then read [Training measurements](read-training-measurements.md). Match a saved
+step to the readings around it and distinguish batch practice from held-back
+checks. The optional CPU measurement lets you compare actual optimiser movement
+with the prediction changes, without confusing a large update with improvement.
+
+## Follow the same model through its saved history
+
+Use [actual saved-state playback](replay-saved-models.md) to move the microscope
+through existing files. Why save states? Each file preserves the numbers at
+that moment so you can compare what changed. A gap between files means those
+intermediate weights were not retained; playback cannot recover them. Follow
+the same retained input across saves and keep the comparison separate. The
+guide's Terminal exercise reads actual initial, intermediate and final values.
+
 ## CPUs, GPUs and memory
 
 **A CPU and a GPU are processors.** A CPU handles many kinds of work. A GPU can perform many similar numerical operations in parallel. Neural networks contain large array calculations, which can suit a GPU. Sending data and starting work also takes time, so tiny models can run faster on a CPU.
@@ -249,25 +271,3 @@ manual finder, then compare search, cited answers and tool lookups.
 **The next level of understanding.** Work through vectors and matrices, probability, derivatives, numerical optimisation, dataset design and software testing. Reproduce a small result, explain its failure cases and measure a change. The code excerpts, NumPy examples and exercises in this repository are places to practise; the learning path is a foundation rather than a claim to cover all of AI.
 
 **Check your understanding.** Which parts of the lab’s method transfer to a classifier? Preparing examples, defining an objective, training, evaluating and using the result. Generating one text token after another is specific to this model’s task.
-
-## Follow one prediction and its training history
-
-After you have saved a small model, open [Follow a prediction](follow-a-prediction.md).
-Enter a short input, read its actual IDs, then compare its chances before and
-after training. Attention and activation diagrams follow the calculation inside
-those same saved weights. The guide's terminal programme prints actual arrays;
-its offline programme rebuilds the chances from the raw scores.
-
-Then read [Training measurements](read-training-measurements.md). Match a saved
-step to the readings around it and distinguish batch practice from held-back
-checks. The optional CPU measurement lets you compare actual optimiser movement
-with the prediction changes, without confusing a large update with improvement.
-
-## Follow the same model through its saved history
-
-Use [actual saved-state playback](replay-saved-models.md) to move the microscope
-through existing files. Why save states? Each file preserves the numbers at
-that moment so you can compare what changed. A gap between files means those
-intermediate weights were not retained; playback cannot recover them. Follow
-the same retained input across saves and keep the comparison separate. The
-guide's Terminal exercise reads actual initial, intermediate and final values.

@@ -44,11 +44,17 @@ test("starts with the sample, replaces a missing upload and opens local learning
   };
 
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.goto("/");
+  // The front door: one start action, in the first screen at 390 px, opens Datasets with
+  // the built-in sample chosen (changed on purpose from pressing Try the built-in sample).
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/start");
+  await expect(page.getByRole("heading", { name: "Start here", level: 1 })).toBeVisible();
+  const start = page.getByRole("main").getByRole("link", { name: "Start here", exact: true });
+  await expect(start).toBeInViewport();
+  await start.press("Enter");
   await expect(page.getByRole("heading", { name: "Datasets", exact: true })).toBeVisible();
-  await expect(button("Try the built-in sample")).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "New dataset", exact: true })).toBeFocused();
   await expect(page.getByRole("link", { name: "Start with a tiny model", exact: true })).toHaveAttribute("href", "/tiny-laboratory");
-  await press("Try the built-in sample");
   await variants("sample", async () => {
     await expect(source).toHaveValue("sample");
     await expect(name).toHaveValue("My first dataset");
@@ -57,6 +63,8 @@ test("starts with the sample, replaces a missing upload and opens local learning
   });
   expect(datasetPosts).toEqual([]);
   await press("Cancel");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(button("Try the built-in sample")).toBeInViewport();
   await press("New dataset");
   await expect(source).toHaveValue("folder");
   await expect(name).toHaveValue("");

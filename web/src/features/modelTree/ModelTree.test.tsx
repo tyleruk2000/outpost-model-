@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { expect, it } from "vitest";
@@ -68,6 +69,7 @@ it("draws the measured tree, and choosing a model focuses its evidence", async (
   expect(screen.getByText(/One real row before and after/)).toBeInTheDocument();
   expect(screen.getByText(/This is a teaching quantiser/)).toBeInTheDocument();
   expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon();
 });
 
 it("names the change matrix's rows and columns by their index in the saved weight, from 0", async () => {
@@ -140,4 +142,11 @@ it("deletes the chosen tree after its preview, keeps its fine-tune and focuses t
   await waitFor(() => expect(done).toHaveFocus());
   expect(await screen.findByText("No tree grown yet")).toBeInTheDocument();
   expect(net.mock.calls.some(([url, init]) => String(url) === `/api/deletions/model-tree/${tree.id}` && (init as RequestInit | undefined)?.method === "POST")).toBe(true);
+});
+
+it("links the words for the four kinds of model at first use: matrices' rank and 8-bit", async () => {
+  mount();
+  const flow = await screen.findByRole("figure", { name: "The four branches of the tree" });
+  expect(await within(flow).findByRole("link", { name: "8-bit or 4-bit" })).toHaveAttribute("href", "/guides/glossary#affine-quantisation-scale-zero-point-8-bit-4-bit");
+  expect(within(flow).getByRole("link", { name: "matrices" })).toHaveAttribute("href", "/guides/glossary#matrix-rank-low-rank-rank-of-an-adapter");
 });

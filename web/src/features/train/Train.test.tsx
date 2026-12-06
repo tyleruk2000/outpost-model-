@@ -134,6 +134,12 @@ function renderTrain(path = "/train") {
   );
 }
 
+/** Every setting past the dataset, tokeniser and preset is one action away (changed on purpose): open it. */
+async function openEverySetting() {
+  fireEvent.click(await screen.findByText("Every setting, one line each"));
+  await waitFor(() => expect(document.querySelector("details.train__more")).toHaveAttribute("open"));
+}
+
 const never = () => new Promise<Response>(() => undefined);
 /** The scratch encoder's and MiniLM's fields as the server lists them (`EmbeddingKind.settings`, `MiniLMKind.settings`). */
 const field = (name: string, label: string, type: string, value: unknown, min: number | null = null, max: number | null = null) =>
@@ -333,10 +339,33 @@ describe("Train", () => {
     expect(screen.getByRole("region", { name: "How a layer fits into a prediction" })).toBeInTheDocument();
   });
 
+  it("opens on what to choose and Start, with every other setting one action away", async () => {
+    fakeFetch(routes());
+    renderTrain();
+    await screen.findByRole("combobox", { name: "Tokeniser" });
+    const more = document.querySelector("details.train__more")!;
+    expect(more).not.toHaveAttribute("open");
+    expect(screen.getByText("Every setting, one line each")).toBeVisible();
+    expect(screen.getByText(/The preset filled them all in\. Inside: the model, training/)).toBeVisible();
+    expect(screen.getByLabelText("Width")).not.toBeVisible();
+    expect(screen.getByRole("button", { name: "Start training" })).toBeVisible();
+    await openEverySetting();
+    expect(screen.getByLabelText("Width")).toBeVisible();
+  });
+
+  it("opens every setting when the address sets one, as a failed run's link does", async () => {
+    fakeFetch(routes());
+    renderTrain("/train?learning_rate=0.0003");
+    await screen.findByRole("combobox", { name: "Tokeniser" });
+    expect(document.querySelector("details.train__more")).toHaveAttribute("open");
+    expect(screen.getByLabelText("Learning rate")).toBeVisible();
+  });
+
   it("updates the layer diagram with the form and opens the worked examples", async () => {
     const user = userEvent.setup();
     fakeFetch(routes());
     renderTrain();
+    await openEverySetting();
     const diagram = within(await screen.findByRole("region", { name: "How a layer fits into a prediction" }));
     expect(diagram.getByText("Layer 1")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Small" }));
@@ -399,6 +428,7 @@ describe("Train", () => {
     const user = userEvent.setup();
     const fetch = fakeFetch(routes());
     renderTrain();
+    await openEverySetting();
     const width = await screen.findByLabelText("Width");
     const widthRow = within(width.closest(".setting") as HTMLElement);
     expect(width).not.toHaveFocus();
@@ -432,6 +462,7 @@ describe("Train", () => {
     const user = userEvent.setup();
     const fetch = fakeFetch(routes());
     renderTrain();
+    await openEverySetting();
     await screen.findByRole("combobox", { name: "Tokeniser" });
     const explained = [...document.querySelectorAll<HTMLElement>("[data-explain^='train.gpt.']")];
     expect(explained.length).toBeGreaterThanOrEqual(fields.length);
@@ -516,6 +547,7 @@ describe("Train", () => {
     const user = userEvent.setup();
     fakeFetch(routes({ "POST /api/kinds/gpt/estimate": never }));
     renderTrain();
+    await openEverySetting();
     expect(await screen.findByText(/96 next-token scores at each position/)).toBeVisible();
     await user.selectOptions(screen.getByRole("combobox", { name: "Dataset" }), otherDataset.id);
     expect(screen.getByText(/70 next-token scores at each position/)).toBeVisible();
@@ -530,6 +562,7 @@ describe("Train", () => {
   it("keeps the fitted score count unknown when no vocabulary is ready", async () => {
     fakeFetch(routes({ "/api/tokenisers": { body: [] } }));
     renderTrain();
+    await openEverySetting();
     expect(await screen.findByText(/Choose a ready tokeniser to see the number of scores per position/)).toBeVisible();
   });
 
@@ -714,6 +747,7 @@ describe("Train", () => {
     const user = userEvent.setup();
     fakeFetch(routes());
     renderTrain();
+    await openEverySetting();
     const group = await screen.findByRole("group", { name: "Break it" });
     for (const field of fields.filter((item) => item.type === "switch" && item.removes)) {
       const toggle = within(group).getByRole("checkbox", { name: field.label });
@@ -734,6 +768,7 @@ describe("Train", () => {
       return { body: run() };
     } }));
     renderTrain();
+    await openEverySetting();
     const group = await screen.findByRole("group", { name: "Evaluations, checkpoints and snapshots" });
     const setting = within(group).getByRole("checkbox", { name: "Save starting weights" });
     expect(setting).toBeChecked();
@@ -964,6 +999,7 @@ describe("Train", () => {
     const user = userEvent.setup();
     fakeFetch(routes());
     renderTrain();
+    await openEverySetting();
     const width = await screen.findByLabelText("Width");
     const row = within(width.closest(".setting") as HTMLElement);
     expect(row.queryByText(/weight tables grow with the width squared/)).not.toBeInTheDocument();

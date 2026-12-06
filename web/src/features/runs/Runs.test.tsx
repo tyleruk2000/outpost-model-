@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import userEvent from "@testing-library/user-event";
 import { Link, Route, Routes, useNavigate } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -145,6 +146,7 @@ describe("Runs list", () => {
     const other = (screen.getByRole("link", { name: "fedcba987654" }).closest("tr") as HTMLElement);
     expect(other).toHaveTextContent("none yet");
     expectEveryControlExplained();
+    await expectGlossaryAtFirstUseSoon();
     const paths = fetch.mock.calls.map(([input]) => String(input));
     expect(paths.some((path) => path.includes("/metrics"))).toBe(false);
   });
@@ -157,8 +159,10 @@ describe("Runs list", () => {
     expect(row).toHaveTextContent("Trained on Review hen story");
     // A run made before the record was kept says nothing rather than guessing.
     expect(screen.getByRole("link", { name: "fedcba987654" }).closest("tr")).not.toHaveTextContent("Trained on");
-    expect(screen.getByText(/only between runs trained on the same dataset with the same tokeniser/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "loss" })).toHaveAttribute("href", "/guides/glossary#loss");
+    // The words are glossary links now, so the note is matched whole.
+    expect(screen.getByText((_, element) => element?.tagName === "P" && /only between runs trained on the same dataset with the same tokeniser/.test(element.textContent ?? ""))).toBeInTheDocument();
+    // The screen's guide line links its own first "loss" too (changed on purpose); every one goes to the entry.
+    for (const link of screen.getAllByRole("link", { name: "loss" })) expect(link).toHaveAttribute("href", "/guides/glossary#loss");
     expect(screen.getByRole("link", { name: "nats" })).toHaveAttribute("href", "/guides/glossary#nat-nats");
   });
 

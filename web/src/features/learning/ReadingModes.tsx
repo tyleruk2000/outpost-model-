@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import "./workspace.css";
 
 export type ReadingMode = "Learn" | "Explore" | "Inspect";
@@ -14,7 +15,7 @@ const purpose: Record<ReadingMode, string> = {
  */
 export function ReadingModes({ mode, change, purposes = purpose, intro }: {
   mode: ReadingMode; change: (mode: ReadingMode) => void;
-  purposes?: Record<ReadingMode, string>; intro?: string;
+  purposes?: Record<ReadingMode, ReactNode>; intro?: string;
 }) {
   return <div className="reading-modes reading-modes--explained" role="group" aria-label="How to read this model">
     {intro ? <p className="learning-source">{intro}</p> : null}

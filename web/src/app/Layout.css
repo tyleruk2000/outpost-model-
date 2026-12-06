@@ -494,6 +494,21 @@
   text-decoration: underline;
 }
 
+/* The menu's groups: a quiet title over each list, in learning order. */
+.nav-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.nav-group__title {
+  margin: 0 0 var(--space-1);
+  padding-inline: var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  color: var(--ink-2);
+}
+
 /* One line saying what the numbers in the menu mean. */
 .shell__nav-caption {
   margin: 0 0 var(--space-2);

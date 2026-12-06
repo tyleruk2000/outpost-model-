@@ -14,8 +14,9 @@ const bytes = (size: number) => `${count(size)} bytes`;
 const format = (manifest: ModelManifest) => manifest.format === "checkpoint" ? "Full checkpoint" : "Weights-only snapshot";
 const switchLabel = (enabled: boolean) => enabled ? "On" : "Off";
 
+/** A fact whose name has its explanation one action away (`ContextHelp`). */
 function StateFact({ label, value, explanation }: { label: string; value: string; explanation: string }) {
-  return <div>
+  return <div className="context-help-fact">
     <dt className="context-help-row">
       <span>{label}</span>
       <ContextHelp term={label.toLowerCase()}><p>{explanation}</p></ContextHelp>

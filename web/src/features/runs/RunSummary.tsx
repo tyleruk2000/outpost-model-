@@ -5,6 +5,7 @@
  * explanation; this strip only answers "what am I looking at?" first.
  */
 
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import type { RunEvalRow, RunInfo, RunStepRow } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { SummaryStrip, type SummaryItem } from "../../components/SummaryStrip";
@@ -59,7 +60,8 @@ export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoadin
   const held = evals.filter((row) => Number.isFinite(row.val_loss)).at(-1);
   const uniform = vocabSize ? Math.log(vocabSize) : null;
   const uniformLine = uniform !== null
-    ? <> A uniform guess over {formatCount(vocabSize!)} tokens scores ln {formatCount(vocabSize!)} = {formatLoss(uniform)}.</> : null;
+    ? <> A <GlossaryTerm term="Uniform level">uniform guess</GlossaryTerm> over {formatCount(vocabSize!)} tokens scores{" "}
+      <GlossaryTerm term="Natural logarithm">ln</GlossaryTerm> {formatCount(vocabSize!)} = {formatLoss(uniform)}.</> : null;
 
   const items: SummaryItem[] = [
     { label: "Trained", value: kindName ?? run.kind, detail: shape || null },
@@ -67,8 +69,8 @@ export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoadin
       label: "On",
       // The title's line above links the dataset; here it is named once more, as plain text.
       value: dataset ?? "Not recorded for this run",
-      detail: vocabSize ? `Its tokeniser has a vocabulary of ${formatCount(vocabSize)} tokens.`
-        : vocabLoading ? "Loading the vocabulary size…" : "The tokeniser's vocabulary size is unknown.",
+      detail: vocabSize ? <>Its <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm> has a vocabulary of {formatCount(vocabSize)} <GlossaryTerm term="Token">tokens</GlossaryTerm>.</>
+        : vocabLoading ? "Loading the vocabulary size…" : <>The <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm>’s vocabulary size is unknown.</>,
     },
     {
       label: "For",
@@ -81,7 +83,7 @@ export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoadin
       value: first && latest ? `${formatLoss(first.loss)} → ${formatLoss(latest.loss)}` : "No update recorded yet",
       key: true,
       detail: first && latest
-        ? <>Nats per token on the practice batch at step {formatCount(first.step)} and at step {formatCount(latest.step)}; lower is better.{uniformLine}</>
+        ? <><GlossaryTerm term="Nat">Nats</GlossaryTerm> per token on the practice <GlossaryTerm term="Batch">batch</GlossaryTerm> at step {formatCount(first.step)} and at step {formatCount(latest.step)}; lower is better.{uniformLine}</>
         : uniformLine,
     },
   ];
@@ -89,7 +91,7 @@ export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoadin
     label: "Held-back text",
     value: formatLoss(held.val_loss),
     key: true,
-    detail: `Loss at step ${formatCount(held.step)} on text kept out of training: a check on text the model never learned from.`,
+    detail: <><GlossaryTerm term="Loss">Loss</GlossaryTerm> at step {formatCount(held.step)} on text kept out of training: a check on text the model never learned from.</>,
   });
   items.push({ label: "Status", value: <RunStatusWord status={run.status} />, detail: statusLine(run) });
   return <SummaryStrip label="This run at a glance" items={items} compact={narrow} />;

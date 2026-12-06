@@ -1,0 +1,7 @@
+{
+ "web/src/features/start/JourneyStrip.tsx :: JourneyStrip :: button :: Hide steps": {
+  "count": 1,
+  "reason": "view",
+  "why": "Hides the first-steps strip in this browser; it sends nothing and saves nothing in the lab. Opening the start screen shows it again."
+ }
+}

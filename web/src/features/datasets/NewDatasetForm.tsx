@@ -1,6 +1,6 @@
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
 import { useLimits } from "../../api/limits";
 import type { DatasetInfo, DatasetProcessor as Processor, DatasetProcessors, DatasetSource, NewDataset } from "../../api/types";
@@ -70,6 +70,10 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
   const privateByDefault = entries.some(entry => entry.source.type === "outpost_mcp");
   const sequence = useRef(startWithSample ? 1 : 0);
   const titleId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Opening the form replaced the button that had focus, so move focus to the form's
+  // heading before paint; Import ZIP moves it to the file chooser instead.
+  useLayoutEffect(() => { if (!initialUpload) heading.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const nameId = useId();
   const missingId = useId();
   const processorIssueId = useId();
@@ -119,7 +123,7 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
   }
   const makeDescription = [missing ? missingId : "", blockedSpark ? processorIssueId : ""].filter(Boolean).join(" ");
   return <section className="dataset-builder" aria-labelledby={titleId}>
-    <h2 className="form-panel__title" id={titleId}>New dataset</h2>
+    <h2 className="form-panel__title" id={titleId} ref={heading} tabIndex={-1}>New dataset</h2>
     <fieldset className="dataset-builder__body" disabled={create.isPending}><legend className="visually-hidden">Dataset settings</legend>
       <Sources startWithSample={startWithSample} showUploads={showUploads} onImportPending={setImportPending} addedPassages={entries.flatMap(entry => entry.passage ? [entry.passage] : [])} onAdd={(source, label, passage) => {
         const key = sequence.current++;

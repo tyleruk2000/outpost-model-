@@ -239,7 +239,7 @@ function QuantDetail({ tree, bits, byId }: { tree: Tree; bits: 8 | 4; byId: Reco
       { name: `After (${bits}-bit, turned back)`, points: row.values.map((y, x) => ({ x, y })) },
     ]} onReadX={x => setChosen(Math.round(x))} selectedX={chosen} />
     <p role="status" className="tree-caption">Weight {chosen}: {figure(tree.row.original[chosen] ?? 0, 5)} before; stored as {row.codes[chosen]}; back as ({row.codes[chosen]} − {row.zero}) × {figure(row.scale, 4)} = {figure(row.values[chosen] ?? 0, 5)}; error {figure(errors[chosen] ?? 0, 3)}.</p>
-    <p>This is a teaching quantiser: it turns the small numbers back into 32-bit weights before the model runs, so it saves space on disk, not time or memory while running. The quantisers people use for language models store and compute differently: llama.cpp’s GGUF types (such as Q8_0 and Q4_K_M), which Ollama runs, and bitsandbytes (8-bit LLM.int8() and 4-bit) for PyTorch. Their sources are in <Link to={treeGuide + "#quantisation"}>the guide</Link>.</p>
+    <p>This is a teaching quantiser: it turns the small numbers back into 32-bit weights before the model runs, so it saves space on disk, not time or memory while running. The quantisers people use for <GlossaryTerm term="Language model">language models</GlossaryTerm> store and compute differently: llama.cpp’s GGUF types (such as Q8_0 and Q4_K_M), which Ollama runs, and bitsandbytes (8-bit LLM.int8() and 4-bit) for PyTorch. Their sources are in <Link to={treeGuide + "#quantisation"}>the guide</Link>.</p>
     <ExplainPanel topic="model_tree_quantise" />
   </>;
 }

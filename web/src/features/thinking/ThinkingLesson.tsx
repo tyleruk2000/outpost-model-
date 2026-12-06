@@ -2,6 +2,7 @@
  * Thinking on and off: one authored question asked of a local Ollama model both ways,
  * shown as saved evidence. Nothing contacts Ollama until the person presses a button.
  */
+import { LOCAL_ONLY_BLOCKED, OllamaLocalOnly } from "../../components/OllamaLocalOnly";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -65,7 +66,7 @@ function Lesson({ overview, onOlder, loadingOlder }: { overview: Overview; onOld
   const offRun = useQuery(runQuery(offId ?? ""));
   const run = (think: boolean) => model && question && start.mutate({ question_id: question.id, model: model.model, digest: model.digest, think });
   const blocked = !model ? "Connect and choose an installed model first." : !connection?.local_only_attested
-    ? "Runs are refused until Model lab is started with MODELLAB_OLLAMA_LOCAL_ONLY=1 (see below)."
+    ? LOCAL_ONLY_BLOCKED
     : running ? "A run is going. Wait for it or stop it." : null;
 
   return <div className="kb-stack thinking">
@@ -177,8 +178,7 @@ function Lesson({ overview, onOlder, loadingOlder }: { overview: Overview; onOld
 function ConnectionView({ connection, modelKey, onModel, disabled }: { connection: Connection; modelKey: string; onModel: (key: string) => void; disabled: boolean }) {
   return <>
     <p className="kb-wrap">Ollama {connection.version} · <code>{connection.endpoint}</code></p>
-    {!connection.local_only_attested && <p className="note">Runs are disabled until the operator configures Ollama with cloud
-      features off and starts Model lab with <code>MODELLAB_OLLAMA_LOCAL_ONLY=1</code>. Reading the list and templates still works.</p>}
+    {!connection.local_only_attested && <OllamaLocalOnly />}
     {!connection.models.length ? <Empty title="No eligible installed models" hint="Install a local model from the Ollama terminal, then connect again." />
       : <Explained id="thinking.run.model">
         {control => <label className="kb-single-field">Installed Ollama model<select {...control} value={modelKey} disabled={disabled}
@@ -243,7 +243,7 @@ function TemplateView({ model, connected, overview, prompts }: { model: Installe
   overview: Overview; prompts: (RunRecord | undefined)[] }) {
   const written = prompts.filter((record): record is RunRecord => !!record?.rendered_prompt);
   return <>
-    <p>A chat model reads one stream of text. Ollama builds it from the messages using the model’s chat template, and turns the
+    <p>A chat model reads one stream of text. Ollama builds it from the messages using the model’s chat template, and turns the{" "}
       <code>think</code> field into text in that stream. Ollama does not return the text it built, so the lab writes it out from the
       template it checked (Qwen3’s, read from this computer’s Ollama).</p>
     {!connected ? <Empty title="Template not read yet" hint="Connect to the local model to read its chat template from Ollama’s /api/show." />

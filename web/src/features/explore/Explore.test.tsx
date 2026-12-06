@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -258,6 +259,7 @@ describe("Explore", () => {
     expect(screen.getByRole("combobox", { name: "Checkpoint" })).toHaveValue("200");
     expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveValue("Hi!");
     expectEveryControlExplained();
+    await expectGlossaryAtFirstUseSoon();
   });
 
   it("shows one panel at a time, the next-token odds first, and shows and focuses the one chosen from the index", async () => {

@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
@@ -47,7 +48,7 @@ export function Preparation({ snapshot, preparationJob, waiting, level, busy, on
     <section className="kb-panel">
       <div className="kb-head"><h2>Prepare documents</h2><Link to="/datasets">Import documents in Datasets</Link></div>
       <p className="note">New here? The <Link to="/knowledge/changed-note">Change a note experiment</Link> imports two short notes for you, so you can try every step on a tiny example first.</p>
-      <p>Import your own notes first, for example a manual Notion Markdown &amp; CSV export. Choose the resulting dataset here. The lab copies saved text from its training and validation splits into records for search. Preparing these records leaves model weights unchanged.</p>
+      <p>Import your own notes first, for example a manual Notion Markdown &amp; CSV export. Choose the resulting <GlossaryTerm term="Dataset">dataset</GlossaryTerm> here. The lab copies saved text from its training and validation splits into records for search. Preparing these records leaves model weights unchanged.</p>
       {query.isPending && <Loading label="Loading ready datasets" />}
       {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
       {query.isSuccess && !datasets.length && <Empty title="No ready datasets" hint="Import local documents or prepare a dataset first, or let the Change a note experiment import two short notes for you."
@@ -102,7 +103,7 @@ export function Preparation({ snapshot, preparationJob, waiting, level, busy, on
       {preview.isError && <ErrorState error={preview.error} />}
       {save.isError && <ErrorState error={save.error} />}
       {reviewed && !snapshot?.id && <p role="status">{reviewed.totals.records} prepared {reviewed.totals.records === 1 ? "record" : "records"} · {reviewed.totals.chunks} chunks · {formatBytes(reviewed.totals.utf8_bytes)} of saved text</p>}
-      <p className="section__note">One snapshot can hold up to 512 KiB of text, 128 records and 512 passages. For a larger collection, choose fewer notes and import them as a separate dataset.</p>
+      <p className="section__note">One snapshot can hold up to 512 <GlossaryTerm term="Kibibyte">KiB</GlossaryTerm> of text, 128 records and 512 passages. For a larger collection, choose fewer notes and import them as a separate dataset.</p>
       {level === "Developer" && <Developer label="Preview request (POST /api/knowledge/preview)" value={request}
         source="server/modellab/knowledge/source.py" />}
     </section>

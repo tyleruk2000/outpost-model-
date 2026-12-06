@@ -148,6 +148,29 @@ and samples words at random; repeat *k* sends seed *k*. One run is one sample: t
 evaluation table shows passes out of the runs you made, with the spread of calls, tokens
 and time.
 
+## Before your first run: turn Ollama's cloud features off
+
+The lab sends nothing to Ollama to generate until the person who starts the lab says
+that Ollama's cloud features are off. Ollama can also run models on Ollama's own
+servers, and the lab, which only talks to the Ollama on this computer, cannot see
+whether that Ollama passes a prompt on. Connecting and reading the model list work
+without the setting; a run is refused (`server/modellab/agents/ollama_tools.py`
+`local_only`, `server/modellab/knowledge/ollama.py` `generate`).
+
+1. Quit the Ollama app, then run `OLLAMA_NO_CLOUD=1 ollama serve` in a Terminal and leave
+   it open. Or put `{ "disable_ollama_cloud": true }` in `~/.ollama/server.json` and
+   restart the app. Ollama's log then says `Ollama cloud disabled: true`
+   ([Ollama's FAQ](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features),
+   read 6 December 2026).
+2. Stop the lab (Ctrl-C) and start it again from its folder with
+   `MODELLAB_OLLAMA_LOCAL_ONLY=1 scripts/start.sh`, adding any other setting you used
+   before (`PORT`, `MODELLAB_DATA`).
+3. Reload the page and press Connect: the notice that asked for the setting is gone and
+   the run button can be pressed once a model is chosen.
+
+The full set-up is in the knowledge-base guide,
+[use an already installed local Ollama model](../knowledge-base-lab.md#use-an-already-installed-local-ollama-model).
+
 ## See it
 
 **Agents lab → Patterns and context**:

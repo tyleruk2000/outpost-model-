@@ -3,6 +3,9 @@
 .train {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+  /* The second row takes the height of the side column, so the first stays as tall
+     as what to choose, and the folded settings follow it directly. */
+  grid-template-rows: auto 1fr;
   gap: var(--space-6);
   align-items: start;
 }
@@ -11,6 +14,37 @@
   .train {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.train__more {
+  grid-column: 1;
+  min-inline-size: 0;
+}
+
+.train__more[open] > .train__more-summary {
+  margin-block-end: var(--space-5);
+}
+
+.train__more-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.train__more-title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.train__more-hint {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  max-inline-size: var(--measure);
 }
 
 .train__setup,
@@ -555,4 +589,38 @@
 
 .experiments__run-help-title {
   margin: 0;
+}
+
+/* One action away: the memory breakdown, and the code and outside tools. */
+.estimate__more > summary,
+.train__deeper > summary {
+  cursor: pointer;
+  font-weight: var(--weight-bold);
+  min-block-size: var(--target-min);
+}
+
+.train__deeper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.train__deeper[open] > summary {
+  margin-block-end: var(--space-4);
+}
+
+/* The summary is laid out as a card, which hides the browser's marker: draw one. */
+.train__more-summary::-webkit-details-marker {
+  display: none;
+}
+
+.train__more-title::before {
+  content: "▸";
+  display: inline-block;
+  inline-size: var(--space-5);
+  color: var(--ink-2);
+}
+
+.train__more[open] .train__more-title::before {
+  content: "▾";
 }

@@ -66,7 +66,7 @@ function header(page: Page) {
 
 /** Makes a dataset from the built-in sample, and a tokeniser of `type` for it. */
 async function makeDatasetAndTokeniser(page: Page, name: string, type: "Character" | "Byte-pair" = "Character"): Promise<void> {
-  await page.goto("/");
+  await page.goto("/datasets"); // "/" opens the start screen while the lab is empty
   await page.getByRole("button", { name: "New dataset" }).first().click();
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("combobox", { name: "Source type", exact: true }).selectOption("sample");
@@ -87,9 +87,13 @@ async function makeDatasetAndTokeniser(page: Page, name: string, type: "Characte
 /** Fills in Train for `dataset` with the Tiny preset and `steps`, starts it, and returns the run's id. */
 async function startTinyRun(page: Page, dataset: string, steps: number, tokeniser = "Character"): Promise<string> {
   await nav(page).getByRole("link", { name: "Train" }).click();
+  // The menu opens Train on its short experiment; a run of your own is the next tab.
+  await page.getByRole("navigation", { name: "Train", exact: true }).getByRole("link", { name: "A run of your own", exact: true }).click();
   await choose(page.getByRole("combobox", { name: "Dataset" }), `${dataset} \\(`);
   await expect(page.getByRole("combobox", { name: "Tokeniser" })).toContainText(tokeniser);
   await page.getByRole("button", { name: "Tiny" }).click();
+  // Every setting past the dataset, tokeniser and preset is one action away (changed on purpose).
+  await page.locator("summary", { hasText: "Every setting, one line each" }).click();
   await page.getByRole("textbox", { name: "Training steps" }).fill(String(steps));
   await page.getByRole("button", { name: "Start training", exact: true }).click();
   await expect(page).toHaveURL(/\/runs\/[0-9a-f]+$/);

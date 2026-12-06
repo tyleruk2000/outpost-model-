@@ -86,7 +86,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
   let experimentUrl = "";
 
   await test.step("upload a text file, paste a note and read both saved sources", async () => {
-    await page.goto("/");
+    await page.goto("/datasets"); // "/" opens the start screen while the lab is empty
     await page.getByRole("button", { name: "New dataset" }).first().click();
     await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
     await page.getByRole("combobox", { name: "Source type", exact: true }).selectOption("upload");
@@ -130,9 +130,13 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
 
   await test.step("queue the baseline and variant behind an active Tiny run", async () => {
     await mainNav(page).getByRole("link", { name: "Train" }).click();
+    // The menu opens Train on its short experiment; a run of your own is the next tab.
+    await page.getByRole("navigation", { name: "Train", exact: true }).getByRole("link", { name: "A run of your own", exact: true }).click();
     await page.getByRole("combobox", { name: "Dataset" }).selectOption(datasetId);
     await page.getByRole("combobox", { name: "Tokeniser" }).selectOption(tokeniserId);
     await page.getByRole("button", { name: "Tiny", exact: true }).click();
+    // Every setting past the dataset, tokeniser and preset is one action away (changed on purpose).
+    await page.locator("summary", { hasText: "Every setting, one line each" }).click();
     await page.getByRole("combobox", { name: "Device" }).selectOption("cpu");
     await page.getByRole("textbox", { name: "Training steps" }).fill("5000");
     await page.getByRole("button", { name: "Start training", exact: true }).click();

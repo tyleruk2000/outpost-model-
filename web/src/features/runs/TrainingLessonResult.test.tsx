@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { Route, Routes } from "react-router";
 import { beforeEach, expect, it } from "vitest";
 import type { RunInfo, RunMetrics } from "../../api/types";
@@ -35,6 +36,7 @@ it("explains the two checkpoints, the text and the compare button of a training 
   expect(within(form).getByRole("combobox", { name: "Later checkpoint" })).toHaveValue("24");
   expect(within(form).getByRole("textbox", { name: "Text to continue" })).toHaveAccessibleDescription(/0 of 1024 bytes/);
   expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon();
 });
 
 it("reads the prompt's byte limit from the server's limits", async () => {

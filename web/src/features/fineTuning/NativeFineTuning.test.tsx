@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { Route, Routes } from "react-router";
@@ -91,6 +91,13 @@ it('an unavailable measured preparation shows its reason without offering Start'
  await userEvent.setup().click(await screen.findByRole('button',{name:'Preview new text'}));
  await screen.findByText(/Not enough known targets/,{selector:'p'});expect(screen.queryByRole('button',{name:'Start new learning run'})).not.toBeInTheDocument();
 });
+it('the parent\'s own text is refused with the steps to make a second dataset',async()=>{
+ setup({[P]:{body:{...f.preview_response,available:false,preparation_id:null,unavailable:[{code:'native_same_data',message:'The selected dataset has the parent\'s recorded split text.',hint:'Choose a different dataset for fine-tuning.'}]}}});
+ await userEvent.setup().click(await screen.findByRole('button',{name:'Preview new text'}));
+ const reason=await screen.findByText(/recorded split text/,{selector:'p'});
+ expect(reason).toHaveTextContent(/press New dataset, choose Paste text/);
+ expect(within(reason).getByRole('link',{name:'Datasets'})).toHaveAttribute('href','/datasets');
+});
 it('late Preview responses cannot publish after switching dataset',async()=>{
  let release!:(value:{body:unknown})=>void;const fetch=setup({[P]:()=>new Promise(resolve=>{release=resolve;})});const user=userEvent.setup();
  await user.click(await screen.findByRole('button',{name:'Preview new text'}));await waitFor(()=>expect(release).toBeDefined());
@@ -175,4 +182,28 @@ it('states the fine-tuning recipe beside the settings: no warm-up, cosine to a t
  await screen.findByRole('table',{name:'Training input and next pieces'});
  expect(screen.getByText(/^The recipe has no warm-up: the first update uses almost the full learning rate/)).toHaveTextContent(
   `The recipe has no warm-up: the first update uses almost the full learning rate, which then falls smoothly, fastest in the middle, to a tenth of it at the last update (a cosine schedule). Each batch holds ${f.preview_response.recipe.batch_size} windows: the parent run's batch size, capped at 8. Weight decay and gradient clipping are the parent run's own settings.`);
+});
+it('with nothing in the address, preselects the newest saved model, its latest save and a different ready dataset',async()=>{
+ const older={...parent,id:'bbbbbbbbbbbb',created_at:'2026-01-01T00:00:00Z',checkpoints:[3],config:{dataset_id:dataset.id}};
+ const newer={...parent,created_at:'2026-02-01T00:00:00Z',checkpoints:[0,1],config:{dataset_id:dataset.id}};
+ setup({'/api/runs?read_only=true':{body:[older,newer]},'/api/datasets':{body:[
+  {...dataset,created_at:'2026-01-01T00:00:00Z'},{...dataset,id:'aaaaaaaaaaaa',name:'Other notes',created_at:'2025-01-01T00:00:00Z'}]}},'/train/fine-tune');
+ await waitFor(()=>expect(screen.getByLabelText('Parent run')).toHaveValue(newer.id));
+ expect(screen.getByLabelText('Saved step')).toHaveValue('1');
+ expect(screen.getByLabelText('New dataset')).toHaveValue('aaaaaaaaaaaa');
+ expect(screen.getByRole('button',{name:'Preview new text'})).toBeEnabled();
+});
+it('a link that names a parent run is kept as it is',async()=>{
+ setup({},`/train/fine-tune?run=${parent.id}`);
+ expect(await screen.findByLabelText('Parent run')).toHaveValue(parent.id);
+ expect(screen.getByLabelText('Saved step')).toHaveValue('');
+});
+it('when the only ready dataset is the one the model learnt from, says how to make another',async()=>{
+ const own={...parent,created_at:'2026-02-01T00:00:00Z',checkpoints:[1],config:{dataset_id:dataset.id}};
+ setup({'/api/runs?read_only=true':{body:[own]},'/api/datasets':{body:[dataset]}},'/train/fine-tune');
+ await waitFor(()=>expect(screen.getByLabelText('Parent run')).toHaveValue(own.id));
+ const note=screen.getByText(/the only ready dataset is the one this model learnt from/i,{selector:'p'});
+ expect(note).toHaveTextContent(/press New dataset, choose Paste text/);
+ expect(within(note).getByRole('link',{name:'Datasets'})).toHaveAttribute('href','/datasets');
+ expect(screen.getByRole('button',{name:'Preview new text'})).toBeDisabled();
 });

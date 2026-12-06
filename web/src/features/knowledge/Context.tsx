@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { OllamaLocalOnly } from "../../components/OllamaLocalOnly";
 import { type ChangeEvent, useId, useState } from "react";
 import { useLimits } from "../../api/limits";
 import { FieldProblem, describedBy } from "../../components/GenerationSettings";
@@ -121,7 +122,7 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
         {connection && <>
           <p className="kb-wrap">Ollama {connection.version} · <code>{connection.endpoint}</code>
             {connection.listing_truncated && " · Model list truncated"}</p>
-          {!connection.local_only_attested && <p className="note">Generation is disabled until the operator configures Ollama with cloud features off and starts Model lab with <code>MODELLAB_OLLAMA_LOCAL_ONLY=1</code>.</p>}
+          {!connection.local_only_attested && <OllamaLocalOnly what="Answers from Ollama" />}
           {!connection.models.length && <Empty title="No eligible installed models" hint="Install a compatible local model from the Ollama terminal, then refresh this list." />}
           {!!connection.models.length && <Explained id="knowledge.input.ollama_model">
             {control => <label className="kb-single-field">Installed Ollama model<select {...control} value={selected?.model ?? ""} disabled={locked}

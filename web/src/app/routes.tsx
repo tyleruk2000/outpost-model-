@@ -4,7 +4,7 @@
  * pages of its own beneath it (such as `/runs/<id>`).
  */
 
-import { Navigate, type RouteObject } from "react-router";
+import { type RouteObject } from "react-router";
 import { TokenisersScreen } from "../features/tokenisers/TokenisersScreen";
 import { TrainScreen } from "../features/train/TrainScreen";
 import { Loading } from "../components/StateViews";
@@ -21,7 +21,17 @@ export const appRoutes: RouteObject[] = [
       {
         errorElement: <RouteError />,
         children: [
-          { index: true, element: <Navigate to="/datasets" replace /> },
+          // An empty lab opens the start screen; otherwise Datasets, as before.
+          {
+            index: true,
+            lazy: async () => ({ Component: (await import("../features/start/StartScreen")).FrontDoor }),
+            HydrateFallback: () => <Loading label="Opening the lab" />,
+          },
+          {
+            path: "start",
+            lazy: async () => ({ Component: (await import("../features/start/StartScreen")).StartScreen }),
+            HydrateFallback: () => <Loading label="Loading the start screen" />,
+          },
           {
             path: "tiny-laboratory",
             lazy: async () => ({ Component: (await import("../features/tiny/TinyLaboratory")).default }),

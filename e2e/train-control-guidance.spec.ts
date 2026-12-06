@@ -66,6 +66,8 @@ test("explains the live settings for all three model kinds while keeping trainin
   await expect(kind).toBeInViewport();
   await save(page.locator(".train-kind"), "train-model-kinds");
 
+  // Every setting past the dataset, tokeniser and preset is one action away (changed on purpose).
+  await page.locator("summary", { hasText: "Every setting, one line each" }).press("Enter");
   for (const field of fields("gpt")) {
     const control = page.locator(`[id="train-field-${field.name}"]`);
     await expect(control, field.name).toBeVisible();

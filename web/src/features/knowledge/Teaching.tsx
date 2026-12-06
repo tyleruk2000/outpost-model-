@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Link } from "react-router";
 import { TableScroll } from "../../components/TableScroll";
 import type { AnswerArm, ArmName, Level, Model, PromptPreview, Retrieval, SearchReceipt, Split } from "./types";
@@ -17,6 +18,11 @@ export const stages = [
 export type Stage = 0 | 1 | 2 | 3;
 
 export const armTitle: Record<ArmName, string> = { without_passages: "Model only", with_passages: "Model with RAG" };
+/** A search method's name, with BM25 linked to its glossary entry. */
+export function RetrievalTitle({ kind }: { kind: Retrieval["kind"] }) {
+  return kind === "bm25" ? <>Word search (<GlossaryTerm term="BM25">BM25</GlossaryTerm>)</> : <>{retrievalTitle[kind]}</>;
+}
+
 export const retrievalTitle: Record<Retrieval["kind"], string> = {
   bm25: "Word search (BM25)", scratch_encoder: "Saved scratch encoder", base_minilm: "Local base MiniLM",
 };

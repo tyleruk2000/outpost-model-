@@ -13,6 +13,7 @@ import { chatTuningPath } from "../tuning/chatTuningPaths";
  * its variant.
  */
 
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -285,8 +286,8 @@ export function RunList() {
         {runs.data.some(run => run.last_val_loss !== null) &&
           <p className="note run-list__loss-note">
             <strong>Validation loss</strong> is the run's average penalty for its next-token guesses on held-back text, which it never trains on
-            {" "}(<Link to={guideHref("docs/glossary.md", "loss")}>loss</Link>, in <Link to={guideHref("docs/glossary.md", "nat-nats")}>nats</Link> per token). Lower is better, but only
-            between runs trained on the same dataset with the same tokeniser: a different text or a different way of cutting it into tokens changes what is being guessed.
+            {" "}(<Link to={guideHref("docs/glossary.md", "loss")}>loss</Link>, in <Link to={guideHref("docs/glossary.md", "nat-nats")}>nats</Link> per <GlossaryTerm term="Token">token</GlossaryTerm>). Lower is better, but only
+            between runs trained on the same <GlossaryTerm term="Dataset">dataset</GlossaryTerm> with the same <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm>: a different text or a different way of cutting it into tokens changes what is being guessed.
           </p>}
         <div ref={list} tabIndex={-1} role="group" aria-label="Run list">
           {narrow ? (

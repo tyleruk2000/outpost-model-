@@ -41,7 +41,7 @@ test("fit, inspect and compare a count model on the same held-back IDs", async (
   const nav = page.getByRole("navigation", { name: "Main" });
 
   await test.step("make a private dataset and character vocabulary", async () => {
-    await page.goto("/");
+    await page.goto("/datasets"); // "/" opens the start screen while the lab is empty
     await page.getByRole("button", { name: "New dataset" }).first().click();
     await page.getByLabel("Name", { exact: true }).fill(name);
     await page.getByRole("combobox", { name: "Source type", exact: true }).selectOption("text");
@@ -68,6 +68,8 @@ test("fit, inspect and compare a count model on the same held-back IDs", async (
 
   await test.step("fit through Train and reopen the saved table", async () => {
     await nav.getByRole("link", { name: "Train" }).click();
+    // The menu opens Train on its short experiment; a run of your own is the next tab.
+    await main.getByRole("navigation", { name: "Train", exact: true }).getByRole("link", { name: "A run of your own", exact: true }).click();
     await main.getByRole("link", { name: /Open the N-gram lab/ }).press("Enter");
     await expect(page).toHaveTitle("N-gram lab · Model lab");
     await expect(main.getByRole("heading", { name: "N-gram lab", exact: true })).toBeVisible();
@@ -153,6 +155,9 @@ test("fit, inspect and compare a count model on the same held-back IDs", async (
     await expect(main.getByRole("combobox", { name: "Dataset", exact: true })).toHaveValue(dataset);
     await expect(main.getByRole("combobox", { name: "Tokeniser", exact: true })).toHaveValue(tokeniser);
     await button("Tiny").click();
+    // Every setting past the dataset, tokeniser and preset is one action away (changed on purpose).
+    // The reference link sets fields, which opens them already; open them only if not.
+    if (await main.locator("details.train__more:not([open])").count()) await main.locator("summary", { hasText: "Every setting, one line each" }).click();
     await main.getByRole("combobox", { name: "Device" }).selectOption("cpu");
     await main.getByRole("textbox", { name: "Training steps", exact: true }).fill("4");
     await press(button("Start training"));

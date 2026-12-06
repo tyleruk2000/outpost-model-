@@ -213,6 +213,14 @@ test("keeps this week's run, chat, explore, microscope, train, datasets and menu
   await expect(main.getByRole("table", { name: "One saved row per source" })).toBeVisible();
   await check("datasets: one format for every source");
 
+  // The start screen and the first-steps strip it turns on, with widened text.
+  await page.goto("/start");
+  await expect(main.getByRole("heading", { name: "The six first steps" })).toBeVisible();
+  await check("start screen");
+  await page.goto("/train/lesson");
+  await expect(page.getByRole("navigation", { name: "First steps" })).toBeVisible();
+  await check("first-steps strip on the short experiment");
+
   await page.goto("/");
   await page.getByRole("button", { name: /^Menu/ }).press("Enter");
   await expect(page.locator("#shell-menu")).toHaveAttribute("data-open", "true");

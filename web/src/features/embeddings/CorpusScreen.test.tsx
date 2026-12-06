@@ -1,4 +1,5 @@
 import { act, screen, within } from "@testing-library/react";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -187,6 +188,7 @@ describe("embedding corpus preparation", () => {
     expect(results).toHaveTextContent(second.preview);
     expect(results).not.toHaveTextContent("BRINE-401");
     expectEveryControlExplained();
+    await expectGlossaryAtFirstUseSoon();
   });
 
   it("keeps a sparse row ungraded and preserves both direct answers", async () => {

@@ -30,20 +30,25 @@ import { FineTuning } from "../fineTuning/FineTuning";
 
 const ChatTuning = lazy(() => import("../tuning/ChatTuning"));
 
+/**
+ * In learner order: the short experiment first (fixed settings, done in seconds), then a
+ * run of your own, the guided comparisons, and the two fine-tunes, the chat model's
+ * (which needs a 1.5 GB download) last.
+ */
 function Tabs() {
   return (
     <nav className="train-tabs" aria-label="Train">
-      <NavLink className="train-tabs__tab" to="/train" end>
-        A run of your own
-      </NavLink>
-      <NavLink className="train-tabs__tab" to="/train/chat-tuning">Fine-tune a chat model</NavLink>
-      <NavLink className="train-tabs__tab" to="/train/fine-tune">Fine-tune a saved model</NavLink>
       <NavLink className="train-tabs__tab" to="/train/lesson">
         Short training experiment
+      </NavLink>
+      <NavLink className="train-tabs__tab" to="/train" end>
+        A run of your own
       </NavLink>
       <NavLink className="train-tabs__tab" to="/train/experiments">
         Guided experiments
       </NavLink>
+      <NavLink className="train-tabs__tab" to="/train/fine-tune">Fine-tune a saved model</NavLink>
+      <NavLink className="train-tabs__tab" to="/train/chat-tuning">Fine-tune a chat model</NavLink>
     </nav>
   );
 }
@@ -116,7 +121,8 @@ function TrainSettings({ admission, experiments = false }: { admission: EncoderA
     {!experiments && id === "gpt" && <p><Link to="/microscope">Open Model microscope</Link> to follow a saved model from text to updated weights.</p>}
     {!experiments && kind?.id === "gpt" && <RunTrainingByHand stage="training" />}
     {!experiments && id === "gpt" && <p><Link to="/ngram">Open the N-gram lab</Link> to learn how a count table predicts the next token.</p>}
-    {id === "gpt" && <>
+    {id === "gpt" && <details className="train__deeper">
+      <summary>Go deeper: the code behind training, and tools outside the lab</summary>
       <SeeElsewhere topic="training" />
       <div className="explain-pair">
         {experiments ? <ExplainPanel topic="experiments" /> : <>
@@ -126,7 +132,7 @@ function TrainSettings({ admission, experiments = false }: { admission: EncoderA
         </>}
         <ExplainPanel topic="break_it" />
       </div>
-    </>}
+    </details>}
   </Page>;
 }
 

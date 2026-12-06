@@ -52,7 +52,10 @@ it("shows an empty state when Ollama has no eligible models, and the local-only 
   renderWithApp(<ThinkingLesson />);
   fireEvent.click(await screen.findByRole("button", { name: "Connect to local Ollama" }));
   expect(await screen.findByText("No eligible installed models")).toBeVisible();
-  expect(screen.getByText(/Runs are disabled until the operator/)).toBeVisible();
+  // Changed on purpose: the refusal now gives the steps to allow runs, not only the rule.
+  expect(screen.getByRole("heading", { name: "Runs need one setting first" })).toBeVisible();
+  expect(screen.getByText("OLLAMA_NO_CLOUD=1 ollama serve")).toBeVisible();
+  expect(screen.getByRole("link", { name: "The full set-up, with the reasons" })).toHaveAttribute("href", expect.stringContaining("use-an-already-installed-local-ollama-model"));
 });
 
 it("runs a question both ways and shows the saved evidence side by side", async () => {
