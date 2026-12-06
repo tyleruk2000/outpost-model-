@@ -59,10 +59,31 @@ describe("embedding corpus preparation", () => {
     expect(within(next).getByRole("link", { name: "Train" })).toHaveAttribute("href", "/train?kind=embedding");
     expect(within(next).getByRole("link", { name: "Evaluate" })).toHaveAttribute("href", "/embeddings/evaluate");
     expect(screen.getByRole("heading", { name: "Prepare a corpus" })).toHaveFocus();
-    expect(within(next).getByText(/open the field-station example above\./)).toBeVisible();
+    expect(within(next).getAllByRole("listitem").map(item => item.textContent)).toEqual([
+      "Prepare a corpus: passages search can return, and questions with graded passages. Open the field-station example above.",
+      "Train the scratch encoder on it: it practises on the Train questions and their grades. A GPT, by contrast, practises next-token prediction on plain text.",
+      "Inspect the numbers it makes for one question.",
+      "Evaluate whether the graded answer moved up after training, on questions kept out of training.",
+    ]);
+    expect(await within(next).findByRole("link", { name: "next-token prediction" })).toHaveAttribute("href", expect.stringContaining("glossary"));
+    expect(screen.queryByRole("figure", { name: "What you’ll prepare" })).not.toBeInTheDocument();
+    const start = screen.getByRole("region", { name: "Prepare a corpus" });
+    expect(within(start).getByText(/^Training from scratch/)).toHaveTextContent(
+      "Training from scratch starts with fresh weights. Adapting MiniLM, a small pretrained sentence encoder that runs on this computer, starts from its trained weights and needs separate local setup.");
+    expect(await within(start).findByRole("link", { name: "MiniLM" })).toHaveAttribute("href", expect.stringContaining("glossary"));
     // The example and both training routes must stay in the first view, so nothing teaching comes before them.
     expect(screen.getByRole("region", { name: "Prepare a corpus" }).compareDocumentPosition(idea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("Prepare or import your own corpus").compareDocumentPosition(idea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("defines family, split, Validation and Final where the corpus first uses them, with the glossary one action away", async () => {
+    renderCorpus({});
+    const why = await screen.findByText(/^Why split the sources\?/);
+    expect(why.parentElement).toHaveTextContent(
+      "Why split the sources? A family groups related documents and questions, such as a manual and its checklist. Each family goes whole into one split, a share of the corpus with one job: Train examples change the weights, Validation checks choices during development, and Final is kept for a separate later check. Keeping families whole means held-back examples are not near copies of practice ones.");
+    for (const name of ["family", "split", "Validation", "Final"]) {
+      expect(await within(why.parentElement!).findByRole("link", { name })).toHaveAttribute("href", expect.stringContaining("glossary"));
+    }
   });
 
   it("explains a malformed corpus address in plain words instead of the validation message", async () => {
@@ -129,12 +150,12 @@ describe("embedding corpus preparation", () => {
       .toHaveAttribute("href", `/train?kind=embedding&bundle=${id}`);
   });
 
-  it("offers the authored corpus before the preparation diagram and saves it only on request", async () => {
+  it("offers the authored corpus before the explanation and saves it only on request", async () => {
     const user = userEvent.setup();
     const fetch = renderCorpus({ [`POST ${api}/authored`]: { body: summary } }, "/embeddings");
     const action = await screen.findByRole("button", { name: "Open the field-station example" });
-    const diagram = screen.getByRole("figure", { name: "What you’ll prepare" });
-    expect(action.compareDocumentPosition(diagram) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const idea = screen.getByRole("region", { name: "What embedding search does" });
+    expect(action.compareDocumentPosition(idea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(fetch.mock.calls.filter(([path]) => path === api + "/authored")).toHaveLength(0);
     await user.click(action);
     expect(await screen.findByRole("heading", { name: "Field-station example" })).toHaveFocus();

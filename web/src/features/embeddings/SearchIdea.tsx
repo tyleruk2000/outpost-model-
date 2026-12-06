@@ -47,10 +47,11 @@ export function SearchIdea() {
       Whether it ranks the right one depends on training, which is what these pages measure. The scratch encoder reads
       at most 64 characters of each text.</p>
     <ol className="corpus-idea__next" aria-label="Where to go next">
-      <li><b>Prepare</b> a corpus: open the field-station example above.</li>
-      <li><Link to="/train?kind=embedding">Train</Link> the scratch encoder on it.</li>
+      <li><b>Prepare</b> a corpus: passages search can return, and questions with graded passages. Open the field-station example above.</li>
+      <li><Link to="/train?kind=embedding">Train</Link> the scratch encoder on it: it practises on the Train questions and their grades. A GPT, by contrast,
+        practises <GlossaryTerm term="next-token prediction" /> on plain text.</li>
       <li><Link to="/embeddings/inspect">Inspect</Link> the numbers it makes for one question.</li>
-      <li><Link to="/embeddings/evaluate">Evaluate</Link> whether the graded answer moved up after training.</li>
+      <li><Link to="/embeddings/evaluate">Evaluate</Link> whether the graded answer moved up after training, on questions kept out of training.</li>
     </ol>
   </section>;
 }

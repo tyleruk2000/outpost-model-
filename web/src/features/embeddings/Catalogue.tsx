@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
 import { Explained } from "../../components/ControlHelp";
-import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { guideHref } from "../guides/guideSlugs";
 import { catalogueKey, corpusApi, IMPORT_MAX_BYTES, type ChunkBytes, type Preview, type Selection, type Summary, volatileReads } from "./api";
@@ -12,12 +12,6 @@ import { prepareEvidencePath, type LabelImportBase } from "./evidenceLinks";
 import { SearchIdea } from "./SearchIdea";
 import { ExclusionRows, HeadingLabels, PassageCard, PassageInspector, sourceNames, SplitChart, splitNames } from "./Passages";
 import { useCorpusAction } from "./useCorpusAction";
-
-const stages = [
-  { visual: "pieces", label: "Prepare passages", detail: "Split your documents into extracts a search can return.", why: "" },
-  { visual: "compare", label: "Grade examples", detail: "For a training question, identify a helpful passage and a reviewed unrelated one.", why: "" },
-  { visual: "scores", label: "Check search", detail: "Keep some questions out of training to check what search finds afterwards.", why: "" },
-] satisfies FlowStep[];
 
 type Mode = "local" | "outpost_docs" | "jsonl";
 type Lane = "authored" | "prepare" | "import";
@@ -100,7 +94,7 @@ export function Catalogue() {
       {lane === "authored" && authored.pending && <Loading label="Preparing the field-station example" />}
       {authored.error !== undefined && <ErrorState error={authored.error} retry={() => authored.run(corpusApi.authored)} />}
       <p>A <strong>corpus</strong> holds the passages search can return. The field-station example saves sample passages and graded questions.</p>
-      <p>Training from scratch starts with fresh weights. Adapting MiniLM uses pretrained weights and requires separate local setup.</p>
+      <p>Training from scratch starts with fresh weights. Adapting <GlossaryTerm term="MiniLM" />, a small pretrained sentence encoder that runs on this computer, starts from its trained weights and needs separate local setup.</p>
       <Link to={guideHref("docs/embedding-lab.md")}>Read the preparation guide</Link>
     </section>
 
@@ -115,7 +109,7 @@ export function Catalogue() {
           aria-pressed={mode === kind} disabled={publication.pending}
           onClick={() => { if (mode !== kind) { publication.clear(); setMode(kind); } }}>{label}</button>)}
       </div>}</Explained>
-      <p>Preparation copies the selected text into lab storage. Choose Markdown or plain text in a folder on the lab machine, use reviewed Outpost documentation, or import the lab’s JSONL format for corpora and grades.</p>
+      <p>Preparation copies the selected text into lab storage. Choose Markdown or plain text in a folder on the lab machine, use reviewed Outpost documentation, or import corpora and grades in the lab’s <GlossaryTerm term="JSONL" /> format (one JSON record per line).</p>
       {(mode === "local" || mode === "outpost_docs") && <PrepareForm key={mode} mode={mode} bundles={bundles}
         previous={previous} publication={publish("prepare")} />}
       {mode === "jsonl" && <ImportForm publication={publish("import")} refreshCatalogue={refresh} labelBase={labelBase} />}
@@ -148,10 +142,6 @@ export function Catalogue() {
         onClick={() => void list.fetchNextPage()}>{list.isFetchingNextPage ? "Loading corpora…" : "Load more corpora"}</button>}
     </section>
 
-    <section className="corpus-panel" aria-label="What training needs">
-      <LearningFlow label="What you’ll prepare" steps={stages} />
-      <p>A GPT text dataset supplies text for next-token practice. To train for document search, add questions and passage grades in the lab’s JSONL format.</p>
-    </section>
   </div>;
 }
 
