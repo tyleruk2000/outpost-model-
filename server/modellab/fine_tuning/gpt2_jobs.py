@@ -23,6 +23,42 @@ def _refuse_run_operation(folder):
     raise ValueError('Conflicting run operation record')
 
 
+def comparison_reason(error):
+    """The public reason for a comparison the supervisor stopped on a bounded limit
+    (its `gpt2_reason`: memory, disk or time), or None for the general refusal.
+    Only the reason's checked numbers are used; the exception text never is."""
+    from .gpt2_training import _gib, _STAGES
+    reason=getattr(error,'gpt2_reason',None)
+    if not isinstance(reason,dict):return None
+    def count(name):
+        value=reason.get(name)
+        if type(value) is not int or value<0:raise ValueError(name)
+        return value
+    again='Close other apps, then use Compare saved states again.'
+    try:
+        cause=reason.get('cause')
+        if cause=='memory_not_started' and set(reason)=={'cause','needed_bytes','available_bytes'}:
+            return c.Reason(code='gpt2_memory_not_started',message=f'Not started: this comparison needs '
+                f'{_gib(count("needed_bytes"))} of free memory and {_gib(count("available_bytes"))} is free now. {again}')
+        if cause=='memory_stopped' and set(reason)=={'cause','limit_bytes','available_bytes'}:
+            count('available_bytes')
+            return c.Reason(code='gpt2_memory_stopped',message=f'Stopped: free memory fell below {_gib(count("limit_bytes"))}. {again}')
+        if cause=='storage' and set(reason)=={'cause','measure','limit_bytes','observed_bytes'} and reason['measure']=='disk_free':
+            return c.Reason(code='gpt2_storage_stopped',message=f'Stopped: free disk space fell below '
+                f'{_gib(count("limit_bytes"))} ({_gib(count("observed_bytes"))} free). Free some space, then use Compare saved states again.')
+        if cause=='deadline' and set(reason)=={'cause','scope','seconds'}:
+            seconds=count('seconds');scope=reason['scope']
+            if scope=='attempt':
+                length=f'{seconds//60}-minute' if seconds and not seconds%60 else f'{seconds}-second'
+                return c.Reason(code='gpt2_deadline',message=f'Stopped: this comparison reached its {length} time limit. {again}')
+            if scope in _STAGES:
+                step='the comparison' if scope=='compare' else 'the '+_STAGES[scope]
+                return c.Reason(code='gpt2_deadline',message=f'Stopped: {step} took longer than its {seconds}-second limit. '
+                    f'A busy computer can slow a step. {again}')
+    except (ValueError,TypeError,KeyError):return None
+    return None
+
+
 @dataclass
 class Job:
     info: c.JobInfo
@@ -244,7 +280,7 @@ class JobService:
                     update = dict(status='cancelled', result=None, error=None)
                 else:
                     update = dict(status='failed', result=None,
-                        error=refusal_reason(error))
+                        error=(job.info.kind=='compare' and comparison_reason(error)) or refusal_reason(error))
                 job.info = job.info.model_copy(update=update)
                 self._save(job)
         finally:
