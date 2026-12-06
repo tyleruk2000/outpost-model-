@@ -12,6 +12,7 @@ import { LocationsPanel } from "./LocationsPanel";
 import { ArchiveSetting } from "./ArchiveSetting";
 import { useStorage } from "./queries";
 import { StorageItemRow } from "./StorageItemRow";
+import { SpacePicture } from "./SpacePicture";
 import { TemporaryUploads } from "../datasets/TemporaryUploads";
 import "./storage.css";
 
@@ -47,6 +48,7 @@ export function StorageScreen() {
           </ContextHelp>
         </div>
       </section>
+      <SpacePicture items={data.items} runs={runs.data} />
       <LocationsPanel />
       <ArchiveSetting archive={data.archive} />
       <section className="section storage-card" aria-labelledby="storage-items">
