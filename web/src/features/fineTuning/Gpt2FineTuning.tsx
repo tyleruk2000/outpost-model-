@@ -139,6 +139,8 @@ function Operations({source,dataset,onStarted,onHolding}:{source?:SourceInfo;dat
  <div className="explained"><label className="field"><span className="field__label">Learning rate</span><input {...number(rate,setRate,.000001,.01,'any')} data-explain="fineTuning.gpt2.learning_rate" aria-describedby={rateHelp.help.describedId}/></label><ControlHelp {...rateHelp.help}/></div>
  <div className="explained"><label className="field"><span className="field__label">Seed</span><input {...number(seed,setSeed,0,2147483647,1)} data-explain="fineTuning.gpt2.seed" aria-describedby={seedHelp.help.describedId}/></label><ControlHelp {...seedHelp.help}/></div>
  </div>
+ {/* examples/standard_tools/gpt2_tuning/recipe.py (locked): AdamW(lr=learning_rate, weight_decay=.01) with no scheduler and no clip_grad_norm_; update draws torch.randint(len(train_windows), (4,)). */}
+ <p>Every update uses the same learning rate: there is no warm-up and no decay. Nothing limits the size of the gradient before AdamW uses it (no gradient clipping). Each update draws 4 training windows at random, and the same window can be drawn twice. AdamW’s weight decay is 0.01.</p>
  <p>Save step 0 and every completed update, up to 41 states. The 900-second session limit includes reopening each saved state; it does not guarantee every dataset can finish 40 updates.</p>
  {step('start',<input {...box('start')} data-explain="fineTuning.gpt2.start_private"/>,<button {...press('start',!prepared.available||!valid)} data-action="fineTuning.gpt2.start">Start new GPT-2 run</button>)}</>}
  </>}

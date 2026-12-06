@@ -107,3 +107,9 @@ it('asks before Refresh source status clears this page’s scan and admission, a
  await waitFor(()=>expect(screen.queryByText(/3016 parameters/)).not.toBeInTheDocument());
  await waitFor(()=>expect(fetch.mock.calls.filter(([url])=>url==='/api/fine-tuning/gpt2/sources').length).toBeGreaterThan(reads));
 });
+it('states the LoRA recipe beside its settings: a constant rate and no gradient clipping',async()=>{
+ setup();const u=await select();
+ await u.click(screen.getByRole('button',{name:'Scan local model'}));await u.click(await screen.findByRole('button',{name:'Admit this model'}));
+ await u.click(await screen.findByRole('button',{name:'Prepare prose targets'}));
+ expect(await screen.findByText(/^Every update uses the same learning rate/)).toHaveTextContent('Every update uses the same learning rate: there is no warm-up and no decay. Nothing limits the size of the gradient before AdamW uses it (no gradient clipping). Each update draws 4 training windows at random, and the same window can be drawn twice. AdamW’s weight decay is 0.01.');
+});
