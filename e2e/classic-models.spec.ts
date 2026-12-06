@@ -63,7 +63,16 @@ test("fit three classic models on a count model's IDs and walk the tree by keybo
 
   await page.goto("/classic/timings");
   await expect(main.getByText(/runs needed/)).toBeVisible();
+  // Other specs share this data folder and may have saved GPT runs before this one, so the
+  // empty state is shown by answering the runs list with no runs; the real list is checked next.
+  await page.route(/\/api\/runs\?read_only=true$/, route => route.fulfill({ json: [] }));
   await page.goto("/classic/clusters");
   await expect(main.getByText("No saved GPT step yet")).toBeVisible();
+  await page.unroute(/\/api\/runs\?read_only=true$/);
+  const runs: { kind: string; checkpoints: number[]; steps_available?: number[] }[] = await (await request.get("/api/runs?read_only=true")).json();
+  await page.goto("/classic/clusters");
+  if (runs.some(run => run.kind === "gpt" && (run.steps_available ?? run.checkpoints).length > 0))
+    await expect(main.getByRole("combobox", { name: "GPT run" })).toBeVisible();
+  else await expect(main.getByText("No saved GPT step yet")).toBeVisible();
   expect(problems).toEqual([]);
 });
