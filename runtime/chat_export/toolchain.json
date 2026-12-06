@@ -13,6 +13,7 @@
   "converter_sha256": "e816a9d7a0d10433009a2fa594e95e8d942f5ba5a40a57d3747708bd43884133",
   "converter_digest": "d1c0d4f9161903c5a97a2f723045ea9ba87b2028d03863797b80304bef06f201",
   "converter_files": 154,
+  "importable": ["./conversion", "./convert_hf_to_gguf", "./convert_hf_to_gguf_update", "./convert_llama_ggml_to_gguf", "./convert_lora_to_gguf", "gguf-py/gguf", "gguf-py/tests"],
   "gguf_py_version": "0.19.0"
  },
  "reference_build": {

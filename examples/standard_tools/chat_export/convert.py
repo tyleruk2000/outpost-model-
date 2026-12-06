@@ -100,7 +100,9 @@ def convert(variants, out, *, tools=None, python=PYTHON, receipt=None, sandbox=T
             job = guard.fresh_job(stage / 'jobs', variant)
             target = job / 'output' / output_name(variant)
             venv = Path(sys.prefix) if Path(python) == PYTHON else Path(python).parent.parent
-            ran = guard.run(job, [python, '-I', '-B', HERE / 'convert_child.py', tools, variants / variant,
+            # Its own empty bytecode folder: __pycache__ files in the checkout are never read.
+            ran = guard.run(job, [python, '-I', '-B', '-X', f'pycache_prefix={job / "cache" / "pycache"}',
+                                  HERE / 'convert_child.py', tools, variants / variant,
                                   target, OUTTYPE],
                             reads=[variants / variant, tools, HERE, venv],
                             programs=guard.executables(python), seconds=seconds,

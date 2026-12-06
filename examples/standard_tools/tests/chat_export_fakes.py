@@ -255,5 +255,6 @@ def receipt_for(folder):
     from chat_export import toolchain
     return {'llama_cpp': {'url': 'https://example.invalid/llama.cpp', 'tag': 'v0.0.0-test', 'commit': '1' * 40,
                           'licence': 'MIT', 'licence_sha256': _sha(Path(folder) / 'LICENSE'),
-                          'converter_digest': toolchain.converter_digest(folder)},
+                          'converter_digest': toolchain.converter_digest(folder),
+                          'importable': toolchain.importable(folder)},
             'reference_build': {}}

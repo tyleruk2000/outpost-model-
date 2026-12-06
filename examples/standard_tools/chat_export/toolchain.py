@@ -4,12 +4,15 @@ The owner approved one download: llama.cpp's source at one release tag, kept in 
 git-ignored folder ``tools/llama.cpp`` at the top of the repository. Nothing is
 installed. ``runtime/chat_export/toolchain.json`` records the tag, the commit, the
 licence and a digest of every file the converter runs (its script, its
-``conversion`` package and the ``gguf-py`` package it writes with). A checkout that
-differs in any of these is refused rather than used.
+``conversion`` package and the ``gguf-py`` package it writes with), and the names Python could import from the
+two folders the converter's import path starts with (the checkout and ``gguf-py``),
+so a module added there (``torch.py``, say) cannot run in place of the real one.
+A checkout that differs in any of these is refused rather than used.
 
 Uses only the standard library, so the server can run the same check.
 """
 import hashlib
+import importlib.machinery
 import json
 import os
 import re
@@ -22,6 +25,9 @@ DEFAULT_TOOLS = ROOT / 'tools' / 'llama.cpp'
 CONVERTER_FILES = ('convert_hf_to_gguf.py', 'LICENSE')
 CONVERTER_TREES = ('conversion', 'gguf-py/gguf')
 REFERENCE_BINARY = 'build-cpu/bin/reference_logits'
+# The folders convert_child.py puts first on the converter's import path.
+SEARCH_PATH = ('.', 'gguf-py')
+MODULE_SUFFIXES = tuple({*importlib.machinery.all_suffixes(), '.py', '.pyc', '.so', '.pyd'})
 
 
 def tools_folder():
@@ -56,6 +62,39 @@ def converter_digest(folder):
     return hashlib.sha256(lines.encode()).hexdigest()
 
 
+def _module_name(entry):
+    """The name Python would import a file or package folder by, or None."""
+    if entry.is_dir():
+        found = any((entry / f'__init__{suffix}').is_file() for suffix in MODULE_SUFFIXES)
+        name = entry.name if found else None
+    else:
+        name = entry.name.split('.', 1)[0] if entry.name.endswith(MODULE_SUFFIXES) else None
+    return name if name and name.isidentifier() else None
+
+
+def importable(folder):
+    """Every module or package Python could import from the search-path folders, as 'folder/name'."""
+    folder = Path(folder)
+    names = set()
+    for root in SEARCH_PATH:
+        base = folder / root
+        for entry in base.iterdir() if base.is_dir() else []:
+            if (name := _module_name(entry)) is not None:
+                names.add(f'{root}/{name}')
+    return sorted(names)
+
+
+def compiled_files(folder):
+    """Importable files in the converter's packages that are not Python source (outside __pycache__).
+
+    The converter is started with its own bytecode folder (``-X pycache_prefix``), so
+    ``__pycache__`` folders in the checkout are never read."""
+    folder = Path(folder)
+    return sorted(p.relative_to(folder).as_posix() for tree in CONVERTER_TREES for p in (folder / tree).rglob('*')
+                  if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.py'
+                  and p.name.endswith(MODULE_SUFFIXES))
+
+
 def head_commit(folder):
     """The commit a detached shallow clone points at, read from .git/HEAD, or None."""
     head = Path(folder) / '.git' / 'HEAD'
@@ -85,6 +124,9 @@ def check(folder=None, receipt=None):
                 'reason': f'The checkout is at commit {commit or "unknown"}, not the recorded {pinned["commit"]}.'}
     if _sha256(folder / 'LICENSE') != pinned['licence_sha256']:
         return {**result, 'state': 'different', 'reason': 'The checkout\'s LICENSE file differs from the recorded one.'}
+    if importable(folder) != pinned['importable'] or compiled_files(folder):
+        return {**result, 'state': 'different',
+                'reason': 'The checkout has modules the converter could import that are not the recorded ones.'}
     if converter_digest(folder) != pinned['converter_digest']:
         return {**result, 'state': 'different', 'reason': 'The converter\'s files differ from the recorded ones.'}
     return {**result, 'state': 'ready', 'reason': None, 'reference': (folder / REFERENCE_BINARY).is_file()}

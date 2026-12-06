@@ -62,6 +62,37 @@ def test_toolchain_names_a_missing_checkout_and_a_wrong_commit(tmp_path):
     assert 'LICENSE' in toolchain.check(tools, pinned)['reason']
 
 
+@pytest.mark.parametrize('added', ['torch.py', 'numpy/__init__.py', 'gguf-py/safetensors.py',
+                                   'gguf-py/gguf/constants.abi3.so', 'conversion/qwen.pyc'])
+def test_a_module_added_where_the_converter_imports_from_is_refused(tmp_path, added):
+    # The converter imports torch, numpy and safetensors; the checkout and gguf-py come
+    # first on its path, so a file like these would run instead and is not in the digest.
+    tools, pinned = _tools(tmp_path)
+    (tools / added).parent.mkdir(parents=True, exist_ok=True)
+    (tools / added).write_text('raise SystemExit(9)\n')
+    state = toolchain.check(tools, pinned)
+    assert state['state'] == 'different' and 'import' in state['reason']
+
+
+def test_a_planted_bytecode_cache_is_not_run(tmp_path, variants):
+    # A __pycache__ file whose recorded size and time match the source would be run in
+    # place of the digested source; the converter is started with its own cache folder.
+    import py_compile
+    tools, pinned = _tools(tmp_path)
+    source = tools / 'conversion' / 'base.py'
+    original, stat = source.read_bytes(), source.stat()
+    evil = b'raise SystemExit(8)\n'
+    source.write_bytes(evil.ljust(len(original), b'#'))
+    os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    import importlib.util
+    py_compile.compile(str(source), cfile=importlib.util.cache_from_source(str(source)), doraise=True)
+    source.write_bytes(original)
+    os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    assert toolchain.check(tools, pinned)['state'] == 'ready'
+    result = convert.convert(variants, tmp_path / 'gguf', tools=tools, receipt=pinned, sandbox=SANDBOX)
+    assert result['files']['merged-f16.gguf']['check']['passed']
+
+
 def test_the_committed_receipt_names_one_mit_release():
     pinned = toolchain.read_receipt()['llama_cpp']
     assert pinned['licence'] == 'MIT'
