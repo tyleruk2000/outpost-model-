@@ -245,6 +245,8 @@ it("draws which steps a resume replayed from the journal, what that saved, and t
   const second = screen.getByRole("list", { name: "Steps of attempt 2" });
   expect(within(second).getAllByText("Replayed from the journal")).toHaveLength(3);
   expect(within(second).getByText("Ran for real")).toBeVisible();
+  // The interruption came after the write: on resume the write ran, found its key, and wrote nothing.
+  expect(second).toHaveTextContent("The write: Ran for real (the key was already in the file, so nothing was written again)");
   expect(screen.getByText((_, el) => el?.tagName === "P" && !!el.textContent?.startsWith("Not sent again: 3 model calls, 300 tokens read and 30 written"))).toBeVisible();
   expect(await screen.findByText("1 line with this run’s key: written exactly once")).toBeVisible();
   // A finished run offers no resume.

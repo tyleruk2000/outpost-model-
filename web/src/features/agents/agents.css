@@ -137,6 +137,7 @@
 .ag-node--skipped .ag-node__box { fill: var(--surface-panel); stroke-dasharray: 5 4; }
 /* Durable steps: a step replayed from the journal (no call sent), told apart by colour and a dotted edge. */
 .ag-node--replayed .ag-node__box { fill: var(--status-info-wash); stroke: var(--status-info); stroke-width: 2; stroke-dasharray: 2 2; }
+.ag-idea { display: block; inline-size: 100%; max-inline-size: 30rem; block-size: auto; }
 .ag-attempts { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
 .ag-attempt { border: 1px solid var(--line-1); border-radius: var(--radius-md); padding: var(--space-3); background: var(--surface-raised); min-inline-size: 0; }
 .ag-attempt ol { margin: 0; padding-inline-start: var(--space-4); }

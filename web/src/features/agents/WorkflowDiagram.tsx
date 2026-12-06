@@ -57,7 +57,7 @@ export function diagramFor(pattern: WorkflowId, votes = 3, routes: [string, stri
       const ids: [string, string, DiagramNode["kind"]][] = [["facts", "The code reads the facts", "code"], ["extract", "Call 1: list the numbers", "call"],
         ["gate-1", "Gate 1: numbers in the facts?", "gate"], ["formula", "Call 2: write the arithmetic", "call"],
         ["gate-2", "Gate 2: arithmetic on them? Calculator works it out", "gate"], ["write", "Call 3: write the answer", "call"],
-        ["gate-3", "Gate 3: answer keeps the result?", "gate"], ["note", "The code writes notes.txt, once", "tool"]];
+        ["gate-3", "Gate 3: answer keeps the result?", "gate"], ["note", "The code writes the line to the notes", "tool"]];
       const nodes = [...ids.map(([id, label, kind], i) => node(id, label, 0, i, kind)), check(ids.length)];
       return { cols: 1, rows: nodes.length, nodes, edges: nodes.slice(1).map((n, i) => [nodes[i]!.id, n.id]) };
     }

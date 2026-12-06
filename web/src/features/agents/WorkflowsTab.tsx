@@ -30,20 +30,21 @@ function DurableIdea() {
   return <div className="ag-block ag-stack">
     <figure className="ag-figure">
       <figcaption><strong>Interrupted, then resumed.</strong> A drawing of what the lab’s code does, not measured data.</figcaption>
-      <svg viewBox="0 0 440 150" role="img" aria-label="Attempt 1 runs call 1 and call 2 and journals each, then is interrupted. Attempt 2 starts from the top: calls 1 and 2 are replayed from the journal without being sent, call 3 and the write run for real.">
-        {[["Attempt 1", 10], ["Attempt 2", 84]].map(([t, y]) => <text key={t} className="ag-node__label" x={4} y={(y as number) + 22}>{t}</text>)}
+      <svg className="ag-idea" viewBox="0 0 440 170" role="img" aria-label="Attempt 1 runs call 1 and call 2 and journals each, then is interrupted. Attempt 2 starts from the top: calls 1 and 2 are replayed from the journal without being sent, call 3 and the write run for real.">
+        {[["Attempt 1", 10], ["Attempt 2", 96]].map(([t, y]) => <text key={t} className="ag-node__label" x={4} y={(y as number) + 22}>{t}</text>)}
         {["Call 1", "Call 2", "Call 3", "Write"].map((t, i) => {
           const first = i < 2, x = 84 + i * 88;
           return <g key={t}>
-            <rect className={`ag-node__box`} x={x} y={10} width={76} height={34} rx={4} opacity={first ? 1 : 0.35} />
-            <text className="ag-node__label" x={x + 8} y={31}>{first ? t : "not reached"}</text>
-            <g className={first ? "ag-node--replayed" : "ag-node--done"}><rect className="ag-node__box" x={x} y={84} width={76} height={34} rx={4} /></g>
-            <text className="ag-node__label" x={x + 8} y={105}>{t}</text>
-            <text className="ag-diagram__note" x={x + 4} y={136}>{first ? "replayed" : "ran"}</text>
+            <g className={first ? "ag-node--done" : "ag-node--skipped"}><rect className="ag-node__box" x={x} y={10} width={76} height={34} rx={4} /></g>
+            <text className="ag-node__label" x={x + 8} y={31}>{first ? t : "—"}</text>
+            <text className="ag-diagram__note" x={x + 4} y={60}>{first ? "journalled" : "not reached"}</text>
+            <g className={first ? "ag-node--replayed" : "ag-node--done"}><rect className="ag-node__box" x={x} y={96} width={76} height={34} rx={4} /></g>
+            <text className="ag-node__label" x={x + 8} y={117}>{t}</text>
+            <text className="ag-diagram__note" x={x + 4} y={146}>{first ? "replayed" : "ran"}</text>
           </g>;
         })}
-        <line className="ag-diagram__edge ag-diagram__edge--loop" x1={268} y1={6} x2={268} y2={124} />
-        <text className="ag-diagram__note" x={272} y={66}>interrupted here</text>
+        <line className="ag-diagram__edge ag-diagram__edge--loop" x1={254} y1={4} x2={254} y2={66} />
+        <text className="ag-diagram__note" x={176} y={82}>interrupted here</text>
       </svg>
     </figure>
     <p>Real systems that must survive a crash part-way through use <GlossaryTerm term="Durable execution">durable execution</GlossaryTerm>: the engine
@@ -218,9 +219,10 @@ function DurablePanel({ record }: { record: RunRecord }) {
       Every call was sent again, and its write went to this copy’s own <code>scratch-notes.txt</code>, which began with what the original’s notes held.</p>}
     {!info.attempts.length ? <Empty title="No attempt has finished yet" hint="The first attempt is still running." />
       : <div className="ag-attempts">{info.attempts.map(a => <div key={a.n} className="ag-attempt">
-        <h5 className="ag-sub">Attempt {a.n}{a.mode === "no_journal" ? ", no journal" : ""}: {a.ended ? endWord[a.ended] : a.state}</h5>
+        <h5 className="ag-sub">Attempt {a.n}{a.mode === "no_journal" ? ", no journal" : ""}: {a.state === "interrupted" ? "Interrupted" : a.ended ? endWord[a.ended] : a.state}</h5>
         <ol aria-label={`Steps of attempt ${a.n}`}>{a.stages.filter(st => st.source).map(st => <li key={st.id}>{STEP_WORD[st.id] ?? st.label}:{" "}
-          <span className={`ag-tag ag-tag--${st.source}`}>{SOURCE_WORD[st.source!]}</span></li>)}</ol>
+          <span className={`ag-tag ag-tag--${st.source}`}>{SOURCE_WORD[st.source!]}</span>
+          {st.id === "note" && st.source === "ran" && st.written === false ? " (the key was already in the file, so nothing was written again)" : ""}</li>)}</ol>
         <p className="ag-note">{formatCount(a.calls.length)} model call{a.calls.length === 1 ? "" : "s"} sent{a.calls.length ? ` (call ${a.calls.join(", ")})` : ""}, {ms(a.wall_ms)} on the lab’s clock.</p>
         {a.saved.model_calls > 0 && <p className="ag-note"><strong>Not sent again:</strong> {formatCount(a.saved.model_calls)} model call{a.saved.model_calls === 1 ? "" : "s"},
           {" "}{formatCount(a.saved.prompt_tokens)} tokens read and {formatCount(a.saved.output_tokens)} written, {ms(a.saved.wall_ms)}: what those calls cost when they first ran
