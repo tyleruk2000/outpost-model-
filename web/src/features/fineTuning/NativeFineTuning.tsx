@@ -139,7 +139,7 @@ function PreviewReadout({result}:{result:NativePreview}) {
  <TableScroll label={`${split==='train'?'Training':'Held-back'} input and next pieces`}><table className="data-table"><caption>{split==='train'?'Training':'Held-back'} input and next pieces</caption><thead><tr><th>Position</th><th>Input ID</th><th>Input piece</th><th>Next ID</th><th>Next piece</th></tr></thead><tbody>{row.first_pairs.map(pair=><tr key={pair.position}><th scope="row">{pair.position}</th><td>{pair.input.id}</td><td><code>{JSON.stringify(pair.input.text)}</code>{pair.input.unknown?' · unknown':''}</td><td>{pair.target.id}</td><td><code>{JSON.stringify(pair.target.text)}</code>{pair.target.unknown?' · unknown':''}</td></tr>)}</tbody></table></TableScroll>
  </section>})}
  <p>These are measured prefix pairs, not the randomly drawn training batch. The held-back split is excluded from child updates. Whether the parent has seen this text before is unknown.</p>
- {result.unavailable.map(reason=><p role="status" key={reason.code}>{reason.message} {reason.hint}</p>)}
+ {result.unavailable.map(reason=><p role="status" key={reason.code}>{reason.message} {reason.hint}{reason.code==='native_same_data'&&<> To make one: in <Link to="/datasets">Datasets</Link>, press New dataset, choose Paste text and paste a few paragraphs of different writing, press Make dataset, then choose it here as New dataset.</>}</p>)}
  <details><summary>Exact preparation record</summary><pre>{JSON.stringify(result,null,2)}</pre></details>
  </div>;
 }

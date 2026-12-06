@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { Route, Routes } from "react-router";
@@ -90,6 +90,13 @@ it('an unavailable measured preparation shows its reason without offering Start'
  setup({[P]:{body:{...f.preview_response,available:false,preparation_id:null,unavailable:[{code:'native_too_few_known_targets',message:'Not enough known targets.',hint:'Choose more recognisable text.'}]}}});
  await userEvent.setup().click(await screen.findByRole('button',{name:'Preview new text'}));
  await screen.findByText(/Not enough known targets/,{selector:'p'});expect(screen.queryByRole('button',{name:'Start new learning run'})).not.toBeInTheDocument();
+});
+it('the parent\'s own text is refused with the steps to make a second dataset',async()=>{
+ setup({[P]:{body:{...f.preview_response,available:false,preparation_id:null,unavailable:[{code:'native_same_data',message:'The selected dataset has the parent\'s recorded split text.',hint:'Choose a different dataset for fine-tuning.'}]}}});
+ await userEvent.setup().click(await screen.findByRole('button',{name:'Preview new text'}));
+ const reason=await screen.findByText(/recorded split text/,{selector:'p'});
+ expect(reason).toHaveTextContent(/press New dataset, choose Paste text/);
+ expect(within(reason).getByRole('link',{name:'Datasets'})).toHaveAttribute('href','/datasets');
 });
 it('late Preview responses cannot publish after switching dataset',async()=>{
  let release!:(value:{body:unknown})=>void;const fetch=setup({[P]:()=>new Promise(resolve=>{release=resolve;})});const user=userEvent.setup();
