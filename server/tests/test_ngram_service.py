@@ -356,14 +356,16 @@ def test_unsafe_artifact_files_are_never_followed(lab, tmp_path):
     sentinel = tmp_path / "outside.json"
     path.rename(sentinel)
     original = sentinel.read_bytes()
-    for link in (lambda: path.symlink_to(sentinel), lambda: os.link(sentinel, path), lambda: os.mkfifo(path)):
+    # A symbolic link and a FIFO are refused by the preview; a hard link is a plain file
+    # there, so it is removed, which removes only that name. What a link points to is never touched.
+    for link, status in ((lambda: path.symlink_to(sentinel), 409), (lambda: os.link(sentinel, path), 200),
+                         (lambda: os.mkfifo(path), 409)):
         link()
         assert lab.client.get(f"{BASE}/models/{mid}/export").status_code == 409
-        # The shared deletion removes the link itself or refuses it; what it points to is never touched.
         removal = delete_item(lab.client, "ngram-model", mid)
-        assert removal.status_code in (200, 409), removal.text
+        assert removal.status_code == status, removal.text
         assert sentinel.read_bytes() == original
-        if removal.status_code == 409:
+        if status == 409:
             assert removal.json()["error"]["code"] == "deletion_not_ours"
             path.unlink()
         assert not path.exists() and not path.is_symlink()

@@ -84,7 +84,7 @@ def test_the_kind_names_the_folders_it_removes_from():
     assert deletion.KINDS["notes-snapshot"].staging == (("notes", "*", "snapshots"), ("notes", "*", "blobs"))
 
 
-def test_a_removal_cut_short_inside_a_collection_is_finished_and_a_link_there_is_left(lab, tmp_path):
+def test_a_removal_cut_short_inside_a_collection_is_finished_at_start_up_and_a_link_there_is_left(lab, tmp_path):
     first = snapshot(lab, V1).json()
     cid = first["collection_id"]
     staged = lab.data_dir / "notes" / cid / "snapshots" / (".deleting-confirmed-" + "a" * 32)
@@ -96,8 +96,16 @@ def test_a_removal_cut_short_inside_a_collection_is_finished_and_a_link_there_is
     (lab.data_dir / "notes" / ("b" * 12)).symlink_to(outside, target_is_directory=True)
     (outside / "snapshots").mkdir()
     (outside / "snapshots" / (".deleting-confirmed-" + "c" * 32)).mkdir()
-    preview = lab.client.get(f"/api/deletions/notes-snapshot/{cid}-1").json()
-    assert preview["finished"] == [f"notes/{cid}/snapshots/.deleting-confirmed-{'a' * 32}"]
+    from fastapi.testclient import TestClient
+
+    from conftest import TEST_HOSTS
+    from modellab.app import create_app
+
+    # A preview changes nothing; the next start finishes it.
+    assert "finished" not in lab.client.get(f"/api/deletions/notes-snapshot/{cid}-1").json()
+    assert staged.is_dir()
+    with TestClient(create_app(lab.data_dir, allowed_hosts=TEST_HOSTS)) as restarted:
+        assert restarted.get(f"/api/deletions/notes-snapshot/{cid}-1").status_code == 200
     assert not staged.exists()
     assert (outside / "snapshots" / (".deleting-confirmed-" + "c" * 32)).is_dir() and (outside / "keep.txt").is_file()
 

@@ -10,7 +10,7 @@ import { CodingLaboratory } from "./CodingLaboratory";
 const weightPreview = { shape: [4, 4], dtype: "torch.float32", values: Array(16).fill(0) };
 
 it("opens the main editor with a read-only status check and preserves editing when disabled", async () => {
-  const fetch = vi.fn(async (_url: string) => Response.json({ enabled: false, reachable: false, cleanup_pending: false }));
+  const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ enabled: false, reachable: false, cleanup_pending: false }));
   vi.stubGlobal("fetch", fetch);
   render(<CodingLaboratory />);
   expect(await screen.findByText(/Execution is disabled/)).toBeInTheDocument();
@@ -38,6 +38,8 @@ it("opens the main editor with a read-only status check and preserves editing wh
   expect(screen.queryByRole("button", { name: "Run Python" })).toBeNull();
   expect(fetch.mock.calls).toHaveLength(1);
   expect(fetch.mock.calls[0]?.[0]).toBe("/api/coding-runner/status");
+  // The status lookup reaches the runner, so the server asks for the lab page's own header.
+  expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get("X-Modellab-Page")).toBe("1");
 });
 
 it("reads the original example’s paused weight arrays using the character and weight axes", async () => {

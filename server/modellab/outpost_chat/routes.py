@@ -3,12 +3,13 @@
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from modellab.errors import LabError
+from modellab.hosts import require_page
 from modellab.recorder.capture import ID
 
 from . import store
@@ -92,7 +93,7 @@ def overview(request: Request):
             "kept_in": str(Path(service.data_dir).resolve() / store.ROOT)}
 
 
-@router.get("/models")
+@router.get("/models", dependencies=[Depends(require_page)])
 def models(request: Request):
     return _service(request).installed()
 

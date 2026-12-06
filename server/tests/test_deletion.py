@@ -166,11 +166,12 @@ def test_the_routes_preview_and_confirm(lab, notes):
     assert not (lab.data_dir / "notes" / "a1").exists()
 
 
-def test_a_removal_cut_short_is_finished_at_the_next_preview_and_nothing_else_is_touched(notes, monkeypatch, tmp_path):
+def test_a_removal_cut_short_is_finished_at_start_up_and_nothing_else_is_touched(notes, monkeypatch, tmp_path):
     """A confirmed deletion renames the record to `.deleting-confirmed-<32 hex>` before
-    emptying it. If the lab stops between the two, the next preview, under the same lock
-    as every removal, empties exactly such names in the folders the kinds remove from:
-    nothing anyone else named, nothing elsewhere, no link followed."""
+    emptying it. If the lab stops between the two, the next start (or the next
+    confirmation), under the same lock as every removal, empties exactly such names in the
+    folders the kinds remove from: nothing anyone else named, nothing elsewhere, no link
+    followed. A preview changes nothing."""
     state, data, outside = notes
     token = deletion.preview(state, "test-notes", "a1")["token"]
     real = deletion.Folder.remove_folder
@@ -192,10 +193,32 @@ def test_a_removal_cut_short_is_finished_at_the_next_preview_and_nothing_else_is
     (data / "notes" / (".deleting-confirmed-" + "d" * 31)).mkdir()  # not exactly 32 hex
     os.symlink(outside, data / "notes" / (".deleting-confirmed-" + "e" * 32))
     (data / "elsewhere" / (".deleting-confirmed-" + "f" * 32)).mkdir(parents=True)
+    before = sorted(os.listdir(data / "notes"))
     shown = deletion.preview(state, "test-notes", "b2")
-    assert shown["finished"] == [f"notes/{staged[0]}"]
+    assert "finished" not in shown and sorted(os.listdir(data / "notes")) == before
+    assert deletion.finish_interrupted(data) == [f"notes/{staged[0]}"]
     assert sorted(os.listdir(data / "notes")) == sorted([
         "b2", ".deleting-" + "c" * 32, ".deleting-confirmed-" + "d" * 31, ".deleting-confirmed-" + "e" * 32])
     assert outside.read_text() == "the owner's file"
     assert (data / "elsewhere" / (".deleting-confirmed-" + "f" * 32)).is_dir()
-    assert deletion.preview(state, "test-notes", "b2")["finished"] == []
+    assert deletion.finish_interrupted(data) == []
+
+
+def test_a_confirmation_finishes_a_removal_cut_short_first_and_says_so(notes, monkeypatch):
+    state, data, _ = notes
+    token = deletion.preview(state, "test-notes", "a1")["token"]
+    real = deletion.Folder.remove_folder
+
+    def cut_short(folder, name):
+        if name.startswith(".deleting-confirmed-"):
+            raise KeyboardInterrupt
+        return real(folder, name)
+
+    monkeypatch.setattr(deletion.Folder, "remove_folder", cut_short)
+    with pytest.raises(KeyboardInterrupt):
+        deletion.confirm(state, "test-notes", "a1", token)
+    monkeypatch.setattr(deletion.Folder, "remove_folder", real)
+    staged, = [name for name in os.listdir(data / "notes") if name.startswith(".")]
+    done = deletion.confirm(state, "test-notes", "b2", deletion.preview(state, "test-notes", "b2")["token"])
+    assert done["finished"] == [f"notes/{staged}"]
+    assert os.listdir(data / "notes") == []

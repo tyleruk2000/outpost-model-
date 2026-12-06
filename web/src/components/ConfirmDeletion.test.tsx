@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
@@ -121,9 +121,12 @@ it("talks to the shared deletion routes with the preview's token", async () => {
   await waitFor(() => expect(sent).toEqual([{ token: "1.abc" }]));
 });
 
-it("says when the preview finished an earlier removal that had been cut short", async () => {
-  draw({ load: async () => ({ ...preview, finished: ["knowledge_bases/practice/.deleting-confirmed-" + "a".repeat(32)] }) });
+it("says when the confirmation finished an earlier removal that had been cut short", async () => {
+  // The preview changes nothing; a confirmation finishes such removals first (server: deletion.confirm).
+  draw({ confirm: async () => ({ files: 1, bytes: 2048, finished: ["knowledge_bases/practice/.deleting-confirmed-" + "a".repeat(32)] }) });
   await userEvent.click(screen.getByRole("button", { name: "Delete this attempt" }));
   const region = await screen.findByRole("region", { name: "Delete this practice attempt?" });
-  expect(region).toHaveTextContent("Before this preview, the lab finished 1 earlier deletion that had been confirmed and then cut short.");
+  expect(region).not.toHaveTextContent("cut short");
+  await userEvent.click(within(region).getByRole("button", { name: "Delete what is listed" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("First, the lab finished 1 earlier deletion that had been confirmed and then cut short.");
 });

@@ -5,8 +5,10 @@ import secrets
 from contextlib import contextmanager
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
+
+from modellab.hosts import require_page
 
 from .commands import ACTIONS, fields, one
 
@@ -69,7 +71,7 @@ class Bridge:
             raise HTTPException(503, "The coding helper is unavailable. Check its terminal.") from None
 
 
-@router.get("/status")
+@router.get("/status", dependencies=[Depends(require_page)])
 async def status(request: Request):
     bridge = getattr(request.app.state, "coding_runner", None)
     result = {"enabled": bool(bridge), "reachable": False, "cleanup_pending": False}

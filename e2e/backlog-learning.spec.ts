@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { deleteThroughPreview } from "./shared-deletion";
 
 test("starts with the sample, replaces a missing upload and opens local learning references", async ({ context, page, request, baseURL }, info) => {
   test.setTimeout(90_000);
@@ -99,7 +100,7 @@ test("starts with the sample, replaces a missing upload and opens local learning
   const retained = await upload("Kept orchard note.txt", retainedText);
   await press("Add source");
   await name.fill("Orchard upload recovery");
-  expect((await request.delete(`/api/uploads/${missing}`)).ok()).toBeTruthy();
+  expect((await deleteThroughPreview(request, "upload", missing)).ok()).toBeTruthy();
   const failure = responseFor("/api/datasets");
   await press("Make dataset");
   const failed = await (await failure).json();
@@ -134,7 +135,7 @@ test("starts with the sample, replaces a missing upload and opens local learning
   await expect.poll(async () => (await dataset(recovered.id)).status).toBe("ready");
   expect(datasetPosts.at(-1)).toMatchObject({ sources: [{ type: "upload", id: retained }, { type: "upload", id: replacement }] });
 
-  expect((await request.delete(`/api/uploads/${retained}`)).ok()).toBeTruthy();
+  expect((await deleteThroughPreview(request, "upload", retained)).ok()).toBeTruthy();
   await page.goto(`/datasets/${recovered.id}?view=data`);
   await expect(page.getByLabel("Saved text on this page")).toContainText("The orchard has an apple tree.");
 
@@ -150,7 +151,7 @@ test("starts with the sample, replaces a missing upload and opens local learning
   expect(failedBuild.ok()).toBeTruthy();
   const failedId = (await failedBuild.json()).id;
   await expect.poll(async () => (await dataset(failedId)).status).toBe("failed");
-  expect((await request.delete(`/api/uploads/${unreadableUpload}`)).ok()).toBeTruthy();
+  expect((await deleteThroughPreview(request, "upload", unreadableUpload)).ok()).toBeTruthy();
   await page.goto(`/datasets/${failedId}`);
   await press("Retry build");
   const reimport = page.getByRole("link", { name: "Re-import source files", exact: true });

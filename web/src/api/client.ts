@@ -71,12 +71,21 @@ async function errorFromResponse(response: Response, generation: number): Promis
   });
 }
 
+/**
+ * Sent on every request, so the server knows the lab's own page asked. A page on another
+ * site cannot send it without the browser first asking the lab, which refuses; the
+ * lookups that connect out need it (`require_page` in server/modellab/hosts.py).
+ */
+export const PAGE_HEADER = "X-Modellab-Page";
+
 /** `fetch`, with a failure to connect turned into an `ApiError`. An abort is passed on as it is. */
 async function send(path: string, init: RequestInit): Promise<Response> {
   const generation = sessionGeneration();
+  const headers = new Headers(init.headers);
+  headers.set(PAGE_HEADER, "1");
   let response: Response;
   try {
-    response = await fetch(path, init);
+    response = await fetch(path, { ...init, headers });
   } catch (error) {
     // An abort rejects with the signal's reason, whatever it is; pass it on as it is.
     if (init.signal?.aborted) throw init.signal.reason ?? error;

@@ -47,6 +47,8 @@ register(Kind("practice-attempt", "practice attempt", _practice_listing, working
 # ---------------------------------------------------------------- temporary uploads
 # uploads/<id>/ (datasets/uploads.py). A finished dataset keeps its own copy, so no saved
 # record depends on an upload; a dataset being made from one holds it (builds.unused_upload).
+# This is the only way to delete one: the direct DELETE /api/uploads/<id>, which skipped the
+# preview, was removed on 6 December 2026 (security review 5, P2-1).
 
 def _upload_in_use(state, upload_id: str) -> str | None:
     from modellab.datasets import builds
@@ -97,8 +99,18 @@ def _upload_lock(state, upload_id: str):
     return builds.unused_upload(state.data_dir, upload_id)
 
 
+def _upload_delete(state, items: list[Item]) -> None:
+    # The uploads' own receipted removal, finished at start-up (storage_routes.clear_interrupted_deletes),
+    # as the removed direct DELETE route's was.
+    from modellab.staged_delete import finish_delete, stage_delete
+    from modellab.storage_routes import _item_folder
+
+    for item in items:
+        finish_delete(stage_delete(_item_folder(state.data_dir, "upload", item.id)))
+
+
 register(Kind("upload", "temporary upload", _upload_listing, working=_upload_in_use, lock=_upload_lock,
-              catalogue=_upload_catalogue, staging=(("uploads",),)))
+              catalogue=_upload_catalogue, delete=_upload_delete, staging=(("uploads",),)))
 
 
 # ---------------------------------------------------------------- shared provenance reading

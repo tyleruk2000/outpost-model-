@@ -52,7 +52,7 @@ from modellab.tiny.routes import router as tiny_router
 from modellab.errors import LabError, install_error_handler
 from modellab.events import EventBus
 from modellab.fine_tuning.native_routes import router as native_fine_tuning_router
-from modellab.hosts import TrustedHostMiddleware
+from modellab.hosts import SecurityHeadersMiddleware, TrustedHostMiddleware
 from modellab.inspect import (
     model_debugger_routes, model_projections_routes, model_prompt_routes, model_state_routes, model_target_routes,
     model_tensor_routes, model_token_frequency_routes, neurons,
@@ -369,6 +369,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.storage = StorageService(data_dir, app.state.bus)
     app.state.storage.recover()
     storage_routes.clear_interrupted_deletes(data_dir)
+    # Confirmed deletions a stopped lab cut short are finished now, not at a preview.
+    deletion.finish_interrupted(data_dir)
     runs = RunStore(data_dir)
     app.state.worker = TrainingWorker(data_dir, app.state.bus, runs)
     app.state.gpt2_assets, app.state.gpt2_jobs = gpt2_services.open_services(
@@ -396,6 +398,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(access.router)
     # Outermost, so it covers every route: the API, the event stream and the web app's files.
     app.add_middleware(TrustedHostMiddleware, allowed=network.hosts if allowed_hosts is None else allowed_hosts)
+    # Around the whole stack, so refusals and the server's own unexpected-error replies
+    # (rendered outside every added middleware) carry them too: no other site may frame the lab.
+    build_stack = app.build_middleware_stack
+    app.build_middleware_stack = lambda: SecurityHeadersMiddleware(build_stack())
     # Background work does not survive a restart; say so instead of showing it as running.
     fail_interrupted_training(data_dir)
     # Uploads are kept only until a dataset is made from them (it keeps its own copy).

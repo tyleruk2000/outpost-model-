@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+from shared_deletion import delete_item
 
 PREFIX = "/api/datasets/outpost-mcp/"
 VERSION = "2026-07-28"
@@ -81,7 +82,7 @@ def test_real_preview_then_build_offline(lab):
     assert origin["bytes"] == len(TEXT.encode()) and origin["files"] == 1
     copies = lab.data_dir.joinpath("datasets", made["id"], "sources").iterdir()
     assert TEXT.encode() in [copy.read_bytes() for copy in copies]
-    assert lab.client.delete("/api/uploads/" + preview["receipt_id"]).status_code == 200
+    assert delete_item(lab.client, "upload", preview["receipt_id"]).status_code == 200
     assert lab.client.get("/api/datasets/" + made["id"]).json()["sources"][0] == origin
 
 
@@ -138,7 +139,7 @@ def test_reserved_quota_expiry_and_reset(lab, monkeypatch):
     with pytest.raises(LabError, match="limit"):
         _saved(lab)
     with builds.reserve_uploads(lab.data_dir, "fixture", [OutpostMcpSource(type="outpost_mcp", receipt_id=rid)]):
-        assert lab.client.delete("/api/uploads/" + rid).status_code == 409
+        assert delete_item(lab.client, "upload", rid).status_code == 409
     assert uploads.clear_stale_uploads(lab.data_dir, datetime.now(UTC) + timedelta(days=2)) == [rid]
     new_id = _saved(lab)["receipt_id"]
     plan = lab.client.get("/api/settings/reset-preview").json()

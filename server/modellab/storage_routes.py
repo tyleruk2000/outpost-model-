@@ -1,5 +1,6 @@
 """Space used by the lab's items and the actions on them from the Storage page."""
 
+import os
 import re
 import shutil
 from pathlib import Path
@@ -7,13 +8,12 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 
 from modellab.agents.store import total_bytes as agents_bytes
-from modellab.datasets import builds
 from modellab.datasets.store import read_dataset
 from modellab.datasets.uploads import UPLOAD_INFO, get_upload
 from modellab.errors import LabError
 from modellab.hardware import folder_bytes
 from modellab.outpost_chat.store import total_bytes as outpost_chat_bytes
-from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
+from modellab.staged_delete import recover_deletes
 from modellab.storage import archive_status
 from modellab.tokenisers.store import get_tokeniser
 
@@ -141,6 +141,48 @@ def _inventory(state) -> list[dict]:
     return items
 
 
+# The top-level folder each kind of item above is kept in.
+_FOLDER_OF = {"run": "runs", "dataset": "datasets", "tokeniser": "tokenisers", "upload": "uploads",
+              "knowledge": "knowledge_bases", "outpost_chat": "outpost_chat", "agents": "agents"}
+
+
+def _the_rest(data_dir: Path, items: list[dict]) -> list[dict]:
+    """Everything else in the data folder, one row per top-level entry, so these and the
+    stored items add up to the data folder once (the Storage page's "Where the space
+    goes"): each entry is measured without following a link (a link
+    counts as itself), less what the rows above already count from it (a run's archived
+    bytes are outside the data folder, so only its local part). Embedding corpora, saved
+    n-gram models, model trees, notes, downloads and settings are here, named as "Delete
+    lab data" names them (`reset_data.COLLECTIONS`)."""
+    from modellab.reset_data import COLLECTIONS
+
+    counted: dict[str, int] = {}
+    for item in items:
+        if item.get("bytes") is not None and item["type"] in _FOLDER_OF:
+            local = item["bytes"] - (item.get("archived_bytes") or 0 if item.get("archived") else 0)
+            counted[_FOLDER_OF[item["type"]]] = counted.get(_FOLDER_OF[item["type"]], 0) + local
+    rest = []
+    try:
+        entries = sorted(os.scandir(data_dir), key=lambda entry: entry.name)
+    except OSError:
+        return rest
+    for entry in entries:
+        try:
+            size = folder_bytes(Path(entry.path)) if entry.is_dir(follow_symlinks=False) else entry.stat(follow_symlinks=False).st_size
+        except FileNotFoundError:
+            continue
+        # A size that changed between the two readings (a run saving) is never negative.
+        left = max(0, size - counted.get(entry.name, 0))
+        if left == 0:
+            continue
+        if entry.name in counted:
+            name = f"Other files in the {entry.name} folder"
+        else:
+            name = COLLECTIONS.get(entry.name, f"Other lab files: {entry.name}")
+        rest.append({"type": "other", "id": entry.name, "name": name, "bytes": left, "archived": False})
+    return rest
+
+
 @router.get("/api/storage")
 def storage(request: Request) -> dict:
     """Sizes of the local items, the archive's identity check and the latest transfers."""
@@ -152,7 +194,7 @@ def storage(request: Request) -> dict:
     run_ids = {item["id"] for item in items if item["type"] == "run"}
     return {
         "data_dir": str(state.data_dir.resolve()), "free_bytes": disk.free, "total_bytes": disk.total,
-        "items": items, "archive": archive_status(state.data_dir),
+        "items": items, "rest": _the_rest(state.data_dir, items), "archive": archive_status(state.data_dir),
         "transfers": [event for run_id, event in transfers.items() if run_id in run_ids],
     }
 
@@ -193,13 +235,3 @@ def clear_interrupted_deletes(data_dir: Path) -> None:
     """Recover only deletions the lab recorded before setting an item aside."""
     for collection in ("uploads", "tokenisers"):
         recover_deletes(data_dir / collection)
-
-
-@router.delete("/api/uploads/{upload_id}")
-def delete_upload(upload_id: str, request: Request) -> dict:
-    """Remove the uploaded file. A finished dataset has its own copy."""
-    data_dir = request.app.state.data_dir
-    with builds.unused_upload(data_dir, upload_id):
-        staged = stage_delete(_item_folder(data_dir, "upload", upload_id))
-    finish_delete(staged)
-    return {"id": upload_id, "deleted": True}

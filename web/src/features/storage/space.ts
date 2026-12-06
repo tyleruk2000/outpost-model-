@@ -1,7 +1,7 @@
-import type { RunInfo, StorageItem } from "../../api/types";
+import type { RunInfo, StorageItem, StorageRest } from "../../api/types";
 import { shortId, trainedOnName } from "../runs/queries";
 
-export type SpaceKind = StorageItem["type"];
+export type SpaceKind = StorageItem["type"] | StorageRest["type"];
 
 /** One block of the space picture: a run on its own, or every other item of one kind together. */
 export interface SpacePart {
@@ -13,7 +13,7 @@ export interface SpacePart {
   archived: number;
 }
 
-const groups: Record<Exclude<SpaceKind, "run" | "knowledge" | "outpost_chat" | "agents">, string> = {
+const groups: Record<Exclude<SpaceKind, "run" | "knowledge" | "outpost_chat" | "agents" | "other">, string> = {
   dataset: "Datasets", tokeniser: "Tokenisers", upload: "Uploads",
 };
 
@@ -25,9 +25,10 @@ function runLabel(item: StorageItem, run: RunInfo | undefined): string {
 
 /**
  * The recorded sizes from `/api/storage`, as shares of their sum: each run on its own,
- * the other kinds added together, largest first. An item without a size is counted apart.
+ * the other kinds added together, and each other entry of the data folder (`rest`), largest
+ * first. An item without a size is counted apart.
  */
-export function spaceShares(items: StorageItem[], runs: RunInfo[] | undefined) {
+export function spaceShares(items: StorageItem[], runs: RunInfo[] | undefined, rest: StorageRest[] = []) {
   const parts: SpacePart[] = [];
   const grouped = new Map<string, { kind: SpaceKind; bytes: number; count: number }>();
   let unmeasured = 0;
@@ -43,6 +44,7 @@ export function spaceShares(items: StorageItem[], runs: RunInfo[] | undefined) {
       grouped.set(item.type, { ...group, bytes: group.bytes + item.bytes, count: group.count + 1 });
     }
   }
+  for (const row of rest) parts.push({ key: "rest:" + row.id, kind: "other", label: row.name, bytes: row.bytes, archived: 0 });
   for (const [type, group] of grouped) {
     parts.push({ key: type, kind: group.kind, label: `${groups[type as keyof typeof groups]} (${group.count})`, bytes: group.bytes, archived: 0 });
   }

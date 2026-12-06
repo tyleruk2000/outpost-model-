@@ -18,10 +18,14 @@ One protocol for the lab's records (ticket lab-hhq.4), in two requests:
 
 A removal cut short (the lab stopped between the rename and the emptying) leaves a
 `.deleting-confirmed-<32 hex>` entry. Only `remove` makes that name, and only after the
-checks above passed, so the next preview or confirmation, under the same lock as every
-removal, empties exactly those names in the folders the registered kinds remove from
-(`Kind.staging`), following no link (`sweep`). It is the one deletion nobody previews
-again, so it is held to what a confirmed deletion had already renamed for removal.
+checks above passed, so the lab empties exactly those names in the folders the
+registered kinds remove from (`Kind.staging`), following no link (`sweep`): at start-up
+(`finish_interrupted`, called by `app.create_app`), and again at the start of every
+confirmation, under the same lock as every removal. It is the one deletion nobody
+previews again, so it is held to what a confirmed deletion had already renamed for
+removal. The preview itself changes nothing, as the retention plan asks of every
+preview ("Read-only preview never performs recovery or deletion. Startup may reconcile
+an already authorised single intent": docs/superpowers/plans/2026-12-01-checkpoint-retention.md).
 
 The same token functions (`issue`, `check`) also serve the routes that keep their own
 listings (Outpost chat case sets and comparisons). Two removals keep their own stricter
@@ -326,19 +330,26 @@ def _measured(state: Any, kind: Kind, item_id: str) -> list[Item]:
     return found
 
 
-def preview(state: Any, name: str, item_id: str) -> dict:
-    """List what deleting `item_id` would remove, with sizes and users, and a token."""
-    kind = _kind(name)
+def finish_interrupted(data_dir: Path) -> list[str]:
+    """At start-up: finish every confirmed removal a stopped lab cut short (`sweep`, under
+    the lock), with every built-in kind registered. Returns their places."""
+    from modellab import deletion_kinds  # noqa: F401
+
     with _LOCK:
-        finished = sweep(state.data_dir)
+        return sweep(Path(data_dir))
+
+
+def preview(state: Any, name: str, item_id: str) -> dict:
+    """List what deleting `item_id` would remove, with sizes and users, and a token.
+    Changes nothing."""
+    kind = _kind(name)
     items = _measured(state, kind, item_id)
     working = kind.working(state, item_id)
     users = sorted({user for item in items for user in item.used_by})
     return {"kind": name, "id": item_id, "noun": kind.noun, "items": [item.public() for item in items],
             "files": sum(item.files for item in items), "bytes": sum(item.bytes for item in items),
             "used_by": users, "working": working, "blocked": bool(users or working),
-            "token": issue(f"{name}/{item_id}", _listing(items)), "expires_in": TOKEN_SECONDS,
-            "finished": finished}
+            "token": issue(f"{name}/{item_id}", _listing(items)), "expires_in": TOKEN_SECONDS}
 
 
 def _stale(kind: Kind) -> LabError:
@@ -350,7 +361,7 @@ def confirm(state: Any, name: str, item_id: str, token: str) -> dict:
     """Delete exactly what the preview with this token listed, or nothing."""
     kind = _kind(name)
     with _LOCK, (kind.lock(state, item_id) if kind.lock else nullcontext()):
-        sweep(state.data_dir)
+        finished = sweep(state.data_dir)
         working = kind.working(state, item_id)
         if working:
             raise LabError("deletion_busy", f"{working}, so this {kind.noun} cannot be deleted now.",
@@ -368,7 +379,7 @@ def confirm(state: Any, name: str, item_id: str, token: str) -> dict:
     if kind.removed is not None:
         kind.removed(state, items)
     return {"deleted": [item.public() for item in items], "files": sum(item.files for item in items),
-            "bytes": sum(item.bytes for item in items)}
+            "bytes": sum(item.bytes for item in items), "finished": finished}
 
 
 # ---------------------------------------------------------------- routes

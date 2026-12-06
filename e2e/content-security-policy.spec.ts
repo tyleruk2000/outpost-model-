@@ -1,0 +1,88 @@
+import { type AddressInfo } from "node:net";
+import { createServer } from "node:http";
+import { type APIRequestContext, type APIResponse, type Page, expect, test } from "@playwright/test";
+
+// The lab sends a Content-Security-Policy and X-Frame-Options on every response
+// (server/modellab/hosts.py). Every screen must work under that policy unchanged, and no
+// page on another site may show the lab in a frame.
+
+async function json(response: Promise<APIResponse>) {
+  const answer = await response;
+  expect(answer.ok(), await answer.text()).toBeTruthy();
+  return answer.json();
+}
+
+/** A small finished GPT run and an n-gram model on authored text, so the screens that read one have one. */
+async function records(request: APIRequestContext) {
+  const text = Array.from({ length: 30 }, (_, index) => `Line ${index}: the hen planted the wheat and the cat slept.`).join("\n");
+  const dataset = await json(request.post("/api/datasets", { data: { name: `Policy hen story ${Date.now()}`, sources: [{ type: "text", title: "Hen", text }] } }));
+  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
+  const tokeniser = await json(request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } }));
+  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
+  const run = await json(request.post("/api/runs", { data: { kind: "gpt", config: {
+    dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 1, n_head: 2, n_embd: 16, block_size: 16,
+    batch_size: 2, dropout: 0, steps: 6, checkpoint_interval: 3, eval_interval: 3, eval_iters: 1, learning_rate: 0.003,
+    warmup_steps: 0, weight_decay: 0.1, grad_clip: 1, sampling: "random", sample_prompt: "The", seed: 92,
+  } } }));
+  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  return { dataset: dataset.id as string, tokeniser: tokeniser.id as string, run: run.id as string };
+}
+
+/** Collect every policy violation the page reports, from the event and from the console. */
+async function watch(page: Page): Promise<string[]> {
+  const found: string[] = [];
+  page.on("console", message => { if (/Content Security Policy/i.test(message.text())) found.push(message.text()); });
+  await page.exposeFunction("reportViolation", (text: string) => found.push(text));
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", event =>
+      void (window as unknown as { reportViolation: (text: string) => void }).reportViolation(
+        `${event.effectiveDirective} ${event.blockedURI} ${event.sourceFile}:${event.lineNumber}`));
+  });
+  return found;
+}
+
+test("no screen reports a Content-Security-Policy violation", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const { dataset, tokeniser, run } = await records(request);
+  const violations = await watch(page);
+  const screens = [
+    "/", "/datasets", `/datasets/${dataset}`, "/tokenisers", `/tokenisers/${tokeniser}`, "/tokenisers/compare",
+    "/train", "/train/lesson", "/train/experiments", "/train/fine-tune", "/train/chat-tuning", "/runs", `/runs/${run}`,
+    `/runs/${run}/one-step`, `/runs/${run}/timeline`, `/explore?run=${run}&step=6`, `/explore?run=${run}&step=6&panel=attention`,
+    `/microscope?run=${run}&step=6`, `/chat?run=${run}&step=6`, "/ngram", "/classic", "/model-tree", "/embeddings",
+    "/embeddings/evaluate", "/knowledge", "/knowledge/practice", "/knowledge/changed-note", "/learn", "/learn/follow",
+    "/tiny-laboratory", "/agents", "/coding-laboratory", "/coding-lab.html", "/guides", "/recorder", "/downloads",
+    "/storage", "/map", "/resources", "/settings", "/runs/000000000000", "/nothing-here",
+  ];
+  for (const screen of screens) {
+    const response = await page.goto(screen);
+    expect(response?.headers()["content-security-policy"], screen).toContain("frame-ancestors 'none'");
+    await expect(page.locator("#root")).not.toBeEmpty();
+    // Let the screen's requests and lazy parts (Mermaid diagrams, the code editor) finish.
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await page.waitForTimeout(300);
+    expect(violations, `after ${screen}`).toEqual([]);
+  }
+});
+
+test("a page on another site cannot show the lab in a frame", async ({ page, baseURL }) => {
+  await page.goto("/storage");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // Another web server on this machine, at another port (as in the security review),
+  // whose page tries to lay the lab's Storage screen under its own.
+  const elsewhere = createServer((_request, response) => {
+    response.writeHead(200, { "Content-Type": "text/html" });
+    response.end(`<!doctype html><title>Elsewhere</title><iframe src="${baseURL}/storage" width="800" height="600"></iframe>`);
+  });
+  await new Promise<void>(resolve => elsewhere.listen(0, "127.0.0.1", resolve));
+  try {
+    await page.goto(`http://127.0.0.1:${(elsewhere.address() as AddressInfo).port}/`);
+    const frame = page.frames().find(candidate => candidate !== page.mainFrame());
+    expect(frame).toBeDefined();
+    // The browser refuses to show it: the frame holds the browser's error page, not the lab.
+    await expect.poll(() => frame!.url()).toMatch(/^chrome-error:/);
+    await expect(frame!.locator("#root")).toHaveCount(0);
+  } finally {
+    elsewhere.close();
+  }
+});

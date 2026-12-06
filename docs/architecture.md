@@ -347,7 +347,7 @@ happened, the hint what to do.
 | Limits | `GET /api/limits` (read-only, the same for every request): `generation`, each kind's sampling limits (`gpt`, `microscope_sample`, `ngram`, `ollama`, `knowledge`) with each setting's `minimum`, `maximum`, `default` and `whole`, a whole number beyond 2^53 − 1 written as a decimal string; and `text`, each text field's limit in UTF-8 `bytes` (and `characters` where the route counts both). Defined once in `server/modellab/generation_limits.py` and `text_limits.py`, which every route validates with; the web app's fields read them from here |
 | Live events | `GET /api/events` (SSE) |
 | Datasets and uploads | `GET` or `POST /api/datasets`, `GET /api/datasets/{id}` (deleted through `/api/deletions/dataset/{id}`, below), `POST /api/uploads` (one multipart file, at most 50 MB), plus dataset `/pipeline` and `/sample` (GET), `/search`, `/export`, `/cancel`, `/retry`, `/convert` (POST) and `/old-files` (DELETE). `GET /api/runs/{id}/trained-on` reads recorded training provenance. |
-| Hugging Face Hub | `GET /api/hub/datasets?search=&limit=20` (`{results, filtered}`: public text datasets with id, description, downloads, likes, licence, size category, gated; `filtered` counts those left out as not text), `GET /api/hub/datasets/{owner/name}?config=&split=` (licence, card, revision, `renamed_from`, configurations with splits, row counts, Parquet sizes, the largest file and whether any of it can be taken now, columns marked text or not, and a 20-row preview). Each fetches from the Hub when called, and only then. A busy or rate-limiting Hub is `hub_busy` (503), never "unusable"; a configuration or split is checked by name against the dataset's own list first |
+| Hugging Face Hub | `GET /api/hub/datasets?search=&limit=20` (`{results, filtered}`: public text datasets with id, description, downloads, likes, licence, size category, gated; `filtered` counts those left out as not text), `GET /api/hub/datasets/{owner/name}?config=&split=` (licence, card, revision, `renamed_from`, configurations with splits, row counts, Parquet sizes, the largest file and whether any of it can be taken now, columns marked text or not, and a 20-row preview). Each fetches from the Hub when called, and only then, and only with the header `X-Modellab-Page: 1` that the lab's own page sends (see Explicit outbound actions below). A busy or rate-limiting Hub is `hub_busy` (503), never "unusable"; a configuration or split is checked by name against the dataset's own list first |
 | Downloads | `GET /api/downloads` (`{in_progress, needs_attention, history, history_total}`), `GET /api/downloads/history?offset&limit`, `GET /api/downloads/plan`, `GET`/`PUT /api/downloads/settings` (`{concurrency, rate_limit_bytes_per_second}`), `POST /api/downloads/pause-all`, `POST /api/downloads/resume-all`, `POST /api/downloads/check` (`{url}` → its size, and whether it needs a download and fits), `GET /api/downloads/{id}` (its page), `POST /api/downloads/{id}/pause`, `/resume`, `/cancel`, `/retry`, `DELETE /api/downloads/{id}` (finished only); events `download.updated`, `download.removed`, `downloads.settings`. See [downloads and tasks](downloads-and-tasks.md) |
 | Tasks | `GET /api/tasks` (`{tasks}`: the background work under way and waiting, read-only) |
 | Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` (vocabulary, merges and encoding support opt-in `with_revision=true` for a matching content identity), `POST /api/tokenisers/lesson` (bounded in-memory fitting and encoding for the guided lesson, without catalogue writes) |
@@ -358,7 +358,7 @@ happened, the hint what to do.
 | Explore | `POST /api/inspect` for the selected values, plus POST `/api/inspect/trace`, `/api/inspect/attribution` and `/api/inspect/surprise`. Run-scoped routes return tokenisation, vocabulary, neighbours, maps, neurons and timelines. Under `/api/runs/{id}/neurons`, `GET /layer` reads a layer's indexed firing counts, `POST /stop` stops that step’s active build and `POST /calculation` returns the complete row arithmetic for the Learning path. |
 | Generation | `POST /api/generate` (SSE), `POST /api/chat` (SSE) |
 | Settings and access | `GET` or `PUT /api/settings`, `GET /api/settings/reset-preview`, `POST /api/settings/reset`; `POST /api/access` exchanges the token for the sign-in cookie and `POST /api/access/sign-out` tells this browser to drop it (other browsers stay signed in); `GET /api/roots` and `GET /api/browse` supply shared folder lists in network mode. |
-| Storage | `GET /api/storage`, `GET` or `POST /api/storage/locations`. Post to a location's `/benchmark`; runs have `/archive` and `/restore` POST actions. |
+| Storage | `GET /api/storage`, `GET` or `POST /api/storage/locations`. Post to a location's `/benchmark`; runs have `/archive` and `/restore` POST actions. `/api/storage` returns the stored items and `rest`: one row per other top-level entry of the data folder (embedding corpora, saved n-gram models, model trees, notes, downloads, settings and the files of the item folders the items do not count), measured without following a link, so the two add up to the data folder once; "Where the space goes" draws both. |
 | Deleting saved records | `GET /api/deletions/{kind}` lists a kind's saved records with sizes measured now; `GET /api/deletions/{kind}/{id}` previews one deletion (each file or folder inside the data folder, its files and bytes, what still uses it, work running on it, and a `token`); `POST /api/deletions/{kind}/{id}` with `{token}` deletes exactly that listing. See "One way to delete" below. Kinds: `practice-attempt`, `thinking-run`, `upload`, `embedding-corpus`, `minilm-file`, `model-tree`, `agent-run`, `notes-snapshot`, `ngram-model`, `tokeniser`, `dataset`. |
 | OpenAI-compatible chat | `GET /v1/models`, `GET /v1/models/{model}`, `POST /v1/chat/completions` after the setting is enabled. |
 | Code and examples | `GET /api/source`, `GET /api/source/{name}`, `GET /api/snippets`, `POST /api/snippets/{name}`. |
@@ -473,9 +473,12 @@ confirmation lists again under one lock (and the kind's own lock), and deletes o
 nothing is working on it, the token is under ten minutes old and matches the new listing
 exactly, and nothing uses any item. Each item is renamed to `.deleting-confirmed-<32 hex>`
 in its own folder, then removed; a link inside is removed as a link. A removal cut short
-by a crash leaves that hidden entry behind. The next preview or confirmation of any kind,
-under the same lock as every removal, empties exactly that name in the folders the kinds
-declare (`Kind.staging`), and the preview says how many it finished (`finished`). Only a
+by a crash leaves that hidden entry behind. The next start (`deletion.finish_interrupted`,
+called by `create_app`), and the next confirmation of any kind, under the same lock as
+every removal, empty exactly that name in the folders the kinds declare (`Kind.staging`);
+the confirmation's reply says how many it finished (`finished`). The preview changes
+nothing: as the retention plan puts it, a read-only preview never performs recovery or
+deletion, and start-up may finish a removal already confirmed. Only a
 confirmed removal makes the name (the knowledge store's own `.deleting-<32 hex>` and
 anything else are left alone), a link with the name is never followed or removed, and
 nothing outside those folders is looked at.
@@ -485,7 +488,8 @@ level (`("notes", "*", "snapshots")`), so a record kept one folder deeper per ow
 covered too. A kind that already had its own receipted removal passes `delete`: the
 helper does the preview, token, locks and checks, then calls that removal in place of
 its own rename (tokenisers: `staged_delete`; datasets: `store.delete_dataset`, which also
-removes the dataset's token files on named locations and forgets its downloads).
+removes the dataset's token files on named locations and forgets its downloads;
+temporary uploads: `staged_delete`, finished at start-up as the uploads' old route's was).
 
 The kinds today: knowledge practice attempts, temporary uploads, embedding corpora (with
 their grading draft), MiniLM exports, ONNX comparisons and older development reports,
@@ -500,22 +504,29 @@ another manifest cannot be read; refused while a dataset's source names
 "<collection>, snapshot <n>"; the collection records its highest number in
 `highest-number` so a later import never reuses it), saved n-gram models
 (`ngram-model`, refused while work is on it), tokenisers (refused while training or
-while a run names it) and datasets (refused while built, converted or read, or while a
-tokeniser or run names it). Storage lists practice attempts, thinking runs, worked-steps runs, embedding
-corpora, MiniLM files, model trees and notes snapshots under "Other saved records"
-(temporary uploads are listed with the datasets); agents runs are deleted beside the shown run in the agents lab,
+while a run names it; a run whose settings cannot be read refuses it with
+`run_references_unknown`, as before) and datasets (refused while being built, converted or
+read, or while a tokeniser or run names it). Storage lists practice attempts, thinking runs, worked-steps runs, embedding
+corpora, MiniLM files, model trees and notes snapshots under "Other saved records";
+temporary uploads are listed with the datasets and as Storage rows, both deleted through
+the preview. Agents runs are deleted beside the shown run in the agents lab,
 n-gram models on the n-gram page, tokenisers in Storage and datasets on their page and in
 Storage. The older direct `DELETE /api/datasets/{id}`, `/api/tokenisers/{id}` and
-`/api/ngram/models/{id}` routes, which skipped the preview, were removed on 7 December 2026
-once nothing but their own tests called them: these three are deleted only through the
+`/api/ngram/models/{id}` routes, which skipped the preview, were removed on 6 December 2026
+once nothing but their own tests called them, and `DELETE /api/uploads/{id}` after
+security review 5: these four are deleted only through the
 preview and confirmation, whose refusals are `deletion_busy` (training, building,
-converting or read) and `deletion_in_use` (a tokeniser or run names it). Not deletable one at a time
+converting or read) and `deletion_in_use` (a tokeniser or run names it); an upload a
+dataset is being made from is still refused with `upload_in_use`. Two refusals changed
+with the move: a dataset folder replaced by a link was deleted (the link removed) and a
+tokeniser or upload folder replaced by one answered 404; each is now refused by the
+preview with 409 `deletion_not_ours`, and the link and what it points to stay. Not deletable one at a time
 yet: Qwen own-example sets and preparations (their completion is joined to a ledger read
 by the locked `qwen_ledger_io.py`) and the GPT-2 and Qwen model copies (locked custody).
 
 Outpost chat's case set and comparison deletions use the same token functions with their
-own listings. Not on it yet: runs and their snapshots, uploads from Storage, recorder
-sessions and knowledge-base evidence keep their own routes; the lab's folder on a
+own listings. Not on it yet: runs and their snapshots, recorder sessions and
+knowledge-base evidence keep their own routes; the lab's folder on a
 storage location keeps its totals check (its page uses the shared component). Two
 removals stay on their own stricter protocols on purpose, as the helper's docstring
 says: Delete lab data (`reset_data.py`: an expiring preview of the whole data folder and
@@ -602,7 +613,21 @@ it starts nothing and does not import the app.
   from the address it was sent to: the same scheme, name and port as its Host.
   A page served by another program on the same computer, on another port, is
   refused. A request with no Origin, such as one from curl, is checked on its
-  Host alone. In opt-in network mode the configured
+  Host alone. A browser also marks where a request came from in `Sec-Fetch-Site`:
+  an `/api` or `/v1` request it marks `cross-site` or `same-site` is refused
+  (`cross_site_request`), whatever its Origin, because an image, a script or a
+  link on another site sends a GET with no Origin. The lab's own pages send
+  `same-origin` and the address bar `none`; curl and the lab's scripts send no
+  such header and pass on Host and Origin as before. Every response, refusals and
+  static files included, carries `X-Frame-Options: DENY` and a
+  Content-Security-Policy (`hosts.CONTENT_SECURITY_POLICY`) with
+  `frame-ancestors 'none'`, so no other page can show the lab in a frame and
+  take the person's clicks. The policy allows scripts, styles, fetches and event
+  streams from the lab only, `data:` images (the page icon, the guides' Mermaid
+  diagrams shown as images, the code editor's underlines) and inline styles
+  (Mermaid, d3 and the code editor add them while they work); nothing from
+  another address. `e2e/content-security-policy.spec.ts` loads every screen under
+  it and fails on any violation. In opt-in network mode the configured
   addresses and shared roots define what can be reached. The browser signs
   in with a session cookie and non-loopback chat API calls use a Bearer token.
   The right token or cookie is accepted even from an address that is being slowed
@@ -614,7 +639,16 @@ it starts nothing and does not import the app.
   access checks control who can reach it. [Run on another machine](running-on-another-machine.md)
 - **Explicit outbound actions.** Dataset and download requests check remote
   HTTP(S) addresses and redirects. Fetching, crawling, Hub lookups and Outpost
-  library reads follow their own allowed paths. Downloads that were already
+  library reads follow their own allowed paths. A request that makes the lab
+  connect out is a POST (which a browser sends with its Origin, so another site's
+  is refused), or a GET that needs the header `X-Modellab-Page: 1`, which only the
+  lab's own pages send (`web/src/api/client.ts`) and another site cannot send
+  without a preflight the Origin check refuses: the Hub search and dataset lookups
+  (`GET /api/hub/datasets`, `GET /api/hub/datasets/{id}`), Outpost chat's list of
+  the local Ollama's models (`GET /api/outpost-chat/models`) and the coding
+  runner's status (`GET /api/coding-runner/status`), all through
+  `hosts.require_page`. A GET without it is refused with `page_request_required`
+  and connects nowhere. Downloads that were already
   started can retry and resume later. Guides, scripts and diagram assets are
   served with the local build. [Downloads and tasks](downloads-and-tasks.md)
 - **One rule for what Continue must confirm.** `training/continue_confirmation.py`
