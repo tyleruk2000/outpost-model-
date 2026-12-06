@@ -359,6 +359,15 @@ describe("a lesson step", () => {
     }
   });
 
+  it("ends a course's build with what the learner can now explain and the next course", async () => {
+    lab();
+    open(`/courses/${COURSE}/build-continue?step=end`);
+    const main = await screen.findByRole("main");
+    expect(await within(main).findByRole("heading", { name: "What you can now explain" })).toBeVisible();
+    expect(within(main).getByRole("link", { name: "Next course: How a model learns" })).toHaveAttribute("href", "/courses/how-a-model-learns/loss-and-ln-v");
+    expect(within(main).getByRole("link", { name: "Back to the course" })).toHaveAttribute("href", `/courses/${COURSE}`);
+  });
+
   it("ends a lesson with what is still to do and the next lesson", async () => {
     const user = userEvent.setup();
     lab();

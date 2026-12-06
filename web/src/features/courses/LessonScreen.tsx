@@ -56,6 +56,7 @@ function LessonEnd({ course, lesson, progress }: { course: Course; lesson: Lesso
   const lessons = lessonsOf(course);
   const at = lessons.findIndex(entry => entry.lesson.id === lesson.id);
   const next = lessons[at + 1]?.lesson;
+  const nextCourse = next ? undefined : COURSES[COURSES.findIndex(entry => entry.id === course.id) + 1];
   const done = lessonDone(lesson, progress);
   const open = lesson.steps.map((step, index) => ({ step, index })).filter(({ step }) => !progress?.steps[stepKey(lesson.id, step.id)]?.done);
   const toReview = reviewSteps(course, progress).filter(entry => entry.lesson.id === lesson.id).length;
@@ -73,7 +74,10 @@ function LessonEnd({ course, lesson, progress }: { course: Course; lesson: Lesso
     </>}
     <div className="course-end__actions">
       {next ? <Link className="button button--primary" to={lessonHref(course, next)}>Next lesson: {next.title}</Link>
-        : <Link className="button button--primary" to={`/courses/${course.id}`}>Back to the course</Link>}
+        : nextCourse ? <>
+          <Link className="button button--primary" to={lessonHref(nextCourse, lessonsOf(nextCourse)[0]!.lesson)}>Next course: {nextCourse.title}</Link>
+          <Link to={`/courses/${course.id}`}>Back to the course</Link>
+        </> : <Link className="button button--primary" to={`/courses/${course.id}`}>Back to the course</Link>}
       {next && <Link to={`/courses/${course.id}`}>All lessons of the course</Link>}
       {lesson.learningPath && <Link to={`/learn?lesson=${lesson.learningPath}`}>The same ideas in the Learning path</Link>}
     </div>
