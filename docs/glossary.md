@@ -2932,5 +2932,7 @@ Numbering the parts of a model the way the code stores them: the first layer, he
 neuron or token position is number 0, so a model with 2 layers has layers 0 and 1. The
 lab's model keeps its blocks in a list whose first entry the saved weights name
 `blocks.0` (`server/modellab/model/gpt.py`), and its inspect requests take the same
-numbers. A count of things in order (step 3 of 10, lesson 2, reply 1) still starts at 1.
+numbers. The rows (windows) of a training batch are numbered from 0 too, as the
+requests name them (`batch_row`). A count of things in order (step 3 of 10, lesson 2,
+reply 1, the second token a reply generated) still starts at 1.
 See DESIGN.md, "Numbering the parts of a model".

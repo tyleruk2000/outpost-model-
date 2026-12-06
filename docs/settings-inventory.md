@@ -1654,7 +1654,7 @@ Reached: `ExploreView.tsx:292` (ability panel).
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Order by firing rate | select | `features/explore/Neurons.tsx:217` | client only: sorts the list `:207-209` | highest first `:206` | two choices | Y | – | N | – | N·g✓ | – | |
 | All neurons in layer N | select (list) | `features/explore/Neurons.tsx:223` | chooses the neuron to open (`neuronQuery`) | the address's neuron | neurons in the layer | Y | – | – | Y | N·g✓ | – | H8 note `:229`. |
-| Layer | select | `features/explore/Neurons.tsx:272` | sets `nlayer` for the neuron queries | 0, or the address's `:246` | 1 to n_layer | P | – | N | Y | – | – | |
+| Layer | select | `features/explore/Neurons.tsx:272` | sets `nlayer` for the neuron queries | 0, or the address's `:246` | Layer 0 to n_layer − 1 (shown from 0) | P | – | N | Y | – | – | |
 | Neuron number | text | `features/explore/Neurons.tsx:288` | opens the typed neuron | empty (placeholder shows the open one) | 0 to width − 1, client `:256` | P | – | – | Y | N·g✓ | – | H3 `Neurons.tsx:312-315` gives the numbering and range. |
 
 ### Buttons that act
@@ -1672,7 +1672,7 @@ Reached: `ExploreView.tsx:103,346`; `FlowView` is drawn inside `Walkthrough.tsx`
 ### Settings
 | Control | Type | Where | What it does in the code | Default | Range / limits | a | b | c | d | e | f | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Head | select | `features/explore/Walkthrough.tsx:227` | client only: which head's numbers the steps show | head 1 | 1 to n_head | P | – | N | Y | N·g✓ | – | Glossary has "head". |
+| Head | select | `features/explore/Walkthrough.tsx:227` | client only: which head's numbers the steps show | Head 0 | Head 0 to n_head − 1 (shown from 0) | P | – | N | Y | N·g✓ | – | Glossary has "head". |
 
 ### Excluded
 Navigation, tabs, disclosures, paging: 8 rows — `features/explore/Walkthrough.tsx:219`, `features/explore/Walkthrough.tsx:222` (previous or next step), `features/explore/Walkthrough.tsx:237` (Jump to: a select used as navigation), `features/explore/Walkthrough.tsx:259` (step list), `features/explore/FlowView.tsx:434` (open a part), `features/explore/FlowView.tsx:330`, `features/explore/FlowView.tsx:333`, `features/explore/FlowView.tsx:336`.
@@ -1737,9 +1737,9 @@ Reached: `app/routes.tsx` `learn/follow` → `FollowScreen`. Setup form before a
 | Example | select | `features/follow/FollowScreen.tsx:235` | `mode` stream_window or next_batch → `inspect/model_targets.py:43` | stream_window `:84` | two choices | Y | P | N | – | N·g✓ | – | H3 `:240-242`. |
 | Start at token | number | `features/follow/FollowScreen.tsx:245` | `start` of the window → `model_targets.py:63` | 0 `:85` | 0 to 8,388,608: client `:246`; server `MAX_IDS` `model_targets.py:39,63` | Y | P | P | N | N·g✗ | – | f2 |
 | Detail | select | `features/follow/FollowScreen.tsx:273` | client only: lesson depth | beginner | three levels | Y | – | N | – | – | – | Option text says what each shows. |
-| Prediction position | select | `features/follow/FollowScreen.tsx:275` | position for prediction and capture (`lessonProbe` `ProbeControls.tsx:9`) | the lesson's position | the row's inputs | P | – | – | P | N·g✗ | – | |
-| Transformer layer (probe) | select | `features/follow/ProbeControls.tsx:20` | `layer` for `POST /api/model-debugger/start-window` (`inspect/model_debugger_routes.py:27`) | lesson layer | 1 to n_layer | P | – | N | Y | N·g✓ | – | f3 |
-| Attention head (probe) | select | `features/follow/ProbeControls.tsx:22` | `head` for the capture | lesson head | 1 to n_head | P | – | N | Y | N·g✓ | – | f3 |
+| Prediction position | select | `features/follow/FollowScreen.tsx:275` | position for prediction and capture (`lessonProbe` `ProbeControls.tsx:9`) | the lesson's position | the row's inputs, shown from 0 | P | – | – | P | N·g✗ | – | |
+| Transformer layer (probe) | select | `features/follow/ProbeControls.tsx:20` | `layer` for `POST /api/model-debugger/start-window` (`inspect/model_debugger_routes.py:27`) | lesson layer | 0 to n_layer − 1 (shown from 0) | P | – | N | Y | N·g✓ | – | f3 |
+| Attention head (probe) | select | `features/follow/ProbeControls.tsx:22` | `head` for the capture | lesson head | 0 to n_head − 1 (shown from 0) | P | – | N | Y | N·g✓ | – | f3 |
 | Weight tensor | select | `features/follow/ProbeControls.tsx:26` | `name` of the weight to record | `tok_emb.weight` `:6` | saved tensors | P | – | N | Y | N·g✓ | – | f3 |
 | Weight row | number | `features/follow/ProbeControls.tsx:31` | `row` of the weight | input token id `:6` | 0 to rows − 1, client clamps `:32` | P | – | N | P | – | – | f3 |
 | First weight column | number | `features/follow/ProbeControls.tsx:33` | `column`; up to 8 columns read | 0 | 0 to columns − 1 `:34` | Y | – | N | P | – | – | f3 |
@@ -2087,7 +2087,7 @@ Reached: `app/routes.tsx` `embeddings/inspect` → `ScratchScreen.tsx:23` → `S
 | Passage to inspect | select | `features/embeddings/ScratchControls.tsx:51` | `input.id` of a saved passage, `scratch_inspect.py:34-36` | none | saved passages, 20 a page (`routes.py:166`) | P | – | – | Y | Y·g✓ | – | n12 |
 | Comparison input kind | select (wrapper EncoderInputPicker) | `features/embeddings/EncoderStudy.tsx:75` → `ScratchControls.tsx:71` | optional `against`; when set, the server encodes it and compares vectors, `scratch_inspect.py:168-174` → `compare_vectors` `modellab/model/encoder.py:382` | No comparison (`EncoderStudy.tsx:26`) | No comparison, Saved question, Saved passage, Your text | P | – | N | Y | N·g✓ | – | n12 |
 | Comparison text, question, passage | textarea / selects | `features/embeddings/EncoderStudy.tsx:75` → `ScratchControls.tsx:84`, `:87`, `:51` | as for the primary input, used as `against` | empty / none | the same as the primary input | P | – | – | P | N·g✓ | – | n12 |
-| Attention head | select | `features/embeddings/EncoderStudy.tsx:80` | `head` → `encode_rows(..., head=)` traces that head's attention, `scratch_inspect.py:164`, `modellab/model/encoder.py:325` | Head 1 (index 0, `EncoderStudy.tsx:27`) | 2 heads: client options `:81`, server `lt=HEADS` `scratch_inspect.py:46`, `HEADS = 2` `encoder.py:25` | P | – | N | Y | Y·g✓ | – | n13 |
+| Attention head | select | `features/embeddings/EncoderStudy.tsx:80` | `head` → `encode_rows(..., head=)` traces that head's attention, `scratch_inspect.py:164`, `modellab/model/encoder.py:325` | Head 0 (index 0, `EncoderStudy.tsx:27`; shown from 0 since 7 December 2026) | 2 heads: client options `:81`, server `lt=HEADS` `scratch_inspect.py:46`, `HEADS = 2` `encoder.py:25` | P | – | N | Y | Y·g✓ | – | n13 |
 | Vector coordinate | select | `features/embeddings/EncoderStudy.tsx:85` | `coordinate`: which of the 32 vector values the trace and the similarity contribution read, `scratch_inspect.py:118-120`, `:173` | 0 (`EncoderStudy.tsx:28`) | 0–31: client `EncoderStudy.tsx:20`, server `lt=WIDTH` `scratch_inspect.py:48`, `WIDTH = 32` `encoder.py:24` | P | – | N | Y | Y·g✓ | – | n13 |
 | Compare with padding up to 64 pieces | checkbox | `features/embeddings/EncoderStudy.tsx:90` | `pad_to: 64` → `measure_padding` runs the text alone and right-padded and reports the largest coordinate difference, `scratch_inspect.py:156-163`, `modellab/model/encoder.py:344` | off (`EncoderStudy.tsx:29`) | on sends 64 only; server accepts 1–64 (`scratch_inspect.py:49`) | P | N | N | P | P·g✓ | P | n14 |
 | Replay a second copy at another temperature | checkbox | `features/embeddings/EncoderReplay.tsx:44` | adds `alternate_temperature`; the server replays a second update at that temperature, `scratch_inspect.py:196` → `modellab/training/embedding.py:646-648` | off (`EncoderReplay.tsx:15`) | on/off | P | N | N | – | P·g✓ | P | n15 |

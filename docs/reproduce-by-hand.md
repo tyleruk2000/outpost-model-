@@ -144,10 +144,10 @@ that the program does not draw.
 | --- | --- | --- |
 | 7. Look up a token vector | Row 6, feature 0: -0.13330581784248352 | -0.13330581784248352 |
 | 8. Add position information | -0.13330581784248352 + 0.004989625886082649 = -0.12831619381904602 | -0.12831619381904602 |
-| 9. Pass through model layers | Selected features leaving block 1 at the first position, starting -0.07295, -0.03374, -0.02481 (from the server's record of the capture) | -0.07294696, -0.03373701, -0.02480617 |
+| 9. Pass through model layers | Selected features leaving block 0 (the first) at position 0, starting -0.07295, -0.03374, -0.02481 (from the server's record of the capture) | -0.07294696, -0.03373701, -0.02480617 |
 | 10. Mix and transform | Query times key -9.08; divided by √16, -2.27; neuron 0: 0.457 before GELU, 0.309 after | -9.076, -2.269; 0.457, 0.309 |
 | 11 and 12. Scores and chances | Target "h", ID 15: score 3.06, chance 38.7% | 3.0570, 0.3872 |
-| 13. Prediction error | Position 1 loss 0.949 nats; batch mean 1.91 nats | 0.9488; 1.9149 |
+| 13. Prediction error | Position 0 loss 0.949 nats; batch mean 1.91 nats | 0.9488; 1.9149 |
 | 14. Gradients | Norm before clipping 2.5238, scale 0.39622 | 2.52385, 0.39622 |
 | 15. AdamW update | Decay term -8.9e-6, adaptive term -1.5e-4, learning rate for update 91 | -8.94e-6, -1.476e-4, 0.000670744599133412 |
 | 16. Numbers that changed | Largest change in the 8 cells: 0.00049484 | 0.00049484 |
