@@ -20,6 +20,33 @@ export interface NewDatasetFormProps {
   onCancel: () => void;
 }
 
+/** How each plain-text source is named in the explanation's "Where this fits". */
+const PLAIN_TEXT_SOURCES: Partial<Record<DatasetSource["type"], string>> = {
+  sample: "the built-in sample",
+  text: "pasted text",
+  outpost_mcp: "passages from Outpost",
+};
+
+/**
+ * When every source added is plain text (the built-in sample, pasted text or an Outpost
+ * passage), the explanation says so instead of talking about a file such as a CSV.
+ * Each is saved or kept as a plain-text file and read as text, with no format or column
+ * to choose (`server/modellab/datasets/builds.py`, `_gather`; `extract.py`, `extract`).
+ */
+export function plainTextContext(sources: DatasetSource[]) {
+  if (!sources.length || !sources.every(source => source.type in PLAIN_TEXT_SOURCES)) return undefined;
+  const names = [...new Set(sources.map(source => PLAIN_TEXT_SOURCES[source.type]!))];
+  const listed = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  const only = names.length === 1 ? sources[0]!.type : null;
+  return {
+    trigger: `You make a dataset from ${listed}.`,
+    input: only === "sample" ? "The bytes of sample.txt, a plain-text file that comes with the lab."
+      : only === "text" ? "The text you pasted, saved first as a plain-text file."
+      : "Each source as a plain-text file. The lab saves pasted text and passages as files first.",
+    operation: "The Python reader reads it as plain text, turning its bytes into characters.",
+  };
+}
+
 export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, startWithSample = false }: NewDatasetFormProps) {
   const client = useQueryClient();
   const [uploadRecovery, setUploadRecovery] = useState(false);
@@ -160,6 +187,6 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
         </div>}
       </form>
     </fieldset>
-    <ExplainPanel topic="datasets_sources" />
+    <ExplainPanel topic="datasets_sources" fitted={plainTextContext(sources)} />
   </section>;
 }

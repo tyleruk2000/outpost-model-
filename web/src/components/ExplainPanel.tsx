@@ -63,7 +63,11 @@ function ExplanationText({ body, context }: { body: string; context?: ExcerptCon
   </>;
 }
 
-export function ExplainPanel({ topic }: { topic: ExplainTopic }) {
+/**
+ * `fitted` lets a screen restate where the topic's operation fits for what the person
+ * has actually chosen (the sources added, say); it replaces only the fields it names.
+ */
+export function ExplainPanel({ topic, fitted }: { topic: ExplainTopic; fitted?: Partial<Pick<ExcerptContext, "trigger" | "input" | "operation">> | undefined }) {
   const query = useQuery(explainQuery(topic));
   const titleId = useId();
   const entry = query.data;
@@ -83,7 +87,7 @@ export function ExplainPanel({ topic }: { topic: ExplainTopic }) {
             <h2 className="explain__title" id={titleId}>{entry.title}</h2>
             <Link to={guide.href}>{guide.label}</Link>
           </div>
-          {entry.context && <ContextDiagram context={entry.context} note={entry.contextNote} />}
+          {entry.context && <ContextDiagram context={fitted ? { ...entry.context, ...fitted } : entry.context} note={entry.contextNote} />}
           <ExplanationText key={topic} body={entry.body} context={entry.context} />
           {entry.excerpt && entry.context &&
             <CodeExcerpt name={entry.excerpt} disclosureTitle={entry.context.title} />
