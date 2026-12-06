@@ -2594,8 +2594,10 @@ questions, not explanation gaps. The limits were brought together on 6 December,
   loss rows and snapshots; changing or clearing the archive folder strands archived runs
   until it is set again; chat tuning saves only at steps 0, 1, 4, 8 and 12; each Tiny
   laboratory initialise makes a new dataset and tokeniser; Retry in Chat reuses the seed.
-- **Nothing to delete with.** Saved practice attempts, saved corpora, MiniLM exports, ONNX
-  comparisons and admitted GPT-2 copies can only be removed with Delete lab data.
+- **Nothing to delete with.** On 5 December, saved practice attempts, saved corpora,
+  MiniLM exports, ONNX comparisons and admitted GPT-2 copies had no delete of their own.
+  Since 6 December the first four are deleted one at a time on Storage after a preview;
+  the admitted GPT-2 copy still goes only with Delete lab data.
 - **Not yet done:** a browser walk of every screen against its entries, and a reading pass
   on the densest forms, where the always-visible short lines make long columns of text.
 

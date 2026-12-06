@@ -42,7 +42,7 @@ export const tuningControls = {
     kind: "action",
     label: "Download the training model",
     does: "Queues nine files of Qwen/Qwen3-0.6B at one pinned revision in Downloads and tasks, about 1.5 GB in all, each checked against its expected size and SHA-256 digest. It first refuses if there is not enough free disk.",
-    undo: "Queued downloads can be cancelled in Downloads and tasks. Files that finished stay until Delete lab data removes them.",
+    undo: "Queued downloads can be cancelled in Downloads and tasks. Each finished download's own file can be removed there with Remove from history. The verified copy the lab makes from them has no button to remove only it; Settings → Delete lab data removes it.",
     connectsOut: "huggingface.co, for the nine files of Qwen/Qwen3-0.6B at the pinned revision, and any address huggingface.co redirects a file to, which the lab checks before following (server/modellab/downloads/fetcher.py)",
     source: "server/modellab/tuning/chat_assets.py download; server/modellab/tuning/chat_asset_manifest.json",
   },

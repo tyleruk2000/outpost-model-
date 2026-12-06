@@ -19,14 +19,18 @@ import allowlist from "./permanence-allowlist.json";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../../..");
 
-/** Phrases that say something cannot be removed. */
+/** Phrases that say something cannot be removed; a space in a phrase matches any run of white space, line breaks included. */
 export const PERMANENCE = new RegExp([
   String.raw`nothing (?:on (?:the|this) screen |here )?(?:deletes|removes)`,
   String.raw`no (?:button|way|control)s? (?:that |to )?(?:deletes?|removes?)`,
-  String.raw`(?:cannot|can't|can not|not) be (?:deleted|removed)`,
+  String.raw`(?:cannot|can't|can not|not|only) be (?:deleted|removed)`,
   String.raw`never (?:changed or )?(?:removed|deleted)`,
   String.raw`stays until the lab's data is reset`,
-].join("|"), "i");
+  String.raw`until (?:Delete lab data|a data reset|a reset) removes`,
+].join("|").replace(/ /g, String.raw`\s+`), "gi");
+
+/** White space as one space, so a listed phrase is found however the file wraps it. */
+const flat = (text: string) => text.replace(/\s+/g, " ");
 
 type Entry = { file: string; contains: string; why: string };
 
@@ -50,12 +54,19 @@ export function permanenceProblems(files: Record<string, string>, entries: reado
   const problems: string[] = [];
   const used = new Set<Entry>();
   for (const [file, text] of Object.entries(files)) {
-    text.split("\n").forEach((line, index) => {
-      if (!PERMANENCE.test(line)) return;
-      const entry = entries.find(e => e.file === file && line.includes(e.contains));
+    for (const match of text.matchAll(PERMANENCE)) {
+      const at = match.index;
+      const start = text.lastIndexOf("\n", at) + 1;
+      let end = text.indexOf("\n", at + match[0].length);
+      if (end < 0) end = text.length;
+      const lines = flat(text.slice(start, end)).trim();
+      const around = flat(text.slice(Math.max(0, at - 300), at + match[0].length + 300));
+      // The phrase's own lines first, so two listed sentences close together each find their entry.
+      const mine = entries.filter(e => e.file === file);
+      const entry = mine.find(e => lines.includes(flat(e.contains))) ?? mine.find(e => around.includes(flat(e.contains)));
       if (entry) used.add(entry);
-      else problems.push(`${file}:${index + 1}: says something cannot be removed; check it against the deletion kinds and list it with why it holds: ${line.trim().slice(0, 160)}`);
-    });
+      else problems.push(`${file}:${text.slice(0, at).split("\n").length}: says something cannot be removed; check it against the deletion kinds and list it with why it holds: ${lines.slice(0, 160)}`);
+    }
   }
   for (const entry of entries) {
     if (!entry.why.trim()) problems.push(`${entry.file}: "${entry.contains}" gives no reason`);
@@ -71,6 +82,11 @@ describe("sentences that say something cannot be deleted", () => {
     expect(permanenceProblems({ "a.ts": "The lab has no button that deletes a saved corpus version" }, [])).toHaveLength(1);
     expect(permanenceProblems({ "a.ts": "There is no button to remove only this copy." }, [entry])).toEqual([]);
     expect(permanenceProblems({ "a.ts": "Delete this tree removes it." }, [entry])).toEqual([`a.ts: "${entry.contains}" is listed but no longer found; remove the entry`]);
+    // A guide wraps its lines, so a phrase split over two lines is caught too, with its line.
+    expect(permanenceProblems({ "a.md": "Intro.\nSaved attempts cannot be\n  deleted here." }, [])).toEqual([
+      "a.md:2: says something cannot be removed; check it against the deletion kinds and list it with why it holds: Saved attempts cannot be deleted here."]);
+    expect(permanenceProblems({ "a.md": "Saved corpora can only be removed with Delete lab data." }, [])).toHaveLength(1);
+    expect(permanenceProblems({ "a.ts": "Files that finished stay until Delete lab data removes them." }, [])).toHaveLength(1);
   });
 
   it("are each listed with the reason they are still true", () => {
