@@ -30,21 +30,28 @@ Checked on 6 December 2026 by reading the code named in each item.
 
 ### Why your own examples cannot be trained yet
 
-The trainer this lesson uses runs in a separate sandboxed process, and it accepts
-only the lesson's own four training rows. When it prepares its data it reads those
-rows from its fixed policy file and refuses any row whose prompt token IDs differ
-from the frozen authored ones (`examples/standard_tools/chat_tuning/worker.py`,
-command `prepare`; `chat_tuning/prepare.py`). It then trains on them in a fixed
-order of four. The app-side checks are fixed the same way: a prepared row must name
-one of the authored rows, a run's identity must carry the authored examples' hash,
-and the held-back replies are measured on the authored cases only
-(`server/modellab/tuning/chat_lesson_contract.py`, `chat_evaluation.py`).
+This lesson's trainer accepts only its own four training rows. When it prepares its
+data it reads those rows from its fixed policy file and refuses any row whose prompt
+token IDs differ from the frozen authored ones (`examples/standard_tools/chat_tuning/worker.py`,
+command `prepare`; `chat_tuning/prepare.py`), then trains on them in a fixed order of
+four. That is deliberate and stays so: the lesson's measured evidence was taken with
+exactly these files.
 
-These files are locked on purpose: the measured evidence for this lesson was taken
-with exactly these bytes, and any change means taking that evidence again. Passing
-your examples to the trainer some other way would skip the checks that make the
-lesson's numbers trustworthy, so the lab does not do it. Your prepared examples
-stay saved; training on them waits for a reviewed change to the trainer.
+Your examples get a trainer of their own instead
+(`docs/superpowers/plans/2026-12-03-own-qwen-examples.md`). Part of it exists: a
+separate worker (`examples/standard_tools/qwen_examples/worker.py`) checks each
+prepared row's labels, follows a schedule of 12 updates that uses every training row
+at least once, reuses the lesson's recipe unchanged, and saves at steps 0, 1, 4, 8
+and 12 in its own checkpoint format. Nothing can start it yet. The sandboxed launch
+the preparation uses admits only its two preparation roles
+(`server/modellab/fine_tuning/qwen_launch.py`, `qwen_constructor.py`), and the
+training queue and the check that no earlier job is still running do not know this
+kind of run (`server/modellab/training/worker.py`, `tuning/chat_ownership.py`).
+Those files are locked, because the measured evidence for this lesson and for the
+GPT-2 fine-tune was taken with them, and changing them means taking that evidence
+again. Starting the worker some other way would skip the sandbox and those checks,
+so the lab does not do it. The run lifecycle, the held-back comparison for your
+examples and the screen are not built either. Your prepared examples stay saved.
 
 ![Actual chat lesson setup with no model admitted](screenshots/chat-tuning-setup.png)
 

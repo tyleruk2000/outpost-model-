@@ -138,11 +138,14 @@ from, up to rounding. The last item shows the training did change the model: the
 most likely next token differs at 45 positions. One weight shows the arithmetic:
 layer 0's query matrix, row 1351, column 9, was 0.021484375; B × A there is
 −0.000254835; the merged weight is 0.021484375 + 2 × (−0.000254835) = 0.020974705.
-The model folder's file hashes were the same before and after. The run took about
-23 seconds and up to 5.3 GB of memory; each copy is 2,384,234,968 bytes, about
-twice the original's 1.5 GB, because FP32 uses four bytes a number where the
-original file uses two. Two runs gave the same merged file, byte for byte. The full
-receipt is
+The model folder's file hashes were the same before and after. A run took between
+23 and 32 seconds and used up to about 5.3 GB of memory. Each copy is 2,384,234,968
+bytes, about 1.6 times the original's 1,503,300,328. FP32 uses four bytes a number
+where the original file uses two, but the original also stores the output matrix
+as a separate copy of the embedding table, and the FP32 copies leave it out because
+the model reuses that table ([weight tying](glossary.md#weight-tying-no-weight-tying-tie_weights),
+`tie_word_embeddings` in its settings). Three runs, one of them by a reviewer, gave
+the same merged file, byte for byte. The full receipt is
 `docs/superpowers/handoff/2026-12-06-qwen-train-export/merge-parity-receipt.json`.
 
 To repeat it, find the verified bundle folder (`chat-tuning-assets/78c18f…` in the
