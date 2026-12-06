@@ -39,6 +39,9 @@ const COLUMN_WORDS: Record<string, string> = {
   chars: "how many characters the passage has",
 };
 
+/** The most of a row's text shown in the side-by-side table; the dataset link opens the rest. */
+const SHOWN_CHARS = 120;
+
 const STEPS: [string, string][] = [
   ["Source", "Where the text is now: a file, a page, a Hub dataset, your notes."],
   ["Reader", "Turns that format into plain text: HTML without its markup, one column of a table, a PDF's text layer."],
@@ -125,7 +128,8 @@ function Rows({ answer }: { answer: OneFormatAnswer }) {
     <section className="panel" aria-labelledby="one-format-rows">
       <h2 id="one-format-rows">One row from each source</h2>
       <p>{first.length.toLocaleString("en-GB")} rows from {kinds.size} kinds of source, each the first row its source gave in the
-        dataset&apos;s training file. The columns are the same for every one. Only the values differ.</p>
+        dataset&apos;s training file. The columns are the same for every one. Only the values differ. Long passages are cut
+        here after {SHOWN_CHARS} characters; open a dataset to read the rest.</p>
       <TableScroll label="One saved row per source">
         <table className="data-table one-format__rows"><caption>One saved row per source</caption>
           <thead><tr><th scope="col">Dataset</th><th scope="col">Came from</th><th scope="col">text</th><th scope="col" className="data-table__num">source</th>
@@ -134,7 +138,7 @@ function Rows({ answer }: { answer: OneFormatAnswer }) {
           <tbody>{first.map(({ dataset, source }) => { const row = source.row!; return <tr key={`${dataset.id}-${source.index}`}>
             <th scope="row"><Link to={`/datasets/${dataset.id}`}>{dataset.name}</Link></th>
             <td>{SOURCE_WORDS[source.type] ?? source.type}</td>
-            <td className="one-format__cell">{row.text === null ? "Hidden: this dataset is marked private." : `${row.text}${row.text_cut ? "…" : ""}`}</td>
+            <td className="one-format__cell">{row.text === null ? "Hidden: this dataset is marked private." : row.text.length > SHOWN_CHARS ? `${row.text.slice(0, SHOWN_CHARS)}…` : `${row.text}${row.text_cut ? "…" : ""}`}</td>
             <td className="data-table__num">{row.source}</td><td className="one-format__mono">{row.doc}</td>
             <td className="data-table__num">{row.doc_index}</td><td className="data-table__num">{row.position.toLocaleString("en-GB")}</td>
             <td className="data-table__num">{row.chars.toLocaleString("en-GB")}</td></tr>; })}</tbody>

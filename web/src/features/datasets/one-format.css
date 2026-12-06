@@ -7,3 +7,4 @@
 .one-format__text { margin: var(--space-3) 0 0; padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); white-space: pre-wrap; overflow-wrap: anywhere; max-inline-size: var(--measure); }
 .one-format__rows td, .one-format__rows th { vertical-align: top; }
 .one-format__cell { min-inline-size: 14rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.one-format__rows th[scope="row"] { min-inline-size: 8rem; }
