@@ -53,6 +53,9 @@ describe("queriesToRefresh", () => {
   });
   it("refreshes everything about runs when a run's status changes", () => {
     expect(queriesToRefresh({ type: "run.status", run_id: "r", status: "finished", error: null })).toEqual([{ queryKey: ["runs"] }]);
+    // A confirmed removal changes the run's saved-step lists everywhere they are shown.
+    expect(queriesToRefresh({ type: "run.checkpoint_removed", run_id: "r", removed: [{ format: "snapshot", step: 2 }] }))
+      .toEqual([{ queryKey: ["runs"] }]);
   });
 
   it("refreshes run catalogues and that run when it saves a checkpoint, not metrics or pinned lesson steps", () => {

@@ -242,3 +242,36 @@ What remains from this review:
   is lost. A safe way out (clear a record whose file is back with only its change time different) is not built.
 - A damaged intent record refuses every run deletion in the lab, because it cannot say which run it names.
 - The SIGKILL child-process version of the crash tests (step 12).
+
+## Built: steps 8 to 13 (6 December 2026, not yet independently reviewed)
+
+Step 7 (destination reservations) was not built: it needs `training/worker.py`, which the GPT-2 product's
+source lock pins (re-accepted today). It needs, in `worker.py`: a physical free-space check before each save
+write and an in-flight reservation of `GPTKind.step_bytes` for that save while it is published, counted once
+with `_checkpoint_reservation` and the download headroom; plus ENOSPC/EDQUOT injection tests before the write
+and at rename. Nothing in steps 8 to 13 depends on it, because no removal is ever triggered by a save (D1).
+
+- **Step 8.** `retention_apply.announce` runs after `worker.storage_operation` returns (outside every storage
+  lock), for an apply and for a settled "Finish the interrupted removal": `retention_browser.invalidate(...,
+  sources={(format, step)})` revokes receipts and leases for exactly the removed files,
+  `registry.forget_adapters(run_id)` drops cached models and runs the debugger, projection, token-frequency and
+  neuron hooks, and a `run.checkpoint_removed` event (`{run_id, removed: [{format, step}]}`) refreshes the
+  browser's run queries. Tests: `test_retention_invalidation.py` (a stale Chat check-point returns
+  `chat_checkpoint_changed`, `/api/inspect` and `load_adapter` return `checkpoint_not_found`, kept steps still
+  open, a receipt for a removed file is revoked and another kept); the settle case in `test_retention_startup.py`.
+- **Step 9.** `test_retention_new_saves.py`: a real Continue between propose and apply makes apply refuse with
+  `retention_confirmation_changed`; while a job trains, apply is refused with `run_in_progress` and no file or
+  policy changes, and the same token is refused afterwards.
+- **Step 10.** `test_retention_final_eligibility.py`: a proof with no next update is refused by the check, the
+  proposal and `_check_full_proof`; the final and latest full checkpoints are kept whatever "Keep final" says;
+  "Keep starting save" off removes step 0 only with a verified keeper (planner and routes).
+- **Step 11.** The Storage panel "Saved files and their limit" (`RetentionPreview.tsx`, `SavedStepsPicture.tsx`,
+  `retention.ts`); the preview response has `enrolled`. Vitest `RetentionPreview.test.tsx`; the managed e2e
+  spec now removes exactly the confirmed snapshots.
+- **Step 12.** `test_retention_sigkill.py`: SIGKILL in a child process at seven boundaries plus a full
+  checkpoint's intent. Found: a kill after the staging directory is made but before the intent is written leaves
+  an empty `.retire-*` directory; start-up does not remove it and it blocks nothing. Removing it would be a new
+  start-up deletion path and needs its own decision. A file put back after `after_move` stays unregistered
+  (already listed above).
+- **Step 13.** `docs/saved-file-limits.md` (registered in Guides), glossary entries, the enrolment set-up notes.
+  Remaining: the whole-batch independent review and the full gates.

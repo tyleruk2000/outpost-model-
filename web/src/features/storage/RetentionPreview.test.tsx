@@ -1,0 +1,199 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { fakeFetch, type Routes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
+import { renderWithApp } from "../../test/render";
+import { RetentionPreview } from "./RetentionPreview";
+import { ENROL_COMMAND, type Preview, type SavedFile } from "./retention";
+
+const base = "/api/runs/r/retention";
+const file = (format: SavedFile["format"], step: number, bytes: number, extra: Partial<SavedFile> = {}): SavedFile => ({
+  format, step, bytes, byte_source: "measured", eligible: true, protected: [], would_remove: false, ...extra,
+});
+// The sizes of a disposable CPU run recorded in ticket lab-g3c.11.2 (0, 2 and 3 saved as 77,549, 66,355 and 199,264 bytes).
+const files = [
+  file("checkpoint", 0, 77_549, { protected: ["continuation_unverified", "initial"] }),
+  file("snapshot", 2, 66_355),
+  file("checkpoint", 3, 199_264, { protected: ["published", "latest_full", "continuation_unverified"] }),
+];
+const totals = (bytes: number) => ({ measured_bytes: bytes, recorded_bytes: 0, recorded_files: 0, unknown_files: 0, exact_bytes: bytes });
+function view(policy?: { limit_bytes: number }, extra: Partial<Preview> = {}): Preview {
+  const limited = policy ? { version: 1 as const, mode: "limit_bytes" as const, limit_bytes: policy.limit_bytes, keep_initial: true, keep_final: true } : undefined;
+  const entries = files.map(entry => ({ ...entry, would_remove: Boolean(limited) && entry.format === "snapshot" }));
+  return {
+    placement: "settled", supports_policy: true, policy_status: "keep_all_default", recorded_policy: { version: 1, mode: "keep_all" },
+    preview_policy: limited ?? { version: 1, mode: "keep_all" }, continuation: "unverified", interrupted_removal: null, enrolled: true,
+    entries, totals: { held: totals(343_168), retained: totals(limited ? 276_813 : 343_168), removable: totals(limited ? 66_355 : 0) },
+    protected_excess_bytes: limited ? 0 : null, estimate: null, ...extra,
+  };
+}
+function show(routes: Routes = {}, runStatus = "stopped") {
+  const requests = fakeFetch({
+    [`POST ${base}/preview`]: init => ({ body: view(JSON.parse(String(init?.body)).policy) }),
+    ...routes,
+  });
+  renderWithApp(<RetentionPreview runId="r" placementVersion="v" runStatus={runStatus} />);
+  return requests;
+}
+const posts = (requests: ReturnType<typeof fakeFetch>) => requests.mock.calls
+  .filter(([, init]) => init?.method === "POST").map(([address, init]) => [address, JSON.parse(String(init?.body))]);
+async function openPanel() {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Preview saved files" }));
+  const panel = within(await screen.findByRole("region", { name: "Saved files and their limit" }));
+  await panel.findByText(/343,168 bytes measured/);
+  return { user, panel };
+}
+
+describe("Saved files and their limit", () => {
+  it("says it is working while the server reads the files", async () => {
+    show({ [`POST ${base}/preview`]: () => new Promise(() => {}) });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Preview saved files" }));
+    expect(await screen.findByText("Working on this run’s saved files…")).toBeVisible();
+  });
+
+  it("shows the server's error when the files cannot be read", async () => {
+    show({ [`POST ${base}/preview`]: { status: 409, body: { error: { code: "retention_inventory_unavailable",
+      message: "The saved-file inventory cannot be verified.", hint: "Check the original storage and choose Preview again." } } } });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Preview saved files" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The saved-file inventory cannot be verified.");
+  });
+
+  it("says plainly when a run has no saved files", async () => {
+    show({ [`POST ${base}/preview`]: { body: { ...view(), entries: [], totals: { held: totals(0), retained: totals(0), removable: totals(0) } } } });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Preview saved files" }));
+    expect(await screen.findByText(/This run has no saved files yet/)).toBeVisible();
+  });
+
+  it("explains enrolment and offers no removal when the data folder is not enrolled", async () => {
+    const requests = show({ [`POST ${base}/preview`]: { body: view(undefined, { enrolled: false }) } });
+    const { panel } = await openPanel();
+    expect(panel.getByText(/Removing files is switched off/)).toBeVisible();
+    expect(panel.getByText(/Only the owner can do it, by hand, with the lab stopped/)).toBeVisible();
+    expect(panel.getByText(ENROL_COMMAND)).toBeVisible();
+    expect(panel.queryByRole("button", { name: "Review removal" })).toBeNull();
+    expect(panel.queryByRole("button", { name: "Check continued training" })).toBeNull();
+    expectEveryControlExplained();
+    expect(posts(requests).map(([address]) => address)).toEqual([`${base}/preview`]);
+  });
+
+  it("gives the one true reason every file is kept when a limit cannot apply here", async () => {
+    // The server's shape on an unenrolled lab (`retention_preview.py` `_as_preview`): every file "unsupported",
+    // and so the newest save is not eligible either. The table names the cause, not its consequences.
+    const unsupported = files.map(entry => ({ ...entry, eligible: false,
+      protected: ["unsupported", "publication_unsettled", ...entry.protected] }));
+    show({ [`POST ${base}/preview`]: { body: { ...view(undefined, { enrolled: false, supports_policy: false }), entries: unsupported } } });
+    const { panel } = await openPanel();
+    const table = within(panel.getByRole("region", { name: "Saved files" }));
+    expect(table.getAllByRole("cell", { name: "No limit can apply to this run here, so every file is kept" })).toHaveLength(3);
+    expect(table.queryByText(/newest save could not be confirmed/)).toBeNull();
+    expect(panel.queryByRole("textbox", { name: "Proposed limit in bytes" })).toBeNull();
+  });
+
+  it("previews, checks, names exactly what will go, then removes it and shows the measured result", async () => {
+    const applied = { policy: { version: 1, mode: "limit_bytes", limit_bytes: 280_000, keep_initial: true, keep_final: true },
+      removed: [{ format: "snapshot", step: 2, bytes: 66_355 }], removed_bytes: 66_355, not_removed: [], stopped: null };
+    const requests = show({
+      [`POST ${base}/check`]: { body: { check: "c".repeat(32), step: 3, expires_in_seconds: 60 } },
+      [`POST ${base}/propose`]: init => ({ body: { preview: view(JSON.parse(String(init?.body)).policy), token: "t".repeat(32), expires_in_seconds: 60 } }),
+      [`POST ${base}/apply`]: { body: applied },
+    });
+    const { user, panel } = await openPanel();
+    // The picture names each saved file in step order.
+    expect(panel.getByRole("img", { name: /Full checkpoint at step 0, 77,549 bytes, keep; Snapshot at step 2, 66,355 bytes, keep/ })).toBeVisible();
+    await user.type(panel.getByRole("textbox", { name: "Proposed limit in bytes" }), "280000");
+    await user.click(panel.getByRole("button", { name: "Preview this limit" }));
+    expect(await panel.findByRole("img", { name: /Snapshot at step 2, 66,355 bytes, remove/ })).toBeVisible();
+    expect(panel.getByRole("img", { name: "276,813 bytes kept and 66,355 bytes removed, against a limit of 280,000 bytes." })).toBeVisible();
+    await user.click(panel.getByRole("button", { name: "Check continued training" }));
+    expect(await panel.findByText(/Checked: the full checkpoint at step 3 passed\. Held for/)).toBeVisible();
+    expectEveryControlExplained();
+    await user.click(panel.getByRole("button", { name: "Review removal" }));
+    const question = await panel.findByRole("heading", { name: "Remove 1 file, 66,355 bytes?" });
+    await waitFor(() => expect(question).toHaveFocus());
+    const confirm = within(panel.getByRole("group", { name: "Remove 1 file, 66,355 bytes?" }));
+    expect(confirm.getByRole("listitem")).toHaveTextContent("Snapshot at step 2 · 66,355 bytes");
+    expect(confirm.queryByText(/changed since your last preview/)).toBeNull();
+    expectEveryControlExplained();
+    await user.click(confirm.getByRole("button", { name: "Confirm and apply" }));
+    const result = await panel.findByRole("heading", { name: "Removed 1 file, 66,355 bytes" });
+    await waitFor(() => expect(result).toHaveFocus());
+    expect(panel.getByText(/recorded limit is now 280,000 bytes/)).toBeVisible();
+    const policy = { version: 1, mode: "limit_bytes", limit_bytes: 280_000, keep_initial: true, keep_final: true };
+    await waitFor(() => expect(posts(requests)).toEqual([
+      [`${base}/preview`, {}],
+      [`${base}/preview`, { policy }],
+      [`${base}/check`, { confirm_private: false }],
+      [`${base}/propose`, { policy, check: "c".repeat(32) }],
+      [`${base}/apply`, { token: "t".repeat(32) }],
+      // Then the files are read again to show what is left.
+      [`${base}/preview`, { check: "c".repeat(32) }],
+    ]));
+  });
+
+  it("says when the held list differs from the last preview, and Keep the files sends nothing", async () => {
+    const requests = show({ [`POST ${base}/propose`]: () => ({ body: { preview: view({ limit_bytes: 1 }, {
+      entries: files.map(entry => ({ ...entry, would_remove: true })) }), token: "t".repeat(32), expires_in_seconds: 60 } }) });
+    const { user, panel } = await openPanel();
+    await user.type(panel.getByRole("textbox", { name: "Proposed limit in bytes" }), "1");
+    await user.click(panel.getByRole("button", { name: "Review removal" }));
+    expect(await panel.findByText(/The files changed since your last preview/)).toBeVisible();
+    expect(panel.getByRole("heading", { name: "Remove 3 files, 343,168 bytes?" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(panel.getByRole("button", { name: "Review removal" })).toHaveFocus();
+    expect(posts(requests).some(([address]) => address === `${base}/apply`)).toBe(false);
+  });
+
+  it("names the files kept when a removal stops part-way, with the reason", async () => {
+    show({
+      [`POST ${base}/propose`]: { body: { preview: view({ limit_bytes: 1 }), token: "t".repeat(32), expires_in_seconds: 60 } },
+      [`POST ${base}/apply`]: { body: { policy: { version: 1, mode: "limit_bytes", limit_bytes: 1, keep_initial: true, keep_final: true },
+        removed: [], removed_bytes: 0, not_removed: [{ format: "snapshot", step: 2 }],
+        stopped: { code: "retention_changed", message: "The approved saved-file retirement can no longer be verified.", hint: "Check the original storage and request a new preview." } } },
+    });
+    const { user, panel } = await openPanel();
+    await user.type(panel.getByRole("textbox", { name: "Proposed limit in bytes" }), "1");
+    await user.click(panel.getByRole("button", { name: "Review removal" }));
+    await user.click(await panel.findByRole("button", { name: "Confirm and apply" }));
+    expect(await panel.findByRole("heading", { name: "No files removed" })).toBeVisible();
+    expect(panel.getByRole("alert")).toHaveTextContent("can no longer be verified");
+    expect(panel.getByText("Snapshot at step 2")).toBeVisible();
+  });
+
+  it("keeps every full checkpoint of a finished run without offering the check", async () => {
+    show({}, "finished");
+    const { panel } = await openPanel();
+    expect(panel.getByText(/This run is finished, so all of its full checkpoints are kept/)).toBeVisible();
+    expect(panel.queryByRole("button", { name: "Check continued training" })).toBeNull();
+  });
+
+  it("turns a recorded limit off with a confirmation that removes nothing", async () => {
+    const recorded = { version: 1 as const, mode: "limit_bytes" as const, limit_bytes: 280_000, keep_initial: true, keep_final: true };
+    const requests = show({
+      [`POST ${base}/preview`]: { body: view(undefined, { recorded_policy: recorded, policy_status: "recorded" }) },
+      [`POST ${base}/propose`]: { body: { preview: view(undefined), token: "t".repeat(32), expires_in_seconds: 60 } },
+      [`POST ${base}/apply`]: { body: { policy: { version: 1, mode: "keep_all" }, removed: [], removed_bytes: 0, not_removed: [], stopped: null } },
+    });
+    const { user, panel } = await openPanel();
+    // The recorded limit fills the form.
+    expect(panel.getByRole("textbox", { name: "Proposed limit in bytes" })).toHaveValue("280000");
+    await user.click(panel.getByRole("button", { name: "Turn the limit off" }));
+    expect(await panel.findByRole("heading", { name: "Turn the limit off and keep every saved file?" })).toBeVisible();
+    await user.click(panel.getByRole("button", { name: "Confirm and apply" }));
+    expect(await panel.findByText(/This run now keeps every saved file/)).toBeVisible();
+    expect(posts(requests)).toContainEqual([`${base}/propose`, { policy: { version: 1, mode: "keep_all" } }]);
+  });
+
+  it("finishes an interrupted removal from its own button", async () => {
+    const requests = show({
+      [`POST ${base}/preview`]: { body: view(undefined, { interrupted_removal: "snapshot" }) },
+      [`POST ${base}/settle`]: { body: { settled: false, restored: true } },
+    });
+    const { user, panel } = await openPanel();
+    expect(panel.getByRole("heading", { name: "A removal was interrupted" })).toBeVisible();
+    await user.click(panel.getByRole("button", { name: "Finish the interrupted removal" }));
+    expect(await panel.findByRole("heading", { name: "The file was put back" })).toBeVisible();
+    expect(posts(requests)).toContainEqual([`${base}/settle`, {}]);
+  });
+});

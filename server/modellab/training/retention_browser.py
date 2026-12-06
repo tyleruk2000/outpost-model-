@@ -194,8 +194,12 @@ def protected(data_dir, run_id):
                                            if item.source.run_id == run_id)
 
 
-def invalidate(data_dir, run_id, *, format=None, after=None):
-    """Revoke references affected by an explicit existing retirement action."""
+def invalidate(data_dir, run_id, *, format=None, after=None, sources=None):
+    """Revoke references affected by an explicit existing retirement action.
+
+    `sources`, when given, is a set of (format, step) pairs: only references to
+    exactly those removed files are revoked, so other selections stay protected.
+    """
     with storage.transfer_lock:
         host = retention_host.current(data_dir)
         state = _owners.get(host) if host is not None else None
@@ -206,7 +210,8 @@ def invalidate(data_dir, run_id, *, format=None, after=None):
         def affected(item):
             source = item.source
             return (source.run_id == run_id and (format is None or source.format == format)
-                    and (after is None or source.step > after))
+                    and (after is None or source.step > after)
+                    and (sources is None or (source.format, source.step) in sources))
 
         for token, receipt in tuple(state.receipts.items()):
             if affected(receipt.verified):

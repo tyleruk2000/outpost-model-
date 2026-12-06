@@ -1,0 +1,77 @@
+"""Plan step 9: a new save changes the evidence, so a pending proposal is refused; a running job's saves are never touched.
+
+The owner decided (D1) that removal happens only from the button, after a fresh
+preview and confirmation: no save ever starts a removal.
+"""
+from threading import Event
+
+import pytest
+
+from modellab.training import retention_confirmation
+from test_initial_checkpoint import small_config
+from test_retention_full import stopped_with_older_full
+from test_retention_preview import LIMIT, managed_root, running_lab, tree  # noqa: F401
+from test_runs_api import start, wait_for_status
+
+
+def post(lab, run_id, action, body):
+    return lab.client.post(f"/api/runs/{run_id}/retention/{action}", json=body)
+
+
+def test_a_real_save_between_propose_and_apply_is_refused_and_removes_nothing(managed_root, tmp_path, monkeypatch):
+    with stopped_with_older_full(managed_root, tmp_path, monkeypatch, "local") as (lab, config, local, owner, old, newest, snap):
+        run_id = old.run_id
+        proposed = post(lab, run_id, "propose", {"policy": LIMIT})
+        assert proposed.status_code == 200, proposed.text
+        assert any(row["would_remove"] for row in proposed.json()["preview"]["entries"])
+        # Continue trains steps 5 and 6 and saves them: the inventory the person saw is out of date.
+        resumed = lab.client.post(f"/api/runs/{run_id}/continue", json={"step": 4})
+        assert resumed.is_success, resumed.text
+        wait_for_status(lab.client, run_id, "finished")
+        assert (owner / "checkpoints" / "step_6.pt").is_file()
+        before = tree(owner)
+        applied = post(lab, run_id, "apply", {"token": proposed.json()["token"]})
+        assert applied.status_code == 409 and applied.json()["error"]["code"] == "retention_confirmation_changed"
+        assert tree(owner) == before
+        assert not (local / "checkpoint-retention.json").exists()
+
+
+def test_the_saves_of_a_running_job_are_never_touched(managed_root, monkeypatch):
+    with running_lab(managed_root) as lab:
+        worker = lab.app.state.worker
+        written, release = Event(), Event()
+        report = worker._report
+
+        def barrier(run_id, row):
+            report(run_id, row)
+            if (row["type"], row["step"]) == ("run.checkpoint", 2):
+                written.set()
+                assert release.wait(20)
+
+        with monkeypatch.context() as pause:
+            pause.setattr(worker, "_report", barrier)
+            run_id = start(lab, small_config(lab, device="cpu", steps=6, snapshot_interval=1))["id"]
+            try:
+                assert written.wait(20)
+                owner = managed_root / "runs" / run_id
+                before = tree(owner)
+                with worker._host.active():
+                    # A preview of a training run can be shown, but applying it is refused while it trains.
+                    proposed = post(lab, run_id, "propose", {"policy": LIMIT})
+                    assert proposed.status_code == 200, proposed.text
+                    applied = post(lab, run_id, "apply", {"token": proposed.json()["token"]})
+                    assert applied.status_code == 409 and applied.json()["error"]["code"] == "run_in_progress"
+                    check = post(lab, run_id, "check", {})
+                    assert check.status_code == 409 and check.json()["error"]["code"] in {"run_in_progress", "run_queued"}
+                assert tree(owner) == before
+                assert not (owner / "checkpoint-retention.json").exists()
+            finally:
+                release.set()
+            wait_for_status(lab.client, run_id, "finished")
+        assert (owner / "checkpoints" / "step_6.pt").is_file()
+        # The run saved more after the preview, so the same confirmation is now refused too.
+        after = tree(owner)
+        with worker._host.active():
+            late = post(lab, run_id, "apply", {"token": proposed.json()["token"]})
+        assert late.status_code == 409 and late.json()["error"]["code"] == "retention_confirmation_changed"
+        assert tree(owner) == after

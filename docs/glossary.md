@@ -240,16 +240,24 @@ A saved copy of a run at one step: the weights, the optimiser's running averages
 where the random batches had got to. Explore and Chat open checkpoints. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
-### Checkpoint retention policy (retention policy, save_total_limit)
+### Checkpoint retention policy (retention policy, save_total_limit, saved-file limit)
 
 A rule for which saved checkpoints of a training run to keep and which to delete, so
 the saves do not fill the disk. Hugging Face's `Trainer` has one as
 `save_total_limit`: "Maximum number of checkpoints to keep. Deletes older checkpoints
-in `output_dir`." The lab's preview limits the total bytes instead of the number of
-files, keeps the newest saves first, and only proposes: it deletes nothing. Source:
-Hugging Face Transformers documentation, Trainer, TrainingArguments
-(https://huggingface.co/docs/transformers/main_classes/trainer); the lab's side is
-`server/modellab/training/checkpoint_retention.py`.
+in `output_dir`." The lab's version limits the total bytes instead of the number of
+files, keeps the newest saves first, and removes only the files you preview and then
+confirm, never on its own. Source: Hugging Face Transformers documentation, Trainer,
+TrainingArguments (https://huggingface.co/docs/transformers/main_classes/trainer); the
+lab's side is `server/modellab/training/checkpoint_retention.py`. See
+[Saved-file limits](saved-file-limits.md).
+
+### Continued-training check (continuation check)
+
+The lab's test, run in a fresh process on the CPU, that a run's newest full
+checkpoint holds everything needed to carry training on and that the next training
+update made from it, on the exact next batch, gives finite numbers. Until it passes, a
+saved-file limit keeps every full checkpoint. See [Saved-file limits](saved-file-limits.md).
 
 ### Checkpoint revision
 
@@ -483,6 +491,13 @@ Saved token IDs calculated from a dataset using a particular tokeniser. Reusing
 these files avoids converting the same text again. They are prepared data,
 not model weights. See [the data pipeline](data-pipeline.md).
 
+### Enrolment (retention enrolment)
+
+A one-time record the owner makes by hand at the top of the lab's data folder, with
+the lab stopped, that lets that lab remove saved files a person has previewed and
+confirmed. Nothing in the lab or the browser can make it. See
+[Saved-file limits](saved-file-limits.md#switch-it-on).
+
 ### Entropy (attention entropy)
 
 How spread out a row of probabilities is: `-Σ p ln p`, in nats. 0 when all of it is on
@@ -576,6 +591,12 @@ The part of an application a person interacts with. The lab’s React frontend t
 ### Frozen weights
 
 Model parameters excluded from an optimiser's updates. In the LoRA example, the original model weights stay unchanged while added parameters learn; computation still passes through the original layers. See [standard tools](standard-tools.md).
+
+### Full checkpoint
+
+The lab's name for a [checkpoint](#checkpoint) when it is set beside a snapshot: the
+saved file that holds everything needed to carry training on. See
+[Saved-file limits](saved-file-limits.md).
 
 ### Gated dataset (gated)
 
@@ -1241,6 +1262,13 @@ Reading or writing the bytes of a file in order. Storage reports sequential tran
 ### Sharding
 
 Dividing data or model state into separate pieces. Dataset shards split stored examples; distributed training can shard weights, gradients or optimiser state across devices. The word does not mean that a single-device run is distributed. See [the data pipeline](data-pipeline.md) and [GPU infrastructure](concepts/gpu-infrastructure.md).
+
+### Snapshot
+
+A saved copy of a run's weights alone at one step, without the optimiser's running
+averages or the batch position: enough to look inside the model at that step, not to
+carry training on. It is about a third the size of a full checkpoint
+(`server/modellab/training/loop.py` `save_snapshot`). See [Saved-file limits](saved-file-limits.md).
 
 ### Snapshot every (`snapshot_interval`, snapshot interval)
 

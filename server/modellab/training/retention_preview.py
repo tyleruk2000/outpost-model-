@@ -95,6 +95,8 @@ class Preview(Facts):
     continuation: Literal["unverified", "verified"] = "unverified"
     # An interrupted removal of one of this run's files that is still recorded.
     interrupted_removal: Literal["snapshot", "checkpoint"] | None = None
+    # Whether the owner enrolled this data folder by hand, so check, propose, apply and settle can work.
+    enrolled: bool = False
     entries: tuple[Entry, ...]
     totals: dict[str, Totals]
     protected_excess_bytes: int | None

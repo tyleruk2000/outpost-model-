@@ -12,7 +12,7 @@ from modellab.training.lesson import is_training_lesson
 REFUSALS = {
     "retention_not_enrolled": (
         "Saved-file limits are not switched on for this lab's data folder.",
-        "The owner of this lab can switch them on by hand; see the checkpoint retention plan.",
+        "Only the owner can switch them on, by hand, with the lab stopped: the Saved-file limits guide gives the command.",
     ),
     "retention_unsupported_kind": (
         "This kind of run cannot have a saved-file limit.",

@@ -122,9 +122,14 @@ def test_an_interrupted_full_removal_waits_for_the_person_then_settles_with_a_ch
         blocked = client.post(f"/api/runs/{run_id}/retention/apply", json={"token": token})
         assert blocked.json()["error"]["code"] == "retention_retirement_pending"
         key = client.post(f"/api/runs/{run_id}/retention/check", json={}).json()["check"]
+        events = []
+        restarted.app.state.worker.bus.listen(events.append)
         settled = client.post(f"/api/runs/{run_id}/retention/settle", json={"check": key})
         assert settled.status_code == 200, settled.text
         assert settled.json() == {"settled": True, "restored": False}
+        # Finishing it announces exactly that one file, as an apply does (plan step 8).
+        assert [event for event in events if event["type"] == "run.checkpoint_removed"] == [
+            {"type": "run.checkpoint_removed", "run_id": run_id, "removed": [{"format": "checkpoint", "step": 2}]}]
         assert not full.exists() and (owner / "checkpoints" / "step_4.pt").is_file()
         again = client.post(f"/api/runs/{run_id}/retention/settle", json={})
         assert again.json()["error"]["code"] == "retention_nothing_pending"
