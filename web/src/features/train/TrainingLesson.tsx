@@ -138,7 +138,7 @@ function LessonInputs({ datasets, tokenisers, initial }: {
     {admission.status === "refused" && <ErrorState error={admission.error} />}
     {admission.status === "uncertain" && <div className="state state--error" role="alert">
       <p className="state__message">The lab could not confirm this start.</p>
-      <p className="state__hint">The run may already be in Runs. Check there before starting another.</p>
+      <p className="state__hint">The run may already be in Runs. Check there before starting another. I’ve checked Runs lets you start again. If the earlier start did go through, that makes a second run.</p>
       <div className="training-lesson__actions">
         <Link className="button button--small" to="/runs">Check Runs</Link>
         <button type="button" className="button button--small" data-action="train.lesson.checked_runs"

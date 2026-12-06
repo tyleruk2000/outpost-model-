@@ -150,6 +150,7 @@ export function EncoderAdmissionNotice({ admission }: { admission: EncoderAdmiss
     {state.status === "checking" && <Loading label="Checking Runs for the encoder" />}
     {state.status === "uncertain" && state.error !== undefined && <ErrorState error={state.error} />}
     {state.status === "not-found" && <p role="status">No matching run was visible when checked. A run may still appear. Review Runs before allowing another start.</p>}
+    {state.status === "not-found" && <p>I’ve checked Runs lets you start again. If the earlier start did go through, that makes a second encoder run.</p>}
     <div className="corpus-actions">
       <button type="button" className="button" disabled={state.status === "checking"} data-action="train.encoder.check_run"
         aria-describedby={check.help.describedId} onClick={() => void admission.reconcile()}>
