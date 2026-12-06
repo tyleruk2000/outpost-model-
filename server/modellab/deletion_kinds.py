@@ -320,6 +320,52 @@ def _thinking_catalogue(state) -> list[dict]:
 register(Kind("thinking-run", "thinking run", _thinking_listing, working=_thinking_working, catalogue=_thinking_catalogue))
 
 
+# ---------------------------------------------------------------- worked-steps runs
+# knowledge_bases/thinking_steps/<id>.json (thinking/steps_runs.py): one finished run of the
+# worked-steps exercise. Nothing else reads it, and no model is kept: only the record.
+
+def _steps_listing(state, run_id: str) -> list[Item]:
+    from modellab.thinking.steps_runs import FOLDER, load
+
+    if not _HEX32.fullmatch(run_id):
+        raise _unknown("worked-steps run", run_id)
+    try:
+        record = load(state.data_dir, run_id)
+        name = f"Worked-steps training, {len(record['seeds'])} seed{'s' if len(record['seeds']) != 1 else ''} of {record['steps']:,} updates"
+    except LabError as error:
+        if error.status == 404:
+            raise _unknown("worked-steps run", run_id) from None
+        name = "Worked-steps training (it could not be verified)"
+    except (KeyError, TypeError):
+        name = "Worked-steps training (it could not be verified)"
+    return [Item("worked-steps run", run_id, name, ("knowledge_bases", FOLDER, run_id + ".json"))]
+
+
+def _steps_working(state, run_id: str) -> str | None:
+    return "A worked-steps run is training" if state.thinking_steps.active() else None
+
+
+def _steps_catalogue(state) -> list[dict]:
+    from modellab import deletion
+    from modellab.thinking.steps_runs import FOLDER
+
+    root = state.data_dir / "knowledge_bases" / FOLDER
+    rows = []
+    for path in sorted(root.glob("*.json")) if root.is_dir() and not root.is_symlink() else []:
+        if not _HEX32.fullmatch(path.stem):
+            continue
+        try:
+            item = deletion.measure(state.data_dir, _steps_listing(state, path.stem)[0])
+        except LabError:
+            continue
+        if item is not None:
+            rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": []})
+    return rows
+
+
+register(Kind("thinking-steps-run", "worked-steps run", _steps_listing, working=_steps_working, catalogue=_steps_catalogue))
+
+
 # ---------------------------------------------------------------- model trees
 # model_tree/<id>/ (model_tree/build.py): tree.json and the safetensors file of every model
 # in the tree. A tree holds its own copies of the base and the fine-tune, so it never reads

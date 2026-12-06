@@ -9,8 +9,13 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import steps
 from .questions import questions
 from .runs import LISTED, MAX_LISTED, SETTINGS, ThinkingRuns, load, saved_runs
+from .steps_runs import StepsRuns
+from .steps_runs import load as steps_load
+from .steps_runs import recorded as steps_recorded
+from .steps_runs import saved_runs as steps_saved
 from .template import MARKS, mark_lines, render_prompt
 
 router = APIRouter(prefix="/api/thinking")
@@ -79,3 +84,51 @@ def stop(job_id: str, request: Request):
 def saved(run_id: str, request: Request):
     """One saved run, exactly as recorded."""
     return load(request.app.state.data_dir, run_id)
+
+
+# ---- the worked-steps exercise: the lab's own Tiny GPT trained three ways (steps.py) ----
+
+class StepsRequest(BaseModel):
+    """How many seeds (each trains all three forms) and how many updates per model."""
+    model_config = ConfigDict(extra="forbid")
+    seeds: int = Field(ge=1, le=steps.MAX_SEEDS)
+    steps: int
+
+
+def _steps(request: Request) -> StepsRuns:
+    return request.app.state.thinking_steps
+
+
+@router.get("/steps")
+def steps_overview(request: Request):
+    """The exercise's fixed settings, the three forms on one example, the recorded result, saved runs. Trains nothing."""
+    listed, total = steps_saved(request.app.state.data_dir)
+    train, checked = steps.split()
+    return {"settings": steps.train_settings(), "step_choices": list(steps.STEP_CHOICES), "max_seeds": steps.MAX_SEEDS,
+            "eval_every": steps.EVAL_EVERY, "trained_problems": len(train), "held_pairs": steps.HELD_PAIRS,
+            "checked": len(checked), "examples": {form: steps.line(47, 38, form) for form in steps.FORMS},
+            "recorded": steps_recorded(), "runs": listed, "runs_total": total, "active": _steps(request).active()}
+
+
+@router.post("/steps/runs")
+def steps_start(body: StepsRequest, request: Request):
+    """Start training on this computer's CPU. Contacts nothing outside the lab."""
+    return JSONResponse(_steps(request).start(body.seeds, body.steps), status_code=202)
+
+
+@router.get("/steps/jobs/{job_id}")
+def steps_job(job_id: str, request: Request):
+    """A training job's progress: the form and seed training now and every check so far."""
+    return _steps(request).status(job_id)
+
+
+@router.delete("/steps/jobs/{job_id}")
+def steps_stop(job_id: str, request: Request):
+    """Stop at the next update. A stopped run is not saved."""
+    return _steps(request).stop(job_id)
+
+
+@router.get("/steps/runs/{run_id}")
+def steps_saved_run(run_id: str, request: Request):
+    """One saved run, exactly as recorded."""
+    return steps_load(request.app.state.data_dir, run_id)

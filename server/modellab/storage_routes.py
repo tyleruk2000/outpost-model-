@@ -16,6 +16,7 @@ from modellab.outpost_chat.store import total_bytes as outpost_chat_bytes
 from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
 from modellab.storage import archive_status
 from modellab.thinking.runs import disk_bytes as thinking_bytes
+from modellab.thinking.steps_runs import disk_bytes as thinking_steps_bytes
 from modellab.tokenisers.store import get_tokeniser
 
 router = APIRouter()
@@ -120,6 +121,8 @@ def _inventory(state) -> list[dict]:
                 continue
     knowledge_bytes = state.knowledge.store.disk_bytes()
     thinking = thinking_bytes(state.data_dir)
+    steps_bytes = thinking_steps_bytes(state.data_dir)  # the worked-steps exercise's saved runs
+    thinking = None if thinking is None or steps_bytes is None else thinking + steps_bytes
     knowledge_bytes = None if knowledge_bytes is None or thinking is None else knowledge_bytes + thinking
     if knowledge_bytes != 0:
         items.append({"type": "knowledge", "id": "knowledge_bases", "name": "Knowledge-base evidence and thinking runs",
