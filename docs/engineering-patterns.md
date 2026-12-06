@@ -87,6 +87,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 
 - Real-world name: Reranking.
 - Where: Try RAG patterns (`/knowledge/practice`).
+- Needs: The MiniLM model files, imported by hand, to run a case yourself: the search combines word matching with MiniLM. Without them, Open recorded example shows a run recorded with them.
 - Measures: Each passage’s rank before and after, and the reranking’s elapsed time in milliseconds.
 - In the lab: The lab’s reranker counts adjacent word pairs shared by the question and a passage; it is a rule, not a model.
 

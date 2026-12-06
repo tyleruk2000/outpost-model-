@@ -160,6 +160,7 @@ export const patterns: Pattern[] = [
     watch: "A passage the first search missed can never be rescued by reranking.",
     status: "runs",
     where: [{ label: "Try RAG patterns", href: "/knowledge/practice" }],
+    needs: "The MiniLM model files, imported by hand, to run a case yourself: the search combines word matching with MiniLM. Without them, Open recorded example shows a run recorded with them.",
     measures: "Each passage’s rank before and after, and the reranking’s elapsed time in milliseconds.",
     code: ["server/modellab/knowledge/practice_lesson.py"],
     manual: realWorld("search", "fuse-two-result-lists-then-consider-reranking", "Fuse two result lists, then consider reranking"),
