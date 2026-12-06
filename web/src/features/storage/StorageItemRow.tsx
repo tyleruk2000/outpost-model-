@@ -55,7 +55,7 @@ export function StorageItemRow(props: Props) {
   if (item.type === "knowledge") return <li className="storage-item">
     <div className="storage-item__head">
       <div><h3><Link to="/knowledge#saved-evidence">{item.name}</Link></h3>
-        <p className="section__note">Snapshots, searches and answer attempts. Review dependent copies in the knowledge-base lab before deletion.</p></div>
+        <p className="section__note">Snapshots, searches and answer comparisons. Practice attempts and thinking runs are counted under Other saved records, below. Review dependent copies in the knowledge-base lab before deletion.</p></div>
       <span className="storage-item__size num">{item.bytes === null ? "Size unknown" : formatBytes(item.bytes)}</span>
     </div>
     {item.error && <ErrorState error={new ApiError({ status: 0, ...item.error })} />}

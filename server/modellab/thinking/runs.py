@@ -206,17 +206,6 @@ def saved_runs(data_dir, limit: int = LISTED) -> tuple[list[dict], int]:
     return [dict(item) for item in found[:limit]], len(found)
 
 
-def disk_bytes(data_dir) -> int | None:
-    """Bytes of the saved run records, or None when the folder cannot be read."""
-    try:
-        with _store(data_dir) as folder:
-            return sum(folder.size(name) or 0 for name in folder.names() if name.endswith(".json"))
-    except FileNotFoundError:
-        return 0
-    except (LabError, OSError):
-        return None
-
-
 def _identity(identity: dict) -> dict:
     keep = ("model", "digest", "version", "architecture", "capabilities", "context_length", "template_sha256", "details")
     return {key: identity.get(key) for key in keep}
