@@ -96,9 +96,9 @@ function DeviceBadge() {
   // The words for each device follow the glossary's "Device" entry, which the badge opens.
   return (
     <Link className="header-item header-item--link" to={guideHref("docs/glossary.md", "device-device")} title={title}>
-      <span className="header-item__label">Device</span>{" "}
+      <span className="header-item__label">Fastest device</span>{" "}
       <span className="header-item__value">{value}</span>
-      <span className="visually-hidden">: where the lab does its arithmetic, {DEVICE_WORDS[value] ?? value}. Opens the glossary entry.</span>
+      <span className="visually-hidden">: {deviceSentence(value)} Opens the glossary entry.</span>
     </Link>
   );
 }
@@ -108,6 +108,17 @@ const DEVICE_WORDS: Record<string, string> = {
   mps: "a Mac's graphics processor",
   cuda: "an NVIDIA graphics card",
 };
+
+/**
+ * What the badge's device means for a run: the server names the fastest device PyTorch
+ * found (`config.py pick_device`), but a run set to Auto uses it only for a model of
+ * 1,000,000 parameters or more and the CPU below that (`training/worker.py resolve_device`).
+ */
+export function deviceSentence(value: string): string {
+  const words = DEVICE_WORDS[value] ?? value;
+  if (value === "cpu") return `the fastest processor PyTorch found on this computer is ${words}, so every run uses it.`;
+  return `the fastest processor PyTorch found on this computer, ${words}. A run set to Auto uses it for a model of 1,000,000 parameters or more and the CPU for a smaller one; each run says which it used.`;
+}
 
 const STATUS_LABELS: Record<string, string> = { running: "Running", paused: "Paused", queued: "Queued" };
 
