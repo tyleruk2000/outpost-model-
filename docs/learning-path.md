@@ -189,6 +189,18 @@ After making a tokeniser, open [N-gram lab](http://127.0.0.1:8321/ngram) and fit
 
 **Check your understanding.** Does ‘stopped at the limit’ mean the model finished its sentence? No. It means a configured stopping rule was reached. A model can stop for other reasons too; inspect the reported reason.
 
+## Fine-tuning a saved model
+
+**Fine-tuning is more training that starts from weights a model already has.** Training a new model in this lab starts from small random weights. Fine-tuning copies a saved model's weights and keeps training them on new examples, with the same loss, gradients and optimiser steps as before. The starting point and the examples change; the calculation does not.
+
+**In this lab the original stays as it was.** [Train → Fine-tune a saved model](http://127.0.0.1:8321/train/fine-tune) copies the saved step you choose into a new run, whose step 0 holds exactly those weights. The new run keeps the original tokeniser, so each token ID still names the same piece; characters its vocabulary lacks become its unknown ID. It starts a fresh AdamW optimiser and step counter and trains on the CPU. The original run and its saved steps do not change.
+
+**Prose and replies are different goals.** This recipe practises predicting the next piece of your new prose. It does not teach a question-and-answer format. [Train → Fine-tune a chat model](http://127.0.0.1:8321/train/chat-tuning) is a separate lesson in which only the answer positions are scored and small LoRA adapter matrices are trained while the original weights stay fixed. It needs the Qwen3-0.6B training files, downloaded only when you ask.
+
+**Try it.** In [Runs](http://127.0.0.1:8321/runs), open a saved GPT and choose **Fine-tune from step N** beside a checkpoint. Use **Preview new text** and read the unknown-piece count before you start. Afterwards, compare step 0 with a later step on the same held-back targets. Read [Fine-tune a saved lab model](fine-tune-your-model.md) and [Follow a chat model through a small update](chat-model-fine-tuning.md).
+
+**Check your understanding.** Does fine-tuning on your notes mean the model can now answer questions about them? No. This recipe measures next-token loss on held-back prose, and in one recorded CPU acceptance run four updates raised it slightly, from 2.0832 to 2.0862 nats per target. A lower loss alone does not show correct answers or instruction following.
+
 ## Build a real document assistant
 
 Follow [Real-world AI systems](real-world/README.md) to build a small local
