@@ -117,3 +117,21 @@ Asked once, answered by the owner in the session.
 | Guarded native children | Sandbox profile paths, inline profiles, exec and signal limits (GPT-2 product and the chat device probe), teardown that kills the group before collecting, descendants recorded at teardown, a clear error for a held model slot (8fe4592 to 4521337); reviewed and fix-checked. GPT-2 product identity is now a6e14ddc…; acceptance still to re-run. lab-d0x closed. |
 | lab-036.10 (Qwen), continued | Review findings fixed and fix-checked (4a23986 to 2fc1fe7, then 2c2cfb8, 7c1b78b). Still unreachable from the app. Left: the staged preparation store, app wiring, the screen, real own-example training. |
 | lab-5rj.5, lab-5rj.1 (Outpost chat through the lab) | Closed. Context view, case sets, model comparison, link to tuning (e5dd997 to 4200791, merged). Tokeniser checked against the live Ollama. Second model: qwen3:1.7b, Apache 2.0. Left: lab-5rj.7; live capture needs Docker. |
+| lab-djc.3, data sources | Closed (lab-djc.3). Each source verified by using the app with fixtures; Parquet and JSON tables, numbered notes snapshots with diffs, the one-format lesson, removing the lab's own folder on a location. Left: Hub downloads from the Downloads page, Hub row boundaries, a real NAS measurement (new ticket). |
+| lab-4gh.2 (engineering patterns tab) | Closed. 25 patterns on the Map with honest status and the person's latest measurement. |
+| lab-lsz.1 to .3 (agents lab) | Closed. Context inspector, four patterns on one task, planner with workers and a judge, local Qwen models, safe fixed tools. The second agent found the "parallel" workers were computed one after another by Ollama; the page now says so. lab-lsz.4 (browser agent) not started. |
+| lab-4gh.1 (classic models) | Closed. Logistic regression, tree, boosting, k-means and least squares by hand in NumPy on the same held-back positions as the n-gram and GPT scorers. |
+| lab-g3c.11 (retention), continued | Steps 8 to 13 built and checked: invalidation, new-save refusal, eligibility tests, the saved-file limit panel, the SIGKILL crash matrix, the guide. Off unless the owner enrols by hand. Left: step 7 (needs locked `worker.py`), the empty staging folder at start-up. Tickets stay open. |
+| lab-036.9 (GPT-2) | NOT ready to activate. Re-acceptance run and independently reviewed (reacceptance-2026-12-06*.md): identity and fault checks confirmed; tensor-level claims not recomputed (workspaces deleted before review); storage refusal not shown; memory floor trips in normal use. One more pass planned. |
+| lab-hhq (code audit) | Read-only audit done; 24 tickets lab-hhq.1 to .24. |
+
+## Owner decisions, later on 6 December 2026
+
+| Decision | Answer |
+| --- | --- |
+| Refactors from the audit | Do the top three now (shared sampling limits and length counting; one child-process exchange; one preview-then-confirm deletion), and the "when next touching" ones as each area is worked on. |
+| GPT-2 memory floor | 8 GiB free to open or continue a run; while running, stop only below the policy's 4 GiB running limit; the screen says it was memory, that saved states are kept, and what to do. |
+| Empty `.retire-…` staging folder left by a kill | Start-up removes it only when it is completely empty, lab-made and no removal record refers to it. |
+| Turning retention on | A disposable copy with retention enrolled for the owner to try first; the owner's real data stays unenrolled. |
+| Styling | Delegated to the agent. |
+| Agentic workflows | Add the workflow patterns beside the agents, with guides on the common patterns (owner's request). |
