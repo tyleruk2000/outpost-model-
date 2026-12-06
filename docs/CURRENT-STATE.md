@@ -103,7 +103,8 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   goes, with sizes and what still uses it, and refuses while work runs or a saved record
   depends on it. Knowledge practice attempts, thinking runs, worked-steps runs,
   learn-or-look-up comparisons, temporary uploads, embedding corpora, MiniLM exports,
-  ONNX comparisons, older development reports, model trees and notes snapshots use it, and Storage lists them under **Other
+  ONNX comparisons, older development reports, chat model exports (one saved step's
+  `chat-export` folder; a model imported into Ollama stays there), model trees and notes snapshots use it, and Storage lists them under **Other
   saved records**; so do one agents lab run (beside the run), saved n-gram models,
   tokenisers and datasets. Datasets, tokenisers, n-gram models and temporary uploads have
   no other way to be deleted: their older direct `DELETE` routes, which skipped the
@@ -129,10 +130,23 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   a separate practice lab the owner makes and switches on
   (`MODELLAB_QWEN_PREPARATION=1`); everywhere else the page lists the reasons. Training
   on them is not built ([own chat examples for Qwen](own-qwen-examples.md)).
-- **A tuned chat model, merged.** `examples/standard_tools/chat_export/merge.py`, outside
-  the app, merges a saved chat-tuning adapter into a full FP32 copy of Qwen3-0.6B, with
-  the tokeniser and licence, and checks it against the unmerged adapter within tolerances
-  stated before the run ([export for Ollama](export-for-ollama.md#use-a-tuned-chat-model-in-ollama)).
+- **A tuned chat model, exported to Ollama.** Three steps for one saved step of a chat
+  lesson run, all writing into `<data>/chat-export/<run>/step-<n>/`. Merge and convert are
+  Terminal commands, not buttons, until locked-file changes add an export role (the
+  guarded launch and the shared model slot): `examples/standard_tools/chat_export/merge.py`
+  merges the adapter into a full FP32 copy of Qwen3-0.6B and checks it against the
+  unmerged adapter; `convert.py` turns the base and merged copies into F16 GGUF files with
+  llama.cpp's converter from a pinned checkout (v1.1.1, git-ignored `tools/llama.cpp`,
+  refused unless its commit, licence and converter files match
+  `runtime/chat_export/toolchain.json`), checks them with an independent GGUF reader, and
+  `reference.py` compares them with PyTorch through llama.cpp itself. Below each saved
+  step the lesson draws the three steps and their checks, and **Preview import** then
+  **Import into Ollama** add the merged file to Ollama as one model, never replacing one
+  ([export for Ollama](export-for-ollama.md#use-a-tuned-chat-model-in-ollama)). Import
+  was verified for real only against a separate, temporary Ollama
+  (`modellab.tuning.chat_export_check`), and with a fake Ollama in tests; it has not been
+  run against the owner's own Ollama store. Storage deletes a step's export under
+  Other saved records; an imported model stays in Ollama (`ollama rm <name>` removes it).
 - **Every environment variable.** [Environment variables](environment-variables.md),
   generated from the code; a test fails when it is out of date.
 - **One set of limits.** `GET /api/limits` reports every sampling and text limit the
@@ -178,6 +192,11 @@ the owner's Mac, not benchmarks.
   difference from the unmerged adapter 1.86e-4, the top token unchanged at all 338
   positions, about 23 to 32 seconds and up to 5.3 GB
   ([export for Ollama](export-for-ollama.md#step-one-a-merged-copy-of-the-tuned-chat-model)).
+- Converting that step to F16 GGUF: two files of 1,198,182,240 bytes, each passing all
+  16 file checks; through llama.cpp the prompt token IDs and chat template were identical
+  and the logits within the limits set beforehand; in a separate temporary Ollama 0.40.16,
+  12 of 12 replies matched the lab's saved replies word for word, with the owner's store
+  unchanged ([export for Ollama](export-for-ollama.md#step-two-gguf-files-and-two-checks)).
 - Learn or look up: comparisons of four arms on seven questions with the lab's own small
   GPTs, 6 December 2026, six seeds with six CPU threads and two each with one and four,
   under load ([learn or look up](concepts/learn-or-look-up.md#runs-on-this-mac)).
@@ -229,18 +248,20 @@ the code and its tests, not seen.
   `qwen_constructor.py`, typed own-example inputs in `training/worker.py`, own runs
   counted by `chat_ownership.py`'s prior-job check), then GPT-2 acceptance taken again;
   the unlocked trainer in `examples/standard_tools/qwen_examples/` has no entry point.
-- **Exporting a tuned chat model to Ollama.** Only the merge (above) is built. Converting
-  to GGUF, the reference check and importing into an isolated Ollama are not: the
-  converter (llama.cpp's `convert_hf_to_gguf.py`), `gguf` 0.19.0 and `llama-cpp-python`
-  0.3.38 are not installed and need the owner's approval. The isolated-Ollama procedure
-  is written in the guide but was not run.
+- **Exporting a tuned chat model to Ollama, what is left.** Merge and convert run only
+  as Terminal commands (an app button needs locked-file changes for an export role).
+  Import has not been run into the owner's own Ollama. No quantised file (Q4_K_M) is
+  made. The converter's sandbox is macOS-only. Ollama's token IDs were compared by count
+  only. A moved llama.cpp checkout keeps passing the toolchain check, but its reference
+  reader must be rebuilt (its build records the old folder); the checkout was moved into
+  `tools/llama.cpp` on 6 December and that reader has not been rebuilt since.
 - **Deletion, not done yet.** A confirmed removal cut short is finished at the next
   start, or by the next confirmation (`deletion.sweep`); a preview changes nothing. Now on the shared preview and confirmation: one agents lab
   run of any kind (kept while its batch goes, or while a durable copy names it), one
   notes snapshot (with only the page text no other snapshot keeps; kept while a dataset
   names it), n-gram models, tokenisers and datasets (each with its earlier refusals, now
   as `deletion_busy` or `deletion_in_use`; their direct `DELETE` routes were removed on
-  6 December), temporary uploads and learn-or-look-up comparisons. Still on their own
+  6 December), temporary uploads, learn-or-look-up comparisons and chat model exports. Still on their own
   routes: runs, their saved snapshots and recorder sessions are each deleted in one
   request with no server preview (`DELETE /api/runs/{id}`, `/api/runs/{id}/snapshots`,
   `/api/recorder/sessions/{sid}`), and knowledge evidence keeps its own preview. Delete lab data and retention
