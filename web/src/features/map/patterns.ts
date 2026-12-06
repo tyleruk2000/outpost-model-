@@ -145,7 +145,7 @@ export const patterns: Pattern[] = [
     tradeOff: "Each passage takes room in the model’s context and time to read, and a wrong passage can mislead it.",
     watch: "If the right passage is not found, the model cannot use it: check the search before blaming the model.",
     status: "runs",
-    where: [{ label: "Knowledge-base lab", href: "/knowledge" }],
+    where: [{ label: "Knowledge-base lab", href: "/knowledge" }, { label: "Learn or look up", href: "/knowledge/learn-or-look-up" }],
     measures: "Each passage’s rank and score for your question, which passages went into the model’s input, and the answer.",
     code: ["server/modellab/knowledge/retrieval.py", "server/modellab/knowledge/prompts.py"],
     manual: realWorld("rag", "retrieve-pack-answer-and-check", "Retrieve, pack, answer and check"),

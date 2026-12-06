@@ -40,6 +40,7 @@ CONCEPTS = [
     "kv-cache",
     "context",
     "thinking-models",
+    "learn-or-look-up",
     "context-and-comparison",
     "agents",
     "agentic-workflows",

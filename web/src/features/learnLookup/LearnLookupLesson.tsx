@@ -167,11 +167,11 @@ function NotesAndQuestions({ overview }: { overview: Overview }) {
       })}
     </ul>
     <TableScroll label="The seven fixed questions">
-      <table className="data-table">
+      <table className="data-table ll-questions">
         <caption>The seven fixed questions</caption>
-        <thead><tr><th scope="col">Question</th><th scope="col">Kind</th><th scope="col">Right answer</th><th scope="col">Why it is here</th></tr></thead>
+        <thead><tr><th scope="col">Kind and question</th><th scope="col">Right answer</th><th scope="col">Why it is here</th></tr></thead>
         <tbody>{overview.questions.map(item => <tr key={item.id}>
-          <th scope="row">{item.text}</th><td>{KIND_TITLES[item.kind]}</td>
+          <th scope="row"><span className="ll-kind">{KIND_TITLES[item.kind]}</span>{item.text}</th>
           <td>{item.expected["1"] === item.expected["2"] ? item.expected["1"] : `${item.expected["1"]} (snapshot 1), ${item.expected["2"]} (snapshot 2)`}</td>
           <td>{item.why}</td>
         </tr>)}</tbody>

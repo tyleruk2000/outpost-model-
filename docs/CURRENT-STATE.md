@@ -64,7 +64,7 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
 - **Delete one thing at a time.** A shared preview-then-confirm deletion
   (`server/modellab/deletion.py`, `components/ConfirmDeletion.tsx`) lists exactly what
   goes, with sizes and what still uses it, and refuses while work runs or a saved record
-  depends on it. Knowledge practice attempts, thinking runs, temporary uploads, embedding
+  depends on it. Knowledge practice attempts, thinking runs, learn-or-look-up comparisons, temporary uploads, embedding
   corpora, MiniLM exports, ONNX comparisons, older development reports and model trees
   use it; Storage lists them under **Other saved records**. Outpost chat and the lab
   folder on a storage location use its page half.
@@ -115,6 +115,8 @@ the owner's Mac, not benchmarks.
   measured ([read the training measurements](read-training-measurements.md#gradients-by-layer-live)).
 - Thinking on and off with `qwen3:0.6b` in Ollama 0.40.16, 6 December 2026
   ([thinking models](concepts/thinking-models.md)).
+- Learn or look up: one comparison of four arms on seven questions with the lab's own small
+  GPTs, 6 December 2026, one CPU thread under load ([learn or look up](concepts/learn-or-look-up.md#one-run-on-this-mac)).
 - The guided experiments' recorded results ([experiments](experiments.md)).
 - Every chat reply's speed is measured live from the server's step times; nothing about
   it is recorded in advance.
@@ -159,13 +161,17 @@ the code and its tests, not seen.
   unavailable even when it is switched on (the field is in a locked file); the page reads
   the true state from its own preparation status. The page writes the 80-character name
   limit and the 1 MiB file limit itself rather than reading them from the server.
+- **Learn or look up on Qwen3-0.6B.** The comparison runs on the lab's own small GPTs.
+  The arms on the float Qwen3-0.6B bundle (base alone, continued pretraining on the
+  notes, with retrieval) are not built: they need the chat-tuning worker, a locked file.
+  The lesson uses its authored notes only, not a person's own notes snapshots.
 - **Deletion, not done yet.** Runs and their snapshots, datasets, tokenisers, n-gram
   models, recorder sessions, knowledge evidence and Delete lab data keep their own
   routes. Agents and workflow runs, notes snapshots, Qwen example sets and preparations,
   and the GPT-2 and Qwen model copies cannot be deleted one at a time (the last three
   need locked files). Downloads, including Hub ones, are removed from Downloads.
-  Storage counts practice attempts and thinking runs twice: in the knowledge row and
-  again under Other saved records.
+  Storage counts practice attempts, thinking runs and learn-or-look-up comparisons twice:
+  in the knowledge row and again under Other saved records.
 - **Private corpora.** The passage list of a private embedding corpus still shows each
   passage's first 200 characters without the agreement; the grading view and a whole
   passage need it. Whether the list should need it too is the owner's decision.

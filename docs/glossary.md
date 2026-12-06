@@ -2925,3 +2925,13 @@ signalling other processes and writing outside the job's own folders. Its manual
 page marks `sandbox-exec` as deprecated. See
 [own chat examples for Qwen](own-qwen-examples.md#what-the-sandbox-does-not-stop).
 Source: the `sandbox-exec(1)` manual page on macOS 15.6.1 (read 6 December 2026).
+
+### Continued pretraining (continued next-token training)
+
+Training an existing model further with the same next-token objective it was first
+trained with, on plain text such as a team's notes, rather than on question-and-answer
+pairs. It changes the weights so the new text becomes more likely; whether the model can
+then answer questions about that text is a separate thing to test. Ovadia and others
+(2023) call this unsupervised fine-tuning when comparing it with retrieval
+([arXiv 2312.05934](https://arxiv.org/abs/2312.05934), read 6 December 2026). See
+[learn or look up](concepts/learn-or-look-up.md).
