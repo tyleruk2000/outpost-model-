@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { appRoutes } from "../../app/routes";
 import type { RunInfo } from "../../api/types";
 import { privateModelConsentScope, runPrivacyWarning } from "../../components/PrivateModelConsent";
@@ -75,6 +75,15 @@ function delayed() {
   const response = new Promise<Route | Response>(done => { resolve = done; });
   return { response, resolve };
 }
+
+// The route's screen and the glossary its terms link to are loaded on demand. Under Vitest
+// each first load transforms and evaluates the module graph in this worker, which took over
+// a second under load: charged to the first test's wait, or, for a load a finished test
+// started, to whichever test the worker was running when it settled. Loading both once here
+// keeps every test's wait for what the screen itself does.
+beforeAll(async () => {
+  await Promise.all([import("./MicroscopeScreen"), import("../guides/guideGlossary")]);
+});
 
 beforeEach(() => fakeEventSource());
 afterEach(() => { clearChatHandoff(); requireAccess(false); vi.restoreAllMocks(); });

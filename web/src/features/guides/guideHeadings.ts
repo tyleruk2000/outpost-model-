@@ -48,6 +48,29 @@ export function guideHeadings(text: string): GuideHeading[] {
   return collectGuideHeadings(parseGuide(text));
 }
 
+// A line that is an ATX heading wherever it stands outside code and HTML blocks.
+const HEADING_LINE = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+// Structure a line-by-line reading would misread: a fence, an HTML block, a setext underline
+// (or "-" break), a reference or footnote definition, or a "#" behind a quote or list marker.
+const OTHER_STRUCTURE = /^ {0,3}(?:```|~~~|<|=+[ \t]*$|-+[ \t]*$|\[[^\]]*\]:)|^(?! {0,3}#{1,6}(?:[ \t]|$))[ \t>*+\-\d.)]*#/m;
+
+/** Whether outlineHeadings can read this document from its heading lines alone. */
+export function headingLinesSuffice(text: string): boolean {
+  return !OTHER_STRUCTURE.test(text);
+}
+
+/**
+ * The same headings as guideHeadings, with the same ids and lines, for a document of plain
+ * headings and prose such as the glossary. Parsing the whole 165 KB glossary took about
+ * 0.2 s on a fast machine and held the page still while the first glossary link was drawn;
+ * parsing its heading lines alone, each on its own line, takes about a tenth of that. A
+ * document with other structure is parsed in full.
+ */
+export function outlineHeadings(text: string): GuideHeading[] {
+  if (!headingLinesSuffice(text)) return guideHeadings(text);
+  return guideHeadings(text.split("\n").map(line => HEADING_LINE.test(line) ? line : "").join("\n"));
+}
+
 // The first line that could end a level-one heading: an ATX "# " line or a setext "===" underline.
 const LEVEL_ONE_LINE = /^ {0,3}(?:#(?:[ \t]|$)|=+[ \t]*$)/m;
 

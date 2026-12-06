@@ -7,7 +7,8 @@ import { explainGuides } from "../../content/explainGuides";
 import { catalogue, findGuide, readerPaths } from "./catalogue";
 import guideGroups from "./guideCatalogue.json";
 import { findSource } from "./guideAssets";
-import { collectGuideHeadings, guideHeadings, guideTitle, parseGuide, type GuideHeading } from "./guideHeadings";
+import { collectGuideHeadings, guideHeadings, guideTitle, headingLinesSuffice, outlineHeadings, parseGuide, type GuideHeading } from "./guideHeadings";
+import glossary from "../../../../docs/glossary.md?raw";
 import { guideForScreen, guideForSettings } from "./guideSlugs";
 import { resolveGuideLink } from "./links";
 
@@ -87,6 +88,31 @@ it("reads a guide's title from its top as a full parse would", () => {
     expect(guideTitle(text), text).toBe(guideHeadings(text).find(heading => heading.level === 1)?.title);
   }
   expect(guideTitle(cases[2] ?? "")).toBe("Real title");
+});
+
+it("reads a document's headings from its heading lines as a full parse would", () => {
+  const cases = [
+    "# Title\n\nText with a #hash.\n\n### Term (alias, other)\n\nMore.\n\n### Term (alias, other)\n",
+    "## `code` and *emphasis* [link](https://example.org)\n\n  ### Indented #\n\n#\n",
+    "Setext title\n===\n\n# Later",
+    "Text\n---\n\n# Later",
+    "```python\n# a comment\n```\n\n## Section",
+    "~~~\n# a comment\n~~~\n\n## Section",
+    "<details>\n\n# Inside HTML\n\n</details>",
+    "> # Quoted title\n\n# Second",
+    "- # Listed title\n1. # Numbered title\n\n# Third",
+    "# [Defined]\n\n[defined]: https://example.org\n",
+    "# Note[^1]\n\n[^1]: A footnote.\n",
+    "####### Seven\n\n#Tight\n\n# Real",
+    "# Windows\r\n\r\nText\r\n\r\n## Lines\r\n",
+    "",
+    glossary,
+  ];
+  for (const text of cases) expect(outlineHeadings(text), text.slice(0, 80)).toEqual(guideHeadings(text));
+  // The glossary, which every screen's glossary links read, takes the quick reading.
+  expect(headingLinesSuffice(glossary)).toBe(true);
+  expect(headingLinesSuffice(cases[0] ?? "")).toBe(true);
+  for (const text of cases.slice(2, 12)) expect(headingLinesSuffice(text), text).toBe(false);
 });
 
 it("bundles every path guideCatalogue.json lists, so no listed guide is silently dropped", () => {
