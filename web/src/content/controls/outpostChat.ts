@@ -106,7 +106,7 @@ export const outpostChatControls = {
     does: "Sends each case's saved request to each ticked model through the local Ollama, model by model (every case to the first model, then every case to the next), keeps the exact request and response bytes, times each reply and grades it with the lab's re-implementation of Outpost's judge where the case has a rule. Needs MODELLAB_OLLAMA_LOCAL_ONLY=1, which is the operator's own statement that their Ollama runs locally, not a check the lab makes.",
     undo: "The comparison stays saved with its evidence until Preview deleting this comparison or a data reset removes it. Stop comparison ends it early and keeps what finished.",
     connectsOut: false,
-    source: "web/src/features/outpostChat/CompareView.tsx Runner; server/modellab/outpost_chat/replay.py OutpostChat.start and _one",
+    source: "web/src/features/outpostChat/CompareView.tsx Runner; server/modellab/outpost_chat/replay.py OutpostChat.start, _one",
   },
   "outpostChat.run.warm_up": {
     kind: "setting",

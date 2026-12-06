@@ -206,7 +206,7 @@
     "recorded": "At 1,500 steps, dropout 0.2 ended with validation loss 1.80 against 2.23 without it. Both reached about 1.80 at their lowest.",
     "where": "docs/experiments.md, the guided-experiment calibration (Tiny preset, built-in sample, character tokeniser, seeds 0 to 2) on a 4-core shared virtual machine, not on this computer: \"Overfitting a tiny dataset\""
    },
-   "source": "server/modellab/model/gpt.py nn.Dropout in CausalSelfAttention, Block and GPT"
+   "source": "server/modellab/model/gpt.py nn.Dropout (in CausalSelfAttention, Block and GPT), CausalSelfAttention, Block, GPT"
   },
   "train.gpt.batch_size": {
    "kind": "setting",
@@ -324,7 +324,7 @@
     "recorded": "Across seeds 0, 1 and 2, Tiny runs ended with validation loss between 1.89 and 1.90. The calibration notes say losses repeat by seed on a CPU with the same PyTorch and thread count.",
     "where": "docs/experiments.md, the guided-experiment calibration (Tiny preset, built-in sample, character tokeniser, seeds 0 to 2) on a 4-core shared virtual machine, not on this computer: \"How the numbers were made\""
    },
-   "source": "server/modellab/training/loop.py prepare_gpt_state, train_gpt (torch.manual_seed); evaluation uses seed + 1"
+   "source": "server/modellab/training/loop.py prepare_gpt_state, train_gpt, evaluate (torch.manual_seed; evaluation uses seed + EVAL_SEED_OFFSET)"
   },
   "train.gpt.sampling": {
    "kind": "setting",

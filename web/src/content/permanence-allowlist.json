@@ -1,0 +1,19 @@
+[
+ { "file": "docs/CURRENT-STATE.md", "contains": "Qwen model copies cannot be deleted one at a time", "why": "deletion_kinds.py registers no kind for Qwen example sets and preparations or the GPT-2 and Qwen model copies. Only Delete lab data removes them." },
+ { "file": "docs/data-pipeline.md", "contains": "mapped file cannot be removed, and the delete fails", "why": "About Windows file mapping, not about a missing button: the deletion is attempted and refused." },
+ { "file": "docs/data-pipeline.md", "contains": "cannot be deleted until it finishes", "why": "A refusal while work runs (deletion_busy), not a missing button." },
+ { "file": "docs/fine-tune-your-model.md", "contains": "Queued or active runs cannot be deleted", "why": "A refusal while a run trains or waits (training/routes.py delete_run), not a missing button." },
+ { "file": "web/src/components/ConfirmDeletion.tsx", "contains": "so this cannot be deleted now", "why": "The preview's refusal while work runs; shown only when the server says so." },
+ { "file": "web/src/components/ConfirmDeletion.tsx", "contains": "Still used by", "why": "The preview's refusal while another record names the item; shown only when the server lists its users." },
+ { "file": "web/src/content/controls/fineTuning.ts", "contains": "There is no button to remove only this copy", "why": "No deletion kind for the admitted GPT-2 copy (deletion_kinds.py). Delete lab data removes it." },
+ { "file": "web/src/content/controls/fineTuning.ts", "contains": "There is no button to remove only this preparation", "why": "No deletion kind for a GPT-2 preparation (deletion_kinds.py). Delete lab data removes it." },
+ { "file": "web/src/content/controls/fineTuning.ts", "contains": "There is no button to remove one file", "why": "No deletion kind for Qwen example files (deletion_kinds.py). Delete lab data removes it." },
+ { "file": "web/src/content/controls/fineTuning.ts", "contains": "There is no button to remove one preparation", "why": "No deletion kind for a Qwen preparation (deletion_kinds.py). Delete lab data removes it." },
+ { "file": "web/src/content/controls/tuning.ts", "contains": "there is no button to remove only it", "why": "No deletion kind for the verified Qwen3-0.6B copy (deletion_kinds.py). Delete lab data removes it." },
+ { "file": "web/src/features/datasets/TemporaryUploads.tsx", "contains": "so it cannot be deleted now", "why": "The refusal shown while a dataset being made uses the upload." },
+ { "file": "web/src/features/knowledge/practice/SavedAttempts.tsx", "contains": "Nothing removes them", "why": "A code comment: nothing removes attempts by itself; the same sentence says each can be deleted here with the shared preview." },
+ { "file": "web/src/features/knowledge/practice/SavedAttempts.tsx", "contains": "Nothing deletes them for you", "why": "Nothing deletes attempts automatically; the list below the sentence has a Delete button for each." },
+ { "file": "web/src/features/runs/DeleteRun.tsx", "contains": "waiting in the queue cannot be deleted", "why": "A refusal while a run trains or waits, not a missing button." },
+ { "file": "web/src/features/storage/SavedRecords.tsx", "contains": "A corpus a run trained on cannot be deleted while that run exists", "why": "The embedding-corpus kind lists the runs that name it as users, and the preview refuses while they exist." },
+ { "file": "web/src/features/storage/SavedRecords.tsx", "contains": "A snapshot a dataset was made from cannot be deleted while that dataset exists", "why": "The notes-snapshot kind lists the dataset made from it as a user, and the preview refuses while it exists." }
+]
