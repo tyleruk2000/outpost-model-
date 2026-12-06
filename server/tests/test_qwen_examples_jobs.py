@@ -146,6 +146,7 @@ def test_body_failure_and_unjustified_completion_both_settle_as_failed(examples)
         assert job.status() == dict(operation_id=job.operation_id, job_id=job.job_id, state='failed',
                                     outcome='failed', preparation_revision=None)
         idle(examples)
+        service.close(timeout=1)
 
 
 def test_cancellation_before_the_lease_is_stopped(examples):

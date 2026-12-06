@@ -8,10 +8,12 @@ is moved, as one directory, to ``data_dir/qwen-prepare-archive``, which the guar
 does not walk and "Delete lab data" removes.
 
 Callers hold the heavy prepare lease, so no ledger writer, launcher or other
-archive runs meanwhile in this process. Order, for one operation:
+archive runs meanwhile in this process, and the job service's folder lock
+(``qwen_jobs.LOCK_NAME``), so no other lab process uses qwen-prepare-work.
+Order, for one operation:
 
 1. Inspect it in place with the guard's own reader; only a settled operation
-   (or, when asked, a queued one that no live job will run) continues.
+   (or, for the job that owns it, its own queued one) continues.
 2. Empty each child's ``input/``, ``model/`` and ``cache/`` (the staged rows, the
    tokeniser copy and the child's caches). The folders themselves stay, so the
    ledger reader's launch-plan checks still hold; ``startup.json`` keeps the
@@ -145,6 +147,8 @@ def archive_operation(data_dir, operation_id, *, allow_queued=False):
         with HeldDirectory(source) as operation:
             identity = stamp(os.fstat(operation.fd))[:2]
             state = admission.inspect_operation(source, _budget())
+            # Queued is only ever archived by the job that owns it (its own
+            # thread, after it failed before a composite); never by a sweep.
             _require(state in SETTLED or (allow_queued and state == 'queued'))
             scrub(operation)
             _require(admission.inspect_operation(source, _budget()) == state)
@@ -171,11 +175,14 @@ def archive_operation(data_dir, operation_id, *, allow_queued=False):
 
 
 def sweep(data_dir, *, live):
-    """Archive every settled operation, and every queued one no live job owns.
+    """Archive every settled operation; never a queued one (fix check B).
 
-    Called under the heavy prepare lease. ``live`` names the operations a job in
-    this process may still run or settle; they are never touched. An operation
-    that does not inspect as settled stays where the guard sees it.
+    Called under the heavy prepare lease by a job service holding the folder
+    lock. ``live`` names the operations a job in this process may still run or
+    settle; they are never touched. A queued operation may belong to a job
+    that has not yet taken its lease (in this or, without the folder lock,
+    another process), so it stays where the guard sees it: queued is a
+    permitted no-owner state. Anything not settled stays too.
     """
     work = Path(os.path.realpath(data_dir)) / admission.ROOT_NAME
     try:
@@ -188,7 +195,7 @@ def sweep(data_dir, *, live):
         if not _uuid(name) or name in live:
             continue
         try:
-            moved.append((name, archive_operation(data_dir, name, allow_queued=True)))
+            moved.append((name, archive_operation(data_dir, name)))
         except ArchiveUnconfirmed:
             raise
         except (OSError, ValueError, KeyError, RuntimeError):
