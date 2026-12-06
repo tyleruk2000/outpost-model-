@@ -7,7 +7,6 @@
 .rec-section, .rec-operation { min-inline-size: 0; display: grid; align-content: start; gap: var(--space-4); padding: var(--space-5);
   border: var(--line-width) solid var(--line-1); background: var(--surface-panel); border-radius: var(--radius-lg); }
 .rec-section .rec-section { padding: var(--space-4); background: var(--surface-page); }
-.rec-section > h2 { color: var(--section-accent); }
 .recorder form, .rec-field, .rec-experiment { display: grid; gap: var(--space-3); }
 .rec-experiment { border-inline-start: var(--focus-width) solid var(--accent); padding-inline-start: var(--space-4); justify-items: start; }
 .recorder h2 { font-size: var(--text-xl); } .recorder h3 { font-size: var(--text-lg); } .recorder h4 { font-size: var(--text-md); }
