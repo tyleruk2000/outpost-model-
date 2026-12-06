@@ -572,7 +572,7 @@ def retire_snapshot(data_dir, approval: Approval):
 def recover(data_dir, *, proof=None) -> str:
     """Settle one exact existing intent under exclusive managed authority.
 
-    Returns "none" when nothing is pending, "settled" when the recorded removal
+    Returns None when nothing is pending, "settled" when the recorded removal
     finished, and "restored" when its file was put back and nothing was removed.
     """
     host = _host(data_dir)
@@ -623,7 +623,7 @@ def _recover_held(host, *, proof=None, complete=True):
     with storage.transfer_lock, host.folder() as catalogue, _control(catalogue) as control:
         found = _read_intent(control)
         if found is None:
-            return "none"
+            return None
         intent, raw = found
         with _target(host, catalogue, intent.approval.source) as target:
             _sync(control)

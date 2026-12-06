@@ -131,7 +131,7 @@ def test_fresh_owner_reconciles_only_its_durable_exact_stage(managed_root, tmp_p
 
 
 @pytest.mark.parametrize("mode", ["local", "named"])
-def test_unsealed_staged_bytes_remain_under_a_fresh_owner(managed_root, tmp_path, monkeypatch, mode):
+def test_unsealed_staged_bytes_are_put_back_under_a_fresh_owner(managed_root, tmp_path, monkeypatch, mode):
     from modellab.training import retention_retire, retention_staging
 
     with example(managed_root, tmp_path, mode) as one:
@@ -149,11 +149,12 @@ def test_unsealed_staged_bytes_remain_under_a_fresh_owner(managed_root, tmp_path
     host = retention_host.elect(managed_root)
     try:
         with host.active():
-            with pytest.raises(LabError):
-                retention_retire.recover(managed_root)
-            assert (stage / "weights").stat().st_ino == one["source"].version[1]
+            # Without a receipt the move cannot be proved for removal, so the exact file goes back.
+            assert retention_retire.recover(managed_root) == "restored"
+            assert one["snapshot"].stat().st_ino == one["source"].version[1]
+            assert not stage.exists()
             assert one["checkpoint"].is_file()
-            assert retention_retire.pending(managed_root, one["source"].run_id)
+            assert not retention_retire.pending(managed_root, one["source"].run_id)
     finally:
         host.close()
 
