@@ -15,6 +15,7 @@ import { countModel } from "./classic-fixture";
 import { exportZip } from "./notes-fixture";
 import { models, seedCaptures } from "./outpost-chat-fixture";
 import { digest, fake } from "./thinking-fixture";
+import { fakeSteps } from "./steps-fixture";
 import * as workflows from "./workflows-fixture";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { overflow, widenText, WIDER } from "./widen-text";
@@ -514,5 +515,21 @@ test("keeps the n-gram set-aside note and the not-available-here state within 39
   await page.goto("/train/chat-tuning");
   await expect(main.getByRole("heading", { name: "Not available on this computer" }).first()).toBeVisible();
   await check("chat tuning not available on this computer");
+  expect(wide).toEqual([]);
+});
+
+test("keeps the worked-steps exercise, its progress and a finished run within 390 px when text is wider", async ({ page }) => {
+  await fakeSteps(page);
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.goto("/knowledge/thinking/steps");
+  await expect(page.getByRole("heading", { name: "Can a small model learn to show its working?", exact: true })).toBeVisible();
+  await check("/knowledge/thinking/steps, nothing trained");
+  await page.getByRole("button", { name: "Train the three models", exact: true }).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Training model 2 of 3" })).toBeVisible();
+  await check("/knowledge/thinking/steps, training");
+  await expect(page.getByRole("table", { name: "What each model wrote", exact: true })).toBeVisible({ timeout: 10_000 });
+  await check("/knowledge/thinking/steps, a finished run");
   expect(wide).toEqual([]);
 });
