@@ -618,6 +618,19 @@ def pending_format(data_dir, run_id) -> str | None:
             return found[0].approval.source.format
 
 
+def pending_source(data_dir, run_id) -> tuple[str, int] | None:
+    """The (format, step) of this run's interrupted removal, or None."""
+    with retention_runtime.source_folder(data_dir) as catalogue:
+        if catalogue is None:
+            return None
+        with storage.transfer_lock, _control(catalogue) as control:
+            found = _read_intent(control)
+            if found is None or found[0].approval.source.run_id != run_id:
+                return None
+            source = found[0].approval.source
+            return source.format, source.step
+
+
 def _recover_held(host, *, proof=None, complete=True):
     """Restore a staged file with no receipt, else (when `complete`) finish the recorded removal."""
     with storage.transfer_lock, host.folder() as catalogue, _control(catalogue) as control:

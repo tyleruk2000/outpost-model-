@@ -1083,7 +1083,14 @@ export interface RunPhaseRow {
   logical_mb_per_s: number | null;
 }
 
-export type RunEvent = RunPhaseRow | RunStepRow | RunEvalRow | RunEmbeddingEvalRow | RunCheckpointEvent | RunSnapshotEvent | RunStatusEvent | RunHardwareRow | RunWarningEvent;
+/** Published by `training/retention_apply.py` `announce` after saved files were removed on confirmation. */
+export interface RunCheckpointRemovedEvent {
+  type: "run.checkpoint_removed";
+  run_id: string;
+  removed: { format: "checkpoint" | "snapshot"; step: number }[];
+}
+
+export type RunEvent = RunPhaseRow | RunStepRow | RunEvalRow | RunEmbeddingEvalRow | RunCheckpointEvent | RunSnapshotEvent | RunStatusEvent | RunHardwareRow | RunWarningEvent | RunCheckpointRemovedEvent;
 export type TokeniserEvent = TokeniserProgressEvent | TokeniserReadyEvent | TokeniserFailedEvent;
 /** Published by `inspect/neurons.py` while a neuron index is scanned (counted in windows). */
 export interface NeuronsProgressEvent {

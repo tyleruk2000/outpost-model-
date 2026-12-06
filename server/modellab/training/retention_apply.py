@@ -7,13 +7,24 @@ observed again, must still be a removal in a fresh plan with the same exact
 version, and is then retired through the durable single-file protocol. The first
 refusal stops the apply: files already removed stay removed, the rest are not removed,
 and the reason is returned. Nothing here runs after a save or at start-up.
+
+Once the storage critical section has ended (`announce`), whatever was removed is
+made unavailable everywhere it could still be remembered: browser receipts and
+leases for exactly those files are revoked, every model kept in memory from the run
+is forgotten (with the debugger, projection, token-frequency and neuron readers'
+hooks), and a `run.checkpoint_removed` event tells open pages.
 """
+import logging
 from dataclasses import dataclass
 
 from modellab import retention_host
 from modellab.errors import LabError
-from modellab.training import retention_confirmation, retention_policy, retention_preview, retention_retire
+from modellab.kinds import registry
+from modellab.training import (retention_browser, retention_confirmation, retention_policy, retention_preview,
+                               retention_retire)
 from modellab.training.checkpoint_retention import Policy, SaveIdentity, plan_retention
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -77,9 +88,28 @@ def _remove_one(host, data_dir, run_id, confirmed, source, digest) -> int:
         return retention_retire._retire(host, catalogue, approval, proof=confirmed.proof)
 
 
+def announce(worker, run_id: str, gone: list[tuple[str, int]]) -> None:
+    """After a committed removal, outside every storage lock: revoke, forget, then tell the browser.
+
+    `gone` lists each removed file as (format, step). Asking for one afterwards
+    finds no file and is refused; nothing here chooses another save instead.
+    """
+    if not gone:
+        return
+    try:
+        retention_browser.invalidate(worker.data_dir, run_id, sources=frozenset(gone))
+        registry.forget_adapters(run_id)
+        worker.bus.publish({"type": "run.checkpoint_removed", "run_id": run_id,
+                            "removed": [{"format": format, "step": step} for format, step in gone]})
+    except Exception:
+        # The files are already gone; a reader that missed this still finds no file.
+        logger.exception("Announcing a saved-file removal for run %s failed", run_id)
+
+
 def apply(worker, run_id: str, token: str) -> Outcome:
     """Consume `token` once and apply exactly its confirmed policy and removals."""
     data_dir = worker.data_dir
+    removed: list[Removed] = []
 
     def execute():
         with retention_confirmation.claim(data_dir, run_id, token) as confirmed:
@@ -90,7 +120,6 @@ def apply(worker, run_id: str, token: str) -> Outcome:
                 raise retention_retire._move_busy()
             with host.folder("runs", run_id) as local:
                 digest = retention_policy.write(local, confirmed.policy, confirmed.observed.policy_sha256)
-            removed: list[Removed] = []
             stopped = None
             for source in confirmed.removals:
                 try:
@@ -100,4 +129,7 @@ def apply(worker, run_id: str, token: str) -> Outcome:
                     break
             return Outcome(confirmed.policy, tuple(removed), confirmed.removals[len(removed):], stopped)
 
-    return worker.storage_operation(run_id, execute)
+    try:
+        return worker.storage_operation(run_id, execute)
+    finally:
+        announce(worker, run_id, [(item.source.format, item.source.step) for item in removed])

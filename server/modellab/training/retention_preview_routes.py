@@ -195,11 +195,16 @@ async def settle(run_id: str, body: SettleRequest, request: Request) -> Settled:
         proof = _proof(request, run_id, body.check)
 
         def recover():
-            if not retention_retire.pending(data_dir, run_id):
+            source = retention_retire.pending_source(data_dir, run_id)
+            if source is None or not retention_retire.pending(data_dir, run_id):
                 raise _nothing_pending()
-            return retention_retire.recover(data_dir, proof=proof)
+            return source, retention_retire.recover(data_dir, proof=proof)
 
-        return worker.storage_operation(run_id, recover)
+        source, outcome = worker.storage_operation(run_id, recover)
+        if outcome == "settled":
+            # Outside the storage critical section, as after an apply.
+            retention_apply.announce(worker, run_id, [source])
+        return outcome
 
     outcome = await run_in_threadpool(finish)
     return Settled(settled=outcome == "settled", restored=outcome == "restored")
