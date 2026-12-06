@@ -19,6 +19,8 @@ export interface CourseProgress {
   steps: Record<string, StepRecord>;
   last: { lesson: string; step: string; at: string } | null;
   updated_at: string | null;
+  /** Set when the saved file could not be read: the course then reads as not started, and the file is kept until the person deletes it. */
+  damaged?: { code: string; message: string; hint: string | null };
 }
 
 export type StepResult = "seen" | "done" | "right" | "wrong";

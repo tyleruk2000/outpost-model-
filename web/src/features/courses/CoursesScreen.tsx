@@ -15,6 +15,15 @@ import { progressQuery, type CourseProgress } from "./api";
 import { continuePlace, courseCounts, lessonDone, lessonHref, reviewSteps } from "./progress";
 import "./courses.css";
 
+/** A course whose saved progress file could not be read: what happened and where to delete it. Its lessons still open. */
+export function DamagedProgress({ progress }: { progress: CourseProgress | undefined }) {
+  if (!progress?.damaged) return null;
+  return <div className="course-damaged" role="status" aria-label="Saved progress could not be read">
+    <p>{progress.damaged.message} Until it is deleted, this course shows no steps done and new answers are not saved.</p>
+    <p><Link to="/storage">Delete it on Storage</Link>, under Other saved records, Course progress, to start the course afresh. Everything the lessons made in the lab stays.</p>
+  </div>;
+}
+
 /** The one link that carries on: start, continue at a step, or (all done) open the course. */
 export function ContinueLink({ course, progress, primary = true }: { course: Course; progress: CourseProgress | undefined; primary?: boolean }) {
   const place = continuePlace(course, progress);
@@ -54,6 +63,7 @@ export function CoursesScreen() {
             <p className="course-card__progress"><span className="num">{counts.lessonsFinished}</span> of <span className="num">{counts.lessons}</span> lessons finished
               {" · "}<span className="num">{counts.stepsDone}</span> of <span className="num">{counts.steps}</span> steps done</p>
             <progress className="course-card__bar" max={counts.steps} value={counts.stepsDone} aria-label={`${course.title}: steps done`} />
+            <DamagedProgress progress={record} />
             <div className="course-card__actions">
               {(started || index > 0) && <ContinueLink course={course} progress={record} primary={false} />}
               <ReviewLink course={course} progress={record} />
@@ -82,6 +92,7 @@ export function CourseScreen() {
     const place = continuePlace(course, record);
     let number = 0;
     body = <>
+      <DamagedProgress progress={record} />
       <div className="course-card__actions">
         <ContinueLink course={course} progress={record} />
         <ReviewLink course={course} progress={record} />

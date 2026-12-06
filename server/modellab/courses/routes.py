@@ -19,7 +19,19 @@ router = APIRouter(prefix="/api/courses")
 def every_course(request: Request) -> dict:
     """Each course's progress, empty for a course never started."""
     data_dir = request.app.state.data_dir
-    return {"courses": {course["id"]: progress.read(data_dir, course["id"]) for course in manifest.courses()}}
+    return {"courses": {course["id"]: _read_or_damaged(data_dir, course["id"]) for course in manifest.courses()}}
+
+
+def _read_or_damaged(data_dir, course_id: str) -> dict:
+    """One course's progress; a file that cannot be read is reported on that course alone
+    (`damaged`, with the way to delete it), so the other courses still open. The file is
+    left as it is: only the person's deletion under Storage removes it."""
+    try:
+        return progress.read(data_dir, course_id)
+    except LabError as error:
+        if error.code != "course_progress_damaged":
+            raise
+        return {**progress.empty(course_id), "damaged": {"code": error.code, "message": error.message, "hint": error.hint}}
 
 
 class StepResult(BaseModel):

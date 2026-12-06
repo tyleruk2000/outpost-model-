@@ -15,6 +15,7 @@ import { COURSES, courseById } from "../../content/courses";
 import { lessonsOf, type Course, type Lesson } from "../../content/courses/types";
 import { followJourney } from "../start/journey";
 import { progressQuery, stepKey, type CourseProgress } from "./api";
+import { DamagedProgress } from "./CoursesScreen";
 import { useCourseLab } from "./labData";
 import { lessonDone, lessonHref, reviewSteps } from "./progress";
 import { StepView } from "./StepView";
@@ -116,6 +117,7 @@ export function LessonScreen() {
   }
   return <Page title={lesson.title} lede={<><Link to={`/courses/${course.id}`}>{course.title}</Link> · <GlossedText text={section.title} terms={COMMON} /> · Lesson {number} of {lessons.length}</>}>
     <div className="course-lesson">
+      <DamagedProgress progress={record} />
       <StepMarks course={course} lesson={lesson} current={end ? "end" : index} progress={record} />
       {body}
     </div>

@@ -481,6 +481,22 @@
   background: var(--surface-panel);
 }
 
+/* Saved progress that could not be read: said in words, with the way to delete it. */
+.course-damaged {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid var(--status-warn);
+  border-radius: var(--radius-md);
+  background: var(--status-warn-wash);
+  overflow-wrap: anywhere;
+}
+
+.course-damaged p {
+  margin: 0;
+}
+
 /* Feedback: a word and a mark that say right or not, then why. Never colour alone. */
 .course-feedback {
   display: flex;

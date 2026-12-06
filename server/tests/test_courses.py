@@ -25,6 +25,15 @@ def _first(kind: str, *, check: str | None = None):
     raise AssertionError(f"no {kind} step" + (f" checked by {check}" if check else ""))
 
 
+def _first_in(course_id: str, kind: str):
+    """The first step of this kind in one course, as (lesson, step)."""
+    for lesson in manifest.course(course_id)["lessons"]:
+        for step in lesson["steps"]:
+            if step["kind"] == kind:
+                return lesson["id"], step["id"]
+    raise AssertionError(f"no {kind} step in {course_id}")
+
+
 def post(lab, course, lesson, step, result, review=False):
     return lab.client.post(f"/api/courses/{course}/steps", json={"lesson": lesson, "step": step, "result": result, "review": review})
 
@@ -214,9 +223,17 @@ def test_a_damaged_progress_file_is_reported_not_overwritten(lab):
     course, lesson, step = _first("choose")
     (lab.data_dir / FOLDER).mkdir(parents=True)
     (lab.data_dir / FOLDER / f"{course}.json").write_text("{not json")
+    # One damaged file must not hide the other courses: the list reads, with this course marked damaged.
     read = lab.client.get("/api/courses/progress")
-    assert read.status_code == 409 and read.json()["error"]["code"] == "course_progress_damaged"
-    assert post(lab, course, lesson, step, "right").status_code == 409
+    assert read.status_code == 200
+    every = read.json()["courses"]
+    assert every[course]["steps"] == {} and every[course]["damaged"]["code"] == "course_progress_damaged"
+    assert every[course]["damaged"]["message"] and every[course]["damaged"]["hint"]
+    others = [c["id"] for c in manifest.courses() if c["id"] != course]
+    assert others and all(every[other].get("damaged") is None and every[other]["steps"] == {} for other in others)
+    assert post(lab, others[0], *_first_in(others[0], "choose"), "right").status_code == 200
+    refused = post(lab, course, lesson, step, "right")
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "course_progress_damaged"
     assert (lab.data_dir / FOLDER / f"{course}.json").read_text() == "{not json"
 
 

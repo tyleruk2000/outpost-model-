@@ -90,6 +90,21 @@ describe("Courses", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 
+  it("names a course whose saved progress is damaged, with the way to delete it, and still opens its lessons", async () => {
+    const damaged = { ...empty(), damaged: { code: "course_progress_damaged", message: "The saved progress of this course could not be read.", hint: "Delete it under Storage." } };
+    lab({}, damaged);
+    for (const path of ["/courses", `/courses/${COURSE}`, `/courses/${COURSE}/text-to-tokens`]) {
+      const router = open(path);
+      const main = await screen.findByRole("main");
+      const notice = await within(main).findByRole("status", { name: "Saved progress could not be read" });
+      expect(notice).toHaveTextContent("The saved progress of this course could not be read.");
+      expect(within(notice).getByRole("link", { name: "Delete it on Storage" })).toHaveAttribute("href", "/storage");
+      if (path.endsWith("text-to-tokens")) expect(within(main).getByRole("heading", { name: FIRST_COURSE.sections[0]!.lessons[0]!.steps[0]!.title })).toBeVisible();
+      router.dispose();
+      document.body.innerHTML = "";
+    }
+  });
+
   it("lists a course's lessons with steps done and continues where the learner left off", async () => {
     const lesson = FIRST_COURSE.sections[0]!.lessons[0]!;
     lab({}, { ...empty(), steps: { [`${lesson.id}/${lesson.steps[0]!.id}`]: { done: true, missed: true, at: AT } },
