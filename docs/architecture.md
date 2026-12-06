@@ -741,3 +741,54 @@ loss and probability observations. The provider retains its checked inputs throu
 parent publication. Slow validation happens outside the job status lock so Stop
 remains responsive. The detailed user flow is in
 [fine-tune a saved model](fine-tune-your-model.md).
+
+## Guarded native children
+
+The GPT-2 product (`examples/standard_tools/gpt2_product/supervision.py`), GPT-2
+tuning (`examples/standard_tools/gpt2_tuning/supervision.py`), chat tuning
+(`tuning/chat_process.py`, with the chat evaluator and the chat device probe built
+on it) and own-Qwen preparation (`examples/standard_tools/qwen_examples/supervision.py`)
+each start their child with the pinned optional interpreter under macOS
+`sandbox-exec`, in a new session, with no inherited environment. The profile text is
+passed inline (`-p`); `profile.sb` in the job folder is a record of it, not what is
+applied. Paths in the profile are written as UTF-8 with only `"` and `\` escaped,
+and a path with a control character is refused before launch. (Until 6 December
+2026 the three older pilots wrote `\uXXXX`, which the profile language reads as a
+plain `u`, so a rule for `…/café` applied to `…/cafu00e9`. Their deny rules name fixed
+ASCII roots and were not affected; only allow rules for non-ASCII paths were.)
+
+Every profile starts from `(allow default)` and adds:
+
+- no network;
+- no file reads under `/Users`, `/Volumes`, `/private/var/root`,
+  `/private/var/folders` and `/private/tmp`, except the job folder, the named source
+  files or folders and the interpreter's folders;
+- writes only to the job's `output/` and `cache/` folders and `/dev/null`.
+
+The GPT-2 product, the chat device probe and own-Qwen preparation also allow exec
+only of the interpreter's files (the venv link, the binary it resolves to and a
+framework build's `Python.app` binary; the device probe also `/usr/sbin/sysctl`,
+which it runs to read the CPU name), and signals only to the child itself. A real
+child of each was shown to run under these rules. The chat tuning worker, the chat
+evaluator and GPT-2 tuning do not have them yet: their real children need a Qwen
+bundle or the authored GPT-2 fixture, so the rules were not shown to hold for them,
+and under their profile a child can still run other programs and signal other
+processes of the same user.
+
+What every profile still allows: creating processes (`fork`), Mach and XPC lookups
+(so a child can reach launchd and other system services), reading files outside the
+protected roots (for example `/etc`, `/Library` and `/System`), and running code that
+is not hash-pinned (the venv's site-packages, including `.pyc` and `.pth` files, and
+the standard library).
+
+Teardown, in all four: the parent observes the child's exit with
+`waitid(…, WEXITED | WNOWAIT)`, which does not collect it, so its process ID and
+group ID stay reserved. On every path, including a clean close, it then sends
+SIGKILL to the child's process group and to every descendant the watchdog has
+recorded (each sample, every 125 ms, records the process ID and start time of
+every descendant), and collects the child only once none of them is alive; if that
+cannot be confirmed within two seconds the job is reported as unconfirmed and keeps
+its custody. A grandchild that calls `setsid()` leaves the group: it is killed only
+if a watchdog sample saw it before the child exited. One that is started and leaves
+the group between two samples survives the job. It keeps the inherited native lock
+if it was passed one and did not close it, which stops the next native job from starting.
