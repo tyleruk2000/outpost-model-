@@ -1,4 +1,4 @@
-"""Trusted own-examples executable for the preparation and training roles;
+"""Trusted own-examples executable for the preparation, training and held-back evaluation roles;
 launch/source authority belongs to the parent.
 
 Startup is one bounded inherited readonly descriptor, never an HTTP-selected
@@ -134,6 +134,28 @@ class PreparationBackend:
         return self._publish('close.json',{'status':'closed'})
 
 
+def evaluation_worker(owned,manifest):
+    """An arm of the held-back comparison: the staged held-back rows, identity and (tuned) save."""
+    from qwen_examples.evaluate import EvaluationBackend,EvaluationWorker
+    receipt_raw=owned.read_input('receipt.json',262144);rows_raw=owned.read_input('rows.json',MAX_COMBINED_BYTES)
+    identity_raw=owned.read_input('identity.json',65536)
+    receipt=validate_input_receipt(strict_json(receipt_raw));rows=strict_json(rows_raw)
+    identity=validate_identity(strict_json(identity_raw))
+    _require(receipt['operation_id']==manifest['operation_id'] and receipt['group']=='heldout'
+             and receipt['input_bytes']==len(rows_raw)
+             and receipt['input_sha256']==hashlib.sha256(rows_raw).hexdigest())
+    adapter=None
+    if manifest['role']=='evaluate-tuned':
+        described=strict_json(owned.read_input('adapter.json',4096))
+        _require(type(described) is dict and set(described)=={'step','sha256'} and described['step'] in (0,1,4,8,12))
+        raw=owned.read_input('adapter.safetensors',16*1024*1024)
+        _require(hashlib.sha256(raw).hexdigest()==described['sha256'])
+        adapter=(raw,described['sha256'],described['step'])
+    backend=EvaluationBackend(owned,manifest['role'],receipt,identity,rows,adapter,probe=lambda:guard_probe(owned))
+    return EvaluationWorker(backend,rows,manifest['operation_id'],receipt['input_sha256'],digest(identity),
+                            identity['preparation_revision'])
+
+
 def main(argv=None,*,stdin=None,stdout=None):
     argv=sys.argv[1:] if argv is None else argv
     stdin=sys.stdin.buffer if stdin is None else stdin
@@ -143,7 +165,9 @@ def main(argv=None,*,stdin=None,stdout=None):
         _require(len(argv)==1 and type(argv[0]) is str and argv[0].isascii() and argv[0].isdigit())
         manifest=read_startup(int(argv[0]))
         owned=OwnedIO(manifest,Path.cwd())
-        if manifest['role']=='train':
+        if manifest['role'] in ('evaluate-base','evaluate-tuned'):
+            worker=evaluation_worker(owned,manifest)
+        elif manifest['role']=='train':
             receipt,rows,identity=validate_training_inputs(owned.read_input('receipt.json',262144),
                 owned.read_input('rows.json',MAX_COMBINED_BYTES),owned.read_input('identity.json',65536),
                 manifest['operation_id'])

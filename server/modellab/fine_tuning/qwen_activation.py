@@ -14,7 +14,9 @@ owner turns it on, and then only in a separate disposable practice lab:
 
 The same switch and practice lab also allow own-example training
 (``qwen_training``): one more sandboxed child that runs the chat lesson's
-recipe on a completed preparation's train rows.
+recipe on a completed preparation's train rows; and the held-back comparison
+(``qwen_evaluation``): two more, the base alone and the base with a run's
+adapter, answering the same held-back rows.
 
 Every other case is a truthful unavailable state with its reasons; the
 examples import and the template preview work everywhere, because they read
@@ -102,6 +104,7 @@ class QwenPreparation:
     runtime: object = None
     asset_data_dir: Path | None = None
     training: object = None
+    evaluation: object = None
 
     def model_ready(self):
         from modellab.tuning.chat_assets import read_receipt
@@ -128,10 +131,15 @@ class QwenPreparation:
     def close(self):
         jobs, self.jobs = self.jobs, None
         training, self.training = self.training, None
+        evaluation, self.evaluation = self.evaluation, None
         try:
             try:
-                if training is not None:
-                    training.close()
+                try:
+                    if evaluation is not None:
+                        evaluation.close()
+                finally:
+                    if training is not None:
+                        training.close()
             finally:
                 if jobs is not None:
                     jobs.close()
@@ -196,8 +204,8 @@ def open_service(data_dir, worker, examples, *, network=None, host=None, flag=No
         acceptance = open_acceptance(data_dir, identity)
     except (OSError, ValueError):
         return QwenPreparation(data_dir, True, ('acceptance_changed',))
-    from . import qwen_training
-    jobs = training = None
+    from . import qwen_evaluation, qwen_training
+    jobs = training = evaluation = None
     try:
         jobs = PreparationJobs(worker, examples, identity=identity, host=host,
                                body=preparation_body(data_dir, acceptance, runtime, asset_data_dir=asset_data_dir))
@@ -206,17 +214,24 @@ def open_service(data_dir, worker, examples, *, network=None, host=None, flag=No
                                    clock_seconds=qwen_training.CLOCK_SECONDS,
                                    body=qwen_training.training_body(data_dir, acceptance, runtime,
                                                                     asset_data_dir=asset_data_dir))
+        evaluation = PreparationJobs(worker, examples, identity=identity, host=host, kind=qwen_evaluation.KIND,
+                                     request_inputs=qwen_evaluation.request_inputs(data_dir, identity),
+                                     clock_seconds=qwen_evaluation.CLOCK_SECONDS,
+                                     body=qwen_evaluation.evaluation_body(data_dir, acceptance, runtime,
+                                                                          asset_data_dir=asset_data_dir))
     except PreparationFolderBusy:
-        if jobs is not None:
-            jobs.close()
+        for opened in (training, jobs):
+            if opened is not None:
+                opened.close()
         acceptance.close()
         return QwenPreparation(data_dir, True, ('folder_busy',))
     except BaseException:
-        if jobs is not None:
-            jobs.close()
+        for opened in (training, jobs):
+            if opened is not None:
+                opened.close()
         acceptance.close()
         raise
-    return QwenPreparation(data_dir, True, (), jobs, acceptance, runtime, asset_data_dir, training)
+    return QwenPreparation(data_dir, True, (), jobs, acceptance, runtime, asset_data_dir, training, evaluation)
 
 
 def create(parent):

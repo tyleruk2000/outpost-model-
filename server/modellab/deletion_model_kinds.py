@@ -328,6 +328,11 @@ def _qwen_copy_users(data_dir: Path, revision: str) -> tuple[str, ...]:
                 users.append(f"{words} {record_id[:8]} (its record could not be read)")
             elif _dig(record, "identity", "asset_revision") == revision:
                 users.append(f"{words} {record_id[:8]}")
+    for record_id, record in _own_records(data_dir, "qwen-evaluations"):
+        if record is None:
+            users.append(f"own-examples comparison {record_id[:8]} (its record could not be read)")
+        elif _dig(record, "run_identity", "asset_revision") == revision:
+            users.append(f"own-examples comparison {record_id[:8]}")
     return tuple(users)
 
 
@@ -400,6 +405,21 @@ def _preparation_users(data_dir: Path, operation_id: str) -> tuple[str, ...]:
             users.append(f"own-examples training run {run_id[:8]} (its record could not be read)")
         elif _dig(record, "preparation_id") == operation_id:
             users.append(f"own-examples training run {run_id[:8]}")
+    for evaluation_id, record in _own_records(data_dir, "qwen-evaluations"):
+        if record is None:
+            users.append(f"own-examples comparison {evaluation_id[:8]} (its record could not be read)")
+        elif _dig(record, "preparation_id") == operation_id:
+            users.append(f"own-examples comparison {evaluation_id[:8]}")
+    return tuple(users)
+
+
+def _training_users(data_dir: Path, operation_id: str) -> tuple[str, ...]:
+    users = []
+    for evaluation_id, record in _own_records(data_dir, "qwen-evaluations"):
+        if record is None:
+            users.append(f"own-examples comparison {evaluation_id[:8]} (its record could not be read)")
+        elif _dig(record, "training_run_id") == operation_id:
+            users.append(f"own-examples comparison {evaluation_id[:8]}")
     return tuple(users)
 
 
@@ -414,7 +434,14 @@ def _qwen_training_listing(state, operation_id: str) -> list[Item]:
     from modellab.fine_tuning.qwen_store import TRAINING
 
     return _own_listing(state, operation_id, root=TRAINING.root, ledgers=TRAINING.ledgers,
-                        noun="own-examples training run", users=lambda data_dir, operation_id: ())
+                        noun="own-examples training run", users=_training_users)
+
+
+def _qwen_evaluation_listing(state, operation_id: str) -> list[Item]:
+    from modellab.fine_tuning.qwen_evaluation import EVALUATIONS
+
+    return _own_listing(state, operation_id, root=EVALUATIONS.root, ledgers=EVALUATIONS.ledgers,
+                        noun="own-examples comparison", users=lambda data_dir, operation_id: ())
 
 
 def _own_lock(state, operation_id: str):
@@ -434,3 +461,6 @@ register(Kind("qwen-preparation", "own-examples preparation", _qwen_preparation_
 register(Kind("qwen-training-run", "own-examples training run", _qwen_training_listing, working=_model_work,
               lock=_own_lock, catalogue=_own_catalogue(_qwen_training_listing, "qwen-training-runs"),
               staging=(("qwen-training-runs",), ("qwen-train-archive",), ("qwen-train-work",))))
+register(Kind("qwen-evaluation", "own-examples comparison", _qwen_evaluation_listing, working=_model_work,
+              lock=_own_lock, catalogue=_own_catalogue(_qwen_evaluation_listing, "qwen-evaluations"),
+              staging=(("qwen-evaluations",), ("qwen-evaluate-archive",), ("qwen-evaluate-work",))))

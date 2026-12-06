@@ -64,6 +64,7 @@ CHILD_SOURCES = (
     'examples/standard_tools/qwen_examples/checkpoint.py',
     'examples/standard_tools/qwen_examples/common.py',
     'examples/standard_tools/qwen_examples/entrypoint.py',
+    'examples/standard_tools/qwen_examples/evaluate.py',
     'examples/standard_tools/qwen_examples/identity.py',
     'examples/standard_tools/qwen_examples/owned_io.py',
     'examples/standard_tools/qwen_examples/prepare.py',

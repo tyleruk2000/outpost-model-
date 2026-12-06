@@ -52,6 +52,8 @@
   "/api/experiments/{experiment_id}",
   "/api/fine-tuning/gpt2/jobs/{job_id}",
   "/api/fine-tuning/gpt2/sources",
+  "/api/fine-tuning/qwen/evaluations",
+  "/api/fine-tuning/qwen/evaluations/{operation_id}",
   "/api/fine-tuning/qwen/examples",
   "/api/fine-tuning/qwen/preparation",
   "/api/fine-tuning/qwen/preparation/{operation_id}",

@@ -17,7 +17,7 @@ from pathlib import Path
 import stat
 from modellab.downloads.safefs import Folder
 from .common import MAX_PREPARED_BYTES, MAX_COMBINED_BYTES, canonical
-from .protocol import operation, sha
+from .protocol import MAX_CASES, operation, sha
 
 TOKENISER_FILES = frozenset(('LICENSE','README.md','config.json','generation_config.json',
                             'merges.txt','tokenizer.json','tokenizer_config.json','vocab.json'))
@@ -27,14 +27,17 @@ WEIGHTS_BYTES = 2 * 1024 * 1024 * 1024
 SAVES = (0, 1, 4, 8, 12)
 MAX_STATE_BYTES = 16 * 1024 * 1024
 PREPARE_ROLES = ('prepare-train', 'prepare-heldout')
+EVALUATE_ROLES = ('evaluate-base', 'evaluate-tuned')
 
 
 def role_files(role):
     """(input names, model names) staged for a role."""
     if role in PREPARE_ROLES:
         return INPUT_FILES, TOKENISER_FILES
-    if role == 'train':
+    if role == 'train' or role == 'evaluate-base':
         return INPUT_FILES | {'identity.json'}, TOKENISER_FILES | {WEIGHTS}
+    if role == 'evaluate-tuned':
+        return INPUT_FILES | {'identity.json', 'adapter.json', 'adapter.safetensors'}, TOKENISER_FILES | {WEIGHTS}
     raise ValueError('invalid_owned_preparation_io')
 
 
@@ -47,6 +50,10 @@ def output_limits(role):
         limits.update({f'update-{i}.json': 262144 for i in range(1, 13)})
         limits.update({f'step-{s}.safetensors': MAX_STATE_BYTES for s in SAVES})
         return limits, len(SAVES) * MAX_STATE_BYTES + 14 * 262144
+    if role in EVALUATE_ROLES:
+        limits = {'open.json': 262144, 'close.json': 262144}
+        limits.update({f'case-{i}.json': 262144 for i in range(MAX_CASES)})
+        return limits, 64 * 1024 * 1024
     raise ValueError('invalid_owned_preparation_io')
 
 
@@ -88,7 +95,7 @@ class OwnedIO:
         try:
             _require(type(manifest) is dict and set(manifest)=={'version','role','operation_id','fds','directories','files'})
             _require(type(manifest['version']) is int and manifest['version']==1
-                     and type(manifest['role']) is str and manifest['role'] in (*PREPARE_ROLES,'train')
+                     and type(manifest['role']) is str and manifest['role'] in (*PREPARE_ROLES,'train',*EVALUATE_ROLES)
                      and operation(manifest['operation_id']))
             self.role=manifest['role'];inputs,models=role_files(self.role)
             fds=manifest['fds'];directories=manifest['directories'];files=manifest['files']

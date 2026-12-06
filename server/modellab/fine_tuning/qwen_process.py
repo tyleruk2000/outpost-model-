@@ -50,6 +50,7 @@ class NativeOwner:
         self.execution=None;self.files=None;self.backend=None;self.backend_type=None
         self.closed=False;self.failed=False;self.output_sha256=None;self.commands_completed=False
         self.observe=None
+        self.budget=600.0
         try:
             require(type(child) is ChildOwner and type(execution) is CheckedExecution and type(files) is PreparationFiles)
             require(child.native_owners==(self,) and child.files==(files,) and execution.binding is child.parent.binding)
@@ -131,6 +132,7 @@ class NativeOwner:
 
     def _run(self):
         if self.child.role=='train':return self._train()
+        if self.child.role in ('evaluate-base','evaluate-tuned'):return self._evaluate()
         require(self.initialised and not self.commands_completed and not self.closed)
         self.check();group='train' if self.child.role=='prepare-train' else 'heldout'
         rows=partition_inputs(self.child.parent.binding.examples.document.rows)[group]
@@ -208,6 +210,51 @@ class NativeOwner:
         self.check();self.commands_completed=True;self.output_sha256=hashlib.sha256(close_raw).hexdigest()
         return dict(stopped=stopped,updates=updates,saves=saves,open=open_record,close=close_record,
                     identity=identity)
+
+
+    def _evaluate(self):
+        """Open, then one ``generate`` per held-back row in order, then close.
+
+        ``observe(case)`` gets each row's published record and returns True to
+        stop asking: the remaining rows are left unattempted, the replies made
+        so far stay, and the child is closed normally. ``budget`` (seconds,
+        counted from open) does the same when the arm's time is used up.
+        """
+        import time
+        require(self.initialised and not self.commands_completed and not self.closed)
+        self.check()
+        identity_raw=self.files.read_input('identity.json',65536)
+        identity=json.loads(identity_raw);require(canonical(identity)==identity_raw)
+        receipt=json.loads(self.files.read_input('receipt.json',262144))
+        rows_digest=hashlib.sha256(self.files.read_input('rows.json',16*1024*1024)).hexdigest()
+        require(receipt['input_sha256']==rows_digest and receipt['group']=='heldout')
+        ids=[row['id'] for row in receipt['rows']]
+        require(0<len(ids)<=125)
+        op=self.child.parent.operation
+        opened=self.backend.command('open',dict(operation_id=op['operation_id'],input_sha256=rows_digest,
+            preparation_revision=identity['preparation_revision'],identity_sha256=digest(identity)))
+        open_record=json.loads(self._checked_output('open.json',opened,262144))
+        require(open_record.get('role')==self.child.role and open_record.get('rows')==len(ids))
+        started=time.monotonic();cases=[];ended=None
+        for index,row_id in enumerate(ids):
+            self.check()
+            if self.observe is not None and self.observe(None) is True:
+                ended='stopped';break
+            if time.monotonic()-started>self.budget:
+                ended='time_budget';break
+            reply=self.backend.command('generate',{'index':index})
+            require(reply['index']==index)
+            case=json.loads(self._checked_output(f'case-{index}.json',reply,262144))
+            require(type(case) is dict and case.get('index')==index and case.get('id')==row_id)
+            cases.append(dict(case,sha256=reply['sha256']))
+            if self.observe is not None:self.observe(case)
+        closed=self.backend.command('close',{})
+        close_raw=self._checked_output('close.json',closed,262144)
+        close_record=json.loads(close_raw)
+        require(close_record.get('status')=='closed'
+                and close_record.get('frozen_parameters_digest')==open_record['frozen_parameters_digest'])
+        self.check();self.commands_completed=True;self.output_sha256=hashlib.sha256(close_raw).hexdigest()
+        return dict(open=open_record,cases=cases,close=close_record,ended=ended,expected=ids)
 
 
 def open_preparation(child,execution,files):

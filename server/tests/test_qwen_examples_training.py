@@ -20,12 +20,15 @@ OP = '12345678-1234-4234-8234-123456789abc'
 
 def test_parent_and_child_agree_on_each_roles_files():
     from qwen_examples import owned_io
-    for role in ('prepare-train', 'prepare-heldout', 'train'):
+    for role in ('prepare-train', 'prepare-heldout', 'train', 'evaluate-base', 'evaluate-tuned'):
         assert qwen_files.role_files(role) == owned_io.role_files(role)
         assert qwen_files.output_limits(role) == owned_io.output_limits(role)
     for module in (qwen_files, owned_io):
         with pytest.raises(ValueError):
-            module.role_files('evaluate-base')
+            module.role_files('evaluate-other')
+    # Only the tuned arm of the held-back comparison receives a save.
+    assert 'adapter.safetensors' in qwen_files.role_files('evaluate-tuned')[0]
+    assert 'adapter.safetensors' not in qwen_files.role_files('evaluate-base')[0]
     # Preparation never receives the weights; training does.
     assert 'model.safetensors' not in qwen_files.role_files('prepare-train')[1]
     assert 'model.safetensors' in qwen_files.role_files('train')[1]

@@ -25,12 +25,17 @@ SAVES=(0,1,4,8,12)
 MAX_STATE_BYTES=16*1024*1024
 MAX_PREPARED_BYTES=8*1024*1024
 PREPARE_ROLES=('prepare-train','prepare-heldout')
+EVALUATE_ROLES=('evaluate-base','evaluate-tuned')
+# Probe, open, one generate per row and close within the frame sequence limit of 128.
+MAX_CASES=125
 
 
 def role_files(role):
     """(input names, model names) staged for a role; the child's owned_io mirrors this."""
     if role in PREPARE_ROLES:return INPUT_FILES,TOKENISER_FILES
-    if role=='train':return INPUT_FILES|{'identity.json'},TOKENISER_FILES|{WEIGHTS}
+    if role in ('train','evaluate-base'):return INPUT_FILES|{'identity.json'},TOKENISER_FILES|{WEIGHTS}
+    if role=='evaluate-tuned':
+        return INPUT_FILES|{'identity.json','adapter.json','adapter.safetensors'},TOKENISER_FILES|{WEIGHTS}
     raise ValueError('invalid_preparation_files')
 
 
@@ -42,6 +47,10 @@ def output_limits(role):
         limits.update({f'update-{i}.json':262144 for i in range(1,13)})
         limits.update({f'step-{s}.safetensors':MAX_STATE_BYTES for s in SAVES})
         return limits,len(SAVES)*MAX_STATE_BYTES+14*262144
+    if role in EVALUATE_ROLES:
+        limits={'open.json':262144,'close.json':262144}
+        limits.update({f'case-{i}.json':262144 for i in range(MAX_CASES)})
+        return limits,64*1024*1024
     raise ValueError('invalid_preparation_files')
 
 
@@ -61,7 +70,7 @@ class PreparationFiles:
     def __init__(self,job_path,role,operation_id,check_stop):
         self.folders={};self.pins={};self.startup_fd=None;self.closed=False;self.cleanup_failed=False;self.check_stop=check_stop
         try:
-            _require(type(role) is str and role in (*PREPARE_ROLES,'train') and type(operation_id) is str
+            _require(type(role) is str and role in (*PREPARE_ROLES,'train',*EVALUATE_ROLES) and type(operation_id) is str
                      and str(UUID(operation_id))==operation_id and callable(check_stop))
             self.path=Path(job_path);self.role=role;inputs,models=role_files(role)
             for name in ('job','input','output','model'):
