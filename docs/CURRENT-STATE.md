@@ -1,6 +1,6 @@
 # Current state of the lab
 
-Where Model lab stands on 6 December 2026: what works, what has been measured, what
+Where Model lab stands on 7 December 2026: what works, what has been measured, what
 needs files or programs the lab does not ship with, and what is left. The
 [README](../README.md) describes each screen; the [learning path](learning-path.md)
 orders the ideas.
@@ -33,6 +33,15 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   kind of model file: [which tool runs which model](which-tool-runs-which-model.md).
 - **Search.** Embeddings (a scratch encoder trained from nothing) and the Knowledge-base
   lab with word search, the scratch encoder and the lab's own GPT as the answer model.
+- **Worked steps.** Knowledge-base lab → Thinking → **Can a small model learn to show
+  its working?** (`/knowledge/thinking/steps`) trains the Tiny GPT on the CPU from the
+  same sums written three ways (answer only, worked steps, and dots of the same length as
+  a control) with the same token budget, and checks each on 200 held-back problems. The
+  recorded result (4,000 updates, seeds 0 to 2, 8 threads) is 200 of 200 for worked
+  steps, 146, 196 and 189 for answer only, and 6, 0 and 7 for dots; a run in the lab
+  uses its own thread count, which changes the numbers, and the screen says so
+  ([thinking models](concepts/thinking-models.md)). The header's "No run training" does
+  not count this exercise's training.
 - **Agents.** The Agents lab opens saved runs and their evidence without anything
   extra; new runs need Ollama (below). Its **Workflows** tab runs the workflow patterns
   (prompt chaining with gates, routing, parallel sections and votes, evaluator and
@@ -40,11 +49,15 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   Its **Durable steps** lesson runs the prompt chain with a journal saved after every
   model call and a write to the run's notes: interrupt it at a chosen point, resume it
   with or without the journal, and see which calls were replayed and whether the write
-  happened once. Its **Browser agent** tab gives a goal on a small authored shop and
+  happened once; a run a stopped lab left saved as running is shown as left running, in
+  the list and on its page, and can be resumed. Its **Browser agent** tab gives a goal on a small authored shop and
   shows the page as the model reads it, each action with the host's verdict, the approval
   point before an order, and the outcome checked on the shop's own state; the browser is
   simulated over authored pages, with no network, and a fixed script runs without a model
-  ([browser agents](concepts/browser-agents.md)). Three guides go with it: [agentic workflows](concepts/agentic-workflows.md),
+  ([browser agents](concepts/browser-agents.md)). In 30 real runs of `qwen3:0.6b` and
+  `qwen3:1.7b` on the injected task none followed the injected instruction; the guide says
+  this does not show that the models resist injection. Any saved run, of any tab, can be deleted beside
+  it after a preview. Three guides go with it: [agentic workflows](concepts/agentic-workflows.md),
   [designing an agentic workload](concepts/designing-an-agentic-workload.md) and
   [what runs this in real work](concepts/what-runs-this-in-real-work.md).
 - **A pipeline as a graph.** [The Airflow example](airflow-pipeline.md)
@@ -68,10 +81,14 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
 - **Delete one thing at a time.** A shared preview-then-confirm deletion
   (`server/modellab/deletion.py`, `components/ConfirmDeletion.tsx`) lists exactly what
   goes, with sizes and what still uses it, and refuses while work runs or a saved record
-  depends on it. Knowledge practice attempts, thinking runs, temporary uploads, embedding
-  corpora, MiniLM exports, ONNX comparisons, older development reports and model trees
-  use it; Storage lists them under **Other saved records**. Outpost chat and the lab
-  folder on a storage location use its page half.
+  depends on it. Knowledge practice attempts, thinking runs, worked-steps runs, temporary
+  uploads, embedding corpora, MiniLM exports, ONNX comparisons, older development
+  reports, model trees and notes snapshots use it, and Storage lists them under **Other
+  saved records**; so do one agents lab run (beside the run), saved n-gram models,
+  tokenisers and datasets. Datasets, tokenisers and n-gram models have no other way to
+  be deleted: their older direct `DELETE` routes, which skipped the preview, were
+  removed on 7 December. Outpost chat and the lab folder on a storage location use its
+  page half.
 - **A Hugging Face dataset from Downloads.** **Downloads and tasks** plans one split of a
   Hub dataset (its Parquet files, each with its size and published SHA-256, the licence,
   the total, and whether it fits) and starts the downloads only if the total is still the
@@ -82,6 +99,10 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   a separate practice lab the owner makes and switches on
   (`MODELLAB_QWEN_PREPARATION=1`); everywhere else the page lists the reasons. Training
   on them is not built ([own chat examples for Qwen](own-qwen-examples.md)).
+- **A tuned chat model, merged.** `examples/standard_tools/chat_export/merge.py`, outside
+  the app, merges a saved chat-tuning adapter into a full FP32 copy of Qwen3-0.6B, with
+  the tokeniser and licence, and checks it against the unmerged adapter within tolerances
+  stated before the run ([export for Ollama](export-for-ollama.md#use-a-tuned-chat-model-in-ollama)).
 - **Every environment variable.** [Environment variables](environment-variables.md),
   generated from the code; a test fails when it is out of date.
 - **One set of limits.** `GET /api/limits` reports every sampling and text limit the
@@ -119,6 +140,14 @@ the owner's Mac, not benchmarks.
   measured ([read the training measurements](read-training-measurements.md#gradients-by-layer-live)).
 - Thinking on and off with `qwen3:0.6b` in Ollama 0.40.16, 6 December 2026
   ([thinking models](concepts/thinking-models.md)).
+- The worked-steps exercise's recorded result, above, and its one-thread and 8-thread
+  repeats ([thinking models](concepts/thinking-models.md)).
+- The browser agent with `qwen3:0.6b` and `qwen3:1.7b` in Ollama 0.40.16 and the fixed
+  script, 6 December 2026 ([browser agents](concepts/browser-agents.md)).
+- Merging a tuned Qwen3-0.6B adapter into a full FP32 copy, on the CPU: largest
+  difference from the unmerged adapter 1.86e-4, the top token unchanged at all 338
+  positions, about 23 to 32 seconds and up to 5.3 GB
+  ([export for Ollama](export-for-ollama.md#step-one-a-merged-copy-of-the-tuned-chat-model)).
 - The guided experiments' recorded results ([experiments](experiments.md)).
 - Every chat reply's speed is measured live from the server's step times; nothing about
   it is recorded in advance.
@@ -163,12 +192,22 @@ the code and its tests, not seen.
   unavailable even when it is switched on (the field is in a locked file); the page reads
   the true state from its own preparation status. The page writes the 80-character name
   limit and the 1 MiB file limit itself rather than reading them from the server.
+  Training needs locked files changed (a `train` role in `qwen_launch.py` and
+  `qwen_constructor.py`, typed own-example inputs in `training/worker.py`, own runs
+  counted by `chat_ownership.py`'s prior-job check), then GPT-2 acceptance taken again;
+  the unlocked trainer in `examples/standard_tools/qwen_examples/` has no entry point.
+- **Exporting a tuned chat model to Ollama.** Only the merge (above) is built. Converting
+  to GGUF, the reference check and importing into an isolated Ollama are not: the
+  converter (llama.cpp's `convert_hf_to_gguf.py`), `gguf` 0.19.0 and `llama-cpp-python`
+  0.3.38 are not installed and need the owner's approval. The isolated-Ollama procedure
+  is written in the guide but was not run.
 - **Deletion, not done yet.** A confirmed removal cut short is finished at the next
   preview (`deletion.sweep`). Now on the shared preview and confirmation: one agents lab
   run of any kind (kept while its batch goes, or while a durable copy names it), one
   notes snapshot (with only the page text no other snapshot keeps; kept while a dataset
-  names it), n-gram models, tokenisers and datasets (each with its earlier refusals; the
-  older `DELETE` routes still work). Still on their own routes: runs and their
+  names it), n-gram models, tokenisers and datasets (each with its earlier refusals, now
+  as `deletion_busy` or `deletion_in_use`; their direct `DELETE` routes were removed on
+  7 December). Still on their own routes: runs and their
   snapshots, recorder sessions and knowledge evidence. Delete lab data and retention
   keep their own protocols on purpose. Qwen example sets and preparations and the GPT-2
   and Qwen model copies cannot be deleted one at a time (they need locked files).
@@ -179,13 +218,16 @@ the code and its tests, not seen.
 - **Long pages.** Fixed 7 December: the Microscope folds playback and the save's file
   details behind one button when opened from the menu, and explains Learn, Explore and
   Inspect beside their buttons; Explore's odds bars start at about 816 px at 1440 x 900;
-  on a phone the run page's loss chart starts at about 778 px of 844
-  (`e2e/first-screen.spec.ts`).
+  on a phone the run page's loss chart starts at about 778 px of 844; at 1440 x 900 the
+  selected step's links, Open model diagram among them, come before the loss chart, at
+  about 570 px (`e2e/first-screen.spec.ts`).
 - **Local GPT-2 fine-tuning.** Its source identity changed this week, so its acceptance
   must be re-run on disposable data and reviewed; the owner then activates it.
 - **The container image** (`lab-9bu`) and sandbox file writes (`lab-hk`).
 - **The next projects**, in the owner's order: Outpost chat through the lab, notes
-  against retrieval and Hub models. The browser agent is built as a simulated browser over
+  against retrieval and Hub models. Notes against retrieval (learn the notes or look them
+  up) is on its own branch and not merged: its review found that its result depends on
+  the thread count, and its Qwen arms are not built. The browser agent is built as a simulated browser over
   authored pages; a real browser (Playwright, a new download) and any public-internet task
   are not built. Built and merged on 6 December:
   more data sources (Parquet and JSON tables, Notion export snapshots, the One format
@@ -199,7 +241,9 @@ the code and its tests, not seen.
   form's terms; the Evaluate table at 390 px. Numbering: layers, blocks, heads, neurons, token
   positions and batch rows count from 0 on every screen through one helper
   (`partNumbers.ts`, DESIGN.md); runs' saved gradients-by-layer labels (`block 1` for
-  `blocks.0`) are kept on disk and converted when drawn.
+  `blocks.0`) are kept on disk and converted when drawn. The browser agent's actions and a
+  page's element numbers (`[3]`) are things in order and labels, not parts of a model,
+  and count from 1.
 - **Not seen in a browser by anyone this week:** loading states (too quick to catch),
   the access page in network mode, anything needing Ollama, Docker, MiniLM, Qwen or
   GPT-2 files, and a download in progress.

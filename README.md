@@ -1089,13 +1089,13 @@ and portable dataset export.
 | [Model microscope](http://127.0.0.1:8321/microscope) | Open one saved step of a run and choose a view from an index grouped by question: its stages, architecture (with each block's feed-forward layer drawn to scale), saved tensors, training data and targets, token frequencies, embedding maps, a prompt and the training debugger. |
 | [Chat](http://127.0.0.1:8321/chat) | Send a message, inspect an actual token decision, read the reply's generation speed and follow its retained input through a saved model. It asks before clearing the conversation. |
 | [Embeddings](http://127.0.0.1:8321/embeddings) | Prepare a searchable corpus, train a scratch encoder, inspect real attention and pooling, replay an update, and compare saved passage rankings. [Corpus lesson](docs/embedding-lab.md) · [Encoder lesson](docs/embedding-training.md) |
-| [Knowledge-base lab](http://127.0.0.1:8321/knowledge) | Inspect word or vector search, compare answers with and without passages, and reopen the exact saved evidence. [Falcon exercise](docs/knowledge-base-lab.md). **Thinking on and off** asks an installed local Ollama model one fixed question with thinking on and then off, and saves both runs; it needs Ollama. [Thinking models](docs/concepts/thinking-models.md) |
-| [Agents lab](http://127.0.0.1:8321/agents) | Run a fixed workflow, a tool-use loop, ReAct and plan-then-execute with an installed local Ollama model, read each run step by step and the context of every call; a second tab splits a task between a planner, workers and a judge; a third, **Workflows**, runs prompt chaining, routing, parallel sections and votes, an evaluator loop and an approval point beside one call and the agents, and its **Durable steps** lesson interrupts a run and resumes it from a journal to show which calls were replayed and that the write happened once. [Agents](docs/concepts/agents.md), [Agentic workflows](docs/concepts/agentic-workflows.md), [Designing an agentic workload](docs/concepts/designing-an-agentic-workload.md), [What runs this in real work](docs/concepts/what-runs-this-in-real-work.md), [the Airflow example](docs/airflow-pipeline.md) |
+| [Knowledge-base lab](http://127.0.0.1:8321/knowledge) | Inspect word or vector search, compare answers with and without passages, and reopen the exact saved evidence. [Falcon exercise](docs/knowledge-base-lab.md). **Thinking on and off** asks an installed local Ollama model one fixed question with thinking on and then off, and saves both runs; it needs Ollama. **Can a small model learn to show its working?** trains the lab's Tiny GPT on the CPU on sums written as answers only, as worked steps and as dots, and checks each on held-back sums; it needs nothing extra. [Thinking models](docs/concepts/thinking-models.md) |
+| [Agents lab](http://127.0.0.1:8321/agents) | Run a fixed workflow, a tool-use loop, ReAct and plan-then-execute with an installed local Ollama model, read each run step by step and the context of every call; a second tab splits a task between a planner, workers and a judge; a third, **Workflows**, runs prompt chaining, routing, parallel sections and votes, an evaluator loop and an approval point beside one call and the agents, and its **Durable steps** lesson interrupts a run and resumes it from a journal to show which calls were replayed and that the write happened once (a run left running when the lab stopped can be resumed too); a fourth, **Browser agent**, gives a model a goal on a small authored shop seen through a simulated browser (no network), shows each page as the model reads it and each action with the host's verdict, stops for approval before an order and checks the outcome on the shop's own state; a fixed script runs it without a model. Any saved run is deleted beside it after a preview. [Agents](docs/concepts/agents.md), [Agentic workflows](docs/concepts/agentic-workflows.md), [Designing an agentic workload](docs/concepts/designing-an-agentic-workload.md), [What runs this in real work](docs/concepts/what-runs-this-in-real-work.md), [Browser agents](docs/concepts/browser-agents.md), [the Airflow example](docs/airflow-pipeline.md) |
 | [Outpost recorder](http://127.0.0.1:8321/recorder) | Ask a separate offline Outpost a question, inspect the messages sent to local Ollama and compare the reply with Outpost’s citations. [Setup and experiments](docs/outpost-recorder.md) |
 | [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app, including the exercises and their hints. |
 | [Tiny laboratory](http://127.0.0.1:8321/tiny-laboratory) and [Coding laboratory](http://127.0.0.1:8321/coding-laboratory) | Make a one-layer model and capture single updates; read and, with the separate runner enabled, step through a small PyTorch program. [Tiny guide](docs/tiny-laboratory.md) · [Coding guide](docs/coding-laboratory.md) |
 | [Downloads and tasks](http://127.0.0.1:8321/downloads) | Track transfers, pause or retry them and see background work. Plan a Hugging Face dataset split (files, sizes, SHA-256, licence, whether it fits) and start its downloads; Datasets does not yet reuse these files. |
-| [Storage](http://127.0.0.1:8321/storage) | Choose file locations, test speed and archive or restore saved weights. **Saved files and their limit** previews which saved files a limit would remove; removing them is off unless the owner enrols the data folder, and **Finish the save records** completes saves an interruption left unrecorded. **Other saved records** lists practice attempts, thinking runs, embedding corpora, MiniLM exports and comparisons, older reports and model trees, each deleted after a preview of exactly what goes. [Saved-file limits](docs/saved-file-limits.md) |
+| [Storage](http://127.0.0.1:8321/storage) | Choose file locations, test speed and archive or restore saved weights. **Saved files and their limit** previews which saved files a limit would remove; removing them is off unless the owner enrols the data folder, and **Finish the save records** completes saves an interruption left unrecorded. **Other saved records** lists practice attempts, thinking runs, worked-steps runs, embedding corpora, MiniLM exports and comparisons, older reports, model trees and notes snapshots, each deleted after a preview of exactly what goes; tokenisers and datasets are deleted the same way. [Saved-file limits](docs/saved-file-limits.md) |
 | [Map](http://127.0.0.1:8321/map) and [Resources](http://127.0.0.1:8321/resources) | See how an application fits together, distinguish text generation from embedding search, see which engineering patterns run here (**Engineering patterns** tab), and find exercises and further reading. [Model jobs](docs/screenshots/map-model-jobs-light.png). |
 | [Settings](http://127.0.0.1:8321/settings) | Enable the local chat API, see the Outpost connection steps, preview a data reset or, in network mode, sign this browser out. |
 
@@ -1106,6 +1106,9 @@ it was checked, is in the [settings inventory](docs/settings-inventory.md).
 Each field's limits come from the server's `GET /api/limits`, the same limits the
 routes enforce, so text is counted in UTF-8 bytes as the server counts it and a value
 outside a limit is refused with a message rather than changed.
+Layers, blocks, attention heads, neurons, token positions and the rows of a batch are
+numbered from 0 on every screen, as the saved weights name them (`blocks.0`); things
+counted in order, such as lessons, steps and replies, count from 1.
 
 | | |
 | --- | --- |
@@ -1292,13 +1295,17 @@ See the [reference guide](docs/resources.md#visual-learning-library).
    new text. **Fine-tune a chat model** trains a LoRA adapter on Qwen3-0.6B with fixed
    authored examples and needs the model files. Local GPT-2 fine-tuning waits for its
    acceptance to be re-run and for the owner to activate it. The code for your own
-   Qwen chat examples is in the tree but nothing in the app uses it yet. Merges,
-   quantisation and export for serving are planned.
+   Qwen chat examples is in the tree but nothing in the app uses it yet. Merging a
+   tuned chat adapter into a full copy runs outside the app
+   (`examples/standard_tools/chat_export/`); conversion to GGUF and serving in Ollama
+   are not built.
 6. **Knowledge-base lab.** Compare word, scratch-encoder and verified local
    MiniLM retrieval, plus native or local Ollama answers on manually imported documents. Hybrid search,
    reranking and adaptation comparisons remain future work.
-7. **Agents lab.** Planned. Inspect operations a model can request, how tools
-   respond and how a complete task is evaluated.
+7. **Agents lab.** Built with a local Ollama model: four agent patterns, a team with a
+   judge, workflow patterns with a durable-steps lesson, and a browser agent on a
+   simulated browser over authored pages. A real browser and public-internet tasks are
+   not built.
 
 The next projects, in the order the owner chose on 6 December 2026: thinking models
 (its first screen, **Thinking on and off**, is built), Outpost chat through the lab,
