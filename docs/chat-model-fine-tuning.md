@@ -7,9 +7,39 @@ reference answer are teaching inputs. They are not observations of what the
 model knows.
 
 For your own saved lab GPT and new prose, use [Fine-tune a saved model](fine-tune-your-model.md).
-Importing your own supported GPT-2 bundle or supplying custom Qwen reply examples
-is separate work. An Ollama tag or a GGUF inference file is not a substitute for
-the original training bundle.
+Importing your own supported GPT-2 bundle is separate work. An Ollama tag or a GGUF
+inference file is not a substitute for the original training bundle.
+
+## What works today, and what does not
+
+Checked on 6 December 2026 by reading the code named in each row.
+
+| Piece | State | How to use it |
+| --- | --- | --- |
+| This lesson: 12 updates on the four authored rows, saved steps, held-back replies | Works once the Qwen3-0.6B training bundle is verified | Below |
+| Checking and saving [your own chat examples](own-qwen-examples.md) | Works on every computer | **Train → Fine-tune → Own chat examples for Qwen** |
+| Preparing your own examples with Qwen's real tokeniser | Off by default | Only in a separate practice lab started with `MODELLAB_QWEN_PREPARATION=1` ([how](own-qwen-examples.md#turn-preparation-on)) |
+| Training on your own examples, and comparing held-back replies before and after | Not built | See below |
+| Merging a saved adapter into a full copy of the model | A command-line step, not in the app | [Export for Ollama](export-for-ollama.md#step-one-a-merged-copy-of-the-tuned-chat-model) |
+| Converting to GGUF and chatting with the result in Ollama | Not built; tools missing | [Export for Ollama](export-for-ollama.md#what-the-rest-of-the-export-needs) |
+
+### Why your own examples cannot be trained yet
+
+The trainer this lesson uses runs in a separate sandboxed process, and it accepts
+only the lesson's own four training rows. When it prepares its data it reads those
+rows from its fixed policy file and refuses any row whose prompt token IDs differ
+from the frozen authored ones (`examples/standard_tools/chat_tuning/worker.py`,
+command `prepare`; `chat_tuning/prepare.py`). It then trains on them in a fixed
+order of four. The app-side checks are fixed the same way: a prepared row must name
+one of the authored rows, a run's identity must carry the authored examples' hash,
+and the held-back replies are measured on the authored cases only
+(`server/modellab/tuning/chat_lesson_contract.py`, `chat_evaluation.py`).
+
+These files are locked on purpose: the measured evidence for this lesson was taken
+with exactly these bytes, and any change means taking that evidence again. Passing
+your examples to the trainer some other way would skip the checks that make the
+lesson's numbers trustworthy, so the lab does not do it. Your prepared examples
+stay saved; training on them waits for a reviewed change to the trainer.
 
 ![Actual chat lesson setup with no model admitted](screenshots/chat-tuning-setup.png)
 
@@ -101,7 +131,9 @@ retained partial evidence. That is not a successful full MPS inference proof.
 The tuned arm's completion does not repair the missing part of the base arm.
 
 Export to Ollama has a separate verification gate. This lesson's saved adapter
-and native comparison do not themselves establish a verified Ollama export.
+and native comparison do not themselves establish a verified Ollama export. The
+first step, a merged full copy of the tuned model, has been measured; the rest is
+not built ([Export for Ollama](export-for-ollama.md#use-a-tuned-chat-model-in-ollama)).
 
 ## Repeat the lesson in Terminal
 
