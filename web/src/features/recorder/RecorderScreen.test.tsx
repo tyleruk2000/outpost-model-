@@ -388,5 +388,5 @@ it("keeps the setup help lines short and leaves the network detail in their pane
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Help with Check" }));
   expect(screen.getByRole("region", { name: "About Check" })).toHaveTextContent(/1\.1\.1\.1/);
-  expect(screen.getByText(/Prepare builds the programs once/)).toBeVisible();
+  expect(screen.getByText(/Prepare builds the programs; Start runs them/)).toBeVisible();
 });

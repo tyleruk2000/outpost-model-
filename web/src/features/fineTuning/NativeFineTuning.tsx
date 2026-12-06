@@ -24,7 +24,7 @@ const glossary=(anchor:string)=>guideHref('docs/glossary.md',anchor);
 const count=(value:number)=>value.toLocaleString('en-GB');
 /** A parent run as a person can recognise it: the text it trained on, how far it got, and its short id. */
 function parentRunLabel(run:RunInfo):string {
- const name=trainedOnName(run.config)??run.experiment?.name??'Text not recorded';
+ const name=trainedOnName(run.config)??(run.experiment?`Guided experiment ${run.experiment.name}`:'Text not recorded');
  const steps=run.step===run.total_steps?`${count(run.step)} steps`:`step ${count(run.step)} of ${count(run.total_steps)}`;
  return `${name} · ${steps} · ${shortId(run.id)}`;
 }

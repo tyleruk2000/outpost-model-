@@ -159,6 +159,12 @@ it('lists parent runs by what they trained on and their steps, and leaves encode
  const options=[...select.querySelectorAll('option')].map(o=>o.textContent);
  expect(options).toEqual(['Choose a saved run',`Review hen story · 120 steps · ${parent.id.slice(0,6)}`,'Practice lines · step 40 of 1,200 · cccccc']);
 });
+it('a parent run with no recorded text is not named after its guided experiment as if that were the text',async()=>{
+ const tagged={...parent,step:5,total_steps:5,config:{},experiment:{id:'x',name:'Wider model',role:'baseline' as const}};
+ setup({'/api/runs?read_only=true':{body:[tagged]}},'/train/fine-tune');
+ const select=await screen.findByLabelText('Parent run');
+ expect([...select.querySelectorAll('option')].map(o=>o.textContent)).toContain(`Guided experiment Wider model · 5 steps · ${parent.id.slice(0,6)}`);
+});
 it('an empty catalogue of GPT runs shows the empty state even when encoder runs exist',async()=>{
  setup({'/api/runs?read_only=true':{body:[{...parent,kind:'embedding'}]}},'/train/fine-tune');
  expect(await screen.findByText('No saved model yet')).toBeVisible();
