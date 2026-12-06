@@ -458,9 +458,10 @@ machine with the process's peak memory 104 MB above where it started, and encodi
 training split with a character tokeniser (into shards of 32 million ids, the stage
 that holds most) brought that to 235 MB: amounts set by the piece and shard sizes, not
 by the dataset's. Read whole, the same file would need several gigabytes. The test
-suite measures the same thing in a child process at a smaller scale, every piece size
-scaled down alike (256 KiB pieces for 8 MiB): a 16 MB text rises 13 MB built and 19 MB
-encoded, against a ceiling of 32 MB, where reading it whole rises 54 MB.
+suite measures the most the build allocates at once (Python's allocations and
+pyarrow's), in a child process at a smaller scale, every piece size scaled down alike
+(256 KiB pieces for 8 MiB): a 16 MB text peaks at about 3.5 MB built and encoded,
+against a ceiling of 8 MB, where reading it whole peaks at 70 MB.
 
 A large build is given time by its size: two minutes for the first 100 MB, and a second
 more for each megabyte after (it reads at about 6 MB a second).

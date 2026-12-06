@@ -28,8 +28,11 @@ def measure_large_build(folder: str, size: int, queue, *, read_whole: bool) -> N
     build. Not the process's resident memory: the allocator keeps freed pages resident,
     and how many depends on how the process was scheduled. A streamed build whose own
     allocations peaked at 3.3 MB was measured at 23 to 29 MB resident on an idle Mac
-    and 29 to 37 MB with a dozen copies running, past the 32 MB ceiling, while reading
-    the whole text peaked at 70 MB of allocations.
+    and 29 to 37 MB with a dozen copies running, past the 32 MB ceiling it then had, while reading
+    the whole text peaked at 70 MB of allocations. NumPy arrays, `array` buffers and
+    Arrow buffers are counted (NumPy reports its data to `tracemalloc`); memory a native
+    library takes from the system allocator itself, or a file mapped into memory, is not.
+    Nothing on this path does either for the text: the tokeniser here is Python.
 
     The streamed case includes encoding its training split in the same memory window.
     The whole-read control gets its own warmed process so earlier peaks cannot mask it.
