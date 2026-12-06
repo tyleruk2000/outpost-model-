@@ -350,7 +350,7 @@ describe("Run view", () => {
     fakeFetch(routes());
     renderAt(`/runs/${RUN_ID}`);
     const reading = (await screen.findByText("Lower ↓ smaller prediction penalty")).nextElementSibling as HTMLElement;
-    expect(reading).toHaveTextContent("in nats per token: a next token the model gave a chance p costs −ln p nats, so a sure guess costs 0.");
+    expect(reading).toHaveTextContent("in nats per token: a next token the model gave a chance p costs −ln p nats, so a chance of 1 costs 0.");
     expect(within(reading).getByRole("link", { name: "nats" })).toHaveAttribute("href", "/guides/glossary#nat-nats");
   });
 

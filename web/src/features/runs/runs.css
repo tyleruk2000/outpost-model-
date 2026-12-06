@@ -711,7 +711,7 @@
 
 /* The arrow to the next box sits in the gap, so it never covers text. */
 .step-intro__part + .step-intro__part::before {
-  content: "→";
+  content: "→" / "";
   position: absolute;
   inset-inline-start: calc(-1 * var(--space-5));
   inset-block-start: 50%;
@@ -734,7 +734,7 @@
   }
 
   .step-intro__part + .step-intro__part::before {
-    content: "↓";
+    content: "↓" / "";
     inset-inline-start: 50%;
     inset-block-start: calc(-1 * var(--space-5));
     block-size: var(--space-5);
