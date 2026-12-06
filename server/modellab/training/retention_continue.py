@@ -17,7 +17,7 @@ from modellab.inspect import checkpoint
 from modellab.inspect.model_debugger_process import _exchange
 from modellab.inspect.model_targets import BatchRequest, _next_plan, _next_starts, open_verified_input
 from modellab.training.checkpoint_retention import SaveIdentity
-from modellab.training import retention_sources
+from modellab.training import retention_eligibility, retention_sources
 from modellab.training.lesson import is_training_lesson
 from modellab.tokenisers.store import TokeniserInfo
 from modellab.training.loop import get_batch, step_file_version, verify_step_inputs
@@ -125,10 +125,12 @@ def require_shape(architecture, batch_size, parameters, *, scheduled=True):
         raise unavailable()
 
 
-def _require_native_cpu(config, parameters):
+def _require_native_cpu(store, run, parameters):
+    """Require the CPU both as this machine resolves the run today and in every device the run recorded (D5)."""
     from modellab.training.worker import resolve_device
 
-    if resolve_device(config, parameters) != "cpu":
+    if (resolve_device(run.config, parameters) != "cpu"
+            or retention_eligibility.trained_device_refusal(store, run) is not None):
         raise unavailable()
 
 
@@ -201,7 +203,7 @@ def _observe(data_dir, source, host, confirm_private, check_stop):
                 raise unavailable()
             parameters = manifest.architecture.parameter_count
             require_shape(manifest.architecture, manifest.settings.batch_size, parameters, scheduled=scheduled)
-            _require_native_cpu(stored, parameters)
+            _require_native_cpu(store, selected.run, parameters)
             inputs = checkpoint._training_inputs(selected, checked, manifest, tokeniser, True)
             archive = checked.data
         del checked, schema, tokeniser
@@ -240,7 +242,7 @@ def _observe(data_dir, source, host, confirm_private, check_stop):
                 if not current.checkpoints or current.checkpoints[-1] != source.step:
                     raise unavailable()
                 claim()
-                _require_native_cpu(current.config, parameters)
+                _require_native_cpu(store, current, parameters)
             check_time()
 
         recheck()

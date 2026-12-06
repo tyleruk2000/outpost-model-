@@ -92,3 +92,37 @@ def full_refusal(status: str, device: str | None) -> str | None:
     if device != "cpu":
         return "retention_needs_accelerator"
     return None
+
+
+def recorded_device_refusal(summary, launched, samples) -> str | None:
+    """Why the devices a run recorded for its own training rule out a CPU-only check (D5), or None.
+
+    The device the run would resolve to on this machine today is not enough: an
+    "auto" run that trained on MPS resolves to the CPU in a process that has only
+    the CPU. So the run's records decide too. `summary` is its hardware summary
+    (the device of its latest session), `launched` the device recorded when its
+    latest session started, and `samples` its machine samples from every session,
+    each naming the graphics processor it measured (None on the CPU). At least one
+    record must name the CPU, and none may name anything else.
+    """
+    named = []
+    if isinstance(summary, dict) and "device" in summary:
+        named.append(summary["device"])
+    if launched is not None:
+        named.append(launched)
+    if not named or any(device != "cpu" for device in named):
+        return "retention_needs_accelerator"
+    for row in samples:
+        if not isinstance(row, dict) or row.get("gpu") is not None:
+            return "retention_needs_accelerator"
+    return None
+
+
+def trained_device_refusal(store, run) -> str | None:
+    """`recorded_device_refusal` for a stored run; a record that cannot be read refuses."""
+    try:
+        _, launched = store.hardware_session(run.id)
+        samples = store.read_hardware(run.id)
+    except (LabError, OSError, ValueError, TypeError, AttributeError, RecursionError):
+        return "retention_needs_accelerator"
+    return recorded_device_refusal(run.hardware_summary, launched, samples)

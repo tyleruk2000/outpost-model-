@@ -106,7 +106,8 @@ def check(worker, run_id: str, *, confirm_private: bool = False) -> Checked:
     run = worker.store.get(run_id, measure=False)
     with host.folder("runs", run_id) as local:
         retention_policy.check_run(local)
-    reason = retention_eligibility.full_refusal(run.status, _device(data_dir, run.config))
+    reason = (retention_eligibility.full_refusal(run.status, _device(data_dir, run.config))
+              or retention_eligibility.trained_device_refusal(worker.store, run))
     if reason is not None:
         raise retention_eligibility.refused(reason)
     observed = retention_preview.observe(data_dir, run_id)

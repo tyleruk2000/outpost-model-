@@ -1,8 +1,14 @@
 """Older full checkpoints become removable only through a deliberate, current continued-training check."""
+import json
+
 import pytest
 import torch
 
-from modellab.training import retention_check, retention_continue, retention_retire
+from modellab import config as config_module
+from modellab.errors import LabError
+from modellab.kinds.gpt_kind import GPTKind
+from modellab.training import retention_check, retention_continue, retention_eligibility, retention_retire
+from modellab.training.runs import RunStore
 from test_retention_full import stopped_with_older_full
 from test_retention_independent_review import fail_tokeniser
 from test_retention_preview import LIMIT, managed_root, native, running_lab, tree  # noqa: F401
@@ -120,3 +126,90 @@ def test_a_check_is_refused_when_not_enrolled(lab):
     run_id = native(lab)
     response = post(lab, run_id, "check", {})
     assert response.status_code == 409 and response.json()["error"]["code"] == "retention_not_enrolled"
+
+
+def recorded(local, **fields):
+    path = local / "status.json"
+    status = json.loads(path.read_text())
+    for name, value in fields.items():
+        if value is None:
+            status.pop(name, None)
+        else:
+            status[name] = value
+    path.write_text(json.dumps(status))
+
+
+@pytest.fixture
+def stopped_local(managed_root, tmp_path, monkeypatch):
+    with stopped_with_older_full(managed_root, tmp_path, monkeypatch, "local") as (lab, config, local, owner, old, newest, snap):
+        yield lab, local, old.run_id, newest
+
+
+def test_a_genuine_cpu_run_records_the_cpu(stopped_local):
+    lab, local, run_id, newest = stopped_local
+    status = json.loads((local / "status.json").read_text())
+    assert status["hardware_summary"]["device"] == "cpu" and status["hardware_device"] == "cpu"
+    run = lab.app.state.worker.store.get(run_id, measure=False)
+    assert retention_eligibility.trained_device_refusal(lab.app.state.worker.store, run) is None
+
+
+def test_an_auto_run_that_trained_on_mps_is_refused_on_a_cpu_only_machine(stopped_local, monkeypatch):
+    lab, local, run_id, newest = stopped_local
+    summary = json.loads((local / "status.json").read_text())["hardware_summary"]
+    recorded(local, hardware_summary={**summary, "device": "mps"}, hardware_device="mps")
+    # Today this process can only use the CPU, and a 1.5M-parameter "auto" run resolves to it.
+    monkeypatch.setattr(config_module, "available_devices", lambda: ["cpu"])
+    monkeypatch.setattr(GPTKind, "parameter_count", lambda self, config, vocab=None: 1_500_000)
+    real = retention_check._device
+    monkeypatch.setattr(retention_check, "_device",
+                        lambda data_dir, config: real(data_dir, {**config, "device": "auto", "dropout": 0.0}))
+    assert retention_check._device(lab.data_dir, {}) == "cpu"
+    monkeypatch.setattr(retention_continue, "verify", no_proof)
+    response = post(lab, run_id, "check", {})
+    assert response.status_code == 409 and response.json()["error"]["code"] == "retention_needs_accelerator"
+
+
+@pytest.mark.parametrize("missing", ["both", "summary_unknown"])
+def test_a_run_with_no_recorded_training_device_is_refused(stopped_local, monkeypatch, missing):
+    lab, local, run_id, newest = stopped_local
+    if missing == "both":
+        recorded(local, hardware_summary=None, hardware_device=None)
+    else:
+        summary = json.loads((local / "status.json").read_text())["hardware_summary"]
+        recorded(local, hardware_summary={**summary, "device": "unknown"}, hardware_device=None)
+    monkeypatch.setattr(retention_continue, "verify", no_proof)
+    response = post(lab, run_id, "check", {})
+    assert response.status_code == 409 and response.json()["error"]["code"] == "retention_needs_accelerator"
+
+
+def test_an_earlier_accelerator_segment_is_refused(stopped_local, monkeypatch):
+    lab, local, run_id, newest = stopped_local
+    # A sample from an earlier session that trained on MPS; the latest session was on the CPU.
+    with open(local / "hardware.jsonl", "a") as file:
+        file.write(json.dumps({"type": "run.hardware", "run_id": run_id, "step": 1, "session": "earlier",
+                               "gpu": {"kind": "mps", "allocated_bytes": 1}}) + "\n")
+    monkeypatch.setattr(retention_continue, "verify", no_proof)
+    response = post(lab, run_id, "check", {})
+    assert response.status_code == 409 and response.json()["error"]["code"] == "retention_needs_accelerator"
+
+
+def test_the_proof_itself_refuses_a_recorded_accelerator(stopped_local, monkeypatch):
+    lab, local, run_id, newest = stopped_local
+    real = RunStore.hardware_session
+    monkeypatch.setattr(RunStore, "hardware_session", lambda self, run: (real(self, run)[0], "mps"))
+    with lab.app.state.worker._host.active(), pytest.raises(LabError) as problem:
+        retention_continue.verify(lab.data_dir, newest)
+    assert problem.value.code == "retention_continuation_unverified"
+
+
+def test_a_recorded_accelerator_after_the_check_removes_nothing(stopped_local, monkeypatch):
+    lab, local, run_id, newest = stopped_local
+    owner = local
+    key = post(lab, run_id, "check", {}).json()["check"]
+    token = post(lab, run_id, "propose", {"policy": LIMIT, "check": key}).json()["token"]
+    real = RunStore.hardware_session
+    monkeypatch.setattr(RunStore, "hardware_session", lambda self, run: (real(self, run)[0], "mps"))
+    before = tree(owner)
+    applied = post(lab, run_id, "apply", {"token": token})
+    assert applied.status_code == 409 and applied.json()["error"]["code"] == "retention_confirmation_changed"
+    assert tree(owner) == before
