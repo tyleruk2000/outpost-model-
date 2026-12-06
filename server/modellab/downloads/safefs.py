@@ -81,12 +81,15 @@ def _plain_name(name: str) -> str:
     return name
 
 
-def _check_file(found: os.stat_result, name: str) -> None:
+def _check_file(found: os.stat_result, name: str, *, replaced: bool = False) -> None:
+    """`replaced`: also accept a file open for reading that was renamed over or removed
+    after it was opened. It has no name left (no links), so it is not a hard link, and
+    reading it is reading the old file that `Folder.write` promises a reader."""
     if stat.S_ISLNK(found.st_mode):
         raise UnsafeFile(f"{name} is a link")
     if not stat.S_ISREG(found.st_mode):
         raise UnsafeFile(f"{name} is not a plain file")
-    if found.st_nlink != 1:
+    if found.st_nlink != 1 and not (replaced and found.st_nlink == 0):
         raise UnsafeFile(f"{name} has another name elsewhere (a hard link)")
 
 
@@ -392,7 +395,7 @@ class Folder:
                 raise UnsafeFile(f"{name} is not a plain file") from None
             raise
         try:
-            _check_file(os.fstat(handle), name)
+            _check_file(os.fstat(handle), name, replaced=mode == "rb")
             if _NONBLOCK:
                 import fcntl  # POSIX only, as `_NONBLOCK` is
 

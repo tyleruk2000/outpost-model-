@@ -1695,6 +1695,38 @@ def test_a_rename_refuses_a_link_and_leaves_no_link_in_place(tmp_path):
     assert victim.read_bytes() == b"theirs!!"
 
 
+def test_a_file_replaced_just_after_it_is_opened_is_read_as_the_old_file(tmp_path, monkeypatch):
+    """`write` promises a reader the old file or the new. A reader that opens the old file
+    just before a writer renames the new one over it holds a file with no name left (no
+    links at all), which is not a hard link: it reads the old file whole. Under load this
+    happened to about one read in twenty while another thread kept rewriting the file,
+    and an Outpost chat comparison was reported as damaged while it was being saved."""
+    import os
+
+    from modellab.downloads import safefs
+    from modellab.downloads.safefs import Folder, UnsafeFile
+
+    real_open = os.open
+    with Folder.at(tmp_path / "folder", create=True) as folder:
+        folder.write("record.json", b"old")
+
+        def open_then_replaced(path, flags, *args, **kwargs):
+            handle = real_open(path, flags, *args, **kwargs)
+            if not flags & (os.O_WRONLY | os.O_RDWR) and path == "record.json":
+                monkeypatch.setattr(safefs.os, "open", real_open)
+                folder.write("record.json", b"new")  # renamed over the file just opened
+            return handle
+
+        monkeypatch.setattr(safefs.os, "open", open_then_replaced)
+        with folder.open("record.json", "rb") as stream:
+            assert stream.read() == b"old"
+        with folder.open("record.json", "rb") as stream:
+            assert stream.read() == b"new"
+        os.link(tmp_path / "folder" / "record.json", tmp_path / "elsewhere")
+        with pytest.raises(UnsafeFile):  # a file with a second name is still refused
+            folder.open("record.json", "rb")
+
+
 # ---------------------------------------------------------------- the lab still starts and lists downloads
 
 
