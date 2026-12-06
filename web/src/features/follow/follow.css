@@ -21,7 +21,7 @@
 
 .follow-architecture, .follow-products { margin-inline: 0; }
 .follow-architecture figcaption, .follow-products figcaption, .follow-stage .data-table caption {
-  color: var(--section-accent);
+  color: var(--ink-1);
   font-weight: var(--weight-bold);
   padding-block: var(--space-3);
   text-align: start;

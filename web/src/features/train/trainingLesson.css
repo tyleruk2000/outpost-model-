@@ -16,7 +16,7 @@
 
 .training-lesson__intro h2,
 .training-lesson__intro h3 {
-  color: var(--section-accent);
+  color: var(--ink-1);
   font-size: var(--text-lg);
   line-height: var(--leading-tight);
 }
