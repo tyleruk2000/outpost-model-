@@ -343,3 +343,14 @@ def test_real_gguf_files_pass_the_reader():
     folder = Path(os.environ['MODELLAB_REAL_EXPORT'])
     for variant in ('base', 'merged'):
         assert gguf_check.check(folder / 'gguf' / f'{variant}-f16.gguf', folder / 'variants' / f'{variant}-fp32')['passed']
+
+
+def test_a_nested_conversion_or_check_outside_an_app_sandbox_is_refused(tmp_path, variants):
+    # --nested trusts the app job's fence; this test process has none.
+    tools, pinned = _tools(tmp_path)
+    with pytest.raises(ValueError, match='only inside the app job'):
+        convert.convert(variants, tmp_path / 'gguf', tools=tools, receipt=pinned, sandbox=False, nested=True)
+    with pytest.raises(ValueError, match='nested check'):
+        reference.measure(variants, tmp_path, tmp_path / 'inputs.json', ['a'], tools=tools, sandbox=False,
+                          nested=True, out=tmp_path)
+    assert not (tmp_path / 'gguf').exists()

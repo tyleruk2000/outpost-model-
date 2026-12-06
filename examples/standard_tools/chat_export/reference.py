@@ -13,6 +13,11 @@ The reference reader (reference_logits.c) is built against libllama from the pin
 checkout with this computer's own compiler (``--build``); configure and build run
 with all network access denied, so nothing is fetched. It runs as a guarded child
 (guard.py) on the CPU with float32 K and V caches.
+
+When the app runs this check it starts this whole file as one guarded child of its
+own (``--nested --out``): the reader then runs inside that child's fence and process
+group, and the receipt is written to ``--out`` (inside the app job's folder) for the
+app to move beside the GGUF files.
 """
 import argparse
 import json
@@ -59,7 +64,7 @@ def build(tools=None, receipt=None):
                     '-o', str(tools / toolchain.REFERENCE_BINARY)], check=True, env=env)
 
 
-def read_gguf(gguf, prompts, texts, *, tools, sandbox=True, work):
+def read_gguf(gguf, prompts, texts, *, tools, sandbox=True, work, nested=False):
     """Ask the reference reader for IDs, pieces and logits. Returns (template, ids, pieces, logits)."""
     import torch
     binary = tools / toolchain.REFERENCE_BINARY
@@ -73,7 +78,7 @@ def read_gguf(gguf, prompts, texts, *, tools, sandbox=True, work):
     limit = sum(len(ids) for ids in prompts.values()) * 160_000 * 4 + 2**20
     ran = guard.run(job, [binary, gguf, str(THREADS)], reads=[Path(gguf).parent, tools],
                     programs=guard.executables(binary), seconds=SECONDS, max_output_bytes=limit,
-                    stdin=requests, sandbox=sandbox)
+                    stdin=requests, sandbox=sandbox, new_session=not nested)
     lines = iter(ran['lines'])
     start = next(lines).split(' ')
     if start[0] != 'M':
@@ -115,8 +120,10 @@ def _top_changes(base, tuned):
             for case in sorted(base)}
 
 
-def measure(variants, gguf_dir, inputs, cases, *, tools=None, sandbox=True, receipt=None):
-    """Run every comparison and return the reference receipt (also written to gguf_dir)."""
+def measure(variants, gguf_dir, inputs, cases, *, tools=None, sandbox=True, receipt=None, nested=False, out=None):
+    """Run every comparison and return the reference receipt (also written to gguf_dir, or to out)."""
+    if nested and (sandbox or out is None or not guard.sandboxed()):
+        raise ValueError('a nested check runs inside the app job\'s fence and writes to its own folder')
     import torch
     from chat_export import merge
     variants, gguf_dir = Path(variants).resolve(strict=True), Path(gguf_dir).resolve(strict=True)
@@ -130,14 +137,16 @@ def measure(variants, gguf_dir, inputs, cases, *, tools=None, sandbox=True, rece
     torch.set_num_threads(THREADS)
     torch.use_deterministic_algorithms(True)
     result = {'version': 1, 'tolerances': F16_TOLERANCES, 'threads': THREADS, 'cases': list(cases),
-              'positions': sum(map(len, prompts.values())), 'sandboxed': bool(sandbox), 'models': {}}
+              'positions': sum(map(len, prompts.values())), 'sandboxed': bool(sandbox) or nested, 'models': {}}
     fp32, native = {}, {}
-    work = Path(tempfile.mkdtemp(prefix='.reference-', dir=gguf_dir.parent))
+    target = Path(out).resolve(strict=True) if out is not None else gguf_dir
+    work = Path(tempfile.mkdtemp(prefix='.reference-', dir=target if out is not None else gguf_dir.parent))
     try:
         for variant in ('base', 'merged'):
             fp32[variant] = merge._reload_logits(variants / f'{variant}-fp32', prompts)
             template, ids, pieces, native[variant], seconds = read_gguf(
-                gguf_dir / f'{variant}-f16.gguf', prompts, texts, tools=tools, sandbox=sandbox, work=work)
+                gguf_dir / f'{variant}-f16.gguf', prompts, texts, tools=tools, sandbox=sandbox, work=work,
+                nested=nested)
             prompt = prompt_checks(ids, prompts, pieces, texts)
             tok_config = json.loads((variants / f'{variant}-fp32' / 'tokenizer_config.json').read_text())
             parity = merge.compare_logits(fp32[variant], native[variant], F16_TOLERANCES)
@@ -156,9 +165,9 @@ def measure(variants, gguf_dir, inputs, cases, *, tools=None, sandbox=True, rece
             'same_positions': sum(len(set(torch_changes[c]) & set(native_changes[c])) for c in cases),
         }
         result['passed'] = all(m['passed'] for m in result['models'].values())
-        stage = gguf_dir / '.reference.json'
+        stage = target / '.reference.json'
         stage.write_text(json.dumps(result, indent=1, sort_keys=True, allow_nan=False))
-        os.replace(stage, gguf_dir / 'reference.json')
+        os.replace(stage, target / 'reference.json')
         return result
     finally:
         import shutil
@@ -174,12 +183,16 @@ def main():
     parser.add_argument('--inputs', help='JSON with cases: {name: {input_ids, rendered_prompt}}')
     parser.add_argument('--cases', nargs='+')
     parser.add_argument('--tools')
+    parser.add_argument('--nested', action='store_true',
+                        help='run by the app inside its own guarded child: the reader shares its fence')
+    parser.add_argument('--out', help='with --nested: the folder for reference.json')
     args = parser.parse_args()
     tools = Path(args.tools) if args.tools else None
     if args.build:
         build(tools)
     if args.variants:
-        result = measure(args.variants, args.gguf, args.inputs, args.cases, tools=tools)
+        result = measure(args.variants, args.gguf, args.inputs, args.cases, tools=tools,
+                         sandbox=not args.nested, nested=args.nested, out=args.out)
         summary = {v: {k: m[k] for k in ('prompt_ids_identical', 'pieces_rebuild_prompt', 'template_identical',
                                           'passed')} | {k: m['logits'][k] for k in ('max_abs', 'mean_abs',
                                           'top_id_differences', 'top_id_differences_outside_tie_margin')}

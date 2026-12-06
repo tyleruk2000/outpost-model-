@@ -5,13 +5,19 @@ Task 7). It takes the folder merge.py wrote (``base-fp32``, ``merged-fp32`` and
 ``receipt.json``) and writes one new folder holding ``base-f16.gguf``,
 ``merged-f16.gguf`` and ``receipt.json``. Both copies go through the same converter
 with the same number type (F16, as the plan asks), so any difference between the two
-files comes from the adapter and nothing else.
+files comes from the adapter and nothing else. The adapter can come from a chat lesson
+run or from an own-examples run: merge.py reads both save formats.
 
 Each conversion runs llama.cpp's ``convert_hf_to_gguf.py`` from the checkout that
 toolchain.py has checked, as a guarded child (guard.py): no network, writes only into
 its own job folder, at most 15 minutes, and at most the expected file size plus
 64 MiB. Each file is then read back with gguf_check.py, which does not share code
 with the converter. Anything that fails leaves no output folder.
+
+When the app runs this step it starts this whole file as one guarded child of its
+own (``--nested``): the converter children then run inside that child's fence
+(``sandbox=False`` for them, and no new session, so the app's teardown of its
+child's group reaches them).
 """
 import argparse
 import hashlib
@@ -71,8 +77,14 @@ def _merge_receipt(variants):
     return receipt
 
 
-def convert(variants, out, *, tools=None, python=PYTHON, receipt=None, sandbox=True, seconds=SECONDS):
-    """Convert both copies in variants into a new folder out and return the receipt."""
+def convert(variants, out, *, tools=None, python=PYTHON, receipt=None, sandbox=True, seconds=SECONDS, nested=False):
+    """Convert both copies in variants into a new folder out and return the receipt.
+
+    ``nested``: this process already runs inside an app job's guard, so the
+    converter children run in its fence and its process group.
+    """
+    if nested and (sandbox or not guard.sandboxed()):
+        raise ValueError('a nested conversion runs only inside the app job\'s sandbox, not a second one')
     variants, out = Path(variants).resolve(strict=True), Path(out).absolute()
     if out.exists() or out.is_symlink():
         raise ValueError('output folder already exists')
@@ -106,7 +118,7 @@ def convert(variants, out, *, tools=None, python=PYTHON, receipt=None, sandbox=T
                                   target, OUTTYPE],
                             reads=[variants / variant, tools, HERE, venv],
                             programs=guard.executables(python), seconds=seconds,
-                            max_output_bytes=limits[variant], sandbox=sandbox)
+                            max_output_bytes=limits[variant], sandbox=sandbox, new_session=not nested)
             if not target.is_file():
                 raise guard.Refused('the converter finished without writing its file')
             final = stage / output_name(variant)
@@ -122,7 +134,7 @@ def convert(variants, out, *, tools=None, python=PYTHON, receipt=None, sandbox=T
                                            'check': checked}
         shutil.rmtree(stage / 'jobs')
         result = {
-            'version': 1, 'outtype': OUTTYPE, 'sandboxed': bool(sandbox),
+            'version': 1, 'outtype': OUTTYPE, 'sandboxed': bool(sandbox) or nested,
             'toolchain': {k: pinned['llama_cpp'][k] for k in ('url', 'tag', 'commit', 'licence', 'converter_digest')},
             'merge': {'step': merge_receipt['step'], 'adapter_sha256': merge_receipt['adapter_sha256'],
                       'receipt_sha256': _sha256(variants / 'receipt.json'),
@@ -145,8 +157,11 @@ def main():
     parser.add_argument('--tools', help='llama.cpp checkout (default tools/llama.cpp)')
     parser.add_argument('--no-sandbox', action='store_true',
                         help='run the converter without sandbox-exec (computers that do not have it)')
+    parser.add_argument('--nested', action='store_true',
+                        help='run by the app inside its own guarded child: the converters share its fence')
     args = parser.parse_args()
-    result = convert(args.variants, args.out, tools=args.tools, sandbox=not args.no_sandbox)
+    result = convert(args.variants, args.out, tools=args.tools, sandbox=not (args.no_sandbox or args.nested),
+                     nested=args.nested)
     for name, info in result['files'].items():
         print(name, f"{info['bytes']:,} bytes", f"{info['seconds']} s",
               'checks passed' if info['check']['passed'] else 'checks FAILED')

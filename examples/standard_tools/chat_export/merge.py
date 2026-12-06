@@ -12,8 +12,10 @@ nothing about adapters (llama.cpp, Ollama) can read the tuned model. This module
 4. compares the two with tolerances declared here before any run.
 
 It reads the base folder and the adapter file and writes only a new output
-folder. It downloads nothing and changes nothing else. Conversion to GGUF and the
-Ollama side are not here: they need tools this Mac does not have yet.
+folder. It downloads nothing and changes nothing else. The adapter can be a chat
+lesson step or an own-examples save (qwen_examples/checkpoint.py): both keep the
+same adapter.* tensor names and a manifest with the step. Conversion to GGUF is
+convert.py, the second check is reference.py, and the Ollama import is the app's.
 """
 import argparse
 import gc
@@ -261,7 +263,7 @@ def main():
     """Command line: merge one saved lesson step and print the comparison."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--base', required=True, help='verified Qwen3-0.6B folder (read only)')
-    parser.add_argument('--adapter', required=True, help='a saved lesson step, step_<n>.pt')
+    parser.add_argument('--adapter', required=True, help='a saved lesson step (step_<n>.pt) or own-examples save (step-<n>.safetensors)')
     parser.add_argument('--adapter-sha256', help='refuse the adapter unless it has this hash')
     parser.add_argument('--out', required=True, help='new folder to create')
     parser.add_argument('--inputs', required=True, help='JSON with cases: {name: {input_ids: [...]}}')
