@@ -27,6 +27,11 @@ async function watchLocalRequests(page: Page, baseURL: string) {
   return { failures, writes };
 }
 
+/** The processor choice sits in the new-dataset form's closed Advanced section. */
+async function openAdvanced(page: Page) {
+  await page.locator("summary", { hasText: "Advanced: split processor" }).press("Enter");
+}
+
 async function addSample(page: Page) {
   await page.getByRole("combobox", { name: "Source type", exact: true }).selectOption("sample");
   await page.getByRole("button", { name: "Add source", exact: true }).press("Enter");
@@ -68,6 +73,7 @@ test("opens the real Spark split, follows background work and reloads its saved 
   await expect(page.getByRole("heading", { name: "Datasets", exact: true })).toBeVisible();
   const presence = page.waitForResponse(response => new URL(response.url()).pathname === processorsPath);
   await page.getByRole("button", { name: "New dataset" }).press("Enter");
+  await openAdvanced(page);
   const capabilityResponse = await presence;
   expect(capabilityResponse.ok()).toBe(true);
   const capabilities: DatasetProcessors = await capabilityResponse.json();
@@ -171,6 +177,7 @@ test("keeps Python available when the local Spark runtime is unconfigured", asyn
   await page.goto("/datasets");
   const presence = page.waitForResponse(response => new URL(response.url()).pathname === processorsPath);
   await page.getByRole("button", { name: "New dataset" }).press("Enter");
+  await openAdvanced(page);
   const capabilities: DatasetProcessors = await (await presence).json();
   expect(capabilities.spark.available).toBe(false);
   await expect(page.getByText(/Spark is unavailable.*Java 21/)).toBeVisible();

@@ -114,9 +114,14 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
         <span className="visually-hidden" role="status">{lastAction}</span>
         {sources.some(source => source.type === "upload" || source.type === "outpost_mcp") && <p className="field__help">Uploaded sources remain temporary until the dataset is saved. An unfinished draft may need its sources imported again after a restart.</p>}
         <DatasetCleaning />
-        <DatasetProcessor processor={processor} onChange={setProcessor} limits={spark?.limits}
-          issue={sparkIssue} issueId={processorIssueId}
-          recheck={showRecheck ? { run: recheckSpark, pending: processors.isFetching } : undefined} />
+        {/* Optional depth: the usual Python split needs no choice, so a first form
+            does not open with Spark, UTF-8 and MiB. */}
+        <details className="dataset-builder__advanced">
+          <summary>Advanced: split processor, {processor === "spark" ? "Apache Spark" : "Python"}</summary>
+          <DatasetProcessor processor={processor} onChange={setProcessor} limits={spark?.limits}
+            issue={sparkIssue} issueId={processorIssueId}
+            recheck={showRecheck ? { run: recheckSpark, pending: processors.isFetching } : undefined} />
+        </details>
         <Explained id="datasets.new.private">
           {control => <label className="choice"><input {...control} type="checkbox" name="private" checked={privacyChoice ?? privateByDefault}
             onChange={event => setPrivacyChoice(event.target.checked)} />Mark this dataset private</label>}

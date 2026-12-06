@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { fakeFetch, type Routes } from "../../test/fakes";
@@ -13,7 +13,7 @@ const capabilities = {
 };
 const created = { id: "sample-example", name: "Field notes", status: "building" };
 
-function setup(processors: Routes[string], create: Routes[string] = { body: created }) {
+function setup(processors: Routes[string], create: Routes[string] = { body: created }, { openAdvanced = true } = {}) {
   const onCreated = vi.fn();
   const fetch = fakeFetch({
     "/api/system": { body: { network: false } },
@@ -22,6 +22,8 @@ function setup(processors: Routes[string], create: Routes[string] = { body: crea
     [processorsPath]: processors, "POST /api/datasets": create,
   });
   renderWithApp(<NewDatasetForm onCreated={onCreated} onCancel={() => {}} />);
+  // The processor choice sits in the form's closed Advanced section.
+  if (openAdvanced) fireEvent.click(screen.getByText(/^Advanced: split processor/));
   return { fetch, onCreated, user: userEvent.setup() };
 }
 
@@ -120,4 +122,20 @@ it("sends Spark explicitly and preserves source order, cleaning and privacy afte
     name: "Field notes", processor: "spark", private: true, cleaning: [{ name: "control_characters" }],
     sources: [{ type: "sample" }, { type: "text", title: "Diary", text: "A line of notebook text." }],
   }));
+});
+
+it("keeps the processor choice in a closed Advanced section that names the current choice", async () => {
+  const { user } = setup({ body: capabilities }, undefined, { openAdvanced: false });
+  const summary = screen.getByText("Advanced: split processor, Python");
+  const section = summary.closest("details");
+  expect(section).not.toBeNull();
+  expect(section).not.toHaveAttribute("open");
+  expect(section).toContainElement(python());
+  expect(python()).not.toBeVisible();
+  await user.click(summary);
+  expect(section).toHaveAttribute("open");
+  expect(python()).toBeVisible();
+  await waitFor(() => expect(spark()).toBeEnabled());
+  await user.click(spark());
+  expect(screen.getByText("Advanced: split processor, Apache Spark")).toBeVisible();
 });
