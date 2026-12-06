@@ -515,8 +515,9 @@ another manifest cannot be read; refused while a dataset's source names
 `highest-number` so a later import never reuses it), saved n-gram models
 (`ngram-model`, refused while work is on it), tokenisers (refused while training or
 while a run names it) and datasets (refused while being built, converted or read, or while a
-tokeniser or run names it). Storage lists practice attempts, thinking runs, worked-steps runs, embedding
-corpora, MiniLM files, model trees and notes snapshots under "Other saved records";
+tokeniser or run names it). Storage lists practice attempts, thinking runs, worked-steps runs,
+learn-or-look-up comparisons (`learn-lookup-run`), embedding corpora, MiniLM files, model trees
+and notes snapshots under "Other saved records";
 temporary uploads are listed with the datasets and as Storage rows, both deleted through
 the preview. Agents runs are deleted beside the shown run in the agents lab,
 n-gram models on the n-gram page, tokenisers in Storage and datasets on their page and in
