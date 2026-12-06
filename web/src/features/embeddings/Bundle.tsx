@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { formatCount, utf8Length } from "../../components/format";
 import { useLimits } from "../../api/limits";
 import { fitsTextLimit } from "../../components/TextLimitNote";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useLayoutEffect } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
 import { ContextHelp } from "../../components/ContextHelp";
@@ -38,7 +38,9 @@ export function Bundle({ id }: { id: string }) {
 /** The screen's focused heading, scrolled into view with the focus. */
 export function BundleHeading({ children }: { children: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  // Before paint (lab-dka): a passive effect ran after paint, and a tick on the page in
+  // that gap had its focus taken back here when React next rendered.
+  useLayoutEffect(() => {
     heading.current?.focus();
   }, []);
   return <h2 className="corpus-heading" ref={heading} tabIndex={-1}>{children}</h2>;

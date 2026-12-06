@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type KeyboardEvent, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useContext, useEffect, useId, useRef, useState, useLayoutEffect } from "react";
 import { ApiError } from "../../api/client";
 import { Link, UNSAFE_DataRouterContext, useBlocker } from "react-router";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
@@ -250,7 +250,7 @@ function changedElsewhere(error: unknown) {
 function LeaveGuard({ when }: { when: boolean }) {
   const blocker = useBlocker(when);
   const stay = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (blocker.state === "blocked") stay.current?.focus(); }, [blocker.state]);
+  useLayoutEffect(() => { if (blocker.state === "blocked") stay.current?.focus(); }, [blocker.state]);
   if (blocker.state !== "blocked") return null;
   // Staying only closes this question and keeps the page; nothing is saved or removed.
   const stayHere = () => blocker.reset();
@@ -377,11 +377,11 @@ function QuestionView({ question, index, count, questions, move, data, check, se
     card?.focus({ preventScroll: true });
     card?.scrollIntoView?.({ block: "nearest" });
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (autoFocus) focusAt(active);
     // Only when this question opens.
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!focusPassage) return;
     const at = ordered.findIndex(p => p.id === focusPassage);
     if (at >= 0) focusAt(at);
@@ -489,7 +489,7 @@ function ChangeList({ changes }: { changes: GradingCheck["changes"] }) {
 
 function Published({ result }: { result: GradingSaved }) {
   const heading = useRef<HTMLParagraphElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  useLayoutEffect(() => heading.current?.focus(), []);
   const eligible = result.saved.counts.eligible_training_queries;
   return <div className="corpus-stack corpus-comparison" role="status">
     <p ref={heading} tabIndex={-1}><strong>Saved as a new version.</strong> The version you started from is unchanged and still open here.</p>

@@ -1,7 +1,7 @@
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Explained } from "../../components/ControlHelp";
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { corpusApi, PRIVATE_REFUSAL, SPLITS, volatileReads, type Counts, type Detail, type PassageDetail, type PassageRow, type Split } from "./api";
@@ -104,7 +104,7 @@ function SourceExcerpt({ passage }: { passage: PassageDetail }) {
 export function PassageInspector({ passage, focus = false }: { passage: PassageDetail; focus?: boolean }) {
   const label = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (focus) heading.current?.focus();
   }, [passage.id, focus]);
   return <section className="corpus-inspector" aria-labelledby={label}>
