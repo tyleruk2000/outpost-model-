@@ -17,8 +17,9 @@ const reason: Record<Boundary, string> = {
 
 const openingQuery = (datasetId: string) => ({
   queryKey: ["knowledge", "opening", datasetId],
-  queryFn: ({ signal }: { signal: AbortSignal }) =>
-    api.get<Sample>(`/api/datasets/${encodeURIComponent(datasetId)}/sample?split=train&chars=${OPENING}`, { signal }),
+  // No abort signal: the server reads the opening in one of only two dataset-reader slots, and an aborted request
+  // keeps its slot until the read ends. Letting a read finish and reusing it avoids taking the slot a preview needs.
+  queryFn: () => api.get<Sample>(`/api/datasets/${encodeURIComponent(datasetId)}/sample?split=train&chars=${OPENING}`),
   staleTime: Infinity,
 });
 

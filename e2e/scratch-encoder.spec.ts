@@ -236,10 +236,10 @@ test("trains the real field-station encoder and follows one real vector, update 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).click();
     const rankScroll = ranking.getByRole("region", { name: label, exact: true });
-    await expect(rankScroll).toHaveAttribute("tabindex", "0");
-    await rankScroll.focus();
-    await rankScroll.press("ArrowRight");
-    await expect.poll(() => rankScroll.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+    // At phone width each passage is a card with both updates in view, so nothing scrolls sideways.
+    await expect.poll(() => rankScroll.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    await expect(rankScroll).not.toHaveAttribute("tabindex", "0");
+    expect(await directRow.locator("td").last().evaluate(cell => cell.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
     await fitsPhone(page);
     await screenshot(rankScroll, info, `encoder-ranking-phone-${theme.toLowerCase()}`);
   }
