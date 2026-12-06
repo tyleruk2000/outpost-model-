@@ -230,7 +230,8 @@
         "params": {
          "min_steps": 500
         }
-       }
+       },
+       "fresh": true
       },
       {
        "id": "continue",
@@ -484,7 +485,8 @@
         "params": {
          "min_count": 2
         }
-       }
+       },
+       "fresh": true
       },
       {
        "id": "fine-tune",
@@ -494,7 +496,8 @@
         "params": {
          "min_steps": 25
         }
-       }
+       },
+       "fresh": true
       },
       {
        "id": "grow",
@@ -502,7 +505,8 @@
        "check": {
         "name": "model_tree_ready",
         "params": {}
-       }
+       },
+       "fresh": true
       },
       {
        "id": "compare",
@@ -829,7 +833,8 @@
         "params": {
          "task_id": "basil-injection"
         }
-       }
+       },
+       "fresh": true
       },
       {
        "id": "outcome",

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from modellab.errors import LabError
 
-from .checks import register
+from .checks import fresh_says, made_since, register
 
 # How many saved items a check reads at most, so a check stays quick on a full lab.
 MAX_READ = 500
@@ -78,11 +78,15 @@ class BrowserParams(BaseModel):
     task_id: str | None = Field(default=None, pattern="^[a-z-]+$", max_length=40)
 
 
-@register("agent_browser_passed", BrowserParams)
-def agent_browser_passed(state, params: BrowserParams) -> dict:
-    """A finished browser-agent run (fixed script or model) that the check on the shop's state passed."""
+@register("agent_browser_passed", BrowserParams, fresh=True)
+def agent_browser_passed(state, params: BrowserParams, since=None) -> dict:
+    """A finished browser-agent run (fixed script or model) that the check on the shop's
+    state passed; with `since`, one started since then."""
     runs, _ = state.agents.runs(MAX_READ)
-    browser = [run for run in runs if run.get("kind") == "browser" and (params.task_id is None or run.get("task_id") == params.task_id)]
+    every = [run for run in runs if run.get("kind") == "browser" and (params.task_id is None or run.get("task_id") == params.task_id)]
+    browser = [run for run in every if made_since(run.get("created_at"), since)]
+    if since is not None and every and not browser:
+        return {"passed": False, "says": f"Your runs of this browser task were all made before this lesson. {fresh_says(since)}"}
     passed = [run for run in browser if run.get("passed") is True]
     if passed:
         run = passed[0]

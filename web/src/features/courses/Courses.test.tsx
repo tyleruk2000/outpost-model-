@@ -306,6 +306,20 @@ describe("a lesson step", () => {
     await waitFor(() => expect(posts.map(post => post.result)).toEqual(["seen", "done"]));
   });
 
+  it("says a build's do-it counts only what is made in its lesson, and an earlier lesson's do-it does not", async () => {
+    lab({ [`POST /api/courses/${COURSE}/build-continue/train-own/check`]: { body: { passed: false, says: "Your finished runs were all started before this lesson.", found: null } } });
+    const router = open(`/courses/${COURSE}/build-continue?step=2`);
+    expect(await screen.findByText(/^What counts: only what you make for this build, started after you first opened this lesson or in the hour before\./)).toBeVisible();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Check my lab" }));
+    expect(await screen.findByRole("group", { name: "Not yet" })).toHaveTextContent("Your finished runs were all started before this lesson.");
+    router.dispose();
+    document.body.innerHTML = "";
+    lab();
+    open(`/courses/${COURSE}/text-to-tokens?step=3`);
+    await screen.findByRole("button", { name: "Check my lab" });
+    expect(screen.queryByText(/^What counts:/)).toBeNull();
+  });
+
   it("commits a prediction, then shows the learner's own model's chances beside it", async () => {
     const user = userEvent.setup();
     const candidates = [{ id: 270, text: " dark", logit: 3, prob: 0.4 }, { id: 32, text: " ", logit: 2, prob: 0.2 }];

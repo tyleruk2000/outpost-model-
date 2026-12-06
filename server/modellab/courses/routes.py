@@ -3,6 +3,7 @@
 Nothing here contacts anything outside the lab, and a check only reads.
 """
 
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -54,7 +55,14 @@ def _check(request: Request, course_id: str, lesson_id: str, step_id: str, item:
     if ref is None:
         raise LabError("course_step_not_checked", "This step has nothing for the lab to check there.", "Open the lesson again.", status=422)
     check = checks.CHECKS[ref["name"]]
-    return check.run(request.app.state, check.validate(ref["params"]))
+    since = None
+    if item is None and step.get("fresh"):
+        # A build's do-it counts only what was made in its lesson (`checks.FRESH_GRACE`).
+        data_dir = request.app.state.data_dir
+        opened = progress.lesson_opened(data_dir, course_id, lesson_id) or datetime.now(UTC)
+        # Whole seconds: some items keep their time to the second only (a dataset's created_at).
+        since = (opened - checks.FRESH_GRACE).replace(microsecond=0)
+    return check.run(request.app.state, check.validate(ref["params"]), since)
 
 
 @router.post("/{course_id}/steps")

@@ -151,13 +151,20 @@ describe("course content", () => {
     const link = (where: string, href: string) => { if (!routeExists(href)) problems.push(`${where}: no route for ${href}`); };
     for (const course of COURSES) for (const { lesson } of lessonsOf(course))
       if (lesson.learningPath && !learningPathLessons.has(lesson.learningPath)) problems.push(`${lesson.id}: no Learning path lesson ${lesson.learningPath}`);
-    for (const { step, where } of everyStep()) {
+    for (const { lesson, step, where } of everyStep()) {
       if (step.widget && !WIDGET_KINDS.includes(step.widget.kind)) problems.push(`${where}: no widget ${step.widget.kind}`);
       if (step.widget?.kind === "checklist") for (const item of step.widget.items) { checkRef(where, item.check.name); link(where, item.go.href); }
       if (step.exercise?.kind === "doit") { checkRef(where, step.exercise.check.name); link(where, step.exercise.go.href); }
       if (step.exercise?.kind === "try" && !step.widget) problems.push(`${where}: a try step needs its widget`);
+      if (step.exercise?.kind === "doit" && step.exercise.fresh && !lesson.build) problems.push(`${where}: only a build's do-it asks for something made in its lesson`);
     }
     expect(problems).toEqual([]);
+  });
+
+  it("asks each build's do-its for something made in that lesson, except a search the lab cannot date", () => {
+    const stale = everyStep().filter(({ lesson, step }) => lesson.build && step.exercise?.kind === "doit" && !step.exercise.fresh
+      && step.exercise.check.name !== "knowledge_search_done").map(({ where }) => where);
+    expect(stale).toEqual([]);
   });
 
   it("links each outside document a step quotes, and names it in the step", () => {

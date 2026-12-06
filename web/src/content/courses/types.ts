@@ -82,7 +82,15 @@ export type Exercise =
   /** Commit a prediction (typed, or one of `options`), then the lab runs the real thing. */
   | { kind: "predict"; prompt: string; reveal: Reveal; options?: readonly Option[]; afterwards: string; hint: string }
   /** Do something in the lab; the server checks it. `go` opens the screen that does it. */
-  | { kind: "doit"; task: string; check: CheckRef; go: { href: string; label: string }; hint: string; afterwards: string }
+  | {
+    kind: "doit"; task: string; check: CheckRef; go: { href: string; label: string }; hint: string; afterwards: string;
+    /**
+     * A build's do-it: only what is made in this lesson counts (after the lesson was first
+     * opened, or in the hour before), so it cannot pass on older work. The server's check
+     * must support it (`register(..., fresh=True)` in `server/modellab/courses/checks_*.py`).
+     */
+    fresh?: true;
+  }
   /** Run a live widget once (the step's widget); done when it has answered. */
   | { kind: "try"; prompt: string; afterwards: string };
 

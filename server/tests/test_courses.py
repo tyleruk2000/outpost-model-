@@ -8,6 +8,8 @@ content test (`web/src/content/courses/courses.test.ts`); these tests read the r
 import json
 import math
 import re
+import time
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -328,6 +330,71 @@ def test_check_run_finished_reads_the_newest_finished_run_not_any_old_one():
 
     runs.insert(0, SimpleNamespace(id="d" * 12, kind="gpt", status="finished", step=8, config={NATIVE_MARKER: {}}))
     assert check.run(state, check.validate({"min_steps": 24}))["found"]["id"] == "b" * 12
+
+
+def test_a_builds_doits_ask_for_something_made_in_the_lesson_and_their_checks_can_tell():
+    # Each build's do-it (but a saved search, which the lab cannot date) is "fresh": its
+    # check counts only what was made since the lesson was first opened, less an hour.
+    fresh = [(course["id"], lesson["id"], step) for course in manifest.courses() for lesson in course["lessons"]
+             for step in lesson["steps"] if step.get("fresh")]
+    assert {lesson for _, lesson, _ in fresh} == {"build-continue", "build-fine-tune", "build-assistant"}
+    for _, _, step in fresh:
+        assert step["kind"] == "doit" and checks.CHECKS[step["check"]["name"]].fresh, step
+    with pytest.raises(ValueError):
+        checks.CHECKS["dataset_ready"].run(None, checks.NoParams(), since=datetime.now(UTC))
+
+
+def test_the_first_record_of_a_lesson_keeps_when_it_was_opened(lab):
+    from modellab.courses import progress
+
+    course, lesson, step = _first("choose")
+    assert progress.lesson_opened(lab.data_dir, course, lesson) is None
+    post(lab, course, lesson, step, "seen")
+    opened = progress.lesson_opened(lab.data_dir, course, lesson)
+    assert opened is not None and abs((datetime.now(UTC) - opened).total_seconds()) < 60
+    post(lab, course, lesson, step, "wrong")
+    assert progress.lesson_opened(lab.data_dir, course, lesson) == opened, "later records keep the first time"
+    saved = json.loads((lab.data_dir / FOLDER / f"{course}.json").read_text())
+    assert set(saved["lessons"]) == {lesson}
+    # The progress the browser reads is unchanged in shape.
+    assert set(lab.client.get("/api/courses/progress").json()["courses"][course]) == {"course", "steps", "last", "updated_at"}
+
+
+def test_a_fresh_doit_refuses_work_made_before_the_lesson_and_says_what_counts(lab, monkeypatch):
+    # The build of "How a model learns" asks for a second dataset made in the lesson.
+    url = "/api/courses/how-a-model-learns/build-fine-tune/new-text/check"
+    make_dataset(lab)
+    make_dataset(lab)
+    time.sleep(1.1)  # a dataset's time is kept to the second
+    # Within the hour before opening the lesson, work counts: someone who started a moment early is not turned away.
+    post(lab, "how-a-model-learns", "build-fine-tune", "checklist", "done")
+    assert lab.client.post(url).json()["passed"] is True
+    # With no grace, the two datasets were made before the lesson was opened.
+    monkeypatch.setattr(checks, "FRESH_GRACE", timedelta(0))
+    refused = lab.client.post(url).json()
+    assert refused["passed"] is False
+    assert "all made before this lesson" in refused["says"] and "counts only what you make in this lesson" in refused["says"]
+    assert post(lab, "how-a-model-learns", "build-fine-tune", "new-text", "done").status_code == 409
+    make_dataset(lab)
+    assert lab.client.post(url).json()["passed"] is True
+    assert post(lab, "how-a-model-learns", "build-fine-tune", "new-text", "done").json()["steps"]["build-fine-tune/new-text"]["done"] is True
+    # A checklist line of the same build still reads anything in the lab.
+    assert lab.client.post("/api/courses/how-a-model-learns/build-fine-tune/checklist/check?item=0").json()["passed"] is True
+
+
+def test_check_run_finished_since_counts_only_runs_started_since():
+    from types import SimpleNamespace
+
+    old = SimpleNamespace(id="a" * 12, kind="gpt", status="finished", step=600, config={}, created_at="2026-12-01T10:00:00+00:00")
+    state = SimpleNamespace(worker=SimpleNamespace(store=SimpleNamespace(list=lambda read_only=False: runs)))
+    runs = [old]
+    check = checks.CHECKS["run_finished"]
+    since = datetime(2026, 12, 6, 9, 0, tzinfo=UTC)
+    refused = check.run(state, check.validate({"min_steps": 500}), since)
+    assert refused["passed"] is False and "started before this lesson" in refused["says"] and "09:00 UTC on 6 December 2026" in refused["says"]
+    runs = [SimpleNamespace(id="b" * 12, kind="gpt", status="finished", step=500, config={}, created_at="2026-12-06T09:30:00+00:00"), old]
+    assert check.run(state, check.validate({"min_steps": 500}), since)["found"]["id"] == "b" * 12
+    assert check.run(state, check.validate({"min_steps": 500}))["passed"] is True
 
 
 TESTED_CHECKS = {"dataset_ready", "tokeniser_ready", "run_finished"}

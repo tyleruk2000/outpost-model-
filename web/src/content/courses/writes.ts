@@ -633,6 +633,7 @@ export const writesCourse = {
                 kind: "doit",
                 task: "Open Train's “A run of your own”, where your newest dataset and tokeniser are chosen. Press Tiny, leave the rest (500 training steps) and press Start training. Come back when it has finished.",
                 check: { name: "run_finished", params: { min_steps: 500 } },
+                fresh: true,
                 go: { href: "/train", label: "Open A run of your own" },
                 hint: "The run's page shows each update as it happens. Training runs on even if you leave the page.",
                 afterwards: "Your newest finished run has had at least 500 updates. The widgets in the next steps use your newest run, and each says which saved update it reads.",
