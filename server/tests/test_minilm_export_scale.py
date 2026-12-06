@@ -42,3 +42,12 @@ def test_the_export_tool_defaults_to_one_scale_per_output_channel():
     source = EXPORT.read_text(encoding="utf-8")
     assert '"--per-channel", action=argparse.BooleanOptionalAction, default=True' in source
     assert "per_channel: bool = True" in source
+
+
+def test_the_trace_starts_at_the_first_word_piece_as_the_page_does():
+    # Position 0 is the [CLS] marker; the page starts at 1, the first word piece, and an
+    # omitted position now means the same thing.
+    from modellab.embeddings.minilm_routes import TracePosition
+
+    assert TracePosition().position == 1
+    assert TracePosition(position=0).position == 0

@@ -865,7 +865,7 @@ export const embeddingsControls = {
     up: "A later piece of the stretch.",
     down: "An earlier piece. 0 is the [CLS] marker; 1 is the first word piece.",
     defaultValue: "1",
-    defaultWhy: `${NO_REASON} Observed, not a reason: position 1 is the first word piece after [CLS]. The server's own default is 0.`,
+    defaultWhy: "server/modellab/embeddings/minilm_routes.py TracePosition gives the reason: position 1 is the first word piece after the [CLS] marker at 0. The server uses the same default when no position is sent.",
     range: "0 to 255; the server refuses others. It must lie inside the chosen stretch.",
     term: "Token position",
     notMeasured: "Chooses what to read.",
