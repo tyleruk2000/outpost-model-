@@ -52,7 +52,7 @@ const destinationNames: Record<ChatDestination, string> = {
 /** An action waiting for the person's answer because it would throw away their conversation or a reply. */
 type Asking = { kind: "new" } | { kind: "checkpoint"; runId: string; at: number | null } | { kind: "open"; token: TokenRef; destination: ChatDestination };
 
-const messages = (count: number) => count === 1 ? "The 1 message on screen is cleared" : `The ${formatCount(count)} messages on screen are cleared`;
+const messages = (count: number) => count === 1 ? "The 1 message on screen will be cleared" : `The ${formatCount(count)} messages on screen will be cleared`;
 
 /** `chosen` if it still names a token, else the latest token of the latest reply that has one. */
 function resolve(turns: Turn[], chosen: TokenRef | null): TokenRef | null {
@@ -237,7 +237,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
           : <Explained action="chat.view.change_checkpoint">{control => <button {...control} type="button" className="button"
               onClick={() => switchCheckpoint(asking.runId, asking.at)}>Clear and change checkpoint</button>}</Explained>}>
         <p>{asking.kind === "checkpoint" && "Talking to another checkpoint starts a new conversation. "}
-          {messages(turns.length)}{conversation.streaming ? ", and the reply still being written stops" : ""}. The conversation is kept nowhere else.</p>
+          {messages(turns.length)}{conversation.streaming ? ", and the reply still being written will stop" : ""}. The conversation is kept nowhere else.</p>
         <p>To keep a reply first, open it in Explore, the model microscope or playback and use Download reply JSON there. The reply settings are kept either way.</p>
       </AskFirst> : null}
 

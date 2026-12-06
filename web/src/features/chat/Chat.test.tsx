@@ -718,7 +718,7 @@ describe("Chat", () => {
     await userEvent.selectOptions(checkpoint, "100");
     // Asked in the page, naming what goes; the browser's own dialog is never used.
     const question = screen.getByRole("group", { name: "Change the checkpoint?" });
-    expect(question).toHaveTextContent("2 messages on screen are cleared");
+    expect(question).toHaveTextContent("2 messages on screen will be cleared");
     expect(screen.getByRole("heading", { name: "Change the checkpoint?" })).toHaveFocus();
     expectEveryControlExplained();
     await userEvent.click(screen.getByRole("button", { name: "Keep it" }));
@@ -741,7 +741,7 @@ describe("Chat", () => {
     const opener = screen.getByRole("button", { name: "New conversation" });
     await userEvent.click(opener);
     const question = screen.getByRole("group", { name: "Start a new conversation?" });
-    expect(question).toHaveTextContent("2 messages on screen are cleared");
+    expect(question).toHaveTextContent("2 messages on screen will be cleared");
     expectEveryControlExplained();
     await userEvent.keyboard("{Escape}");
     expect(opener).toHaveFocus();

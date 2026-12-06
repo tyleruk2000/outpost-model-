@@ -40,7 +40,7 @@ export function Gpt2FineTuning({navigation}:{navigation?:ReactNode}={}){
  <Explained id="fineTuning.gpt2.dataset">{control=><label className="field"><span className="field__label">Prose dataset</span><select className="field__input" {...control} value={datasetId} onChange={e=>setDatasetId(e.target.value)}><option value="">Choose prose</option>{datasets.data.map(d=><option key={d.id} value={d.id} disabled={!datasetIsUsable(d)||!d.fingerprint}>{d.name}{d.private?' · private':''}{!datasetIsUsable(d)||!d.fingerprint?' · unavailable':''}</option>)}</select></label>}</Explained></div>
  <button className="button" data-action="fineTuning.gpt2.refresh" aria-describedby={refreshHelp.help.describedId} onClick={()=>{if(holding.results.length||holding.waiting)setAsking(true);else refresh();}}>Refresh source status</button><ControlHelp {...refreshHelp.help}/>
  {asking&&<AskFirst title="Clear this page’s results?" onKeep={()=>setAsking(false)} confirm={<Explained action="fineTuning.gpt2.refresh_confirm">{control=><button {...control} type="button" className="button" onClick={refresh}>Clear and refresh</button>}</Explained>}>
-  <p>Refreshing reads the sources and datasets again. {holding.results.length?<>The {listed(holding.results)} results on this page are cleared, so {holding.results.length===1?'that step':'those steps'} must be pressed again. </>:null}{holding.waiting?<>This page stops waiting for the running job; that does not stop the work on the server. </>:null}</p>
+  <p>Refreshing reads the sources and datasets again. {holding.results.length?<>The {listed(holding.results)} results on this page will be cleared, so {holding.results.length===1?'that step':'those steps'} must be pressed again. </>:null}{holding.waiting?<>This page will stop waiting for the running job; that does not stop the work on the server. </>:null}</p>
   <p>Nothing on the server changes: an admitted model stays admitted.</p>
  </AskFirst>}
  {locked?<Empty title="Access required" hint="Unlock the lab before reading or starting private work."/>:<Operations key={JSON.stringify([source,dataset?.id,dataset?.fingerprint,dataset?.private,dataset?.status,dataset?.source_availability?.connected,visit,sessionGeneration()])} source={source} dataset={dataset} onHolding={setHolding} onStarted={id=>{const next=new URLSearchParams(params);next.set('gpt2_run',id);setParams(next);}}/>}
@@ -56,6 +56,8 @@ function Operations({source,dataset,onStarted,onHolding}:{source?:SourceInfo;dat
  const childLink=useRef<HTMLAnchorElement|null>(null);
  // Tells the page what a refresh would clear, so it can ask before clearing it.
  useEffect(()=>{onHolding?.({results:[scan&&'scan',asset&&'admission',prepared&&'preparation'].filter((name):name is string=>!!name),waiting:busy});},[scan,asset,prepared,busy,onHolding]);
+ // Once this part is gone (the lab locked, or a fresh visit), it holds nothing a refresh could clear.
+ useEffect(()=>()=>onHolding?.({results:[],waiting:false}),[onHolding]);
  useEffect(()=>{if(child)childLink.current?.focus();},[child]);
  const active=useRef<AbortController|null>(null),mounted=useRef(true),operation=useRef<{key:string;id:string}|undefined>(undefined);const stopping=useRef(false),activeConfirmation=useRef(false);const generation=sessionGeneration();
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;active.current?.abort();};},[]);
