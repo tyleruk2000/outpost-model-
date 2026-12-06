@@ -4,12 +4,12 @@
 
 .page__header {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-5);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-4) var(--space-5);
   margin-block-end: var(--space-5);
-  border-inline-start: var(--space-2) solid var(--section-accent);
+  border: var(--line-width) solid var(--section-line);
   border-radius: var(--radius-md);
   background: var(--section-wash);
   overflow-wrap: anywhere;
@@ -21,7 +21,7 @@
 
 .page__title {
   color: var(--section-accent);
-  font-size: var(--text-xl);
+  font-size: var(--text-title);
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
 }
@@ -36,6 +36,7 @@
   --button-border: var(--line-control-on-wash);
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--space-3);
 }
 

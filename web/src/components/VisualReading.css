@@ -13,7 +13,7 @@
   gap: var(--space-3) var(--space-5);
   margin: 0;
 }
-.visual-reading dt { font-weight: var(--weight-bold); color: var(--accent-ink); }
+.visual-reading dt { font-weight: var(--weight-bold); color: var(--ink-1); }
 .visual-reading dd { margin: var(--space-1) 0 0; }
 .visual-reading__notice { margin: var(--space-3) 0; }
 .visual-reading summary { cursor: pointer; margin-block-start: var(--space-2); }
