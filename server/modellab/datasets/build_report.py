@@ -294,9 +294,20 @@ class Collector:
 
     def complete(self, child: _Child, reading: dict) -> None:
         """Use a trusted terminal message from this child's own queue."""
+        born = reading.get("created_at")
+        if reading.get("pid") != child.pid or not _identity(born):
+            return
+        if child.created_at not in (None, born):
+            # psutil shifts a creation time by any clock step since it was imported
+            # into the reading process, so this server and its fresh child can give
+            # the same process different times. The child is not reaped before its
+            # message is handled, so its PID still names it: confirm it here.
+            here = self._read(child.pid, False)
+            if here is None or here.created_at != child.created_at:
+                return
+            born = child.created_at
         with self._lock:
-            born = reading.get("created_at")
-            if child not in self._active or reading.get("pid") != child.pid or not _identity(born) or child.created_at not in (None, born):
+            if child not in self._active:
                 return
             child.created_at = born
             if (cpu := _counter(reading.get("cpu_ns"))) is not None:

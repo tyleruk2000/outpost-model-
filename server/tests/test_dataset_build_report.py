@@ -76,6 +76,22 @@ def test_short_owned_child_can_report_self_work_before_first_poll():
     assert result["peak_sampled_rss_bytes"] is None
 
 
+def test_child_creation_time_read_across_a_clock_step_still_identifies_the_launched_child():
+    # psutil shifts a creation time by any clock step since it was imported into the
+    # reading process, so a long-running server and its fresh child can give the same
+    # process different creation times. The server confirms the child in its own reading.
+    clock = Clock()
+    processes = {11: ProcessReading(17.0, 0, 1_000)}
+    collector = clock.collector(lambda pid, _: processes.get(pid))
+    child = collector.attach(11)
+    clock.advance(12, 1)
+    collector.complete(child, {"pid": 11, "created_at": 16.0, "cpu_ns": 9_000_000, "rss_bytes": 12_345})
+    collector.detach(child)
+    result = collector.report("ready")
+    assert result["coverage"]["children_completed"] == 1
+    assert result["child_cpu_ms"] == 9
+
+
 def test_graph_is_bounded_and_clock_or_sensor_errors_do_not_create_measurements():
     clock = Clock()
     collector = clock.collector(lambda *_: ProcessReading(17.0, math.inf, -1))
@@ -174,6 +190,18 @@ def test_concurrent_background_reports_identify_only_their_own_children(lab, chi
     one, two = _post(lab, "First build"), _post(lab, "Second build")
     reports = [_assert_ready_report(lab, _wait(lab, dataset["id"], "ready")) for dataset in (one, two)]
     assert reports[0]["attempt_id"] != reports[1]["attempt_id"]
+
+
+def test_real_report_counts_the_child_after_the_system_clock_was_stepped(lab, child_reads, monkeypatch):
+    import psutil
+    import pytest
+
+    platform = psutil._psplatform
+    if not getattr(platform, "INIT_BOOT_TIME", 0):
+        pytest.skip("This psutil does not adjust creation times for clock steps on this system.")
+    # As if the clock had been stepped by two seconds after the server imported psutil.
+    monkeypatch.setattr(platform, "INIT_BOOT_TIME", platform.INIT_BOOT_TIME + 2)
+    _assert_ready_report(lab, _post(lab))
 
 
 def _failed_reader(*args, **kwargs):
