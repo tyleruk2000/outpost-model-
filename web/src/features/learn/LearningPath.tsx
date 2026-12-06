@@ -98,7 +98,7 @@ const flows: Record<string, LessonStage[]> = {
   ],
 };
 const destinations: Record<string, { href: string; label: string }> = {
-  "start-here": { href: "/datasets", label: "Try this in Datasets" },
+  "start-here": { href: "/start", label: "Try this on the start screen" },
   "data-training-and-validation": { href: "/datasets", label: "Try this in Datasets" },
   "text-and-tokenisation": { href: "/tokenisers", label: "Try this in Tokenisers" },
   embeddings: { href: "/explore?panel=embeddings", label: "Try this in Explore" },
@@ -131,8 +131,9 @@ export function LearningPath() {
   return <Page title="Learning path" lede="Start with no assumed knowledge. Follow a small model from examples to predictions, then connect those ideas to real applications.">
     <section className="section" aria-label="Choose your starting point">
       <h2>First time here?</h2>
-      <p>Start with the built-in text in Tiny laboratory. Initialise a real small model, inspect its starting weights, then capture one update to follow how its numbers change. You do not need to prepare a dataset first.</p>
-      <Link className="button button--primary" to="/tiny-laboratory">Start with a tiny model</Link>
+      <p>The start screen takes you from nothing to a small model of your own in six steps: a dataset from the built-in sample, a tokeniser, a short training run, its results, a look inside and a chat. Each lesson below explains one idea from those steps.</p>
+      <Link className="button button--primary" to="/start">Start here</Link>
+      <p>Rather begin with no dataset at all? <Link to="/tiny-laboratory">Tiny laboratory</Link> initialises a real small model on built-in text and captures one update for you to follow.</p>
       <p>Already have a saved model? Open its verified training example below.</p>
       <Link className="button" to="/learn/follow">Follow one real example through the model</Link>
     </section>

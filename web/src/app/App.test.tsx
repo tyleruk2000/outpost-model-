@@ -23,7 +23,13 @@ describe("routes", () => {
     fakeFetch({ "/api/system": { body: { device: "cpu", devices: ["cpu"], torch_version: "2", data_dir: "/d", threads: 2 } }, "/api/runs": { body: [] } });
   });
 
-  it("opens the datasets screen first", async () => {
+  it("opens the datasets screen first once the lab holds a dataset", async () => {
+    fakeFetch({
+      "/api/system": { body: { device: "cpu", devices: ["cpu"], torch_version: "2", data_dir: "/d", threads: 2 } }, "/api/runs": { body: [] },
+      "/api/tokenisers": { body: [] },
+      "/api/datasets": { body: [{ id: "aaaaaaaaaaaa", name: "Notes", files: [], skipped: [], preview: "", source_dir: null,
+        train_chars: 1, val_chars: 1, created_at: "2026-12-06T10:00:00Z", status: "ready" }] },
+    });
     const router = renderAt("/");
     expect(await screen.findByRole("heading", { level: 1, name: "Datasets" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/datasets");
@@ -33,7 +39,9 @@ describe("routes", () => {
     renderAt(path);
     // Let the lazy route imports finish before waiting for the heading.
     await act(() => vi.dynamicImportSettled());
-    expect(await screen.findByRole("heading", { level: 1, name: label })).toBeInTheDocument();
+    // The menu's Train opens its first tab, the short training experiment (changed on purpose).
+    const title = path === "/train/lesson" ? "Watch training change a model" : label;
+    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
   });
 
   it("links each available Map destination to a registered screen", () => {

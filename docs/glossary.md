@@ -806,6 +806,13 @@ each step only runs the new token. See [the key-value cache](concepts/kv-cache.m
 
 Databricks’ service for scheduling and coordinating tasks and their dependencies. A task can run code; the job defines when it runs and what must happen first. See [data platforms](real-world/data-platforms.md).
 
+### Language model
+
+A model that gives, for any text, the chances of each piece that could come next; writing
+text is choosing a piece from those chances and repeating. The lab's GPT is one, trained
+from nothing on your dataset. See [tokens](concepts/tokens.md) and
+[sampling](concepts/sampling.md).
+
 ### Largest gradient (the weight with the largest gradient)
 
 In One step, the weight whose update is written out unless you choose another: of

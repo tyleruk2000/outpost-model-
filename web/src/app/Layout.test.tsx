@@ -117,8 +117,13 @@ describe("Layout", () => {
     expect(await screen.findByText("mps")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Main" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["1Datasets", "2Tokenisers", "3Train", "4Runs", "5Explore", "Model microscope", "6Chat", "N-gram lab", "Classic models", "Model tree", "Embeddings", "Knowledge-base lab", "Agents lab", "Learning path", "Tiny laboratory", "Coding laboratory", "Guides", "Outpost recorder", "Downloads and tasks", "Storage", "Map", "Resources", "Settings"]);
-    for (const [name, path] of [["Datasets", "/datasets"], ["Tokenisers", "/tokenisers"], ["Train", "/train"], ["Runs", "/runs"], ["Explore", "/explore"], ["Model microscope", "/microscope"], ["Chat", "/chat"], ["N-gram lab", "/ngram"], ["Classic models", "/classic"], ["Model tree", "/model-tree"], ["Embeddings", "/embeddings"], ["Knowledge-base lab", "/knowledge"], ["Agents lab", "/agents"], ["Learning path", "/learn"], ["Tiny laboratory", "/tiny-laboratory"], ["Coding laboratory", "/coding-laboratory"], ["Guides", "/guides"], ["Outpost recorder", "/recorder"], ["Downloads and tasks", "/downloads"], ["Storage", "/storage"], ["Map", "/map"], ["Resources", "/resources"], ["Settings", "/settings"]] as const) {
+    // Changed on purpose: the menu is grouped for learning, with Start first and the six
+    // numbered steps together.
+    expect(within(nav).getAllByRole("list").map(list => list.getAttribute("aria-labelledby"))).toEqual(
+      ["nav-group-start", "nav-group-make", "nav-group-closer", "nav-group-build", "nav-group-practise", "nav-group-lab"]);
+    expect(within(nav).getByRole("list", { name: "Make a model, step by step" }).tagName).toBe("OL");
+    expect(links.map((link) => link.textContent)).toEqual(["Start here", "Learning path", "Tiny laboratory", "Guides", "1Datasets", "2Tokenisers", "3Train", "4Runs", "5Explore", "6Chat", "Model microscope", "N-gram lab", "Classic models", "Model tree", "Embeddings", "Knowledge-base lab", "Agents lab", "Outpost recorder", "Coding laboratory", "Map", "Resources", "Downloads and tasks", "Storage", "Settings"]);
+    for (const [name, path] of [["Start here", "/start"], ["Datasets", "/datasets"], ["Tokenisers", "/tokenisers"], ["Train", "/train/lesson"], ["Runs", "/runs"], ["Explore", "/explore"], ["Model microscope", "/microscope"], ["Chat", "/chat"], ["N-gram lab", "/ngram"], ["Classic models", "/classic"], ["Model tree", "/model-tree"], ["Embeddings", "/embeddings"], ["Knowledge-base lab", "/knowledge"], ["Agents lab", "/agents"], ["Learning path", "/learn"], ["Tiny laboratory", "/tiny-laboratory"], ["Coding laboratory", "/coding-laboratory"], ["Guides", "/guides"], ["Outpost recorder", "/recorder"], ["Downloads and tasks", "/downloads"], ["Storage", "/storage"], ["Map", "/map"], ["Resources", "/resources"], ["Settings", "/settings"]] as const) {
       expect(within(nav).getByRole("link", { name })).toHaveAttribute("href", path);
     }
     expect(within(nav).getByRole("link", { name: "Datasets" })).toHaveAttribute("aria-current", "page");

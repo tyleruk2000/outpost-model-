@@ -17,7 +17,7 @@ export function DatasetList() {
   const datasets = useQuery(datasetsQuery);
   const [params] = useSearchParams();
   const [draft, setDraft] = useState<"blank" | "sample" | "upload" | null>(
-    params.get("new") === "upload" ? "upload" : null,
+    params.get("new") === "upload" ? "upload" : params.get("new") === "sample" ? "sample" : null,
   );
   const [madeId, setMadeId] = useState<string | null>(null);
   const zipButton = useRef<HTMLButtonElement>(null);

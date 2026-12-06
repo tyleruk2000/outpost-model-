@@ -21,7 +21,8 @@ import { clearChatHandoff, readChatHandoffKey, revokeUnrelatedChatHandoff } from
 import { ControlHelp, useExplained } from "../components/ControlHelp";
 import { guideHref } from "../features/guides/guideSlugs";
 import { HardwareMeter } from "./HardwareMeter";
-import { currentNavItem, navItems } from "./nav";
+import { JourneyStrip } from "../features/start/JourneyStrip";
+import { currentNavItem, navGroups, navItems, stepNumber } from "./nav";
 import { applyTheme, storedTheme, THEME_CHOICES, type ThemeChoice } from "./theme";
 import "./Layout.css";
 
@@ -259,23 +260,31 @@ function LabLayout() {
             menuButton.current?.focus();
           }}
         >
-        <div>
-        <p className="shell__nav-caption">Numbered: the six steps of making and using a model, in order.</p>
-        <ol className="nav-list">
-          {navItems.map((item, index) => (
-            <li key={item.path}>
-              <Link
-                className="nav-link"
-                to={item.path}
-                data-section-accent={item.accent ?? "utility"}
-                aria-current={item === current ? "page" : undefined}
-              >
-                {!item.utility && <span className="nav-link__number" aria-hidden="true">{navItems.slice(0, index + 1).filter(entry => !entry.utility).length}</span>}
-                {item.label}
-              </Link>
-            </li>
-          ))}
-        </ol>
+        <div className="nav-groups">
+        {navGroups.map(group => {
+          const items = navItems.filter(item => item.group === group.id);
+          const List = group.id === "make" ? "ol" : "ul";
+          return <div key={group.id} className="nav-group">
+            <p className="nav-group__title" id={`nav-group-${group.id}`}>{group.title}</p>
+            {group.id === "make" && <p className="shell__nav-caption">Numbered: the six steps of making and using a model, in order.</p>}
+            <List className="nav-list" aria-labelledby={`nav-group-${group.id}`}>
+              {items.map(item => {
+                const number = stepNumber(item);
+                return <li key={item.path}>
+                  <Link
+                    className="nav-link"
+                    to={item.path}
+                    data-section-accent={item.accent ?? "utility"}
+                    aria-current={item === current ? "page" : undefined}
+                  >
+                    {number !== undefined && <span className="nav-link__number" aria-hidden="true">{number}</span>}
+                    {item.label}
+                  </Link>
+                </li>;
+              })}
+            </List>
+          </div>;
+        })}
         </div>
         {system.data ? (
           <p className="shell__data-dir" title="Where the lab keeps its local files">
@@ -287,6 +296,7 @@ function LabLayout() {
       </nav>
       <main className="shell__main" id="main" tabIndex={-1} data-section-accent={current?.accent ?? "utility"}>
         <LessonGuard />
+        <JourneyStrip />
         {lesson && pathname !== "/learn/follow" && <p className="section__note"><Link to="/learn/follow">Return to your connected example</Link> · Its temporary lesson keeps the same saved model and inputs.</p>}
         <Outlet />
       </main>

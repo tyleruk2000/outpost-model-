@@ -235,6 +235,36 @@ it is opened. Nothing is removed; the long explanations become that one action.
   the index folds into one button that names the open choice ("Panel 3 of 11: Tokens").
   Used by Explore (a sticky rail beside the panel) and the Model microscope's views.
 
+### The front door and the first-steps strip
+A learner starting from nothing meets one path, not three. While the lab holds no
+dataset and no run, `/` opens the **start screen** (`features/start/StartScreen`,
+`/start`): the next action first, as the screen's only primary button ("Start here",
+then the next step's own words), then the six steps as pictures (`LearningFlow`), then a
+checklist of the steps marked Done, Next or Later (a word with each mark, never colour
+alone; the next step takes the selected surface and accent edge). Once the lab holds
+anything, `/` opens Datasets as before.
+- The steps are worked out, not remembered where possible: dataset, tokeniser and first
+  training are done when the lab holds them; looking at the run, Explore and Chat are
+  done once this browser opened them (`localStorage`, a per-viewer convenience).
+- **First-steps strip** (`features/start/JourneyStrip`): one quiet panel-surface line
+  at the top of every screen, "Step n of 6 · <step>. Next: <link>", six dots (done:
+  status ok; next: accent wash), an "All steps" link and a small "Hide steps" button.
+  It appears only after the start screen was opened, never on the start screen itself,
+  never takes focus, and wraps at 390 px.
+
+### The menu
+Grouped for learning, each group a quiet `--text-xs` bold `--ink-2` title over its list
+(`app/nav.ts` `navGroups`): Start (Start here, Learning path, Tiny laboratory, Guides);
+Make a model, step by step (the six numbered steps, an ordered list); Look closer;
+Build with models; Practise and reference; Lab. On a phone the groups stack inside the
+folded menu. Menu Train opens the short training experiment; the Train tabs run in
+learner order, the chat model's fine-tune (a download) last.
+
+### A refusal says how to allow it
+A disabled action or a refusal names what is missing and the next step: the exact
+setting or command for this machine, how to restart, how the screen will show it
+worked, and a link to the guide (`components/OllamaLocalOnly` for Ollama generation).
+
 ### Loading, empty, error
 `Loading`, `Empty`, `ErrorState` in `components/StateViews.tsx`. Loading is a quiet line
 with a pulse. Empty is a dashed outline on the panel surface, neutral ink, and the next

@@ -1,44 +1,75 @@
 import { matchRoutes } from "react-router";
 
-/** The six steps in making a model, followed by the shared tools and guides. */
+/**
+ * The menu, grouped for someone learning: where to start, the six numbered steps of
+ * making a model, the screens that look closer at one, what is built with models,
+ * practice and reference, and the lab's own housekeeping.
+ */
 type SectionAccent = "datasets" | "tokenisers" | "train" | "runs" | "explore" | "chat" | "recorder";
+
+export type NavGroupId = "start" | "make" | "closer" | "build" | "practise" | "lab";
+
+export interface NavGroup {
+  id: NavGroupId;
+  title: string;
+}
+
+export const navGroups: readonly NavGroup[] = [
+  { id: "start", title: "Start" },
+  { id: "make", title: "Make a model, step by step" },
+  { id: "closer", title: "Look closer" },
+  { id: "build", title: "Build with models" },
+  { id: "practise", title: "Practise and reference" },
+  { id: "lab", title: "Lab" },
+];
 
 export interface NavItem {
   path: string;
   label: string;
+  group: NavGroupId;
+  /** Not one of the six numbered steps. */
   utility?: boolean;
   accent?: SectionAccent;
   relatedPaths?: readonly string[];
 }
 
 export const navItems: NavItem[] = [
-  { path: "/datasets", label: "Datasets", accent: "datasets", relatedPaths: ["/datasets/:id"] },
-  { path: "/tokenisers", label: "Tokenisers", accent: "tokenisers", relatedPaths: ["/tokenisers/:id"] },
-  { path: "/train", label: "Train", accent: "train", relatedPaths: ["/train/*"] },
+  { path: "/start", label: "Start here", group: "start", utility: true },
+  { path: "/learn", label: "Learning path", group: "start", utility: true, relatedPaths: ["/learn/*"] },
+  { path: "/tiny-laboratory", label: "Tiny laboratory", group: "start", utility: true },
+  { path: "/guides", label: "Guides", group: "start", utility: true, relatedPaths: ["/guides/:slug", "/guides/source/*"] },
+  { path: "/datasets", label: "Datasets", group: "make", accent: "datasets", relatedPaths: ["/datasets/:id"] },
+  { path: "/tokenisers", label: "Tokenisers", group: "make", accent: "tokenisers", relatedPaths: ["/tokenisers/:id"] },
+  // The menu opens Train on its short experiment, the learner's first run; the other
+  // tabs, "A run of your own" at /train among them, are one tab away.
+  { path: "/train/lesson", label: "Train", group: "make", accent: "train", relatedPaths: ["/train", "/train/*"] },
   {
-    path: "/runs", label: "Runs", accent: "runs",
+    path: "/runs", label: "Runs", group: "make", accent: "runs",
     relatedPaths: ["/runs/:id", "/runs/:id/one-step", "/runs/:id/timeline", "/experiments/:id"],
   },
-  { path: "/explore", label: "Explore", accent: "explore", relatedPaths: ["/explore/*"] },
-  { path: "/microscope", label: "Model microscope", utility: true },
-  { path: "/chat", label: "Chat", accent: "chat", relatedPaths: ["/chat/*"] },
-  { path: "/ngram", label: "N-gram lab", utility: true, relatedPaths: ["/ngram/:modelId"] },
-  { path: "/classic", label: "Classic models", utility: true, relatedPaths: ["/classic/:view"] },
-  { path: "/model-tree", label: "Model tree", utility: true },
-  { path: "/embeddings", label: "Embeddings", utility: true, relatedPaths: ["/embeddings/:bundleId"] },
-  { path: "/knowledge", label: "Knowledge-base lab", utility: true, relatedPaths: ["/knowledge/*"] },
-  { path: "/agents", label: "Agents lab", utility: true, relatedPaths: ["/agents/*"] },
-  { path: "/learn", label: "Learning path", utility: true, relatedPaths: ["/learn/*"] },
-  { path: "/tiny-laboratory", label: "Tiny laboratory", utility: true },
-  { path: "/coding-laboratory", label: "Coding laboratory", utility: true },
-  { path: "/guides", label: "Guides", utility: true, relatedPaths: ["/guides/:slug", "/guides/source/*"] },
-  { path: "/recorder", label: "Outpost recorder", utility: true, accent: "recorder" },
-  { path: "/downloads", label: "Downloads and tasks", utility: true, relatedPaths: ["/downloads/:id"] },
-  { path: "/storage", label: "Storage", utility: true },
-  { path: "/map", label: "Map", utility: true },
-  { path: "/resources", label: "Resources", utility: true },
-  { path: "/settings", label: "Settings", utility: true },
+  { path: "/explore", label: "Explore", group: "make", accent: "explore", relatedPaths: ["/explore/*"] },
+  { path: "/chat", label: "Chat", group: "make", accent: "chat", relatedPaths: ["/chat/*"] },
+  { path: "/microscope", label: "Model microscope", group: "closer", utility: true },
+  { path: "/ngram", label: "N-gram lab", group: "closer", utility: true, relatedPaths: ["/ngram/:modelId"] },
+  { path: "/classic", label: "Classic models", group: "closer", utility: true, relatedPaths: ["/classic/:view"] },
+  { path: "/model-tree", label: "Model tree", group: "closer", utility: true },
+  { path: "/embeddings", label: "Embeddings", group: "build", utility: true, relatedPaths: ["/embeddings/:bundleId"] },
+  { path: "/knowledge", label: "Knowledge-base lab", group: "build", utility: true, relatedPaths: ["/knowledge/*"] },
+  { path: "/agents", label: "Agents lab", group: "build", utility: true, relatedPaths: ["/agents/*"] },
+  { path: "/recorder", label: "Outpost recorder", group: "build", utility: true, accent: "recorder" },
+  { path: "/coding-laboratory", label: "Coding laboratory", group: "practise", utility: true },
+  { path: "/map", label: "Map", group: "practise", utility: true },
+  { path: "/resources", label: "Resources", group: "practise", utility: true },
+  { path: "/downloads", label: "Downloads and tasks", group: "lab", utility: true, relatedPaths: ["/downloads/:id"] },
+  { path: "/storage", label: "Storage", group: "lab", utility: true },
+  { path: "/settings", label: "Settings", group: "lab", utility: true },
 ];
+
+/** The number a step of "Make a model" shows (1 to 6), or undefined for any other screen. */
+export function stepNumber(item: NavItem): number | undefined {
+  if (item.utility) return undefined;
+  return navItems.filter(entry => !entry.utility).indexOf(item) + 1;
+}
 
 // Match the screen's full path, including the detail routes owned by a feature.
 const sectionRoutes = navItems.flatMap(item =>

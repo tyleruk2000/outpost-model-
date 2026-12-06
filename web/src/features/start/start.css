@@ -1,0 +1,153 @@
+/* The start screen: the next action first, then the six steps as a checklist. */
+.start-next {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-inline-size: var(--measure);
+  padding: var(--space-5);
+  border: var(--line-width) solid var(--section-line);
+  border-radius: var(--radius-md);
+  background: var(--section-surface);
+}
+
+.start-next h2 {
+  font-size: var(--text-xl);
+}
+
+.start-next__note,
+.start-steps__note,
+.start-other {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  max-inline-size: var(--measure);
+}
+
+.start-steps__title {
+  font-size: var(--text-lg);
+  margin-block-end: var(--space-3);
+}
+
+.start-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.start-step {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  min-inline-size: 0;
+}
+
+.start-step[data-state="next"] {
+  border-color: var(--section-accent);
+  background: var(--surface-selected);
+}
+
+.start-step__number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  border-radius: var(--radius-round);
+  border: var(--line-width) solid var(--line-control);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.start-step[data-state="done"] .start-step__number {
+  border-color: var(--status-ok);
+  background: var(--status-ok-wash);
+  color: var(--status-ok-ink);
+}
+
+.start-step[data-state="next"] .start-step__number {
+  border-color: var(--section-accent);
+  background: var(--section-accent);
+  color: var(--on-accent);
+}
+
+.start-step__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.start-step__state {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.start-step[data-state="done"] .start-step__state {
+  color: var(--status-ok-ink);
+}
+
+.start-step__what {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+/* The strip that follows the learner: one quiet line above each screen. */
+.journey-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-block-end: var(--space-5);
+  padding: var(--space-2) var(--space-4);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  font-size: var(--text-sm);
+}
+
+.journey-strip__dots {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journey-strip__dots li {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-radius: var(--radius-round);
+  border: var(--line-width) solid var(--line-control);
+}
+
+.journey-strip__dots li[data-done="true"] {
+  border-color: var(--status-ok);
+  background: var(--status-ok);
+}
+
+.journey-strip__dots li[data-next="true"] {
+  border-color: var(--section-accent);
+  background: var(--section-wash);
+}
+
+.journey-strip__text {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.journey-strip__count {
+  font-weight: var(--weight-bold);
+}
+
+.journey-strip__next {
+  color: var(--ink-2);
+}
