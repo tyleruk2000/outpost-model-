@@ -2,8 +2,9 @@
  "web/src/features/storage/LocationsPanel.tsx :: LocationsPanel :: button :: Refresh locations": { "count": 1, "reason": "view", "why": "Reads the list of locations and their free space again; it changes nothing." },
  "web/src/features/storage/StorageScreen.tsx :: StorageScreen :: button :: Refresh storage": { "count": 1, "reason": "view", "why": "Reads the stored items and the disk's free space again; it changes nothing." },
  "web/src/features/storage/StorageItemRow.tsx :: StoredItem :: button :: Keep it": { "count": 1, "reason": "disclosure", "why": "Closes the deletion question without sending anything." },
- "web/src/features/storage/RetentionPreview.tsx :: SavedFileList :: button :: Show more saved files": { "count": 1, "reason": "paging", "why": "Shows the next 25 saved files already fetched." },
+ "web/src/features/storage/RetentionPreview.tsx :: SavedFileTable :: button :: Show more saved files": { "count": 1, "reason": "paging", "why": "Shows the next 25 saved files already fetched." },
  "web/src/features/storage/RetentionPreview.tsx :: RetentionPreview :: button :: Check current files again": { "count": 1, "reason": "view", "why": "Asks the server to read this run's saved files again with no limit; the preview is read-only and deletes or records nothing." },
  "web/src/features/storage/RetentionPreview.tsx :: RetentionPreview :: button :: Close saved-file preview": { "count": 1, "reason": "disclosure", "why": "Closes the preview panel and stops a check under way; nothing is sent." },
+ "web/src/features/storage/RetentionPreview.tsx :: RetentionPreview :: button :: Keep the files": { "count": 1, "reason": "disclosure", "why": "Closes the removal question without sending anything; the held list expires on the server after 60 seconds." },
  "web/src/features/storage/RetentionPreview.tsx :: RetentionPreview :: button :: Preview saved files": { "count": 1, "reason": "view", "why": "Asks the lab's own server which saved files the run's recorded policy (keep all, if none is recorded) would keep, and shows the answer; it records no policy and deletes nothing." }
 }

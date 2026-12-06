@@ -60,25 +60,26 @@ describe("Storage", () => {
     expect(requests.mock.calls.some(([address]) => address === path)).toBe(false);
     preview.focus();
     await user.keyboard("{Enter}");
-    const panel = within(await row.findByRole("region", { name: "Saved-file preview" }));
+    const panel = within(await row.findByRole("region", { name: "Saved files and their limit" }));
     expect(await panel.findByText(/3,000 bytes measured/)).toBeVisible();
-    expect(panel.getByText("No files deleted.")).toBeVisible();
-    await user.click(panel.getByText("Saved files (1)"));
-    expect(panel.getByText(/Snapshot at step 2/)).toBeVisible();
+    expect(panel.getByText("No files deleted by this preview.")).toBeVisible();
+    // The data folder is not enrolled (the response does not say it is): nothing can be removed from here.
+    expect(panel.getByText(/Removing files is switched off/)).toBeVisible();
+    expect(within(panel.getByRole("region", { name: "Saved files" })).getByRole("cell", { name: "Snapshot" })).toBeVisible();
     await user.type(panel.getByRole("textbox", { name: "Proposed limit in bytes" }), "500");
     await user.click(panel.getByRole("button", { name: "Preview this limit" }));
     expect(await panel.findByText(/1,000 bytes could be removed/)).toBeVisible();
     expect(panel.getByText("2,000 bytes would be kept.")).toBeVisible();
-    expect(panel.getByText(/1,500 bytes above the proposed limit/)).toBeVisible();
-    expect(panel.getByText("Proposed for removal")).toBeVisible();
+    expect(panel.getByText(/1,500 bytes above the limit must be kept anyway/)).toBeVisible();
+    expect(panel.getByRole("cell", { name: "Removed" })).toBeVisible();
     expectEveryControlExplained();
-    expect(panel.queryByRole("button", { name: /apply|delete/i })).toBeNull();
+    expect(panel.queryByRole("button", { name: /^(Confirm and apply|Review removal|Check continued training|Delete)$/ })).toBeNull();
     expect(requests.mock.calls.filter(([, init]) => init?.method === "POST").map(([address, init]) =>
       [address, JSON.parse(String(init?.body))])).toEqual([[path, {}],
       [path, { policy: { version: 1, mode: "limit_bytes", limit_bytes: 500, keep_initial: true, keep_final: true } }]]);
     await user.click(panel.getByRole("button", { name: "Close saved-file preview" }));
     expect(preview).toHaveFocus();
-    expect(row.queryByRole("region", { name: "Saved-file preview" })).toBeNull();
+    expect(row.queryByRole("region", { name: "Saved files and their limit" })).toBeNull();
   });
 
   it("keeps a damaged run visible with its error and disables its actions even with cached run information", async () => {

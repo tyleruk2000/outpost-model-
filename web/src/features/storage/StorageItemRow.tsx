@@ -140,7 +140,7 @@ function StoredItem({ item, type, run, connected, reading, onDeleted }: Props & 
     {active && <p className="section__note">Stop this run before archiving or deleting it.</p>}
     {isRun && !item.error && !item.archived && <ArchivePrivacy item={item} />}
     {reading && !item.error && <Transfer reading={reading} />}
-    {isRun && !item.error && <RetentionPreview runId={item.id}
+    {isRun && !item.error && <RetentionPreview runId={item.id} runStatus={run?.status}
       placementVersion={JSON.stringify([item.archived, connected, run?.checkpoint_location_connected, run?.status,
         run?.step, reading?.status])} />}
     {asking && <div className="storage-confirm" role="group" aria-labelledby={titleId + "-question"} onKeyDown={(event) => {
