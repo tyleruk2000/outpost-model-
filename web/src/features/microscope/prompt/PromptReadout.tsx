@@ -85,7 +85,7 @@ function WorkedChance({ observation }: { observation: PromptObservation }) {
     <p className="prompt-worked__sum">{power(logits[id]!)} = {compact(raised)} · total over all IDs = {compact(total)} ·
       {" "}{compact(raised)} ÷ {compact(total)} = {mass(raised / total)}</p>
     {shift > 0 && <p>The largest score is taken away from every score first, which keeps the numbers small and leaves each chance the same.</p>}
-    <p>{next ? "Training on this text would score this guess" : "If it were the real next piece, training would score the guess"}
+    <p>{next ? "Cross-entropy, the loss training uses, scores this guess" : "If it were the real next piece, cross-entropy, the loss training uses, would score the guess"}
       {" "}as −ln({compact(chance)}) = <strong>{compact(-Math.log(chance))}</strong> nats of loss. A higher chance on the real next piece gives a smaller loss;
       {" "}a chance of 1 would give 0.</p>
   </div>;

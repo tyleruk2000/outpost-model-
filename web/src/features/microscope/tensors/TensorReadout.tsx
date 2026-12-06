@@ -40,7 +40,7 @@ export function cellMeaning(result: TensorWindow, cell: Pick<HeatCell, "row" | "
   const width = result.tensor.shape[1];
   if (result.name === "tok_emb.weight") return `Row ${row} is the learned vector for token ID ${row}. Column ${column} is one of its ${width} features: the model reads this number whenever token ID ${row} is in the input.${result.tensor.aliases.includes("head.weight") ? ` The same table is saved as head.weight, so it also scores token ID ${row} as a possible next piece.` : ""}`;
   if (result.name === "pos_emb.weight") return `Row ${row} is the learned vector added at input position ${row}, counted from 0. Column ${column} is one of its ${width} features.`;
-  if (/\.(qkv|proj|fc)\.weight$/.test(result.name)) return `This layer multiplies an input vector by this matrix. Row ${row} makes output value ${row}; column ${column} is the input feature it multiplies. So this number is how much input feature ${column} adds to output ${row}, before the bias is added.`;
+  if (/\.(qkv|proj|fc)\.weight$/.test(result.name)) return `This layer multiplies an input vector by this matrix. Row ${row} makes output value ${row}; column ${column} is the input feature it multiplies. So output ${row} gets this number times input feature ${column}, added to the products from the other columns and then to the bias.`;
   return undefined;
 }
 

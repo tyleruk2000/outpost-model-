@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { fakeFetch, type Routes } from "../../../test/fakes";
 import { MicroscopeSelectionContext, type MicroscopeSelectionPair } from "../selection";
 import { TokenFrequencyPanel } from "./TokenFrequencyPanel";
+import { FrequencyReadout } from "./FrequencyReadout";
+import type { FrequencyResult } from "./tokenFrequencyApi";
 import { expectEveryControlExplained } from "../../../test/explained";
 
 const base = "/api/model-token-frequencies";
@@ -64,7 +66,8 @@ describe("exact token frequencies", () => {
     const least = screen.getByRole("region", { name: "Least common observed pieces" });
     expect(within(least).getAllByRole("button")[0]).toHaveAccessibleName(/ID 3.*1 occurrence/i);
     expect(within(least).getAllByRole("button")).toHaveLength(3);
-    expect(screen.getByText(/Both charts share one scale: a full bar is the most common piece, 3 occurrences\./)).toBeVisible();
+    expect(screen.getByText(/Both charts share one scale: a full bar is the most common piece, 3 occurrences\./))
+      .toHaveTextContent("appear rarely in this split, so few training targets ask for them.");
     const fill = (region: HTMLElement) => region.querySelector<HTMLElement>(".token-frequency-bar__track > span")!.style.inlineSize;
     expect(fill(most)).toBe("100%");
     expect(fill(least)).not.toBe("100%");
@@ -175,4 +178,11 @@ describe("exact token frequencies", () => {
     await user.click(screen.getByRole("button", { name: "Reopen step 0" }));
     expect(reopen).toHaveBeenCalledWith(0);
   });
+});
+
+it("does not call validation pieces training targets", () => {
+  render(<FrequencyReadout result={{ ...result, split: "val" } as unknown as FrequencyResult} />);
+  const note = screen.getByText(/Both charts share one scale/);
+  expect(note).toHaveTextContent("appear rarely in this split.");
+  expect(note).not.toHaveTextContent(/training targets/);
 });

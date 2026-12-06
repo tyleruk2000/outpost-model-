@@ -77,7 +77,7 @@ it("analyses explicitly, shows raw saved coordinates and opens the exact native 
     { run_id: runId, step: 2, expected_revision: comparison.revision, confirm_private: true },
   ]);
   expect(screen.getByText(/Each dot is one token: its row of 3 learned numbers, flattened onto the two directions/)).toBeVisible();
-  expect(screen.getByText(/These directions keep 75% of this save’s spread/)).toBeVisible();
+  expect(screen.getByText(/These directions keep 75% of this save’s spread around its own average/)).toBeVisible();
   const map = screen.getAllByRole("img", { name: /2D map/ })[0]!;
   expect([...map.querySelectorAll(".embedding-plot__label")].map(label => label.textContent)).toEqual(["Unknown", "␣", "a"]);
   expectEveryControlExplained();

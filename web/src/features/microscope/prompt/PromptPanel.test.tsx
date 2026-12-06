@@ -244,5 +244,5 @@ it("works the selected position's softmax and loss through with the readout's ow
   expect(worked).toHaveTextContent("In your text the piece after position 0 is b (ID 1).");
   expect(worked).toHaveTextContent("Its score (logit) is 1.0986.");
   expect(worked).toHaveTextContent("e1.0986 = 3 · total over all IDs = 4 · 3 ÷ 4 = 75%");
-  expect(worked).toHaveTextContent("Training on this text would score this guess as −ln(0.75) = 0.28768 nats of loss.");
+  expect(worked).toHaveTextContent("Cross-entropy, the loss training uses, scores this guess as −ln(0.75) = 0.28768 nats of loss.");
 });

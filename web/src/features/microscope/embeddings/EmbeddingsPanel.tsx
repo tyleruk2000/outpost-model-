@@ -47,7 +47,7 @@ function MapReading({ width, dimension, spread }: { width: number; dimension: Di
   return <p className="embeddings-caption embeddings-reading">
     <strong>How to read this map.</strong> Each dot is one token: its row of {formatCount(width)} learned numbers,
     {" "}flattened onto the {directions} along which the reference save’s rows differ most.
-    {kept !== undefined && <> These directions keep {kept}% of this save’s spread around the reference average; the rest
+    {kept !== undefined && <> These directions keep {kept}% of this save’s spread around its own average; the rest
       {" "}lies in directions the picture leaves out.</>}
     {" "}Dots close together have similar rows along these directions only. A position has no meaning of its own,
     {" "}and a cluster is not proof that the model treats those pieces alike.

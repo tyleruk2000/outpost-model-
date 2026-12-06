@@ -303,7 +303,7 @@ describe("selected tensor cell meaning", () => {
     expect(cellMeaning(window("pos_emb.weight"), { row: 1, col: 0 })).toBe(
       "Row 3 is the learned vector added at input position 3, counted from 0. Column 1 is one of its 4 features.");
     expect(cellMeaning(window("blocks.0.mlp.fc.weight"), { row: 0, col: 1 })).toMatch(
-      /Row 2 makes output value 2; column 2 is the input feature it multiplies/);
+      /Row 2 makes output value 2; column 2 is the input feature it multiplies\. So output 2 gets this number times input feature 2, added to the products from the other columns and then to the bias\./);
     expect(cellMeaning(window("blocks.0.ln_1.weight"), { row: 0, col: 0 })).toBeUndefined();
     expect(cellMeaning(window("tok_emb.weight", "first_moment"), { row: 0, col: 0 })).toBeUndefined();
   });

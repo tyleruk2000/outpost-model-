@@ -134,7 +134,7 @@ export function FrequencyReadout({ result }: { result: FrequencyResult }) {
         <Bars title="Least common observed pieces" entries={least} largest={most[0]!.count} selected={selected} select={selectBar} />
       </div>
       <p className="token-frequency-note">Both charts share one scale: a full bar is the most common piece, {occurrences(most[0]!.count)}.
-        {" "}Short bars in the second chart are pieces that appear rarely in this split, so few training targets ask for them.</p>
+        {" "}Short bars in the second chart are pieces that appear rarely in this split{result.split === "train" ? ", so few training targets ask for them" : ""}.</p>
     </>}
     <OccurrenceBands entries={entries} />
     {chosen && <SelectedPiece entry={chosen} total={total} />}

@@ -58,8 +58,8 @@ export const viewBlurbs: Record<NonNullable<MicroscopeRoute["view"]> | "stages",
   targets: "A real stretch of training text cut into pieces, with the next piece the model is asked to predict at each position.",
   "token-frequencies": "How often each vocabulary piece appears in the text the run trained on, or in its held-back text.",
   embeddings: "Each token’s row of learned numbers drawn as a dot on a flat map, so you can see which rows are alike and how they move between saves.",
-  debugger: "Replays one training update from a full saved checkpoint, stage by stage: the batch, the prediction, the loss, the gradients and the weight change.",
-  prompt: "Type your own text and see what this save predicts next, how it spreads attention over earlier pieces and the values inside it.",
+  debugger: "Replays the next training update from a full saved checkpoint, stage by stage: the batch, the prediction, the loss, the gradients and the weight change.",
+  prompt: "Type your own text and see what this save predicts next, how it spreads attention over the pieces and the values inside it.",
   metrics: "The loss, learning rate and other measurements the run recorded around this save.",
 };
 const ArchitecturePanel = lazy(() => import("./architecture/ArchitecturePanel").then(module => ({ default: module.ArchitecturePanel })));
