@@ -1,6 +1,6 @@
 import guideGroups from "./guideCatalogue.json";
 import { guideSlug } from "./guideSlugs";
-import { guideHeadings } from "./guideHeadings";
+import { guideTitle } from "./guideHeadings";
 
 const TEXTS = import.meta.glob<string>([
   "../../../../README.md",
@@ -37,7 +37,7 @@ export const catalogue = guideGroups.map(({ title, paths }) => ({
     if (text === undefined) return [];
     return [{
       sourcePath, text, slug: guideSlug(sourcePath), searchText: `${sourcePath} ${text}`.toLowerCase(),
-      title: guideHeadings(text).find(heading => heading.level === 1)?.title ?? sourcePath,
+      title: guideTitle(text) ?? sourcePath,
     }];
   }),
 }));

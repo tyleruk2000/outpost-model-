@@ -47,3 +47,21 @@ export function collectGuideHeadings(tree: Root, addIds = false): GuideHeading[]
 export function guideHeadings(text: string): GuideHeading[] {
   return collectGuideHeadings(parseGuide(text));
 }
+
+// The first line that could end a level-one heading: an ATX "# " line or a setext "===" underline.
+const LEVEL_ONE_LINE = /^ {0,3}(?:#(?:[ \t]|$)|=+[ \t]*$)/m;
+
+/**
+ * The document's first level-one heading, as guideHeadings would report it. The contents
+ * list needs the title of every guide; parsing every guide in full to find it took about
+ * two seconds for 2 MB of Markdown. Block structure is read from the top down, so the text
+ * up to the first line that could end a level-one heading gives the same first heading.
+ * When that line is not one (for example a "#" comment in a code block), parse it all.
+ */
+export function guideTitle(text: string): string | undefined {
+  const candidate = LEVEL_ONE_LINE.exec(text);
+  if (!candidate) return guideHeadings(text).find(heading => heading.level === 1)?.title;
+  const end = text.indexOf("\n", candidate.index);
+  const prefix = guideHeadings(end < 0 ? text : text.slice(0, end)).find(heading => heading.level === 1);
+  return prefix ? prefix.title : guideHeadings(text).find(heading => heading.level === 1)?.title;
+}

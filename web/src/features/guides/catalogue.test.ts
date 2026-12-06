@@ -7,7 +7,7 @@ import { explainGuides } from "../../content/explainGuides";
 import { catalogue, findGuide, readerPaths } from "./catalogue";
 import guideGroups from "./guideCatalogue.json";
 import { findSource } from "./guideAssets";
-import { guideHeadings, parseGuide } from "./guideHeadings";
+import { collectGuideHeadings, guideHeadings, guideTitle, parseGuide, type GuideHeading } from "./guideHeadings";
 import { guideForScreen, guideForSettings } from "./guideSlugs";
 import { resolveGuideLink } from "./links";
 
@@ -18,7 +18,30 @@ function guideNodes(tree: Root): RootContent[] {
 }
 
 const entries = catalogue.flatMap(group => group.entries);
-const anchors = new Map(entries.map(entry => [entry.slug, new Set(guideHeadings(entry.text).map(item => item.id))]));
+
+// Parsing all reader Markdown (about 2 MB) takes about two seconds on a fast machine, so
+// each guide is parsed at most once here, when a case first needs its tree or its headings.
+const parsed = new Map<string, { tree: Root; headings: GuideHeading[] }>();
+function parsedGuide(slug: string) {
+  let result = parsed.get(slug);
+  if (!result) {
+    const tree = parseGuide(findGuide(slug)?.text ?? "");
+    result = { tree, headings: collectGuideHeadings(tree) };
+    parsed.set(slug, result);
+  }
+  return result;
+}
+const sources = new Map<string, Promise<{ text: string; headings: Set<string> }>>();
+function sourceText(path: string, load: () => Promise<string>) {
+  let result = sources.get(path);
+  if (!result) {
+    result = load().then(text => ({
+      text, headings: new Set(path.endsWith(".md") ? guideHeadings(text).map(heading => heading.id) : []),
+    }));
+    sources.set(path, result);
+  }
+  return result;
+}
 
 async function targetProblem(href: string): Promise<string | undefined> {
   const url = new URL(href, "http://127.0.0.1");
@@ -29,8 +52,8 @@ async function targetProblem(href: string): Promise<string | undefined> {
     const load = findSource(path);
     if (!load) return "source is outside the catalogue";
     if (!anchor) return undefined;
-    const text = await load();
-    if (path.endsWith(".md") && guideHeadings(text).some(heading => heading.id === anchor)) return undefined;
+    const { text, headings } = await sourceText(path, load);
+    if (headings.has(anchor)) return undefined;
     const match = /^L([1-9]\d*)(?:-L([1-9]\d*))?$/.exec(anchor);
     if (match && Number(match[1]) <= Number(match[2] ?? match[1]) &&
       Number(match[2] ?? match[1]) <= text.replace(/\n$/, "").split(/\r?\n/).length) return undefined;
@@ -39,7 +62,7 @@ async function targetProblem(href: string): Promise<string | undefined> {
   if (pathname.startsWith("/guides/")) {
     const slug = decodeURIComponent(pathname.slice("/guides/".length));
     if (!findGuide(slug)) return "guide is outside the catalogue";
-    if (anchor && !anchors.get(slug)?.has(anchor)) return "guide heading is missing";
+    if (anchor && !parsedGuide(slug).headings.some(heading => heading.id === anchor)) return "guide heading is missing";
     return undefined;
   }
   const route = matchRoutes(appRoutes, pathname)?.at(-1)?.route;
@@ -51,29 +74,55 @@ it("has one catalogue entry and unique address for every reader file", () => {
   expect(new Set(entries.map(entry => entry.slug)).size).toBe(entries.length);
 });
 
+it("reads a guide's title from its top as a full parse would", () => {
+  const cases = [
+    "# Plain *title*\n\nText.",
+    "Setext title\n===\n\n# Later",
+    "```python\n# a comment\n```\n\n## Section\n\n# Real title",
+    "> # Quoted title\n\n# Second",
+    "Text only, with no heading.",
+    "",
+  ];
+  for (const text of cases) {
+    expect(guideTitle(text), text).toBe(guideHeadings(text).find(heading => heading.level === 1)?.title);
+  }
+  expect(guideTitle(cases[2] ?? "")).toBe("Real title");
+});
+
 it("bundles every path guideCatalogue.json lists, so no listed guide is silently dropped", () => {
   // catalogue.ts skips a listed path whose file the glob in TEXTS did not pick up.
   const listed = guideGroups.flatMap(group => group.paths);
   expect(listed.filter(path => !readerPaths.includes(path))).toEqual([]);
 });
 
-it("resolves rendered guide, source, image and lab screen destinations", async () => {
-  const problems: string[] = [];
-  for (const entry of entries) {
-    const nodes = guideNodes(parseGuide(entry.text));
-    const definitions = new Map(nodes.flatMap(node => node.type === "definition" ? [[node.identifier, node.url]] : []));
-    for (const node of nodes) {
-      const direct = node.type === "link" || node.type === "image";
-      const indirect = node.type === "linkReference" || node.type === "imageReference";
-      if (!direct && !indirect) continue;
-      const target = direct ? node.url : definitions.get(node.identifier);
-      const image = node.type === "image" || node.type === "imageReference";
-      const link = resolveGuideLink(entry.sourcePath, target, image);
-      const problem = link.kind === "unavailable" ? "unavailable target"
-        : link.kind === "route" ? await targetProblem(link.href) : undefined;
-      if (problem) problems.push(`${entry.sourcePath}:${node.position?.start.line}: ${target} (${problem})`);
+// One case per contents group keeps each case's share of the parsing bounded and shows
+// which group grew if the check slows down. Together they check every link in every guide.
+it.each(catalogue.map(group => [group.title, group.entries] as const))(
+  "resolves rendered guide, source, image and lab screen destinations in %s", async (_title, groupEntries) => {
+    const problems: string[] = [];
+    for (const entry of groupEntries) {
+      const { tree, headings } = parsedGuide(entry.slug);
+      // catalogue.ts reads the title from the top of the text only; it must match the full parse.
+      expect(entry.title, entry.sourcePath).toBe(headings.find(heading => heading.level === 1)?.title ?? entry.sourcePath);
+      const nodes = guideNodes(tree);
+      const definitions = new Map(nodes.flatMap(node => node.type === "definition" ? [[node.identifier, node.url]] : []));
+      for (const node of nodes) {
+        const direct = node.type === "link" || node.type === "image";
+        const indirect = node.type === "linkReference" || node.type === "imageReference";
+        if (!direct && !indirect) continue;
+        const target = direct ? node.url : definitions.get(node.identifier);
+        const image = node.type === "image" || node.type === "imageReference";
+        const link = resolveGuideLink(entry.sourcePath, target, image);
+        const problem = link.kind === "unavailable" ? "unavailable target"
+          : link.kind === "route" ? await targetProblem(link.href) : undefined;
+        if (problem) problems.push(`${entry.sourcePath}:${node.position?.start.line}: ${target} (${problem})`);
+      }
     }
-  }
+    expect(problems).toEqual([]);
+  });
+
+it("resolves every screen's and setting's help link", async () => {
+  const problems: string[] = [];
   const screenHelp = [...Object.entries(guideForScreen), ...Object.entries(guideForSettings)];
   for (const [screen, href] of screenHelp) {
     const problem = await targetProblem(href);
