@@ -8,7 +8,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { locationsQuery } from "../storage/locations";
 import { planKey, settingsKey, useSettings } from "./queries";
 
-function SettingsForm({ settings }: { settings: DownloadSettings }) {
+function SettingsForm({ settings, running }: { settings: DownloadSettings; running: number }) {
   const client = useQueryClient();
   // Fields the person has not edited follow changes made in another tab.
   const [concurrency, setConcurrency] = useState<number>();
@@ -56,6 +56,9 @@ function SettingsForm({ settings }: { settings: DownloadSettings }) {
         </select>
       </label>}
     </Explained>
+    {/* service.py DownloadService._admit starts the next download only while fewer than `concurrency` run; nothing stops a running one. */}
+    {concurrency !== undefined && concurrency < running && <p className="dl-meta" role="status">
+      {running} downloads are running now. Saving {concurrency} stops none of them: each finishes, and a waiting download starts only when fewer than {concurrency} {concurrency === 1 ? "is" : "are"} running.</p>}
     <Explained id="downloads.settings.rate">
       {control => <label className="field"><span className="field__label">Shared speed limit (kB/s)</span>
         <input {...control} className="field__input num" type="number" min="16" step="0.001" value={rateText} disabled={change.isPending}
@@ -84,7 +87,7 @@ export function DownloadSettingsPanel({ lists }: { lists: DownloadLists }) {
     <h2 id="download-settings">Download settings</h2>
     {query.isPending && <Loading label="Loading settings" />}
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
-    {query.data && <SettingsForm settings={query.data} />}
+    {query.data && <SettingsForm settings={query.data} running={lists.in_progress.filter(d => d.state === "running").length} />}
     {lists.in_progress.some((d) => d.state === "paused") &&
       <p className="dl-meta">Resuming contacts the sources listed under In progress to fetch the rest of the paused files.</p>}
     <div className="dl-actions">
