@@ -188,9 +188,12 @@ judge agreed with the code when an answer was wrong.
 
 ## How it is done in real work, and how the lab differs
 
-Production agents use much larger models, many more tools, tools that change things in
-the world (send a message, write a file, spend money) and so human approval before those
-steps, hosted tracing, and evaluation over many tasks. The lab keeps the same structure at
+Agents built for real use run larger models with more tools, including tools that change
+things in the world (send a message, write a file, spend money). Anthropic's guide says such
+agents "can then pause for human feedback at checkpoints or when encountering blockers", and
+recommends "extensive testing in sandboxed environments, along with the appropriate
+guardrails" ([Anthropic](https://www.anthropic.com/research/building-effective-agents)).
+The lab keeps the same structure at
 a size you can read: one small local model, three read-only tools over authored data,
 four tasks, and runs saved as files. Left out on purpose:
 
