@@ -90,7 +90,7 @@
   "chat.transcript.continue": {
    "kind": "action",
    "label": "Continue this text in Explore",
-   "does": "Opening keeps a frozen copy of this conversation in this tab's memory for up to 15 minutes, stops any reply still being written, then opens Explore's Step through from the end of this reply.",
+   "does": "Stops any reply still being written, then opens Explore's Step through from the end of this reply.",
    "undo": "Back returns to the frozen conversation for up to 15 minutes, unless the tab is closed or you go to an unrelated page first. The reply that was being written stays stopped where it was.",
    "connectsOut": false,
    "source": "web/src/features/chat/useOpenChatReceipt.ts; web/src/features/chat/chatHandoff.ts CHAT_HANDOFF_MS"
@@ -98,7 +98,7 @@
   "chat.candidates.open": {
    "kind": "action",
    "label": "Open this point in Explore",
-   "does": "Opening keeps a frozen copy of this conversation in this tab's memory for up to 15 minutes, stops any reply still being written, then opens Explore at the chosen token.",
+   "does": "Stops any reply still being written, then opens Explore at the chosen token.",
    "undo": "Back returns to the frozen conversation for up to 15 minutes, unless the tab is closed or you go to an unrelated page first. The reply that was being written stays stopped where it was.",
    "connectsOut": false,
    "source": "web/src/features/chat/useOpenChatReceipt.ts; web/src/features/chat/chatHandoff.ts"
@@ -106,7 +106,7 @@
   "chat.walkthrough.explore": {
    "kind": "action",
    "label": "Open this piece in Explore",
-   "does": "Opening keeps a frozen copy of this conversation in this tab's memory for up to 15 minutes, stops any reply still being written, then opens Explore at this token.",
+   "does": "Stops any reply still being written, then opens Explore at this token.",
    "undo": "Back returns to the frozen conversation for up to 15 minutes, unless the tab is closed or you go to an unrelated page first. The reply that was being written stays stopped where it was.",
    "connectsOut": false,
    "source": "web/src/features/chat/useOpenChatReceipt.ts; web/src/features/chat/chatHandoff.ts exploreChatPath"
@@ -114,7 +114,7 @@
   "chat.walkthrough.microscope": {
    "kind": "action",
    "label": "Open this piece in the model microscope",
-   "does": "Opening keeps a frozen copy of this conversation in this tab's memory for up to 15 minutes, stops any reply still being written, then opens the model microscope at this token.",
+   "does": "Stops any reply still being written, then opens the model microscope at this token.",
    "undo": "Back returns to the frozen conversation for up to 15 minutes, unless the tab is closed or you go to an unrelated page first. The reply that was being written stays stopped where it was.",
    "connectsOut": false,
    "source": "web/src/features/chat/useOpenChatReceipt.ts; web/src/features/chat/chatHandoff.ts microscopeChatPath"
@@ -122,7 +122,7 @@
   "chat.walkthrough.playback": {
    "kind": "action",
    "label": "Play back this reply",
-   "does": "Opening keeps a frozen copy of this conversation in this tab's memory for up to 15 minutes, stops any reply still being written, then opens Explore's reply playback from this token.",
+   "does": "Stops any reply still being written, then opens Explore's reply playback from this token.",
    "undo": "Back returns to the frozen conversation for up to 15 minutes, unless the tab is closed or you go to an unrelated page first. The reply that was being written stays stopped where it was.",
    "connectsOut": false,
    "source": "web/src/features/chat/useOpenChatReceipt.ts; web/src/features/chat/chatHandoff.ts playbackChatPath"

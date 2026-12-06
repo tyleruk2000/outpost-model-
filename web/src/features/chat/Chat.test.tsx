@@ -377,6 +377,17 @@ describe("Chat", () => {
     expect(screen.getByRole("region", { name: "What you are talking to" })).toBeVisible();
   });
 
+  it("says once, not under every button, that opening a reply elsewhere keeps a frozen copy for Back", async () => {
+    fakeFetch(routes({ "POST /api/chat": cannedChat([]) }));
+    renderAt(`/chat?run=${NEW}`);
+    await say("hi");
+    await screen.findByRole("button", { name: "Play back this reply" });
+    expect(screen.getByRole("button", { name: "Open this point in Explore" })).toBeInTheDocument();
+    expect(screen.getAllByText(/frozen copy of this conversation/)).toHaveLength(1);
+    expect(screen.getByText(/frozen copy of this conversation/)).toHaveTextContent("for up to 15 minutes");
+    expectEveryControlExplained();
+  });
+
   it("opens the odds only once, and never after the person has set Inspect reply tokens", async () => {
     fakeFetch(routes({ "POST /api/chat": cannedChat([]) }));
     renderAt(`/chat?run=${NEW}`);
