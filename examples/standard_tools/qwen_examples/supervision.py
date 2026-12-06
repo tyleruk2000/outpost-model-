@@ -33,6 +33,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import unicodedata
 from uuid import uuid4
 
 import psutil
@@ -100,6 +101,22 @@ def environment(job):
             'PYTHONNOUSERSITE': '1'}
 
 
+def profile_string(path):
+    """One path as a profile string literal (review fix A).
+
+    Written as UTF-8, never ``\\uXXXX``: the profile language does not decode
+    that escape, so a rule for a non-ASCII path would silently match nothing
+    (a deny would not apply). Only the double quote and the backslash are
+    escaped; a real sandbox-exec test checks both, with spaces, parentheses
+    and a non-ASCII name. NUL, control characters and undecodable bytes are
+    refused before anything launches.
+    """
+    text = str(path)
+    if any(unicodedata.category(ch) in ('Cc', 'Cs') for ch in text):
+        raise ValueError('Sandbox profile path contains a control character or undecodable byte')
+    return json.dumps(text, ensure_ascii=False)
+
+
 def seatbelt_profile(job, sources, directories, runtime_roots, executables):
     """The pilot fence plus three Qwen-only rules (review S4).
 
@@ -109,7 +126,7 @@ def seatbelt_profile(job, sources, directories, runtime_roots, executables):
     resolves to and the framework app binary that one re-executes); signals
     only to the child itself. Each rule was kept only after a real sandboxed
     child showed it still runs and the forbidden action is refused."""
-    quote = json.dumps
+    quote = profile_string
     protected = ' '.join(f'(subpath {quote(p)})' for p in PROTECTED)
     reads = ' '.join([f'(subpath {quote(str(job))})',
                       *(f'(literal {quote(str(p))})' for p in sorted(sources)),
