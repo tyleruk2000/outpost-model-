@@ -147,6 +147,12 @@ export interface Lesson {
    * for), even when the newest run reads another. Without one, the usual pick.
    */
   tokeniser?: { type: "char" | "word" | "bpe"; vocab_size: number };
+  /**
+   * "scratch": the lesson's live views, computed answers and "your run" read the newest
+   * GPT run trained from scratch (not a fine-tune), a finished one first, and its own
+   * tokeniser: the run the `run_finished` check passed. Without it, the newest GPT run.
+   */
+  run?: "scratch";
   /** The Learning path lesson (`/learn?lesson=<id>`) that explains the same ideas. */
   learningPath?: string;
   steps: readonly Step[];

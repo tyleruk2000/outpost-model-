@@ -55,6 +55,7 @@ export const learnsCourse = {
           summary: "The penalty for one prediction, the score of a model that knows nothing, and your own run's first loss.",
           minutes: 7,
           learningPath: "loss-and-evaluation",
+          run: "scratch",
           steps: [
             {
               id: "penalty",
@@ -88,6 +89,22 @@ export const learnsCourse = {
               },
             },
             {
+              id: "have-run",
+              title: "A run to read",
+              text: [
+                "The rest of this course reads your own training run. If you took “How a language model writes”, you already have one.",
+              ],
+              facts: ["training_lesson_steps"],
+              exercise: {
+                kind: "doit",
+                task: "If the lab has no finished run yet, open the short training experiment and press Start short training run: 24 updates of a Tiny GPT on the CPU. Then check your lab here.",
+                check: { name: "run_finished", params: { min_steps: 24 } },
+                go: { href: "/train/lesson", label: "Open the short training experiment" },
+                hint: "The short experiment needs a dataset and a tokeniser; its screen says what is missing and links to it.",
+                afterwards: "The lessons that follow read your newest run trained from scratch: the newest finished run that is not a fine-tune.",
+              },
+            },
+            {
               id: "ln-v",
               title: "The score of knowing nothing",
               text: [
@@ -104,22 +121,6 @@ export const learnsCourse = {
               },
             },
             {
-              id: "have-run",
-              title: "A run to read",
-              text: [
-                "The rest of this course reads your own training run. If you took “How a language model writes”, you already have one.",
-              ],
-              facts: ["training_lesson_steps"],
-              exercise: {
-                kind: "doit",
-                task: "If the lab has no finished run yet, open the short training experiment and press Start short training run: 24 updates of a Tiny GPT on the CPU. Then check your lab here.",
-                check: { name: "run_finished", params: { min_steps: 24 } },
-                go: { href: "/train/lesson", label: "Open the short training experiment" },
-                hint: "The short experiment needs a dataset and a tokeniser; its screen says what is missing and links to it.",
-                afterwards: "The lessons that follow read your newest run trained from scratch: the newest that is not a fine-tune.",
-              },
-            },
-            {
               id: "first-loss",
               title: "Where a run starts",
               text: [
@@ -130,7 +131,7 @@ export const learnsCourse = {
                 prompt: "What do you expect your run's loss was at its first update? Type a number.",
                 reveal: { kind: "first-loss" },
                 afterwards: "A run trained from random weights is expected to start close to ln V, because its first guesses are close to even. Training is what takes the loss below it.",
-                hint: "Think of the number you worked out two steps ago.",
+                hint: "Think of the number you worked out on the previous step.",
               },
             },
             {
@@ -174,6 +175,7 @@ export const learnsCourse = {
           summary: "A batch, a forward pass, a loss, a backward pass and an optimiser update, in order.",
           minutes: 7,
           learningPath: "backpropagation-and-training",
+          run: "scratch",
           steps: [
             {
               id: "batch",
@@ -303,6 +305,7 @@ export const learnsCourse = {
           summary: "Read your own run's falling loss, its evaluations, and how far below an even guess it ended.",
           minutes: 6,
           learningPath: "loss-and-evaluation",
+          run: "scratch",
           steps: [
             {
               id: "noisy",
@@ -393,6 +396,7 @@ export const learnsCourse = {
           summary: "Why the lab keeps text back, and what the gap between training and validation loss can suggest.",
           minutes: 6,
           learningPath: "data-training-and-validation",
+          run: "scratch",
           steps: [
             {
               id: "split",

@@ -91,7 +91,7 @@ export function LessonScreen() {
   const course = courseById(courseId);
   const found = course ? lessonsOf(course).find(entry => entry.lesson.id === lessonId) : undefined;
   const progress = useQuery({ ...progressQuery, enabled: !!found });
-  const lab = useCourseLab(found?.lesson.tokeniser);
+  const lab = useCourseLab(found?.lesson);
   if (!course || !found) {
     return <Page title="Lesson not found">
       <Empty title="There is no such lesson" hint="The address may be mistyped, or the lesson may have moved." action={<Link to="/courses">Open Courses</Link>} />

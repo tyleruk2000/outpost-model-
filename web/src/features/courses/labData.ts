@@ -3,7 +3,10 @@
  * read them: the newest GPT run that has a saved step, and its own tokeniser; with no
  * such run, the newest ready tokeniser. A lesson that names a tokeniser (`Lesson.tokeniser`,
  * the one its do-it step made) uses the newest of that type and size instead, so a lab
- * that already held other runs still shows the lesson's own. Every widget says which one it used.
+ * that already held other runs still shows the lesson's own. A lesson about training
+ * (`Lesson.run === "scratch"`) reads the newest run trained from scratch instead, finished
+ * first, as the server's `run_finished` check does, with that run's own tokeniser.
+ * Every widget says which one it used.
  */
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -19,27 +22,40 @@ export interface CourseLab {
   tokeniser: TokeniserInfo | undefined;
   /** False when `tokeniser` is the lesson's own and the run reads a different one. */
   tokeniserIsRuns?: boolean;
-  /** The newest GPT run with a saved step that started from random weights (not a fine-tune), for the lessons about training. */
+  /**
+   * The newest GPT run with a saved step that started from random weights (not a
+   * fine-tune), finished ones first, for the lessons about training.
+   */
   scratchRun?: RunInfo | undefined;
+  /** True when `run` is `scratchRun` because the lesson reads runs trained from scratch. */
+  scratch?: boolean;
 }
 
-export function pickLab(runs: readonly RunInfo[], tokenisers: readonly TokeniserInfo[], prefer?: Lesson["tokeniser"]): CourseLab {
-  const run = newest(runs.filter(item => item.kind === "gpt" && (item.steps_available ?? item.checkpoints).length > 0));
+/** What a lesson asks of the lab: its own tokeniser, and which run it reads. */
+export type LabWish = Pick<Lesson, "tokeniser" | "run">;
+
+const saved = (run: RunInfo) => run.kind === "gpt" && (run.steps_available ?? run.checkpoints).length > 0;
+
+export function pickLab(runs: readonly RunInfo[], tokenisers: readonly TokeniserInfo[], wish?: LabWish): CourseLab {
+  const prefer = wish?.tokeniser;
+  const fromScratch = runs.filter(item => saved(item) && item.config.native_fine_tuning == null);
+  const scratchRun = newest(fromScratch.filter(item => item.status === "finished")) ?? newest(fromScratch);
+  const run = wish?.run === "scratch" ? scratchRun : newest(runs.filter(saved));
   const ready = tokenisers.filter(item => item.status === "ready");
   const own = run ? ready.find(item => item.id === run.config.tokeniser_id) : undefined;
   const lessons = prefer ? newest(ready.filter(item => item.type === prefer.type && item.vocab_size === prefer.vocab_size)) : undefined;
   const tokeniser = lessons ?? own ?? newest(ready);
-  const scratchRun = newest(runs.filter(item => item.kind === "gpt" && item.config.native_fine_tuning == null && (item.steps_available ?? item.checkpoints).length > 0));
-  return { run, tokeniser, tokeniserIsRuns: !run || !tokeniser || tokeniser.id === run.config.tokeniser_id, scratchRun };
+  return { run, tokeniser, tokeniserIsRuns: !run || !tokeniser || tokeniser.id === run.config.tokeniser_id, scratchRun, scratch: wish?.run === "scratch" };
 }
 
-export function useCourseLab(prefer?: Lesson["tokeniser"]) {
+export function useCourseLab(wish?: LabWish) {
   const runs = useQuery(runsQuery);
   const tokenisers = useQuery(tokenisersQuery);
   const queries = [runs, tokenisers];
-  const type = prefer?.type, size = prefer?.vocab_size;
+  const type = wish?.tokeniser?.type, size = wish?.tokeniser?.vocab_size, reads = wish?.run;
   const lab = useMemo(() => runs.data && tokenisers.data
-    ? pickLab(runs.data, tokenisers.data, type && size ? { type, vocab_size: size } : undefined) : undefined, [runs.data, tokenisers.data, type, size]);
+    ? pickLab(runs.data, tokenisers.data, { ...(type && size ? { tokeniser: { type, vocab_size: size } } : {}), ...(reads ? { run: reads } : {}) })
+    : undefined, [runs.data, tokenisers.data, type, size, reads]);
   return {
     lab,
     pending: queries.some(query => query.isPending),

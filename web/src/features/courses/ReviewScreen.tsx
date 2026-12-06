@@ -22,9 +22,9 @@ export function ReviewScreen() {
   const course = courseById(courseId);
   const progress = useQuery({ ...progressQuery, enabled: !!course });
   const [list, setList] = useState<{ lesson: string; step: string }[] | null>(null);
-  // The lab as the answer's own lesson reads it (its tokeniser, when it names one).
+  // The lab as the answer's own lesson reads it (its tokeniser and run, when it names them).
   const shownAt = list && list.length > 0 ? list[Math.min(list.length - 1, Math.max(0, (Number.parseInt(params.get("item") ?? "1", 10) || 1) - 1))] : undefined;
-  const lab = useCourseLab(course?.sections.flatMap(section => section.lessons).find(item => item.id === shownAt?.lesson)?.tokeniser);
+  const lab = useCourseLab(course?.sections.flatMap(section => section.lessons).find(item => item.id === shownAt?.lesson));
   if (!course) return <Page title="Course not found">
     <Empty title="There is no such course" hint="The address may be mistyped." action={<Link to="/courses">Open Courses</Link>} />
   </Page>;

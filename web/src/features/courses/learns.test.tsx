@@ -11,6 +11,7 @@ import type { RunInfo, TokeniserInfo } from "../../api/types";
 import { fakeFetch } from "../../test/fakes";
 import { testQueryClient } from "../../test/render";
 import { computeAnswer } from "./compute";
+import { pickLab } from "./labData";
 import { Tree } from "./widgets/Tree";
 
 const draw = (node: React.ReactNode) => render(<QueryClientProvider client={testQueryClient()}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>);
@@ -45,5 +46,33 @@ describe("how far below ln V a run ended", () => {
     const answer = await computeAnswer({ kind: "ln-v-minus-val" }, { run, tokeniser, scratchRun: run });
     expect(answer.value).toBeCloseTo(Math.log(300) - 4.2, 10);
     expect(answer.source).toContain("its validation loss at update 24 was 4.200");
+  });
+});
+
+describe("the run course 2 reads", () => {
+  const at = (minute: number) => `2026-12-06T10:${String(minute).padStart(2, "0")}:00+00:00`;
+  const tok = (id: string, type: string, vocab: number, minute: number) => ({ id, type, vocab_size: vocab, status: "ready", created_at: at(minute) }) as unknown as TokeniserInfo;
+  const gpt = (id: string, minute: number, status: string, tokeniser: string, fineTune = false) => ({
+    id, kind: "gpt", status, step: 24, total_steps: 24, checkpoints: [0, 12, 24], steps_available: [0, 12], created_at: at(minute),
+    config: { tokeniser_id: tokeniser, ...(fineTune ? { native_fine_tuning: { parent: "x" } } : {}) },
+  }) as unknown as RunInfo;
+  const bpe = tok("bbbbbbbbbbbb", "bpe", 300, 1), char = tok("cccccccccccc", "char", 60, 2);
+  // Oldest first: the 24-update run, a newer character run still training, then a fine-tune.
+  const runs = [gpt("r1r1r1r1r1r1", 3, "finished", bpe.id), gpt("r2r2r2r2r2r2", 4, "running", char.id), gpt("r3r3r3r3r3r3", 5, "finished", bpe.id, true)];
+
+  it("is the newest finished run trained from scratch, as the run_finished check reads it, with its own tokeniser", () => {
+    const lab = pickLab(runs, [bpe, char], { run: "scratch" });
+    expect(lab.run?.id).toBe("r1r1r1r1r1r1");
+    expect(lab.scratchRun?.id).toBe("r1r1r1r1r1r1");
+    expect(lab.tokeniser?.id).toBe(bpe.id);
+    expect(lab.scratch).toBe(true);
+  });
+
+  it("falls back to the newest run trained from scratch with a saved step while none has finished", () => {
+    expect(pickLab(runs.slice(1), [bpe, char], { run: "scratch" }).run?.id).toBe("r2r2r2r2r2r2");
+  });
+
+  it("leaves the other courses on the newest run of any kind", () => {
+    expect(pickLab(runs, [bpe, char]).run?.id).toBe("r3r3r3r3r3r3");
   });
 });
