@@ -1,7 +1,7 @@
 /**
  * Saved records that have no row of their own under Stored items: knowledge practice
- * attempts, thinking runs, embedding corpora, and MiniLM exports, ONNX comparisons and
- * older development reports. Each group lists what is saved with the size measured now, what
+ * attempts, thinking runs, embedding corpora, MiniLM exports, ONNX comparisons and
+ * older development reports, and model trees. Each group lists what is saved with the size measured now, what
  * still uses it, and deletes one through the lab's shared deletion question
  * (components/ConfirmDeletion, server/modellab/deletion_kinds.py).
  */
@@ -27,6 +27,8 @@ const GROUPS = [
     what: "Passages, questions and grades saved for training and testing an encoder, with any unsaved grading draft. A corpus a run trained on cannot be deleted while that run exists: the run's record points at it." },
   { kind: "minilm-file", title: "MiniLM exports, ONNX comparisons and older reports", where: "/embeddings", place: "Embeddings",
     what: "Files the MiniLM tools saved: inference exports, ONNX comparisons, and development reports a later rerun replaced, which no page can open any more." },
+  { kind: "model-tree", title: "Model trees", where: "/model-tree", place: "Model tree",
+    what: "Each tree holds its own copies of the base and the fine-tune, the adapter, the merged and averaged models and the quantised copies, as safetensors files, with their measurements. Deleting a tree leaves the fine-tune it was grown from." },
 ] as const;
 
 /** "Embedding corpus …" read inside a sentence: "embedding corpus …"; a name such as "MiniLM" keeps its capitals. */

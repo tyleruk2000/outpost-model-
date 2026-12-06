@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { readOnlyRunsQuery } from "../../api/queries";
+import { ConfirmDeletion, serverDeletion } from "../../components/ConfirmDeletion";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Page } from "../../components/Page";
+import { formatBytes, formatCount } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { canGrow, figure, treeLimitsQuery, treeQuery, treesQuery, useTreeJob, type NodeId, type TreeLimits } from "./api";
+import { canGrow, figure, treeLimitsQuery, treeQuery, treesQuery, useTreeJob, type NodeId, type TreeLimits, type TreeSummary } from "./api";
 import { TreeView, treeGuide } from "./TreeView";
 import "./modelTree.css";
 
@@ -64,7 +66,7 @@ function GrowForm({ limits, onGrown }: { limits: TreeLimits; onGrown: (id: strin
     </div>
     <div role="status" className="tree-status">
       {job.busy && !s && "Waiting for the lab…"}
-      {s?.state === "running" && <>{stages[s.stage] ?? s.stage} · {s.elapsed_seconds.toFixed(1)} s{s.total > 0 && <> · update {s.done.toLocaleString()} of {s.total.toLocaleString()} <progress value={s.done} max={s.total} aria-label={stages[s.stage] ?? s.stage} /></>}</>}
+      {s?.state === "running" && <>{stages[s.stage] ?? s.stage} · {s.elapsed_seconds.toFixed(1)} s{s.total > 0 && <> · update {formatCount(s.done)} of {formatCount(s.total)} <progress value={s.done} max={s.total} aria-label={stages[s.stage] ?? s.stage} /></>}</>}
       {s?.state === "completed" && `Grown in ${s.elapsed_seconds.toFixed(2)} s on this computer.`}
       {s?.state === "cancelled" && "Stopped. Nothing was kept."}
     </div>
@@ -94,10 +96,15 @@ export function ModelTree() {
   const requested = search.get("node") as NodeId | null;
   const node: NodeId = requested && NODES.includes(requested) ? requested : "base";
   const chosen = trees.data?.find(t => t.id === search.get("tree")) ?? trees.data?.[0];
+  const [deleted, setDeleted] = useState<string | null>(null);
+  const deletedLine = useRef<HTMLParagraphElement>(null);
+  // The deleted tree's question is gone with it: focus the line saying what went.
+  useLayoutEffect(() => { if (deleted) deletedLine.current?.focus(); }, [deleted]);
   function choose(next: Record<string, string>) {
     setSearch(previous => { const params = new URLSearchParams(previous); for (const [key, value] of Object.entries(next)) params.set(key, value); return params; }, { replace: true });
   }
   function grown(id: string) {
+    setDeleted(null);
     void client.invalidateQueries({ queryKey: ["modelTree", "trees"] }).then(() => choose({ tree: id, node: "base" }));
   }
   return <Page title="Model tree" lede="On the Hugging Face Hub, a model’s page shows its model tree: the base model and the models made from it, sorted into fine-tunes, adapters, merges and quantisations. Here you make one of each yourself, from a GPT you trained, and measure what really changed."
@@ -120,11 +127,25 @@ export function ModelTree() {
       </section>
       <section className="tree-section" aria-labelledby="tree-saved-heading">
         <h2 id="tree-saved-heading">Saved trees</h2>
+        {deleted ? <p className="note" role="status" tabIndex={-1} ref={deletedLine}>{deleted}</p> : null}
         {trees.isError ? <ErrorState error={trees.error} retry={() => void trees.refetch()} /> : trees.isPending ? <Loading label="Loading saved trees" /> : !trees.data.length || !chosen
           ? <Empty title="No tree grown yet" hint="Grow one above: every model in it is made and measured on this computer." />
           : <Explained id="modelTree.trees.tree">{control => <label className="tree-picker">Saved tree<select {...control} value={chosen.id} onChange={e => choose({ tree: e.target.value })}>
             {trees.data.map(t => <option key={t.id} value={t.id}>{t.made_at.replace("T", " ").slice(0, 16)} · fine-tune {t.fine_tune_run} · rank {t.rank}{t.private ? " · private" : ""}</option>)}
           </select></label>}</Explained>}
+        {chosen && <ConfirmDeletion key={chosen.id} label="Delete this tree" title="Delete this model tree?"
+          load={serverDeletion("model-tree", chosen.id).load} confirm={serverDeletion("model-tree", chosen.id).confirm}
+          keeps={<p>The fine-tune it was grown from is kept, with its own saves.</p>}
+          onDeleted={preview => {
+            const gone = chosen.id;
+            const name = preview.items[0]?.name.replace(/^Model tree/, "the model tree") ?? "the model tree";
+            setDeleted(`Deleted ${name}${preview.bytes == null ? "" : ` (${formatBytes(preview.bytes)})`}.`);
+            setSearch(previous => { const params = new URLSearchParams(previous); params.delete("tree"); params.delete("node"); return params; }, { replace: true });
+            // Drop it from the list at once, so the screen never opens the tree that is gone.
+            client.setQueryData<TreeSummary[]>(treesQuery.queryKey, list => list?.filter(t => t.id !== gone));
+            void client.invalidateQueries({ queryKey: treesQuery.queryKey });
+            void client.invalidateQueries({ queryKey: ["storage"] });
+          }} />}
       </section>
       {chosen && <SavedTree key={chosen.id} id={chosen.id} isPrivate={chosen.private} node={node} onNode={id => choose({ tree: chosen.id, node: id })} />}
     </div>

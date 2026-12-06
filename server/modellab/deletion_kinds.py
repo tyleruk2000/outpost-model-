@@ -318,3 +318,83 @@ def _thinking_catalogue(state) -> list[dict]:
 
 
 register(Kind("thinking-run", "thinking run", _thinking_listing, working=_thinking_working, catalogue=_thinking_catalogue))
+
+
+# ---------------------------------------------------------------- model trees
+# model_tree/<id>/ (model_tree/build.py): tree.json and the safetensors file of every model
+# in the tree. A tree holds its own copies of the base and the fine-tune, so it never reads
+# the run it was grown from after it is saved, and deleting the tree leaves that run alone.
+# Each model's parents are inside the same folder, so the tree goes as one. No run, and no
+# other tree, names a tree today (trees grow only from runs); `_tree_users` still reads every
+# run's settings and every other tree for this tree's id, so a record that one day points
+# at a tree blocks its deletion instead of being broken by it.
+
+def _tree_users(state, tree_id: str) -> tuple[str, ...]:
+    from modellab.model_tree import build
+
+    users = []
+    root = state.data_dir / build.FOLDER
+    for path in sorted(root.glob("*/tree.json")) if root.is_dir() and not root.is_symlink() else []:
+        if path.parent.name == tree_id or path.parent.name.startswith("."):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue  # list_trees leaves an unreadable tree out too; it cannot name anything.
+        if tree_id in text:
+            users.append(f"model tree {path.parent.name}")
+    runs = state.data_dir / "runs"
+    for path in sorted(runs.glob("*/config.json")) if runs.is_dir() and not runs.is_symlink() else []:
+        if path.parent.name.startswith("."):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            users.append(f"run {path.parent.name} (its record could not be read)")
+            continue
+        if tree_id in text:
+            users.append(f"run {path.parent.name}")
+    return tuple(users)
+
+
+def _tree_listing(state, tree_id: str) -> list[Item]:
+    import json
+
+    from modellab.model_tree import build
+
+    if not _HEX32.fullmatch(tree_id):
+        raise _unknown("model tree", tree_id)
+    folder = state.data_dir / build.FOLDER / tree_id
+    if not folder.is_dir() and not folder.is_symlink():
+        raise _unknown("model tree", tree_id)
+    try:
+        tree = json.loads((folder / "tree.json").read_text(encoding="utf-8"))
+        name = f"Model tree grown from fine-tune {tree['fine_tune_run']} (adapter rank {tree['recipe']['rank']})"
+    except (OSError, ValueError, KeyError, TypeError):
+        name = "Model tree (its record could not be read)"
+    return [Item("model tree", tree_id, name, (build.FOLDER, tree_id), used_by=_tree_users(state, tree_id))]
+
+
+def _tree_working(state, tree_id: str) -> str | None:
+    return "A tree is growing in this lab" if state.model_tree.busy() else None
+
+
+def _tree_catalogue(state) -> list[dict]:
+    from modellab import deletion
+    from modellab.model_tree import build
+
+    root = state.data_dir / build.FOLDER
+    rows = []
+    for path in sorted(root.iterdir()) if root.is_dir() and not root.is_symlink() else []:
+        if not _HEX32.fullmatch(path.name):
+            continue
+        try:
+            item = deletion.measure(state.data_dir, _tree_listing(state, path.name)[0])
+        except LabError:
+            continue
+        if item is not None:
+            rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": list(item.used_by)})
+    return rows
+
+
+register(Kind("model-tree", "model tree", _tree_listing, working=_tree_working, catalogue=_tree_catalogue))

@@ -134,8 +134,11 @@ format's README ([safetensors](https://github.com/huggingface/safetensors), read
 tensor's dtype, shape and byte offsets, then the numbers. `tree.json` beside them
 records each model's parents, how it was made, its file size, the numbers it learned
 and changed, and its held-back loss, and copies the fine-tune's own lineage record (the
-parent run, step and revision). Nothing already saved is changed. The files stay until
-the lab's data is reset (Settings).
+parent run, step and revision). Nothing already saved is changed. A tree's files stay
+until you delete that tree (**Delete this tree** under Saved trees, or Storage, Other
+saved records) or reset the lab's data (Settings). Deleting a tree previews its folder
+first and leaves the fine-tune it was grown from; it is refused while a tree is growing,
+or if another tree or a run's settings name it (none do today).
 
 ## Measured on this computer
 

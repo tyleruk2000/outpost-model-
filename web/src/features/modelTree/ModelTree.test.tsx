@@ -103,3 +103,26 @@ it("asks before opening a private tree", async () => {
   await user.click(await screen.findByRole("checkbox", { name: "Open this private tree" }));
   expect(await screen.findByRole("list", { name: /The model tree/ })).toBeInTheDocument();
 });
+
+it("deletes the chosen tree after its preview, keeps its fine-tune and focuses the line saying what went", async () => {
+  const user = userEvent.setup();
+  let trees = [summary];
+  const name = `Model tree grown from fine-tune ${tree.fine_tune_run} (adapter rank 4)`;
+  const net = mount({
+    "/api/model-tree/trees": () => ({ body: trees }),
+    [`/api/deletions/model-tree/${tree.id}`]: { body: { items: [{ id: tree.id, kind: "model tree", name, path: `model_tree/${tree.id}`, files: 8, bytes: 400_000, used_by: [] }],
+      files: 8, bytes: 400_000, used_by: [], working: null, token: "1.t" } },
+    [`POST /api/deletions/model-tree/${tree.id}`]: () => { trees = []; return { body: { files: 8, bytes: 400_000, deleted: [] } }; },
+  });
+  await screen.findByRole("list", { name: /The model tree/ });
+  await user.click(screen.getByRole("button", { name: "Delete this tree" }));
+  const question = await screen.findByRole("region", { name: "Delete this model tree?" });
+  expect(question).toHaveTextContent(name);
+  expect(question).toHaveTextContent("The fine-tune it was grown from is kept, with its own saves.");
+  expectEveryControlExplained();
+  await user.click(within(question).getByRole("button", { name: "Delete what is listed" }));
+  const done = await screen.findByText(`Deleted the model tree grown from fine-tune ${tree.fine_tune_run} (adapter rank 4) (400 kB).`);
+  await waitFor(() => expect(done).toHaveFocus());
+  expect(await screen.findByText("No tree grown yet")).toBeInTheDocument();
+  expect(net.mock.calls.some(([url, init]) => String(url) === `/api/deletions/model-tree/${tree.id}` && (init as RequestInit | undefined)?.method === "POST")).toBe(true);
+});

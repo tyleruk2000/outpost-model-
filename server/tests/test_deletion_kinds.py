@@ -143,3 +143,71 @@ def test_no_report_is_offered_as_older_while_the_latest_receipt_cannot_be_read(l
         assert lab.client.get("/api/deletions/minilm-file").json() == []
     (reports / "latest.json").unlink()
     assert lab.client.get("/api/deletions/minilm-file/older-development-reports").status_code == 404
+
+
+def _write_tree(lab, tree_id: str, run_id: str = "0123456789ab", extra: dict | None = None) -> None:
+    import json
+
+    folder = lab.data_dir / "model_tree" / tree_id
+    folder.mkdir(parents=True)
+    (folder / "tree.json").write_text(json.dumps({"id": tree_id, "made_at": "2026-12-06T10:00:00", "fine_tune_run": run_id,
+                                                  "private": False, "dataset": None, "recipe": {"rank": 4}, **(extra or {})}))
+    (folder / "base.safetensors").write_bytes(b"0" * 100)
+
+
+def test_a_model_tree_is_listed_and_deleted_after_a_preview_and_its_fine_tune_stays(lab):
+    tree_id, kept = "a" * 32, "b" * 32
+    _write_tree(lab, tree_id)
+    _write_tree(lab, kept)
+    _write_run(lab, "0123456789ab", {"native_fine_tuning": {"version": 1}})
+    listed = {row["id"]: row for row in lab.client.get("/api/deletions/model-tree").json()}
+    assert set(listed) == {tree_id, kept}
+    assert listed[tree_id]["name"] == "Model tree grown from fine-tune 0123456789ab (adapter rank 4)"
+    assert listed[tree_id]["used_by"] == [] and listed[tree_id]["bytes"] > 100
+    preview = lab.client.get(f"/api/deletions/model-tree/{tree_id}").json()
+    assert [item["path"] for item in preview["items"]] == [f"model_tree/{tree_id}"] and preview["files"] == 2
+    assert preview["blocked"] is False
+    done = lab.client.post(f"/api/deletions/model-tree/{tree_id}", json={"token": preview["token"]})
+    assert done.status_code == 200
+    assert not (lab.data_dir / "model_tree" / tree_id).exists()
+    assert (lab.data_dir / "model_tree" / kept / "tree.json").is_file()
+    assert (lab.data_dir / "runs" / "0123456789ab" / "config.json").is_file()
+    assert [tree["id"] for tree in lab.client.get("/api/model-tree/trees").json()] == [kept]
+
+
+def test_a_model_tree_another_tree_or_a_run_names_is_refused_with_the_reason(lab):
+    tree_id = "c" * 32
+    _write_tree(lab, tree_id)
+    _write_tree(lab, "d" * 32, extra={"grown_from_tree": tree_id})
+    _write_run(lab, "0123456789ab", {"model_tree_id": tree_id})
+    preview = lab.client.get(f"/api/deletions/model-tree/{tree_id}").json()
+    assert preview["blocked"] is True and preview["used_by"] == [f"model tree {'d' * 32}", "run 0123456789ab"]
+    refused = lab.client.post(f"/api/deletions/model-tree/{tree_id}", json={"token": preview["token"]})
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "deletion_in_use"
+    assert "model tree " + "d" * 32 in refused.json()["error"]["message"]
+    assert (lab.data_dir / "model_tree" / tree_id / "tree.json").is_file()
+
+
+def test_no_model_tree_is_deleted_while_a_tree_is_growing(lab, monkeypatch):
+    tree_id = "e" * 32
+    _write_tree(lab, tree_id)
+    preview = lab.client.get(f"/api/deletions/model-tree/{tree_id}").json()
+    monkeypatch.setattr(lab.app.state.model_tree, "busy", lambda: True)
+    shown = lab.client.get(f"/api/deletions/model-tree/{tree_id}").json()
+    assert shown["blocked"] is True and shown["working"] == "A tree is growing in this lab"
+    refused = lab.client.post(f"/api/deletions/model-tree/{tree_id}", json={"token": preview["token"]})
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "deletion_busy"
+    assert (lab.data_dir / "model_tree" / tree_id).is_dir()
+
+
+def test_a_model_tree_id_that_is_not_a_tree_or_is_a_link_is_refused(lab, tmp_path):
+    for bad in ("..", "%2e%2e", "A" * 32, "f" * 31, "f" * 32):
+        assert lab.client.get(f"/api/deletions/model-tree/{bad}").status_code == 404, bad
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "tree.json").write_text("{}")
+    (lab.data_dir / "model_tree").mkdir(exist_ok=True)
+    (lab.data_dir / "model_tree" / ("9" * 32)).symlink_to(outside, target_is_directory=True)
+    refused = lab.client.get(f"/api/deletions/model-tree/{'9' * 32}")
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "deletion_not_ours"
+    assert (outside / "tree.json").is_file()

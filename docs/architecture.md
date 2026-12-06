@@ -473,6 +473,14 @@ exactly, and nothing uses any item. Each item is renamed to `.deleting-<random>`
 own folder, then removed; a link inside is removed as a link. A removal cut short by a
 crash leaves that hidden folder behind, which nothing lists or reads.
 
+The kinds today: knowledge practice attempts, temporary uploads, embedding corpora (with
+their grading draft), MiniLM exports, ONNX comparisons and older development reports,
+thinking runs, and model trees (`model_tree/<id>/`, refused while a tree grows or while
+another tree or a run's settings name it). Storage lists each under "Other saved records".
+Not deletable one at a time yet: Qwen own-example sets and preparations (their completion
+is joined to a ledger read by the locked `qwen_ledger_io.py`), the GPT-2 and Qwen model
+copies (locked custody), agents and workflow runs, and notes snapshots.
+
 Outpost chat's case set and comparison deletions use the same token functions with their
 own listings. Not on it yet: runs and their snapshots, datasets, tokenisers and uploads
 from Storage, n-gram models, recorder sessions and knowledge-base evidence keep their own
