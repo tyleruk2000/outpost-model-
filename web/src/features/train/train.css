@@ -310,6 +310,13 @@
   accent-color: var(--accent);
 }
 
+@media (max-width: 48rem) {
+  .switch__input {
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+  }
+}
+
 .switch__label {
   font-weight: var(--weight-medium);
 }

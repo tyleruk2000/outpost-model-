@@ -180,11 +180,35 @@ summary {
   cursor: pointer;
 }
 
+/*
+ * Targets on a phone. Controls grow to 44px (--target-min). A link that stands on
+ * its own, outside running text, gains invisible padding so its hit area is at
+ * least 24px tall (WCAG 2.5.8) without moving anything; links inside a sentence are
+ * exempt and keep the line's rhythm.
+ */
 @media (max-width: 48rem) {
   summary {
     min-block-size: var(--target-min);
     display: list-item;
     padding-block: var(--space-3);
+  }
+
+  a:not(:is(p, dd, td, figcaption, blockquote, li) a),
+  .elsewhere__link {
+    padding-block: var(--space-2);
+  }
+
+  :where(input[type="checkbox"], input[type="radio"]) {
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+  }
+
+  :where(input[type="range"]) {
+    min-block-size: var(--target-min);
+  }
+
+  :where(.reproduce__toggle, .layers__choose, .timeline-table__step, .walk__step, .corpus-title-button, .pipeline__stage) {
+    min-block-size: var(--target-min);
   }
 }
 
