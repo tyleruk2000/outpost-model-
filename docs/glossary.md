@@ -2711,6 +2711,41 @@ whether improvements also work on questions that did not guide the tuning.
 A question used repeatedly to choose settings is no longer an untouched check.
 See [retrieval comparisons](knowledge-base-lab.md).
 
+### Qrels (relevance judgements)
+
+A file of relevance judgements: for each question, the documents a person
+judged and their grades. The name comes from TREC, the evaluation conferences
+run by the US National Institute of Standards and Technology. TREC's own
+evaluations assume an unjudged document is irrelevant; this lab keeps it
+unknown. Source: [TREC relevance judgements](https://trec.nist.gov/data/qrels_eng/).
+See [prepare search data](embedding-lab.md).
+
+### Graded relevance
+
+Relevance recorded on a scale with several levels instead of only relevant or
+not relevant. This lab uses 0 to 3. Measures such as discounted cumulative gain
+were designed for it (Järvelin and Kekäläinen, "Cumulated gain-based
+evaluation of IR techniques", 2002; summarised in
+[Discounted cumulative gain](https://en.wikipedia.org/wiki/Discounted_cumulative_gain)).
+See [prepare search data](embedding-lab.md).
+
+### Hard negative
+
+An unrelated passage that looks like a match: it shares many words with the
+question but does not answer it. Dense Passage Retrieval (Karpukhin et al.,
+2020, sections 3.2 and 5.2) found that adding one such passage per question,
+chosen by keyword search, improved retrieval in their experiments. In this lab
+every negative is a passage you graded 0 that `corpus.py _eligible` allows.
+Source: [Dense Passage Retrieval](https://arxiv.org/abs/2004.04906).
+See [prepare search data](embedding-lab.md).
+
+### Grading draft
+
+The grades and new questions you have set in the browser but not yet saved as
+a version. The lab keeps it as a file beside the version it started from
+(`embedding_corpora/drafts/`) and replaces it after every change. Saving a
+version leaves the earlier version as it was. See [prepare search data](embedding-lab.md).
+
 ## Resident set size (RSS)
 
 The bytes of a process currently held in physical memory. Model lab’s optional

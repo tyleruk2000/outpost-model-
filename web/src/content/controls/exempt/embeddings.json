@@ -93,5 +93,35 @@
   "count": 1,
   "reason": "paging",
   "why": "Asks for the next page of saved passages for the picker; it saves and starts nothing."
+ },
+ "web/src/features/embeddings/Bundle.tsx :: BundleView :: button :: Grade in the browser": {
+  "count": 1,
+  "reason": "view",
+  "why": "Switches the saved corpus view to the grading editor; it saves nothing until a grade is set."
+ },
+ "web/src/features/embeddings/GradingEditor.tsx :: LeaveGuard :: button :: Leave anyway": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Continues the navigation that was paused because the last change was not saved yet."
+ },
+ "web/src/features/embeddings/GradingEditor.tsx :: LeaveGuard :: button :: Stay": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Cancels the paused navigation and stays on the grading view."
+ },
+ "web/src/features/embeddings/GradingEditor.tsx :: QuestionView :: button :: Next question": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Shows the next question's passages; grades already set stay in the draft."
+ },
+ "web/src/features/embeddings/GradingEditor.tsx :: QuestionView :: button :: Previous question": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Shows the previous question's passages; grades already set stay in the draft."
+ },
+ "web/src/features/embeddings/GradingEditor.tsx :: Summary :: button :: {q.text}": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Opens a question that has no passage graded 2 or 3 yet."
  }
 }

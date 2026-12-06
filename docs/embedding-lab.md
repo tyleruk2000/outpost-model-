@@ -103,10 +103,11 @@ These are two preparation routes. The knowledge-base lab reads a snapshot
 prepared from a text dataset; it does not directly read the Embeddings corpus.
 You can use the same original notes in both experiments.
 
-The current own-document route imports those labels as JSONL; it does not yet
-offer a point-and-click grading editor. Use the saved corpus's label-import
-action and the [terminal preparation instructions](../examples/embeddings/README.md#use-your-own-text).
-The import records the exact corpus and base bundle rather than attaching
+Grade your own corpus in the browser: open the saved corpus and choose
+**Grade in the browser** (see [grade in the browser](#grade-in-the-browser)
+below). You can also import the labels as JSONL with the saved corpus's
+label-import action and the [terminal preparation instructions](../examples/embeddings/README.md#use-your-own-text).
+Both routes record the exact corpus and base bundle rather than attaching
 grades to whichever text happens to be open. A flat folder gives the current
 reader one training family; this training recipe needs passages from at least
 two training families to supply unrelated negatives.
@@ -204,6 +205,37 @@ flowchart TD
 label and an independent person's judgement provide different kinds of evidence.
 Imported provenance is the file's declaration. The lab does not establish that
 an imported label really came from an independent human.
+
+### Grade in the browser
+
+The grading view shows one question at a time with every passage it can be
+graded against, in full, the question's own family first. Choose 0 to 3 for a
+passage with the buttons or the number keys; Up and Down move between passages,
+U undoes and `[` and `]` change question. A Validation or Final question is
+graded only against passages of its own split and never changes the model's
+weights.
+
+Each grade goes into a **grading draft** that the lab keeps on this computer
+(`embedding_corpora/drafts/`), so closing the page loses nothing that was
+saved. Each saved draft has a revision number. If the same corpus is open in two
+tabs, a tab whose draft is older than the one on the server is refused rather
+than allowed to write over the newer work, and it asks you to reload. Beside the passages, the lab's server reports what the trainer would get
+from the draft, counted with the trainer's own rule in
+`server/modellab/embeddings/corpus.py` (`_eligible`): a training
+question needs a passage graded 2 or 3 from its own family and a passage
+graded 0 from another Train family. A grade 0 does not count when its family
+holds a passage graded 2 or 3, when the families are flagged as near matches,
+or when its text nearly copies an answer.
+
+**Save as a new version** checks the whole set with the corpus's validator and
+writes a new private version. The version you started from is not changed, so
+a run trained on it still points at the grades it learned from. Saved
+question wording cannot be changed here; add a new question instead. The code
+is in `server/modellab/embeddings/grading.py`.
+
+The file of grades a search evaluation uses is often called
+[qrels](glossary.md#qrels-relevance-judgements), a name from TREC. TREC treats
+an unjudged document as irrelevant; this lab keeps it unknown.
 
 ### No answer is different from no labels
 

@@ -1,5 +1,147 @@
 {
  "controls": {
+  "embeddings.grading.private_ack": {
+   "kind": "setting",
+   "label": "Show my private passages in full on this screen.",
+   "short": "Your agreement before a private corpus's passages are shown whole for grading. Until it is ticked the screen asks the lab for nothing.",
+   "choices": [
+    [
+     "Ticked",
+     "Opens the passages, the saved grades and any draft from the lab's server on this computer."
+    ],
+    [
+     "Clear",
+     "Shows nothing from the private corpus."
+    ]
+   ],
+   "defaultValue": "Clear for a private corpus; not shown for a public one",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Shown only for a private corpus. It is not saved: it is asked again each time the grading view opens.",
+   "term": "Private dataset",
+   "notMeasured": "An agreement, not an amount.",
+   "source": "web/src/features/embeddings/GradingEditor.tsx GradingEditor"
+  },
+  "embeddings.grading.grade": {
+   "kind": "setting",
+   "label": "Grade",
+   "short": "Your relevance grade for this passage and the question above. It goes into the draft at once; training uses it only after you save a new version.",
+   "choices": [
+    [
+     "3 · Direct answer",
+     "Answers the question on its own. From the question's own Train family it becomes a known answer the trainer pulls closer."
+    ],
+    [
+     "2 · Part of an answer",
+     "Supplies some of the answer. Treated like 3 by training: a known answer when it is in the question's own family."
+    ],
+    [
+     "1 · Related",
+     "On the topic but no answer. Training does not use it either way."
+    ],
+    [
+     "0 · Irrelevant",
+     "Checked and unhelpful. It can become an unrelated passage the trainer pushes away, if corpus.py _eligible allows it."
+    ],
+    [
+     "Ungraded",
+     "Clears the grade. An ungraded passage is unknown and is never used as unrelated."
+    ]
+   ],
+   "defaultValue": "Ungraded",
+   "defaultWhy": "An absent grade is unknown, not 0 (server/modellab/embeddings/corpus.py _eligible uses only explicit grade-0 rows as negatives).",
+   "range": "0 to 3 or none. A held-back question can only grade passages of its own split; the server refuses others (embeddings/grading.py build_labels).",
+   "term": "Relevance grade",
+   "notMeasured": "A judgement you record, not a measurement.",
+   "source": "server/modellab/embeddings/grading.py build_labels; server/modellab/embeddings/corpus.py _eligible",
+   "technical": "Keys: 0 to 3 set the grade of the focused passage and move to the next one; Backspace clears it. A grade you set here is recorded with the source kind reviewed; a grade you leave unchanged keeps its original source."
+  },
+  "embeddings.grading.question": {
+   "kind": "setting",
+   "label": "Question",
+   "short": "Which question's passages are shown for grading. Changing it keeps every grade already in the draft.",
+   "choices": [
+    [
+     "A question",
+     "Shows that question's passages, its own family first, with their grades and what each will do in training."
+    ]
+   ],
+   "defaultValue": "The first question",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Every question in the draft, saved and new. It changes only what is shown; nothing is saved or started.",
+   "term": "Query",
+   "notMeasured": "A choice of what to show.",
+   "source": "web/src/features/embeddings/GradingEditor.tsx QuestionView"
+  },
+  "embeddings.grading.new_text": {
+   "kind": "setting",
+   "label": "New question",
+   "short": "The wording of a question to add to the draft. Saved questions cannot be reworded here, because their grades belong to that exact wording.",
+   "choices": [
+    [
+     "Any question text",
+     "Becomes a new question with no grades; it gets a lasting ID when the version is saved."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Up to 2,048 UTF-8 bytes and not blank (server/modellab/embeddings/corpus.py MAX_QUERY_BYTES). Two questions with the same words, ignoring case and spacing, are refused when you save.",
+   "term": "Query",
+   "notMeasured": "Text you write, not an amount.",
+   "source": "server/modellab/embeddings/grading.py DraftQuestion"
+  },
+  "embeddings.grading.new_family": {
+   "kind": "setting",
+   "label": "Family",
+   "short": "Which source family the new question belongs to. The family fixes its split: Train questions can teach the model, Validation and Final questions are held back.",
+   "choices": [
+    [
+     "A Train family",
+     "A training example. Its known answers must be passages of this family."
+    ],
+    [
+     "A Validation or Final family",
+     "Held back: graded only against passages of its own split and never used to change weights."
+    ]
+   ],
+   "defaultValue": "The first Train family",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The corpus's own families. Families and splits are fixed when the corpus is prepared.",
+   "term": "Source family",
+   "notMeasured": "A choice, not an amount.",
+   "source": "server/modellab/embeddings/grading.py build_labels"
+  },
+  "embeddings.grading.add": {
+   "kind": "action",
+   "label": "Add question",
+   "does": "Adds the question to your draft and opens it for grading. The draft is saved on this computer; no new version is written.",
+   "undo": "Undo removes it again.",
+   "connectsOut": false,
+   "source": "web/src/features/embeddings/GradingEditor.tsx Workspace addQuestion; server/modellab/embeddings/routes.py grading_draft"
+  },
+  "embeddings.grading.undo": {
+   "kind": "action",
+   "label": "Undo",
+   "does": "Takes back your last grade or added question in this visit, and saves the draft again.",
+   "undo": "Set the grade again. The list of steps to undo is kept only while this view is open.",
+   "connectsOut": false,
+   "source": "web/src/features/embeddings/GradingEditor.tsx Workspace undo"
+  },
+  "embeddings.grading.save": {
+   "kind": "action",
+   "label": "Save as a new version",
+   "does": "Checks every question and grade with the corpus's own rules and writes them as a new private version. The version you started from is not changed.",
+   "undo": "Nothing is overwritten: the earlier version stays and stays open. The lab has no button that deletes a saved corpus version; its file stays in the lab data folder.",
+   "connectsOut": false,
+   "source": "server/modellab/embeddings/grading.py save_version; server/modellab/embeddings/corpus.py attach; server/modellab/embeddings/store.py publish"
+  },
+  "embeddings.grading.discard": {
+   "kind": "action",
+   "label": "Discard the draft",
+   "does": "Deletes the draft kept for this version and shows the grades saved in the version again. Saved versions are not touched.",
+   "undo": "It cannot be undone: the draft's grades are gone.",
+   "connectsOut": false,
+   "source": "server/modellab/embeddings/grading.py discard_draft"
+  },
   "embeddings.prepare.source": {
    "kind": "setting",
    "label": "Preparation source",
