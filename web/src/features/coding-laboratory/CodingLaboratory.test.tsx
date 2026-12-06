@@ -229,3 +229,23 @@ it("refuses a breakpoint on the empty line after a final newline, as the server 
   await user.click(screen.getByRole("button", { name: "Toggle breakpoint" }));
   expect(screen.queryByText("Choose a line inside this file.")).not.toBeInTheDocument();
 });
+
+it("keeps the editor's text when a Python file replaces it, so it can be brought back", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ enabled: false, reachable: false, cleanup_pending: false })));
+  render(<CodingLaboratory />);
+  await screen.findByText(/Execution is disabled/);
+  expect(screen.queryByRole("button", { name: "Bring back the previous text" })).toBeNull();
+  await user.upload(screen.getByLabelText("Open Python file"), new File(["opened = 1\n"], "lesson.py"));
+  const note = await screen.findByText(/Opened lesson\.py\. The text it replaced is kept on this page/);
+  expect(note).toBeVisible();
+  const editor = screen.getByRole("textbox", { name: "Experiment Python source" });
+  await waitFor(() => expect(editor.textContent).toContain("opened = 1"));
+  await user.click(screen.getByRole("button", { name: "Bring back the previous text" }));
+  await waitFor(() => expect(editor.textContent).toContain('text = "a cat "'));
+  // Bringing it back keeps the opened text in turn, so neither version is lost.
+  expect(screen.getByText(/The text it replaced is kept on this page/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Bring back the previous text" }));
+  await waitFor(() => expect(editor.textContent).toContain("opened = 1"));
+  expectEveryControlExplained();
+});
