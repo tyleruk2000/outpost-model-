@@ -3,6 +3,25 @@
 All actions require an existing isolated acceptance workspace and frozen source
 identity. Filesystem faults are explicit, narrow and journalled. No clocks,
 policy, memory-pressure readings or production methods are replaced.
+
+Stages, in order: deadline, resource, corrupt, finish; forced is independent
+(it starts its own run). Each runs once per case.
+
+Why the storage stage waits for a quiet pause (6 December 2026). A pause takes
+effect at the next segment boundary, but the run reads "paused" at once. A
+segment already past that boundary writes no launch.json until it has copied
+its ~500 MB of inputs, so "paused, and every launched child has exited" did not
+mean "no segment in flight". In both earlier runs the pad was made while the
+next segment was copying: its early reservation checks (server check_storage,
+supervision.py ProductWorker.__init__) had already passed without the pad, and
+the last check before launch refused after the copy. The product was right;
+the runner placed the pad too early. resource_case now waits until every
+constructor owner of the attempt is terminal, every job has its receipt and
+nothing changes for QUIET_SECONDS, then places the pad, so the refusal comes
+from the first check after Resume, before any copy. It proves "no launch" from
+the constructor terminals (registered_without_launch, launch_attempted false),
+the supervisor receipts (return_code null) and the sampled process table, not
+from launch.json files, which the product writes before its last storage check.
 """
 from contextlib import contextmanager
 import argparse
@@ -232,6 +251,97 @@ class CorruptOwnedBase:
         finally:self._close()
 
 
+QUIET_SECONDS=5.
+
+
+def constructor_records(operation_dir):
+    """Owner ID to its claim, child binding and terminal record (None when absent)."""
+    result={}
+    for path in Path(operation_dir).glob('constructor-*.json'):
+        match=re.fullmatch(r'constructor-([0-9a-f]{32})(-child|-terminal)?\.json',path.name)
+        if match is None:continue
+        entry=result.setdefault(match[1],{'claim':None,'child':None,'terminal':None})
+        entry[{None:'claim','-child':'child','-terminal':'terminal'}[match[2]]]=json.loads(path.read_bytes())
+    return result
+
+
+def operation_state(operation_dir):
+    """Which constructor owners are terminal and which jobs have a supervisor receipt."""
+    owners=constructor_records(operation_dir)
+    jobs={path.name:(path/'supervisor.json').is_file() for path in Path(operation_dir).glob('gpt2-worker-*') if path.is_dir()}
+    return {'owners':{owner:record['terminal'] is not None for owner,record in sorted(owners.items())},'jobs':dict(sorted(jobs.items()))}
+
+
+def state_settled(state):
+    return all(state['owners'].values()) and all(state['jobs'].values())
+
+
+def sampled_identities(samples_path):
+    """(monotonic, set of non-server (pid, creation time)) per sample."""
+    rows=[]
+    for line in Path(samples_path).read_bytes().splitlines():
+        value=json.loads(line)
+        rows.append((value['monotonic'],{(item['pid'],item['created_at']) for item in value['processes'] if not item['server']}))
+    return rows
+
+
+def require_no_launch_after(operation_dir,before,samples_path,after_monotonic):
+    """Prove that nothing was launched in this operation after `after_monotonic`.
+
+    Every constructor owner registered since `before` (an operation_state) must
+    be terminal as registered_without_launch, launch_attempted false and return
+    code null, and its job's supervisor receipt (if a job was made) must record
+    no child; every new job must belong to such an owner; and no process identity
+    other than the server may appear in the samples after the moment that was not
+    already there before it (samples are 250 ms apart, so a child that lived for
+    less than that could be missed; a product child lives for seconds).
+    """
+    owners=constructor_records(operation_dir);new={owner:record for owner,record in owners.items() if owner not in before['owners']}
+    children=set();evidence=[]
+    for owner,record in sorted(new.items()):
+        terminal=record['terminal']
+        if terminal is None:raise ValueError('A constructor owner registered after the fault is not terminal')
+        if (terminal.get('outcome')!='registered_without_launch' or terminal.get('launch_attempted') is not False
+                or terminal.get('return_code') is not None or terminal.get('constructor_finished') is not True):
+            raise ValueError('A constructor owner registered after the fault launched or is unsettled')
+        child=terminal.get('child');supervisor=None
+        if child is not None:
+            children.add(child['name'])
+            supervisor=json.loads((Path(operation_dir)/child['name']/'supervisor.json').read_bytes())
+            if (supervisor.get('return_code') is not None or supervisor.get('child_exit_confirmed') is not False
+                    or supervisor.get('signal_outcome') is not None):raise ValueError('Never-launched supervisor receipt records a child')
+        evidence.append({'owner_id':owner,'outcome':terminal['outcome'],'launch_attempted':False,'return_code':None,
+                         'child':child,'supervisor_return_code':None if supervisor is None else supervisor.get('return_code')})
+    jobs={path.name for path in Path(operation_dir).glob('gpt2-worker-*') if path.is_dir()}
+    if jobs-set(before['jobs'])-children:raise ValueError('A job made after the fault has no never-launched owner')
+    rows=sampled_identities(samples_path)
+    earlier=set().union(*(ids for when,ids in rows if when<after_monotonic))
+    later=[(when,ids) for when,ids in rows if when>=after_monotonic]
+    if not later:raise ValueError('No process sample covers the period after the fault')
+    appeared=set().union(*(ids for _,ids in later))-earlier
+    if appeared:raise ValueError('A new process identity was sampled after the fault')
+    return {'new_owners':evidence,'new_jobs':sorted(jobs-set(before['jobs'])),'samples_after':len(later),
+            'first_sample_after':later[0][0],'last_sample_after':later[-1][0]}
+
+
+def _quiet_pause(work,binding,operation,*,quiet=None,timeout=180.):
+    """Wait until the paused attempt has no segment in flight, then snapshot it."""
+    quiet=QUIET_SECONDS if quiet is None else quiet
+    folder=work.data/'gpt2-work'/operation;deadline=time.monotonic()+timeout;last=None;since=None
+    while time.monotonic()<deadline:
+        run=work.run(binding['run_id']);work.check_run(run,binding)
+        if run['status']!='paused':raise ValueError('Run left the pause before the fault')
+        state=operation_state(folder);current=(state,run['checkpoints'])
+        now=time.monotonic()
+        if not state_settled(state) or current!=last:last=current;since=now if state_settled(state) else None
+        elif since is not None and now-since>=quiet:
+            prefix=work.prefix(run);attempt=closed_attempt(work.data,run['id'],operation)
+            work.journal.append('paused-quiet',{'run':run,'prefix':prefix,'operation_state':state,'quiet_seconds':now-since})
+            return run,prefix,attempt,state
+        time.sleep(.25)
+    raise TimeoutError('The paused attempt did not become quiet')
+
+
 def require_idle(system):
     if system.get('activity',{}).get('busy') is not False:raise ValueError('Actual shared cleanup is not idle')
 
@@ -443,6 +553,7 @@ def require_fresh_stage(journal,stage,active_token=None):
         'resource':('resource-continue-intent','continue-intent','pad-intent','resource-observed'),
         'corrupt':('corrupt-intent','corrupt-created','corrupt-continue-intent','corrupt-observed','corrupt-restored'),
         'finish':('finish-continue-intent','goal40-observed'),
+        'forced':('forced-start-intent','forced-run','forced-pad-intent','forced-observed'),
     }
     if stage not in blocked:raise ValueError('Unknown fault stage')
     if any(journal.latest(event) is not None for event in blocked[stage]):raise ValueError('Stage intent/outcome already exists; reviewed recovery required')
@@ -494,7 +605,8 @@ def resource_case(work):
     binding=work.journal.latest('fault-run');previous=work.journal.latest('deadline-observed')
     if binding is None or previous is None or work.journal.latest('resource-observed') is not None:raise ValueError('Resource stage prerequisites differ')
     if work.journal.latest('continue-intent') is not None:raise ValueError('Prior Continue already journalled; inspect outcome rather than issuing another')
-    operation=work.continue_run(binding,stage='resource');run,prefix,attempt=_settled_pause(work,binding,operation)
+    operation=work.continue_run(binding,stage='resource');_settled_pause(work,binding,operation)
+    run,prefix,attempt,state=_quiet_pause(work,binding,operation)
     require_prefix(previous['prefix'],prefix)
     output=work.data/attempt['jobs'][-1]['job']/'output'
     created=[False]
@@ -507,13 +619,122 @@ def resource_case(work):
     pad=SparsePad(output,authority);work.journal.append('pad-intent',{'name':pad.name,'output':str(output.relative_to(work.data)),'attempt':attempt})
     with pad:
         created[0]=True
-        work.journal.append('pad-created',pad.record);launches={str(path):base.digest_file(path) for path in (work.data/'gpt2-work'/operation).glob('gpt2-worker-*/launch.json')}
+        record=work.journal.append('pad-created',pad.record)
         work.api.call('POST','/api/runs/'+run['id']+'/resume');terminal,after=_terminal(work,binding,prefix)
-        now={str(path):base.digest_file(path) for path in (work.data/'gpt2-work'/operation).glob('gpt2-worker-*/launch.json')}
-        if terminal['status']!='failed' or after!=prefix or now!=launches:raise ValueError('Storage refusal boundary differs')
-        work.journal.append('resource-observed',{'run':terminal,'prefix':after,'pad':pad.record,'launches':now,
-            'scope':'Observed sparse logical bytes above the unchanged cap, failure, unchanged prefix and no new launch. Storage cause is an inference from the frozen admission path unless an actual diagnostic confirms it; not physical disk-full pressure.'})
+        if terminal['status']!='failed' or after!=prefix:raise ValueError('Storage refusal boundary differs')
+        if (terminal.get('error') or {}).get('code')!='gpt2_storage_stopped':raise ValueError('The run did not report the storage limit')
+        proof=require_no_launch_after(work.data/'gpt2-work'/operation,state,work.sampler.path,record['monotonic'])
+        work.journal.append('resource-observed',{'run':terminal,'prefix':after,'pad':pad.record,'error':terminal['error'],'no_launch':proof,
+            'scope':'Observed sparse logical bytes above the unchanged 1 GiB temporary cap, the product\'s storage reason, an unchanged prefix, '
+                    'and no launch after the pad: every constructor owner since then is registered_without_launch with a null return code, and '
+                    'no new process identity was sampled. Not physical disk-full pressure.'})
     work.journal.append('pad-removed',pad.record)
+
+
+FORCED_RESTORE_STEP=1
+FORCED_CHILD_AGE=4.
+
+
+def _live_segment_child(work,run_id,operation,restore_step):
+    """The live worker of this run's segment restoring `restore_step`, with its job."""
+    import psutil
+    for path in (work.data/'gpt2-work'/operation).glob('gpt2-worker-*/launch.json'):
+        if path.with_name('supervisor.json').exists():continue
+        op=json.loads(path.read_bytes()).get('operation',{})
+        if op.get('mode')!='train' or op.get('training',{}).get('run_id')!=run_id or op.get('restore_step')!=restore_step:continue
+        for child in psutil.Process(work.server.process.pid).children(recursive=True):
+            try:
+                if str(path.parent) in child.cmdline() and 'gpt2_product/worker.py' in ' '.join(child.cmdline()):return child,path.parent
+            except (psutil.NoSuchProcess,psutil.ZombieProcess):continue
+    return None,None
+
+
+def identity_alive(pid,created):
+    import psutil
+    try:
+        process=psutil.Process(pid)
+        return process.create_time()==created and process.status()!=psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:return False
+
+
+def group_gone(pgid):
+    try:os.killpg(pgid,0)
+    except ProcessLookupError:return True
+    except PermissionError:raise ValueError('Process group ownership is unknown') from None
+    return False
+
+
+def forced_case(work):
+    """Force-stop a run part-way through an update segment and prove the teardown.
+
+    The lab has no forced Stop button: a Stop waits for the segment to finish
+    (the 6 December run saw only that). Every forced end goes through one path,
+    the supervisor's _finish(force=True): SIGKILL to the child's process group
+    and every recorded descendant, then a wait until none is alive. A watchdog
+    limit triggers it. Here the limit is the whole-attempt storage cap, reached
+    by a sparse pad placed in the live job's own output folder while the child of
+    the segment restoring step FORCED_RESTORE_STEP is working (at least
+    FORCED_CHILD_AGE seconds old: past probe and inspect, inside restore for the
+    124M model). With the server still up, the stage then checks the child, its
+    group and the descendants seen before the fault are gone, the model slot is
+    free, the receipts record the delivered SIGKILL, and nothing was published.
+    """
+    require_fresh_stage(work.journal,'forced',getattr(work,'stage_token',None))
+    control=work.run(work.args.control_run);control_binding=run_binding(control);base.require_goal(control,40)
+    request={'preparation_id':work.args.preparation_id,'preparation_revision':control_binding['config']['gpt2_product']['identity']['preparation_revision'],
+             'steps':40,'seed':control['config']['seed'],'learning_rate':control['config']['learning_rate'],
+             'confirm_private':True,'operation_id':str(uuid.uuid4())}
+    work.journal.append('forced-start-intent',request)
+    run=work.api.call('POST',base.PREFIX+'/runs',request);binding=run_binding(run)
+    work.journal.append('forced-run',binding)
+    operation=run['config']['gpt2_product']['start_operation_id']
+    deadline=time.monotonic()+600;child=job=None
+    while time.monotonic()<deadline:
+        current=work.run(binding['run_id']);work.check_run(current,binding)
+        if current['status'] in base.TERMINAL:raise ValueError('Run ended before the forced stop')
+        child,job=_live_segment_child(work,binding['run_id'],operation,FORCED_RESTORE_STEP)
+        if child is not None and time.time()-child.create_time()>=FORCED_CHILD_AGE:break
+        time.sleep(.1)
+    else:raise TimeoutError('No live update segment to stop')
+    import psutil
+    created_at=child.create_time();pgid=os.getpgid(child.pid)
+    descendants=sorted({(item.pid,item.create_time()) for item in child.children(recursive=True)})
+    prefix=work.prefix(work.run(binding['run_id']))
+    before={'pid':child.pid,'created_at':created_at,'pgid':pgid,'descendants':descendants,'job':job.name,'prefix':prefix,
+            'child_age_seconds':time.time()-created_at}
+    def authority():
+        work.check()
+        state=work.run(binding['run_id'])
+        if state['status'] not in base.TERMINAL:raise ValueError('Fault cleanup before terminal state refused')
+        require_idle(work.api.call('GET','/api/system'))
+    pad=SparsePad(job/'output',authority)
+    work.journal.append('forced-pad-intent',{**before,'name':pad.name})
+    with pad:
+        work.journal.append('forced-pad-created',pad.record)
+        terminal,after=_terminal(work,binding,prefix)
+        # The server is still up: nothing below relies on its exit.
+        if identity_alive(child.pid,created_at):raise ValueError('Forced child is still alive')
+        if not group_gone(pgid):raise ValueError('Forced child process group is still alive')
+        alive=[list(item) for item in descendants if identity_alive(*item)]
+        if alive:raise ValueError('A recorded descendant is still alive')
+        lock=probe_native_lock(Path(__import__('tempfile').gettempdir())/f'modellab-chat-native-{os.getuid()}.lock')
+        supervisor=json.loads((job/'supervisor.json').read_bytes())
+        if (supervisor.get('signal_outcome')!='delivered' or supervisor.get('child_exit_confirmed') is not True
+                or supervisor.get('return_code')!=-9 or supervisor.get('stop_reason') is None):
+            raise ValueError('The supervisor receipt does not record a delivered SIGKILL')
+        owners=[record['terminal'] for record in constructor_records(work.data/'gpt2-work'/operation).values()
+                if record['terminal'] is not None and (record['terminal'].get('child') or {}).get('name')==job.name]
+        if len(owners)!=1 or owners[0].get('outcome')!='child_exited' or owners[0].get('return_code')!=-9:
+            raise ValueError('The constructor terminal does not record the forced exit')
+        if terminal['status']!='failed' or after!=prefix:raise ValueError('The forced stop changed the committed prefix')
+        done=[item['command'] for item in supervisor.get('stage_observations') or []]
+        interrupted=next((name for name in ('restore','update','save','close') if name not in done),None)
+        work.journal.append('forced-observed',{'run':terminal,'prefix':after,'before':before,'supervisor':{key:supervisor.get(key) for key in
+            ('signal_outcome','return_code','child_exit_confirmed','stop_reason','stage_observations')},'constructor_terminal':owners[0],
+            'interrupted_command':interrupted,'native_lock':lock,'process_group_gone':True,'descendants_checked':len(descendants),
+            'scope':'Server still running. The supervisor\'s forced path (SIGKILL to the group and recorded descendants), triggered by its '
+                    'storage watchdog; descendants are those sampled before the fault. Not the shutdown trigger of the same path.'})
+    work.journal.append('forced-pad-removed',pad.record)
 
 
 def corrupt_case(work):
@@ -572,14 +793,14 @@ def finish_case(work):
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('stage',choices=['deadline','resource','corrupt','finish','status'])
+    parser.add_argument('stage',choices=['deadline','resource','corrupt','finish','forced','status'])
     for name in ('workspace','installation','python','case','control-run'):parser.add_argument('--'+name,required=True)
     parser.add_argument('--preparation-id');parser.add_argument('--port',type=int,default=8397)
     parser.add_argument('--standard-original',default='/private/tmp/gpt2-fullsize-authored-v3/base')
     parser.add_argument('--development-original',default='/private/tmp/gpt2-product-development-authored/base')
     parser.add_argument('--execute',action='store_true');args=parser.parse_args(argv)
     if args.stage!='status' and not args.execute:parser.error('Fault execution requires explicit --execute and root native-lane authorisation')
-    if args.stage=='deadline' and not args.preparation_id:parser.error('Deadline Start requires existing preparation ID')
+    if args.stage in ('deadline','forced') and not args.preparation_id:parser.error('Deadline and forced Start require existing preparation ID')
     if not re.fullmatch('[0-9a-f]{12}',args.control_run) or not 1024<=args.port<=65535:parser.error('Exact control run and dedicated loopback port required')
     work=Workspace(args)
     try:
@@ -587,7 +808,7 @@ def main(argv=None):
         require_fresh_stage(work.journal,args.stage)
         work.stage_token=uuid.uuid4().hex
         work.journal.append('stage-start',{'stage':args.stage,'attempt_id':work.stage_token});work.open()
-        {'deadline':deadline_case,'resource':resource_case,'corrupt':corrupt_case,'finish':finish_case}[args.stage](work)
+        {'deadline':deadline_case,'resource':resource_case,'corrupt':corrupt_case,'finish':finish_case,'forced':forced_case}[args.stage](work)
         work.journal.append('stage-finished',{'stage':args.stage})
     except BaseException as error:
         work.journal.append('stage-refused',{'stage':args.stage,'exception_type':type(error).__name__});raise
