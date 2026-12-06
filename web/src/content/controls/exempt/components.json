@@ -1,0 +1,3 @@
+{
+ "web/src/components/ConfirmDeletion.tsx :: ConfirmDeletion :: button :: Keep it": { "count": 1, "reason": "disclosure", "why": "Closes the deletion question without deleting anything and returns focus to the button that opened it. Nothing is sent." }
+}

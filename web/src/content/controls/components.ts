@@ -101,6 +101,23 @@ export const componentsControls = {
     connectsOut: false,
     source: "web/src/components/RunTrainingByHand.tsx CommandBlock",
   },
+  "components.deletion.preview": {
+    kind: "action",
+    label: "Delete",
+    does: "Asks the lab to list exactly what this deletion would remove: each file or folder inside the lab's data folder, its size measured now, and any saved record that still uses it. Nothing is deleted or changed by asking.",
+    technical: "The list comes back with a token, an HMAC-SHA256 of the list keyed with a secret the lab chose when it started. The token lasts ten minutes and ends when the lab restarts.",
+    undo: "Nothing to undo: listing changes nothing.",
+    connectsOut: false,
+    source: "web/src/components/ConfirmDeletion.tsx serverDeletion; server/modellab/deletion.py preview",
+  },
+  "components.deletion.confirm": {
+    kind: "action",
+    label: "Delete what is listed",
+    does: "Deletes exactly the items the list above shows, and nothing else. The lab lists them again first and refuses if anything changed since the list was made, if it is more than ten minutes old, if work is running on them, or if a saved record still uses one of them. Links are never followed and nothing outside the lab's data folder is touched.",
+    undo: "Cannot be undone: the files are removed from the disk, not moved to a bin.",
+    connectsOut: false,
+    source: "web/src/components/ConfirmDeletion.tsx; server/modellab/deletion.py confirm, remove",
+  },
   "components.error.retry": {
     kind: "action",
     label: "Try again",
