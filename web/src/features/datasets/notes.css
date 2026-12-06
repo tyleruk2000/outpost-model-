@@ -1,0 +1,26 @@
+.notes-snapshot { display: grid; gap: var(--space-3); border-block-start: 1px solid var(--line-1); padding-block-start: var(--space-4); }
+.notes-snapshot h3 { font-size: var(--text-lg); color: var(--ink-1); margin: 0; }
+.notes-snapshot p { max-inline-size: var(--measure); margin: 0; }
+.notes-snapshot__flow { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.notes-snapshot__flow li { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border: 1px solid var(--line-2);
+  border-radius: var(--radius-md); background: var(--surface-sunken); font-size: var(--text-sm); flex: 1 1 8rem; }
+.notes-snapshot__flow span { color: var(--ink-2); }
+.notes-snapshot__save { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; }
+.notes-snapshot__save .field { flex: 1 1 14rem; }
+.notes-changes { margin: 0; display: grid; gap: var(--space-2); }
+.notes-changes figcaption { color: var(--ink-2); font-size: var(--text-sm); max-inline-size: var(--measure); }
+.notes-changes__counts { display: flex; flex-wrap: wrap; gap: var(--space-3); list-style: none; margin: 0; padding: 0; font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums; }
+.notes-changes__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.notes-changes__list li { overflow-wrap: anywhere; }
+.notes-changes__path { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-2); }
+.notes-changes__status { display: inline-block; padding: 0 var(--space-2); border-radius: var(--radius-sm); font-size: var(--text-sm);
+  border: 1px solid var(--line-2); background: var(--surface-sunken); color: var(--ink-1); }
+.notes-changes__status--added { background: var(--status-ok-wash); color: var(--status-ok-ink); }
+.notes-changes__status--removed { background: var(--status-danger-wash); color: var(--status-danger-ink); }
+.notes-changes__status--changed, .notes-changes__status--renamed { background: var(--status-info-wash); color: var(--status-info-ink); }
+.notes-changes__lines { inline-size: 100%; table-layout: fixed; }
+.notes-changes__lines th:first-child { inline-size: 6rem; }
+.notes-changes__lines td { overflow-wrap: anywhere; white-space: pre-wrap; }
+.notes-changes__line--added td:first-child { color: var(--status-ok-ink); }
+.notes-changes__line--removed td:first-child { color: var(--status-danger-ink); }

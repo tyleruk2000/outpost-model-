@@ -3,6 +3,7 @@ import { api } from "../../api/client";
 import { ErrorState } from "../../components/StateViews";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { type AddSource } from "./SourceFields";
+import { NotesSnapshot } from "./NotesSnapshot";
 
 type Entry = { path: string; bytes: number; selectable: boolean; reason: string | null };
 type Preview = { name: string; entries: Entry[] };
@@ -85,6 +86,7 @@ export function ArchiveUpload({ id, onAdd, onDone, onPendingChange }: { id: stri
         {control => <button {...control} className="button" type="button" disabled={busy || !selected.size || (structured && !column.trim())} onClick={() => void add()}>
           {busy ? "Adding selected files…" : "Add selected files"}</button>}
       </Explained>
+      {readable.length > 0 && <NotesSnapshot uploadId={id} zipName={preview.name} selected={selected} column={column} onAdd={onAdd} onDone={onDone} />}
     </>}
   </div>;
 }

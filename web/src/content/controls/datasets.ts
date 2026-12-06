@@ -708,6 +708,38 @@ export const datasetsSourceControls = {
     connectsOut: false,
     source: "server/modellab/datasets/archive_uploads.py import_archive",
   },
+  "datasets.notes.collection": {
+    kind: "setting",
+    label: "Notes collection",
+    short: "The name that groups imports of the same notes: each import into it that differs from the last becomes its next numbered snapshot.",
+    choices: [
+      ["A new name", "Starts a collection; this export becomes its snapshot 1."],
+      ["An existing name", "This export becomes the next snapshot, compared with the latest one. Names match without regard to capital letters."],
+    ],
+    defaultValue: "The ZIP's file name without .zip",
+    defaultWhy: NO_REASON,
+    range: "Required, 1 to 100 characters after spaces at either end are removed; the server refuses others.",
+    term: null,
+    noTermReason: "A label the lab gives a group of snapshots; it has no wider name.",
+    notMeasured: NOT_AN_AMOUNT,
+    source: "server/modellab/datasets/notes_snapshots.py NewSnapshot, take_snapshot",
+  },
+  "datasets.notes.save": {
+    kind: "action",
+    label: "Save snapshot",
+    does: "Reads every file of the ZIP on the lab computer and records it as the next numbered snapshot of the collection: titles, Notion page ids, parent pages, sizes, SHA-256 hashes and the text of each page and database. If nothing differs from the latest snapshot, no new one is made.",
+    undo: "A snapshot is never changed or removed by the lab. Reset the lab's data on Settings to remove all collections.",
+    connectsOut: false,
+    source: "server/modellab/datasets/notes_snapshots.py take_snapshot",
+  },
+  "datasets.notes.add": {
+    kind: "action",
+    label: "Add selected pages from this snapshot",
+    does: "Copies the ticked pages and databases, as this snapshot holds them, into temporary uploads named after the snapshot, and adds them to the draft list. Attachments are left out.",
+    undo: "Press Remove beside each in the source list; the snapshot itself is unchanged.",
+    connectsOut: false,
+    source: "server/modellab/datasets/notes_snapshots.py snapshot_uploads",
+  },
 } as const satisfies Record<string, ControlExplanation>;
 
 const HUB = "web/src/features/datasets/HubChoice.tsx; server/modellab/datasets/hub.py gather";

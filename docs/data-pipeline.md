@@ -86,8 +86,8 @@ update this dataset. Page relationships and Notion database properties are not
 reconstructed as a live knowledge base.
 
 Images, hidden system files and nested ZIPs are listed with skip reasons. The lab
-reads supported text and document formats through its normal readers. CSV and
-JSON-lines entries start unselected: choose the actual **Text column for selected ZIP files** containing text before adding them. One choice applies to that selection;
+reads supported text and document formats through its normal readers. Table files
+(CSV, JSON lines, JSON and Parquet) start unselected: choose the actual **Text column for selected ZIP files** containing text before adding them. One choice applies to that selection;
 add files with different column names in separate uploads. A file listed as
 available may still fail text extraction; the dataset's result explains skipped
 or failed files. Preview sizes are declared file bytes, not training token counts.
@@ -134,6 +134,55 @@ import, `formats.py` beside it for the bounded archive reader, and `routes.py`
 for the HTTP handlers.
 
 </details>
+
+### Notes snapshots
+
+Under the ZIP's file list, **Keep this export as a numbered snapshot** records the
+whole export in a collection you name (**Notes collection**, then **Save snapshot**).
+The first import is snapshot 1. Each later import into the same collection that
+differs from the latest becomes the next number; an identical one makes none. A
+snapshot is written once, under `notes/<collection id>/snapshots/<n>/`, and never
+rewritten. **Add selected pages from this snapshot** then copies the ticked pages,
+as that snapshot holds them, into uploads named "<collection>, snapshot <n>", and the
+dataset records that name and each page's path in the export.
+
+```mermaid
+flowchart LR
+    N["Your notes"] --> E["Export ZIP: a copy at one moment"]
+    E --> S["Snapshot n: numbered, never rewritten"]
+    S --> D["Dataset made from snapshot n"]
+    E2["A newer export"] --> S2["Snapshot n + 1"]
+    S -. compare .-> S2
+```
+
+For each file the snapshot keeps its path, title, parent folders, size, SHA-256 hash
+and, for a page or a database, its text. Notion's help page on exporting
+(notion.com/help/export-your-content, read 6 December 2026) says the **Markdown & CSV**
+export is a ZIP with a Markdown file for each page and a CSV file for each full-page
+database, and sub-pages only with **Include subpages**. It does not say how files are
+named. When a name ends in a space and 32 hexadecimal characters, the lab reads them as
+the page's id (`notes_snapshots.describe_member`); a name without them has no known id.
+A database CSV is counted by its rows (one row per database entry, after the header);
+its text is the table as written. Any other file is an attachment: listed, not read. A
+page that is not UTF-8 is listed as unreadable with the reason.
+
+Two snapshots are compared file by file (`notes_snapshots.compare`): matched by page id
+when both have one, so a renamed page shows as renamed rather than removed and added,
+otherwise by path. A page whose text differs lists the lines removed and added. The
+export is a snapshot, not a link: nothing is synchronised, and no Notion account is
+used.
+
+### Tables: CSV, JSON lines, JSON and Parquet
+
+A table file gives one chosen column (the **CSV column or JSON-lines field** field, or
+**Text column for selected ZIP files**; `text` when left empty) and ignores the rest.
+Each non-empty cell becomes its own passage, separated by a blank line. CSV and JSON
+lines are read a record at a time; a JSON file must be one array of records, such as
+`[{"text": "..."}]`. A list of texts is read one per line and a conversation (a list of
+`{role, content}` turns) a turn per line, as for Hub rows. A Parquet file's footer is
+read first (`formats._parquet`): a file that is not Parquet, lacks the column, holds no
+text in it, or says one part unpacks to more than 64 MiB is refused before any row is
+decoded. A refused file is skipped with its reason; the rest of the dataset is made.
 
 ### Choose passages from a running Outpost
 

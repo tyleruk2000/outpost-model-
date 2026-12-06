@@ -939,6 +939,11 @@ See [the residual stream](concepts/residual-stream.md).
 
 A document containing executable code cells and their outputs, often mixed with explanation. The attached runtime executes those cells; the document itself is not a model. See [data platforms](real-world/data-platforms.md).
 
+### Notes snapshot
+
+A numbered copy of an imported notes export (such as a Notion "Markdown & CSV" ZIP), kept in a named collection and never rewritten. Importing a newer export makes the next snapshot, and the lab lists which pages were added, removed, renamed or changed. A dataset made from one snapshot keeps that snapshot's text. See [the data pipeline](data-pipeline.md#notes-snapshots).
+Source for the export format (a ZIP of Markdown pages and CSV databases): Notion's help page on exporting content (notion.com/help/export-your-content).
+
 ### Observed first body byte
 
 The recorder's elapsed time from beginning an upstream connection after

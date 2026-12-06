@@ -1,10 +1,13 @@
 """Personal notes from a Notion export, kept as numbered, unchanging snapshots.
 
-Notion's "Markdown & CSV" export is a ZIP: each page is a Markdown file named
-"<title> <32-character id>.md", a page's sub-pages sit in a folder of the same name,
-each database is a CSV file (one row per database entry), and images and other
-attachments sit beside the pages. An export is a copy made at one moment, not a live
-link: editing Notion later changes nothing here.
+Notion's help page (notion.com/help/export-your-content, read 6 December 2026) says
+its "Markdown & CSV" export is a ZIP holding a Markdown file for each page and a CSV
+file for each full-page database, with sub-pages only when "Include subpages" is on,
+in nested folders. It does not say how files are named. When a file or folder name ends
+in a space and 32 hexadecimal characters, this module reads those characters as the
+page's id; a name without them has no known id (None) and is matched by its path. Any
+other file is an attachment: listed, not read. An export is a copy made at one moment,
+not a live link: editing Notion later changes nothing here.
 
 The person names a collection ("Station notes") and imports an export into it. Each
 import that differs from the last becomes the next snapshot (1, 2, 3, ...), written once
@@ -45,7 +48,7 @@ from modellab.errors import LabError
 router = APIRouter()
 _LOCK = Lock()  # one snapshot is numbered and written at a time
 _COLLECTION_ID = re.compile(r"[0-9a-f]{12}")
-# Notion appends a space and a 32-character hexadecimal page id to each page's name.
+# A name ending in a space and 32 hexadecimal characters: read as (title, page id).
 _NOTION_NAME = re.compile(r"^(?P<title>.*?) (?P<id>[0-9a-f]{32})$")
 PAGE_SUFFIXES = {".md", ".markdown", ".txt"}
 DATABASE_SUFFIXES = {".csv"}
@@ -166,7 +169,7 @@ def _blob_text(folder: Path, sha: str | None) -> str:
 def compare(folder: Path, older: dict, newer: dict) -> list[dict]:
     """What changed from one snapshot to the next, file by file.
 
-    A file is matched by its Notion id when both snapshots have one for it, otherwise by
+    A file is matched by its page id when both snapshots have one for it, otherwise by
     its path. Matched files are "unchanged", "changed" (different bytes, same place) or
     "renamed" (same id, different path; its text may also differ). The rest are "added"
     or "removed". For a page or database whose text differs, `lines` lists the lines
