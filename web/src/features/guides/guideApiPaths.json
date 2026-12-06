@@ -7,6 +7,7 @@
   "/api/coding-runner/status",
   "/api/datasets",
   "/api/datasets/default-source",
+  "/api/datasets/one-format",
   "/api/datasets/processors",
   "/api/datasets/public-texts",
   "/api/datasets/{dataset_id}",

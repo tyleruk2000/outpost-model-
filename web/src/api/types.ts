@@ -1631,6 +1631,7 @@ export type ExcerptName =
   | "parquet_table_reader"
   | "notes_snapshot_entry"
   | "notes_snapshot_diff"
+  | "one_format_rows"
   | "dataset_record"
   | "dataset_split"
   | "char_tokeniser"

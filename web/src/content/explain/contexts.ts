@@ -445,6 +445,16 @@ export const excerptContexts = {
     next: "The screen counts the changes and lists each changed file.",
     example: "Snapshot 1 says \"Falcon has 3 servers.\" and snapshot 2 \"Falcon has 5 servers.\": the Station page is changed, one line removed and one added.",
   },
+  one_format_rows: {
+    title: "Read the first row of each source",
+    trigger: "You open Datasets → One format.",
+    location: "Dataset records on the Python server",
+    input: "A ready dataset's first training Parquet file and the number of sources it was made from.",
+    operation: "Python reads the file's column list, then reads rows 1,024 at a time until it has the first row from every source (or 20,000 rows).",
+    output: "The six column names and types, and one saved row per source; the text is left out for a private dataset.",
+    next: "The screen lines the rows up under the same columns, one row per source.",
+    example: "A Parquet upload whose body cell is \"Falcon has 3 servers.\" (21 characters) is saved as a training row of 19 characters, \"Falcon has 3 server\": the last tenth of each document is held back for validation.",
+  },
 } satisfies Record<ExcerptName, ExcerptContext>;
 
 export const excerptTopicNotes: Partial<Record<ExplainTopic, string>> = {

@@ -42,6 +42,7 @@ TITLES: dict[str, str] = {
     "parquet_table_reader": "Read one column of a Parquet table",
     "notes_snapshot_entry": "Describe one file of a notes export",
     "notes_snapshot_diff": "Compare two notes snapshots",
+    "one_format_rows": "Read the first row of each source",
     "dataset_record": "The columns in a passage record",
     "dataset_split": "Splitting a dataset for training and validation",
     "char_tokeniser": "The character tokeniser",
