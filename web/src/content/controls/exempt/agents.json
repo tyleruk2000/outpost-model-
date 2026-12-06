@@ -59,7 +59,7 @@
   "reason": "view",
   "why": "Opens the browser run waiting for an approval, where the decision buttons are. Reads the saved run only; nothing is run or sent to Ollama."
  },
- "web/src/features/agents/BrowserTab.tsx :: Compare :: button :: {`Show the newest browser run of ${row.pattern} with ${row.model}`}": {
+ "web/src/features/agents/BrowserTab.tsx :: Compare :: button :: {showName(row)}": {
   "count": 1,
   "reason": "view",
   "why": "Opens the newest saved run of that row. Reads the saved run only; nothing is run or sent to Ollama."

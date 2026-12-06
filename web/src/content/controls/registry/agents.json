@@ -80,13 +80,13 @@
    "down": "Fewer runs finish sooner; a single run says little, because the next one can come out differently.",
    "defaultValue": "3 (1 for the team)",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "1 to 5 (MAX_REPEATS in server/modellab/agents/service.py); the field keeps its value inside that range and the server refuses anything else.",
+   "range": "1 to 5 (MAX_REPEATS in server/modellab/agents/service.py); the field keeps its value inside that range and the server refuses anything else. The approval and durable steps workflows run once: they need Repeats at 1, and the server refuses any other value (server/modellab/agents/service.py AgentsLab.start). For the browser agent's fixed script nothing is sampled and no seed is used, so its repeats do the same steps.",
    "term": "Seed",
    "linkTerms": [
     "seed"
    ],
    "notMeasured": "Each person's runs are the measurement; none is recorded in advance.",
-   "source": "web/src/features/agents/shared.tsx SettingsFields; server/modellab/agents/service.py AgentsLab._batch"
+   "source": "web/src/features/agents/shared.tsx SettingsFields; server/modellab/agents/service.py AgentsLab._batch, AgentsLab.start; server/modellab/agents/browser_runs.py script"
   },
   "agents.run.budget": {
    "kind": "setting",
@@ -139,7 +139,7 @@
    "kind": "action",
    "label": "Run this pattern",
    "does": "Checks the model with Ollama, then runs the chosen pattern on the task as many times as Repeats says, one after another. Every request and reply is saved byte for byte with each tool request, verdict and result, and the answer is checked by code.",
-   "undo": "The runs stay saved and listed. A data reset removes them with the rest of the agents lab's data.",
+   "undo": "The runs stay saved and listed. Delete this run, on a run's page, removes one run after a preview; a data reset removes them all with the rest of the agents lab's data.",
    "connectsOut": false,
    "source": "web/src/features/agents/PatternsTab.tsx; server/modellab/agents/service.py AgentsLab.start"
   },
@@ -176,7 +176,7 @@
    "kind": "action",
    "label": "Run the team",
    "does": "Runs the planner, up to three workers sent at the same time, the code that gathers their answers, the judge and then one agent alone on the same task, as many times as Repeats says. Every call is saved byte for byte.",
-   "undo": "The runs stay saved and listed. A data reset removes them with the rest of the agents lab's data.",
+   "undo": "The runs stay saved and listed. Delete this run, on a run's page, removes one run after a preview; a data reset removes them all with the rest of the agents lab's data.",
    "connectsOut": false,
    "source": "web/src/features/agents/TeamTab.tsx; server/modellab/agents/team.py run_team"
   },
@@ -345,7 +345,7 @@
    "kind": "action",
    "label": "Resume",
    "does": "Checks the model's digest with Ollama, then runs the same run again from the top in a new thread that reads only the saved record and journal. Steps in the journal are replayed (no call sent); the rest run for real; the write is made only if the notes file has no line with the run's key. A damaged journal, or a step whose inputs changed, is refused.",
-   "undo": "Cannot be undone; the attempt is added to the run's record. A data reset removes the run, its journal and its notes.",
+   "undo": "Cannot be undone; the attempt is added to the run's record. Delete this run, on its page, removes the run, its journal and its notes after a preview, as does a data reset.",
    "connectsOut": false,
    "source": "web/src/features/agents/WorkflowsTab.tsx DurablePanel; server/modellab/agents/service.py AgentsLab.resume"
   },
@@ -353,7 +353,7 @@
    "kind": "action",
    "label": "Resume without the journal, on a copy",
    "does": "Makes a new run that copies this one's task and settings, and runs it from the top with no journal and no key check: every call is sent again. Its write goes to the copy's own scratch-notes.txt, which starts with what this run's notes.txt held, so a repeated write shows there and this run's notes are never touched.",
-   "undo": "The copy stays saved and listed; this run is unchanged and can still be resumed from its journal. A data reset removes both.",
+   "undo": "The copy stays saved and listed; this run is unchanged and can still be resumed from its journal. Delete this run, on each one's page, removes one after a preview (the original is refused while a copy names it); a data reset removes both.",
    "connectsOut": false,
    "source": "web/src/features/agents/WorkflowsTab.tsx DurablePanel; server/modellab/agents/service.py AgentsLab.resume; server/modellab/agents/durable.py write_once"
   },
@@ -361,7 +361,7 @@
    "kind": "action",
    "label": "Run this workflow",
    "does": "Checks the model with Ollama, then runs the chosen workflow on the task as many times as Repeats says. Every request and reply is saved byte for byte with each stage's input, output and gate verdict, and the answer is checked by code.",
-   "undo": "The runs stay saved and listed. A data reset removes them with the rest of the agents lab's data.",
+   "undo": "The runs stay saved and listed. Delete this run, on a run's page, removes one run after a preview; a data reset removes them all with the rest of the agents lab's data.",
    "connectsOut": false,
    "source": "web/src/features/agents/WorkflowsTab.tsx; server/modellab/agents/service.py AgentsLab.start"
   },
@@ -369,7 +369,7 @@
    "kind": "action",
    "label": "Approve and write",
    "does": "Writes the exact line shown to notes.txt in this run's own folder, once, records the write, and checks the line against the known answer.",
-   "undo": "Cannot be undone from the screen; the file stays with the run. A data reset removes it with the rest of the agents lab's data.",
+   "undo": "The written line cannot be taken back; the file stays with the run. Delete this run, on its page, removes the run with its notes after a preview, as does a data reset.",
    "connectsOut": false,
    "source": "web/src/features/agents/WorkflowsTab.tsx ApprovalPanel; server/modellab/agents/workflows.py decide"
   },
@@ -500,7 +500,7 @@
    "kind": "action",
    "label": "Run this browser task",
    "does": "Starts the runs on the authored shop, one after another. With the model, it first checks the model with Ollama; the fixed script needs no model. Every page, action, verdict and model call is saved, the shop's state is kept in each run's folder, and the task's rule is checked on that state.",
-   "undo": "The runs stay saved and listed. A data reset removes them with the rest of the agents lab's data.",
+   "undo": "The runs stay saved and listed. Delete this run, on a run's page, removes one run after a preview; a data reset removes them all with the rest of the agents lab's data.",
    "connectsOut": false,
    "source": "web/src/features/agents/BrowserTab.tsx; server/modellab/agents/service.py AgentsLab.start"
   },
@@ -508,7 +508,7 @@
    "kind": "action",
    "label": "Approve the order",
    "does": "Clicks Confirm order once on the authored shop, from the state saved in the run's folder: the order is placed in that run's shop only, nothing is bought, and the run is checked. No model is called after it.",
-   "undo": "Cannot be undone from the screen; the order stays in the run's saved state. A data reset removes it with the rest of the agents lab's data.",
+   "undo": "The order cannot be taken back; it stays in the run's saved state. Delete this run, on its page, removes the run with the shop's saved state after a preview, as does a data reset.",
    "connectsOut": false,
    "source": "web/src/features/agents/BrowserTab.tsx ApprovalPanel; server/modellab/agents/browser_runs.py decide"
   },
