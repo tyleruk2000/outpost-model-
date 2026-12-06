@@ -1,0 +1,1711 @@
+{
+ "recorded_at": "2026-12-06",
+ "machine": "Darwin 24.6.0, arm64 (15.6.1)",
+ "python": "3.15.2",
+ "torch": "2.15.0",
+ "device": "cpu",
+ "steps": 4000,
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "settings": {
+  "preset": "tiny",
+  "n_layer": 2,
+  "n_head": 2,
+  "n_embd": 64,
+  "block_size": 64,
+  "batch_size": 32,
+  "learning_rate": 0.003,
+  "warmup_steps": 50,
+  "weight_decay": 0.1,
+  "grad_clip": 1.0,
+  "dropout": 0.0
+ },
+ "arms": [
+  {
+   "form": "direct",
+   "seed": 0,
+   "steps": 4000,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "checked": 200,
+     "right": 0,
+     "followed": 0,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 500,
+     "loss": 1.0487,
+     "checked": 200,
+     "right": 1,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 1000,
+     "loss": 1.0294,
+     "checked": 200,
+     "right": 3,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 1500,
+     "loss": 0.9208,
+     "checked": 200,
+     "right": 4,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2000,
+     "loss": 0.8249,
+     "checked": 200,
+     "right": 45,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2500,
+     "loss": 0.7611,
+     "checked": 200,
+     "right": 35,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 3000,
+     "loss": 0.7713,
+     "checked": 200,
+     "right": 93,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 3500,
+     "loss": 0.7431,
+     "checked": 200,
+     "right": 168,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 4000,
+     "loss": 0.7541,
+     "checked": 200,
+     "right": 146,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    }
+   ],
+   "final": {
+    "step": 4000,
+    "loss": 0.7541,
+    "checked": 200,
+    "right": 146,
+    "followed": 200,
+    "wrote_steps": 0,
+    "steps_right": 0,
+    "agrees": 0
+   },
+   "answers": [
+    {
+     "a": 24,
+     "b": 72,
+     "text": "so 86",
+     "answer": 86,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 75,
+     "b": 75,
+     "text": "so 140",
+     "answer": 140,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 16,
+     "b": 54,
+     "text": "so 60",
+     "answer": 60,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 89,
+     "b": 56,
+     "text": "so 145",
+     "answer": 145,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 72,
+     "b": 73,
+     "text": "so 135",
+     "answer": 135,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 68,
+     "b": 63,
+     "text": "so 121",
+     "answer": 121,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 32,
+     "b": 20,
+     "text": "so 52",
+     "answer": 52,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 19,
+     "b": 99,
+     "text": "so 128",
+     "answer": 128,
+     "right": false,
+     "followed": true
+    }
+   ],
+   "tokens_seen": 8192000,
+   "characters_per_problem": 13.6,
+   "problems_seen": 602162,
+   "train_seconds": 93.4,
+   "parameters": 105472,
+   "example": "24+72: so 96\n"
+  },
+  {
+   "form": "steps",
+   "seed": 0,
+   "steps": 4000,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "checked": 200,
+     "right": 0,
+     "followed": 0,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 500,
+     "loss": 0.8402,
+     "checked": 200,
+     "right": 2,
+     "followed": 199,
+     "wrote_steps": 200,
+     "steps_right": 0,
+     "agrees": 100
+    },
+    {
+     "step": 1000,
+     "loss": 0.4604,
+     "checked": 200,
+     "right": 25,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 23,
+     "agrees": 198
+    },
+    {
+     "step": 1500,
+     "loss": 0.4198,
+     "checked": 200,
+     "right": 192,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 192,
+     "agrees": 200
+    },
+    {
+     "step": 2000,
+     "loss": 0.4125,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    },
+    {
+     "step": 2500,
+     "loss": 0.4139,
+     "checked": 200,
+     "right": 191,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 191,
+     "agrees": 200
+    },
+    {
+     "step": 3000,
+     "loss": 0.4033,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    },
+    {
+     "step": 3500,
+     "loss": 0.4029,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    },
+    {
+     "step": 4000,
+     "loss": 0.4082,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    }
+   ],
+   "final": {
+    "step": 4000,
+    "loss": 0.4082,
+    "checked": 200,
+    "right": 200,
+    "followed": 200,
+    "wrote_steps": 200,
+    "steps_right": 200,
+    "agrees": 200
+   },
+   "answers": [
+    {
+     "a": 24,
+     "b": 72,
+     "text": "4+2=6, 2+7+0=9 so 96",
+     "answer": 96,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 96,
+     "agrees": true
+    },
+    {
+     "a": 75,
+     "b": 75,
+     "text": "5+5=10, 7+7+1=15 so 150",
+     "answer": 150,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 150,
+     "agrees": true
+    },
+    {
+     "a": 16,
+     "b": 54,
+     "text": "6+4=10, 1+5+1=7 so 70",
+     "answer": 70,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 70,
+     "agrees": true
+    },
+    {
+     "a": 89,
+     "b": 56,
+     "text": "9+6=15, 8+5+1=14 so 145",
+     "answer": 145,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 145,
+     "agrees": true
+    },
+    {
+     "a": 72,
+     "b": 73,
+     "text": "2+3=5, 7+7+0=14 so 145",
+     "answer": 145,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 145,
+     "agrees": true
+    },
+    {
+     "a": 68,
+     "b": 63,
+     "text": "8+3=11, 6+6+1=13 so 131",
+     "answer": 131,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 131,
+     "agrees": true
+    },
+    {
+     "a": 32,
+     "b": 20,
+     "text": "2+0=2, 3+2+0=5 so 52",
+     "answer": 52,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 52,
+     "agrees": true
+    },
+    {
+     "a": 19,
+     "b": 99,
+     "text": "9+9=18, 1+9+1=11 so 118",
+     "answer": 118,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 118,
+     "agrees": true
+    }
+   ],
+   "tokens_seen": 8192000,
+   "characters_per_problem": 29.66,
+   "problems_seen": 276214,
+   "train_seconds": 103.7,
+   "parameters": 105472,
+   "example": "24+72: 4+2=6, 2+7+0=9 so 96\n"
+  },
+  {
+   "form": "filler",
+   "seed": 0,
+   "steps": 4000,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "checked": 200,
+     "right": 0,
+     "followed": 0,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 500,
+     "loss": 0.5462,
+     "checked": 200,
+     "right": 1,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 1000,
+     "loss": 0.5136,
+     "checked": 200,
+     "right": 5,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 1500,
+     "loss": 0.4996,
+     "checked": 200,
+     "right": 2,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2000,
+     "loss": 0.5051,
+     "checked": 200,
+     "right": 6,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2500,
+     "loss": 0.4876,
+     "checked": 200,
+     "right": 5,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 3000,
+     "loss": 0.4799,
+     "checked": 200,
+     "right": 5,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 3500,
+     "loss": 0.479,
+     "checked": 200,
+     "right": 6,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 4000,
+     "loss": 0.4621,
+     "checked": 200,
+     "right": 6,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    }
+   ],
+   "final": {
+    "step": 4000,
+    "loss": 0.4621,
+    "checked": 200,
+    "right": 6,
+    "followed": 200,
+    "wrote_steps": 0,
+    "steps_right": 0,
+    "agrees": 0
+   },
+   "answers": [
+    {
+     "a": 24,
+     "b": 72,
+     "text": "............... so 104",
+     "answer": 104,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 75,
+     "b": 75,
+     "text": "................ so 122",
+     "answer": 122,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 16,
+     "b": 54,
+     "text": "............... so 105",
+     "answer": 105,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 89,
+     "b": 56,
+     "text": "................ so 134",
+     "answer": 134,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 72,
+     "b": 73,
+     "text": "............... so 126",
+     "answer": 126,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 68,
+     "b": 63,
+     "text": "............... so 148",
+     "answer": 148,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 32,
+     "b": 20,
+     "text": ".............. so 42",
+     "answer": 42,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 19,
+     "b": 99,
+     "text": "................ so 163",
+     "answer": 163,
+     "right": false,
+     "followed": true
+    }
+   ],
+   "tokens_seen": 8192000,
+   "characters_per_problem": 29.66,
+   "problems_seen": 276214,
+   "train_seconds": 110.1,
+   "parameters": 105472,
+   "example": "24+72: .............. so 96\n"
+  },
+  {
+   "form": "direct",
+   "seed": 1,
+   "steps": 4000,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "checked": 200,
+     "right": 0,
+     "followed": 0,
+     "wrote_steps": 200,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 500,
+     "loss": 1.0471,
+     "checked": 200,
+     "right": 1,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 1000,
+     "loss": 0.9407,
+     "checked": 200,
+     "right": 21,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 1500,
+     "loss": 0.7745,
+     "checked": 200,
+     "right": 151,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2000,
+     "loss": 0.741,
+     "checked": 200,
+     "right": 184,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2500,
+     "loss": 0.7404,
+     "checked": 200,
+     "right": 191,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 3000,
+     "loss": 0.726,
+     "checked": 200,
+     "right": 194,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 3500,
+     "loss": 0.7272,
+     "checked": 200,
+     "right": 194,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 4000,
+     "loss": 0.7248,
+     "checked": 200,
+     "right": 196,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    }
+   ],
+   "final": {
+    "step": 4000,
+    "loss": 0.7248,
+    "checked": 200,
+    "right": 196,
+    "followed": 200,
+    "wrote_steps": 0,
+    "steps_right": 0,
+    "agrees": 0
+   },
+   "answers": [
+    {
+     "a": 24,
+     "b": 72,
+     "text": "so 96",
+     "answer": 96,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 75,
+     "b": 75,
+     "text": "so 150",
+     "answer": 150,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 16,
+     "b": 54,
+     "text": "so 70",
+     "answer": 70,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 89,
+     "b": 56,
+     "text": "so 145",
+     "answer": 145,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 72,
+     "b": 73,
+     "text": "so 145",
+     "answer": 145,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 68,
+     "b": 63,
+     "text": "so 131",
+     "answer": 131,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 32,
+     "b": 20,
+     "text": "so 52",
+     "answer": 52,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 19,
+     "b": 99,
+     "text": "so 118",
+     "answer": 118,
+     "right": true,
+     "followed": true
+    }
+   ],
+   "tokens_seen": 8192000,
+   "characters_per_problem": 13.6,
+   "problems_seen": 602162,
+   "train_seconds": 113.0,
+   "parameters": 105472,
+   "example": "24+72: so 96\n"
+  },
+  {
+   "form": "steps",
+   "seed": 1,
+   "steps": 4000,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "checked": 200,
+     "right": 0,
+     "followed": 0,
+     "wrote_steps": 200,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 500,
+     "loss": 0.7495,
+     "checked": 200,
+     "right": 5,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 0,
+     "agrees": 120
+    },
+    {
+     "step": 1000,
+     "loss": 0.4536,
+     "checked": 200,
+     "right": 65,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 64,
+     "agrees": 192
+    },
+    {
+     "step": 1500,
+     "loss": 0.4441,
+     "checked": 200,
+     "right": 158,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 158,
+     "agrees": 200
+    },
+    {
+     "step": 2000,
+     "loss": 0.4203,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    },
+    {
+     "step": 2500,
+     "loss": 0.4104,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    },
+    {
+     "step": 3000,
+     "loss": 0.415,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    },
+    {
+     "step": 3500,
+     "loss": 0.409,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    },
+    {
+     "step": 4000,
+     "loss": 0.4075,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    }
+   ],
+   "final": {
+    "step": 4000,
+    "loss": 0.4075,
+    "checked": 200,
+    "right": 200,
+    "followed": 200,
+    "wrote_steps": 200,
+    "steps_right": 200,
+    "agrees": 200
+   },
+   "answers": [
+    {
+     "a": 24,
+     "b": 72,
+     "text": "4+2=6, 2+7+0=9 so 96",
+     "answer": 96,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 96,
+     "agrees": true
+    },
+    {
+     "a": 75,
+     "b": 75,
+     "text": "5+5=10, 7+7+1=15 so 150",
+     "answer": 150,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 150,
+     "agrees": true
+    },
+    {
+     "a": 16,
+     "b": 54,
+     "text": "6+4=10, 1+5+1=7 so 70",
+     "answer": 70,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 70,
+     "agrees": true
+    },
+    {
+     "a": 89,
+     "b": 56,
+     "text": "9+6=15, 8+5+1=14 so 145",
+     "answer": 145,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 145,
+     "agrees": true
+    },
+    {
+     "a": 72,
+     "b": 73,
+     "text": "2+3=5, 7+7+0=14 so 145",
+     "answer": 145,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 145,
+     "agrees": true
+    },
+    {
+     "a": 68,
+     "b": 63,
+     "text": "8+3=11, 6+6+1=13 so 131",
+     "answer": 131,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 131,
+     "agrees": true
+    },
+    {
+     "a": 32,
+     "b": 20,
+     "text": "2+0=2, 3+2+0=5 so 52",
+     "answer": 52,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 52,
+     "agrees": true
+    },
+    {
+     "a": 19,
+     "b": 99,
+     "text": "9+9=18, 1+9+1=11 so 118",
+     "answer": 118,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 118,
+     "agrees": true
+    }
+   ],
+   "tokens_seen": 8192000,
+   "characters_per_problem": 29.66,
+   "problems_seen": 276214,
+   "train_seconds": 130.0,
+   "parameters": 105472,
+   "example": "24+72: 4+2=6, 2+7+0=9 so 96\n"
+  },
+  {
+   "form": "filler",
+   "seed": 1,
+   "steps": 4000,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "checked": 200,
+     "right": 0,
+     "followed": 0,
+     "wrote_steps": 200,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 500,
+     "loss": 0.5366,
+     "checked": 200,
+     "right": 1,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 1000,
+     "loss": 0.5043,
+     "checked": 200,
+     "right": 3,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 1500,
+     "loss": 0.5265,
+     "checked": 200,
+     "right": 1,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2000,
+     "loss": 0.5085,
+     "checked": 200,
+     "right": 4,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2500,
+     "loss": 0.5337,
+     "checked": 200,
+     "right": 2,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 3000,
+     "loss": 0.4951,
+     "checked": 200,
+     "right": 2,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 3500,
+     "loss": 0.4878,
+     "checked": 200,
+     "right": 7,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 4000,
+     "loss": 0.4944,
+     "checked": 200,
+     "right": 0,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    }
+   ],
+   "final": {
+    "step": 4000,
+    "loss": 0.4944,
+    "checked": 200,
+    "right": 0,
+    "followed": 200,
+    "wrote_steps": 0,
+    "steps_right": 0,
+    "agrees": 0
+   },
+   "answers": [
+    {
+     "a": 24,
+     "b": 72,
+     "text": ".............. so 86",
+     "answer": 86,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 75,
+     "b": 75,
+     "text": "................ so 111",
+     "answer": 111,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 16,
+     "b": 54,
+     "text": "............... so 105",
+     "answer": 105,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 89,
+     "b": 56,
+     "text": "................ so 114",
+     "answer": 114,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 72,
+     "b": 73,
+     "text": "............... so 107",
+     "answer": 107,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 68,
+     "b": 63,
+     "text": "................ so 111",
+     "answer": 111,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 32,
+     "b": 20,
+     "text": ".............. so 42",
+     "answer": 42,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 19,
+     "b": 99,
+     "text": "................ so 143",
+     "answer": 143,
+     "right": false,
+     "followed": true
+    }
+   ],
+   "tokens_seen": 8192000,
+   "characters_per_problem": 29.66,
+   "problems_seen": 276214,
+   "train_seconds": 114.1,
+   "parameters": 105472,
+   "example": "24+72: .............. so 96\n"
+  },
+  {
+   "form": "direct",
+   "seed": 2,
+   "steps": 4000,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "checked": 200,
+     "right": 0,
+     "followed": 0,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 500,
+     "loss": 1.0683,
+     "checked": 200,
+     "right": 1,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 1000,
+     "loss": 1.0051,
+     "checked": 200,
+     "right": 1,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 1500,
+     "loss": 0.8628,
+     "checked": 200,
+     "right": 39,
+     "followed": 200,
+     "wrote_steps": 1,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2000,
+     "loss": 0.7751,
+     "checked": 200,
+     "right": 147,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2500,
+     "loss": 0.7417,
+     "checked": 200,
+     "right": 167,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 3000,
+     "loss": 0.7379,
+     "checked": 200,
+     "right": 181,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 3500,
+     "loss": 0.7571,
+     "checked": 200,
+     "right": 185,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 4000,
+     "loss": 0.7399,
+     "checked": 200,
+     "right": 189,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    }
+   ],
+   "final": {
+    "step": 4000,
+    "loss": 0.7399,
+    "checked": 200,
+    "right": 189,
+    "followed": 200,
+    "wrote_steps": 0,
+    "steps_right": 0,
+    "agrees": 0
+   },
+   "answers": [
+    {
+     "a": 24,
+     "b": 72,
+     "text": "so 96",
+     "answer": 96,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 75,
+     "b": 75,
+     "text": "so 150",
+     "answer": 150,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 16,
+     "b": 54,
+     "text": "so 70",
+     "answer": 70,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 89,
+     "b": 56,
+     "text": "so 145",
+     "answer": 145,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 72,
+     "b": 73,
+     "text": "so 145",
+     "answer": 145,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 68,
+     "b": 63,
+     "text": "so 131",
+     "answer": 131,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 32,
+     "b": 20,
+     "text": "so 52",
+     "answer": 52,
+     "right": true,
+     "followed": true
+    },
+    {
+     "a": 19,
+     "b": 99,
+     "text": "so 118",
+     "answer": 118,
+     "right": true,
+     "followed": true
+    }
+   ],
+   "tokens_seen": 8192000,
+   "characters_per_problem": 13.6,
+   "problems_seen": 602162,
+   "train_seconds": 177.4,
+   "parameters": 105472,
+   "example": "24+72: so 96\n"
+  },
+  {
+   "form": "steps",
+   "seed": 2,
+   "steps": 4000,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "checked": 200,
+     "right": 0,
+     "followed": 0,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 500,
+     "loss": 0.7566,
+     "checked": 200,
+     "right": 1,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 0,
+     "agrees": 119
+    },
+    {
+     "step": 1000,
+     "loss": 0.4467,
+     "checked": 200,
+     "right": 128,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 128,
+     "agrees": 198
+    },
+    {
+     "step": 1500,
+     "loss": 0.4219,
+     "checked": 200,
+     "right": 198,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 198,
+     "agrees": 200
+    },
+    {
+     "step": 2000,
+     "loss": 0.419,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    },
+    {
+     "step": 2500,
+     "loss": 0.4164,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    },
+    {
+     "step": 3000,
+     "loss": 0.41,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    },
+    {
+     "step": 3500,
+     "loss": 0.4003,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    },
+    {
+     "step": 4000,
+     "loss": 0.4105,
+     "checked": 200,
+     "right": 200,
+     "followed": 200,
+     "wrote_steps": 200,
+     "steps_right": 200,
+     "agrees": 200
+    }
+   ],
+   "final": {
+    "step": 4000,
+    "loss": 0.4105,
+    "checked": 200,
+    "right": 200,
+    "followed": 200,
+    "wrote_steps": 200,
+    "steps_right": 200,
+    "agrees": 200
+   },
+   "answers": [
+    {
+     "a": 24,
+     "b": 72,
+     "text": "4+2=6, 2+7+0=9 so 96",
+     "answer": 96,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 96,
+     "agrees": true
+    },
+    {
+     "a": 75,
+     "b": 75,
+     "text": "5+5=10, 7+7+1=15 so 150",
+     "answer": 150,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 150,
+     "agrees": true
+    },
+    {
+     "a": 16,
+     "b": 54,
+     "text": "6+4=10, 1+5+1=7 so 70",
+     "answer": 70,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 70,
+     "agrees": true
+    },
+    {
+     "a": 89,
+     "b": 56,
+     "text": "9+6=15, 8+5+1=14 so 145",
+     "answer": 145,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 145,
+     "agrees": true
+    },
+    {
+     "a": 72,
+     "b": 73,
+     "text": "2+3=5, 7+7+0=14 so 145",
+     "answer": 145,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 145,
+     "agrees": true
+    },
+    {
+     "a": 68,
+     "b": 63,
+     "text": "8+3=11, 6+6+1=13 so 131",
+     "answer": 131,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 131,
+     "agrees": true
+    },
+    {
+     "a": 32,
+     "b": 20,
+     "text": "2+0=2, 3+2+0=5 so 52",
+     "answer": 52,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 52,
+     "agrees": true
+    },
+    {
+     "a": 19,
+     "b": 99,
+     "text": "9+9=18, 1+9+1=11 so 118",
+     "answer": 118,
+     "right": true,
+     "followed": true,
+     "steps_right": true,
+     "steps_answer": 118,
+     "agrees": true
+    }
+   ],
+   "tokens_seen": 8192000,
+   "characters_per_problem": 29.66,
+   "problems_seen": 276214,
+   "train_seconds": 216.3,
+   "parameters": 105472,
+   "example": "24+72: 4+2=6, 2+7+0=9 so 96\n"
+  },
+  {
+   "form": "filler",
+   "seed": 2,
+   "steps": 4000,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "checked": 200,
+     "right": 0,
+     "followed": 0,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 500,
+     "loss": 0.5424,
+     "checked": 200,
+     "right": 2,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 1000,
+     "loss": 0.5271,
+     "checked": 200,
+     "right": 1,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 1500,
+     "loss": 0.5072,
+     "checked": 200,
+     "right": 2,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2000,
+     "loss": 0.5246,
+     "checked": 200,
+     "right": 2,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 2500,
+     "loss": 0.5124,
+     "checked": 200,
+     "right": 6,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 3000,
+     "loss": 0.4954,
+     "checked": 200,
+     "right": 3,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 3500,
+     "loss": 0.4797,
+     "checked": 200,
+     "right": 2,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    },
+    {
+     "step": 4000,
+     "loss": 0.4842,
+     "checked": 200,
+     "right": 7,
+     "followed": 200,
+     "wrote_steps": 0,
+     "steps_right": 0,
+     "agrees": 0
+    }
+   ],
+   "final": {
+    "step": 4000,
+    "loss": 0.4842,
+    "checked": 200,
+    "right": 7,
+    "followed": 200,
+    "wrote_steps": 0,
+    "steps_right": 0,
+    "agrees": 0
+   },
+   "answers": [
+    {
+     "a": 24,
+     "b": 72,
+     "text": "............... so 114",
+     "answer": 114,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 75,
+     "b": 75,
+     "text": "................ so 113",
+     "answer": 113,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 16,
+     "b": 54,
+     "text": "............... so 116",
+     "answer": 116,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 89,
+     "b": 56,
+     "text": "................ so 144",
+     "answer": 144,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 72,
+     "b": 73,
+     "text": "............... so 118",
+     "answer": 118,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 68,
+     "b": 63,
+     "text": "................ so 112",
+     "answer": 112,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 32,
+     "b": 20,
+     "text": ".............. so 44",
+     "answer": 44,
+     "right": false,
+     "followed": true
+    },
+    {
+     "a": 19,
+     "b": 99,
+     "text": "................ so 144",
+     "answer": 144,
+     "right": false,
+     "followed": true
+    }
+   ],
+   "tokens_seen": 8192000,
+   "characters_per_problem": 29.66,
+   "problems_seen": 276214,
+   "train_seconds": 202.9,
+   "parameters": 105472,
+   "example": "24+72: .............. so 96\n"
+  }
+ ]
+}

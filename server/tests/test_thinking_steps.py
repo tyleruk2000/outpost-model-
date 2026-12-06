@@ -91,3 +91,26 @@ def test_a_stop_ends_training():
 
     with pytest.raises(Stop):
         steps.train_arm("direct", 0, 50, check_stop=check_stop)
+
+
+def test_the_recorded_result_is_the_one_the_guide_quotes():
+    """The guide's table and the screen's recorded view read the same file; the numbers must agree."""
+    import json
+    from pathlib import Path
+
+    recorded = json.loads(steps_runs_file().read_text(encoding="utf-8"))
+    guide = (Path(__file__).resolve().parents[2] / "docs" / "concepts" / "thinking-models.md").read_text(encoding="utf-8")
+    assert recorded["steps"] == 4000 and recorded["seeds"] == [0, 1, 2] and recorded["device"] == "cpu"
+    assert recorded["recorded_at"] == "2026-12-06" and recorded["torch"] in guide and recorded["python"] in guide
+    for form, title in (("direct", "Answer only"), ("steps", "Worked steps, then answer"), ("filler", "Dots, then answer")):
+        arms = [arm for arm in recorded["arms"] if arm["form"] == form]
+        finals = [arm["final"]["right"] for arm in arms]
+        at_2000 = [next(c["right"] for c in arm["curve"] if c["step"] == 2000) for arm in arms]
+        row = f"| {title} | {finals[0]}, {finals[1]} and {finals[2]} | {arms[0]['problems_seen']:,} | {at_2000[0]}, {at_2000[1]} and {at_2000[2]} |"
+        assert row in guide, row
+    assert recorded["arms"][0]["parameters"] == 105_472 and "105,472 parameters" in guide
+
+
+def steps_runs_file():
+    from modellab.thinking import steps_runs
+    return steps_runs.RECORDED
