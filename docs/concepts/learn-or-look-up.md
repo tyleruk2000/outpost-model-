@@ -304,6 +304,8 @@ pattern, not evidence for it.
 - [`server/modellab/learn_lookup/runs.py`](../../server/modellab/learn_lookup/runs.py), excerpt `learn_lookup_arms`: training the base, A, C and the retrained copy, and asking every question of each arm.
 - [`server/modellab/learn_lookup/arms.py`](../../server/modellab/learn_lookup/arms.py): the training loop, the BM25 search over whole notes, the exact input and greedy answering.
 - [`server/modellab/learn_lookup/lesson.py`](../../server/modellab/learn_lookup/lesson.py) and `lesson.json`: the notes, the questions, the practice text and the checks.
+- [`server/modellab/learn_lookup/qwen.py`](../../server/modellab/learn_lookup/qwen.py): the Qwen arms, asking every question through the notes child and keeping each exact input.
+- [`examples/standard_tools/chat_notes/notes.py`](../../examples/standard_tools/chat_notes/notes.py): the Qwen answers and the adapter training, with the recipe.
 
 ## How it is done in real work, and how the lab differs
 
@@ -329,11 +331,103 @@ over whole notes. The base learned to read passages only from the lab's practice
 A result here shows what these models did on these questions; it is not evidence about
 large models either way.
 
-**The fair version on a real model.** The design uses one pretrained model, the float
-Qwen3-0.6B bundle, for B, C and D. Those arms are not built yet: answering with Qwen in
-float inside the knowledge-base lab and continued pretraining of Qwen on notes both need
-changes to the chat-tuning lesson's worker, whose files are pinned by reviewed evidence.
-The page says whether the bundle is present in the lab and lists the steps.
+## The same comparison on Qwen3-0.6B
+
+The small models start from a base that knows only the lab's practice text. The Qwen arms
+use one real pretrained model, the float Qwen3-0.6B bundle that the chat model lesson
+verifies, and the same weights for every arm:
+
+- **B, Qwen alone.** The question in the same layout as the small models' (instructions,
+  `Q:`, `A:`), sent as one user message through the model's own chat template, with
+  thinking off.
+- **D, Qwen with retrieval.** The same, with the best BM25 note placed in the input.
+- **C, Qwen with an adapter trained on the notes.** A LoRA adapter is trained on the five
+  notes' text by next-token training (continued pretraining: no questions, no answers).
+  The base's weights are frozen. Then the question alone goes in.
+- **After the note changes**, C is asked as it is, D searches snapshot 2, and a fresh
+  adapter is trained on snapshot 2.
+
+Answers are greedy, at most 32 tokens or the end of the model's turn, and checked with
+the same rule as the small models'. One sandboxed child does all of it
+(`examples/standard_tools/chat_notes`, started by `NativeWorker(role='notes')` in the
+chat model lesson's fence). At the end it removes the adapter and checks that the base's
+weights hash to the value they had when it opened them. Adapters are never written to disk.
+
+**The adapter recipe**: LoRA rank 8, alpha 16, no dropout, on `q_proj` and `v_proj` in
+every layer; 60 updates, each reading all five notes once, joined by a blank line, in an
+order drawn from the seed; AdamW at a constant 0.0002, no weight decay, gradient clipped
+to norm 1.0; 32-bit floats on the CPU, 4 threads. The seed also draws the adapter's first
+weights.
+
+**How the recipe was chosen.** Not on this lesson's questions. Separate made-up notes
+about "Bittern" (`server/modellab/learn_lookup/recipe_notes.json`: 6 racks once, floor 8
+once, Tuesday three times) have six questions of their own: the racks, the floor in two
+wordings, the meeting day in two wordings, and lamps, which no note mentions. Each
+recipe was trained with seed 0 and the six answers checked with the lesson's rule, on
+the same Mac on 6 December 2026. The base alone got 0 of 6.
+
+| Adapter on | Learning rate | 10 updates | 30 updates | 60 updates |
+|---|---|---|---|---|
+| `q_proj`, `v_proj` | 0.0002 | 0 | 4 | 5 |
+| `q_proj`, `v_proj` | 0.001 | 3 | 2 | 2 |
+| all seven attention and MLP projections | 0.0002 | 1 | 3 | 4 |
+| all seven attention and MLP projections | 0.001 | 2 | 2 | 2 |
+
+The best (5 of 6) was chosen. No recipe answered "unknown" for the lamps. At 0.001 the
+adapter soon wrote the meeting note whatever the question.
+
+### Qwen runs on this Mac
+
+Run through the app's routes on the owner's Apple M2 Max, macOS 15.6.1, on the CPU with
+4 threads, 6 December 2026, with a temporary data folder and the verified bundle
+(revision `78c18f27…`) read only. Right answers out of 7:
+
+| Seed | B, snapshot 1 | C, snapshot 1 | D, snapshot 1 | C as it is, snapshot 2 | D, snapshot 2 | C retrained, snapshot 2 |
+|---|---|---|---|---|---|---|
+| 0 | 0 | 4 | 6 | 3 | 6 | 5 |
+| 1 | 0 | 3 | 6 | 2 | 6 | 4 |
+| 2 | 0 | 4 | 6 | 3 | 6 | 4 |
+| 3 | 0 | 4 | 6 | 3 | 6 | 4 |
+| 4 | 0 | 5 | 6 | 4 | 6 | 3 |
+
+B and D do not depend on the seed: no adapter is in use and answers are greedy.
+
+What the runs show:
+
+- **The base alone answered nothing.** It said the question was unclear, or wrote about
+  other things called Falcon. That gives 5 "could not check" (no number or day in the
+  answer) and 2 wrong.
+- **Retrieval answered every question the notes answer, before and after the change.**
+  After the note changed it wrote 5 servers from the same weights. It got "Which city is
+  Falcon in?" right ("not specified … unknown"). For "How many desks does Falcon have?"
+  the search's best note was the servers note, and it wrote "Falcon has 3 desks" (5
+  after the change) in every run.
+- **The adapter learned some facts from prose seen 60 times.** C got the meeting day in
+  both wordings and the servers (written once) in all five runs. The floor, also written
+  once, was right in both wordings in one run, in one wording in three, and in neither
+  in one. C never said "unknown": it wrote "Falcon has 3 desks" and turned the city
+  question into a meeting note. Some floor answers said "fourth floor", which the rule
+  cannot read as a number, so they count as "could not check".
+- **The trained adapter kept the old fact.** After the change C still wrote 3 servers in
+  every run. A fresh adapter trained on snapshot 2 wrote 5 in every run, at the cost of
+  another training.
+
+Costs per run (all five seeds): opening the base took 1.8 to 1.9 s after its 1.5 GB was
+copied into the job folder. Each adapter took 24.4 to 25.9 s to train. That is 60
+updates reading 3,840 tokens in all, with the loss falling from about 4.0–4.3 to
+0.23–0.32. An adapter is 1,146,880 numbers (4.6 MB as 32-bit floats), against 596
+million in the base. Answers took 1.0 to 1.3 s on average with retrieval or an adapter,
+and 1.9 s for the base alone, which always ran to the 32-token limit. Retrieval's input
+averaged 52 tokens against 37 without a passage. A whole run took 109 to 111 s.
+Peak memory was not measured.
+
+**Against the small models.** The table above under "Runs on this Mac" is the small
+models' result: there too D answered the questions the notes answer and followed the
+change, and C kept the old number. With Qwen the gap between learning and looking up is
+smaller but still there. C answered 3 to 5 of 7 against D's 6, it kept the old fact, and
+it never declined to answer. This is one 0.6-billion-weight model, five notes and seven
+questions. It does not show how larger models or other recipes would do. It agrees with
+the abstract of Ovadia and others quoted above, on a much smaller scale than theirs.
 
 ## Common misunderstandings
 

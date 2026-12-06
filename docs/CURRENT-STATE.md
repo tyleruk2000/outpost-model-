@@ -270,10 +270,11 @@ the code and its tests, not seen.
   keep their own protocols on purpose. Qwen example sets and preparations and the GPT-2
   and Qwen model copies cannot be deleted one at a time (they need locked files).
   Downloads, including Hub ones, are removed from Downloads.
-- **Learn or look up on Qwen3-0.6B.** The comparison runs on the lab's own small GPTs.
-  The arms on the float Qwen3-0.6B bundle (base alone, continued pretraining on the
-  notes, with retrieval) are not built: they need the chat-tuning worker, a locked file.
-  The lesson uses its authored notes only, not a person's own notes snapshots. Trained
+- **Learn or look up on Qwen3-0.6B.** Built on 6 December 2026 (unreviewed): the arms on
+  the float Qwen3-0.6B bundle (base alone, a LoRA adapter trained on the notes, with
+  retrieval, and after the change) run in a separate sandboxed child
+  (`examples/standard_tools/chat_notes`, its own lock `runtime/chat_notes`) behind the chat
+  model lesson's setup. They run only on the measured Apple M2 Max with macOS 15.6.1. The lesson uses its authored notes only, not a person's own notes snapshots. Trained
   further on the notes, C and the retrained copy mostly write fragments of them, so
   neither wrote the changed fact in ten measured runs; the guide says why.
 - **The beginner path, partly done.** "Show less by default" is done only on Train →
@@ -298,7 +299,7 @@ the code and its tests, not seen.
 - **The container image** (`lab-9bu`) and sandbox file writes (`lab-hk`).
 - **The next projects**, in the owner's order: Outpost chat through the lab, notes
   against retrieval and Hub models. Notes against retrieval (learn the notes or look them
-  up) is merged on the lab's own small GPTs; its Qwen arms are not built (above). The
+  up) is merged on the lab's own small GPTs; its Qwen arms are built (above). The
   browser agent is built as a simulated browser over
   authored pages; a real browser (Playwright, a new download) and any public-internet task
   are not built. Built and merged on 6 December:

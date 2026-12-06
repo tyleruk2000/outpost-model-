@@ -16,7 +16,7 @@ const TEXTS = import.meta.glob<string>([
   "../../../../examples/{standard_tools,classic_models,embeddings,embeddings/minilm,data_tools/spark,data_tools/delta,data_tools/mlflow,data_tools/airflow}/README.md",
   "../../../../exercises/README.md",
   "../../../../exercises/*/HINTS.md",
-  "../../../../runtime/{recorder,chat_tuning,chat_tuning_device}/README.md",
+  "../../../../runtime/{recorder,chat_tuning,chat_tuning_device,chat_notes}/README.md",
 ], { eager: true, query: "?raw", import: "default" });
 
 export interface GuideEntry {

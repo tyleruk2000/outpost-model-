@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { record, savedComparison } from "./learn-lookup-fixture";
+import { qwenRecord, record, savedComparison, savedQwenRun } from "./learn-lookup-fixture";
 
 test("opening Learn or look up trains nothing and shows the notes and questions", async ({ page }) => {
   const posts: string[] = [];
@@ -31,4 +31,22 @@ test("a saved comparison's answer opens by keyboard with its exact input in view
 test("Storage lists saved learn-or-look-up comparisons for deletion", async ({ page }) => {
   await page.goto("/storage");
   await expect(page.getByRole("heading", { name: "Learn-or-look-up comparisons", exact: true })).toBeVisible();
+});
+
+test("a saved Qwen run fits 390 pixels and its exact inputs open by keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await savedQwenRun(page);
+  await page.goto("/knowledge/learn-or-look-up");
+  await expect(page.getByRole("table", { name: "Qwen answers against snapshot 2", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run the Qwen arms", exact: true })).toBeEnabled();
+  const all = page.getByText("Every answer with its exact input", { exact: true });
+  await all.focus();
+  await page.keyboard.press("Enter");
+  const first = qwenRecord.before[0];
+  await expect(page.getByLabel("The exact input text").first()).toBeAttached();
+  const one = page.locator("summary", { hasText: "B. Qwen3-0.6B alone, snapshot 1" }).first();
+  await one.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("The exact input text").first()).toHaveText(first.answer.rendered_input + first.answer.output);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
