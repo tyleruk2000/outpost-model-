@@ -290,7 +290,9 @@ function Results({ record, overview }: { record: RunRecord; overview: Overview }
   return <>
     <p className="section__note">Saved {formatDate(record.created_at)} · {record.machine.system} {record.machine.machine}, {record.machine.device},
       PyTorch {record.machine.torch}, {record.machine.torch_threads} {record.machine.torch_threads === 1 ? "thread" : "threads"} · {ms(record.timing.wall_ms)} in all. Times were measured
-      while anything else on this computer was also running.</p>
+      while anything else on this computer was also running. With the same settings the answers come out the same again only with
+      the same number of threads: another thread count rounds the sums differently and can change which answers are right
+      (the guide shows three).</p>
     <SummaryStrip label="Right answers by arm, snapshot 1" items={overview.before.map(arm => {
       const { right, total } = tally(record.before, arm);
       return { label: overview.arms[arm].title, value: `${right} of ${total}`, detail: `right; ${overview.arms[arm].notes_in === "weights" ? "notes in the weights" : overview.arms[arm].notes_in === "input" ? "notes in the input" : "no notes"}` };

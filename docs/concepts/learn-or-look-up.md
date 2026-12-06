@@ -109,7 +109,9 @@ model files are saved; the record keeps their digests and sizes.
 One comparison with the default settings, 6 December 2026, on the owner's Apple M2 Max
 (macOS, arm64), PyTorch 2.15.0 on the CPU with one thread, in a private copy of the lab
 while other heavy work was running on the same computer (load average about 10). Times
-from another run will differ.
+from another run will differ. The answers came out the same in a second run with one
+thread, but not with other thread counts: see [Another thread count, other
+answers](#another-thread-count-other-answers).
 
 | Arm | Right, snapshot 1 (of 7) | What it did |
 |---|---|---|
@@ -132,12 +134,34 @@ took 150 updates each in 3.6 s and 2.6 s. Every model has 834,176 weights (3.4 M
 32-bit numbers). D's inputs were 140 to 151 tokens against 85 to 97 for the question
 alone, because the note goes into every input. Each answer took between 2 and 15 ms.
 
-What this shows: in these tiny models, continued pretraining put the notes' facts where
-the question could reach them, and also made the model answer a number to questions the
-notes do not answer. Retrieval found the right note every time, but this base had
-learned to copy a day from a passage and not a number. One check worth knowing: for
+### Another thread count, other answers
+
+A reviewer repeated the comparison with the same default settings on the same Mac on
+6 December 2026. With one thread, every answer was the same as above. With more threads
+the answers changed (right answers out of 7, snapshot 1):
+
+| Threads | A | B | C | D |
+|---|---|---|---|---|
+| 1 (the run above, and again) | 0 | 1 | 5 | 3 |
+| 6 (half this Mac's 12 processor threads: the lab's default when `MODELLAB_THREADS` is unset) | 0 | 0 | 2 | 0 |
+| 8 | 0 | 2 | 3 | 1 |
+
+Only the thread count differed. The base's loss was the same in all three runs at
+update 1 and at update 10 and had begun to differ by update 20: with more threads PyTorch splits its sums
+differently, so their rounding differs slightly, and over 1,500 updates of a model this
+small that was enough to change which answers came out right. In the 6-thread run C
+wrote 4 for the servers question. In both runs with more threads, D got every question
+the notes answer wrong: the right note was in its input each time, and it wrote another
+number or day.
+So no ordering of the arms here is a stable result: compare more than one run before
+reading anything into one.
+
+What the one-thread run shows: in these tiny models, continued pretraining put the
+notes' facts where the question could reach them, and also made the model answer a
+number to questions the notes do not answer. Retrieval found the right note every time,
+but this base had learned to copy a day from a passage and not a number. One check worth knowing: for
 "Which city is Falcon in?" D wrote "ueday unknown", which the word rule marks right
-because it contains "unknown". These are one run's results on seven questions; they say
+because it contains "unknown". These are a few runs' results on seven questions; they say
 nothing about large models, where Ovadia and others report the opposite ordering.
 
 ## See it
