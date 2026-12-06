@@ -12,7 +12,7 @@ from fastapi import APIRouter, Request
 from modellab import retention_host
 from modellab.inspect.model_state_routes import ModelStateRoute
 from modellab.retention_host import run_in_threadpool
-from modellab.training import (retention_apply, retention_confirmation, retention_eligibility,
+from modellab.training import (retention_apply, retention_check, retention_confirmation, retention_eligibility,
                                retention_preview)
 from modellab.training.checkpoint_retention import Policy
 from modellab.training.retention_preview import Facts, Preview
@@ -32,6 +32,7 @@ class ProposeRequest(Facts):
     """The policy the person chose, to show exactly what it would remove."""
 
     policy: Policy
+    check: str | None = None
 
 
 class Proposal(Facts):
@@ -86,10 +87,45 @@ def _enrolled(request: Request):
         raise retention_eligibility.refused("retention_not_enrolled")
 
 
+class CheckRequest(Facts):
+    """Run the continued-training check; confirm_private repeats the privacy choice for a private dataset."""
+
+    confirm_private: bool = False
+
+
+class Check(Facts):
+    """A held continued-training proof: its id for preview and propose, the step it proved and its lifetime."""
+
+    check: str
+    step: int
+    expires_in_seconds: int
+
+
+def _proof(request: Request, run_id: str, check: str | None):
+    if check is None:
+        return None
+    return retention_check.held(request.app.state.data_dir, run_id, check)
+
+
 @router.post("/api/runs/{run_id}/retention/preview")
 async def preview(run_id: str, body: retention_preview.Request, request: Request) -> Preview:
     """Inspect actual saved files only after an explicit preview request."""
-    return await run_in_threadpool(retention_preview.preview, request.app.state.data_dir, run_id, body)
+    data_dir = request.app.state.data_dir
+
+    def inspect():
+        proof = _proof(request, run_id, body.check)
+        return retention_preview.preview(data_dir, run_id, body, None if proof is None else proof.source)
+
+    return await run_in_threadpool(inspect)
+
+
+@router.post("/api/runs/{run_id}/retention/check")
+async def check(run_id: str, body: CheckRequest, request: Request) -> Check:
+    """Prove in a fresh CPU process that the latest full checkpoint continues training exactly."""
+    _enrolled(request)
+    checked = await run_in_threadpool(retention_check.check, request.app.state.worker, run_id,
+                                      confirm_private=body.confirm_private)
+    return Check(check=checked.id, step=checked.step, expires_in_seconds=checked.expires_in_seconds)
 
 
 @router.post("/api/runs/{run_id}/retention/propose")
@@ -97,8 +133,11 @@ async def propose(run_id: str, body: ProposeRequest, request: Request) -> Propos
     """Preview the chosen policy and hold its exact removals for one confirmation."""
     _enrolled(request)
 
-    view, token = await run_in_threadpool(retention_confirmation.propose, request.app.state.data_dir, run_id,
-                                          body.policy)
+    def hold():
+        return retention_confirmation.propose(request.app.state.data_dir, run_id, body.policy,
+                                              _proof(request, run_id, body.check))
+
+    view, token = await run_in_threadpool(hold)
     return Proposal(preview=view, token=token, expires_in_seconds=retention_confirmation.TTL_SECONDS)
 
 
