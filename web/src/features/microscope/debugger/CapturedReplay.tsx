@@ -197,7 +197,8 @@ export function CaptureStageData({ record, index }: { record: CaptureRecord; ind
       return <>
         <p>Mean training loss <strong>{compact(record.loss.mean_nats)} nats per token</strong> over {record.loss.positions} target positions.</p>
         <p>At row {record.probe.batch_row}, position {record.probe.position}, target ID {record.prediction.target} received
-          probability {compact(record.prediction.target_probability)}. The recorded negative log probability is
+          probability {compact(record.prediction.target_probability)}. Its loss is the negative log of that probability:
+          {" "}−ln({compact(record.prediction.target_probability)}), recorded as
           {" "}<strong>{compact(record.loss.per_position[record.probe.batch_row]![record.probe.position]!)}</strong>.
           A smaller target probability gives a larger loss. The mean averages these losses across the entire batch.</p>
         <Heatmap label="Training loss by row and position" values={record.loss.per_position.map(row => [...row])}

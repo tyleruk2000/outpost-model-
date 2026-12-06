@@ -90,6 +90,8 @@ describe("the captured training debugger", () => {
       "Backpropagate gradients", "Apply AdamW", "Compare the weights", "Check the same input"]) {
       await user.click(screen.getByRole("button", { name: "Next stage" }));
       expect(stage(title)).toBeVisible();
+      if (title === "Measure the loss") expect(screen.getByText(/Its loss is the negative log of that probability/))
+        .toHaveTextContent("−ln(0.73106), recorded as 0.313.");
     }
     await user.click(screen.getByRole("button", { name: "Previous stage" }));
     expect(stage("Compare the weights")).toBeVisible();
