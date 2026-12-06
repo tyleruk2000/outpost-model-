@@ -99,7 +99,9 @@ export function DownloadGroups({ lists }: { lists: DownloadLists }) {
       {lists.in_progress.length === 0 && <p className="dl-meta">Uploaded or pasted text and the built-in sample never use this queue. A download starts only
         when a dataset needs a file larger than the 50 MB the lab fetches in one go, or whose size its server does not
         state, from a web address, a public text or Hugging Face, and you confirm it; or when you send any file from those to a
-        storage location other than the lab data folder. Start one from <Link to="/datasets">Datasets</Link> with New dataset.</p>}
+        storage location other than the lab data folder; or when you start a Hugging Face split's files under Download a
+        Hugging Face dataset on this page. Start one from <Link to="/datasets">Datasets</Link> with New dataset, or plan
+        a Hub split here.</p>}
     </section>
     <section className="dl-section" aria-labelledby="download-attention">
       <h2 id="download-attention" tabIndex={-1} ref={attentionHeading}>Needs attention</h2>
