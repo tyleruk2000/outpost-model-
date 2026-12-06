@@ -15,7 +15,7 @@ import type { RunStepRow } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel, useExplainTitle } from "../../components/ExplainPanel";
-import { formatDate } from "../../components/format";
+import { formatDate, formatLearningRate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { archiveOffline } from "../storage/ArchiveNotice";
@@ -181,7 +181,7 @@ export function RunView() {
         <div><dt>Update</dt><dd>{current.step}</dd></div>
         {current.input_tokens !== undefined && <div><dt>Input pieces</dt><dd>{current.input_tokens}</dd></div>}
         <div><dt>Input pieces per second</dt><dd>{current.tokens_per_s.toPrecision(5)}</dd></div>
-        <div><dt>Learning rate</dt><dd>{current.lr}</dd></div>
+        <div><dt>Learning rate</dt><dd>{formatLearningRate(current.lr)}</dd></div>
         <div><dt>Gradient norm before clipping</dt><dd>{current.grad_norm.toPrecision(5)}</dd></div>
       </dl>
       <a className="run-section__explain-link" href="#explain-encoder-loss">How to read contrastive batch loss</a>

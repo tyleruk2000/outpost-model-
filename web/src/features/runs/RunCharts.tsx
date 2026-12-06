@@ -10,7 +10,7 @@ import { memo, useMemo, useState, type MouseEvent } from "react";
 import { Link } from "react-router";
 import type { RunEvalRow, RunStepRow } from "../../api/types";
 import { formatValue, nearestIndex, type Point } from "../../components/chart";
-import { formatCount } from "../../components/format";
+import { formatCount, formatLearningRate } from "../../components/format";
 import { LineChart, type ChartMarker } from "../../components/LineChart";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { TableScroll } from "../../components/TableScroll";
@@ -248,7 +248,7 @@ export const LearningRateChart = memo(function LearningRateChart({ steps, select
     <div className="run-chart">
       <h2 className="section__title">Learning rate</h2>
       <p className="run-chart__note">The unitless multiplier used when adjusting the model’s weights. A higher rate can make bigger adjustments with the same gradients and optimiser state.</p>
-      <LineChart series={series} xLabel="Step" yLabel="Learning rate" selectedMarkers={selectedMarkers} height={180} />
+      <LineChart series={series} xLabel="Step" yLabel="Learning rate" selectedMarkers={selectedMarkers} height={180} formatY={formatLearningRate} />
     </div>
   );
 });

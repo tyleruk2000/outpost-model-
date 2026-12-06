@@ -9,6 +9,17 @@ export function formatCount(value: number): string {
   return counts.format(value);
 }
 
+const rates = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3, maximumFractionDigits: 20, useGrouping: false });
+
+/**
+ * A learning rate as a plain decimal to three significant figures, never with an
+ * exponent: 0.0003, 0.000667, 0.003. Every screen writes learning rates this way, so
+ * the text beside a chart reads like its axis.
+ */
+export function formatLearningRate(value: number): string {
+  return rates.format(value);
+}
+
 /** A ratio to two decimal places: 3.25. */
 export function formatRatio(value: number): string {
   return ratios.format(value);

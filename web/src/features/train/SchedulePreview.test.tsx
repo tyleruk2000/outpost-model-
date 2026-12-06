@@ -20,8 +20,10 @@ it("draws the server's schedule with its warm-up, peak and a tenth at the end", 
   fakeFetch({ [path(settings)]: { body: preview } });
   renderWithApp(<SchedulePreviewChart learningRate={settings.learning_rate} warmupSteps={5} steps={40} />);
   expect(await screen.findByRole("img", { name: "Learning rate against training step" })).toBeInTheDocument();
-  expect(screen.getByText(/climbs in a straight line to its peak of 0.003 at step 5.*to 3.00e-4, a tenth of it/)).toBeInTheDocument();
-  expect(screen.getByText(/Step 1 uses 6.00e-4; the last step, 40, uses 3.00e-4/)).toBeInTheDocument();
+  expect(screen.getByText(/climbs in a straight line to its peak of 0.003 at step 5.*to 0.0003, a tenth of it/)).toBeInTheDocument();
+  expect(screen.getByText(/Step 1 uses 0.0006; the last step, 40, uses 0.0003/)).toBeInTheDocument();
+  // The chart's own legend writes the rate the same way as the notes, with no exponent.
+  expect(screen.getByRole("list", { name: "Latest values" })).toHaveTextContent("Learning rate 0.0003 at training step 40");
 });
 
 it("says what each edge case of warm-up and steps does, from the server's points", () => {
@@ -31,10 +33,10 @@ it("says what each edge case of warm-up and steps does, from the server's points
   };
   expect(notes(0, 20)).toMatch(/No warm-up: decay starts at once/);
   expect(notes(20, 20)).toMatch(/reaches 0.001 only there and never decays/);
-  expect(notes(30, 20)).toMatch(/never reaches 0.001: the highest is 6.67e-4 at the last step/);
-  expect(notes(10, 1)).toMatch(/single update uses 1.00e-4, 1\/10 of the learning rate/);
+  expect(notes(30, 20)).toMatch(/never reaches 0.001: the highest is 0.000667 at the last step/);
+  expect(notes(10, 1)).toMatch(/single update uses 0.0001, 1\/10 of the learning rate/);
   // lr_at with no warm-up and one step: the decay runs over that step, so it ends at a tenth.
-  expect(notes(0, 1)).toMatch(/With one step and no warm-up, the decay runs over that single step, so it uses 1.00e-4, a tenth of the learning rate/);
+  expect(notes(0, 1)).toMatch(/With one step and no warm-up, the decay runs over that single step, so it uses 0.0001, a tenth of the learning rate/);
   expect(notes(1, 1)).toMatch(/With one step and one warm-up step, warm-up ends at that step, so it uses the full rate, 0.001/);
 });
 
@@ -42,7 +44,7 @@ it("draws one step as a sentence, not a chart", async () => {
   const { settings, preview } = find(10, 1);
   fakeFetch({ [path(settings)]: { body: preview } });
   renderWithApp(<SchedulePreviewChart learningRate={settings.learning_rate} warmupSteps={10} steps={1} />);
-  expect(await screen.findByText(/One step: the run makes a single update at a learning rate of 1.00e-4/)).toBeInTheDocument();
+  expect(await screen.findByText(/One step: the run makes a single update at a learning rate of 0.0001/)).toBeInTheDocument();
 });
 
 it("asks for valid settings, shows loading, and shows a refusal", async () => {

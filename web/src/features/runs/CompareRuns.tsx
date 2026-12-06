@@ -20,7 +20,7 @@ import type { LabEvent, RunInfo, RunLosses, SettingField } from "../../api/types
 import { ContextHelp } from "../../components/ContextHelp";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
-import { formatBytes, formatCount } from "../../components/format";
+import { formatBytes, formatCount, formatLearningRate } from "../../components/format";
 import { LineChart } from "../../components/LineChart";
 import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
@@ -62,6 +62,7 @@ function formatSetting(field: SettingField | undefined, value: unknown): string 
   if (value === undefined || value === null) return "not set";
   if (field?.type === "switch" && typeof value === "boolean") return switchIsOn(field, String(value)) ? "on" : "off";
   if (typeof value === "string") return value === "" ? "(empty)" : value.replace(/\n/g, "↵");
+  if (field?.name === "learning_rate" && typeof value === "number") return formatLearningRate(value);
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
