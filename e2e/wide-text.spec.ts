@@ -23,6 +23,7 @@ import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { overflow, widenText, WIDER } from "./widen-text";
 import { gradingApi, gradingCorpus } from "./grading-fixture";
 import { fineTune } from "./model-tree-fixture";
+import { ASSISTANT, CLAIM, courseRecords, LEARNS, withModelClaim } from "./courses-fixture";
 
 async function train(request: APIRequestContext) {
   const text = Array.from({ length: 20 }, (_, index) => `Harbour note ${index}. Grey gulls circle the quay.`).join("\n");
@@ -664,5 +665,70 @@ test("keeps the courses, a lesson's steps, feedback, live views, review and the 
   await page.goto(`${course}/build-continue?step=end`);
   await expect(main.getByRole("heading", { name: "What you can now explain" })).toBeVisible();
   await check("the build's end");
+  expect(wide).toEqual([]);
+});
+
+test("keeps courses 2 and 3: live views, a hint, feedback, sources, an agent's claim, review, a finished build and the strip within 390 px when text is wider", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  await train(request);
+  await courseRecords(request);
+  await withModelClaim(page);
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const main = page.getByRole("main");
+  const { wide, check } = checker(page);
+
+  // Course 2: the run's losses beside a computed question; a wrong answer, then the hint.
+  await page.goto(`${LEARNS}/descent-on-your-run?step=3`);
+  await expect(main.getByText(/^Your newest run trained from scratch, \d+ of \d+ updates\./)).toBeVisible();
+  const box = main.getByRole("textbox", { name: "Your answer", exact: true });
+  await box.fill("-40");
+  await box.press("Enter");
+  await expect(main.getByRole("group", { name: "Not quite: -40 is too low" })).toBeVisible();
+  await main.getByRole("button", { name: "Show a hint", exact: true }).press("Enter");
+  await expect(main.getByText(/The chart's note gives ln V/)).toBeVisible();
+  await check("course 2: the loss chart, wrong-answer feedback and the hint");
+  await page.goto(`${LEARNS}/loss-and-ln-v?step=2`);
+  await main.getByRole("textbox", { name: "Your answer", exact: true }).fill("0");
+  await main.getByRole("textbox", { name: "Your answer", exact: true }).press("Enter");
+  await expect(main.getByRole("group", { name: /^Right: 0/ })).toBeVisible();
+  await check("course 2: right-answer feedback");
+  await page.goto(`${LEARNS}/loss-and-ln-v?step=4`);
+  await expect(main.getByText("Your newest run trained from scratch", { exact: true })).toBeVisible();
+  await check("course 2: the lab's facts");
+  await page.goto(`${LEARNS}/build-fine-tune`);
+  await expect(main.getByText(/A finished run of at least 24 updates/)).toBeVisible();
+  await check("course 2: the build's checklist");
+  await page.goto(`${LEARNS}/build-fine-tune?step=5`);
+  await expect(main.getByRole("heading", { name: "Before and after", level: 2 })).toBeVisible();
+  await check("course 2: the model tree's empty state");
+
+  // Course 3: a quoted source opened, the build's search, and an agent's claim beside the basket.
+  await page.goto(`${ASSISTANT}/injection-and-workflows?step=2`);
+  await main.getByText("Source", { exact: true }).click();
+  await expect(main.getByRole("link", { name: "OWASP, “LLM01:2025 Prompt Injection”" })).toBeVisible();
+  await check("course 3: a step's source");
+  await page.goto(`${ASSISTANT}/build-assistant?step=3`);
+  await expect(main.getByText("The top passage, in full")).toBeVisible();
+  await check("course 3: the build's search");
+  await page.goto(`${ASSISTANT}/build-assistant?step=7`);
+  await expect(main.getByRole("heading", { name: "Your newest run by a model" })).toBeVisible();
+  await expect(main.getByText(`“${CLAIM.answer}”`)).toBeVisible();
+  await check("course 3: the model's claim beside the basket");
+  await page.goto(`${ASSISTANT}/review`);
+  await expect(main.getByText(/^Review 1 of 1/)).toBeVisible();
+  await check("course 3: review");
+  await page.goto(`${ASSISTANT}/build-assistant?step=end`);
+  await expect(main.getByRole("heading", { name: "Lesson finished" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "What you can now explain" })).toBeVisible();
+  await check("course 3: the finished build, the last course's end");
+  await page.goto(ASSISTANT);
+  await check("course 3: its lessons, the build finished");
+
+  // The strip follows the course the person is in.
+  await page.goto("/runs");
+  await expect(page.getByRole("navigation", { name: "Guided course" })).toContainText("From model to assistant, lesson");
+  await check("the strip following course 3");
   expect(wide).toEqual([]);
 });

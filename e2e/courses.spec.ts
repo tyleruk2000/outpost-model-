@@ -89,7 +89,7 @@ test("a beginner takes the guided course from the start screen by keyboard, and 
   const other = await page.context().newPage();
   await other.goto("/courses");
   await expect(other.getByRole("main").getByRole("link", { name: "Continue: Text becomes tokens, step 3" })).toBeVisible();
-  await expect(other.getByRole("main").getByRole("link", { name: "Review one answer you got wrong" })).toBeVisible();
+  await expect(other.getByRole("main").getByRole("link", { name: "Review one answer you got wrong in How a language model writes" })).toBeVisible();
   await other.close();
   await page.goto("/courses");
   await variants(page, "courses", info.outputPath.bind(info));

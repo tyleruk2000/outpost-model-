@@ -35,10 +35,12 @@ export function ContinueLink({ course, progress, primary = true }: { course: Cou
   </Link>;
 }
 
-function ReviewLink({ course, progress }: { course: Course; progress: CourseProgress | undefined }) {
+/** `named`: in the list of every course, where each card has one, the link's name says which course. */
+function ReviewLink({ course, progress, named = false }: { course: Course; progress: CourseProgress | undefined; named?: boolean }) {
   const count = reviewSteps(course, progress).length;
   if (count === 0) return null;
-  return <Link to={`/courses/${course.id}/review`}>Review {count === 1 ? "one answer" : `${count} answers`} you got wrong</Link>;
+  return <Link to={`/courses/${course.id}/review`}>Review {count === 1 ? "one answer" : `${count} answers`} you got wrong
+    {named && <span className="visually-hidden"> in {course.title}</span>}</Link>;
 }
 
 export function CoursesScreen() {
@@ -66,7 +68,7 @@ export function CoursesScreen() {
             <DamagedProgress progress={record} />
             <div className="course-card__actions">
               {(started || index > 0) && <ContinueLink course={course} progress={record} primary={false} />}
-              <ReviewLink course={course} progress={record} />
+              <ReviewLink course={course} progress={record} named />
             </div>
           </li>;
         })}
