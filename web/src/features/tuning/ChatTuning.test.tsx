@@ -216,3 +216,17 @@ it('does not report the training tools as unavailable before the model files are
  expect(f.setup.assets.status).not.toBe('ready');
  expect(screen.getByText(/Training tools: not checked until the model files are ready\./)).toBeVisible();
 });
+it('the stage panel speaks to a learner and keeps where the numbers come from for Inspect',async()=>{
+ setup();const user=userEvent.setup();
+ const stage=await screen.findByRole('button',{name:'Adapter update'});await user.click(stage);
+ const panel=screen.getByRole('region',{name:'Selected learning stage'});
+ expect(within(panel).getByText('What goes in')).toBeVisible();
+ expect(within(panel).getByText('What happens')).toBeVisible();
+ expect(within(panel).getByText('What comes next')).toBeVisible();
+ expect(panel).toHaveTextContent(/frozen/);
+ expect(within(panel).queryByText('Where the numbers come from')).not.toBeInTheDocument();
+ expect(within(panel).getByText(/Inspect shows where each number comes from/)).toBeVisible();
+ await user.click(screen.getByRole('link',{name:'Inspect'}));
+ expect(within(panel).getByText('Where the numbers come from')).toBeVisible();
+ expect(within(panel).getByText(/Saved gradient, clipping and AdamW operands/)).toBeVisible();
+});
