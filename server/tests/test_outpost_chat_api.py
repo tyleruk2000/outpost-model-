@@ -40,6 +40,7 @@ class FakeOllama:
 @pytest.fixture
 def chat(lab, monkeypatch, tmp_path):
     monkeypatch.setenv("MODELLAB_OUTPOST_CHECKOUT", str(FIXTURES / "outpost_chat" / "outpost"))
+    monkeypatch.setenv("MODELLAB_OLLAMA_LOCAL_ONLY", "1")
     seed_capture(lab.data_dir)
     service = lab.app.state.outpost_chat
     service.transport = httpx.MockTransport(fake := FakeOllama())
@@ -189,3 +190,13 @@ def test_the_stream_reader_keeps_text_thinking_tool_calls_and_counts():
     assert reply["usage"] == {"prompt_eval_count": 3, "eval_count": 2} and reply["timings_ns"] == {"eval_duration": 7}
     assert json.loads(replay_body(b'{"model":"a","messages":[],"options":{"num_ctx":1}}', "b")) == \
         {"model": "b", "messages": [], "options": {"num_ctx": 1}}
+
+
+def test_a_comparison_needs_the_operators_local_only_attestation(chat, monkeypatch):
+    lab, fake = chat
+    monkeypatch.delenv("MODELLAB_OLLAMA_LOCAL_ONLY")
+    set_id = lab.client.post("/api/outpost-chat/sets", json={"name": "Desk", "turns": [
+        {"session_id": "fixture-session", "turn_id": "desk"}]}).json()["id"]
+    refused = lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]})
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "ollama_local_only"
+    assert fake.chats == []

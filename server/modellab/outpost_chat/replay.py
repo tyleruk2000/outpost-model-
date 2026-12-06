@@ -254,6 +254,11 @@ class OutpostChat:
             return self._active and dict(self._active)
 
     def start(self, set_id: str, models: list[str]) -> dict:
+        # The same operator attestation the knowledge-base lab needs before Ollama generates:
+        # an Ollama with cloud features on could send a request off the machine.
+        if os.environ.get("MODELLAB_OLLAMA_LOCAL_ONLY") != "1":
+            raise LabError("ollama_local_only", "Ollama generation requires local-only configuration.",
+                           "Disable cloud features in your daemon and set MODELLAB_OLLAMA_LOCAL_ONLY=1 before starting the lab.", 403)
         case_set = store.load_set(self.data_dir, set_id)
         if not 1 <= len(models) <= 4 or len(set(models)) != len(models):
             raise LabError("outpost_chat_models", "Choose between one and four different installed models.", status=422)
@@ -289,6 +294,10 @@ class OutpostChat:
     def _run(self, record, case_set):
         try:
             for model in record["models"]:
+                now = {m["name"]: m["digest"] for m in self.installed()["models"]}
+                if now.get(model["name"]) != model["digest"]:
+                    raise LabError("ollama_model_changed", f"{model['name']} changed or disappeared in Ollama during the comparison.",
+                                   "Start the comparison again.", 409)
                 for case in case_set["cases"]:
                     if self._stop.is_set():
                         raise InterruptedError
