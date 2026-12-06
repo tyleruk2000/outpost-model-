@@ -55,3 +55,5 @@
 .oc-times text { fill: var(--ink-2); font-size: var(--text-xs); }
 .oc-gap { padding: var(--space-4); border-radius: var(--radius-lg); background: var(--status-warn-wash); display: grid; gap: var(--space-3); }
 @media (max-width: 45rem) { .oc-pair { grid-template-columns: minmax(0, 1fr); } .oc-cell { min-inline-size: 12rem; } }
+/* Keep the question column readable on a phone; the table scrolls sideways inside its own box. */
+.oc-table th[scope="row"] { min-inline-size: 9rem; }
