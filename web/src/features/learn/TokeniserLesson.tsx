@@ -95,8 +95,9 @@ export function TokeniserLesson() {
   };
   const bringBack = () => {
     if (replacedCorpus === undefined) return;
+    // An example the person has edited is their work too: it is set aside in its turn.
+    setReplacedCorpus(corpus !== unicodeCorpus ? corpus : undefined);
     editCorpus(replacedCorpus);
-    setReplacedCorpus(undefined);
   };
 
   const submit = (action: () => void) => (event: FormEvent) => {

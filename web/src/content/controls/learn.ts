@@ -52,8 +52,8 @@ export const learnControls = {
   "learn.tokeniser.bring_back": {
     kind: "action",
     label: "Bring back the previous text",
-    does: "Puts back the practice text that Use an accent and emoji example replaced, then hides itself.",
-    undo: "Press Use an accent and emoji example again.",
+    does: "Puts back the practice text that Use an accent and emoji example replaced. If you had edited the example, your edited text is kept in its place, so pressing again swaps back; an unedited example is simply replaced and the button hides itself.",
+    undo: "Press it again if it is still shown, or press Use an accent and emoji example again.",
     connectsOut: false,
     source: "web/src/features/learn/TokeniserLesson.tsx TokeniserLesson (replacedCorpus)",
   },

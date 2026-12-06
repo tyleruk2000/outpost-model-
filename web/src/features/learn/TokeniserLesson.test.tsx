@@ -216,3 +216,20 @@ it("keeps typed practice text when the accent and emoji example replaces it", as
   expect(screen.queryByRole("button", { name: "Bring back the previous text" })).toBeNull();
   expectEveryControlExplained();
 });
+
+it("keeps an edited example too when the previous text is brought back, so neither is lost", async () => {
+  const user = userEvent.setup();
+  fakeFetch({ [endpoint]: () => ({ body: corpusWithoutMerges }) });
+  renderWithApp(<LearningPath />, { path: lessonUrl });
+  const box = await screen.findByRole("textbox", { name: "Practice text" });
+  await user.clear(box);
+  await user.type(box, "my own words");
+  await user.click(screen.getByRole("button", { name: "Use an accent and emoji example" }));
+  await user.type(box, " plus mine");
+  const edited = (box as HTMLTextAreaElement).value;
+  await user.click(screen.getByRole("button", { name: "Bring back the previous text" }));
+  expect(box).toHaveValue("my own words");
+  // The edited example is set aside in its turn, so pressing again swaps back.
+  await user.click(screen.getByRole("button", { name: "Bring back the previous text" }));
+  expect(box).toHaveValue(edited);
+});
