@@ -1,0 +1,263 @@
+{
+ "version": 1,
+ "courses": [
+  {
+   "id": "how-a-language-model-writes",
+   "title": "How a language model writes",
+   "lessons": [
+    {
+     "id": "text-to-tokens",
+     "title": "Text becomes tokens",
+     "steps": [
+      {
+       "id": "pieces",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "why-join",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "make-dataset",
+       "kind": "doit",
+       "check": {
+        "name": "dataset_ready",
+        "params": {}
+       }
+      },
+      {
+       "id": "make-tokeniser",
+       "kind": "doit",
+       "check": {
+        "name": "tokeniser_ready",
+        "params": {
+         "type": "bpe",
+         "vocab_size": 300
+        }
+       }
+      },
+      {
+       "id": "predict-count",
+       "kind": "predict",
+       "check": null
+      },
+      {
+       "id": "true-of-bpe",
+       "kind": "several",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "tokens-to-numbers",
+     "title": "Tokens become numbers",
+     "steps": [
+      {
+       "id": "ids",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "byte-ids",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "vocabulary-size",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "label-not-meaning",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "embedding",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "order",
+       "kind": "order",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "next-token",
+     "title": "Guessing the next token",
+     "steps": [
+      {
+       "id": "one-question",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "train-short",
+       "kind": "doit",
+       "check": {
+        "name": "run_finished",
+        "params": {
+         "min_steps": 24
+        }
+       }
+      },
+      {
+       "id": "guess",
+       "kind": "predict",
+       "check": null
+      },
+      {
+       "id": "uniform",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "scores",
+       "kind": "several",
+       "check": null
+      },
+      {
+       "id": "where-from",
+       "kind": "choose",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "sampling",
+     "title": "Picking a token: sampling and temperature",
+     "steps": [
+      {
+       "id": "draw",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "predict-temperature",
+       "kind": "predict",
+       "check": null
+      },
+      {
+       "id": "try-temperature",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "no-knowledge",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "top-k",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "loop",
+       "kind": "order",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "context-window",
+     "title": "What the model can see: the context window",
+     "steps": [
+      {
+       "id": "window",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "predict-cut",
+       "kind": "predict",
+       "check": null
+      },
+      {
+       "id": "which-end",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "budget",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "longer-context",
+       "kind": "several",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "build-continue",
+     "title": "Build: a model that continues your phrase",
+     "steps": [
+      {
+       "id": "checklist",
+       "kind": "read",
+       "check": null
+      },
+      {
+       "id": "train-own",
+       "kind": "doit",
+       "check": {
+        "name": "run_finished",
+        "params": {
+         "min_steps": 500
+        }
+       }
+      },
+      {
+       "id": "continue",
+       "kind": "try",
+       "check": null
+      },
+      {
+       "id": "why-fragments",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "compare-temperatures",
+       "kind": "try",
+       "check": null
+      },
+      {
+       "id": "done",
+       "kind": "several",
+       "check": null
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "facts": [
+  {
+   "id": "bpe_default_vocab_size",
+   "value": 1024
+  },
+  {
+   "id": "bpe_first_join_id",
+   "value": 256
+  },
+  {
+   "id": "greedy_below",
+   "value": 0.0001
+  },
+  {
+   "id": "tiny_context",
+   "value": 64
+  },
+  {
+   "id": "training_lesson_steps",
+   "value": 24
+  }
+ ]
+}

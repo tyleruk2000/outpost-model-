@@ -1,0 +1,22 @@
+/**
+ * Numbers the course text states that come from the lab's code. Each step that quotes
+ * one names it in `facts`; `courses.test.ts` checks the step's text holds the number as
+ * written here, and `server/tests/test_courses.py` checks the value against the constant
+ * named in the comment, through the manifest.
+ */
+import type { FactId } from "./types";
+
+export const FACTS: Record<FactId, { value: number; written: string }> = {
+  /** `server/modellab/training/routes.py` `start_training_lesson`: "steps": 24. */
+  training_lesson_steps: { value: 24, written: "24" },
+  /** `server/modellab/model/sampling.py` `GREEDY_BELOW`. */
+  greedy_below: { value: 0.0001, written: "0.0001" },
+  /** `server/modellab/model/sampling.py` `CANDIDATE_COUNT`: how many candidates a generation step reports. */
+  candidate_count: { value: 20, written: "20" },
+  /** `server/modellab/tokenisers/bpe.py` `BYTE_COUNT`: byte IDs are 0 to 255, joins start here. */
+  bpe_first_join_id: { value: 256, written: "256" },
+  /** `server/modellab/model/gpt.py` `PRESETS["tiny"]["block_size"]`. */
+  tiny_context: { value: 64, written: "64" },
+  /** `server/modellab/tokenisers/bpe.py` `DEFAULT_VOCAB_SIZE`. */
+  bpe_default_vocab_size: { value: 1024, written: "1,024" },
+};
