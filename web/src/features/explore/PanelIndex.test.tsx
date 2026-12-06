@@ -25,7 +25,7 @@ describe("PanelIndex", () => {
       "Next-token odds", "Step through", "Tokens", "Embeddings", "Attention", "Layers", "Which parts made the answer", "Neurons", "Walkthrough", "Surprise", "Compare",
     ]);
     expect(within(index).getByRole("link", { name: "Attention" })).toHaveAttribute("href", "/explore?panel=attention");
-    expect(within(index).getByRole("link", { name: "Attention" })).toHaveAccessibleDescription("Which earlier tokens each head reads.");
+    expect(within(index).getByRole("link", { name: "Attention" })).toHaveAccessibleDescription("Which tokens, up to this one, each head reads.");
   });
 
   it("marks the panel shown and says where it is among them", () => {

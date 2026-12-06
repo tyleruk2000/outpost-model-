@@ -99,7 +99,7 @@ export function RunTiles({ run, steps, evals, vocabSize, vocabLoading, gradClip,
     </ChartTile>}
     {<ChartTile id="samples" title="Samples"
       value={lastEval ? `Step ${formatCount(lastEval.step)} · ${formatCount(evals.length)} ${evals.length === 1 ? "sample" : "samples"}` : "No evaluation yet"}
-      summary="The text the model wrote from the same prompt at each evaluation, from noise towards words."
+      summary="The text the model wrote from the same prompt at each evaluation, so you can read how it changed."
       explanation={<Explanation topic="checkpoints" />}>
       <h2 className="section__title">Samples</h2>
       <SampleViewer evals={evals} prompt={prompt} />

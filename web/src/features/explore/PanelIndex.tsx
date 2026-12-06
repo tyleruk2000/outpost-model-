@@ -34,13 +34,13 @@ export const PANEL_LINES: Record<Section, string> = {
   step: "Write one token at a time, and branch.",
   tokens: "The prompt cut into the model's tokens.",
   embeddings: "The list of numbers each token becomes.",
-  attention: "Which earlier tokens each head reads.",
+  attention: "Which tokens, up to this one, each head reads.",
   layers: "The model's best guess after each block.",
   attribution: "Each part's share of the answer; switch parts off.",
   neurons: "What one feed-forward neuron responds to.",
   walkthrough: "Every calculation for one token, in order.",
   surprise: "How unexpected each token of a text was.",
-  compare: "The same prompt at another checkpoint.",
+  compare: "The same prompt on a second checkpoint, of this run or another.",
 };
 
 export interface PanelIndexProps {

@@ -29,6 +29,20 @@ function statusLine(run: RunInfo): string {
   return `Ended at update ${formatCount(run.step)} of ${formatCount(run.total_steps)}.`;
 }
 
+/**
+ * The hardware summary's time: each training session's clock time, added up when the
+ * session ends (`_record_summary` in `training/worker.py`). A pause waits inside its
+ * session, so it counts; the time between stopping and carrying on does not.
+ */
+function trainingTime(run: RunInfo): string {
+  const summary = run.hardware_summary;
+  if (!summary) return isActive(run) ? "Training time is recorded when this session ends." : "Training time was not recorded for this run.";
+  const time = sessionTime(summary);
+  const said = time.charAt(0).toLowerCase() + time.slice(1);
+  if (isActive(run)) return `Training time before this session: ${said}. This session's time is added when it ends.`;
+  return `Training time: ${said}, every session added up. A pause counts; the time between stopping and carrying on does not.`;
+}
+
 export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoading }: RunSummaryProps) {
   const config = run.config;
   const shape = describeShape(config);
@@ -52,8 +66,7 @@ export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoadin
     {
       label: "For",
       value: `${formatCount(run.step)} of ${formatCount(run.total_steps)} updates`,
-      detail: run.hardware_summary ? `${sessionTime(run.hardware_summary)} of elapsed time, pauses included.`
-        : isActive(run) ? "Elapsed time is recorded when the run ends." : "Elapsed time was not recorded for this run.",
+      detail: trainingTime(run),
     },
     {
       label: "Loss",

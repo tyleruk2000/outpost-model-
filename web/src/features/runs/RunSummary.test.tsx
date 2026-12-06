@@ -28,7 +28,7 @@ describe("RunSummary", () => {
     expect(item("On")).toHaveTextContent("Review hen story");
     expect(item("On")).toHaveTextContent("vocabulary of 30 tokens");
     expect(item("For")).toHaveTextContent("120 of 120 updates");
-    expect(item("For")).toHaveTextContent("about 1 minute");
+    expect(item("For")).toHaveTextContent("Training time: about 1 minute, every session added up. A pause counts");
     expect(item("Loss")).toHaveTextContent("3.415 → 1.620");
     expect(item("Loss")).toHaveTextContent("practice batch at step 1 and at step 120");
     expect(item("Loss")).toHaveTextContent("ln 30 = 3.401");
@@ -45,7 +45,7 @@ describe("RunSummary", () => {
     expect(item("On")).toHaveTextContent("Not recorded for this run");
     expect(item("On")).toHaveTextContent("Loading the vocabulary size");
     expect(item("For")).toHaveTextContent("3 of 120 updates");
-    expect(item("For")).toHaveTextContent("Elapsed time is recorded when the run ends");
+    expect(item("For")).toHaveTextContent("Training time is recorded when this session ends");
     expect(item("Loss")).toHaveTextContent("No update recorded yet");
     expect(screen.queryByText("Held-back text")).not.toBeInTheDocument();
     expect(item("Status")).toHaveTextContent("Running");
