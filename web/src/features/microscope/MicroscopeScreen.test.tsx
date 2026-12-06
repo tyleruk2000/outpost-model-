@@ -102,6 +102,13 @@ describe("the microscope route", () => {
     expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/model-state"))).toHaveLength(0);
   });
 
+  it("opens the newest GPT run with saved weights when the address names none", async () => {
+    const { router } = setup("/microscope", [run()]);
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Training run" })).toHaveValue(id));
+    expect(screen.queryByRole("heading", { name: "Choose a saved model" })).not.toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.search).toContain(`run=${id}`));
+  });
+
   it.each(["queued", "running", "stopped"] as const)("shows a %s run without saves without inventing weights", async status => {
     const { fetch } = setup(route, [run({ status, step: 0, checkpoints: [], steps_available: [] })]);
     expect(await screen.findByRole("heading", { name: "No saved weights yet" })).toBeVisible();

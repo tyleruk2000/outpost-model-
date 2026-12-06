@@ -16,7 +16,7 @@ import { authoriseChatHandoff, promptFromChat, revokeChatHandoff, type ChatHando
 import { matchesRecordedChatConsent } from "../chat/RecordedChatConsent";
 import { accessRequired, sessionGeneration, useAccessRequired } from "../access/session";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
-import { savedSteps } from "../explore/state";
+import { chooseRun, savedSteps } from "../explore/state";
 import { RUN_STATUS_LABELS, shortId } from "../runs/queries";
 import { archiveOffline } from "../storage/ArchiveNotice";
 import type { SavedSource as EmbeddingSource } from "./embeddings/embeddingsApi";
@@ -736,7 +736,12 @@ function SavedMicroscope() {
   const manualStep = useRef<((step: number) => void) | null>(null);
   const rowLink = useRef<TensorRowLink | undefined>(undefined);
   const [, updateRowLink] = useState(0);
-  const requested = readMicroscopeRoute(search);
+  const asked = readMicroscopeRoute(search);
+  // With no run in the address, open the newest GPT run with saved weights, as Explore
+  // and Chat do, so a learner with a trained model never meets an empty-looking page.
+  const newest = asked.runId === undefined && catalogue.data
+    ? chooseRun(catalogue.data.filter(item => item.kind === "gpt"), null) : undefined;
+  const requested = newest ? { ...asked, runId: newest.id } : asked;
   const run = catalogue.data?.find(item => item.id === requested.runId);
   const steps = run ? savedSteps(run) : [];
   // Record the newest available save as soon as one is chosen by default. Later
