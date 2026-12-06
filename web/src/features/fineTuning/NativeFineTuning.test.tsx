@@ -174,5 +174,5 @@ it('states the fine-tuning recipe beside the settings: no warm-up, cosine to a t
  await user.click(await screen.findByRole('button',{name:'Preview new text'}));
  await screen.findByRole('table',{name:'Training input and next pieces'});
  expect(screen.getByText(/^The recipe has no warm-up: the first update uses almost the full learning rate/)).toHaveTextContent(
-  `The recipe has no warm-up: the first update uses almost the full learning rate, which then falls along half a cosine to a tenth of it at the last update. Each batch holds ${f.preview_response.recipe.batch_size} windows: the parent run's batch size, capped at 8. Weight decay and gradient clipping are the parent run's own settings.`);
+  `The recipe has no warm-up: the first update uses almost the full learning rate, which then falls smoothly, fastest in the middle, to a tenth of it at the last update (a cosine schedule). Each batch holds ${f.preview_response.recipe.batch_size} windows: the parent run's batch size, capped at 8. Weight decay and gradient clipping are the parent run's own settings.`);
 });
