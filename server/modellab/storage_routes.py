@@ -195,23 +195,6 @@ def clear_interrupted_deletes(data_dir: Path) -> None:
         recover_deletes(data_dir / collection)
 
 
-@router.delete("/api/tokenisers/{tokeniser_id}")
-def delete_tokeniser(tokeniser_id: str, request: Request) -> dict:
-    """Remove a tokeniser once its training has finished and no run uses it."""
-    state = request.app.state
-
-    def stage() -> Path:
-        directory = _item_folder(state.data_dir, "tokeniser", tokeniser_id)
-        if get_tokeniser(state.data_dir, tokeniser_id).status == "training":
-            raise LabError("tokeniser_training", "This tokeniser is still training.",
-                           "Wait for training to finish before deleting it.", status=409)
-        return stage_delete(directory)
-
-    staged = state.worker.delete_tokeniser(tokeniser_id, stage)
-    finish_delete(staged)
-    return {"id": tokeniser_id, "deleted": True}
-
-
 @router.delete("/api/uploads/{upload_id}")
 def delete_upload(upload_id: str, request: Request) -> dict:
     """Remove the uploaded file. A finished dataset has its own copy."""

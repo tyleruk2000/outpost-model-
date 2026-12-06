@@ -12,6 +12,7 @@ from modellab import storage
 from modellab.kinds import registry
 from modellab.training import worker as worker_module
 from modellab.training.runs import RunStore
+from shared_deletion import delete_item
 
 
 @pytest.fixture
@@ -119,7 +120,7 @@ def test_tokeniser_deleted_after_inputs_prepared_prevents_creating_a_run(lab, mo
 
     def delete_after_preparing(data_dir, new):
         saved = recorded(data_dir, new) if after_recording else None
-        response = lab.client.delete(f"/api/tokenisers/{config['tokeniser_id']}")
+        response = delete_item(lab.client, "tokeniser", config['tokeniser_id'])
         assert response.status_code == 200, response.json()
         return saved if after_recording else recorded(data_dir, new)
 

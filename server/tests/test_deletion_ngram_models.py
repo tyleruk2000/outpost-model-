@@ -1,5 +1,6 @@
 """Deleting a saved n-gram model through the shared helper (kind `ngram-model`)."""
 from test_ngram_service import BASE, fit, finished, inputs
+from shared_deletion import delete_item
 
 
 def test_a_saved_model_is_previewed_and_deleted_and_leaves_the_catalogue(lab):
@@ -61,14 +62,14 @@ def test_an_id_that_is_not_a_model_or_a_linked_collection_is_refused(lab, tmp_pa
     assert (outside / (model_id + ".json")).read_bytes() == b"keep"
 
 
-def test_the_older_delete_route_removes_through_the_helper(lab, monkeypatch):
+def test_the_confirmed_deletion_removes_through_the_helper(lab, monkeypatch):
     from modellab import deletion
 
     _, mid = fit(lab, inputs(lab))
     removed = []
     real = deletion.remove
     monkeypatch.setattr(deletion, "remove", lambda data_dir, items: (removed.extend(items), real(data_dir, items)))
-    assert lab.client.delete(f"{BASE}/models/{mid}").status_code == 200
+    assert delete_item(lab.client, "ngram-model", mid).status_code == 200
     assert [item.path for item in removed] == [("ngram", f"{mid}.json")]
     assert not (lab.data_dir / "ngram" / f"{mid}.json").exists()
 

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { deleteThroughPreview } from "./shared-deletion";
 
 // The placement record stores nanosecond timestamps. Prepare the three
 // interrupted states with Python integers so the fixture preserves them exactly.
@@ -100,9 +101,11 @@ test("opening the lesson preserves pending weights and shows a 256-byte token at
   await tokens.locator(".token").focus();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.close();
-  for (const path of ["/api/ngram/models/" + model_id, "/api/runs/" + run.id, "/api/tokenisers/" + tokeniser.id,
-    "/api/datasets/" + dataset.id, "/api/storage/locations/" + location.id]) {
-    const response = await request.delete(path);
+  const removals = [() => deleteThroughPreview(request, "ngram-model", model_id), () => request.delete("/api/runs/" + run.id),
+    () => deleteThroughPreview(request, "tokeniser", tokeniser.id), () => deleteThroughPreview(request, "dataset", dataset.id),
+    () => request.delete("/api/storage/locations/" + location.id)];
+  for (const remove of removals) {
+    const response = await remove();
     expect(response.ok(), await response.text()).toBeTruthy();
   }
 });

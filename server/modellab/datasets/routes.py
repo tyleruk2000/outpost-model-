@@ -17,7 +17,6 @@ from modellab.datasets.store import (
     Processor,
     convert_dataset,
     create_dataset,
-    delete_dataset,
     list_datasets,
     read_dataset,
     remove_old_files,
@@ -204,13 +203,6 @@ def _dataset_details(data_dir, info, *, documents=True):
 @router.get("/api/datasets/{dataset_id}")
 def dataset(dataset_id: str, request: Request) -> dict:
     return _dataset_details(request.app.state.data_dir, read_dataset(request.app.state.data_dir, dataset_id))
-
-
-@router.delete("/api/datasets/{dataset_id}")
-def remove_dataset(dataset_id: str, request: Request) -> dict:
-    """Delete a dataset nothing uses (not while it is building); its source folders stay."""
-    delete_dataset(request.app.state.data_dir, dataset_id)
-    return {"id": dataset_id, "deleted": True}
 
 
 @router.post("/api/datasets/{dataset_id}/cancel")

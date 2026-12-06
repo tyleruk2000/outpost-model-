@@ -14,6 +14,7 @@ from modellab.datasets import records
 from modellab.datasets.sources import TextSource
 from modellab.datasets.store import SAMPLE_PATH, create_dataset, get_dataset, load_split, split_texts
 from modellab.errors import LabError
+from shared_deletion import delete_item
 
 NEW_KEYS = ["format_version", "data_files", "splits", "split_rule", "cleaning", "fingerprint", "converted"]
 
@@ -312,7 +313,8 @@ def test_a_large_old_dataset_converts_in_the_background_with_progress(lab, tmp_p
     assert r.status_code == 200 and r.json()["converting"] is True and r.json()["format_version"] == 1
     assert held.wait(5)
     assert lab.client.post(f"/api/datasets/{made.id}/convert").json()["error"]["code"] == "dataset_converting"
-    assert lab.client.delete(f"/api/datasets/{made.id}").json()["error"]["code"] == "dataset_converting"
+    refused = delete_item(lab.client, "dataset", made.id).json()["error"]
+    assert refused["code"] == "deletion_busy" and refused["message"].startswith("This dataset is being converted to records")
     stages = {stage["stage"]: stage for stage in lab.client.get(f"/api/datasets/{made.id}/pipeline").json()["stages"]}
     assert stages["records"]["conversion"] == {"state": "converting"}
     release.set()

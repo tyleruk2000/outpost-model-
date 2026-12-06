@@ -13,6 +13,7 @@ from modellab.errors import LabError
 from modellab.tokenisers import bpe, store
 from modellab.tokenisers.bpe import BPETokeniser
 from modellab.tokenisers.store import create_tokeniser, get_tokeniser, load_tokeniser
+from shared_deletion import delete_item
 
 SAMPLE_TEXT = SAMPLE_PATH.read_bytes().decode("utf-8")
 
@@ -67,8 +68,8 @@ def test_tokeniser_start_failure_is_persisted_and_releases_owned_workers(lab, mo
     for queue in queues:
         with pytest.raises(ValueError, match="closed"):
             queue.get_nowait()
-    assert lab.client.delete(f"/api/tokenisers/{failed['id']}").status_code == 200
-    assert lab.client.delete(f"/api/datasets/{dataset.id}").status_code == 200
+    assert delete_item(lab.client, "tokeniser", failed['id']).status_code == 200
+    assert delete_item(lab.client, "dataset", dataset.id).status_code == 200
 
 
 class RecordingBus:

@@ -21,6 +21,7 @@ from modellab.datasets.store import create_dataset, load_split
 from modellab.tokenisers import encode_process
 from modellab.tokenisers.store import create_tokeniser, load_tokeniser
 from modellab.training import loop
+from shared_deletion import delete_item
 
 
 def char_split(lab):
@@ -240,7 +241,7 @@ def test_a_reader_holding_a_map_keeps_reading_after_its_dataset_is_deleted(lab, 
     source = encoded.token_source(lab.data_dir, other.id, tokeniser_id, "train")
     assert source.mapped
     before = source.tensor()
-    assert lab.client.delete(f"/api/datasets/{other.id}").status_code == 200
+    assert delete_item(lab.client, "dataset", other.id).status_code == 200
     assert not (lab.data_dir / "datasets" / other.id).exists()
     # The files are gone from the folder; the mapped data is the reader's until it lets go.
     assert torch.equal(source.tensor(), before) and torch.equal(source[100:164], before[100:164])
@@ -531,8 +532,8 @@ def test_deletion_while_the_last_waiter_opens_its_shards(lab, monkeypatch):
             write.set()
             first_source = first.result(10)
             assert opening.wait(5) and first_source.mapped
-            removed = pool.submit(lab.client.delete, f"/api/datasets/{dataset_id}").result(5)
-            assert removed.status_code == 409 and removed.json()["error"]["code"] == "dataset_in_use"
+            removed = pool.submit(delete_item, lab.client, "dataset", dataset_id).result(5)
+            assert removed.status_code == 409 and removed.json()["error"]["code"] == "deletion_busy", removed.text
         finally:
             write.set()
             open_file.set()
@@ -540,7 +541,7 @@ def test_deletion_while_the_last_waiter_opens_its_shards(lab, monkeypatch):
     first_source.close()
     assert last_source.tensor().tolist() == expected
     last_source.close()
-    assert lab.client.delete(f"/api/datasets/{dataset_id}").status_code == 200
+    assert delete_item(lab.client, "dataset", dataset_id).status_code == 200
 
 
 def test_one_step_still_works_after_a_run_on_the_same_dataset_has_ended(lab):

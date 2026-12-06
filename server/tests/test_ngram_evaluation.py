@@ -13,6 +13,7 @@ from conftest import TINY_RUN_CONFIG, train_to_completion
 from test_locations import add
 from test_ngram_service import BASE, finished, fit, inputs, start
 from test_storage_runs import archive, transfer
+from shared_deletion import delete_item
 
 TRAIN = "abacabbc" * 30
 VAL = "cabbaacbac" * 16
@@ -202,7 +203,7 @@ def test_short_validation_and_cancellation_close_open_readers(lab, monkeypatch):
     job = start_eval(lab, model, ref)
     try:
         assert entered.wait(5) and len(readers) == 2 and all(map(len, readers))
-        assert lab.client.delete(f"{BASE}/models/{model}").status_code == 409
+        assert delete_item(lab.client, "ngram-model", model).status_code == 409
         assert lab.client.post(f"{BASE}/jobs/{job}/cancel").status_code == 200
     finally:
         release.set()

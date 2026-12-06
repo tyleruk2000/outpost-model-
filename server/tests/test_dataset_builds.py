@@ -17,6 +17,7 @@ from modellab.errors import LabError
 from modellab.training.runs import RunStore
 from test_datasets import make_source, snapshot, upload, wait_built
 from test_sources import Recorder, make_pdf
+from shared_deletion import delete_item
 
 
 def leftovers(lab) -> list[str]:
@@ -245,8 +246,8 @@ def test_a_dataset_nothing_uses_is_deleted_with_its_cache_and_its_folder_is_left
     cache = lab.data_dir / "datasets" / made.id / "encoded"
     cache.mkdir()
     (cache / "000000000000.train.pt").write_bytes(b"ids")
-    r = lab.client.delete(f"/api/datasets/{made.id}")
-    assert r.status_code == 200 and r.json() == {"id": made.id, "deleted": True}
+    r = delete_item(lab.client, "dataset", made.id)
+    assert r.status_code == 200 and [item["id"] for item in r.json()["deleted"]] == [made.id]
     assert list((lab.data_dir / "datasets").iterdir()) == []
     assert snapshot(folder) == before
     assert lab.client.get(f"/api/datasets/{made.id}").status_code == 404
@@ -255,12 +256,12 @@ def test_a_dataset_nothing_uses_is_deleted_with_its_cache_and_its_folder_is_left
 def test_a_dataset_in_use_is_not_deleted(lab, tmp_path):
     made = create_dataset(lab.data_dir, "d", None)
     tokeniser = lab.client.post("/api/tokenisers", json={"dataset_id": made.id, "type": "char"}).json()
-    r = lab.client.delete(f"/api/datasets/{made.id}")
-    assert r.status_code == 409 and r.json()["error"]["code"] == "dataset_in_use"
+    r = delete_item(lab.client, "dataset", made.id)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "deletion_in_use"
     assert f"tokeniser {tokeniser['id']}" in r.json()["error"]["message"]
     other = create_dataset(lab.data_dir, "e", None)
     run = RunStore(lab.data_dir).create("gpt", {"dataset_id": other.id, "tokeniser_id": tokeniser["id"]})
-    r = lab.client.delete(f"/api/datasets/{other.id}")
+    r = delete_item(lab.client, "dataset", other.id)
     assert r.status_code == 409 and f"run {run.id}" in r.json()["error"]["message"]
     assert read_dataset(lab.data_dir, made.id).status == "ready"
 
@@ -278,8 +279,8 @@ def test_a_step_that_cannot_be_measured_does_not_hide_a_dataset_reference(lab, m
         raise LabError("checkpoint_access_denied", "The step cannot be measured.", status=403)
 
     monkeypatch.setattr(storage, "local_step_mode", unavailable)
-    removed = lab.client.delete(f"/api/datasets/{made.id}")
-    assert removed.status_code == 409 and removed.json()["error"]["code"] == "dataset_in_use"
+    removed = delete_item(lab.client, "dataset", made.id)
+    assert removed.status_code == 409 and removed.json()["error"]["code"] == "deletion_in_use"
     assert run.id in removed.json()["error"]["message"]
 
 
@@ -294,13 +295,13 @@ def test_an_unreadable_saved_run_config_refuses_reference_deletion(lab, collecti
     config = store.root / run.id / "config.json"
     config.write_text('{"config": []}', encoding="utf-8")
     route = f"/api/{collection}/{target}"
-    reply = lab.client.delete(route)
+    reply = delete_item(lab.client, collection[:-1], target)
     assert reply.status_code == 409 and reply.json()["error"]["code"] == "run_references_unknown"
     assert run.id in reply.json()["error"]["message"]
     assert lab.client.get(route).status_code == 200
     # A valid id directory without config.json has not published a run.
     config.unlink()
-    assert lab.client.delete(route).status_code == 200
+    assert delete_item(lab.client, collection[:-1], target).status_code == 200
 
 
 @pytest.mark.parametrize(("collection", "field"), [("datasets", "dataset_id"), ("tokenisers", "tokeniser_id")])
@@ -320,11 +321,11 @@ def test_malformed_reference_in_an_otherwise_valid_run_prevents_deletion(lab, co
     original = json.loads(config.read_text())
     config.write_text(json.dumps({**original, "config": {field: [target]}}))
     route = f"/api/{collection}/{target}"
-    refused = lab.client.delete(route)
+    refused = delete_item(lab.client, collection[:-1], target)
     assert refused.status_code == 409 and refused.json()["error"]["code"] == "run_references_unknown"
     assert lab.client.get(route).status_code == 200
     config.write_text(json.dumps(original))
-    assert lab.client.delete(route).status_code == 200
+    assert delete_item(lab.client, collection[:-1], target).status_code == 200
 
 
 @pytest.mark.parametrize("kind", ["char", "bpe"])
@@ -346,14 +347,14 @@ def test_deletion_during_tokeniser_publication(lab, monkeypatch, kind):
         making = pool.submit(lab.client.post, "/api/tokenisers", json={"dataset_id": dataset.id, "type": kind, "vocab_size": 257})
         try:
             assert entered.wait(10)
-            removed = pool.submit(lab.client.delete, f"/api/datasets/{dataset.id}").result(5)
-            assert removed.status_code == 409 and removed.json()["error"]["code"] == "dataset_in_use"
+            removed = pool.submit(delete_item, lab.client, "dataset", dataset.id).result(5)
+            assert removed.status_code == 409 and removed.json()["error"]["code"] in ("deletion_busy", "dataset_in_use"), removed.text
             assert "wait" in removed.json()["error"]["hint"].lower()
         finally:
             release.set()
         made = making.result(10)
     assert made.status_code == 200 and made.json()["dataset_id"] == dataset.id
-    assert "tokeniser " + made.json()["id"] in lab.client.delete(f"/api/datasets/{dataset.id}").json()["error"]["message"]
+    assert "tokeniser " + made.json()["id"] in delete_item(lab.client, "dataset", dataset.id).json()["error"]["message"]
 
 
 def test_tokeniser_read_failure_releases_dataset_without_publishing(lab, monkeypatch):
@@ -368,7 +369,7 @@ def test_tokeniser_read_failure_releases_dataset_without_publishing(lab, monkeyp
     refused = lab.client.post("/api/tokenisers", json={"dataset_id": dataset.id, "type": "char"})
     assert refused.status_code == 409 and refused.json()["error"]["code"] == "source_changed"
     assert lab.client.get("/api/tokenisers").json() == []
-    assert lab.client.delete(f"/api/datasets/{dataset.id}").status_code == 200
+    assert delete_item(lab.client, "dataset", dataset.id).status_code == 200
 
 
 @pytest.mark.parametrize("paired", [False, True])
@@ -401,11 +402,11 @@ def test_deletion_during_run_publication(lab, monkeypatch, paired, delete_first)
         creating = pool.submit(lab.client.post, route, json=body)
         try:
             assert entered.wait(10)
-            removed = pool.submit(lab.client.delete, f"/api/datasets/{dataset.id}").result(5)
+            removed = pool.submit(delete_item, lab.client, "dataset", dataset.id).result(5)
             if delete_first:
-                assert removed.status_code == 200
+                assert removed.status_code == 200, removed.text
             else:
-                assert removed.status_code == 409 and removed.json()["error"]["code"] == "dataset_in_use"
+                assert removed.status_code == 409 and removed.json()["error"]["code"] in ("deletion_in_use", "deletion_busy", "dataset_in_use"), removed.text
         finally:
             release.set()
         result = creating.result(10)
@@ -420,8 +421,8 @@ def test_deletion_during_run_publication(lab, monkeypatch, paired, delete_first)
         # The queued variant can still hold a dataset lease while it loads its inputs.
         for run in runs:
             assert wait_for_status(lab.client, run["id"], "finished", "failed")["status"] == "finished"
-        removed = lab.client.delete(f"/api/datasets/{dataset.id}")
-        assert removed.status_code == 409 and removed.json()["error"]["code"] == "dataset_in_use"
+        removed = delete_item(lab.client, "dataset", dataset.id)
+        assert removed.status_code == 409 and removed.json()["error"]["code"] == "deletion_in_use"
         for run in runs:
             assert f"run {run['id']}" in removed.json()["error"]["message"]
 
@@ -429,10 +430,11 @@ def test_deletion_during_run_publication(lab, monkeypatch, paired, delete_first)
 def test_a_building_dataset_must_be_cancelled_before_it_is_deleted(lab, tmp_path, monkeypatch):
     monkeypatch.setattr(builds, "READ", slow_read)
     made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"doc.pdf": make_pdf("x")})))
-    r = lab.client.delete(f"/api/datasets/{made.id}")
-    assert r.status_code == 409 and r.json()["error"]["code"] == "dataset_building"
+    r = delete_item(lab.client, "dataset", made.id)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "deletion_busy"
+    assert r.json()["error"]["message"].startswith("This dataset is still being made")
     lab.client.post(f"/api/datasets/{made.id}/cancel")
-    assert lab.client.delete(f"/api/datasets/{made.id}").status_code == 200
+    assert delete_item(lab.client, "dataset", made.id).status_code == 200
     time.sleep(0.8)  # the cancelled build's thread ends without bringing it back
     assert list((lab.data_dir / "datasets").iterdir()) == []
 
@@ -444,20 +446,21 @@ def test_deleting_follows_no_link_out_of_the_data_folder(lab, tmp_path):
     made = create_dataset(lab.data_dir, "d", None)
     (lab.data_dir / "datasets" / made.id / "sources").mkdir()
     (lab.data_dir / "datasets" / made.id / "sources" / "link").symlink_to(outside, target_is_directory=True)
-    assert lab.client.delete(f"/api/datasets/{made.id}").status_code == 200
+    assert delete_item(lab.client, "dataset", made.id).status_code == 200
     assert (outside / "keep.txt").read_text() == "the person's file"
-    # A dataset folder that is itself a link: the link goes, what it points to stays.
+    # A dataset folder that is itself a link is refused by the preview: the link and what it points to stay.
     real = tmp_path / "real-dataset"
     other = create_dataset(lab.data_dir, "e", None)
     (lab.data_dir / "datasets" / other.id).rename(real)
     (lab.data_dir / "datasets" / other.id).symlink_to(real, target_is_directory=True)
-    assert lab.client.delete(f"/api/datasets/{other.id}").status_code == 200
-    assert (real / "info.json").is_file() and list((lab.data_dir / "datasets").iterdir()) == []
+    refused = delete_item(lab.client, "dataset", other.id)
+    assert refused.status_code in (404, 409), refused.text
+    assert (real / "info.json").is_file() and (lab.data_dir / "datasets" / other.id).is_symlink()
 
 
 def test_only_dataset_ids_reach_the_filesystem(lab):
     for bad in ["nope", "..", "0123456789ab"]:
-        assert lab.client.delete(f"/api/datasets/{bad}").status_code in (404, 405)
+        assert delete_item(lab.client, "dataset", bad).status_code in (404, 405)
 
 
 def test_half_deleted_and_half_made_folders_are_cleared_at_start_up(lab):
@@ -532,7 +535,7 @@ def test_a_failed_dataset_without_its_request_cannot_be_retried(lab, tmp_path, m
     with pytest.raises(LabError) as caught:
         builds.retry_dataset(lab.data_dir, made.id)
     assert caught.value.code == "dataset_not_retryable"
-    assert lab.client.delete(f"/api/datasets/{made.id}").status_code == 200
+    assert delete_item(lab.client, "dataset", made.id).status_code == 200
 
 
 # ---------------------------------------------------------------- the size of a request

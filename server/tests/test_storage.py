@@ -13,6 +13,7 @@ from modellab.app import create_app
 from modellab.datasets import builds
 from modellab.training.runs import RunStore
 from test_datasets import wait_built
+from shared_deletion import delete_item
 
 
 def upload(lab):
@@ -113,9 +114,9 @@ def test_deleting_a_tokeniser_checks_its_training_and_run_references(lab, monkey
         tokeniser = making.json()
         assert tokeniser["status"] == "training"
         assert entered.wait(10)
-        url = f"/api/tokenisers/{tokeniser['id']}"
-        response = lab.client.delete(url)
-        assert response.status_code == 409 and response.json()["error"]["code"] == "tokeniser_training"
+        response = delete_item(lab.client, "tokeniser", tokeniser["id"])
+        assert response.status_code == 409 and response.json()["error"]["code"] == "deletion_busy"
+        assert response.json()["error"]["message"].startswith("This tokeniser is still training")
     finally:
         release.set()
 
@@ -124,12 +125,14 @@ def test_deleting_a_tokeniser_checks_its_training_and_run_references(lab, monkey
     runs = RunStore(lab.data_dir)
     run = runs.create("gpt", {"dataset_id": dataset["id"], "tokeniser_id": tokeniser["id"]})
     runs.set_status(run.id, "finished")
-    response = lab.client.delete(url)
-    assert response.status_code == 409 and response.json()["error"]["code"] == "tokeniser_in_use"
+    response = delete_item(lab.client, "tokeniser", tokeniser["id"])
+    assert response.status_code == 409 and response.json()["error"]["code"] == "deletion_in_use"
+    assert f"run {run.id}" in response.json()["error"]["message"]
     assert lab.client.delete(f"/api/runs/{run.id}").status_code == 200
-    assert lab.client.delete(url).json() == {"id": tokeniser["id"], "deleted": True}
+    response = delete_item(lab.client, "tokeniser", tokeniser["id"])
+    assert response.status_code == 200 and [item["id"] for item in response.json()["deleted"]] == [tokeniser["id"]]
     assert not info_path.parent.exists()
-    assert lab.client.delete(f"/api/datasets/{dataset['id']}").status_code == 200
+    assert delete_item(lab.client, "dataset", dataset['id']).status_code == 200
 
 
 @pytest.mark.parametrize("background", [False, True])
@@ -194,7 +197,8 @@ def test_storage_never_lists_or_deletes_through_a_linked_item_folder(lab, tmp_pa
     payload = {entry: entry.read_bytes() for entry in elsewhere.rglob("*") if entry.is_file()}
     assert payload
     assert all(item["id"] != item_id for item in lab.client.get("/api/storage").json()["items"])
-    assert lab.client.delete(f"/api/{kind}s/{item_id}").status_code == 404
+    removal = lab.client.delete(f"/api/uploads/{item_id}") if kind == "upload" else delete_item(lab.client, "tokeniser", item_id)
+    assert removal.status_code in ((404,) if kind == "upload" else (404, 409)), removal.text
     assert {entry: entry.read_bytes() for entry in payload} == payload and path.is_symlink()
 
 
@@ -230,7 +234,7 @@ def test_inventory_retains_last_transfer_and_identifies_bytes_on_a_disconnected_
 
 @pytest.mark.parametrize("kind", ["upload", "tokeniser"])
 def test_restart_preserves_foreign_staging_and_resumes_a_real_delete(lab, monkeypatch, kind):
-    from modellab import storage_routes
+    from modellab import staged_delete, storage_routes
 
     root = lab.data_dir / (kind + "s")
     if kind == "upload":
@@ -245,15 +249,20 @@ def test_restart_preserves_foreign_staging_and_resumes_a_real_delete(lab, monkey
     staged = root / (".deleting-" + item["id"])
     staged.mkdir()
     inode = staged.stat().st_ino
-    url = f"/api/{kind}s/{item['id']}"
-    response = lab.client.delete(url)
+    # Uploads keep their own DELETE route; a tokeniser goes through the shared preview and
+    # confirmation, whose removal is the same receipted `staged_delete`.
+    def remove():
+        return lab.client.delete(f"/api/uploads/{item['id']}") if kind == "upload" else delete_item(lab.client, "tokeniser", item["id"])
+
+    response = remove()
     assert response.status_code == 409 and response.json()["error"]["code"] == "delete_failed"
     assert staged.stat().st_ino == inode and (root / item["id"]).is_dir()
     staged.rmdir()
     # Leave an actual HTTP deletion between its rename and its final cleanup.
     with monkeypatch.context() as hook:
         hook.setattr(storage_routes, "finish_delete", lambda _staged: None)
-        assert lab.client.delete(url).status_code == 200
+        hook.setattr(staged_delete, "finish_delete", lambda _staged: None)
+        assert remove().status_code == 200
     private, = [path for path in root.glob(".deleting-" + item["id"] + "-*") if path.is_dir()]
     staged = private / "item"
     assert staged.is_dir()
@@ -492,3 +501,18 @@ def test_recovery_completes_when_only_the_final_empty_proof_is_left(lab, monkeyp
     assert not pending.exists() and receipt.exists()
     staged_delete.recover_deletes(root)
     assert list(root.iterdir()) == []
+
+
+def test_datasets_tokenisers_and_ngram_models_are_deleted_only_through_the_shared_preview(lab):
+    """The older direct DELETE routes, which skipped the preview, were removed on 7 December
+    2026: the web app had stopped calling them. Each record is still read by its GET route."""
+    dataset = lab.client.post("/api/datasets", json={"name": "Sample"}).json()
+    tokeniser = lab.client.post("/api/tokenisers", json={"dataset_id": dataset["id"], "type": "char"}).json()
+    wait_for_tokeniser(lab, tokeniser["id"])
+    for path in (f"/api/datasets/{dataset['id']}", f"/api/tokenisers/{tokeniser['id']}", "/api/ngram/models/" + "a" * 32):
+        assert lab.client.delete(path).status_code in (404, 405), path
+    assert lab.client.get(f"/api/tokenisers/{tokeniser['id']}").status_code == 200
+    assert lab.client.get(f"/api/datasets/{dataset['id']}").status_code == 200
+    assert delete_item(lab.client, "tokeniser", tokeniser["id"]).status_code == 200
+    assert delete_item(lab.client, "dataset", dataset["id"]).status_code == 200
+    assert lab.client.get(f"/api/datasets/{dataset['id']}").status_code == 404

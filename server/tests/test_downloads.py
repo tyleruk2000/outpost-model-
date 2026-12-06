@@ -21,6 +21,7 @@ from modellab.datasets import fetch as fe
 from modellab.downloads import service as dl
 from modellab.downloads.plan import QueueItem, forecast_queue
 from modellab.errors import LabError
+from shared_deletion import delete_item
 
 # ---------------------------------------------------------------- the fixture site
 
@@ -980,7 +981,7 @@ def test_deleting_a_dataset_cancels_its_unfinished_download(site, api, small_lim
     lab.client.post(f"/api/datasets/{dataset_id}/cancel")
     (download,) = service.for_dataset(dataset_id)
     until(lambda: stopped(service, download["id"]))
-    assert lab.client.delete(f"/api/datasets/{dataset_id}").status_code == 200
+    assert delete_item(lab.client, "dataset", dataset_id).status_code == 200
     assert service.get(download["id"])["state"] == "cancelled"
     assert not (lab.data_dir / (download["file_path"] + ".part")).exists()
 
@@ -1831,7 +1832,7 @@ def test_when_downloads_cannot_start_the_lab_still_does_and_says_why(tmp_path, m
         assert client.get("/api/system").status_code == 200 and client.get("/api/tasks").status_code == 200
         made = client.post("/api/datasets", json={"name": "Sample"}).json()
         assert made["status"] == "ready"
-        assert client.delete(f"/api/datasets/{made['id']}").status_code == 200
+        assert delete_item(client, "dataset", made['id']).status_code == 200
     dl.close_service(tmp_path / "data")
 
 

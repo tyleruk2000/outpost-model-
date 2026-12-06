@@ -9,6 +9,7 @@ import pytest
 
 from conftest import running_lab
 from modellab.datasets.store import DatasetInfo
+from shared_deletion import delete_item
 
 BASE = "/api/ngram"
 
@@ -118,7 +119,7 @@ def test_private_consent_follows_the_model_after_source_removal(lab, tmp_path):
     _, model = fit(lab, settings)
     url = f"{BASE}/models/{model}"
     (lab.data_dir / "tokenisers" / settings["tokeniser_id"]).rename(tmp_path / "moved-tokeniser")
-    removal = lab.client.delete("/api/datasets/" + settings["dataset_id"])
+    removal = delete_item(lab.client, "dataset", settings["dataset_id"])
     assert removal.status_code == 200, removal.text
     body = {"text": "ab", "max_new_tokens": 2}
     refusal = lab.client.post(url + "/continue", json=body)
@@ -149,7 +150,7 @@ def test_damaged_model_does_not_hide_sibling_and_can_be_deleted(lab):
         assert lab.client.get(f"{BASE}/models/{bad}" + suffix).status_code == 409
     sentinel = lab.data_dir / "keep.txt"
     sentinel.write_text("keep")
-    assert lab.client.delete(f"{BASE}/models/{bad}").status_code == 200
+    assert delete_item(lab.client, "ngram-model", bad).status_code == 200
     from test_reset_data import preview, reset
     plan = preview(lab)
     assert next(entry for entry in plan["entries"] if entry["path"] == "ngram")["count"] == 1
@@ -263,7 +264,7 @@ def test_linked_collection_never_reads_or_deletes_outside(lab, tmp_path):
     assert finished(lab, start(lab, settings))["state"] == "failed"
     assert lab.client.get(BASE + "/models").status_code == 409
     assert lab.client.get(f"{BASE}/models/{model_id}/export").status_code == 409
-    assert lab.client.delete(f"{BASE}/models/{model_id}").status_code == 409
+    assert delete_item(lab.client, "ngram-model", model_id).status_code == 409
     assert lab.client.get("/api/settings/reset-preview").status_code == 409
     assert list(outside.iterdir()) == [sentinel] and sentinel.read_bytes() == b"keep"
 
@@ -326,7 +327,7 @@ def test_disconnect_after_first_draw_releases_admission(lab, monkeypatch):
         await lab.app(scope, receive, send)
     asyncio.run(call())
     assert 1 <= len(draws) < 500
-    assert lab.client.delete(f"{BASE}/models/{mid}").status_code == 200
+    assert delete_item(lab.client, "ngram-model", mid).status_code == 200
 
 
 def test_busy_model_cannot_be_deleted_and_late_cancel_preserves_completion(lab):
@@ -340,12 +341,12 @@ def test_busy_model_cannot_be_deleted_and_late_cancel_preserves_completion(lab):
     job_id = lab.app.state.ngram.start("scoring", score, model_id=mid)
     try:
         assert reached.wait(5)
-        assert lab.client.delete(f"{BASE}/models/{mid}").status_code == 409
+        assert delete_item(lab.client, "ngram-model", mid).status_code == 409
     finally:
         release.set()
     assert finished(lab, job_id)["state"] == "completed"
     assert lab.client.post(f"{BASE}/jobs/{job_id}/cancel").json()["state"] == "completed"
-    assert lab.client.delete(f"{BASE}/models/{mid}").status_code == 200
+    assert delete_item(lab.client, "ngram-model", mid).status_code == 200
 
 
 def test_unsafe_artifact_files_are_never_followed(lab, tmp_path):
@@ -358,8 +359,14 @@ def test_unsafe_artifact_files_are_never_followed(lab, tmp_path):
     for link in (lambda: path.symlink_to(sentinel), lambda: os.link(sentinel, path), lambda: os.mkfifo(path)):
         link()
         assert lab.client.get(f"{BASE}/models/{mid}/export").status_code == 409
-        assert lab.client.delete(f"{BASE}/models/{mid}").status_code == 200
+        # The shared deletion removes the link itself or refuses it; what it points to is never touched.
+        removal = delete_item(lab.client, "ngram-model", mid)
+        assert removal.status_code in (200, 409), removal.text
         assert sentinel.read_bytes() == original
+        if removal.status_code == 409:
+            assert removal.json()["error"]["code"] == "deletion_not_ours"
+            path.unlink()
+        assert not path.exists() and not path.is_symlink()
 
 
 def test_untrusted_tokeniser_descriptor_preflight(lab):
@@ -419,7 +426,7 @@ def test_browsing_only_reads_metadata_but_actions_validate_damaged_body(lab, mon
     assert lab.client.post(url + "/inspect", json={"text": "a"}).status_code == 409
     assert lab.client.post(url + "/continue", json={"text": "a"}).status_code == 409
     assert lab.client.get(url + "/export").json()["error"]["hint"]
-    assert lab.client.delete(url).status_code == 200
+    assert delete_item(lab.client, "ngram-model", mid).status_code == 200
 
 
 @pytest.mark.parametrize("kind", ["char", "bpe"])

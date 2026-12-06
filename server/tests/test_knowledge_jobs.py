@@ -7,6 +7,7 @@ import pytest
 from modellab.downloads.safefs import Folder
 
 from test_knowledge_sources import DATASET_ID, preview, saved_dataset
+from shared_deletion import delete_item
 
 
 def request_for(snapshot):
@@ -42,7 +43,7 @@ def test_prepare_reopens_immutable_private_copy_and_storage_reset_include_it(lab
     job = finish(lab, start(lab, snapshot))
     assert job["state"] == "complete", job
     snapshot_id = job["result_id"]
-    assert lab.client.delete(f"/api/datasets/{DATASET_ID}").status_code == 200
+    assert delete_item(lab.client, "dataset", DATASET_ID).status_code == 200
     loaded = lab.client.get(f"/api/knowledge/snapshots/{snapshot_id}")
     assert loaded.status_code == 200, loaded.text
     assert loaded.json() == snapshot

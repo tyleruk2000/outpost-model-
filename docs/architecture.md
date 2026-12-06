@@ -346,7 +346,7 @@ happened, the hint what to do.
 | System | `GET /api/system` (`device`, `devices`, `torch_version`, `data_dir`, `threads`) |
 | Limits | `GET /api/limits` (read-only, the same for every request): `generation`, each kind's sampling limits (`gpt`, `microscope_sample`, `ngram`, `ollama`, `knowledge`) with each setting's `minimum`, `maximum`, `default` and `whole`, a whole number beyond 2^53 − 1 written as a decimal string; and `text`, each text field's limit in UTF-8 `bytes` (and `characters` where the route counts both). Defined once in `server/modellab/generation_limits.py` and `text_limits.py`, which every route validates with; the web app's fields read them from here |
 | Live events | `GET /api/events` (SSE) |
-| Datasets and uploads | `GET` or `POST /api/datasets`, `GET` or `DELETE /api/datasets/{id}`, `POST /api/uploads` (one multipart file, at most 50 MB), plus dataset `/pipeline` and `/sample` (GET), `/search`, `/export`, `/cancel`, `/retry`, `/convert` (POST) and `/old-files` (DELETE). `GET /api/runs/{id}/trained-on` reads recorded training provenance. |
+| Datasets and uploads | `GET` or `POST /api/datasets`, `GET /api/datasets/{id}` (deleted through `/api/deletions/dataset/{id}`, below), `POST /api/uploads` (one multipart file, at most 50 MB), plus dataset `/pipeline` and `/sample` (GET), `/search`, `/export`, `/cancel`, `/retry`, `/convert` (POST) and `/old-files` (DELETE). `GET /api/runs/{id}/trained-on` reads recorded training provenance. |
 | Hugging Face Hub | `GET /api/hub/datasets?search=&limit=20` (`{results, filtered}`: public text datasets with id, description, downloads, likes, licence, size category, gated; `filtered` counts those left out as not text), `GET /api/hub/datasets/{owner/name}?config=&split=` (licence, card, revision, `renamed_from`, configurations with splits, row counts, Parquet sizes, the largest file and whether any of it can be taken now, columns marked text or not, and a 20-row preview). Each fetches from the Hub when called, and only then. A busy or rate-limiting Hub is `hub_busy` (503), never "unusable"; a configuration or split is checked by name against the dataset's own list first |
 | Downloads | `GET /api/downloads` (`{in_progress, needs_attention, history, history_total}`), `GET /api/downloads/history?offset&limit`, `GET /api/downloads/plan`, `GET`/`PUT /api/downloads/settings` (`{concurrency, rate_limit_bytes_per_second}`), `POST /api/downloads/pause-all`, `POST /api/downloads/resume-all`, `POST /api/downloads/check` (`{url}` → its size, and whether it needs a download and fits), `GET /api/downloads/{id}` (its page), `POST /api/downloads/{id}/pause`, `/resume`, `/cancel`, `/retry`, `DELETE /api/downloads/{id}` (finished only); events `download.updated`, `download.removed`, `downloads.settings`. See [downloads and tasks](downloads-and-tasks.md) |
 | Tasks | `GET /api/tasks` (`{tasks}`: the background work under way and waiting, read-only) |
@@ -505,8 +505,11 @@ tokeniser or run names it). Storage lists practice attempts, thinking runs, work
 corpora, MiniLM files, model trees and notes snapshots under "Other saved records"
 (temporary uploads are listed with the datasets); agents runs are deleted beside the shown run in the agents lab,
 n-gram models on the n-gram page, tokenisers in Storage and datasets on their page and in
-Storage. The n-gram, tokeniser and dataset `DELETE` routes still work as before, with the
-same refusals (the n-gram one now removes through `remove`). Not deletable one at a time
+Storage. The older direct `DELETE /api/datasets/{id}`, `/api/tokenisers/{id}` and
+`/api/ngram/models/{id}` routes, which skipped the preview, were removed on 7 December 2026
+once nothing but their own tests called them: these three are deleted only through the
+preview and confirmation, whose refusals are `deletion_busy` (training, building,
+converting or read) and `deletion_in_use` (a tokeniser or run names it). Not deletable one at a time
 yet: Qwen own-example sets and preparations (their completion is joined to a ledger read
 by the locked `qwen_ledger_io.py`) and the GPT-2 and Qwen model copies (locked custody).
 

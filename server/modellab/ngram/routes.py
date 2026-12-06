@@ -79,12 +79,6 @@ def model_detail(model_id: str, request: Request):
     return request.app.state.ngram.metadata(model_id)
 
 
-@router.delete("/models/{model_id}")
-def delete_model(model_id: str, request: Request):
-    request.app.state.ngram.delete(model_id)
-    return {"id": model_id, "deleted": True}
-
-
 @router.get("/models/{model_id}/export")
 def export_model(model_id: str, request: Request):
     svc = request.app.state.ngram

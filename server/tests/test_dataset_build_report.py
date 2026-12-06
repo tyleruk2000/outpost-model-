@@ -3,6 +3,7 @@
 import math
 
 from modellab.datasets.build_report import Collector, ProcessReading, SAMPLE_LIMIT, validated_report
+from shared_deletion import delete_item
 
 
 class Clock:
@@ -309,7 +310,7 @@ def test_cancel_then_delete_ignores_a_late_reader(lab, monkeypatch):
         with builds._builds_lock:
             thread = builds._builds[identifier].thread
         assert lab.client.post(f"/api/datasets/{identifier}/cancel").json()["build_report"]["outcome"] == "cancelled"
-        assert lab.client.delete(f"/api/datasets/{identifier}").status_code == 200
+        assert delete_item(lab.client, "dataset", identifier).status_code == 200
     finally:
         release.set()
     thread.join(5)

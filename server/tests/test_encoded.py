@@ -20,6 +20,7 @@ from modellab.datasets.store import create_dataset, load_split
 from modellab.inspect import neurons
 from modellab.tokenisers import store as tokenisers
 from modellab.tokenisers.store import create_tokeniser, load_tokeniser
+from shared_deletion import delete_item
 
 
 def char_split(lab):
@@ -49,7 +50,7 @@ def test_encoder_thread_launch_failure_releases_its_job_and_allows_retry(lab, mo
     source = encoded.token_source(lab.data_dir, dataset.id, tokeniser_id, "train")
     assert source.tensor().tolist() == load_tokeniser(lab.data_dir, tokeniser_id).encode(load_split(lab.data_dir, dataset.id, "train"))
     source.close()
-    assert lab.client.delete(f"/api/datasets/{dataset.id}").status_code == 200
+    assert delete_item(lab.client, "dataset", dataset.id).status_code == 200
 
 
 def test_a_split_is_encoded_once_and_kept(lab):

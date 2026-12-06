@@ -728,7 +728,7 @@ Notes:
 |---|---|---|---|---|---|---|
 | Cancel build | `features/datasets/DatasetBuild.tsx:72` | `POST /api/datasets/{id}/cancel` `routes.py:205` | P | N | No | b5 |
 | Retry build | `features/datasets/DatasetBuild.tsx:75` | `POST …/retry` `routes.py:212` → `retry_dataset` | P | – | Yes when the sources are on the web / N | b5 |
-| Confirm deletion | `features/datasets/DatasetBuild.tsx:81` | `DELETE /api/datasets/{id}` `routes.py:198` → `store.py:582` | Y `DatasetBuild.tsx:79` | Y | No | |
+| Confirm deletion | `features/datasets/DatasetBuild.tsx:81` | Was `DELETE /api/datasets/{id}` `routes.py:198` → `store.py:582`; since 7 December 2026 the shared preview and confirmation, `/api/deletions/dataset/{id}` (`deletion_kinds.py`, same `delete_dataset`) | Y `DatasetBuild.tsx:79` | Y | No | |
 | Search text | `features/datasets/DatasetSearch.tsx:44` | `search.py:239` | Y | – | No | |
 | Search next part | `features/datasets/DatasetSearch.tsx:65` | next cursor `search.py:239` | Y `:51` | – | No | |
 | Download ZIP | `features/datasets/DatasetExport.tsx:103` | `POST …/export` `export_routes.py:153`, browser download | Y `:91` | – | No | |
@@ -946,7 +946,7 @@ Notes:
 | Reload saved models | `features/ngram/NgramLab.tsx:135` | refetches GET `/api/ngram/models` `routes.py:70` | P | – | No / N | |
 | Export model | `features/ngram/NgramLab.tsx:71` | GET `/api/ngram/models/{id}/export` `routes.py:86`; browser saves `ngram-<id>.json` | Y | – | No / N | H8 `:75` and H4 ContextHelp `:76` |
 | Delete model | `features/ngram/NgramLab.tsx:72` | opens the confirmation (`:72`) | P | Y | No / N | confirmation text `:82` |
-| Confirm deletion | `features/ngram/NgramLab.tsx:84` | DELETE `/api/ngram/models/{id}` `routes.py:80` → `ngram/store.py:347` unlink | Y | Y | No / N | "This permanently removes this model" `:82` |
+| Confirm deletion | `features/ngram/NgramLab.tsx:84` | Was DELETE `/api/ngram/models/{id}` `routes.py:80`; since 7 December 2026 the shared preview and confirmation, `/api/deletions/ngram-model/{id}` (`deletion_kinds.py`) | Y | Y | No / N | "This permanently removes this model" `:82` |
 | Inspect counts | `features/ngram/InspectCounts.tsx:172` | POST `/api/ngram/models/{id}/inspect` `routes.py:122`; read-only | Y | – | No / N | |
 | Continue text | `features/ngram/InspectCounts.tsx:190` | POST `/continue` `routes.py:159`, streamed draws; needs private consent `routes.py:167` | Y | – | No / N | `:189` "leave the table and its held-back score unchanged" |
 | Stop | `features/ngram/InspectCounts.tsx:191` | aborts the stream (`:158`); server stops with the connection | P | – | No / N | discard stated only after stopping |
@@ -1026,7 +1026,7 @@ Notes:
 | Test speed of {name} | `features/storage/LocationsPanel.tsx:111` | `POST …/benchmark` writes/reads a 256 MB file (`locations.py:25,386-407`) | Y (`:102`) | – | No / N | |
 | Forget {name} | `features/storage/LocationsPanel.tsx:113` | `DELETE /api/storage/locations/{id}` `locations.py:365` | P (notice after: "Its files are kept", `:70`) | N | No / N | effect stated only afterwards |
 | Archive / Restore | `features/storage/StorageItemRow.tsx:103` | `POST /api/runs/{id}/archive|restore` `storage_routes.py:125-132` | P (`ArchiveSetting.tsx:31`) | P (Restore is the reverse; not stated at button) | No / N | |
-| Confirm deletion | `features/storage/StorageItemRow.tsx:124` | `DELETE /api/{type}/{id}` (`storage_routes.py:143,160`, run/dataset routes) | Y (`:119-122`) | Y ("permanently") | No / N | |
+| Confirm deletion | `features/storage/StorageItemRow.tsx:124` | `DELETE /api/{type}/{id}` for runs and uploads (`storage_routes.py`, run routes); tokenisers and datasets since 7 December 2026 through `/api/deletions/{kind}/{id}` | Y (`:119-122`) | Y ("permanently") | No / N | |
 | Preview this limit | `features/storage/RetentionPreview.tsx` (form) | preview only, `retention_preview_routes.py preview` | Y | – (nothing changes) | No / Y | |
 | Check continued training | `features/storage/RetentionPreview.tsx` | `POST …/retention/check` → `retention_check.py check`, `retention_continue.py verify` (fresh CPU process, read-only, proof held 60 s) | Y | Y (nothing changes) | No / Y | refused for finished, MPS/CUDA, training or unenrolled runs |
 | Check again, reading private text | `features/storage/RetentionPreview.tsx` | same, `confirm_private: true` | Y | Y | No / Y | shown only after the server refuses for private text |

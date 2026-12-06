@@ -4,6 +4,7 @@
  */
 
 import { expect, type Locator, type Page, test as base } from "@playwright/test";
+import { deleteThroughPreview } from "./shared-deletion";
 
 /** Explore shows one panel at a time: show another from its panel index, folded into a button on a phone. */
 async function showExplorePanel(page: Page, name: string) {
@@ -615,7 +616,7 @@ test("reads a folder in place and chooses a download drive at phone width", asyn
     expect(await fs.readdir(books)).toEqual(["lesson.txt"]);
   } finally {
     await request.put("/api/downloads/settings", { data: { download_location_id: previous } });
-    if (datasetId) await request.delete("/api/datasets/" + datasetId);
+    if (datasetId) await deleteThroughPreview(request, "dataset", datasetId);
     if (locationId) await request.delete("/api/storage/locations/" + locationId);
     await fs.rm(disk, { recursive: true, force: true });
   }

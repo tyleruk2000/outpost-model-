@@ -28,6 +28,7 @@ from modellab.datasets import fetch as fetching
 from modellab.datasets.store import create_dataset, load_split, read_dataset
 from test_dataset_builds import Recorder, leftovers
 from test_datasets import wait_built
+from shared_deletion import delete_item
 
 STRING = {"dtype": "string", "_type": "Value"}
 
@@ -637,7 +638,7 @@ def test_cancelling_a_build_mid_download_leaves_nothing_building(lab, site):
         time.sleep(0.02)
     site.release.set()
     assert read_dataset(lab.data_dir, made.id).status == "failed"
-    assert lab.client.delete(f"/api/datasets/{made.id}").status_code == 200
+    assert delete_item(lab.client, "dataset", made.id).status_code == 200
 
 
 def _source(**fields):
@@ -880,7 +881,7 @@ def test_dataset_retry_leaves_a_stale_download_checksum_behind(lab, site, downlo
     finally:
         if read_dataset(lab.data_dir, dataset_id).status == "building":
             lab.client.post(f"/api/datasets/{dataset_id}/cancel")
-    assert lab.client.delete(f"/api/datasets/{dataset_id}").status_code == 200
+    assert delete_item(lab.client, "dataset", dataset_id).status_code == 200
     assert downloads_api.get(stale["id"])["state"] == "cancelled"
 
 
@@ -931,7 +932,7 @@ def test_dataset_retry_checks_a_completed_size_only_file_against_a_new_digest(
     if not matching_bytes:
         held = lab.data_dir / original["file_path"]
         assert held.is_file()
-        assert lab.client.delete(f"/api/datasets/{info.id}").status_code == 200
+        assert delete_item(lab.client, "dataset", info.id).status_code == 200
         assert not held.exists()
 
 

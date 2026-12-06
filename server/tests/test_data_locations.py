@@ -10,6 +10,7 @@ from modellab.datasets.shards import TokenSource
 from modellab.datasets.store import load_split
 from modellab.errors import LabError
 from modellab.tokenisers.store import create_tokeniser, load_tokeniser
+from shared_deletion import delete_item
 
 
 def location(lab, disk):
@@ -193,12 +194,12 @@ def test_missing_token_inventory_keeps_published_shards_and_dataset_until_drive_
         read()
     assert encoded.encodes == before
     manifest.with_suffix(".aside").rename(manifest)
-    assert lab.client.delete("/api/tokenisers/" + tokeniser_id).status_code == 200
+    assert delete_item(lab.client, "tokeniser", tokeniser_id).status_code == 200
     disk.rename(tmp_path / "away")
-    assert lab.client.delete("/api/datasets/" + dataset_id).status_code == 409
+    assert delete_item(lab.client, "dataset", dataset_id).status_code == 409
     assert lab.client.get("/api/datasets/" + dataset_id).status_code == 200
     (tmp_path / "away").rename(disk)
-    assert lab.client.delete("/api/datasets/" + dataset_id).status_code == 200
+    assert delete_item(lab.client, "dataset", dataset_id).status_code == 200
     assert not saved.exists() and nearby.read_text() == "not a training file"
 
 
@@ -302,8 +303,8 @@ def test_deleting_external_tokens_settles_known_work_and_preserves_uncertain_fil
                 writer.close()
     with token_location.opened(placement) as folder:
         folder.write("my-note.txt", b"leave this alone")
-    assert lab.client.delete(f"/api/tokenisers/{tid}").status_code == 200
-    response = lab.client.delete(f"/api/datasets/{did}")
+    assert delete_item(lab.client, "tokeniser", tid).status_code == 200
+    response = delete_item(lab.client, "dataset", did)
     if moment == "missing_manifest":
         assert response.status_code == 409
         assert list(disk.rglob("train-*.bin")) and lab.client.get(f"/api/datasets/{did}").status_code == 200
@@ -419,8 +420,8 @@ def test_inconsistent_external_progress_never_resumes(lab, tmp_path, damage):
     path.write_text(json.dumps(progress))
     with pytest.raises(LabError):
         ShardWriter(*args)
-    assert lab.client.delete(f"/api/tokenisers/{tid}").status_code == 200
-    response = lab.client.delete(f"/api/datasets/{did}")
+    assert delete_item(lab.client, "tokeniser", tid).status_code == 200
+    response = delete_item(lab.client, "dataset", did)
     assert response.status_code == 409 and (local / "placement.json").exists()
 
 
@@ -491,12 +492,13 @@ def test_active_external_encode_prevents_deleting_its_dataset(lab, tmp_path, mon
         future = executor.submit(encoded.token_source, lab.data_dir, did, tid, "train", location_id=lid)
         try:
             assert writing.wait(10)
-            reply = lab.client.delete(f"/api/datasets/{did}")
-            assert reply.status_code == 409 and reply.json()["error"]["code"] == "dataset_in_use"
+            reply = delete_item(lab.client, "dataset", did)
+            assert reply.status_code == 409 and reply.json()["error"]["code"] == "deletion_busy", reply.text
+            assert reply.json()["error"]["message"].startswith("A task is using this dataset")
         finally:
             finish.set()
         future.result().close()
-    assert lab.client.delete(f"/api/datasets/{did}").status_code == 200
+    assert delete_item(lab.client, "dataset", did).status_code == 200
 
 
 def test_first_token_request_offline_creates_no_empty_placement(lab, tmp_path):
@@ -535,8 +537,8 @@ def test_refused_first_token_placement_keeps_pipeline_deletion_and_forget_availa
     response = lab.client.get(f"/api/datasets/{did}/pipeline")
     assert response.status_code == 200, response.text
     assert lab.client.delete(f"/api/storage/locations/{lid}").status_code == 200
-    assert lab.client.delete(f"/api/tokenisers/{tid}").status_code == 200
-    assert lab.client.delete(f"/api/datasets/{did}").status_code == 200
+    assert delete_item(lab.client, "tokeniser", tid).status_code == 200
+    assert delete_item(lab.client, "dataset", did).status_code == 200
     assert original.read_bytes() == b"keep"
 
 
@@ -555,8 +557,8 @@ def test_lost_placement_receipt_keeps_dataset_and_never_recreates_missing_extern
         encoded.token_source(lab.data_dir, did, tid, "train", location_id=lid)
     assert blocked.value.code == "token_files_unavailable" and not external.exists()
     assert (stored / "train-00000.bin").is_file()
-    assert lab.client.delete(f"/api/tokenisers/{tid}").status_code == 200
-    assert lab.client.delete(f"/api/datasets/{did}").status_code == 409
+    assert delete_item(lab.client, "tokeniser", tid).status_code == 200
+    assert delete_item(lab.client, "dataset", did).status_code == 409
     assert lab.client.delete(f"/api/storage/locations/{lid}").status_code == 409
 
 
