@@ -172,6 +172,7 @@ export function SettingsScreen() {
     <Page guide="settings" title="Settings" lede="Connect another program, read how to connect Outpost’s Chat, or preview a lab data reset.">
       <section className="section settings-card" aria-labelledby="settings-chat-api">
         <h2 id="settings-chat-api" className="section__title">Local chat API</h2>
+        <p>An <Link to={guideHref("docs/glossary.md", "api-application-programming-interface")}>API</Link> (application programming interface) is a fixed set of web addresses that another program can send requests to. This one lets a program, such as Outpost, list your models and ask one for a reply.</p>
         {system.isPending ? <Loading label="Reading the server mode" /> : !accessKnown &&
           <ErrorState error={system.error ?? new Error(network === true
             ? "The server did not report whether an access token is required."
