@@ -971,7 +971,15 @@ any other path. It does not cover the supervisor that starts the child
 the code that did the arithmetic. The supervisor is pinned instead by the chat
 evaluator's and the chat device probe's locks, so a change to it changes those two
 identities and leaves the chat tuning identity as it was. The GPT-2 product and
-GPT-2 tuning locks include their supervisors. The chat export's lock
+GPT-2 tuning locks include their supervisors. The learn-or-look-up lesson's Qwen arms
+run a second child in the same fence, `NativeWorker(role='notes')`, whose lock
+(`runtime/chat_notes/source-hashes.json`, checked by `checked_notes_sources`) names its
+code under `examples/standard_tools/chat_notes/` and the three chat-tuning files it
+imports or reads; it is separate so the chat tuning identity, and the numerical history
+bound to it, do not change. Each role has its own entry script, read folders and
+commands (`ROLES`, `ROLE_COMMANDS`); the parent refuses any other command before
+writing it. Its job folders are `worker-*` in `chat-tuning-jobs`, so the prior-job guard
+counts them. The chat export's lock
 (`runtime/chat_export/source-hashes.json`, checked by
 `tuning/chat_export_sources.py`) names the merge, convert and check programs under
 `examples/standard_tools/chat_export/`, the guard that fences them and the pinned
