@@ -88,8 +88,9 @@ class EvaluationWorker(p.NativeWorker):
             roots=[self.job,ROOT/'examples/standard_tools/chat_tuning',ROOT/'examples/standard_tools/chat_tuning_evaluator',
                 ROOT/'runtime/chat_tuning',self.python.parent.parent.resolve(),self.python.resolve().parent.parent]
             self.profile=p.seatbelt_profile(roots,self.job);self.profile_revision=hashlib.sha256(self.profile.encode()).hexdigest()
-            profile=self.job/'profile.sb';profile.write_text(self.profile)
-            self.process=subprocess.Popen(['/usr/bin/sandbox-exec','-f',str(profile),str(self.python),'-I',str(ROOT/HELPER),str(self.job)],
+            # Recorded; passed inline (-p) so nothing is re-read from disk.
+            (self.job/'profile.sb').write_text(self.profile)
+            self.process=subprocess.Popen(['/usr/bin/sandbox-exec','-p',self.profile,str(self.python),'-I',str(ROOT/HELPER),str(self.job)],
                 cwd=self.job,env=evaluation_environment(self.job),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
                 start_new_session=True,bufsize=0,pass_fds=(self.lock_fd,))
             self.creation_time=psutil.Process(self.process.pid).create_time();self._start_watchdog()

@@ -18,6 +18,7 @@ import subprocess
 import tempfile
 import time
 import threading
+import unicodedata
 import psutil
 from .protocol import encode,decode,MAX_FRAME
 ROOT=Path(__file__).resolve().parents[3]
@@ -41,29 +42,107 @@ def runtime_environment(job):
         'PYTHONDONTWRITEBYTECODE':'1','PYTHONNOUSERSITE':'1'}
 
 
+def profile_string(path):
+    """One path as a profile string literal, written as UTF-8.
+
+    Never ``json.dumps`` with its default ``\\uXXXX``: the profile language
+    reads ``\\u`` as a plain ``u``, so a rule for ``.../café`` became a rule for
+    ``.../cafu00e9``. Only the double quote and the backslash are escaped. NUL,
+    control characters and undecodable bytes are refused before any launch.
+    """
+    text=str(path)
+    if any(unicodedata.category(ch) in ('Cc','Cs') for ch in text):
+        raise ValueError('Sandbox profile path contains a control character or undecodable byte')
+    return json.dumps(text,ensure_ascii=False)
+
+
 def seatbelt_profile(read_roots,job):
-    protected=' '.join(f'(subpath {json.dumps(p)})' for p in
+    quote=profile_string
+    protected=' '.join(f'(subpath {quote(p)})' for p in
         ('/Users','/Volumes','/private/var/root','/private/var/folders','/private/tmp'))
-    reads=' '.join(f'(subpath {json.dumps(str(p))}) (literal {json.dumps(str(p.parent))})' for p in read_roots)
+    reads=' '.join(f'(subpath {quote(str(p))}) (literal {quote(str(p.parent))})' for p in read_roots)
     return ('(version 1)\n(allow default)\n(deny network*)\n'
         f'(deny file-read-data {protected})\n(allow file-read-data {reads})\n'
-        '(deny file-write*)\n'+f'(allow file-write* (subpath {json.dumps(str(job/"output"))}) '
-        f'(subpath {json.dumps(str(job/"cache"))}) (literal "/dev/null"))\n')
+        '(deny file-write*)\n'+f'(allow file-write* (subpath {quote(str(job/"output"))}) '
+        f'(subpath {quote(str(job/"cache"))}) (literal "/dev/null"))\n')
 
 
-def signal_owned_group(process,creation_time):
-    """Accepted pilot ownership check; never signal a reaped/recycled PID."""
-    if process.poll() is not None:return 'already_exited'
-    if creation_time is None:return 'ownership_unverified'
+REAP_SECONDS=2.
+MAX_DESCENDANTS=256
+
+
+def child_exited(process):
+    """Whether our own child has exited, without collecting it (WNOWAIT).
+
+    While it stays uncollected its PID and process-group ID cannot be reused,
+    so its group can still be signalled after it exits. A child collected by
+    anyone else is unknown: fail closed rather than signal a reusable number.
+    """
+    if process.returncode is not None:return True
+    try:result=os.waitid(os.P_PID,process.pid,os.WEXITED|os.WNOHANG|os.WNOWAIT)
+    except ChildProcessError:raise RuntimeError('owned child collected elsewhere') from None
+    return result is not None
+
+
+def wait_exited(process,seconds=REAP_SECONDS):
+    deadline=time.monotonic()+seconds
+    while not child_exited(process):
+        if time.monotonic()>=deadline:return False
+        time.sleep(.02)
+    return True
+
+
+def kill_descendants(descendants):
+    """SIGKILL every recorded (pid, creation time) still alive, even outside the group."""
+    for pid,created in sorted(descendants):
+        try:
+            found=psutil.Process(pid)
+            if found.create_time()==created and found.status()!=psutil.STATUS_ZOMBIE:found.kill()
+        except (psutil.NoSuchProcess,psutil.AccessDenied):pass
+
+
+def signal_owned_group(process,creation_time,descendants=()):
+    """SIGKILL our own uncollected child's process group and recorded descendants.
+
+    The child leads its own session (start_new_session), so its group ID is its
+    PID and it cannot change group; while it is uncollected neither number can
+    be reused, even after it exits, and a zombie leader still lets the signal
+    reach the rest of its group. A collected child is never signalled.
+    """
+    if process.returncode is not None:return 'already_collected'
     try:
-        observed=psutil.Process(process.pid)
-        if observed.create_time()!=creation_time or os.getpgid(process.pid)!=process.pid:return 'ownership_unverified'
-    except (psutil.NoSuchProcess,ProcessLookupError):return 'no_longer_observed'
-    except (psutil.AccessDenied,PermissionError):return 'ownership_unverified'
-    if process.poll() is not None:return 'already_exited'
-    try:os.killpg(process.pid,signal.SIGKILL)
-    except ProcessLookupError:return 'no_longer_observed'
-    return 'delivered'
+        if creation_time is not None and psutil.Process(process.pid).create_time()!=creation_time:return 'ownership_unverified'
+    except psutil.NoSuchProcess:pass
+    except psutil.AccessDenied:return 'ownership_unverified'
+    try:os.killpg(process.pid,signal.SIGKILL);outcome='delivered'
+    except (ProcessLookupError,PermissionError):outcome='no_longer_observed'
+    kill_descendants(descendants)
+    return outcome
+
+
+def group_alive(leader,descendants=()):
+    """Any live process in the leader's group, or any recorded descendant alive."""
+    for pid in psutil.pids():
+        if pid==leader:continue
+        try:
+            if os.getpgid(pid)==leader and psutil.Process(pid).status()!=psutil.STATUS_ZOMBIE:return True
+        except (ProcessLookupError,PermissionError,psutil.NoSuchProcess,psutil.AccessDenied):continue
+    for pid,created in descendants:
+        try:
+            found=psutil.Process(pid)
+            if found.create_time()==created and found.status()!=psutil.STATUS_ZOMBIE:return True
+        except (psutil.NoSuchProcess,psutil.AccessDenied):continue
+    return False
+
+
+def reap_owned_group(process,creation_time,descendants,seconds=REAP_SECONDS):
+    """After an uncollected exit: signal the group and descendants until none is alive."""
+    deadline=time.monotonic()+seconds
+    while True:
+        signal_owned_group(process,creation_time,descendants)
+        if not group_alive(process.pid,descendants):return True
+        if time.monotonic()>=deadline:return False
+        time.sleep(.02)
 
 
 def checked_sources():
@@ -167,10 +246,12 @@ class NativeWorker:
                 self.input_bytes+=len(data)
             reads=[self.job,ROOT/'examples/standard_tools/gpt2_tuning',ROOT/'examples/standard_tools/train.py',ROOT/'runtime/gpt2_tuning',self.python.parent.parent.resolve(),self.python.resolve().parent.parent]
             self.profile=seatbelt_profile(reads,self.job);self.profile_revision=hashlib.sha256(self.profile.encode()).hexdigest()
-            profile_file=self.job/'profile.sb';profile_file.write_text(self.profile)
+            # profile.sb is the record; the profile itself goes inline (-p), so
+            # nothing is read from disk after it was built.
+            (self.job/'profile.sb').write_text(self.profile)
             (self.job/'launch.json').write_text(json.dumps({'source_revision':self.source_revision,'profile_revision':self.profile_revision,'policy':POLICY,'input_bytes':self.input_bytes}))
             env=runtime_environment(self.job)
-            self.process=subprocess.Popen(['/usr/bin/sandbox-exec','-f',str(profile_file),str(self.python),'-I',str(ROOT/'examples/standard_tools/gpt2_tuning/worker.py'),str(self.job)],cwd=self.job,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,bufsize=0,pass_fds=(self.lock_fd,))
+            self.process=subprocess.Popen(['/usr/bin/sandbox-exec','-p',self.profile,str(self.python),'-I',str(ROOT/'examples/standard_tools/gpt2_tuning/worker.py'),str(self.job)],cwd=self.job,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,bufsize=0,pass_fds=(self.lock_fd,))
             self.creation_time=psutil.Process(self.process.pid).create_time();self._start_watchdog()
             self.probe=self.command('probe',{})
         except BaseException:self.abort();raise
@@ -208,6 +289,9 @@ class NativeWorker:
         self._close_result=None
         self._rss_peak=0
         self._rss_sample_count=0
+        # (pid, creation time) of every descendant the watchdog has seen, so one
+        # that left the process group can still be signalled at teardown.
+        self._descendants=set()
 
     def _raise_failure(self):
         self._ensure_lifetime()
@@ -242,7 +326,10 @@ class NativeWorker:
         # All poll/wait/signal operations share this lock: PID ownership cannot
         # be invalidated by another waiter between the checks and killpg.
         with self._lifecycle_lock:
-            exited=self.process.poll() is not None
+            if self.process.returncode is not None:return
+            # Observe exit without collecting: the group stays ours to signal.
+            exited=child_exited(self.process)
+            self._record_descendants()
             with self._state_lock:closing=self._closing
             if exited:
                 if not closing:raise RuntimeError('native worker exited unexpectedly')
@@ -257,6 +344,14 @@ class NativeWorker:
             self.samples.append({'seconds':now-self.started,'rss_bytes':rss})
             if len(self.samples)>15000:del self.samples[0]
         self._check_disk()
+
+    def _record_descendants(self):
+        try:children=psutil.Process(self.process.pid).children(recursive=True)
+        except psutil.NoSuchProcess:children=[]
+        for descendant in children:
+            try:self._descendants.add((descendant.pid,descendant.create_time()))
+            except psutil.NoSuchProcess:pass
+        if len(self._descendants)>MAX_DESCENDANTS:raise RuntimeError('native descendant limit')
 
     def _check_disk(self):
         total=0;temporary=0;entries=0
@@ -364,7 +459,7 @@ class NativeWorker:
                             self._raise_failure()
                             self.stage_observations.append({'command':command,'wall_seconds':time.monotonic()-command_started,'result_cpu_seconds':reply.get('operation_cpu_seconds')})
                             return reply
-                    with self._lifecycle_lock:exited=self.process.poll() is not None
+                    with self._lifecycle_lock:exited=child_exited(self.process)
                     if exited and b'\n' not in self.buffer:raise RuntimeError('native incomplete reply at exit')
             except BaseException as error:
                 self._record_failure(error,after_close=True)
@@ -381,12 +476,20 @@ class NativeWorker:
         self._watchdog_stop.set()
         with self._lifecycle_lock:
             if self.closed:return
-            if self.process is not None:
-                if force:self.signal_outcome=signal_owned_group(self.process,self.creation_time)
-                try:self.process.wait(timeout=2)
-                except subprocess.TimeoutExpired:
+            if self.process is not None and self.process.returncode is None:
+                descendants=frozenset(self._descendants)
+                if force:self.signal_outcome=signal_owned_group(self.process,self.creation_time,descendants)
+                if not wait_exited(self.process):
                     self.write_receipt()
                     raise RuntimeError('owned child exit unconfirmed')
+                # The child has exited but is not collected, so its group is
+                # still ours: on every path, SIGKILL the group and each recorded
+                # descendant, and collect only once none is alive.
+                if not reap_owned_group(self.process,self.creation_time,descendants):
+                    self.write_receipt()
+                    raise RuntimeError('owned process group exit unconfirmed')
+                self.process.wait(timeout=REAP_SECONDS)
+            if self.process is not None:
                 if not force and self.process.returncode:
                     self._record_failure(RuntimeError('worker close failed'))
                 with self._io_lock:
