@@ -1,0 +1,272 @@
+"""Read Outpost's own answer questions and judge replies by Outpost's own rules.
+
+Outpost keeps an evaluation of its answers in ``apps/server/test/eval/``:
+``questions.ts`` (each question, the passage that answers it, and patterns a right
+answer must and must not match), ``library.ts`` (the small library they are asked of)
+and ``judge.ts`` (the rules that turn a reply into a verdict). The lab reads the first
+two files from the Outpost checkout beside it, only ever opening them for reading,
+and re-implements ``judge.ts`` here. ``tests/test_outpost_chat_grading.py`` repeats
+Outpost's own judge tests against this copy.
+
+The 17 tool questions (``tool-questions.ts``) are not read: they are judged by what the
+model does over several tool rounds, and a replay sends one saved request only.
+"""
+
+import hashlib
+import os
+import re
+import stat
+from pathlib import Path
+
+from modellab.errors import LabError
+
+QUESTIONS_FILE = "apps/server/test/eval/questions.ts"
+LIBRARY_FILE = "apps/server/test/eval/library.ts"
+MAX_FILE = 512 * 1024
+
+
+def _read_only(root: Path, relative: str) -> bytes:
+    """Open one file for reading only, refusing links and anything but a regular file."""
+    path = Path(root) / relative
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("Expected a regular file.")
+        data = stream.read(MAX_FILE + 1)
+    if len(data) > MAX_FILE:
+        raise ValueError("The file is larger than the lab reads.")
+    return data
+
+
+# ---- A reader for the small part of TypeScript these files use: object and array
+# literals of strings, regular expressions, null and nested objects. ----
+
+class _Reader:
+    def __init__(self, text: str, start: int):
+        self.text, self.i = text, start
+
+    def _skip(self):
+        while self.i < len(self.text):
+            if self.text[self.i].isspace():
+                self.i += 1
+            elif self.text.startswith("//", self.i):
+                self.i = self.text.find("\n", self.i) % (len(self.text) + 1) or len(self.text)
+            elif self.text.startswith("/*", self.i):
+                self.i = self.text.index("*/", self.i) + 2
+            else:
+                return
+
+    def _peek(self):
+        self._skip()
+        return self.text[self.i] if self.i < len(self.text) else ""
+
+    def _expect(self, char):
+        if self._peek() != char:
+            raise ValueError(f"Expected {char!r} at {self.i}.")
+        self.i += 1
+
+    def value(self):
+        char = self._peek()
+        if char == "[":
+            self.i += 1
+            items = []
+            while self._peek() != "]":
+                items.append(self.value())
+                if self._peek() == ",":
+                    self.i += 1
+            self.i += 1
+            return items
+        if char == "{":
+            self.i += 1
+            obj = {}
+            while self._peek() != "}":
+                key = self._key()
+                self._expect(":")
+                obj[key] = self.value()
+                if self._peek() == ",":
+                    self.i += 1
+            self.i += 1
+            return obj
+        if char in "\"'":
+            return self._string()
+        if char == "/":
+            return self._regex()
+        word = re.compile(r"[A-Za-z_$][\w$]*|-?\d+(\.\d+)?").match(self.text, self.i)
+        if not word:
+            raise ValueError(f"Unreadable value at {self.i}.")
+        self.i = word.end()
+        return {"null": None, "true": True, "false": False}.get(word.group(), word.group())
+
+    def _key(self):
+        if self._peek() in "\"'":
+            return self._string()
+        word = re.compile(r"[A-Za-z_$][\w$]*").match(self.text, self.i)
+        if not word:
+            raise ValueError(f"Unreadable key at {self.i}.")
+        self.i = word.end()
+        return word.group()
+
+    def _string(self):
+        quote = self.text[self.i]
+        self.i += 1
+        out = []
+        escapes = {"n": "\n", "t": "\t", "\\": "\\", "'": "'", '"': '"'}
+        while self.text[self.i] != quote:
+            if self.text[self.i] == "\\":
+                self.i += 1
+                out.append(escapes.get(self.text[self.i], self.text[self.i]))
+            else:
+                out.append(self.text[self.i])
+            self.i += 1
+        self.i += 1
+        return "".join(out)
+
+    def _regex(self):
+        self.i += 1
+        start, in_class = self.i, False
+        while True:
+            char = self.text[self.i]
+            if char == "\\":
+                self.i += 2
+                continue
+            if char == "[":
+                in_class = True
+            elif char == "]":
+                in_class = False
+            elif char == "/" and not in_class:
+                break
+            self.i += 1
+        source = self.text[start:self.i]
+        self.i += 1
+        flags = re.compile(r"[a-z]*").match(self.text, self.i).group()
+        self.i += len(flags)
+        return {"regex": source, "flags": flags}
+
+
+def _array_after(text: str, marker: str):
+    at = text.index(marker)
+    equals = text.index("=", at + len(marker))  # past the type annotation "EvalQuestion[]"
+    return _Reader(text, text.index("[", equals)).value()
+
+
+def compile_pattern(pattern: dict) -> re.Pattern:
+    """A JavaScript pattern as judge.ts uses it: ``new RegExp(source, "i")``.
+
+    re.ASCII makes \\d, \\w and \\b ASCII-only, as they are in JavaScript."""
+    return re.compile(pattern["regex"], re.IGNORECASE | re.ASCII)
+
+
+def read_questions(checkout: Path) -> dict:
+    """Outpost's answer questions and its library's titles, with the files' SHA-256."""
+    try:
+        q_raw = _read_only(checkout, QUESTIONS_FILE)
+        l_raw = _read_only(checkout, LIBRARY_FILE)
+    except FileNotFoundError:
+        raise LabError("outpost_checkout_missing", "Outpost's evaluation files are not in the Outpost checkout.",
+                       f"The lab looks for {QUESTIONS_FILE} in {checkout}.", 404) from None
+    except (OSError, ValueError):
+        raise LabError("outpost_checkout_unreadable", "Outpost's evaluation files could not be read safely.",
+                       "Check the Outpost checkout beside the lab.", 409) from None
+    try:
+        rows = _array_after(q_raw.decode("utf-8"), "export const QUESTIONS")
+        titles = dict(re.findall(r'\bid: "([^"]+)",[^{}]*?\btitle: "([^"]+)"', l_raw.decode("utf-8"), re.S))
+        questions = []
+        for row in rows:
+            for key in ("says", "mustNotSay"):
+                for pattern in row.get(key) or []:
+                    compile_pattern(pattern)
+            answered = row.get("answeredBy")
+            if answered and answered.get("holds"):
+                compile_pattern(answered["holds"])
+            questions.append({"id": row["id"], "question": row["question"], "answered_by": answered,
+                              "why": row.get("why"), "says": row.get("says") or [], "must_not_say": row.get("mustNotSay") or []})
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError, re.error, UnicodeDecodeError):
+        raise LabError("outpost_questions_unreadable", "Outpost's question file has a shape the lab cannot read.",
+                       "The lab reads the object literals of questions.ts; a newer Outpost may need a newer lab.", 409) from None
+    return {"questions": questions, "titles": {title: doc for doc, title in titles.items()},
+            "files": {QUESTIONS_FILE: hashlib.sha256(q_raw).hexdigest(), LIBRARY_FILE: hashlib.sha256(l_raw).hexdigest()},
+            "checkout": str(checkout)}
+
+
+# ---- judge.ts, re-implemented ----
+
+# [excerpt: outpost_judge]
+MARKER = re.compile(r"\[(\d{1,3}(?:\s*[,;]\s*\d{1,3})*)\]")
+REFUSAL = re.compile(
+    r"\b(do(es)?\s+not|don['’]t|doesn['’]t|did\s+not)\s+(seem\s+to\s+)?(answer|contain|mention|provide|cover|include|say|specify"
+    r"|state|address|give|have|discuss|hold)\b|\bno\s+(information|mention|answer|relevant|passage|source)|\bnot\s+(mentioned"
+    r"|covered|stated|specified|found|provided|addressed|available|answered|given|included)\b|\b(cannot|can['’]t|could\s+not"
+    r"|couldn['’]t|unable\s+to)\s+(answer|find|determine|provide|say)\b|\bnothing\s+(in|about)\b",
+    re.IGNORECASE | re.ASCII)
+
+
+def markers_in(text: str) -> list[int]:
+    """Citation markers as Outpost reads them: "[2]" and "[1, 3]", not "[see 2]"."""
+    found = set()
+    for match in MARKER.finditer(text):
+        found.update(int(n) for n in re.split(r"[,;]", match.group(1)))
+    return sorted(found)
+
+
+def is_refusal(outcome: str, text: str) -> bool:
+    """Whether a reply says the library does not answer. Only the first 260 characters count."""
+    if outcome != "answered":
+        return True
+    return REFUSAL.search(text.strip()[:260]) is not None
+
+
+def judge(question: dict, reply: dict) -> dict:
+    """Outpost's verdict for one reply: correct, correct-uncited, missed, not-retrieved,
+    wrong, refused, made-up or failed, with the four citation faults.
+
+    ``reply`` has outcome, text, given (passages: marker, document, heading, quote),
+    cut_short and failure, as Outpost's EvalReply does."""
+    asked = reply["outcome"] != "nothing-found" and not (reply["failure"] and not reply["text"].strip())
+    answer = question["answered_by"]
+    right = [p for p in reply["given"] if answer and p["document"] == answer["document"]
+             and p["heading"] == answer["heading"]
+             and (not answer.get("holds") or compile_pattern(answer["holds"]).search(p["quote"]))]
+    retrieved = (len(right) > 0) if answer else None
+    no_faults = {"invented": False, "everything": False, "after_refusal": False, "none": False}
+    if reply["failure"]:
+        return {"verdict": "failed", "faults": no_faults, "asked": asked, "retrieved": retrieved, "refused": False}
+    refused = is_refusal(reply["outcome"], reply["text"])
+    shown = markers_in(reply["text"])
+    numbers = {p["marker"] for p in reply["given"]}
+    real = [m for m in shown if m in numbers]
+    faults = {"invented": any(m not in numbers for m in shown),
+              "everything": len(reply["given"]) >= 3 and len(real) == len(reply["given"]),
+              "after_refusal": refused and len(shown) > 0,
+              "none": not refused and len(real) == 0} if asked else no_faults
+    forbidden = any(compile_pattern(p).search(reply["text"]) for p in question["must_not_say"])
+    if not answer:
+        verdict = "refused" if refused and not forbidden else "made-up"
+    elif refused:
+        verdict = "missed" if retrieved else "not-retrieved"
+    else:
+        fact = all(compile_pattern(p).search(reply["text"]) for p in question["says"]) and not forbidden
+        if not fact:
+            verdict = "wrong"
+        else:
+            verdict = "correct" if any(p["marker"] in real for p in right) else "correct-uncited"
+    return {"verdict": verdict, "faults": faults, "asked": asked, "retrieved": retrieved, "refused": refused}
+# [/excerpt: outpost_judge]
+
+
+def given_passages(parts: list[dict], titles: dict) -> list[dict]:
+    """The passages a request carried, as Outpost's evaluation lists them.
+
+    The splitter gives each passage's header line ("title, heading, page N"). The title is
+    matched against library.ts's titles, as answers-eval.ts maps titles to documents."""
+    given = []
+    for part in parts:
+        if part["kind"] != "passage" or "marker" not in part:
+            continue
+        where = part["where"]
+        title = next((t for t in sorted(titles, key=len, reverse=True) if where == t or where.startswith(t + ", ")), None)
+        rest = where[len(title) + 2:] if title and len(where) > len(title) else ""
+        heading = re.sub(r", page \d+$", "", rest) or None
+        quote = part["text"].split("\n", 1)[1] if "\n" in part["text"] else ""
+        given.append({"marker": part["marker"], "document": titles.get(title, title or where), "heading": heading,
+                      "quote": quote.rstrip("\n")})
+    return given

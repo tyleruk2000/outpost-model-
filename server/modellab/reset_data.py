@@ -27,6 +27,7 @@ PHRASE = "DELETE MODEL LAB DATA"
 COLLECTIONS = {
     "captures": "Recorder sessions, questions, supplied passages and raw model replies",
     "recorder": "Recorder ownership and image preparation records",
+    "outpost_chat": "Frozen Outpost case sets, model comparisons and their exact requests and replies",
     "datasets": "Datasets, copied source text and encoded text",
     "tokenisers": "Tokenisers",
     "ngram": "Saved N-gram lab models and frozen tokenisers",
@@ -48,7 +49,7 @@ COLLECTIONS = {
 }
 # Some workers remove their task-register entry before their last write. Keep this
 # list alongside the actual thread names whenever adding a new background writer.
-WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-")
+WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-", "outpost-chat-")
 WRITER_NAMES = {"encode", "queue-hand-over"}
 
 
