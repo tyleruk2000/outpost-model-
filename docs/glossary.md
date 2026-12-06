@@ -540,6 +540,10 @@ How spread out a row of probabilities is: `-Σ p ln p`, in nats. 0 when all of i
 one entry; `ln n` when it is spread evenly over `n`. The timeline charts it for one
 attention head's row, step by step. See [attention](concepts/attention.md).
 
+### Environment variable
+
+A named setting, written `NAME=value`, that a program receives from whatever started it, such as the terminal. Model lab reads its own from names starting `MODELLAB_`: for example `MODELLAB_THREADS=4 scripts/start.sh` starts the lab with four processor threads for PyTorch. Every one the lab reads is listed in [Environment variables](environment-variables.md). Source: POSIX.1-2024, Base Definitions, chapter 8 "Environment Variables", https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap08.html (read 6 December 2026).
+
 ### EOS (end-of-sequence token)
 
 A special token that marks an end boundary. A model learns its likelihood from examples, and a generation program can stop when it selects that token. The standard-tools example uses an EOS token; the lab's character and byte-pair tokenisers do not automatically provide the same stopping convention. See [standard tools](standard-tools.md).
