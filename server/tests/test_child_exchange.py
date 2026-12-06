@@ -277,3 +277,40 @@ def test_reap_signals_the_child_alone_where_group_signals_are_refused(monkeypatc
     monkeypatch.setattr(child_exchange.os, "killpg", refuse)
     reap(child)
     assert child.returncode == -signal.SIGTERM
+
+
+def test_a_descendant_left_behind_by_a_successful_child_is_stopped(tmp_path):
+    marker = tmp_path / "pid"
+    script = (
+        "import subprocess, sys\n"
+        "grand = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'],\n"
+        "                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)\n"
+        f"open({str(marker)!r}, 'w').write(str(grand.pid))\n"
+        "sys.stdout.write('done')\n"
+    )
+    assert run(script) == b"done"
+    assert gone(int(marker.read_text()))
+
+
+def test_the_exit_is_observed_without_collecting_the_child(monkeypatch):
+    signalled = []
+    killpg = os.killpg
+
+    def recording(pid, number):
+        # The leader must still be uncollected (a zombie at most) when its group is signalled.
+        assert os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
+        signalled.append(number)
+        killpg(pid, number)
+
+    monkeypatch.setattr(child_exchange.os, "killpg", recording)
+    assert run(ECHO) == b"request"
+    assert signalled == [signal.SIGTERM, signal.SIGKILL]
+
+
+def test_reap_never_signals_a_child_that_was_already_collected(monkeypatch):
+    child = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
+    child.wait()
+    monkeypatch.setattr(child_exchange.os, "killpg", lambda *_: pytest.fail("signalled a collected child"))
+    monkeypatch.setattr(child_exchange.os, "kill", lambda *_: pytest.fail("signalled a collected child"))
+    reap(child)
+    assert child.returncode == 0

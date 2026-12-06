@@ -5,7 +5,9 @@ continuation proof, the embedding projections and the MiniLM search. The sandbox
 source-locked supervisors (GPT-2, chat tuning, Qwen) keep their own code.
 
 Every path, including a failure, a deadline and the caller's own stop check raising,
-signals the child's whole process group, waits for the child and closes both pipes.
+signals the child's whole process group, collects the child and closes both pipes. The
+child's exit is observed without collecting it, so its process and group IDs stay
+reserved until that group signal has been sent.
 """
 
 import os
@@ -16,7 +18,7 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
-from time import monotonic
+from time import monotonic, sleep
 
 # One thread for every numerical library a helper may load, so a helper never
 # competes with training for cores. VECLIB covers Apple's Accelerate on a Mac.
@@ -44,26 +46,42 @@ def module_program(module: str) -> list[str]:
     return [sys.executable, "-B", "-P", "-m", module]
 
 
+def exited(process: subprocess.Popen) -> bool:
+    """Whether the child has exited, observed without collecting it so its process and group IDs stay reserved."""
+    if process.returncode is not None:
+        return True
+    try:
+        return os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
+    except ChildProcessError:
+        return process.poll() is not None
+
+
 def signal_group(process: subprocess.Popen, number: int) -> None:
-    """Signal the child's process group, or the child alone where group signals are refused."""
+    """Signal the child's process group, or the child alone where group signals are refused.
+
+    Only a child that has not been collected is signalled: once collected, its process ID
+    may belong to another process.
+    """
+    if process.returncode is not None:
+        return
     try:
         os.killpg(process.pid, number)
     except ProcessLookupError:
         pass
     except PermissionError:
-        # Managed hosts may allow signalling the owned child but deny group
-        # signals. Never replace the original operation error on an exited child.
-        if process.poll() is None:
-            process.send_signal(number)
+        # Managed hosts may allow signalling the owned child but deny group signals.
+        with suppress(ProcessLookupError):
+            os.kill(process.pid, number)
 
 
 def reap(process: subprocess.Popen) -> None:
-    """Stop the child and anything it started, wait for it, and close this process's pipe ends."""
-    # A failed child can leave a descendant holding an inherited pipe. Signal the
-    # group even when its leader has already exited.
+    """Stop the child and anything it started, collect it, and close this process's pipe ends."""
+    # A failed child can leave a descendant holding an inherited pipe, so the group is
+    # signalled even when its leader has already exited but is not yet collected.
     signal_group(process, signal.SIGTERM)
-    with suppress(subprocess.TimeoutExpired):
-        process.wait(timeout=GRACE_SECONDS)
+    grace = monotonic() + GRACE_SECONDS
+    while process.returncode is None and not exited(process) and monotonic() < grace:
+        sleep(0.01)
     signal_group(process, signal.SIGKILL)
     process.wait()
     for pipe in (process.stdin, process.stdout, process.stderr):
@@ -94,22 +112,20 @@ def exchange(program: Sequence[str], parts: Sequence[bytes], *, check_stop: Call
             started = True
             try:
                 received = _pump(child, views, check_stop, deadline, max_output, errors)
-                while child.poll() is None:
+                while not exited(child):
                     check_stop()
                     remaining = deadline - monotonic()
                     if remaining <= 0:
                         raise errors(TIMEOUT)
-                    with suppress(subprocess.TimeoutExpired):
-                        child.wait(timeout=min(POLL_SECONDS, remaining))
-                # A stop requested while the child finished wins over its exit status.
-                check_stop()
-                if child.returncode:
-                    raise errors(EXIT)
+                    sleep(min(POLL_SECONDS, remaining))
             finally:
                 reap(child)
+            # A stop requested while the child finished wins over its exit status.
+            check_stop()
+            if child.returncode:
+                raise errors(EXIT)
     except OSError as error:
         raise errors(IO if started else START) from error
-    check_stop()
     return bytes(received)
 
 
