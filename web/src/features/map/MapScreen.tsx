@@ -8,7 +8,7 @@ import "./map.css";
 export function MapScreen() {
   const [selected, select] = useState(modelsLayer);
   return (
-    <Page title="Map" guide="map" lede="Each block shows one part’s responsibility, from the browser at the top to the model at the bottom. The check mark shows which part you are reading. This drawing describes the application’s structure.">
+    <Page title="Map" guide="map" lede="A chat app is more than its model. Each block shows one part’s responsibility, from the browser at the top to the model at the bottom. The check mark shows which part you are reading. This drawing describes the application’s structure.">
       <div className="stack-map">
         <svg className="stack-map__diagram" viewBox="0 0 320 288" role="group" aria-label="Application layers">
           {layers.map((layer, index) => (

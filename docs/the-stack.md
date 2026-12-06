@@ -34,7 +34,7 @@ in that file.
 
 ## Models
 
-A language model scores possible next tokens to continue text. An embedding model turns a question or passage into a vector so a search can compare them. The output depends on the model’s job.
+A language model scores possible next tokens (the numbered pieces of text it reads and writes) to continue text. An embedding model turns a question or passage into a vector (a list of numbers) so a search can compare them. The output depends on the model’s job.
 
 **Open tools.** Pythia and OLMo publish trained language models whose weights you can inspect.
 
