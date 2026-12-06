@@ -402,3 +402,76 @@ def _tree_catalogue(state) -> list[dict]:
 
 register(Kind("model-tree", "model tree", _tree_listing, working=_tree_working, catalogue=_tree_catalogue,
               staging=(("model_tree",),)))
+
+
+# ---------------------------------------------------------------- agents lab runs
+# agents/runs/<id>/ (agents/store.py): record.json, calls/ with the exact request and reply
+# bytes, and a durable run's journal and notes. One kind covers every run the store holds
+# (patterns, the team, workflows), whatever its record's `kind`. The only saved record that
+# names another run is a durable run started again without its journal (`durable.copy_of`),
+# so a run a copy names is kept until the copy is deleted.
+
+def _agent_run_name(record: dict | None) -> str:
+    if record is None:
+        return "Agents lab run (its record could not be read)"
+    try:
+        words = {"pattern": "pattern", "team": "team", "workflow": "workflow"}.get(record.get("kind"), "run")
+        return (f"Agents lab run: {words} {record.get('pattern') or ''} on task {record['task']['id']} with "
+                f"{record['model']['name']}, {str(record['created_at'])[:16].replace('T', ' ')}").replace("  ", " ")
+    except (KeyError, TypeError):
+        return "Agents lab run (its record could not be read)"
+
+
+def _agent_run_users(state, run_id: str) -> tuple[str, ...]:
+    from modellab.agents import store
+
+    users = []
+    for other in sorted(store.names(state.data_dir)):
+        if other == run_id:
+            continue
+        try:
+            record = store.load_record(state.data_dir, other)
+        except LabError as error:
+            if error.status == 404:
+                continue
+            users.append(f"agents lab run {other} (its record could not be read)")
+            continue
+        if ((record.get("durable") or {}) if isinstance(record.get("durable"), dict) else {}).get("copy_of") == run_id:
+            users.append(f"agents lab run {other} (started again from it)")
+    return tuple(users)
+
+
+def _agent_run_listing(state, run_id: str) -> list[Item]:
+    from modellab.agents import store
+
+    if not store.ID.fullmatch(run_id):
+        raise _unknown("agents lab run", run_id)
+    try:
+        record = store.load_record(state.data_dir, run_id)
+    except LabError as error:
+        if error.status == 404:
+            raise _unknown("agents lab run", run_id) from None
+        record = None
+    except (OSError, ValueError):
+        # A link or a file in place of the run's folder: listed, so `measure` refuses it in words.
+        record = None
+    return [Item("agents lab run", run_id, _agent_run_name(record), ("agents", "runs", run_id),
+                 used_by=_agent_run_users(state, run_id))]
+
+
+def _agent_run_working(state, run_id: str) -> str | None:
+    # Read without the lab's lock: `confirm` already holds it (`_agent_run_lock`).
+    active = state.agents._active
+    if active and active.get("state") in ("running", "stopping") and run_id in (active.get("run_ids") or []):
+        return "The batch this run belongs to is still going"
+    return None
+
+
+def _agent_run_lock(state, run_id: str):
+    # The agents lab's own lock: no batch starts, no run resumes and no approval is decided
+    # while the run is listed again and removed.
+    return state.agents._lock
+
+
+register(Kind("agent-run", "agents lab run", _agent_run_listing, working=_agent_run_working, lock=_agent_run_lock,
+              staging=(("agents", "runs"),)))

@@ -138,3 +138,35 @@ it("keeps the run named in the address when an earlier batch had already finishe
   expect(await screen.findByText("Passed the check")).toBeVisible();
   expect(calls.mock.calls.some(([url]) => String(url).includes("f".repeat(32)))).toBe(false);
 });
+
+it("deletes the saved run that is shown, after a preview, and says what went", async () => {
+  const path = `/api/deletions/agent-run/${record.id}`;
+  const posted: unknown[] = [];
+  fakeFetch({ [base]: { body: { ...overview, runs: [summary(record, true)], runs_total: 1 } },
+    [`${base}/runs/${record.id}`]: { body: record },
+    [path]: { body: { items: [{ id: record.id, kind: "agents lab run", name: "Agents lab run: pattern tool_loop", path: `agents/runs/${record.id}`,
+      files: 5, bytes: 4096, used_by: [] }], files: 5, bytes: 4096, used_by: [], working: null, token: "1.abc", finished: [] } },
+    [`POST ${path}`]: init => { posted.push(JSON.parse(String(init?.body))); return { body: { deleted: [], files: 5, bytes: 4096 } }; } });
+  draw(`/agents?task=seed-cost&run=${record.id}`);
+  fireEvent.click(await screen.findByRole("button", { name: "Delete this run" }));
+  const panel = await screen.findByRole("region", { name: "Delete this saved run?" });
+  expect(within(panel).getByText(`agents/runs/${record.id}`)).toBeVisible();
+  expectEveryControlExplained();
+  fireEvent.click(within(panel).getByRole("button", { name: "Delete what is listed" }));
+  await waitFor(() => expect(posted).toEqual([{ token: "1.abc" }]));
+  expect(await screen.findByText("No run chosen")).toBeVisible();
+  await waitFor(() => expect(screen.getByText(/^Deleted Agents lab run: pattern tool_loop/)).toHaveFocus());
+});
+
+it("does not offer to delete a run while its batch is going", async () => {
+  const path = `/api/deletions/agent-run/${record.id}`;
+  fakeFetch({ [base]: { body: { ...overview, runs: [summary(record, true)], runs_total: 1 } },
+    [`${base}/runs/${record.id}`]: { body: record },
+    [path]: { body: { items: [{ id: record.id, name: "Agents lab run", path: `agents/runs/${record.id}`, files: 5, bytes: 4096, used_by: [] }],
+      files: 5, bytes: 4096, used_by: [], working: "The batch this run belongs to is still going", token: "1.abc", finished: [] } } });
+  draw(`/agents?task=seed-cost&run=${record.id}`);
+  fireEvent.click(await screen.findByRole("button", { name: "Delete this run" }));
+  const panel = await screen.findByRole("region", { name: "Delete this saved run?" });
+  expect(within(panel).getByRole("button", { name: "Delete what is listed" })).toBeDisabled();
+  expect(within(panel).getByText(/The batch this run belongs to is still going, so this cannot be deleted now/)).toBeVisible();
+});

@@ -18,7 +18,7 @@ import { guideHref } from "../guides/guideSlugs";
 import { type Call, type Connection, decide, type InterruptPoint, type Overview, overviewKey, resumeRun, type RunRecord, type RunSummary,
   type Stage, startRuns, stopRuns, useNote, useNotes, useRun, type WorkflowId } from "./api";
 import { ContextInspector } from "./ContextInspector";
-import { count, endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
+import { count, DeleteRun, endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
 import { WorkflowDiagram, diagramFor, nodeState, STATE_WORD } from "./WorkflowDiagram";
 import { ANTHROPIC, ORCHESTRATOR_QUOTE, TEMPORAL, WORKFLOW_ORDER, WORKFLOW_TEXT } from "./workflowText";
 
@@ -566,6 +566,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
           : run.isError ? <ErrorState error={run.error} retry={() => void run.refetch()} />
             : run.data.kind !== "workflow" ? <Empty title="That run is not a workflow run" hint={`Open it on its own tab: ${run.data.kind === "team" ? "Planner, workers and judge" : "Patterns and context"}.`} />
               : <WorkflowRun record={run.data} overview={overview} onInspect={n => show(run.data.id, n)} callN={callN} />}
+      <DeleteRun runId={runId} onGone={() => setParams(old => { const next = new URLSearchParams(old); next.delete("run"); next.delete("call"); return next; })} />
     </section>
 
     <section className="ag-panel" aria-labelledby="ag-wf-compare">

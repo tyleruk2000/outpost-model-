@@ -2,13 +2,15 @@
  * Pieces both agents lab tabs use: connecting to the local Ollama, the run settings, the
  * live progress of a batch, and plain words for verdicts, endings and parts of a context.
  */
-import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ConfirmDeletion, serverDeletion } from "../../components/ConfirmDeletion";
 import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { ApiError } from "../../api/client";
-import { formatCount } from "../../components/format";
+import { formatBytes, formatCount } from "../../components/format";
 import type { PartKind } from "../outpostChat/types";
-import type { Active, Connection, EndReason, Overview, Step, Verdict } from "./api";
+import { type Active, type Connection, type EndReason, type Overview, overviewKey, type Step, type Verdict } from "./api";
 
 export const ms = (value: number | null | undefined) => value == null ? "—" : `${Math.round(value).toLocaleString("en-GB")} ms`;
 export const count = (value: number | null | undefined) => value == null ? "Not reported" : formatCount(value);
@@ -140,4 +142,33 @@ export function LiveProgress({ active, onStop, stopping, stopError }: { active: 
 
 export function Figure({ title, children, caption }: { title: string; children: ReactNode; caption: ReactNode }) {
   return <figure className="ag-figure"><figcaption><strong>{title}</strong> {caption}</figcaption>{children}</figure>;
+}
+
+/**
+ * Delete the saved run that is shown, through the shared preview and confirmation
+ * (server: the `agent-run` kind in `deletion_kinds.py`). It stays drawn when no run is
+ * shown, so the line saying what was deleted outlives the run it names.
+ */
+export function DeleteRun({ runId, onGone }: { runId: string | undefined; onGone: () => void }) {
+  const client = useQueryClient();
+  const [done, setDone] = useState<string | null>(null);
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (runId) setDone(null); }, [runId]);
+  useLayoutEffect(() => { if (done && !runId) line.current?.focus(); }, [done, runId]);
+  if (!runId) return done ? <p className="ag-note" role="status" tabIndex={-1} ref={line}>{done}</p> : null;
+  const routes = serverDeletion("agent-run", runId);
+  return <ConfirmDeletion key={runId} label="Delete this run" title="Delete this saved run?" level={3}
+    load={routes.load} confirm={routes.confirm}
+    describe={() => <p>The run’s folder goes: its record, the exact request and reply of every model call, and for a durable run its journal and notes.</p>}
+    keeps={<p>Other saved runs, the tasks and the models in Ollama are kept.</p>}
+    onDeleted={(preview, result) => {
+      const reported = (result ?? {}) as { bytes?: number; files?: number };
+      const bytes = reported.bytes ?? preview.bytes;
+      const files = reported.files ?? preview.files;
+      setDone(`Deleted ${preview.items.map(item => item.name).join(", ")}${bytes == null ? "" : ` (${files == null ? "" : `${formatCount(files)} ${files === 1 ? "file" : "files"}, `}${formatBytes(bytes)})`}.`);
+      client.removeQueries({ queryKey: ["agents", "run", runId] });
+      void client.invalidateQueries({ queryKey: overviewKey });
+      void client.invalidateQueries({ queryKey: ["storage"] });
+      onGone();
+    }} />;
 }
