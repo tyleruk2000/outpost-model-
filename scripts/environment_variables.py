@@ -167,7 +167,7 @@ TEST_ONLY = {
     "MODELLAB_E2E_DATA": "The disposable data folder a browser test checks before writing to it.",
     "MODELLAB_E2E_DATA_IDENTITY": "Set by the browser tests themselves: the identity of that disposable folder.",
     "MODELLAB_E2E_RUNNER_PID": "Set by the browser tests themselves: the process that made that folder.",
-    "MODELLAB_E2E_PORT": "The port the browser tests' lab uses; a free port is chosen when unset.",
+    "MODELLAB_E2E_PORT": "The port the browser tests' lab uses; a free port is chosen when unset or empty, and an unreadable port, 8321 or 8399 is refused.",
     "MODELLAB_E2E_RETENTION": "`1` runs the checkpoint retention browser test against its managed lab.",
     "MODELLAB_E2E_EMBEDDING_STAGE": "A verified lab-owned stage for the pinned embedding corpus counts.",
     "MODELLAB_E2E_SPARK": "`1` runs the Spark browser test (needs Spark and Java 21).",

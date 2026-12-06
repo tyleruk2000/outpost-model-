@@ -83,7 +83,7 @@ Read only by the test suites and the Playwright browser tests, never by the runn
 | `MODELLAB_E2E_DATA` | The disposable data folder a browser test checks before writing to it. | `e2e/checkpoint-retention-preview.spec.ts`, `e2e/context-trace.spec.ts`, `e2e/disposable-data.mjs`, `e2e/embedding-development.spec.ts` and 19 more |
 | `MODELLAB_E2E_DATA_IDENTITY` | Set by the browser tests themselves: the identity of that disposable folder. | `e2e/disposable-data.mjs` |
 | `MODELLAB_E2E_EMBEDDING_STAGE` | A verified lab-owned stage for the pinned embedding corpus counts. | `e2e/embedding-corpus.spec.ts`, `e2e/scratch-encoder.spec.ts` |
-| `MODELLAB_E2E_PORT` | The port the browser tests' lab uses; a free port is chosen when unset. | `e2e/playwright.config.ts` |
+| `MODELLAB_E2E_PORT` | The port the browser tests' lab uses; a free port is chosen when unset or empty, and an unreadable port, 8321 or 8399 is refused. | `e2e/e2e-port.mjs`, `e2e/e2e-port.spec.ts`, `e2e/playwright.config.ts` |
 | `MODELLAB_E2E_RETENTION` | `1` runs the checkpoint retention browser test against its managed lab. | `e2e/checkpoint-retention-preview.spec.ts`, `e2e/serve.mjs` |
 | `MODELLAB_E2E_RUNNER_PID` | Set by the browser tests themselves: the process that made that folder. | `e2e/disposable-data.mjs` |
 | `MODELLAB_E2E_SPARK` | `1` runs the Spark browser test (needs Spark and Java 21). | `e2e/dataset-spark.spec.ts` |
