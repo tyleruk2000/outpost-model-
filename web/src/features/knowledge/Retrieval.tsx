@@ -55,7 +55,8 @@ export function Retrieval({ initialEncoder, snapshot, evidenceSnapshot, search, 
   const needsConsent = snapshot?.private || setup.encoderPrivate;
   const topK = Number(setup.topK);
   // The route counts the question's characters and UTF-8 bytes (`GET /api/limits`), so the page counts the same.
-  const questionLimit = useLimits().data?.text.knowledge_question;
+  const limits = useLimits();
+  const questionLimit = limits.data?.text.knowledge_question;
   const questionCount = useId();
   const canSearch = snapshot && setup.retrieval && setup.question.trim().length > 0 && !!questionLimit && fitsTextLimit(setup.question, questionLimit) &&
     Number.isInteger(topK) && topK >= 1 && topK <= 10 && (!needsConsent || confirmed);
@@ -73,7 +74,9 @@ export function Retrieval({ initialEncoder, snapshot, evidenceSnapshot, search, 
             aria-invalid={!!questionLimit && !fitsTextLimit(setup.question, questionLimit) || undefined}
             aria-describedby={describedBy(control, questionLimit && questionCount)}
             onChange={event => onSetup({ ...setup, question: event.target.value })} /></label>
-            {questionLimit && <TextLimitNote id={questionCount} text={setup.question} limit={questionLimit} />}</>}
+            {questionLimit && <TextLimitNote id={questionCount} text={setup.question} limit={questionLimit} />}
+            {limits.isPending && <Loading label="Reading the server's limit on the question" />}
+            {limits.isError && <ErrorState error={limits.error} retry={() => void limits.refetch()} />}</>}
         </Explained>
         <div className="kb-fields">
           <Explained id="knowledge.search.method">

@@ -4,7 +4,7 @@ import { Route, Routes, useLocation } from "react-router";
 import { expect, it } from "vitest";
 import { fakeFetch, type Routes as Replies } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
-import { renderWithApp } from "../../test/render";
+import { renderWithApp, testQueryClient } from "../../test/render";
 import { KnowledgeScreen } from "./KnowledgeScreen";
 import { catalogue, comparison, datasetId, digest, ids, job, model, preview, search, snapshot } from "./testEvidence";
 
@@ -19,7 +19,7 @@ function Address() {
   return <output aria-label="Address">{location.pathname + location.search}</output>;
 }
 
-function mount(replies: Replies = {}, path = "/knowledge") {
+function mount(replies: Replies = {}, path = "/knowledge", client = testQueryClient()) {
   const net = fakeFetch({
     [base + "?limit=20"]: { body: catalogue },
     [saved("snapshots", ids.snapshot)]: { body: snapshot },
@@ -32,7 +32,7 @@ function mount(replies: Replies = {}, path = "/knowledge") {
     ] },
     ...replies,
   });
-  renderWithApp(<><Routes><Route path="/knowledge/*" element={<KnowledgeScreen />} /></Routes><Address /></>, { path });
+  renderWithApp(<><Routes><Route path="/knowledge/*" element={<KnowledgeScreen />} /></Routes><Address /></>, { path, client });
   return net;
 }
 
@@ -184,6 +184,16 @@ it("opens the snapshot named in the address", async () => {
   const evidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
   expect(within(evidence).getByRole("heading", { name: "Saved snapshot" })).toBeVisible();
   expect(screen.getByText("Documents").nextElementSibling).toHaveTextContent(snapshot.dataset.name);
+});
+
+it("says why the question cannot be searched yet when the server's limits cannot be read, and offers to try again", async () => {
+  mount({ "/api/limits": { status: 500, body: { error: { code: "internal_error", message: "The limits are unavailable.", hint: null } } } },
+    `/knowledge?snapshot=${ids.snapshot}`, testQueryClient({ limits: false }));
+  await userEvent.click(await screen.findByRole("button", { name: /Find passages stage/ }));
+  const alerts = await screen.findAllByRole("alert");
+  expect(alerts.some(alert => alert.textContent?.includes("The limits are unavailable."))).toBe(true);
+  expect(button("Find passages")).toBeDisabled();
+  expect(screen.getAllByRole("button", { name: "Try again" }).length).toBeGreaterThan(0);
 });
 
 it("says with the real counts how much of a long RAG input the context window cut, and what to compare the replies with", async () => {

@@ -44,7 +44,8 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
   };
   // Each setting checked against the server's Knowledge limits (`GET /api/limits`); an
   // empty budget or top-k sends no value, and the server chooses.
-  const limits = useLimits().data;
+  const limitsQuery = useLimits();
+  const limits = limitsQuery.data;
   const bounds = limits?.generation.knowledge;
   const check = (text: string, ...args: Parameters<typeof checkNumber> extends [string, ...infer Rest] ? Rest : never) => {
     const result = checkNumber(text, ...args);
@@ -206,7 +207,8 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
             <Explained action="knowledge.input.preview">
               {control => <button {...control} className={reviewed ? "button" : "button button--primary"} disabled={!valid || locked}>Preview model input</button>}
             </Explained>
-            {previewBlock && <p className="section__note">{previewBlock}</p>}
+            {previewBlock && !limitsQuery.isError && <p className="section__note">{previewBlock}</p>}
+            {limitsQuery.isError && <ErrorState error={limitsQuery.error} retry={() => void limitsQuery.refetch()} />}
           </li>
           <li>
             <strong>Generate and check the reply</strong>
