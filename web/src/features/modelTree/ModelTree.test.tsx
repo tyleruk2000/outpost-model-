@@ -143,3 +143,10 @@ it("deletes the chosen tree after its preview, keeps its fine-tune and focuses t
   expect(await screen.findByText("No tree grown yet")).toBeInTheDocument();
   expect(net.mock.calls.some(([url, init]) => String(url) === `/api/deletions/model-tree/${tree.id}` && (init as RequestInit | undefined)?.method === "POST")).toBe(true);
 });
+
+it("links the words for the four kinds of model at first use: matrices' rank and 8-bit", async () => {
+  mount();
+  const flow = await screen.findByRole("figure", { name: "The four branches of the tree" });
+  expect(await within(flow).findByRole("link", { name: "8-bit or 4-bit" })).toHaveAttribute("href", "/guides/glossary#affine-quantisation-scale-zero-point-8-bit-4-bit");
+  expect(within(flow).getByRole("link", { name: "matrices" })).toHaveAttribute("href", "/guides/glossary#matrix-rank-low-rank-rank-of-an-adapter");
+});
