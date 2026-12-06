@@ -11,7 +11,7 @@ import fixture from "./stepsTestRecord.json";
 const record = fixture.record as unknown as StepsRecord;
 const base = "/api/thinking/steps";
 const overview: StepsOverview = {
-  settings: record.settings, step_choices: [1000, 2000, 4000], max_seeds: 3, eval_every: 500, trained_problems: 7800,
+  settings: record.settings, step_choices: [1000, 2000, 4000], max_seeds: 3, checks: 8, trained_problems: 7800,
   held_pairs: 300, checked: 200, examples: fixture.examples as StepsOverview["examples"], recorded: null, runs: [], runs_total: 0, active: null,
 };
 const row = { id: record.id!, created_at: record.created_at!, steps: 20, seeds: [0, 1], right: { direct: 0, steps: 0, filler: 0 } };

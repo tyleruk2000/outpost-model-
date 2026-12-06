@@ -42,7 +42,7 @@ export interface StepsJob {
 }
 
 export interface StepsOverview {
-  settings: Settings; step_choices: number[]; max_seeds: number; eval_every: number; trained_problems: number;
+  settings: Settings; step_choices: number[]; max_seeds: number; checks: number; trained_problems: number;
   held_pairs: number; checked: number; examples: Record<Form, string>; recorded: StepsRecord | null;
   runs: RunRow[]; runs_total: number; active: StepsJob | null;
 }

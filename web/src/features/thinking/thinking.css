@@ -127,3 +127,5 @@
 .steps-progress { padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-sunken); }
 .steps-progress p { margin: 0; }
 .steps-done { margin: var(--space-2) 0 0; padding-inline-start: var(--space-5); font-size: var(--text-sm); color: var(--ink-2); }
+/* The result's parts sit in a grid: each may shrink to the panel, so wide tables scroll inside TableScroll. */
+.thinking :where(.kb-stack, .kb-stack > *) { min-inline-size: 0; }

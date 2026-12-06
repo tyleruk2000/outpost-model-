@@ -56,7 +56,7 @@ LOW, HIGH = 10, 99  # both numbers, inclusive
 HOLD_SEED = 7  # which pairs are held back: fixed, so every run is checked on the same problems
 HELD_PAIRS = 300  # unordered pairs never trained on
 CHECKED = 200  # held-back problems each model answers
-EVAL_EVERY = 500  # updates between accuracy checks during training
+CHECKS = 8  # held-back checks during training, evenly spaced, besides the one before it starts
 MAX_NEW = 40  # characters a model may write after the question
 STEP_CHOICES = (1000, 2000, 4000)
 MAX_SEEDS = 3
@@ -187,7 +187,7 @@ def train_arm(form: str, seed: int, steps: int, *, progress: Callable[[int, list
         inputs, targets = get_batch(ids, settings["batch_size"], model.config.block_size, generator)  # (B, T) each
         lr = lr_at(step - 1, base_lr=settings["learning_rate"], warmup_steps=settings["warmup_steps"], total_steps=steps)
         loss, _ = training_step(model, optimiser, inputs, targets, lr, settings["grad_clip"])
-        if step % EVAL_EVERY == 0 or step == steps:
+        if step % max(1, steps // CHECKS) == 0 or step == steps:
             rows = check(step, round(loss, 4))
     tokens = steps * settings["batch_size"] * model.config.block_size
     per_line = len(text) / text.count("\n")

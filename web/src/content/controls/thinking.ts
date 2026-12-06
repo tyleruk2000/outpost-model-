@@ -87,7 +87,7 @@ export const thinkingControls = {
     kind: "setting",
     label: "Updates per model",
     short: "How many training updates each of the three models takes; every update reads 32 windows of 64 characters, so all three read the same number of characters (the token budget).",
-    up: "More updates give each model more practice and take longer; the held-back check every 500 updates shows when each form starts to get sums right.",
+    up: "More updates give each model more practice and take longer; the eight held-back checks during training show when each form starts to get sums right.",
     down: "Fewer updates finish sooner, but may stop before a model has learned the sums, which is itself something to see.",
     defaultValue: "4,000",
     defaultWhy: "The code records no reason for this default. Observed, not a reason: the recorded result on the lab's Mac (steps_recorded.json) used 4,000 updates, so a run with the default can be compared with it.",
@@ -99,7 +99,7 @@ export const thinkingControls = {
   "thinking.steps.train": {
     kind: "action",
     label: "Train the three models",
-    does: "Trains a fresh Tiny GPT on each of the three training texts, for each seed, one after another on this computer's CPU, checking held-back answers every 500 updates, then saves the results (not the models).",
+    does: "Trains a fresh Tiny GPT on each of the three training texts, for each seed, one after another on this computer's CPU, checking held-back answers eight times as it trains, then saves the results (not the models).",
     undo: "The saved run can be deleted on Storage, or by a data reset with the other knowledge-base records.",
     connectsOut: false,
     source: "web/src/features/thinking/StepsLesson.tsx TrainPanel; server/modellab/thinking/steps_runs.py StepsRuns.start",

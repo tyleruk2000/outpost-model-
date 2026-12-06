@@ -450,10 +450,10 @@ export const excerptContexts = {
     trigger: "Each of the three models in a worked-steps run, for each seed.",
     location: "Thinking lesson on the Python server",
     input: "One form's training text as character ids, a seed and a number of updates.",
-    operation: "Python builds a fresh Tiny GPT and takes the same training steps as a Train run; every 500 updates it asks the model the held-back questions and reads the number after so.",
+    operation: "Python builds a fresh Tiny GPT and takes the same training steps as a Train run; before training and eight times during it, evenly spaced, it asks the model the held-back questions and reads the number after so.",
     output: "The share right at each check, what the model wrote for every held-back problem, and how many problems it read in training.",
     next: "The run keeps the result and goes on to the next form or seed.",
-    example: "A check at update 500 records how many of the 200 held-back sums were right at that point.",
+    example: "In a run of 4,000 updates, the check at update 500 records how many of the 200 held-back sums were right at that point.",
   },
   steps_run: {
     title: "Train every form for every seed, then save",

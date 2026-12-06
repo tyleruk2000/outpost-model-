@@ -125,8 +125,8 @@ function Lesson({ overview }: { overview: StepsOverview }) {
       <p>The lab’s version is far smaller: {shown?.arms[0] ? `a model of ${formatCount(shown.arms[0].parameters)} parameters` : "a model with the Tiny preset’s shape"},
         trained from nothing (theirs were first trained on web text), on 2-digit numbers only, and checked on 2-digit problems it did not
         see, not on longer ones. So it is the same idea at toy scale, not a repeat of the study.</p>
-      <p>It is also not what happens inside Qwen’s thinking mode. Qwen was trained by its makers on far more and far more varied text,
-        with methods this lab does not reproduce; the lab cannot see how. What the two share is only the shape: text written before the
+      <p>It is also not what happens inside Qwen’s thinking mode. Qwen was trained by its makers, on data and with methods this lab does not
+        have and does not reproduce. What the two share is only the shape: text written before the
         answer, which the model then reads while it writes the answer. Here, the code can check whether the written steps are right and
         whether the answer follows from them; for Qwen’s thinking text, nothing can check that it is the real reason for the answer.</p>
     </section>

@@ -105,7 +105,7 @@ def steps_overview(request: Request):
     listed, total = steps_saved(request.app.state.data_dir)
     train, checked = steps.split()
     return {"settings": steps.train_settings(), "step_choices": list(steps.STEP_CHOICES), "max_seeds": steps.MAX_SEEDS,
-            "eval_every": steps.EVAL_EVERY, "trained_problems": len(train), "held_pairs": steps.HELD_PAIRS,
+            "checks": steps.CHECKS, "trained_problems": len(train), "held_pairs": steps.HELD_PAIRS,
             "checked": len(checked), "examples": {form: steps.line(47, 38, form) for form in steps.FORMS},
             "recorded": steps_recorded(), "runs": listed, "runs_total": total, "active": _steps(request).active()}
 

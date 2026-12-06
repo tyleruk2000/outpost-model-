@@ -53,7 +53,7 @@ def test_reading_what_a_model_wrote(written, expected):
 
 def test_a_short_run_trains_checks_and_counts_the_same_token_budget_for_every_form(monkeypatch):
     monkeypatch.setattr(steps, "CHECKED", 12)
-    monkeypatch.setattr(steps, "EVAL_EVERY", 10)
+    monkeypatch.setattr(steps, "CHECKS", 2)
     seen = []
     results = {form: steps.train_arm(form, 0, 20, progress=lambda step, curve: seen.append(step)) for form in steps.FORMS}
     assert seen.count(0) == 3 and seen.count(10) == 3 and seen.count(20) == 3

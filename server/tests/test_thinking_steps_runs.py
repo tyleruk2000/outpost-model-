@@ -12,7 +12,7 @@ from modellab.thinking import steps, steps_runs
 @pytest.fixture
 def quick(monkeypatch):
     monkeypatch.setattr(steps, "CHECKED", 6)
-    monkeypatch.setattr(steps, "EVAL_EVERY", 4)
+    monkeypatch.setattr(steps, "CHECKS", 2)
     monkeypatch.setattr(steps, "STEP_CHOICES", (8, 40))
 
 
