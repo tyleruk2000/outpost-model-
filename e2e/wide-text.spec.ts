@@ -307,3 +307,34 @@ test("keeps the embedding grading view within 390 px when text is wider", async 
   await check("grading view with a draft, the add form and the grade rule open");
   expect(wide).toEqual([]);
 });
+
+test("keeps a planned Hugging Face download and a private passage's agreement within 390 px when text is wider", async ({ page, request }) => {
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  // The plan comes from a fixture answer, so nothing reaches the Hub.
+  const sha = "a".repeat(64);
+  await page.route("**/api/downloads/hub/plan", route => route.fulfill({ json: {
+    dataset_id: "an-owner-with-a-long-name/a-dataset-with-a-much-longer-name-than-usual", renamed_from: null,
+    config: "a-long-configuration-name", split: "train", url: "https://huggingface.co/datasets/an-owner-with-a-long-name/a-dataset-with-a-much-longer-name-than-usual",
+    revision: "c0ffee00".repeat(5), licence: "cc-by-sa-4.0", licence_note: null, partial: true,
+    files: [{ url: "https://huggingface.co/x/0000.parquet", file_name: "a.parquet", bytes: 123_456_789, sha256: sha },
+      { url: "https://huggingface.co/x/0001.parquet", file_name: "b.parquet", bytes: 2_500, sha256: null }],
+    total_bytes: 123_459_289, cap_bytes: 20e9, fits: false, room: "Not enough free space on the download location: 123.5 MB is needed and 1.0 MB is free.",
+  } }));
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.goto("/downloads");
+  await page.getByRole("textbox", { name: "Hub dataset", exact: true }).fill("an-owner-with-a-long-name/a-dataset-with-a-much-longer-name-than-usual");
+  await page.getByRole("button", { name: "Plan the download", exact: true }).press("Enter");
+  await expect(page.getByRole("button", { name: "Start downloads", exact: true })).toBeDisabled();
+  await check("planned Hugging Face download");
+
+  const corpus = await gradingCorpus(request);
+  await page.goto(`/embeddings/${corpus.bundle_id}`);
+  await page.getByRole("button", { name: "Sources and passages", exact: true }).press("Enter");
+  const sources = page.getByRole("region", { name: "Sources and passages" });
+  await sources.getByRole("listitem").getByRole("button").first().press("Enter");
+  await expect(sources.getByRole("checkbox", { name: "Show this private corpus's passages in full on this screen.", exact: true })).toBeFocused();
+  await check("private passage agreement");
+  expect(wide).toEqual([]);
+});
