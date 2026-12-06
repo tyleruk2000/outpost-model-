@@ -151,7 +151,9 @@ class PreparationJobs:
         # Before anything reads or changes qwen-prepare-work; refused services
         # reconcile and sweep nothing.
         self._folder_fd, self._folder_identity = _take_folder_lock(worker.data_dir)
+        self._archive_unconfirmed = False
         self.reconcile()
+        self.archive_dead_queued()
 
     def _require_folder(self):
         """Still this process's lock, on the same file the path names."""
@@ -183,14 +185,32 @@ class PreparationJobs:
         except Exception:
             return None
 
+    def archive_dead_queued(self):
+        """At start, holding the folder lock: archive queued operations whose job
+        died (with an earlier process, or before taking its lease), so they stop
+        using the shared guard's entry budget. See qwen_archive.archive_dead_queued.
+        An unconfirmed move stops admission in this service."""
+        try:
+            return archive.archive_dead_queued(self.worker, live=lambda: live_operations(),
+                                               require_lock=self._require_folder)
+        except archive.ArchiveUnconfirmed:
+            self._archive_unconfirmed = True
+            return None
+        except Exception:
+            return None
+
     def submit(self, *, examples_id, examples_revision, confirm_private, operation_id):
         """Admit one preparation; returns its job once the thread has started."""
         _require(type(operation_id) is str and str(UUID(operation_id)) == operation_id)
         _require(type(confirm_private) is bool)
         with self._lock:
             _require(not self._closing)
+        if self._archive_unconfirmed:
+            raise RuntimeError('An own-example Qwen preparation archive move is unconfirmed. '
+                               'Stop the lab and check qwen-prepare-archive by hand.')
         self._require_folder()
         self.reconcile()
+
         job = PreparationJob(self, operation_id)
         with self._lock:
             _require(not self._closing and operation_id not in self.jobs and len(self.jobs) < MAX_JOBS)

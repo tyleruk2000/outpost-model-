@@ -203,7 +203,62 @@ def sweep(data_dir, *, live):
     return moved
 
 
+def archive_dead_queued(worker, *, live, require_lock):
+    """At job-service start: archive queued operations no job here owns.
+
+    Runs only while ``require_lock()`` confirms this process still holds the
+    job service's exclusive folder lock (``qwen_jobs.LOCK_NAME``), checked
+    before anything is read and again before each move; with it held no other
+    lab process uses qwen-prepare-work. ``live()`` names every operation a job
+    in this process may still run or settle (added before its operation is
+    published, removed only once its job has ended) and is read again after
+    each operation is seen, so an operation published meanwhile is never
+    taken. Like ``reconcile`` it runs under the worker's condition and only
+    when this process holds no heavy lease, queued run, staging folder or
+    admitted binding, so no lease is taken meanwhile.
+
+    A queued operation outside all of those has no live owner: its job died
+    with an earlier process, or failed before taking its lease. It never
+    launched anything (queued is exactly operation.json and queued.json). Each
+    one is archived by ``archive_operation`` under the same checks as before:
+    inspected as queued in place, scrubbed, inspected again, renamed
+    exclusively and checked after the move. Returns what was moved, or None
+    when this process holds work that rules it out. ArchiveUnconfirmed is
+    raised to the caller; anything else leaves that operation where it is.
+    """
+    require_lock()
+    with worker._changed:
+        if worker._busy():
+            return None
+        with admission._LOCK:
+            if admission._STAGING or any(item.binding.worker is worker for item in admission._ADMITTED.values()):
+                return None
+        work = Path(os.path.realpath(worker.data_dir)) / admission.ROOT_NAME
+        try:
+            names = sorted(os.listdir(work))
+        except FileNotFoundError:
+            return []
+        _require(len(names) <= admission.MAX_OPERATIONS + 64)
+        moved = []
+        for name in names:
+            if not _uuid(name) or name in live():
+                continue
+            try:
+                if admission.inspect_operation(work / name, _budget()) != 'queued':
+                    continue
+                require_lock()
+                if name in live():
+                    continue
+                moved.append((name, archive_operation(worker.data_dir, name, allow_queued=True)))
+            except ArchiveUnconfirmed:
+                raise
+            except (OSError, ValueError, KeyError):
+                continue
+        return moved
+
+
 # Crash reconciliation (review S3) ---------------------------------------------
+
 #
 # Three shapes can only be left by a crash and provably never had an owner,
 # because no claim was durable when they were made:
