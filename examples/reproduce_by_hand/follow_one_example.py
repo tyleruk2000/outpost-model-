@@ -26,6 +26,8 @@ start, width = int(sys.argv[4]), int(sys.argv[5])
 config, saved_weights, saved = load(data, run_id, step)
 if "optimiser" not in saved:
     raise SystemExit("A captured update needs a full checkpoint: it holds AdamW's running averages.")
+if config.get("dropout", 0.0):
+    raise SystemExit("This run uses dropout: the update zeroes randomly drawn numbers, which this program does not draw.")
 w = {name: value.clone().requires_grad_() for name, value in saved_weights.items()}
 stream = training_ids(data, config)
 inputs = list(stream[start:start + width])
@@ -35,6 +37,7 @@ first = inputs[0]
 print(f"stage 7, token-table row {first}, column 0:", w["tok_emb.weight"][first, 0].item())
 print("stage 8, plus position-table row 0, column 0:", (w["tok_emb.weight"][first, 0] + w["pos_emb.weight"][0, 0]).item())
 logits, seen = forward(w, config, inputs)
+print("stage 9, leaving block 1 at position 0, columns 0-15:", seen[0]["out"][0, :16].tolist())
 D = config["n_embd"] // config["n_head"]
 dot = seen[0]["dot"][0, 0, 0].item()
 print("stage 10, query 0 times key 0:", dot, " divided by sqrt", D, "=", dot / math.sqrt(D))

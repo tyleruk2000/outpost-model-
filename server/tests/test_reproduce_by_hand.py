@@ -126,10 +126,11 @@ def test_the_follow_program_prints_the_captured_update(trained_lab, run):
         assert status["error"] is None and time.monotonic() < deadline, status
         time.sleep(0.1)
     record = status["capture"]["record"]
-    st7, st8, dot, neuron, chance, loss, gradient, adamw, change, after = map(numbers, printed)
+    st7, st8, block, dot, neuron, chance, loss, gradient, adamw, change, after = map(numbers, printed)
     near = {"abs": 1e-5}
     assert st7[0] == record["embedding"]["token_values"][0]
     assert st8[0] == pytest.approx(record["forward"]["residual_in"][0], **near)
+    assert block == pytest.approx(record["forward"]["residual_out"], **near)
     assert dot[0] == pytest.approx(record["arithmetic"]["dot_products"][0], **near)
     assert dot[2] == pytest.approx(record["arithmetic"]["scaled_scores"][0], **near)
     target = record["prediction"]["target"]

@@ -33,10 +33,14 @@ def load(data: Path, run_id: str, step: int) -> tuple[dict, dict, dict]:
 
 
 def training_ids(data: Path, config: dict) -> array:
-    """Every token ID of the training split, as the run trained on it (unsigned 16-bit)."""
+    """Every token ID of the training split, as the run trained on it.
+
+    Each ID is an unsigned whole number of 2 bytes, or 4 bytes when the vocabulary has
+    more than 65,536 entries: the manifest's "dtype" says which.
+    """
     folder = data / "datasets" / config["dataset_id"] / "encoded" / config["tokeniser_id"]
     manifest = json.loads((folder / "manifest.json").read_text())
-    ids = array("H")
+    ids = array({"uint16": "H", "uint32": "I"}[manifest["tokeniser"]["dtype"]])
     for shard in manifest["splits"]["train"]["shards"]:
         ids.frombytes((folder / shard["file"]).read_bytes())
     return ids
@@ -65,5 +69,5 @@ def forward(w: dict, config: dict, ids: list[int]) -> tuple[torch.Tensor, list[d
         x = x + linear((pattern @ v).transpose(0, 1).reshape(T, C), block + "attn.proj")
         before = linear(norm(x, block + "ln_2"), block + "mlp.fc")  # (T, 4C): every neuron's linear result
         x = x + linear(F.gelu(before), block + "mlp.proj")
-        seen.append({"dot": dot, "pattern": pattern, "before_gelu": before})
+        seen.append({"dot": dot, "pattern": pattern, "before_gelu": before, "out": x})  # out: (T, C) leaving the block
     return norm(x, "ln_f") @ w["tok_emb.weight"].T, seen  # the output weights are the token table

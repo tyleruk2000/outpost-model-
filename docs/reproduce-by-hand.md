@@ -1,7 +1,8 @@
 # Reproduce the lab's numbers by hand
 
-Every number the lab shows comes from a calculation on files saved on your
-computer: the training text, the tokeniser and the model's weights. If you can
+Most numbers the lab shows come from a calculation on files saved on your
+computer: the training text, the tokeniser and the model's weights. (The rest,
+such as timings, measure one moment; the last section lists them.) If you can
 redo that calculation yourself, in a separate program, and get the same number,
 you know the screen is not making it up. You also learn exactly how the number
 was made, because you had to write each step.
@@ -50,8 +51,8 @@ the same.
 | Chosen token | Token 7 on the screen, "d" (position 6 when counting from 0, as the programs do) |
 
 Two habits make comparing easier. Some screens count layers, heads and tokens
-from 1; the programs count from 0, as the server does, and each panel says which
-it uses. Screens round: a program prints `0.6312` where the screen shows 63%.
+from 1; the programs count from 0, as the server does, so their numbers are one
+less. Screens round: a program prints `0.6312` where the screen shows 63%.
 
 ## Run a by-hand program
 
@@ -107,7 +108,7 @@ with the text drawn on the page.
 | Timeline, vocabulary map | `timeline_map` | Step 0 turned to match step 120: fit 0.98, the two axes show 21.1% of the spread |
 | Timeline, surprise and sample | `surprise`, `saved_sample` | As in Explore and the run page, at the timeline's step |
 | One step | `one_step` | From fresh weights with batch seed 1: loss 3.4158, gradient size 2.7081, loss after the update 3.2093 |
-| Learning path, neuron calculation \* | `neuron_calculation` | Layer 0, neuron 0 at "d": weighted sum 0.198465 plus bias 0.0201801 gives 0.218645; GELU gives 0.128244 |
+| Learning path, neuron calculation \* | `neuron_calculation` | Layer 0, neuron 0 at the prompt's last token, the "d" of "found" (position 16 counting from 0): weighted sum 0.198465 plus bias 0.0201801 gives 0.218645; GELU gives 0.128244 |
 
 All 20 kinds of program the server can write (`GET /api/snippets` lists them)
 ran and matched. The starred rows, 10 of them, were also read from the page.
@@ -130,12 +131,15 @@ file, the training token file and the prompt's IDs.
 
 `follow_one_example.py` takes the same passage (training text from token 0, 24
 inputs) and the same saved full checkpoint (step 90). It makes one update to a
-copy in memory, as **Capture one isolated update** does.
+copy in memory, as **Capture one isolated update** does. It refuses a run
+trained with dropout, because that update switches off randomly drawn numbers
+that the program does not draw.
 
 | Stage | Screen | Program |
 | --- | --- | --- |
 | 7. Look up a token vector | Row 6, feature 0: -0.13330581784248352 | -0.13330581784248352 |
 | 8. Add position information | -0.13330581784248352 + 0.004989625886082649 = -0.12831619381904602 | -0.12831619381904602 |
+| 9. Pass through model layers | Selected features leaving block 1 at the first position, starting -0.07295, -0.03374, -0.02481 (from the server's record of the capture) | -0.07294696, -0.03373701, -0.02480617 |
 | 10. Mix and transform | Query times key -9.08; divided by √16, -2.27; neuron 0: 0.457 before GELU, 0.309 after | -9.076, -2.269; 0.457, 0.309 |
 | 11 and 12. Scores and chances | Target "h", ID 15: score 3.06, chance 38.7% | 3.0570, 0.3872 |
 | 13. Prediction error | Position 1 loss 0.949 nats; batch mean 1.91 nats | 0.9488; 1.9149 |
@@ -144,10 +148,22 @@ copy in memory, as **Capture one isolated update** does.
 | 16. Numbers that changed | Largest change in the 8 cells: 0.00049484 | 0.00049484 |
 | 17. Same input again | Mean loss after the update 1.89; chance of "h" 41.1% | 1.8934; 0.4107 |
 
-Stages 1 to 6 name files and identities rather than calculate. Stage 5's inputs
-and targets are the training token file's IDs 0 to 23 and 1 to 24, which the
-program reads directly. Stage 18 writes new text with the saved weights; its
-numbers are reproduced by the `generate` program above.
+Stages 1 to 3 name files and identities rather than calculate. Stages 4 and 5
+show token IDs: the inputs and targets are the training token file's IDs 0 to 23
+and 1 to 24, which the program reads directly. Stage 6 shows the saved model's
+size: 28,480 stored adjustable numbers and 113,920 bytes for step 90. That is
+every saved tensor's number of values added up, leaving out `head.weight`
+because it is the token table again, then times 4 bytes, one 32-bit number each:
+
+```python
+import torch
+saved = torch.load("<lab data>/runs/<run id>/checkpoints/step_90.pt", map_location="cpu", weights_only=True)["model"]
+count = sum(tensor.numel() for name, tensor in saved.items() if name != "head.weight")
+print(count, 4 * count)  # 28480 113920
+```
+
+Stage 18 writes new text with the saved weights; the `generate` program does the same from a prompt, but this check did
+not compare it with stage 18.
 
 ## Coding laboratory
 
@@ -168,8 +184,10 @@ To check it yourself from the checkout root:
 ## Outpost recorder
 
 `recorder_exchange.py` reads one saved exchange: the `manifest.json` and the
-request and response files of a capture. On an authored capture, the screen and
-the program agreed on every number:
+request and response files of a capture. The check used an authored capture, the
+same one the lab's own recorder test writes: its response holds a reply line and a closing line
+with 65,536 spaces between them, which is why it is so large for a short
+reply. The screen and the program agreed on every number:
 
 | Screen | Value | Where the program gets it |
 | --- | --- | --- |
