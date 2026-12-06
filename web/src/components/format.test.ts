@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes } from "./format";
+import { formatBytes, formatLearningRate } from "./format";
 
 describe("formatBytes", () => {
   it("writes gigabytes to one decimal", () => {
@@ -31,5 +31,16 @@ describe("formatBytes", () => {
     // 999,999 bytes is 1,000 kB to the nearest kilobyte: written as 1.0 MB instead.
     expect(formatBytes(999_999)).toBe("1.0 MB");
     expect(formatBytes(9_999_999)).toBe("10 MB");
+  });
+});
+
+describe("formatLearningRate", () => {
+  it("writes a learning rate as a plain decimal, never with an exponent, to three significant figures", () => {
+    expect(formatLearningRate(6e-5)).toBe("0.00006");
+    expect(formatLearningRate(3e-4)).toBe("0.0003");
+    expect(formatLearningRate(6.6667e-4)).toBe("0.000667");
+    expect(formatLearningRate(0.003)).toBe("0.003");
+    expect(formatLearningRate(1e-7)).toBe("0.0000001");
+    expect(formatLearningRate(0)).toBe("0");
   });
 });

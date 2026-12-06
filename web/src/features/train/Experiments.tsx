@@ -129,7 +129,6 @@ function MeasuredResult({ measured, titleId }: { measured: Measured; titleId: st
       <h4 className="experiment__label" id={titleId}>
         What happened when this was run
       </h4>
-      <p>{measured.summary}</p>
       <div className="table-scroll">
         <table className="data-table experiment__numbers">
           <caption className="experiment__caption">
@@ -260,6 +259,9 @@ function ExperimentEntry({ entry, fields, datasetId, tokeniserId, tokenisers, bu
           {entry.title}
         </h3>
         <p className="experiment__question">{entry.question}</p>
+        {entry.measured && <p className="experiment__answer">
+          <span className="experiment__answer-label">When it was run: </span>{entry.measured.summary}
+        </p>}
       </div>
       <div className="experiment__actions">
         {needsVariant ? (
@@ -447,7 +449,7 @@ export function Experiments({ kind, datasets, notReady, tokenisers }: Experiment
         <ControlHelp {...datasetHelp.help} />
         {ready.length > 0 && <ControlHelp {...tokeniserHelp.help} />}
         <p className="field__help" id={`${pickerId}-dataset-help`}>Both runs practise on this dataset and use its same held-back text for comparison. Use the built-in sample to match the reference setup.</p>
-        <p className="field__help" id={`${pickerId}-tokeniser-help`}>The pairs start from the Tiny preset and read the pieces from this tokeniser. In the tokeniser comparison, choose a separate tokeniser for each run.</p>
+        <p className="field__help" id={`${pickerId}-tokeniser-help`}>The pairs start from the Tiny preset and read their tokens from this tokeniser. In the tokeniser comparison, choose a separate tokeniser for each run.</p>
         <p className="field__help">
           {ready.some((item) => item.type === "char")
             ? "The reference baseline uses a character tokeniser, so the shared picker starts with one when available."

@@ -17,9 +17,9 @@ const stages: FlowStep[] = [
   { label: "Save the starting weights", detail: "Step 0 · before any updates", visual: "save",
     why: "A checkpoint keeps the actual untrained model, including weights drawn at random." },
   { label: "Practise on training text", detail: "24 updates · one cycle at a time", visual: "adjust",
-    why: "Each update uses the next pieces in the text to work out how to adjust the weights." },
+    why: "Each update uses the next tokens in the text to work out how to adjust the weights." },
   { label: "Check what changed", detail: "Saved measurements at 0, 12 and 24", visual: "compare",
-    why: "Checking the same pieces of held-back text lets you see how well the practice carries over." },
+    why: "Checking the same stretch of held-back text lets you see how well the practice carries over." },
 ];
 
 interface SavedInputs {
@@ -116,7 +116,7 @@ function LessonInputs({ datasets, tokenisers, initial }: {
           data-explain="train.lesson.tokeniser" aria-describedby={`${tokeniserHelp.help.describedId} ${helpId}`}
           onChange={event => changeInputs({ ...choice, tokeniser_id: event.target.value })}>
           <option value="">Choose a tokeniser fitted on this dataset</option>
-          {matching.map(item => <option key={item.id} value={item.id}>{typeLabel(item.type)} · {item.vocab_size} pieces · {item.id}</option>)}
+          {matching.map(item => <option key={item.id} value={item.id}>{typeLabel(item.type)} · {item.vocab_size} tokens · {item.id}</option>)}
         </select>
       </label>
       <ControlHelp {...tokeniserHelp.help} />
@@ -166,14 +166,14 @@ export function TrainingLesson() {
 
   return <section aria-labelledby="training-lesson-prediction" className="training-lesson">
     <header className="training-lesson__intro">
-      <h2 id="training-lesson-prediction">Will 24 updates change the most likely next piece?</h2>
+      <h2 id="training-lesson-prediction">Will 24 updates change the most likely next token?</h2>
       <p>Pick a phrase from your dataset and make a prediction. Later you’ll give exactly the same text to two saved versions of the model and check what changed.</p>
       <p>A <strong>weight</strong> is a number the model uses to make its guesses. An <strong>update</strong> is one practice and correction cycle that adjusts weights.</p>
     </header>
     <LearningFlow label="What the run will do" steps={stages} />
     <div className="training-lesson__card">
       <h3>Choose what the model practises on</h3>
-      <p>A tokeniser gives each piece of text a number called an ID. The <Link to="/learn?lesson=text-and-tokenisation">tokeniser lesson</Link> keeps its practice example in memory. Training here needs a saved dataset and a saved tokeniser fitted on it.</p>
+      <p>A tokeniser cuts text into pieces called tokens and gives each token a number called an ID. The <Link to="/learn?lesson=text-and-tokenisation">tokeniser lesson</Link> keeps its practice example in memory. Training here needs a saved dataset and a saved tokeniser fitted on it.</p>
       {datasets.isError || tokenisers.isError ? <ErrorState error={error} retry={() => {
         if (datasets.isError) void datasets.refetch();
         if (tokenisers.isError) void tokenisers.refetch();
@@ -189,12 +189,12 @@ export function TrainingLesson() {
       <dl className="training-lesson__facts">
         <div><dt>Model</dt><dd>Tiny GPT · CPU</dd></div>
         <div><dt>Shape</dt><dd>2 layers · 2 heads · width 64</dd></div>
-        <div><dt>Practice</dt><dd>4 text windows per update · 64 input pieces per window</dd></div>
+        <div><dt>Practice</dt><dd>4 text windows per update · 64 input tokens per window</dd></div>
         <div><dt>Saved steps</dt><dd>0, 12 and 24</dd></div>
       </dl>
       <details>
         <summary>What happens in one update?</summary>
-        <p>The model guesses the next piece at each position. The actual next piece in the text gives it a known answer. It checks the guesses, then adjusts many weights.</p>
+        <p>The model guesses the next token at each position. The actual next token in the text gives it a known answer. It checks the guesses, then adjusts many weights.</p>
         <p><Link to={guideHref("docs/concepts/one-training-step.md")}>Follow one training update</Link> · <Link to={guideHref("docs/standard-tools.md")}>Read the standard tools guide</Link></p>
       </details>
     </div>

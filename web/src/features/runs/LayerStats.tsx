@@ -13,13 +13,53 @@ import { formatCount } from "../../components/format";
 import { Histogram } from "../../components/Histogram";
 import { LineChart, type ChartMarker } from "../../components/LineChart";
 
-/** Which part of the model a parameter belongs to, from its name (`model/gpt.py`). */
+/**
+ * Which part of the model a parameter belongs to, from its name (`model/gpt.py`).
+ * Blocks are counted from 1, as in the gradients-by-layer chart (`training/loop.py`)
+ * and Explore, though the raw names count from 0: `blocks.0` is block 1.
+ */
 export function partOf(name: string): string {
   const block = /^blocks\.(\d+)\./.exec(name);
-  if (block) return `Block ${block[1]}`;
+  if (block) return `Block ${Number(block[1]) + 1}`;
   if (name.startsWith("tok_emb") || name.startsWith("pos_emb")) return "Embeddings";
   if (name.startsWith("ln_f")) return "Final layer norm";
   return "Other";
+}
+
+const WIDTH = "one number for each number in a token's vector";
+const BLOCK_PARTS: Record<string, [string, string]> = {
+  "ln_1.weight": ["layer norm before attention", `its scale, ${WIDTH}`],
+  "ln_1.bias": ["layer norm before attention", `its shift, ${WIDTH}`],
+  "attn.qkv.weight": ["attention", "the matrix that makes each position's query, key and value, all three in one"],
+  "attn.qkv.bias": ["attention", "the numbers added after the query, key and value matrix"],
+  "attn.proj.weight": ["attention", "the matrix that mixes the heads' joined results into one vector per position"],
+  "attn.proj.bias": ["attention", "the numbers added after the heads' results are mixed"],
+  "ln_2.weight": ["layer norm before the feed-forward network", `its scale, ${WIDTH}`],
+  "ln_2.bias": ["layer norm before the feed-forward network", `its shift, ${WIDTH}`],
+  "mlp.fc.weight": ["feed-forward network (MLP)", "its first layer, which widens each vector to four times the width"],
+  "mlp.fc.bias": ["feed-forward network (MLP)", "the numbers added after its first layer, which widens each vector to four times the width"],
+  "mlp.proj.weight": ["feed-forward network (MLP)", "its second layer, which brings each vector back to the model's width"],
+  "mlp.proj.bias": ["feed-forward network (MLP)", "the numbers added after its second layer"],
+};
+const WHOLE_MODEL: Record<string, string> = {
+  "tok_emb.weight": "the token embedding table: one row of numbers per vocabulary entry (with tied weights, also the output layer)",
+  "pos_emb.weight": "the position embedding table: one row of numbers per place in the window",
+  "head.weight": "the output layer: turns each position's vector into one score per vocabulary entry",
+  "ln_f.weight": `the final layer norm's scale, ${WIDTH}`,
+  "ln_f.bias": `the final layer norm's shift, ${WIDTH}`,
+};
+
+/**
+ * A raw parameter name of the hand-written GPT in plain words, from the modules that
+ * make it in `server/modellab/model/gpt.py` (`GPT`, `Block`, `CausalSelfAttention`,
+ * `MLP`); null for a name it does not know, such as another model's.
+ */
+export function parameterGloss(name: string): string | null {
+  const whole = WHOLE_MODEL[name];
+  if (whole) return whole;
+  const block = /^blocks\.(\d+)\.(.+)$/.exec(name);
+  const part = block ? BLOCK_PARTS[block[2] as string] : undefined;
+  return block && part ? `block ${Number(block[1]) + 1}, ${part[0]}: ${part[1]}` : null;
 }
 
 function groupByPart(names: string[]): [string, string[]][] {
@@ -144,6 +184,8 @@ export const LayerStats = memo(function LayerStats({ evals, selectedMarkers, sel
         </div>}
         </Explained>
       </div>
+      {parameterGloss(name) && <p className="run-chart__note layers__gloss-line" data-testid="parameter-gloss">
+        <code>{name}</code>: {parameterGloss(name)}.</p>}
       {selection && <p className="run-chart__note">This is the same step as the Loss selection. Try another recorded step with the same parameter to see what moved.</p>}
       <p className="run-chart__note">These charts show <code>{name}</code> when each evaluation was recorded.
         The gradient is from the preceding training update, after any clipping. Evaluation leaves it unchanged.</p>
@@ -199,6 +241,7 @@ function LayerTable({ layers, chosen, step, onChoose }: { layers: LayerStat[]; c
                 <button type="button" className="layers__choose" data-no-explain="selection" aria-pressed={layer.name === chosen} onClick={() => onChoose(layer.name)}>
                   {layer.name}
                 </button>
+                {parameterGloss(layer.name) && <span className="layers__gloss">{parameterGloss(layer.name)}</span>}
               </th>
               <td className="data-table__num">
                 <span className="layers__bar" aria-hidden="true">

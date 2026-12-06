@@ -216,10 +216,45 @@ export function OneStep() {
         ) : isActive(runInfo) ? (
           <p className="note">This run is training. One step reads the checkpoints it has saved so far into a copy in memory, and does not touch the run.</p>
         ) : null}
+        {offered && !runInfo.archived ? <StepIntro run={runInfo} /> : null}
         {offered && !runInfo.archived ? <Controls run={runInfo} request={request} go={go} /> : null}
         {body}
       </div>
     </Page>
+  );
+}
+
+/**
+ * What one training step is, in four boxes, with this run's own batch and window sizes,
+ * before any control: the loop in `server/modellab/training/loop.py` (`get_batch`,
+ * `compute_gradients`, `update_weights`), which the stages below take apart.
+ */
+function StepIntro({ run }: { run: RunInfo }) {
+  const heading = useId();
+  const { batch_size: batch, block_size: window, grad_clip: clip } = run.config;
+  const sized = typeof batch === "number" && typeof window === "number";
+  const steps = run.total_steps ?? run.config.steps;
+  const parts: [string, string][] = [
+    ["Batch", sized
+      ? `Take ${formatCount(batch)} windows of ${formatCount(window)} tokens from the training text.`
+      : "Take a batch of windows from the training text."],
+    ["Forward", "The model guesses each next token; the loss measures how wrong it was."],
+    ["Backward", "Every weight gets a gradient: which way, and how strongly, to move to lower the loss."],
+    ["Update", "AdamW moves every weight a small step, steered by its gradients so far; the learning rate sets how far."
+      + (typeof clip === "number" && clip > 0 ? ` If the gradients' total size is over ${clip}, they are all scaled down together to about ${clip} first.` : "")],
+  ];
+  return (
+    <section className="step-intro" aria-labelledby={heading}>
+      <h2 id={heading} className="step-intro__title">What one training step does</h2>
+      <ol className="step-intro__flow">
+        {parts.map(([name, text]) => (
+          <li key={name} className="step-intro__part"><strong>{name}</strong><span>{text}</span></li>
+        ))}
+      </ol>
+      {typeof steps === "number" && <p className="step-intro__note">
+        Training is this loop, repeated. This run is set to repeat it {formatCount(steps)} times. Below, take one of its steps apart with its real numbers.
+      </p>}
+    </section>
   );
 }
 

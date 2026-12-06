@@ -61,7 +61,7 @@ export function Estimate({ shape, vocabSize, estimate, error, device, autoNote =
         </p>
         <p className="estimate__line">
           These are adjustable numbers inside the model, such as weights and biases. Training changes them as the model practises
-          guessing the next piece of text. <Link to={guideHref("docs/concepts/parameters.md")}>What are parameters?</Link>
+          guessing the next token. <Link to={guideHref("docs/concepts/parameters.md")}>What are parameters?</Link>
         </p>
         <p className="estimate__line">
           {shape.n_layer} {shape.n_layer === 1 ? "layer" : "layers"} of width {shape.n_embd}, a vocabulary of {formatCount(vocabSize)} tokens,

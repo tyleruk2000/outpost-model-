@@ -587,7 +587,7 @@
   "train.gpt.use_position": {
    "kind": "setting",
    "label": "No position embeddings",
-   "short": "Removes the table of position vectors, so each token enters the model as its embedding alone.",
+   "short": "Removes the table that tells the model where in the window each token sits, so each token goes in as its own vector alone.",
    "choices": [
     [
      "Keep positions",
@@ -614,7 +614,7 @@
   "train.gpt.use_causal_mask": {
    "kind": "setting",
    "label": "No causal mask",
-   "short": "Removes the mask that stops each position attending to later tokens.",
+   "short": "Lets each position see the tokens after it during training, including the very token it has to predict.",
    "choices": [
     [
      "Keep causal mask",
@@ -641,7 +641,7 @@
   "train.gpt.use_residual": {
    "kind": "setting",
    "label": "No residual connections",
-   "short": "Makes each layer's output replace the residual stream instead of being added to it.",
+   "short": "Makes each layer's result replace what came into it, instead of being added on top, so earlier information reaches later layers only through every calculation.",
    "choices": [
     [
      "Keep residual connections",
@@ -668,7 +668,7 @@
   "train.gpt.use_layer_norm": {
    "kind": "setting",
    "label": "No layer norm",
-   "short": "Removes all the layer norms: the two in each block and the final one.",
+   "short": "Removes the steps that re-centre and rescale each token's numbers before each layer: two in each block and one at the end.",
    "choices": [
     [
      "Keep layer norm",
@@ -695,7 +695,7 @@
   "train.gpt.use_mlp": {
    "kind": "setting",
    "label": "No MLP",
-   "short": "Builds every block with attention alone, without its feed-forward layer.",
+   "short": "Builds every block with attention alone, leaving out the small network that then works on each token's vector by itself.",
    "choices": [
     [
      "Keep feed-forward layers",
@@ -722,7 +722,7 @@
   "train.gpt.tie_weights": {
    "kind": "setting",
    "label": "No weight tying",
-   "short": "Gives the output projection its own weights instead of reusing the token embedding table.",
+   "short": "Gives the output layer, which scores every possible next token, its own table instead of reusing the token embedding table.",
    "choices": [
     [
      "Keep shared weights",

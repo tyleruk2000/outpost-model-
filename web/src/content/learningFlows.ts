@@ -17,7 +17,7 @@ export const learningFlows = {
     step("layers", "Model input", "Pass the sequence of IDs on", "Keeping the order lets the model use what came before each piece."),
   ],
   train: [
-    step("text", "Examples", "Read a group of token sequences", "Examples supply both starting text and the correct next piece."),
+    step("text", "Examples", "Read a group of token sequences", "Examples supply both starting text and the correct next token."),
     step("scores", "Prediction", "Score possible next tokens", "The model must make a guess before you can measure its error."),
     step("compare", "Measure error", "Check the actual next token", "The penalty tells training how poorly the guesses matched the examples."),
     step("adjust", "Update weights", "Adjust numbers, then repeat", "Changing these numbers is how the model learns from its mistakes."),
@@ -71,7 +71,7 @@ export const learningFlows = {
 export const introductions: Partial<Record<LearningTopic, string>> = {
   datasets: "A dataset is a collection of text. Your model practises on one part. You keep another part back to check its guesses on text it hasn’t practised on.",
   tokenisers: "A tokeniser cuts text into pieces called tokens and gives each piece a number, its ID. The model uses each ID to look up the numbers that represent the piece.",
-  train: "During training the model practises guessing the next piece of text. It checks what really followed, then adjusts the numbers that shape its guesses.",
+  train: "During training the model practises guessing the next token, the next piece of text. It checks what really followed, then adjusts the numbers that shape its guesses.",
   runs: "A run is one training experiment. Open its record to compare guesses on practice text with guesses on text you kept back.",
   explore: "A checkpoint is a saved copy of the model. Give it some starting text, called a prompt, to see which pieces it thinks might come next.",
   chat: "Chat uses a saved model to write a reply one piece, or token, at a time. Each new piece becomes part of what the model reads for its next guess.",

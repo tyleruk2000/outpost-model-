@@ -1,6 +1,8 @@
+import { render, screen } from "@testing-library/react";
+import { createElement } from "react";
 import { describe, expect, it } from "vitest";
-import type { RunEvalRow } from "../../api/types";
-import { chartLossReading, latestSavedEvaluation, lossVerdict } from "./RunCharts";
+import type { RunEvalRow, RunStepRow } from "../../api/types";
+import { chartLossReading, LearningRateChart, latestSavedEvaluation, lossVerdict } from "./RunCharts";
 
 function evalRow(step: number, train: number, val: number): RunEvalRow {
   return { type: "run.eval", run_id: "r", step, train_loss: train, val_loss: val, sample: "", layers: [] };
@@ -53,5 +55,13 @@ describe("reading the selected evaluation", () => {
     expect(selectedLossReading(rows, 20)).toContain("0.250 nats per token below");
     expect(selectedLossReading(rows, 15)).toContain("No evaluation was recorded at step 15");
     expect(selectedLossReading(rows, undefined)).toContain("Choose a recorded evaluation");
+  });
+});
+
+describe("LearningRateChart", () => {
+  it("writes the rate as a plain decimal, as the Train schedule does", () => {
+    const steps = [1, 2].map(step => ({ type: "run.step", run_id: "r", step, loss: 3, lr: step === 1 ? 6e-5 : 3e-4, grad_norm: 1, tokens_per_s: 1 }) as RunStepRow);
+    render(createElement(LearningRateChart, { steps }));
+    expect(screen.getByRole("list", { name: "Latest values" })).toHaveTextContent("Learning rate 0.0003 at step 2");
   });
 });

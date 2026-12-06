@@ -1,13 +1,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { LineChart } from "../../components/LineChart";
-import { formatCount } from "../../components/format";
+import { formatCount, formatLearningRate as lr } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { VisualReading } from "../../components/VisualReading";
 import { schedulePreviewQuery, type SchedulePreview } from "./queries";
-
-const rate = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3 });
-const lr = (value: number) => value !== 0 && Math.abs(value) < 1e-3 ? value.toExponential(2) : rate.format(value);
 
 /** What is worth noticing in this schedule, read from the points the server returned. */
 export function scheduleNotes(preview: SchedulePreview, learningRate: number, warmupSteps: number, steps: number): string[] {
