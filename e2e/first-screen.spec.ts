@@ -55,6 +55,26 @@ test("the run page's loss chart starts in the first screen on a phone", async ({
   }
 });
 
+// The run page at 1440 x 900: the selected step's links, "Open model diagram" among them, are
+// in the first screen, and so is the top of the loss chart. Light and dark.
+test("the run page's model diagram link and loss chart are in the first screen at 1440 px", async ({ page, request }) => {
+  const run = await smallRun(request);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const theme of ["light", "dark"] as const) {
+    await page.goto(`/runs/${run.id}`);
+    await page.evaluate(theme => localStorage.setItem("modellab.theme", theme), theme);
+    await page.reload();
+    const diagram = page.getByRole("link", { name: /^Open model diagram at step \d+$/ });
+    await expect(diagram).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const box = (await diagram.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(900);
+    const loss = page.getByRole("heading", { name: "Loss", exact: true });
+    const chart = page.locator("div.run-chart").filter({ has: loss }).locator("svg.chart__svg").first();
+    expect((await chart.boundingBox())!.y + 40).toBeLessThanOrEqual(900);
+  }
+});
+
 // Explore at 1440 x 900: the first panel (Next-token odds) shows its bars in the first
 // screen; the step's lesson follows the panels and is still on the page.
 test("Explore's odds bars start in the first screen at 1440 px", async ({ page, request }) => {

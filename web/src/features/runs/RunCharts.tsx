@@ -17,6 +17,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { guideHref } from "../guides/guideSlugs";
 import { microscopeSearch, type MicroscopeRoute } from "../microscope/paths";
 import { formatLoss } from "./queries";
+import { useNarrowScreen } from "./useNarrowScreen";
 
 export type EvaluationSelection = {
   step: number | undefined;
@@ -162,6 +163,9 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
   ], [checkpoints, linked, savedSteps]);
   const activeMarkers = useMemo(() => step === undefined ? selectedMarkers
     : [...(selectedMarkers ?? []), { x: step, label: "Selected step" }], [step, selectedMarkers]);
+  // On a wide screen the selected step's links come before the chart, so "Open model diagram" is in the
+  // first screen at 1440 x 900; on a phone they follow it, so the chart's top stays in the first screen.
+  const narrow = useNarrowScreen(NO_FOCUS_TO_KEEP);
   const select = selection?.select ?? (reproduceRunId ? (value: number) => setSelection({ run: reproduceRunId, step: value }) : undefined);
   const baseline = vocabSize ? Math.log(vocabSize) : null;
   const references = useMemo(() => (baseline === null ? [] : [{ y: baseline, label: `ln ${vocabSize} = ${baseline.toFixed(2)}` }]), [baseline, vocabSize]);
@@ -251,8 +255,7 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
         </Explained>
       </div>
       {foldDetail ? <>
-        {chart}
-        {selectedNotes}
+        {narrow ? <>{chart}{selectedNotes}</> : <>{selectedNotes}{chart}</>}
         {verdictLine}
         <details className="run-chart__more">
           <summary>Read this chart: what its lines mean, every recorded evaluation, and a Python check</summary>
@@ -274,6 +277,8 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
     </div>
   );
 });
+
+const NO_FOCUS_TO_KEEP = () => undefined;
 
 const NOTHING_EVALUATED = "Reproducing a point needs its saved weights. No evaluation here has a checkpoint or snapshot yet.";
 
