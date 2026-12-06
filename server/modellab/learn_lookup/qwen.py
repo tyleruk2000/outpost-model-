@@ -27,6 +27,12 @@ from . import arms, lesson
 # Records of this kind carry this model name; the small models' records carry none.
 MODEL = "qwen3-0.6b"
 MAX_NEW_TOKENS = 32
+# The adapter recipe the child trains with (examples/standard_tools/chat_notes/notes.py
+# RECIPE), stated here so the screen can say it before any run. A child that opens with
+# any other recipe is refused.
+ADAPTER_RECIPE = {"version": "qwen-notes-lora-v1", "r": 8, "lora_alpha": 16, "lora_dropout": 0.0,
+                  "target_modules": ["q_proj", "v_proj"], "updates": 60, "learning_rate": 2e-4, "weight_decay": 0.0,
+                  "clip_norm": 1.0, "separator": "\n\n", "cpu_threads": 4}
 ARMS = {
     "qwen_base": {"title": "B. Qwen3-0.6B alone", "weights": "the float base, unchanged", "notes_in": "nowhere"},
     "qwen_trained": {"title": "C. Qwen3-0.6B with an adapter trained on the notes",
@@ -64,6 +70,8 @@ def compare(native, recipe: arms.Recipe, *, check_stop: Callable[[], None], stag
 
     stage("opening")
     opened = chat_results.notes_opened(native.command("open", {}))
+    if opened["recipe"] != ADAPTER_RECIPE:
+        raise ValueError("notes child recipe differs from the one the lesson states")
     updates = opened["recipe"]["updates"]
 
     def ask_all(arm, snapshot, *, retrieve=False, adapter=None, name=None):
@@ -169,4 +177,4 @@ def status(data_dir, chat_runs) -> dict:
             reason = error.message
     runnable = present and assets == "ready" and tools == "ready"
     return {"bundle_present": present, "revision": ASSET_REVISION, "assets": assets, "training_tools": tools,
-            "runnable": runnable, "reason": reason}
+            "runnable": runnable, "reason": reason, "recipe": ADAPTER_RECIPE, "max_new_tokens": MAX_NEW_TOKENS}

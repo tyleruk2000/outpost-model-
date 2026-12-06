@@ -16,7 +16,7 @@ from modellab.tuning.chat_assets import COLLECTION
 from modellab.tuning.chat_lesson_contract import ASSET_REVISION
 
 HEX = "a" * 64
-RECIPE = {"version": "qwen-notes-lora-v1", "updates": 3, "cpu_threads": 4}
+RECIPE = qwen.ADAPTER_RECIPE
 
 
 class FakeNative:
@@ -38,7 +38,7 @@ class FakeNative:
         if command == "learn":
             self.learned = list(payload["notes"])
             return {"recipe": RECIPE, "seed": payload["seed"], "tokens_seen": 99, "wall_ms": 5.0,
-                    "losses": [{"step": n, "loss": 3.0 / n, "grad_norm": 1.0} for n in range(1, 4)],
+                    "losses": [{"step": n, "loss": 3.0 / n, "grad_norm": 1.0} for n in range(1, RECIPE["updates"] + 1)],
                     "adapter": {"digest": format(len(self.calls), "064x"), "tensors": 4, "elements": 10, "float32_bytes": 40}}
         if command == "answer":
             text = payload["text"]
@@ -248,3 +248,23 @@ def test_a_saved_qwen_record_is_deleted_through_the_shared_preview(lab, monkeypa
     assert [item["path"] for item in preview["items"]] == [f"knowledge_bases/learn_lookup/{run_id}.json"]
     assert lab.client.post(f"/api/deletions/learn-lookup-run/{run_id}", json={"token": preview["token"]}).status_code == 200
     assert lab.client.get("/api/learn-lookup").json()["qwen"]["runs"] == []
+
+
+def test_a_child_with_another_recipe_is_refused_before_any_answer():
+    class Other(FakeNative):
+        def command(self, command, payload):
+            reply = super().command(command, payload)
+            return {**reply, "recipe": {**RECIPE, "updates": 61}} if command == "open" else reply
+    native = Other()
+    with pytest.raises(ValueError, match="recipe"):
+        run(native)
+    assert [command for command, _ in native.calls] == ["open"]
+
+
+def test_the_stated_recipe_is_the_childs(monkeypatch):
+    import ast
+    from pathlib import Path
+    source = (Path(__file__).resolve().parents[2] / "examples/standard_tools/chat_notes/notes.py").read_text()
+    tree = ast.parse(source)
+    value = next(node.value for node in tree.body if isinstance(node, ast.Assign) and node.targets[0].id == "RECIPE")
+    assert ast.literal_eval(value) == qwen.ADAPTER_RECIPE
