@@ -1,0 +1,12 @@
+[project]
+name = "model-lab-classic-models"
+version = "0.1.0"
+description = "Check the lab's hand-written classic models against scikit-learn on the same tables"
+requires-python = ">=3.13"
+dependencies = [
+    "numpy>=2",
+    "scikit-learn==1.9.1",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0"]

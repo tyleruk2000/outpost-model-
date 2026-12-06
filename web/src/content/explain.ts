@@ -28,6 +28,7 @@ export interface ExplainEntry {
 const START = ["network_access", "lab_overview", "application_stack", "engineering_patterns", "resources", "the_model", "datasets", "datasets_sources", "downloads", "storage", "storage_speed", "data_formats", "training_on_your_own_writing", "parquet", "hub_datasets", "tokens_char", "tokens_word", "tokens_bpe", "tokens_bpe_encode"] as const;
 const TRAINING = [
   "ngram_fit", "ngram_probability", "ngram_score",
+  "classic_table", "classic_logistic", "classic_tree", "classic_boosting", "classic_compare", "classic_kmeans", "classic_linear",
   "training_loop",
   "loss",
   "learning_rate",

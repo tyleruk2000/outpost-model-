@@ -15,7 +15,7 @@ const READER_SLUGS = new Set([...READER_PATHS].map(guideSlug));
 const SCREEN_PATHS = [
   "/", ...navItems.map(item => item.path),
   "/knowledge/changed-note", "/knowledge/thinking", "/agents/team", "/learn/follow",
-  "/ngram", "/ngram/:modelId",
+  "/ngram", "/ngram/:modelId", "/classic", "/classic/:view",
   "/embeddings/inspect", "/embeddings/evaluate", "/embeddings/:bundleId",
   "/datasets/:id", "/tokenisers/:id", "/train/lesson", "/train/experiments", "/train/fine-tune", "/train/chat-tuning",
   "/runs/compare", "/runs/:id", "/runs/:id/one-step", "/runs/:id/timeline",

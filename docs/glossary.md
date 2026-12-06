@@ -2654,3 +2654,55 @@ each column of weights contributes to one output coordinate and can have its
 own quantisation scale. PyTorch stores the corresponding linear weights with
 output dimensions as rows; the storage orientation must be labelled when
 inspecting either format.
+
+### Feature (features, feature column)
+
+One column of numbers describing each example in a table, such as "characters in the previous piece". A model learns how the features relate to the target. See [classic models](concepts/classic-models.md#the-table).
+
+### Supervised learning
+
+Learning from examples whose answers are known: each row of a table has its features and its target, and the model is fitted to predict the target from the features. See [classic models](concepts/classic-models.md). Source: [scikit-learn user guide, supervised learning](https://scikit-learn.org/stable/supervised_learning.html).
+
+### Logistic regression
+
+A model for a yes-or-no answer: it adds up one weight times each feature, plus a bias, and turns that score into a chance with the sigmoid. Despite its name it is used for classification. See [classic models](concepts/classic-models.md#logistic-regression). Source: [scikit-learn user guide, linear models](https://scikit-learn.org/stable/modules/linear_model.html).
+
+### Sigmoid (logistic function)
+
+The function 1 ÷ (1 + e^(−score)), which turns any number into a chance between 0 and 1: 0 gives 50%. See [classic models](concepts/classic-models.md#logistic-regression).
+
+### Standardisation (standardised, standardise)
+
+Subtracting a column's mean and dividing by its spread (standard deviation), so every column sits on the same scale and its weight can be compared with the others. See [classic models](concepts/classic-models.md#logistic-regression).
+
+### Log loss (binary cross-entropy)
+
+For a yes-or-no answer: minus the natural log of the chance the model gave the answer that actually happened, averaged over the rows, in nats. It is cross-entropy with only two outcomes. See [classic models](concepts/classic-models.md#comparing-them).
+
+### Decision tree (CART)
+
+A model that asks a yes-or-no question about one feature, then another on each side, until it reaches a leaf that gives the answer. The lab grows it greedily, keeping at each box the cut that most lowers the log loss, as CART does with the entropy criterion. See [classic models](concepts/classic-models.md#decision-trees). Source: [scikit-learn user guide, decision trees](https://scikit-learn.org/stable/modules/tree.html).
+
+### Leaf (decision tree)
+
+A last box of a decision tree, which asks no more questions. A classification leaf answers with the share of its training rows that were yes; a boosting tree's leaf holds a number added to the score. See [classic models](concepts/classic-models.md#decision-trees).
+
+### Gradient boosting (gradient-boosted trees, GBDT)
+
+Adding small trees one at a time, each fitted to how wrong the current scores still are (the negative gradient of the loss), with each tree's answer shrunk by a learning rate before it is added. Libraries such as XGBoost and scikit-learn's histogram-based estimators are fast versions. See [classic models](concepts/classic-models.md#gradient-boosting). Source: [scikit-learn user guide, ensembles](https://scikit-learn.org/stable/modules/ensemble.html); Chen and Guestrin, [XGBoost: A Scalable Tree Boosting System](https://arxiv.org/abs/1603.02754) (2016).
+
+### K-means clustering (k-means, Lloyd's algorithm)
+
+Grouping rows into k clusters with no answers to learn from: give each row to its nearest centre, move each centre to the mean of its rows, and repeat until nothing changes. See [classic models](concepts/classic-models.md#k-means-clustering). Source: [scikit-learn user guide, clustering](https://scikit-learn.org/stable/modules/clustering.html).
+
+### Inertia (k-means)
+
+The sum of squared distances from each row to its cluster's centre. k-means lowers it round by round. The best possible inertia falls as k grows, so it alone cannot choose k, though one run with more clusters can settle higher than one with fewer. See [classic models](concepts/classic-models.md#k-means-clustering).
+
+### Linear regression
+
+Predicting a number as a bias plus one weight times each feature: a straight line, or a flat surface with more features. See [classic models](concepts/classic-models.md#linear-regression-on-run-timings).
+
+### Least squares (ordinary least squares, OLS)
+
+Choosing a linear regression's bias and weights to make the sum of squared misses as small as possible; they solve the normal equations XᵀX w = Xᵀy. See [classic models](concepts/classic-models.md#linear-regression-on-run-timings). Source: [scikit-learn user guide, linear models](https://scikit-learn.org/stable/modules/linear_model.html).

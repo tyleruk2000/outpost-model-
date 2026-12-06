@@ -163,6 +163,7 @@ export function LearningPath() {
       </nav>
     </article>
     <Link to="/ngram">Open the N-gram lab and predict by counting</Link>
+    <Link to="/classic">Compare models that are not neural networks on your own text</Link>
     <Link to={guideHref("docs/learning-path.md", lesson.id)}>Read this lesson in the learning path guide</Link>
   </Page>;
 }

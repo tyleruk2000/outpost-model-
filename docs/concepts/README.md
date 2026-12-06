@@ -24,9 +24,10 @@ commonly have.
 | 14 | [Surprise](surprise.md) | Read the probability the model gave each actual next token. | Explore → Surprise | `inspect/surprise.py` |
 | 15 | [GPU infrastructure](gpu-infrastructure.md) | Relate arrays and processor work to memory, bandwidth and timing. | Runs → Hardware and Where the time goes | `hardware.py`, `training/timing.py` |
 | 16 | [Thinking models](thinking-models.md) | Text a model writes before its answer: switched on and off, counted and timed. | Knowledge-base lab → Thinking on and off | `thinking/runs.py`, `thinking/template.py` |
-| 17 | [Agents](agents.md) | A model in a loop with tools: patterns, failures, the context of each call, a planner, workers and a judge. | Agents lab | `agents/runner.py`, `agents/tools.py`, `agents/team.py` |
 | 17 | [Context and model comparison](context-and-comparison.md) | What Outpost puts in a model's context, counted per part; the same request replayed to other local models. | Outpost recorder → What was in the context; Compare models | `outpost_chat/context.py`, `outpost_chat/replay.py` |
 | 18 | [One training format](one-training-format.md) | Every source becomes rows of the same six columns before training. | Datasets → One format for every source | `datasets/extract.py`, `datasets/formats.py`, `datasets/one_format.py` |
+| 19 | [Agents](agents.md) | A model in a loop with tools: patterns, failures, the context of each call, a planner, workers and a judge. | Agents lab | `agents/runner.py`, `agents/tools.py`, `agents/team.py` |
+| 20 | [Classic models](classic-models.md) | Logistic regression, decision trees, gradient boosting, k-means and least squares on your own data, beside the count model and a GPT. | Classic models | `classic/table.py`, `classic/tree.py`, `classic/boosting.py` |
 
 Paths are under `server/modellab/`. The app itself carries shorter versions of the same
 explanations, in each screen's "What you are looking at" panel, with the code beside

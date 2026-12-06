@@ -22,6 +22,64 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
     body: "Cover one held-back token. Give the model only preceding tokens, look up its chance for the covered token and record the negative natural logarithm of that chance. Repeat for each target and average the losses. A low probability for the observed token incurs a larger loss.",
     excerpt: "ngram_score",
   },
+  classic_table: {
+    title: "From a stream of IDs to a table",
+    body: [
+      "A table has one row per example and one column per measured fact, plus the answer. Here an example is a position in the text, and the answer is whether the next piece starts a word: its text begins with a space, tab or new line.",
+      "The five columns look only at the pieces **before** the position: how many pieces since the last word start (up to 20), the previous piece's length in characters, and whether it starts a word, ends in a letter or ends in punctuation. A model that could see the next piece would be cheating, and its held-back score would mean nothing.",
+      "Token IDs themselves are not used as numbers: an ID is a name, and a weight times a name is meaningless.",
+    ].join("\n\n"),
+    excerpt: "classic_table",
+  },
+  classic_logistic: {
+    title: "Weights, a score and a chance",
+    body: [
+      "For one row: score = bias + Σ weight × standardised value. The chance of yes is 1 ÷ (1 + e^(−score)), so a score of 0 is 50%, a large positive score is near 100% and a large negative one near 0%.",
+      "The log loss of a row is −ln(the chance given to the actual answer). Its gradient with respect to the score is simply chance − answer, so each step changes every weight by −learning rate × the average of (chance − answer) × that column's standardised value.",
+      "Try a count model fitted on a byte-pair tokeniser: the previous piece's length then varies and gets a weight; with a character tokeniser every piece is one character long, the column never varies, and its weight stays 0.",
+    ].join("\n\n"),
+    excerpt: "classic_logistic",
+  },
+  classic_tree: {
+    title: "Choosing each question",
+    body: [
+      "At a box with n rows, p of them yes, predicting the share p ÷ n costs n × H nats of log loss in total, with H = −(s ln s + (1 − s) ln(1 − s)) and s = p ÷ n. Every cut of every column splits the box in two; the tree keeps the cut whose two sides together cost least, if that is less than before.",
+      "A deeper tree fits the training rows more closely. Watch the held-back log loss as you change the depth: when it stops improving, the extra questions are learning accidents of the training text.",
+    ].join("\n\n"),
+    excerpt: "classic_tree",
+  },
+  classic_boosting: {
+    title: "Each tree fixes what is still wrong",
+    body: [
+      "Boosting keeps a score per row. Round by round: turn scores into chances, compute answer − chance for every row (how wrong it is, and in which direction), grow a small regression tree that groups rows with similar misses, and add a shrunken leaf number to each row's score.",
+      "The leaf number Σ(answer − chance) ÷ Σ chance × (1 − chance) is one Newton step: the gradient divided by the curvature of the log loss. Shrinking it by the learning rate means many small corrections instead of a few large ones.",
+    ].join("\n\n"),
+    excerpt: "classic_boosting",
+  },
+  classic_compare: {
+    title: "A fair comparison",
+    body: [
+      "Every model is scored on the same held-back positions, with the same answers and the same log loss, so the numbers can be compared. The classic models see five numbers about the preceding pieces; the count model sees the last one or two pieces by ID; the GPT sees up to its whole context by ID.",
+      "The count model and the GPT were trained to predict the next piece out of the whole vocabulary, not this yes-or-no question. Adding up the chances they give every word-start piece turns their prediction into an answer to it, without retraining them.",
+    ].join("\n\n"),
+    excerpt: "classic_ngram_word_start",
+  },
+  classic_kmeans: {
+    title: "Assign, move, repeat",
+    body: [
+      "Start: k centres chosen among the rows, the first at random (seed 0) and each next with chance in proportion to its squared distance from the centres so far. Then repeat: give every row to its nearest centre, move every centre to the mean of its rows. Stop when no row changes centre.",
+      "Inertia, the sum of squared distances to the centres, can only go down from one round to the next, so the loop always ends; but it ends at a local best that depends on the start.",
+    ].join("\n\n"),
+    excerpt: "classic_kmeans",
+  },
+  classic_linear: {
+    title: "The line with the smallest squared misses",
+    body: [
+      "Put a column of ones in front of the features to make X, so the bias is a weight like the others. The weights w that make Σ(prediction − measured)² smallest satisfy XᵀX w = Xᵀy: three equations in three unknowns here, solved exactly.",
+      "If one column is a copy of another, or never changes, many answers fit equally well and the lab refuses to pick one.",
+    ].join("\n\n"),
+    excerpt: "classic_linear",
+  },
   training_loop: {
     title: "One training step, repeated",
     body: [

@@ -24,7 +24,8 @@ export const modelsLayer: StackLayer = {
   lab: "The lab trains a small GPT and a scratch embedding model in PyTorch. The GPT produces next-token scores; the embedding model produces a passage or question vector. Saved weights are separate from the temporary values calculated for an input.",
   next: "Follow a token through a saved GPT in Explore or its Walkthrough, or inspect a question and passage in an embedding model. Opening these pages does not train either model.",
   links: [{ label: "Explore", href: "/explore" }, { label: "Walkthrough", href: "/explore?panel=walkthrough" }, { label: "Inspect an embedding model", href: "/embeddings/inspect" },
-    { label: "Thinking on and off with a local model", href: "/knowledge/thinking" }],
+    { label: "Thinking on and off with a local model", href: "/knowledge/thinking" },
+    { label: "Models that are not neural networks", href: "/classic" }],
 };
 
 // Drawn from the screen a person touches down to the weights that make each prediction.

@@ -1,6 +1,6 @@
 """Evaluate a fixed prefix of the verified held-back IDs, using preceding tokens only."""
 import math
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 
 import torch
 
@@ -172,9 +172,15 @@ def evaluate_saved(data_dir, model_id, reference, *, progress=lambda stage, done
     return evaluate_baseline(data_dir, saved, reference, progress=progress, should_stop=should_stop)
 
 
-def evaluate_baseline(data_dir, saved, reference=None, *, progress=lambda stage, done=0, total=0: None,
-                      should_stop=None):
-    """Score a loaded baseline against its original verified dataset and token files."""
+@contextmanager
+def verified_inputs(data_dir, saved, *, progress=lambda stage, done=0, total=0: None, should_stop=None):
+    """Open a saved baseline's original train and held-back readers, rechecked against its fingerprints.
+
+    Yields `(streams, measured)`: `streams` maps "train" and "val" to open ID readers,
+    and `measured` is the input evidence captured now, equal to the saved evidence.
+    The readers close when the block ends. The Classic models screen uses the same
+    check so its tables come from exactly the IDs the count model was fitted on.
+    """
     def check_stop():
         _check_stop(should_stop)
 
@@ -217,18 +223,33 @@ def evaluate_baseline(data_dir, saved, reference=None, *, progress=lambda stage,
             raise input_evidence.mismatch("The current source or prepared IDs differ from the N-gram model's fit.")
         del checked
         check_stop()
+        yield streams, measured
+
+
+def evaluate_baseline(data_dir, saved, reference=None, *, progress=lambda stage, done=0, total=0: None,
+                      should_stop=None):
+    """Score a loaded baseline against its original verified dataset and token files."""
+    def check_stop():
+        _check_stop(should_stop)
+
+    with verified_inputs(data_dir, saved, progress=progress, should_stop=should_stop) as (streams, measured):
         gpt = None
         if reference is not None:
             progress("opening_reference")
-            runs = RunStore(data_dir)
-            run = runs.get(reference["run_id"], measure=False, recover_placed=False)
-            count = min(TARGETS, len(streams["val"]) - 1)
-            def admit(config):
-                check_stop()
-                _admit_saved(config, saved.model, count)
-
-            gpt = load_verified_gpt(runs, run, reference["step"], expected_evidence=expected,
-                                    max_checkpoint_bytes=MAX_CHECKPOINT_BYTES,
-                                    preflight=admit)
+            gpt = load_reference(data_dir, saved, reference, len(streams["val"]), check_stop=check_stop)
         result = score_targets(saved.model, streams["val"], gpt=gpt, progress=progress, should_stop=should_stop)
         return {**result, "model_id": saved.metadata["id"], "reference": reference, "input_evidence": measured}
+
+
+def load_reference(data_dir, saved, reference, val_tokens, *, check_stop):
+    """Load one saved causal GPT step whose recorded inputs equal the baseline's, within the comparison budget."""
+    runs = RunStore(data_dir)
+    run = runs.get(reference["run_id"], measure=False, recover_placed=False)
+    count = min(TARGETS, val_tokens - 1)
+
+    def admit(config):
+        check_stop()
+        _admit_saved(config, saved.model, count)
+
+    return load_verified_gpt(runs, run, reference["step"], expected_evidence=saved.input_evidence,
+                             max_checkpoint_bytes=MAX_CHECKPOINT_BYTES, preflight=admit)

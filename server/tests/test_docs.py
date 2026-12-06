@@ -27,7 +27,7 @@ def _explain_text() -> str:
     return "\n".join(path.read_text(encoding="utf-8") for path in parts)
 
 # The code a learner reads; every public function and class in it has a docstring.
-TEACHING_PACKAGES = ["model", "tokenisers", "training"]
+TEACHING_PACKAGES = ["model", "tokenisers", "training", "classic"]
 
 CONCEPTS = [
     "tokens",
@@ -42,6 +42,7 @@ CONCEPTS = [
     "thinking-models",
     "context-and-comparison",
     "agents",
+    "classic-models",
 ]
 
 # Every Markdown file a reader of the repository is pointed to.
@@ -282,7 +283,7 @@ def test_the_glossary_has_every_setting():
 # Ready-made pieces the lab must write out itself (see CONTRIBUTING.md), in the teaching
 # code only: the model, the tokenisers and the training loop. Elsewhere (a later kind
 # that loads open models through `transformers`, say) they are allowed.
-FORBIDDEN_MODULES = {"transformers", "tokenizers", "tiktoken", "sentencepiece"}
+FORBIDDEN_MODULES = {"transformers", "tokenizers", "tiktoken", "sentencepiece", "sklearn", "xgboost"}
 FORBIDDEN_NAMES = re.compile(r"^(Transformer\w*|MultiheadAttention|scaled_dot_product_attention|\w*Trainer)$")
 
 
@@ -320,7 +321,7 @@ def test_the_black_box_check_finds_each_forbidden_name():
     assert sorted({entry.split(":")[0] for entry in _black_boxes(source)}) == ["2", "3", "4", "5", "6", "7"]
 
 
-TEACHING_CODE = ["model", "tokenisers", "training"]
+TEACHING_CODE = ["model", "tokenisers", "training", "classic"]
 
 
 def test_the_teaching_code_uses_no_black_boxes():

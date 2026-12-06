@@ -42,6 +42,7 @@
       "docs/concepts/thinking-models.md",
       "docs/concepts/agents.md",
       "docs/concepts/context-and-comparison.md",
+      "docs/concepts/classic-models.md",
       "docs/concepts/gpu-infrastructure.md",
       "docs/concepts/one-training-format.md"
     ]
@@ -122,6 +123,7 @@
       "exercises/12_sampling/HINTS.md",
       "examples/README.md",
       "examples/standard_tools/README.md",
+      "examples/classic_models/README.md",
       "examples/embeddings/README.md",
       "examples/embeddings/minilm/README.md",
       "examples/data_tools/spark/README.md",

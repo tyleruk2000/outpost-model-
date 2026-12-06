@@ -1,0 +1,63 @@
+.classic, .classic-results, .classic-section, .classic-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
+/* A wide table or drawing scrolls inside its own box; it must not widen the page. */
+:is(.classic, .classic-results, .classic-section, .classic-form, .classic-worked, .classic-detail) > * { min-inline-size: 0; }
+.classic-section { padding-block: var(--space-5); border-block-start: var(--line-width) solid var(--line-1); }
+.classic-section > :is(h2, h3, p, dl, ol, ul), .classic-section :is(.classic-detail, .classic-cluster-map) > :is(h3, p, ol) { margin: 0; }
+.classic-section :where(p, li, dd) { max-inline-size: var(--measure); overflow-wrap: anywhere; }
+.classic-tabs, .classic-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.classic label { display: grid; gap: var(--space-2); min-inline-size: 0; font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--weight-medium); }
+.classic label :is(select, input) { inline-size: 100%; min-inline-size: 0; font-size: var(--text-md); color: var(--ink-1); font-weight: var(--weight-regular); }
+.classic-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.classic-fields legend { padding: 0; margin-block-end: var(--space-2); font-weight: var(--weight-medium); }
+.classic-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-3); }
+.classic-facts > div { padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); }
+.classic-facts dt { font-size: var(--text-sm); color: var(--ink-2); }
+.classic-facts dd { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+.classic-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-5); align-items: start; min-inline-size: 0; }
+.classic-pair > * { min-inline-size: 0; display: grid; gap: var(--space-3); }
+.classic-caption { font-size: var(--text-sm); color: var(--ink-2); }
+.classic-status { font-size: var(--text-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.classic-row-bar { position: sticky; inset-block-start: 0; z-index: 1; padding: var(--space-3); background: var(--surface-panel); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); }
+.classic-row-picker, .classic-round { max-inline-size: 36rem; }
+.classic-worked { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); }
+.classic-worked summary { cursor: pointer; font-weight: var(--weight-medium); }
+.classic-worked > p { margin: 0; }
+.classic-detail { padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); }
+.classic-detail ol { padding-inline-start: var(--space-6); }
+
+.classic-tree__scroll { overflow-x: auto; max-inline-size: 100%; border: var(--line-width) solid var(--line-1); border-radius: var(--radius-md); background: var(--surface-panel); padding: var(--space-3); }
+.classic-tree__scroll:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+.classic-tree__svg { display: block; }
+.classic-tree__edge { stroke: var(--chart-axis); stroke-width: 1; }
+.classic-tree__edge--path { stroke: var(--accent); stroke-width: 2.5; }
+.classic-tree__edge-label { font-size: var(--text-xs); fill: var(--ink-2); }
+.classic-tree__box { fill: var(--surface-panel); stroke: var(--line-2); stroke-width: 1; }
+.classic-tree__box--path { stroke: var(--accent); stroke-width: 2.5; }
+.classic-tree__box--selected { fill: var(--surface-selected); }
+.classic-tree__text { font-size: var(--text-xs); fill: var(--ink-1); font-weight: var(--weight-medium); }
+.classic-tree__meta { font-size: var(--text-xs); fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.classic-tree__bar-track { fill: var(--heat-0); }
+.classic-tree__bar { fill: var(--series-1); }
+
+.classic-outline, .classic-outline ul { list-style: none; margin: 0; padding-inline-start: 0; }
+.classic-outline ul { padding-inline-start: var(--space-5); border-inline-start: var(--line-width) solid var(--line-1); margin-inline-start: var(--space-2); }
+.classic-outline__item { font-size: var(--text-sm); }
+.classic-outline__text { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); cursor: pointer; overflow-wrap: anywhere; }
+.classic-outline__item--path > .classic-outline__text { font-weight: var(--weight-bold); }
+.classic-outline__item[aria-selected="true"] > .classic-outline__text { background: var(--surface-selected); color: var(--accent-ink); }
+.classic-outline__item:focus { outline: none; }
+.classic-outline__item:focus-visible > .classic-outline__text { outline: var(--focus-width) solid var(--focus-ring); }
+
+.classic-scatter { margin: 0; max-inline-size: 32rem; }
+.classic-scatter__svg { inline-size: 100%; block-size: auto; display: block; }
+.classic-scatter__tick { font-size: var(--text-xs); fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.classic-scatter__label { font-size: var(--text-sm); fill: var(--ink-2); }
+.classic-scatter__dot { fill: var(--dot); stroke: var(--surface-panel); stroke-width: 1; }
+.classic-scatter__dot--hollow { fill: var(--surface-panel); stroke: var(--dot); stroke-width: 2; }
+.classic-scatter__diagonal { stroke: var(--chart-axis); stroke-dasharray: 4 4; }
+.classic-scatter__centre { fill: var(--surface-panel); stroke: var(--dot); stroke-width: 3; }
+.classic-scatter__centre-label { font-size: var(--text-xs); fill: var(--ink-1); font-weight: var(--weight-bold); }
+.classic-clusters { display: grid; gap: var(--space-2); padding-inline-start: 0; list-style: none; }
+.classic-clusters code { margin-inline-end: var(--space-2); }
+.classic-swatch { display: inline-block; inline-size: var(--space-4); block-size: var(--space-4); border-radius: var(--radius-round); background: var(--dot); margin-inline-end: var(--space-2); vertical-align: middle; }
+.classic-preview code, .classic-clusters code { white-space: pre; }
