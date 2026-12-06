@@ -357,6 +357,18 @@ describe("a lesson step", () => {
     expect(screen.getByText(/A score can be any number, even below 0/)).toBeVisible();
   });
 
+  it("draws small chances against the largest shown, says so, and writes each true chance", async () => {
+    const candidates = [{ id: 101, text: "e", logit: 1.5, prob: 0.04 }, { id: 32, text: " ", logit: 1, prob: 0.02 }];
+    lab({ "POST /api/inspect": { body: { tokens: [], arch: { vocab_size: 300, block_size: 64 }, truncated: false, unknown: [], position: 5, odds: { raw: candidates, adjusted: candidates } } } });
+    open(`/courses/${COURSE}/next-token?step=5`);
+    const bars = await screen.findByRole("list", { name: "Next-token chances at temperature 1" });
+    const widths = [...bars.querySelectorAll<HTMLElement>(".bar-list__bar--value")].map(bar => bar.style.inlineSize);
+    expect(widths).toEqual(["100%", "50%"]);
+    expect(bars).toHaveTextContent("4.00%");
+    expect(bars).toHaveTextContent("2.00%");
+    expect(screen.getByText("Scale: the longest bar is the largest chance shown, 4.00%, not a chance of 1. The number beside each bar is its true chance.")).toBeVisible();
+  });
+
   it("links to the run page, Explore and Chat on the learner's own run, so the start screen's six things can all be done in the course", async () => {
     lab();
     for (const [path, name, href] of [

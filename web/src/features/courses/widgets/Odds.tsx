@@ -37,10 +37,20 @@ export const chancesAt = (result: { odds?: { raw: Candidate[]; adjusted: Candida
 /** A logit as the lab shows it: two decimals, with a true minus sign. */
 const score = (logit: number) => logit.toFixed(2).replace("-", "−");
 
+/**
+ * The likeliest next tokens as bars. A tiny model's chances can all be a few per cent, so
+ * a bar a chance of 1 long would leave them invisible: the longest bar is the largest
+ * chance shown, and a line under the bars says so, with each true chance written beside its bar.
+ */
 export function OddsBars({ candidates, count = 10, label, scores = false }: { candidates: Candidate[]; count?: number; label: string; scores?: boolean }) {
-  return <BarList label={label} max={1} format={percent}
-    items={candidates.slice(0, count).map(candidate => ({ key: candidate.id, value: candidate.prob,
-      label: <><span className="course-token">{shownToken(candidate.text)}</span>{scores ? <span className="course-odds__score num">score {score(candidate.logit)}</span> : null}</> }))} />;
+  const shown = candidates.slice(0, count);
+  const largest = Math.max(0, ...shown.map(candidate => candidate.prob));
+  return <div className="course-odds__bars">
+    <BarList label={label} format={percent}
+      items={shown.map(candidate => ({ key: candidate.id, value: candidate.prob,
+        label: <><span className="course-token">{shownToken(candidate.text)}</span>{scores ? <span className="course-odds__score num">score {score(candidate.logit)}</span> : null}</> }))} />
+    {shown.length > 0 && <p className="course-odds__scale">Scale: the longest bar is the largest chance shown, {percent(largest)}, not a chance of 1. The number beside each bar is its true chance.</p>}
+  </div>;
 }
 
 export function OddsWidget({ run, prompt, temperatures, scores = false }: { run: RunInfo; prompt: string; temperatures?: readonly number[]; scores?: boolean }) {
@@ -55,7 +65,7 @@ export function OddsWidget({ run, prompt, temperatures, scores = false }: { run:
     </div>}
     {result.isPending ? <Loading label="Asking your model" /> : result.isError ? <ErrorState error={result.error} retry={() => void result.refetch()} />
       : <OddsBars candidates={chancesAt(result.data, temperature)} scores={scores} label={`Next-token chances at temperature ${temperature}`} />}
-    {result.data && <p className="course-widget__note">The bars show 10 of {result.data.arch.vocab_size.toLocaleString("en-GB")} chances; all of them add up to 1. A full-width bar would be a chance of 1.
+    {result.data && <p className="course-widget__note">These are 10 of {result.data.arch.vocab_size.toLocaleString("en-GB")} chances; all of them add up to 1.
       {scores ? " Each score is the model's raw output for that token. A score can be any number, even below 0; softmax turns every score into a chance above 0, and a higher score always into a higher chance." : ""}</p>}
   </figure>;
 }

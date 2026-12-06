@@ -270,6 +270,13 @@
   white-space: pre;
 }
 
+/* The bars are drawn against the largest chance shown; this line says so under them. */
+.course-odds__scale {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
 .course-odds__temperatures {
   display: flex;
   flex-wrap: wrap;
