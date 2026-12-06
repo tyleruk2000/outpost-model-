@@ -116,7 +116,8 @@ async def preview(run_id: str, body: retention_preview.Request, request: Request
     def inspect():
         proof = _proof(request, run_id, body.check)
         view = retention_preview.preview(data_dir, run_id, body, None if proof is None else proof.source)
-        return view.model_copy(update={"interrupted_removal": retention_retire.pending_format(data_dir, run_id)})
+        return view.model_copy(update={"interrupted_removal": retention_retire.pending_format(data_dir, run_id),
+                                       "enrolled": retention_host.current(data_dir) is not None})
 
     return await run_in_threadpool(inspect)
 
@@ -141,7 +142,7 @@ async def propose(run_id: str, body: ProposeRequest, request: Request) -> Propos
 
     view, token = await run_in_threadpool(hold)
     view = view.model_copy(update={"interrupted_removal": await run_in_threadpool(
-        retention_retire.pending_format, request.app.state.data_dir, run_id)})
+        retention_retire.pending_format, request.app.state.data_dir, run_id), "enrolled": True})
     return Proposal(preview=view, token=token, expires_in_seconds=retention_confirmation.TTL_SECONDS)
 
 

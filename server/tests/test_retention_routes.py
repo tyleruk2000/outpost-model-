@@ -17,8 +17,17 @@ def test_an_unenrolled_lab_refuses_propose_and_apply_and_keeps_preview(lab):
         assert response.status_code == 409, response.text
         assert response.json()["error"]["code"] == "retention_not_enrolled"
         assert response.headers["Cache-Control"] == "no-store"
-    assert post(lab, run_id, "preview", {"policy": LIMIT}).status_code == 200
+    shown = post(lab, run_id, "preview", {"policy": LIMIT})
+    assert shown.status_code == 200
+    # The screen says the feature is not switched on, rather than offering a button that would fail.
+    assert shown.json()["enrolled"] is False
     assert tree(lab.data_dir) == before
+
+
+def test_an_enrolled_lab_says_so_in_preview_and_propose(managed_root, tmp_path):
+    with finished_run(managed_root, tmp_path) as (lab, worker, run_id, local, owner):
+        assert post(lab, run_id, "preview", {}).json()["enrolled"] is True
+        assert post(lab, run_id, "propose", {"policy": LIMIT}).json()["preview"]["enrolled"] is True
 
 
 def test_propose_then_apply_once_without_paths_or_versions(managed_root, tmp_path):
